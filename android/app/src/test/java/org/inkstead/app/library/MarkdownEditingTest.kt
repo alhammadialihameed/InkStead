@@ -109,4 +109,18 @@ class MarkdownEditingTest {
             MarkdownEditing.outline(text, spans),
         )
     }
+
+    /** Flow 3 (`f3_md_heading`): the Heading level menu sets a level, or Body, on the cursor's line. */
+    @Test
+    fun setHeadingSetsOrClearsTheLevel() {
+        var e = TextEdit("Intro\nTitle", 8)
+        e = MarkdownEditing.setHeading(e, 2)
+        assertEquals("Intro\n## Title", e.text)
+        assertEquals(11, e.selStart)
+        e = MarkdownEditing.setHeading(e, 1)
+        assertEquals("Intro\n# Title", e.text)
+        e = MarkdownEditing.setHeading(e, 0)
+        assertEquals("Intro\nTitle", e.text)
+        assertEquals(8, e.selStart)
+    }
 }

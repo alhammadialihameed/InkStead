@@ -403,25 +403,21 @@ struct WebPageImportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://", text: $address)
+                    InkTextField(Text("Web address"), text: $address, prompt: Text(verbatim: "https://"), leftToRight: true, focus: $focused)
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focused)
                         .submitLabel(.go)
                         .onSubmit(save)
-                        .environment(\.layoutDirection, .leftToRight)
                         .accessibilityIdentifier("web.address")
-                } header: {
-                    Text("Web address")
                 }
                 Section {
                     InkSegmentedControl(Text("Layout"), selection: $readerView, segments: [
                         InkSegment(true, Text("Reader view")), InkSegment(false, Text("Full page")),
                     ])
                     if !readerView {
-                        Picker("Paper", selection: $paper) {
+                        InkPicker("Paper", selection: $paper) {
                             ForEach(PaperSize.allCases) { size in
                                 Text(size.title).tag(size)
                             }
@@ -442,13 +438,13 @@ struct WebPageImportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Save", action: save)
+                        InkBarButton("Save", action: save)
                             .disabled(DocumentImporter.normalizedURL(address) == nil)
                             .accessibilityIdentifier("web.save")
                     }

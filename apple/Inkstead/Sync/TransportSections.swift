@@ -23,7 +23,7 @@ struct LanSyncSection: View {
     var body: some View {
         let info = store.syncInfo
         Section {
-            Toggle(isOn: $isOn) {
+            InkToggle(isOn: $isOn) {
                 Label("Sync directly on the same Wi-Fi", systemImage: "wifi")
             }
             .accessibilityIdentifier("sync.lan.toggle")
@@ -45,10 +45,9 @@ struct LanSyncSection: View {
                             Image(systemName: "exclamationmark.triangle")
                                 .foregroundStyle(colors.warning)
                         }
-                        Button("Open Settings") {
+                        InkButton("Open Settings", variant: .quiet) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
-                        .font(.footnote.weight(.semibold))
                     }
                     .padding(.vertical, Tokens.Spacing.s1)
                 } else if peers.isEmpty {
@@ -126,7 +125,7 @@ struct CloudSyncSection: View {
             ForEach(CloudService.allCases) { service in
                 if active.contains(service) {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: service.transport.systemImage)
+                        Image(systemName: service.transport.symbol)
                             .font(.body)
                             .foregroundStyle(colors.accent)
                             .frame(width: 28)
@@ -140,21 +139,18 @@ struct CloudSyncSection: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                         Spacer(minLength: Tokens.Spacing.s2)
-                        Button("Disconnect", role: .destructive) { disconnecting = service }
-                            .buttonStyle(.borderless)
-                            .font(.subheadline)
+                        InkButton("Disconnect", variant: .quietDanger, role: .destructive) { disconnecting = service }
                     }
                     .accessibilityElement(children: .contain)
-                    .confirmationDialog(
+                    .inkAlert(
                         Text(verbatim: L10n.tr("Stop syncing through \(service.name)?")),
                         isPresented: Binding(get: { disconnecting == service }, set: { if !$0 { disconnecting = nil } }),
-                        titleVisibility: .visible
-                    ) {
-                        Button("Disconnect", role: .destructive) { store.disconnectCloud(service) }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here.")
-                    }
+                        message: Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here."),
+                        actions: [
+                            InkAlertAction(Text("Cancel"), role: .cancel),
+                            InkAlertAction(Text("Disconnect"), role: .destructive) { store.disconnectCloud(service) },
+                        ]
+                    )
                 } else {
                     NavigationLink {
                         CloudSyncSetupView(service: service)
@@ -163,7 +159,7 @@ struct CloudSyncSection: View {
                             Label {
                                 Text(verbatim: L10n.tr("Use your \(service.name)"))
                             } icon: {
-                                Image(systemName: service.transport.systemImage)
+                                Image(systemName: service.transport.symbol)
                             }
                             if !service.isConfigured {
                                 Text(verbatim: service.unavailableText)
@@ -184,6 +180,26 @@ struct CloudSyncSection: View {
     }
 }
 
+extension SyncTransport {
+    /// One symbol per way, wherever the app shows it: iCloud's own symbol
+    /// for iCloud only, a plain cloud for the person's own cloud (Google
+    /// Drive, OneDrive, Dropbox), the rack for a server, Wi-Fi for the
+    /// same network.
+    var symbol: String {
+        switch self {
+        case .server, .webDav: "server.rack"
+        case .lan: "wifi"
+        case .iCloud: "icloud"
+        case .googleDrive, .oneDrive, .dropbox: SyncWay.ownCloudSymbol
+        }
+    }
+}
+
+extension SyncWay {
+    /// "Your own cloud", the same in the first run and in Settings.
+    static let ownCloudSymbol = "cloud"
+}
+
 /// The active ways to sync as small icons, for the status card.
 struct TransportBadges: View {
     let transports: [SyncTransport]
@@ -195,7 +211,7 @@ struct TransportBadges: View {
         if !shown.isEmpty {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(shown, id: \.self) { transport in
-                    Image(systemName: transport.systemImage)
+                    Image(systemName: transport.symbol)
                         .font(.caption2)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }

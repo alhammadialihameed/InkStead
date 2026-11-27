@@ -111,7 +111,7 @@ struct FolderTileArt: View {
                 ZStack {
                     Image(systemName: "folder.fill")
                         .font(.system(size: 44))
-                        .foregroundStyle(isTarget ? colors.accent : (tint ?? colors.onSurfaceMuted.opacity(0.6)))
+                        .foregroundStyle(isTarget ? colors.accent : (tint ?? colors.onSurfaceMuted))
                     if let symbol = entry.folderSymbol {
                         Image(systemName: symbol.systemImage)
                             .font(.system(size: 17, weight: .semibold))
@@ -212,18 +212,18 @@ struct LooksMenuItems: View {
     @Environment(LibraryStore.self) private var store
 
     var body: some View {
-        Button { store.togglePin(entry) } label: {
+        InkMenuItemButton { store.togglePin(entry) } label: {
             Label(LK.tr(entry.pinned ? "Unpin" : "Pin"), systemImage: entry.pinned ? "pin.slash" : "pin")
         }
         .accessibilityIdentifier("item.pin")
         if entry.kind == .folder {
-            Button { store.looksSheet = .folder(entry) } label: {
+            InkMenuItemButton { store.looksSheet = .folder(entry) } label: {
                 Label(LK.tr("Color and symbol…"), systemImage: "paintpalette")
             }
             .accessibilityIdentifier("item.folderLook")
         }
         if entry.kind == .notebook, !entry.encrypted {
-            Button { store.looksSheet = .cover(entry) } label: {
+            InkMenuItemButton { store.looksSheet = .cover(entry) } label: {
                 Label(LK.tr("Cover…"), systemImage: "photo.on.rectangle")
             }
             .accessibilityIdentifier("item.cover")
@@ -294,7 +294,7 @@ struct FolderLookSheet: View {
                         LazyVGrid(columns: swatches, alignment: .leading, spacing: Tokens.Spacing.s3) {
                             noneSwatch(selected: entry.folderColor == nil) { apply(store.setFolderColor(entry, nil)) }
                             ForEach(FolderColor.allCases) { color in
-                                Button { apply(store.setFolderColor(entry, color)) } label: {
+                                InkTapArea { apply(store.setFolderColor(entry, color)) } label: {
                                     Circle()
                                         .fill(color.color)
                                         .frame(width: 40, height: 40)
@@ -308,7 +308,6 @@ struct FolderLookSheet: View {
                                         .padding(2)
                                         .overlay(Circle().strokeBorder(entry.folderColor == color ? color.color : .clear, lineWidth: 2))
                                 }
-                                .buttonStyle(.plain)
                                 .accessibilityLabel(Text(verbatim: color.title))
                                 .accessibilityAddTraits(entry.folderColor == color ? .isSelected : [])
                                 .accessibilityIdentifier("look.color.\(color.rawValue)")
@@ -321,7 +320,7 @@ struct FolderLookSheet: View {
                             noneSwatch(selected: entry.folderSymbol == nil) { apply(store.setFolderSymbol(entry, nil)) }
                             ForEach(FolderSymbol.allCases) { symbol in
                                 let selected = entry.folderSymbol == symbol
-                                Button { apply(store.setFolderSymbol(entry, symbol)) } label: {
+                                InkTapArea { apply(store.setFolderSymbol(entry, symbol)) } label: {
                                     Image(systemName: symbol.systemImage)
                                         .font(.system(size: 18, weight: .medium))
                                         .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
@@ -331,7 +330,6 @@ struct FolderLookSheet: View {
                                                 .fill(selected ? colors.accentContainer : colors.surfaceSunken)
                                         )
                                 }
-                                .buttonStyle(.plain)
                                 .accessibilityLabel(Text(verbatim: symbol.title))
                                 .accessibilityAddTraits(selected ? .isSelected : [])
                                 .accessibilityIdentifier("look.symbol.\(symbol.rawValue)")
@@ -346,7 +344,7 @@ struct FolderLookSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text(verbatim: LK.tr("Done")) }
+                    InkBarButton { dismiss() } label: { Text(verbatim: LK.tr("Done")) }
                         .accessibilityIdentifier("look.done")
                 }
             }
@@ -358,14 +356,13 @@ struct FolderLookSheet: View {
     }
 
     private func noneSwatch(selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: "circle.slash")
                 .font(.system(size: 22))
                 .foregroundStyle(colors.onSurfaceMuted)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(selected ? colors.accentContainer : Color.clear))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: LK.tr("None")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -460,7 +457,7 @@ struct CoverSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text(verbatim: LK.tr("Done")) }
+                    InkBarButton { dismiss() } label: { Text(verbatim: LK.tr("Done")) }
                         .accessibilityIdentifier("cover.done")
                 }
             }
@@ -476,7 +473,7 @@ struct CoverSheet: View {
         _ title: String, selected: Bool, id: String,
         @ViewBuilder art: () -> some View, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: Tokens.Spacing.s1) {
                 art()
                     .aspectRatio(0.75, contentMode: .fit)
@@ -505,7 +502,6 @@ struct CoverSheet: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -564,11 +560,10 @@ struct PinnedStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
                     ForEach(items) { entry in
-                        Button { onOpen(entry) } label: {
+                        InkTapArea { onOpen(entry) } label: {
                             EntryTile(entry: entry)
                                 .frame(width: 120)
                         }
-                        .buttonStyle(.plain)
                         .contextMenu { LooksMenuItems(entry: entry) }
                         .modifier(PinAction(entry: entry))
                         .accessibilityIdentifier("pinned.item")
@@ -601,8 +596,7 @@ struct PinnedScreen: View {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
                         ForEach(items) { entry in
-                            Button { open(entry) } label: { EntryTile(entry: entry) }
-                                .buttonStyle(.plain)
+                            InkTapArea { open(entry) } label: { EntryTile(entry: entry) }
                                 .contextMenu { LooksMenuItems(entry: entry) }
                                 .modifier(PinAction(entry: entry))
                                 .accessibilityIdentifier("pinned.item")

@@ -1,0 +1,312 @@
+{
+  "string": [
+    {
+      "name": "lib4_library",
+      "value": "Library"
+    },
+    {
+      "name": "lib4_context_root",
+      "value": "Library ›"
+    },
+    {
+      "name": "lib4_recording",
+      "value": "Recording"
+    },
+    {
+      "name": "lib4_recording_hint",
+      "value": "Audio with your notes"
+    },
+    {
+      "name": "lib4_scan_document",
+      "value": "Scan document"
+    },
+    {
+      "name": "lib4_scan_document_hint",
+      "value": "Paper to a page"
+    },
+    {
+      "name": "lib4_import_ellipsis",
+      "value": "Import…"
+    },
+    {
+      "name": "lib4_newest_first",
+      "value": "Newest first"
+    },
+    {
+      "name": "lib4_oldest_first",
+      "value": "Oldest first"
+    },
+    {
+      "name": "lib4_smallest_first",
+      "value": "Smallest first"
+    },
+    {
+      "name": "lib4_largest_first",
+      "value": "Largest first"
+    },
+    {
+      "name": "lib4_a_to_z",
+      "value": "A to Z"
+    },
+    {
+      "name": "lib4_z_to_a",
+      "value": "Z to A"
+    },
+    {
+      "name": "lib4_moved_to",
+      "value": "Moved to %s"
+    },
+    {
+      "name": "lib4_moved_to_library",
+      "value": "Moved to the library"
+    },
+    {
+      "name": "lib4_moved_to_trash",
+      "value": "“%s” moved to Trash"
+    },
+    {
+      "name": "lib4_pinned_badge",
+      "value": "Pinned"
+    },
+    {
+      "name": "lib4_more_for",
+      "value": "More for “%s”"
+    },
+    {
+      "name": "lib4_recent_empty",
+      "value": "Nothing opened yet"
+    },
+    {
+      "name": "lib4_recent_empty_line",
+      "value": "Notebooks, notes and PDFs you open show up here, newest first."
+    },
+    {
+      "name": "lib4_go_all_notes",
+      "value": "Go to All notes"
+    },
+    {
+      "name": "lib4_pinned_empty",
+      "value": "Nothing pinned yet"
+    },
+    {
+      "name": "lib4_pinned_empty_line",
+      "value": "Pin the notebooks you open every day. They stay at the top of your library."
+    },
+    {
+      "name": "lib4_tags_empty",
+      "value": "No tags yet"
+    },
+    {
+      "name": "lib4_tags_empty_line",
+      "value": "Write #exam in a note or on a page and it shows up here, with everything that carries it."
+    },
+    {
+      "name": "lib4_folder_empty_line",
+      "value": "Add a notebook, bring files in, or move things here from your library."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "Quick note"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "One page, right now"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "More"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "Libraries"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "Manage libraries…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "“%s” is already used"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "There is already one with this name here. Use “%s” instead?"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "Use “%s”"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "Choose another name"
+    },
+    {
+      "name": "lib4_move_title",
+      "value": "Move “%s”"
+    },
+    {
+      "name": "lib4_search_folders",
+      "value": "Search folders"
+    },
+    {
+      "name": "lib4_here_now",
+      "value": "It's here now"
+    },
+    {
+      "name": "lib4_move",
+      "value": "Move"
+    },
+    {
+      "name": "lib4_show_all",
+      "value": "Show all"
+    },
+    {
+      "name": "lib4_step_of",
+      "value": "Step %s of %s"
+    },
+    {
+      "name": "lib4_ready_to_import",
+      "value": "Ready to import"
+    },
+    {
+      "name": "lib4_goes_into",
+      "value": "They go into a new folder, “%s”."
+    },
+    {
+      "name": "lib4_imported_from",
+      "value": "Imported from %s"
+    },
+    {
+      "name": "lib4_stop_import",
+      "value": "Stop import"
+    },
+    {
+      "name": "lib4_import_unfinished",
+      "value": "The import didn't finish."
+    },
+    {
+      "name": "lib4_import_came_over",
+      "value": "%s of %s from %s came over."
+    },
+    {
+      "name": "lib4_keep_what_came",
+      "value": "Keep what came over"
+    },
+    {
+      "name": "lib4_try_again",
+      "value": "Try again"
+    },
+    {
+      "name": "lib4_cant_import",
+      "value": "This file can't be imported"
+    },
+    {
+      "name": "lib4_cant_import_line",
+      "value": "“%s” is locked, damaged, or not a backup Inkstead can read. Nothing was changed."
+    },
+    {
+      "name": "lib4_what_to_try",
+      "value": "What you can try"
+    },
+    {
+      "name": "lib4_try_export_again",
+      "value": "Export again from the app, and wait until the download has finished."
+    },
+    {
+      "name": "lib4_try_no_password",
+      "value": "Export without a password, or as PDF, and import that."
+    },
+    {
+      "name": "lib4_try_opens",
+      "value": "Check that the file opens in the app it came from."
+    },
+    {
+      "name": "lib4_how_to_export",
+      "value": "How to export"
+    },
+    {
+      "name": "lib4_choose_another_file",
+      "value": "Choose another file"
+    },
+    {
+      "name": "lib4_back",
+      "value": "Back"
+    },
+    {
+      "name": "lib4_select",
+      "value": "Select"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s selected"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "Select all"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "Pin"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "Unpin"
+    },
+    {
+      "name": "lib4_color",
+      "value": "Color"
+    },
+    {
+      "name": "lib4_export",
+      "value": "Export"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "New in this folder"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "Move here"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "Move %s items"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "%s items moved to Trash"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "Choose what to move to “%s”, then Move."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "Moved %s items to %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "Drop on a folder to move"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "Can't reach the library folder."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "Inkstead lost access to it, so the library on this device is open. Your notes in that folder are still there."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "Grant access again"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ struct ShapePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                     // Three groups in the core's order (PEN-33, shapes T9).
+                    // All of the core's shapes (Ali, 2026-11-26, decision 8).
                     ForEach(model.shapePanelGroups) { group in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                             Text(verbatim: group.title)
@@ -25,6 +26,11 @@ struct ShapePanel: View {
                             grid(group.kinds)
                         }
                     }
+                    // Shapes T9 (f12-m12-shapes-the-new-shapes): the new shapes are ringed.
+                    Text(canvas: "Ringed shapes are new. Hold the pen still at the end of a stroke to draw one by hand.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     ShapeOptions(model: model)
                 }
@@ -42,7 +48,8 @@ struct ShapePanel: View {
     }
 
     private func grid(_ kinds: [InkShapeKind]) -> some View {
-        LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
+        let new = model.newShapeKinds
+        return LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
             ForEach(kinds) { kind in
                 InkTapArea {
                     model.shapeKind = kind
@@ -63,9 +70,16 @@ struct ShapePanel: View {
                         RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                             .fill(model.shapeKind == kind ? colors.accentContainer : colors.surface)
                     )
+                    .overlay {
+                        if new.contains(kind) {
+                            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                                .strokeBorder(colors.accent, lineWidth: 1.5)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(kind.title)
+                .accessibilityValue(new.contains(kind) ? Text(canvas: "New") : Text(verbatim: ""))
                 .accessibilityIdentifier("shape.\(kind.rawValue)")
                 .accessibilityAddTraits(model.shapeKind == kind ? .isSelected : [])
             }
@@ -78,44 +92,56 @@ struct ShapeOptions: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.inkColors) private var colors
 
+    /// White, Yellow, Green, Pink, Blue and Orange (e2-shapes), as fills: white opaque, the rest see-through.
+    static let fills: [(entry: InkPalette.Entry, hex: String)] = {
+        let named = ["White", "Orange"].compactMap { name in InkPalette.pens.first { $0.name == name } }
+        let list = [named[0]] + InkPalette.highlighters + [named[1]]
+        return list.map { entry in (entry, InkColor.normalized(String(entry.hex.prefix(7)) + (entry.name == "White" ? "FF" : "55"))) }
+    }()
+
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text(canvas: "Fill")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Tokens.Spacing.s2) {
+            // No fill and six fills (e2-shapes): white covers what is under it, the others tint.
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkTapArea {
+                    model.shapeFill = nil
+                } label: {
+                    Image(systemName: "circle.slash")
+                        .frame(width: 36, height: 36)
+                        .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outline, lineWidth: 2))
+                        .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                }
+                .accessibilityLabel(CanvasL10n.tr("No fill"))
+                .accessibilityAddTraits(model.shapeFill == nil ? .isSelected : [])
+                ForEach(Self.fills, id: \.hex) { fill in
                     InkTapArea {
-                        model.shapeFill = nil
+                        model.shapeFill = fill.hex
                     } label: {
-                        Image(systemName: "circle.slash")
-                            .frame(width: 36, height: 36)
-                            .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outline, lineWidth: 2))
+                        Circle()
+                            .fill(fill.entry.color.opacity(fill.entry.name == "White" ? 1 : 0.35))
+                            .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                            .frame(width: 30, height: 30)
+                            .padding(3)
+                            .overlay(Circle().strokeBorder(model.shapeFill == fill.hex ? colors.accent : Color.clear, lineWidth: 2))
+                            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                     }
-                    .accessibilityLabel(CanvasL10n.tr("No fill"))
-                    ForEach(InkPalette.pens) { entry in
-                        let fill = InkColor.normalized(String(entry.hex.prefix(7)) + "55")
-                        InkTapArea {
-                            model.shapeFill = fill
-                        } label: {
-                            Circle()
-                                .fill(entry.color.opacity(0.35))
-                                .frame(width: 30, height: 30)
-                                .padding(3)
-                                .overlay(Circle().strokeBorder(model.shapeFill == fill ? colors.accent : Color.clear, lineWidth: 2))
-                        }
-                        .accessibilityLabel(entry.title)
-                    }
+                    .accessibilityLabel(fill.entry.title)
+                    .accessibilityAddTraits(model.shapeFill == fill.hex ? .isSelected : [])
+                    .accessibilityIdentifier("shape.fill.\(fill.entry.name.lowercased())")
                 }
             }
-            InkPicker(selection: $model.shapeHeads) {
-                Text(canvas: "No arrowheads").tag("none")
-                Text(canvas: "At the start").tag("start")
-                Text(canvas: "At the end").tag("end")
-                Text(canvas: "At both ends").tag("both")
-            } label: {
-                Text(canvas: "Arrowheads")
-            }
+            // Arrows as a segment (e2-shapes: None, End, Both); Start stays, so no arrow is lost.
+            InkSegmentedControl(Text(canvas: "Arrows"), selection: $model.shapeHeads, segments: [
+                InkSegment("none", Text(canvas: "None")), InkSegment("start", Text(canvas: "Start")),
+                InkSegment("end", Text(canvas: "End")), InkSegment("both", Text(canvas: "Both")),
+            ])
+            .accessibilityIdentifier("shape.arrows")
+            Text(canvas: "Or draw a shape and hold still")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
             InkSegmentedControl(Text(canvas: "Line"), selection: $model.shapeLineStyle,
                 segments: InkLineStyle.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
             InkSegmentedControl(Text(canvas: "Connectors"), selection: $model.connectorRoute, segments: [

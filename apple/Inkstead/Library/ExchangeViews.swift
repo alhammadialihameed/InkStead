@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Export and import from the library (M8, SYN-21, SYN-22, ORG-15, ORG-16):
@@ -20,6 +21,10 @@ final class ExchangeController {
 
     /// What is running, for the progress card.
     private(set) var busy: LocalizedStringKey?
+    /// The export that is running; Cancel forgets it, so its files are not
+    /// offered when it ends. An import can't stop halfway.
+    private var exporting: UUID?
+    var canCancel: Bool { exporting != nil }
     var picking: Picking?
     var share: SharedFiles?
     var report: ImportReport?
@@ -48,6 +53,8 @@ final class ExchangeController {
     func export(_ path: String, as format: ExportFormat, store: LibraryStore) {
         guard let backend = store.backend as? ExchangeBackend, busy == nil else { return }
         busy = "Exporting…"
+        let token = UUID()
+        exporting = token
         Task {
             let result: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
                 do {
@@ -60,12 +67,22 @@ final class ExchangeController {
                     return .failure(error)
                 }
             }.value
+            // Cancelled: the files are left in the temporary folder, unused.
+            guard exporting == token else { return }
+            exporting = nil
             busy = nil
             switch result {
             case .success(let urls): share = SharedFiles(urls: urls)
             case .failure(let error): store.errorMessage = error.localizedDescription
             }
         }
+    }
+
+    /// Stops waiting for the export: the card goes and nothing is shared.
+    func cancel() {
+        guard exporting != nil else { return }
+        exporting = nil
+        busy = nil
     }
 
     func picked(_ url: URL, store: LibraryStore) {
@@ -137,9 +154,9 @@ struct ExportMenu: View {
     var body: some View {
         let formats = ExportFormat.formats(for: kind)
         if !formats.isEmpty, store.backend is ExchangeBackend {
-            Menu {
+            InkMenuButton {
                 ForEach(formats) { format in
-                    Button {
+                    InkMenuItemButton {
                         beforeExport()
                         controller.export(path, as: format, store: store)
                     } label: {
@@ -166,46 +183,150 @@ struct ExchangeHost: View {
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
-            .sheet(item: $controller.share) { shared in
-                ShareSheet(items: shared.urls)
-                    .ignoresSafeArea()
-            }
+            // The system's share sheet as UIKit presents it: half a sheet on
+            // iPhone, a popover on iPad (not wrapped in a SwiftUI sheet).
+            .background(ActivityPresenter(item: $controller.share).accessibilityHidden(true))
             .sheet(item: $controller.report) { report in
                 ImportReportView(summary: .make(report)) { controller.report = nil }
                     .environment(store)
                     .inkThemed()
-                    .presentationSizing(ImportSheetSizing())
+                    .presentationSizing(.form)
             }
-            .overlay {
-                if let busy = controller.busy {
-                    ExchangeProgress(message: busy)
-                }
-            }
+            // The host sits behind the screen's content, so the card goes
+            // on the window, at the bottom, over the content.
+            .background(
+                WindowBottomCard(card: controller.busy.map { busy in
+                    ExchangeProgress(message: busy, onCancel: controller.canCancel ? { controller.cancel() } : nil)
+                })
+            )
     }
 }
 
-/// A small card while an export or import runs.
+/// Shows `card` at the bottom of this view's window, above everything on
+/// it, while it is not nil. It never covers the rest of the screen.
+private struct WindowBottomCard<Card: View>: UIViewRepresentable {
+    let card: Card?
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let coordinator = context.coordinator
+        let card = card.map { AnyView($0.inkThemed()) }
+        // After this update: the window is known, and UIKit views are not changed inside one.
+        DispatchQueue.main.async {
+            guard let card, let window = view.window else {
+                coordinator.remove()
+                return
+            }
+            if let host = coordinator.host {
+                host.rootView = card
+                return
+            }
+            let host = UIHostingController(rootView: card)
+            host.view.backgroundColor = .clear
+            host.sizingOptions = .intrinsicContentSize
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            window.addSubview(host.view)
+            NSLayoutConstraint.activate([
+                host.view.centerXAnchor.constraint(equalTo: window.centerXAnchor),
+                host.view.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.bottomAnchor),
+                host.view.widthAnchor.constraint(lessThanOrEqualTo: window.widthAnchor),
+            ])
+            coordinator.host = host
+            UIAccessibility.post(notification: .layoutChanged, argument: host.view)
+        }
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
+        coordinator.remove()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        var host: UIHostingController<AnyView>?
+
+        func remove() {
+            host?.view.removeFromSuperview()
+            host = nil
+        }
+    }
+}
+
+/// A card at the bottom while an export or import runs. It does not block
+/// the screen; an export has Cancel.
 private struct ExchangeProgress: View {
     let message: LocalizedStringKey
+    let onCancel: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        ZStack {
-            colors.scrim.opacity(0.4).ignoresSafeArea()
-            HStack(spacing: Tokens.Spacing.s3) {
-                InkLoader(size: 32)
-                Text(message)
-                    .font(.headline)
-                    .foregroundStyle(colors.onSurface)
+        HStack(spacing: Tokens.Spacing.s3) {
+            InkLoader(size: 32)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let onCancel {
+                InkButton("Cancel", variant: .quiet, role: .cancel, action: onCancel)
+                    .accessibilityIdentifier("exchange.cancel")
             }
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.vertical, Tokens.Spacing.s4)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
         }
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .frame(maxWidth: 420)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+        .padding(Tokens.Spacing.s4)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exchange.progress")
+    }
+}
+
+/// Presents `UIActivityViewController` from UIKit when `item` is set, from
+/// the middle of this view as a popover on iPad, and clears `item` when it
+/// closes.
+private struct ActivityPresenter: UIViewControllerRepresentable {
+    @Binding var item: SharedFiles?
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        controller.view.isUserInteractionEnabled = false
+        return controller
+    }
+
+    func updateUIViewController(_ host: UIViewController, context: Context) {
+        guard let shared = item, context.coordinator.shown != shared.id, host.presentedViewController == nil else { return }
+        context.coordinator.shown = shared.id
+        let activity = UIActivityViewController(activityItems: shared.urls, applicationActivities: nil)
+        activity.completionWithItemsHandler = { _, _, _, _ in
+            context.coordinator.shown = nil
+            item = nil
+        }
+        if let popover = activity.popoverPresentationController {
+            popover.sourceView = host.view
+            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 0, height: 0)
+            popover.permittedArrowDirections = []
+        }
+        // After this update, so the presentation is not started inside one.
+        DispatchQueue.main.async {
+            guard host.view.window != nil else { item = nil; context.coordinator.shown = nil; return }
+            host.present(activity, animated: true)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var shown: UUID?
     }
 }
 

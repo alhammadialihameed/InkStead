@@ -27,8 +27,9 @@ final class NoteMenuUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh() + arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+        if !PhoneLibrary.usesTabletShell(app) {
+            // At the largest text sizes on a short screen (the Duo's cover) All notes is below the fold.
+            PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         if fresh {
@@ -72,6 +73,23 @@ final class NoteMenuUITests: XCTestCase {
         Int(app.staticTexts["editor.pageNumber"].firstMatch.label.split(separator: " ").last ?? "") ?? 0
     }
 
+    /// Taps `element` once it is on screen and has stopped moving. A sheet that opens after another
+    /// has closed (Add page in More, then the paper sheet) is still sliding in when it first shows;
+    /// a tap then lands where the button was, not where it ends up.
+    @MainActor
+    private func tapWhenSettled(_ element: XCUIElement, _ what: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "no \(what)")
+        var last = CGRect.null
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            let now = element.frame
+            if now == last, element.isHittable { break }
+            last = now
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        element.tap()
+    }
+
     /// Holds page `number` in the Pages panel (iPad) for its menu.
     @MainActor
     private func holdPage(_ app: XCUIApplication, _ number: Int = 1) {
@@ -93,6 +111,9 @@ final class NoteMenuUITests: XCTestCase {
 
         moreRow(app, "editor.readMode").tap()
         XCTAssertTrue(moreRow(app, "editor.readMode").label.contains("Leave"), "Read mode didn't start")
+        // While reading, what would change the pages is dimmed (T5), not offered and then ignored.
+        XCTAssertFalse(app.buttons["editor.addPage"].firstMatch.isEnabled, "Add page is on in read mode")
+        XCTAssertFalse(app.buttons["editor.changePaper"].firstMatch.isEnabled, "Change paper is on in read mode")
         app.buttons["editor.readMode"].firstMatch.tap()
 
         let count = pageCount(app)
@@ -160,10 +181,12 @@ final class NoteMenuUITests: XCTestCase {
             app.buttons["pageMenu.duplicate"].firstMatch.tap()
         } else {
             moreRow(app, "editor.addPage").tap()
-            app.buttons["template.confirm"].firstMatch.tap()
+            let confirm = app.buttons["template.confirm"].firstMatch
+            tapWhenSettled(confirm, "Add in the paper sheet")
+            XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "the paper sheet stayed open")
         }
         let two = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.pageCount(app) == 2 }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 5), .completed, "no second page")
+        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 10), .completed, "no second page")
         XCTAssertTrue(moreRow(app, "editor.deletePage").isEnabled, "Delete page stays dimmed with two pages")
     }
 
@@ -180,9 +203,10 @@ final class NoteMenuUITests: XCTestCase {
         for id in ids {
             let row = app.buttons[id].firstMatch
             XCTAssertTrue(row.exists, "\(id) is not in More")
-            // Scroll to it where the menu scrolls at this size.
+            // Scroll to it where the menu scrolls at this size, until all of it is inside the window: a
+            // row is hittable as soon as its middle shows, with its bottom still under the edge.
             var tries = 0
-            while !row.isHittable, tries < 8, menu.exists {
+            while !(row.isHittable && window.contains(row.frame)), tries < 8, menu.exists {
                 menu.swipeUp(velocity: .slow)
                 tries += 1
             }
@@ -200,6 +224,8 @@ final class NoteMenuUITests: XCTestCase {
     func testThePageMenuIsASheetOnAnIPhone() throws {
         try XCTSkipIf(isPad, "the iPhone's page menu")
         let app = open()
+        // The open Duo has the iPad layout, where the page menu is a menu, not a sheet.
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         moreRow(app, "editor.overview").tap()
         let page = app.descendants(matching: .any).matching(identifier: "overview.page.1").firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5), "the overview did not open")
@@ -208,12 +234,22 @@ final class NoteMenuUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the page menu is not a sheet")
         for id in ["pageMenu.duplicate", "pageMenu.bookmark", "pageMenu.delete"] {
             let row = app.buttons[id].firstMatch
+            // On a short screen (the Duo's cover, 678 pt) the lower rows are under the sheet's first height, and a
+            // List row off screen is not in the tree: the sheet is dragged up until it shows.
+            for _ in 0..<3 where !row.exists { sheet.swipeUp(velocity: .slow) }
             XCTAssertTrue(row.exists, "\(id) is not in the sheet")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }
-        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
-        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
+        // From the sheet's top edge (its grabber): once the sheet is full height, a drag lower down scrolls its list
+        // instead (run 4, the Duo's cover).
+        // Dragged up to full height above, one swipe down lands on its middle height first (run 5c on the cover):
+        // down again until it closes, at most three times.
+        for _ in 0..<3 where sheet.exists {
+            let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 6))
+            top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            _ = sheet.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 3), "a swipe down did not close the sheet")
         XCTAssertTrue(page.exists, "the overview closed with the sheet")
     }
 }

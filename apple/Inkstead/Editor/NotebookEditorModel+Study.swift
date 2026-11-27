@@ -178,6 +178,7 @@ extension NotebookEditorModel {
                 // The next lasso is a question again.
                 cardDraft = CardDraft(answerMode: .select, deckFile: draft.deckFile, bothWays: draft.bothWays, quick: true)
             } else {
+                closeCardKeyboard()
                 cardDraft = nil
                 toast = EditorToast(message: SL.tr("Flashcard saved"))
             }
@@ -189,12 +190,19 @@ extension NotebookEditorModel {
     }
 
     func endCards() {
+        closeCardKeyboard()
         if quickCards > 0, cardDraft?.quick == true {
             toast = EditorToast(message: SL.tr("\(quickCards) cards made"))
         }
         cardDraft = nil
         quickCards = 0
         madeHere = []
+    }
+
+    /// Puts the keyboard away as the card panel closes. Its answer field had the focus and the keyboard stayed up over
+    /// the lower page on the iPad, so the next lasso tap or tape stroke there landed on the keyboard, not the page.
+    private func closeCardKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Occlusion cards (LRN-07)

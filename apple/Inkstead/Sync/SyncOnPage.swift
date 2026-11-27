@@ -4,10 +4,10 @@ import SwiftUI
 import UIKit
 
 /// Settings › Sync and devices with sync on (flow 7, `design/sync.md`):
-/// "Change method" at the top, the status card with the devices diagram,
-/// then Devices (this device first, the others with when they were last
-/// seen and Revoke, Add a device) beside Options. Under each other in a
-/// narrow sheet or at the accessibility text sizes.
+/// a grouped list like the page with sync off: the status card with the
+/// devices diagram, then Devices (this device first, the others with when
+/// they were last seen, Revoke by swiping or touching and holding, Add a
+/// device) and Options. "Change method" is in the navigation bar.
 struct SyncOnPage: View {
     let info: SyncInfo
     let devices: [SyncDevice]
@@ -23,8 +23,6 @@ struct SyncOnPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 0
 
-    /// Devices beside Options; the settings sheet's page is about 600 wide.
-    private var isWide: Bool { width >= 560 && !typeSize.isAccessibilitySize }
     /// The diagram beside the card's words on a wide page, under them on a
     /// narrower one, and not at all at the accessibility text sizes.
     private var diagram: SyncStatusCard.Diagram {
@@ -33,157 +31,107 @@ struct SyncOnPage: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                HStack {
-                    Spacer()
-                    NavigationLink {
-                        SyncWaysView()
-                    } label: {
-                        Text("Change method")
-                    }
-                    .buttonStyle(InkBarButtonStyle())
-                    .accessibilityIdentifier("sync.changeMethod")
-                }
+        List {
+            Section {
                 SyncStatusCard(info: info, devices: devices, diagram: diagram)
-                if isWide {
-                    HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
-                        devicesGroup.frame(maxWidth: .infinity)
-                        optionsGroup.frame(maxWidth: .infinity)
-                    }
-                } else {
-                    devicesGroup
-                    optionsGroup
-                }
+            }
+            devicesSection
+            optionsSection
+            Section {
                 RestoreDefaultsButton(group: .sync, onRestored: onRestored)
             }
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.bottom, Tokens.Spacing.s8)
         }
+        .listStyle(.insetGrouped)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .background(colors.surface)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    SyncWaysView()
+                } label: {
+                    Text("Change method")
+                }
+                .accessibilityIdentifier("sync.changeMethod")
+            }
+        }
     }
 
     // MARK: Devices
 
-    private var devicesGroup: some View {
-        SyncGroup(title: "Devices", footer: "Tap a device to revoke it, for example when it is lost or sold.") {
-            ForEach(Array(devices.enumerated()), id: \.element.id) { index, device in
-                if index > 0 { Divider().padding(.leading, 56) }
+    private var devicesSection: some View {
+        Section {
+            ForEach(devices) { device in
                 if device.isThisDevice {
                     SyncDeviceLine(device: device)
                 } else {
-                    Menu {
-                        Button(role: .destructive) { onRevoke(device) } label: {
-                            Label("Revoke", systemImage: "xmark.shield")
+                    SyncDeviceLine(device: device)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            InkBarButton(role: .destructive) { onRevoke(device) } label: {
+                                Label("Revoke", systemImage: "xmark.shield")
+                            }
                         }
-                    } label: {
-                        SyncDeviceLine(device: device, showsChevron: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("Shows Revoke"))
+                        .contextMenu {
+                            InkMenuItemButton(role: .destructive) { onRevoke(device) } label: {
+                                Label("Revoke", systemImage: "xmark.shield")
+                            }
+                        }
                 }
             }
-            if !devices.isEmpty { Divider().padding(.leading, 56) }
-            Button(action: onAddDevice) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.onAccentContainer)
-                        .frame(width: 30, height: 30)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.accentContainer))
+            InkTapArea(inList: true, action: onAddDevice) {
+                Label {
                     Text("Add a device")
-                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
+                } icon: {
+                    Image(systemName: "plus")
+                        .foregroundStyle(colors.accent)
                 }
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .frame(minHeight: 52)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("sync.addDevice")
+        } header: {
+            Text("Devices")
+        } footer: {
+            Text("Swipe a device or touch and hold it to revoke it, for example when it is lost or sold.")
         }
     }
 
     // MARK: Options
 
-    private var optionsGroup: some View {
-        SyncGroup(title: "Options", footer: nil) {
+    private var optionsSection: some View {
+        Section {
             SyncStopToggle()
-            Divider().padding(.leading, Tokens.Spacing.s4)
             NavigationLink {
                 RecoveryCodeView(mode: .reveal)
             } label: {
                 SyncOptionLine(title: "Recovery code", detail: "For when you no longer have your other devices")
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("sync.recoveryCode")
-            Divider().padding(.leading, Tokens.Spacing.s4)
             NavigationLink {
                 DiagnosticsView()
             } label: {
                 SyncOptionLine(title: "Diagnostics", detail: "Connection test, export a log without content")
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("sync.diagnostics")
-            Divider().padding(.leading, Tokens.Spacing.s4)
-            Button(role: .destructive, action: onTurnOff) {
-                HStack {
-                    Text("Turn off sync on this device")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(colors.danger)
-                    Spacer()
-                }
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .frame(minHeight: 52)
-                .contentShape(Rectangle())
+            InkTapArea(role: .destructive, inList: true, action: onTurnOff) {
+                Text("Turn off sync on this device")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(colors.danger)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(isWorking)
             .accessibilityIdentifier("sync.turnOff")
+        } header: {
+            Text("Options")
         }
     }
 }
 
-/// A labelled group of rows on a raised card, as the prototype's Devices
-/// and Options.
-private struct SyncGroup<Content: View>: View {
-    let title: LocalizedStringKey
-    let footer: LocalizedStringKey?
-    @ViewBuilder let content: Content
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(.leading, Tokens.Spacing.s1)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) { content }
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
-            if let footer {
-                Text(footer)
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(.horizontal, Tokens.Spacing.s1)
-            }
-        }
-    }
-}
-
-/// A device in the Devices group: "This iPad" for this one, else the dot
+/// A device in the Devices section: "This iPad" for this one, else the dot
 /// and when it was last seen.
 private struct SyncDeviceLine: View {
     let device: SyncDevice
-    var showsChevron = false
 
     @Environment(\.inkColors) private var colors
 
@@ -195,19 +143,13 @@ private struct SyncDeviceLine: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
             }
-            if showsChevron {
-                Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-            }
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .frame(minHeight: 56)
+        .frame(minHeight: Tokens.Size.hitTarget)
         .contentShape(Rectangle())
     }
 }
 
+/// An option that opens a page; the list row draws the chevron.
 private struct SyncOptionLine: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
@@ -215,25 +157,15 @@ private struct SyncOptionLine: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(colors.onSurface)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            Spacer()
-            Image(systemName: "chevron.forward")
-                .font(.caption.weight(.semibold))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(colors.onSurface)
+            Text(detail)
+                .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.vertical, Tokens.Spacing.s3)
-        .frame(minHeight: 52)
-        .contentShape(Rectangle())
+        .padding(.vertical, Tokens.Spacing.s1)
         .accessibilityElement(children: .combine)
     }
 }
@@ -245,7 +177,7 @@ private struct SyncStopToggle: View {
     @State private var isOn = SyncStopAlert.isEnabled
 
     var body: some View {
-        Toggle(isOn: Binding(get: { isOn }, set: { value in
+        InkToggle(isOn: Binding(get: { isOn }, set: { value in
             isOn = value
             if value {
                 Task {
@@ -266,8 +198,6 @@ private struct SyncStopToggle: View {
             }
         }
         .tint(colors.accent)
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.vertical, Tokens.Spacing.s3)
         .accessibilityIdentifier("sync.notifyStopped")
     }
 }
@@ -302,13 +232,11 @@ struct SyncStatusCard: View {
                 Text(verbatim: SyncFacts.encryptedLine(info))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                Button {
+                InkButton(variant: .quiet) {
                     store.syncNow()
                 } label: {
                     Label("Sync now", systemImage: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.borderless)
                 .disabled(info.phase == .offline && !info.isDirect)
                 .padding(.top, Tokens.Spacing.s1)
                 if diagram == .below, !devices.isEmpty {
@@ -321,9 +249,7 @@ struct SyncStatusCard: View {
                 DevicesDiagram(devices: devices)
             }
         }
-        .padding(Tokens.Spacing.s4)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+        .padding(.vertical, Tokens.Spacing.s2)
     }
 
     private var badge: some View {
@@ -331,7 +257,7 @@ struct SyncStatusCard: View {
             Text(verbatim: info.health.title)
                 .font(.caption.weight(.semibold))
         } icon: {
-            Image(systemName: info.health.systemImage)
+            Image(systemName: info.health.systemImage(transports: info.transports))
                 .font(.caption)
         }
         .foregroundStyle(info.health.tint(colors))
@@ -431,6 +357,8 @@ struct DevicesDiagram: View {
 /// "Change method": the ways this library syncs, each with its own switch
 /// or Disconnect, and the clouds that can be added (`design/sync.md`).
 struct SyncWaysView: View {
+    @Environment(LibraryStore.self) private var store
+
     var body: some View {
         List {
             LanSyncSection()
@@ -439,5 +367,7 @@ struct SyncWaysView: View {
         }
         .navigationTitle(Text("Change method"))
         .navigationBarTitleDisplayMode(.inline)
+        // A failed Disconnect says why, over the Settings sheet.
+        .storeErrorAlert(store)
     }
 }

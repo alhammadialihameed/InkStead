@@ -16,7 +16,7 @@ struct EditorAudioOverlay: View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
                 if let menu = model.audio.menu {
-                    Color.black.opacity(0.001)
+                    Color.black.opacity(0.001) // ink-content: an invisible layer that only catches the tap that closes the menu
                         .ignoresSafeArea()
                         .onTapGesture { model.audio.menu = nil }
                     let height = StrokeAudioMenu.height(
@@ -54,6 +54,8 @@ struct EditorAudioOverlay: View {
                 }
                 .padding(.top, 10)
                 .padding(.horizontal, Tokens.Spacing.s4)
+                // The open Duo: in the trailing half, off the hinge.
+                .inFoldHalf()
                 .frame(maxWidth: .infinity)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -73,42 +75,38 @@ struct EditorAudioModifiers: ViewModifier {
     private var recorder: RecordingController { .shared }
     private var player: AudioPlayer { .shared }
 
-    /// The two buttons of the editor's audio alerts: the action, then Cancel, Stop or Not now.
-    @ViewBuilder
-    private func alertButtons(_ first: String, _ firstAction: @escaping () -> Void,
-                              _ second: String, role: ButtonRole, _ secondAction: @escaping () -> Void) -> some View {
-        Button(first, action: firstAction)
-        Button(second, role: role, action: secondAction)
+    /// The two actions of the editor's audio alerts (the Dialog element): Cancel, Stop or Not now first, then the action.
+    private func alertActions(_ first: String, _ firstAction: @escaping () -> Void,
+                              _ second: String, role: InkAlertAction.Role, _ secondAction: @escaping () -> Void) -> [InkAlertAction] {
+        [InkAlertAction(Text(verbatim: second), role: role, action: secondAction),
+         InkAlertAction(Text(verbatim: first), action: firstAction)]
     }
 
     func body(content: Content) -> some View {
         content
-            .alert(Text(audio: "Microphone access is off"), isPresented: $model.audio.showsPermissionAlert) {
-                alertButtons(AudioL10n.tr("Open Settings"), {
+            .inkAlert(
+                Text(audio: "Microphone access is off"),
+                isPresented: $model.audio.showsPermissionAlert,
+                message: Text(audio: "Inkstead needs the microphone to record while you write. You can turn it on in Settings."),
+                actions: alertActions(AudioL10n.tr("Open Settings"), {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }, L10n.tr("Cancel"), role: .cancel, {})
-            } message: {
-                Text(audio: "Inkstead needs the microphone to record while you write. You can turn it on in Settings.")
-            }
-            .alert(
+            )
+            .inkAlert(
                 Text(audio: "Keep recording?"),
-                isPresented: Binding(get: { recorder.asksToContinue && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToContinue = $0 })
-            ) {
-                alertButtons(AudioL10n.tr("Keep recording"), { recorder.asksToContinue = false },
-                             AudioL10n.tr("Stop"), role: .destructive, { Task { await model.stopRecording() } })
-            } message: {
-                Text(verbatim: AudioL10n.format("This recording has been running for %lld hours.", AudioSettings.shared.askAfterHours))
-            }
+                isPresented: Binding(get: { recorder.asksToContinue && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToContinue = $0 }),
+                message: Text(verbatim: AudioL10n.format("This recording has been running for %lld hours.", AudioSettings.shared.askAfterHours)),
+                actions: alertActions(AudioL10n.tr("Keep recording"), { recorder.asksToContinue = false },
+                                      AudioL10n.tr("Stop"), role: .destructive, { Task { await model.stopRecording() } })
+            )
             // Resume after a call: Ask (AUD-04).
-            .alert(
+            .inkAlert(
                 Text(audio: "Resume recording?"),
-                isPresented: Binding(get: { recorder.asksToResume && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToResume = $0 })
-            ) {
-                alertButtons(AudioL10n.tr("Resume"), { recorder.resume() },
-                             AudioL10n.tr("Not now"), role: .cancel, { recorder.asksToResume = false })
-            } message: {
-                Text(audio: "A call paused the recording. Everything up to now is saved.")
-            }
+                isPresented: Binding(get: { recorder.asksToResume && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToResume = $0 }),
+                message: Text(audio: "A call paused the recording. Everything up to now is saved."),
+                actions: alertActions(AudioL10n.tr("Resume"), { recorder.resume() },
+                                      AudioL10n.tr("Not now"), role: .cancel, { recorder.asksToResume = false })
+            )
             .sheet(isPresented: Binding(get: { model.audio.exportURL != nil }, set: { if !$0 { model.audio.exportURL = nil } })) {
                 if let url = model.audio.exportURL {
                     ShareSheet(items: [url])
@@ -150,7 +148,7 @@ struct LibraryMiniPlayer: View {
     var body: some View {
         if let recording = player.recording, !player.notebookPath.isEmpty {
             HStack(spacing: Tokens.Spacing.s2) {
-                Button {
+                InkTapArea {
                     store.open(path: player.notebookPath)
                 } label: {
                     HStack(spacing: Tokens.Spacing.s2) {
@@ -158,7 +156,7 @@ struct LibraryMiniPlayer: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.accent)
                             .frame(width: 30, height: 30)
-                            .background(Circle().fill(colors.accentContainer.opacity(0.6)))
+                            .background(Circle().fill(colors.accentContainer))
                         VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: recording.title)
                                 .font(.footnote.weight(.semibold))
@@ -172,25 +170,22 @@ struct LibraryMiniPlayer: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(audio: "Open the notebook"))
                 Spacer(minLength: Tokens.Spacing.s2)
-                Button(action: player.toggle) {
+                InkTapArea(action: player.toggle) {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .foregroundStyle(colors.onAccent)
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(colors.accent))
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
-                Button { player.stop(save: true) } label: {
+                InkTapArea { player.stop(save: true) } label: {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: 36, height: 36)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(audio: "Close player"))
             }
             .foregroundStyle(colors.onSurface)

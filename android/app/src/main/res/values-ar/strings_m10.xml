@@ -12,10 +12,10 @@
     <string name="finger_nothing">لا شيء</string>
     <string name="fill_mode_stroke">خط</string>
     <string name="fill_mode_fill">تعبئة داخل الخطوط</string>
-    <string name="fill_close_gaps">سدّ الفجوات</string>
+    <string name="fill_close_gaps">سدّ الفجوات حتى</string>
     <string name="fill_gap_mm">%1$s مم</string>
     <string name="fill_under_ink">يلوّن داخل الخطوط، تحت الحبر.</string>
-    <string name="fill_tip_finger">اضغط بإصبع واحد أثناء الكتابة لتعبئة دون فتح هذه اللوحة.</string>
+    <string name="fill_tip_finger">أرِح إصبعًا واحدًا على الصفحة أثناء رسم القلم لتعبئة دون فتح هذه اللوحة.</string>
     <string name="live_math">حساب مباشر</string>
     <string name="live_math_hint">إجابات بعد =، بقيم من هذه الصفحة</string>
     <string name="live_math_off">إيقاف</string>
@@ -29,32 +29,35 @@
     <string name="live_math_hide">إخفاء</string>
     <string name="live_math_missing_title">%1$s غير موجود في هذه الصفحة</string>
     <string name="live_math_missing_body">اكتب %1$s = … في أي مكان من الصفحة وستظهر الإجابة.</string>
-    <string name="live_math_loop_title">هذه الأسطر يعتمد كل منها على الآخر</string>
-    <string name="live_math_loop_body">الأسطر %1$s يستخدم كل منها الآخر. أعطِ أحدها قيمة.</string>
+    <string name="live_math_loop_title">هذه الأسطر يحتاج كل منها إلى الآخر</string>
+    <string name="live_math_loop_body">الأسطر %1$s يستخدم كل منها الآخر. أعطِ أحدها رقمًا، أو غيّر سطرًا كي لا يستخدم الآخر.</string>
     <string name="live_math_undefined_title">غير معرّف</string>
-    <string name="live_math_undefined_body">هنا قسمة على صفر أو خروج عمّا تسمح به الصيغة.</string>
-    <string name="live_math_syntax_title">لا يمكن قراءة هذا السطر</string>
-    <string name="live_math_syntax_body">اكتبه من جديد، أو صحّح طريقة قراءته.</string>
+    <string name="live_math_undefined_body">قسمة على صفر أو قيمة خارج مجال الدالة.</string>
+    <string name="live_math_syntax_title">لا يمكن قراءة هذا السطر بعد</string>
+    <string name="live_math_syntax_body">راجع السطر واكتبه من جديد.</string>
     <string name="live_math_and">%1$s و%2$s</string>
     <string name="live_math_no_reader">يحتاج الحساب المباشر إلى التعرّف على خط اليد، وهو غير موجود في هذا الإصدار من Inkstead.</string>
     <string name="live_math_answer">الناتج %1$s</string>
-    <string name="settings_finger_held">إصبع ثابت</string>
+    <string name="settings_finger_held">الإصبع الثابت</string>
     <string name="settings_finger_held_detail">الإصبع الثابت يمنح القلم عملًا ثانيًا</string>
-    <string name="settings_finger_master">التعديل بالإصبع</string>
-    <string name="settings_finger_master_hint">اضغط بإصبع واحد على الصفحة، فيقوم القلم بعمل آخر حتى ترفع الإصبع.</string>
+    <string name="settings_finger_master">الإصبع الثابت</string>
+    <string name="settings_finger_master_hint">أثناء كتابة القلم، أرِح إصبعًا واحدًا ثابتًا على الصفحة فيقوم القلم بعمل آخر حتى ترفع الإصبع.</string>
     <string name="settings_finger_per_tool">لكل أداة</string>
-    <string name="settings_finger_footer">يتوقف عندما يرسم الإصبع (الإعدادات ← القلم والكتابة اليدوية ← الرسم بالإصبع). تتم مزامنة الاختيارات.</string>
+    <string name="settings_finger_footer">فقط أثناء كتابة القلم أو قبلها مباشرة؛ الإصبع وحده لا يغيّر أي خط. لتقويم خط بالإصبع استخدم «اضغط لرسم شكل» في القلم والكتابة اليدوية. تتم مزامنة الاختيارات.</string>
     <string name="settings_finger_highlighter">قلم التظليل</string>
     <string name="settings_finger_pen">القلم والرصاص والخط</string>
     <string name="settings_finger_eraser">الممحاة</string>
     <string name="settings_finger_lasso">التحديد الحر</string>
     <string name="settings_finger_shapes">الأشكال</string>
     <plurals name="live_math_changed">
-        <item quantity="zero">تغيّر %1$s، ولم تتحدّث أي إجابة</item>
-        <item quantity="one">تغيّر %1$s، وتحدّثت إجابة واحدة</item>
-        <item quantity="two">تغيّر %1$s، وتحدّثت إجابتان</item>
-        <item quantity="few">تغيّر %1$s، وتحدّثت %2$d إجابات</item>
-        <item quantity="many">تغيّر %1$s، وتحدّثت %2$d إجابة</item>
-        <item quantity="other">تغيّر %1$s، وتحدّثت %2$d إجابة</item>
+        <item quantity="zero">تغيّر %1$s · لم تتحدّث أي إجابة</item>
+        <item quantity="one">تغيّر %1$s · تحدّثت إجابة واحدة</item>
+        <item quantity="two">تغيّر %1$s · تحدّثت إجابتان</item>
+        <item quantity="few">تغيّر %1$s · تحدّثت %2$d إجابات</item>
+        <item quantity="many">تغيّر %1$s · تحدّثت %2$d إجابة</item>
+        <item quantity="other">تغيّر %1$s · تحدّثت %2$d إجابة</item>
     </plurals>
+    <string name="live_math_off_tip">هل تريد تشغيل الحساب المباشر؟ تظهر الإجابات بعد = أثناء الكتابة.</string>
+    <string name="live_math_turn_on">تشغيل</string>
+    <string name="live_math_couldnt_read">تعذّرت قراءة المسألة. اكتبها أكبر قليلًا.</string>
 </resources>

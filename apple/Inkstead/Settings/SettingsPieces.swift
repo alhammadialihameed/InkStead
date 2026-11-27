@@ -81,8 +81,8 @@ enum SettingsRestore {
             Task { await StudyReminder.apply(nil) }
         case .privacy:
             let lock = AppLockController.shared
-            lock.setAfter(.immediately)
-            lock.setQuickCapture(true)
+            // One change, checked once if it weakens the lock (quick capture back on).
+            Task { await lock.change(AppLockValue(on: lock.value.on, afterMinutes: AppLockAfter.immediately.rawValue, quickCapture: true)) }
         case .accessibility:
             DisplaySettings.shared.setIncreaseContrast(false)
             settings.setFlag(SyncedSetting.reduceMotion, false)
@@ -106,38 +106,26 @@ struct RestoreDefaultsButton: View {
     @State private var asking = false
 
     var body: some View {
-        Button {
+        InkButton(L10n.tr("Restore \(group.title) defaults"), systemImage: "arrow.counterclockwise", variant: .quiet) {
             asking = true
-        } label: {
-            Label {
-                Text(verbatim: L10n.tr("Restore \(group.title) defaults"))
-            } icon: {
-                Image(systemName: "arrow.counterclockwise")
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(colors.accent)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("settings.restore.\(group.rawValue)")
-        .confirmationDialog(
+        // The Dialog element: Cancel and Restore.
+        .inkAlert(
             Text(verbatim: AO.tr("Restore \(group.title) defaults?")),
             isPresented: $asking,
-            titleVisibility: .visible
-        ) {
-            Button(AO.tr("Restore")) {
-                withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
-                onRestored()
-                let done = AO.tr("Defaults restored for \(group.title)")
-                SettingsNotice.shared.show(done)
-                UIAccessibility.post(notification: .announcement, argument: done)
-            }
-            .accessibilityIdentifier("settings.restore.confirm")
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are."))
-        }
+            message: Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are.")),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AO.tr("Restore"))) {
+                    withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
+                    onRestored()
+                    let done = AO.tr("Defaults restored for \(group.title)")
+                    SettingsNotice.shared.show(done)
+                    UIAccessibility.post(notification: .announcement, argument: done)
+                },
+            ]
+        )
     }
 }
 
@@ -150,9 +138,10 @@ struct ThemeCards: View {
     private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
-        let columns = typeSize.isAccessibilitySize
-            ? [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)]
-            : Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4)
+        // Four in a row while the names fit; from xLarge text the cards wrap
+        // (two by two on a phone), so "Match system" isn't cut off.
+        let minimum: CGFloat = typeSize.isAccessibilitySize ? 150 : (typeSize >= .xLarge ? 120 : 72)
+        let columns = [GridItem(.adaptive(minimum: minimum), spacing: 12, alignment: .top)]
         LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             ForEach(AppTheme.allCases) { theme in
                 card(theme)
@@ -163,7 +152,7 @@ struct ThemeCards: View {
 
     private func card(_ theme: AppTheme) -> some View {
         let on = settings.theme == theme
-        return Button {
+        return InkTapArea(inList: true) {
             InkMotion.themeSwitch { settings.setTheme(theme) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -189,7 +178,6 @@ struct ThemeCards: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("settings.theme.\(theme.rawValue)")
@@ -243,7 +231,7 @@ private struct ThemePreview: View {
                 .stroke(colors.onSurface, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 ForEach(0..<3) { i in
                     Capsule()
-                        .fill(colors.onSurfaceMuted.opacity(0.55))
+                        .fill(colors.surfaceRaised.mix(with: colors.onSurfaceMuted, by: 0.55))
                         .frame(width: w * (i == 2 ? 0.4 : 0.66), height: 2)
                         .offset(x: w * 0.14, y: h * (0.42 + Double(i) * 0.14))
                 }
@@ -263,7 +251,6 @@ private struct ThemePreview: View {
 /// the pen as you go. A finger draws too, without pressure or tilt.
 struct PenTestView: View {
     @Environment(\.inkColors) private var colors
-    @Environment(\.dismiss) private var dismiss
     @State private var meter = PenMeter()
     @State private var clear = 0
 
@@ -306,7 +293,7 @@ struct PenTestView: View {
                 Text(verbatim: L10n.tr("A finger draws without pressure or tilt. Pressure and tilt need Apple Pencil."))
             }
             Section {
-                Button(role: .destructive) {
+                InkButton(variant: .quietDanger, role: .destructive) {
                     clear += 1
                     meter = PenMeter()
                 } label: {
@@ -316,24 +303,9 @@ struct PenTestView: View {
             }
         }
         .navigationTitle(Text(verbatim: L10n.tr("Test page")))
-        // A stroke across the pad would otherwise swipe the page away: the
-        // back swipe is off while the system back button is hidden.
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    dismiss()
-                } label: {
-                    Label {
-                        Text(verbatim: SettingsGroup.pen.title)
-                    } icon: {
-                        Image(systemName: "chevron.backward")
-                    }
-                    .labelStyle(.titleAndIcon)
-                }
-                .accessibilityIdentifier("penTest.back")
-            }
-        }
+        // The system back button stays; only the back swipe is off, as a
+        // stroke across the pad would otherwise swipe the page away.
+        .background(BackSwipeOff().frame(width: 0, height: 0).accessibilityHidden(true))
     }
 
     @ViewBuilder private var meters: some View {
@@ -508,15 +480,17 @@ private final class DrawRecognizer: UIGestureRecognizer {
 struct LockScreenPreview: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    /// The lock's circle, growing with the text.
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 72
 
     var body: some View {
         ZStack {
             colors.surface.ignoresSafeArea()
             VStack(spacing: Tokens.Spacing.s4) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(colors.accent)
-                    .frame(width: 72, height: 72)
+                    .frame(width: badge, height: badge)
                     .background(Circle().fill(colors.accentContainer))
                     .accessibilityHidden(true)
                 Text(verbatim: EL.tr("Inkstead is locked"))
@@ -532,7 +506,7 @@ struct LockScreenPreview: View {
             .frame(maxWidth: 400)
             VStack {
                 Spacer()
-                Button {
+                InkTapArea {
                     dismiss()
                 } label: {
                     Text(verbatim: L10n.tr("Preview · tap to go back"))
@@ -542,7 +516,6 @@ struct LockScreenPreview: View {
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .background(colors.surfaceSunken, in: Capsule())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("lockPreview.back")
                 .padding(.bottom, Tokens.Spacing.s8)
             }
@@ -716,6 +689,7 @@ struct LicensesView: View {
                                     .environment(\.layoutDirection, .leftToRight)
                             }
                             .navigationTitle(Text(verbatim: entry.name))
+                            .settingsDone()
                         } label: {
                             row(entry)
                         }
@@ -751,5 +725,32 @@ struct LicensesView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Turns off the navigation controller's back swipe while its page shows,
+/// and on again when it goes (Settings › Pen and handwriting › Test page).
+private struct BackSwipeOff: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setSwipe(false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            setSwipe(true)
+        }
+
+        private func setSwipe(_ on: Bool) {
+            navigationController?.interactivePopGestureRecognizer?.isEnabled = on
+            // iOS 26 also goes back on a swipe anywhere in the page.
+            if #available(iOS 26, *) {
+                navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = on
+            }
+        }
     }
 }

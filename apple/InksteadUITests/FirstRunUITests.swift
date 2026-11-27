@@ -8,6 +8,11 @@ import XCTest
 /// last step is "Choose how to sync"; a dimmed way can't be picked, and the
 /// button names the choice and opens what it needs.
 final class FirstRunUITests: XCTestCase {
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -53,8 +58,19 @@ final class FirstRunUITests: XCTestCase {
 
         // Settings › General › Show the welcome again.
         app.buttons["settings.open"].firstMatch.tap()
-        let again = app.buttons["settings.welcome"].firstMatch
-        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        // On a phone Settings opens on its groups: General first. On an iPad General is there already.
+        let general = app.buttons["settings.group.general"].firstMatch
+        if general.waitForExistence(timeout: 5) { general.tap() }
+        // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
+        let again = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                     "settings.welcome", "Start the welcome tour again")).firstMatch
+        // Swipe the General list itself (two columns on an iPad); the list makes a row only when it scrolls into view.
+        let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
+        for _ in 0..<6 where !(again.exists && again.isHittable) {
+            let list: XCUIElement = generalList.exists ? generalList : app
+            list.swipeUp()
+        }
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Start the welcome tour again")
         again.tap()
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5), "the welcome did not come back")
     }
@@ -63,7 +79,9 @@ final class FirstRunUITests: XCTestCase {
     /// No pen switches to the finger, and the hand is in Settings afterwards.
     @MainActor
     func testHandStepKeepsTheHandAndTheStripDraws() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
@@ -104,7 +122,13 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let pen = app.buttons["settings.group.pen"].firstMatch
-        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        // The groups list makes only the rows on screen; on a short window (the open Duo) Pen and handwriting can
+        // be below the fold (run 5c), so the list itself is dragged up until it shows.
+        let groups = app.collectionViews.containing(.button, identifier: "settings.group.general").firstMatch
+        for _ in 0..<5 where !(pen.waitForExistence(timeout: 1) && pen.isHittable) {
+            if groups.exists { groups.swipeUp(velocity: .slow) } else { break }
+        }
+        XCTAssertTrue(pen.waitForExistence(timeout: 5), "no Pen and handwriting in Settings")
         pen.tap()
         let card = app.buttons["settings.hand.left"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the Writing hand cards are missing")
@@ -116,7 +140,9 @@ final class FirstRunUITests: XCTestCase {
     /// Sync and devices with "Use same Wi-Fi only".
     @MainActor
     func testChooseHowToSyncOpensWhatTheWayNeeds() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)

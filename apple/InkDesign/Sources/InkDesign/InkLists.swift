@@ -541,6 +541,7 @@ struct InkTileCover<Cover: View>: View {
     let selection: Bool?
     @ViewBuilder let cover: () -> Cover
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -553,13 +554,11 @@ struct InkTileCover<Cover: View>: View {
                                         lineWidth: selection == true ? 2 : 1))
             .overlay(alignment: .topLeading) {
                 if let badge {
-                    Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
-                        .labelStyle(.titleAndIcon)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(badge.isNew ? NotebookTileTokens.new(colors) : NotebookTileTokens.badge(colors))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(badge.isNew ? NotebookTileTokens.newFill(colors) : NotebookTileTokens.badgeFill(colors)))
-                        .padding(6)
+                    // The cover keeps its size while text grows: at the accessibility sizes the badge shows its
+                    // icon alone ("always icon or words"; VoiceOver reads the words). One Label whose style changes,
+                    // not a ViewThatFits: the words stay the same view as they grow.
+                    badgeView(badge, words: !typeSize.isAccessibilitySize).fixedSize()
+                    .padding(6)
                 }
             }
             .overlay(alignment: .bottom) {
@@ -584,6 +583,37 @@ struct InkTileCover<Cover: View>: View {
                     .padding(6)
                 }
             }
+    }
+}
+
+extension InkTileCover {
+    /// Words and icon, or the icon alone with the words kept for VoiceOver.
+    @ViewBuilder
+    private func badgeLabel(_ badge: InkTileBadge, words: Bool) -> some View {
+        Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
+            .labelStyle(InkTileBadgeLabelStyle(words: words))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(badge.label))
+    }
+
+    private func badgeView(_ badge: InkTileBadge, words: Bool) -> some View {
+        badgeLabel(badge, words: words)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(badge.isNew ? NotebookTileTokens.new(colors) : NotebookTileTokens.badge(colors))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(badge.isNew ? NotebookTileTokens.newFill(colors) : NotebookTileTokens.badgeFill(colors)))
+    }
+}
+
+/// The tile badge: icon and words, or the icon alone when the words no longer fit across the cover.
+private struct InkTileBadgeLabelStyle: LabelStyle {
+    let words: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            if words { configuration.title }
+        }
     }
 }
 

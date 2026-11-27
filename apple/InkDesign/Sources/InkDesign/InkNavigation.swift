@@ -24,11 +24,18 @@ private struct InkToolbarModifier: ViewModifier {
     @Environment(\.inkColors) private var colors
 
     func body(content: Content) -> some View {
-        content
-            #if os(iOS)
-            .toolbarBackground(ToolbarTokens.bar(colors), for: .navigationBar)
-            #endif
-            .tint(ToolbarTokens.action(colors))
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            // iOS 26: the system's Liquid Glass bar; a background here would flatten it (HIG: Toolbars, Materials).
+            content.tint(ToolbarTokens.action(colors))
+        } else {
+            content
+                .toolbarBackground(ToolbarTokens.bar(colors), for: .navigationBar)
+                .tint(ToolbarTokens.action(colors))
+        }
+        #else
+        content.tint(ToolbarTokens.action(colors))
+        #endif
     }
 }
 
@@ -118,6 +125,9 @@ enum InkTabBarAppearance {
     @MainActor
     static func apply(_ colors: Tokens.Color) {
         #if os(iOS)
+        // iOS 26: the system draws the glass tab bar and picks each icon's variant; only the tint (the chosen tab)
+        // is ours. An opaque appearance here would turn the glass into a flat bar (HIG: Tab bars, Materials).
+        if #available(iOS 26, *) { return }
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = UIColor(TabBarTokens.bar(colors))

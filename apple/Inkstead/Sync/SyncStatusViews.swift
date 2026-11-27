@@ -7,15 +7,20 @@ import UIKit
 // iPad sidebar, its details popover, and the row on the iPhone's Notes tab.
 
 extension SyncHealth {
-    var systemImage: String {
+    /// The state's symbol, the same in the sidebar card, the phone's row,
+    /// the details and the settings page. The iCloud symbols are Apple's
+    /// for iCloud only: they show only while iCloud is the one way this
+    /// library syncs; every other way gets the neutral sync arrows.
+    func systemImage(transports: [SyncTransport]) -> String {
+        let iCloudOnly = transports == [.iCloud]
         switch self {
-        case .off where LibraryStore.isInFolder: "folder"
-        case .off: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-        case .upToDate: "checkmark.icloud"
-        case .sending: "arrow.triangle.2.circlepath.icloud"
-        case .connecting: "icloud"
-        case .offline: "icloud.slash"
-        case .attention: "exclamationmark.icloud"
+        case .off where LibraryStore.isInFolder: return "folder"
+        case .off: return UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        case .upToDate: return iCloudOnly ? "checkmark.icloud" : "arrow.triangle.2.circlepath"
+        case .sending: return iCloudOnly ? "arrow.triangle.2.circlepath.icloud" : "arrow.triangle.2.circlepath"
+        case .connecting: return iCloudOnly ? "icloud" : "ellipsis.circle"
+        case .offline: return iCloudOnly ? "icloud.slash" : "wifi.slash"
+        case .attention: return iCloudOnly ? "exclamationmark.icloud" : "exclamationmark.arrow.triangle.2.circlepath"
         }
     }
 
@@ -73,15 +78,19 @@ enum SyncTime {
 /// The icon in its tinted square, as the sidebar card and the settings header show it.
 struct SyncHealthIcon: View {
     let health: SyncHealth
+    /// The ways this library syncs: they pick the symbol (iCloud's only for iCloud).
+    var transports: [SyncTransport] = []
+    /// The square's size at the default text size; it grows with the text.
     var size: CGFloat = 32
 
     @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
 
     var body: some View {
-        Image(systemName: health.systemImage)
+        Image(systemName: health.systemImage(transports: transports))
             .font(.subheadline)
             .foregroundStyle(health.tint(colors))
-            .frame(width: size, height: size)
+            .frame(width: size * scale, height: size * scale)
             .background(
                 RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
                     .fill(health.background(colors))
@@ -109,6 +118,8 @@ struct SidebarSyncCard: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var showsDetails = false
+    /// The window is compact (Split View, Slide Over): the popover shows as a sheet.
+    @State private var windowIsCompact = false
 
     private var indexing: Bool {
         store.isIndexing && store.indexIsSlow && !store.indexState.ready
@@ -123,11 +134,11 @@ struct SidebarSyncCard: View {
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s2) {
-            Button {
+            InkTapArea {
                 if info.isEnabled { showsDetails = true } else { onSyncSettings() }
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    SyncHealthIcon(health: info.health)
+                    SyncHealthIcon(health: info.health, transports: info.transports)
                     VStack(alignment: .leading, spacing: 0) {
                         // The same word as the details and Sync settings (item C3).
                         // One line in every language: a long word shrinks a
@@ -185,29 +196,32 @@ struct SidebarSyncCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Shows sync details and your devices"))
             .accessibilityIdentifier("sidebar.sync")
             .popover(isPresented: $showsDetails, arrowEdge: .leading) {
                 SyncDetailsView(
                     onAddDevice: { showsDetails = false; onAddDevice() },
-                    onSettings: { showsDetails = false; onSyncSettings() }
+                    onSettings: { showsDetails = false; onSyncSettings() },
+                    isSheet: windowIsCompact
                 )
                 .environment(store)
                 .inkThemed()
                 .frame(minWidth: 340, idealWidth: 360)
+                // In compact width (Split View, Slide Over) a sheet sized to
+                // the card, with Done (SyncDetailsView).
                 .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
 
-            Button(action: onSettings) {
+            InkTapArea(action: onSettings) {
                 Image(systemName: "gearshape")
                     .font(.body)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityLabel(Text("Settings"))
             .accessibilityIdentifier("settings.open")
@@ -224,6 +238,54 @@ struct SidebarSyncCard: View {
                 .strokeBorder(colors.outline, lineWidth: 1)
         )
         .inkAnimation(Tokens.Motion.syncStatus, value: info.health)
+        .background(WindowSizeClassReader(isCompact: $windowIsCompact).accessibilityHidden(true))
+    }
+}
+
+/// Whether the window (not this view) has the compact width, where a
+/// popover is shown as a sheet. Inside a popover SwiftUI reports compact
+/// too, so the presenter asks the window.
+private struct WindowSizeClassReader: UIViewRepresentable {
+    @Binding var isCompact: Bool
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.onChange = { compact in isCompact = compact }
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.onChange = { compact in isCompact = compact }
+    }
+
+    final class Probe: UIView {
+        var onChange: ((Bool) -> Void)?
+        private var last: Bool?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { return nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            report()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            report()
+        }
+
+        private func report() {
+            guard let window else { return }
+            let compact = window.traitCollection.horizontalSizeClass == .compact
+            guard compact != last else { return }
+            last = compact
+            DispatchQueue.main.async { [weak self] in self?.onChange?(compact) }
+        }
     }
 }
 
@@ -234,16 +296,39 @@ struct SidebarSyncCard: View {
 struct SyncDetailsView: View {
     let onAddDevice: () -> Void
     let onSettings: () -> Void
+    /// Shown as a sheet (compact width) instead of a popover: gets a bar with Done.
+    var isSheet = false
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
     @State private var devices: [SyncDevice] = []
 
     var body: some View {
+        if isSheet {
+            // Shown as a sheet: a bar with Done, and the card scrolls.
+            NavigationStack {
+                ScrollView { card }
+                    .background(colors.surfaceRaised)
+                    .navigationTitle(Text("Sync"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            InkBarButton("Done") { dismiss() }
+                                .accessibilityIdentifier("sync.details.done")
+                        }
+                    }
+            }
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         let info = store.syncInfo
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             HStack(spacing: Tokens.Spacing.s3) {
-                SyncHealthIcon(health: info.health, size: 40)
+                SyncHealthIcon(health: info.health, transports: info.transports, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: info.health.title)
                         .font(.headline)
@@ -281,7 +366,6 @@ struct SyncDetailsView: View {
                 HStack(spacing: Tokens.Spacing.s2) { detailButtons }
                 VStack(spacing: Tokens.Spacing.s2) { detailButtons }
             }
-            .buttonStyle(InkBarButtonStyle())
         }
         .padding(Tokens.Spacing.s4)
         .background(colors.surfaceRaised)
@@ -300,13 +384,13 @@ struct SyncDetailsView: View {
 
 extension SyncDetailsView {
     @ViewBuilder fileprivate var detailButtons: some View {
-        Button(action: onAddDevice) {
+        InkButton(variant: .secondary, action: onAddDevice) {
             Label("Add device", systemImage: "plus")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.addDevice")
-        Button(action: onSettings) {
+        InkButton(variant: .secondary, action: onSettings) {
             Label("Sync settings", systemImage: "gearshape")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -452,13 +536,14 @@ struct DeviceRow: View {
     var showsLastSeen = true
 
     @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .subheadline) private var box: CGFloat = 30
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: device.systemImage)
                 .font(.subheadline)
                 .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
-                .frame(width: 30, height: 30)
+                .frame(width: box, height: box)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
                         .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
@@ -510,7 +595,7 @@ struct SyncStatusRow: View {
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s3) {
-            SyncHealthIcon(health: info.health, size: 28)
+            SyncHealthIcon(health: info.health, transports: info.transports, size: 28)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: info.health.title)
                     .font(.subheadline.weight(.medium))

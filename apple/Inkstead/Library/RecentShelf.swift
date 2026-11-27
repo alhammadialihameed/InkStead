@@ -15,8 +15,7 @@ struct RecentShelf: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s4) {
                 ForEach(entries) { entry in
-                    Button { open(entry) } label: { RecentTile(entry: entry) }
-                        .buttonStyle(.plain)
+                    InkTapArea { open(entry) } label: { RecentTile(entry: entry) }
                 }
             }
             .scrollTargetLayout()

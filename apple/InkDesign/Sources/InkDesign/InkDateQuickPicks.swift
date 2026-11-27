@@ -169,12 +169,14 @@ private struct InkQuickPickButton: ButtonStyle {
 /// Lays its children out in lines, left to right (right to left in Arabic), wrapping when a line is full.
 struct InkFlowLayout: Layout {
     var spacing: CGFloat
+    /// Takes the width of its widest row, not all the width it is offered (the edit bar).
+    var hugs = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = lines(width: proposal.width ?? .infinity, subviews)
         let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
         let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
+        return CGSize(width: hugs ? width : proposal.width ?? width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

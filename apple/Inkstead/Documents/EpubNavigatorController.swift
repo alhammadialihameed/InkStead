@@ -391,8 +391,8 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             preferences.textColor = nil
         case .dark:
             preferences.theme = .dark
-            preferences.backgroundColor = ReadiumNavigator.Color(hex: String(format: "#%06X", theme.pageHex))
-            preferences.textColor = ReadiumNavigator.Color(hex: String(format: "#%06X", theme.textHex))
+            preferences.backgroundColor = ReadiumNavigator.Color(hex: String(format: "#%06X", theme.pageHex)) // ink-content: the reader theme's page, handed to Readium
+            preferences.textColor = ReadiumNavigator.Color(hex: String(format: "#%06X", theme.textHex)) // ink-content: the reader theme's text, handed to Readium
         case .black:
             preferences.theme = .dark
             preferences.backgroundColor = nil
@@ -451,7 +451,7 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
         let decorations = highlights.compactMap { highlight -> Decoration? in
             guard let cfi = highlight.cfi, cfi.hasPrefix("{"), let locator = try? Locator(jsonString: cfi) else { return nil }
             let color = InkColor(hex: highlight.color) ?? InkColor(red: 1, green: 0.88, blue: 0.3)
-            let tint = UIColor(red: color.red, green: color.green, blue: color.blue, alpha: 1)
+            let tint = UIColor(red: color.red, green: color.green, blue: color.blue, alpha: 1) // ink-content: the highlight's own color
             let style = tinted
                 ? Decoration.Style(id: Self.tintedHighlight, config: Decoration.Style.HighlightConfig(tint: tint))
                 : .highlight(tint: tint)

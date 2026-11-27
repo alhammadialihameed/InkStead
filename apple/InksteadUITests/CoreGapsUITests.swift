@@ -31,10 +31,7 @@ final class CoreGapsUITests: XCTestCase {
 
     @MainActor
     private func openSidebar(_ id: String, _ app: XCUIApplication) {
-        let item = app.buttons[id].firstMatch
-        for _ in 0..<4 where !(item.exists && item.isHittable) {
-            app.swipeUp()
-        }
+        let item = SidebarList.row(app, id)
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the sidebar")
         item.tap()
     }
@@ -66,9 +63,15 @@ final class CoreGapsUITests: XCTestCase {
         app.buttons["settings.open"].firstMatch.tap()
         let general = app.buttons["settings.group.general"].firstMatch
         if general.waitForExistence(timeout: 5) { general.tap() }
-        let add = app.buttons["settings.welcomeNotebook"].firstMatch
-        for _ in 0..<5 where !(add.exists && add.isHittable) {
-            app.swipeUp()
+        // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
+        let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                   "settings.welcomeNotebook", "Add the Welcome notebook again")).firstMatch
+        // Swipe the General list itself: on an iPad Settings has two columns, and the app's middle is not the list.
+        // The list makes a row only when it scrolls into view.
+        let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
+        for _ in 0..<6 where !(add.exists && add.isHittable) {
+            let list: XCUIElement = generalList.exists ? generalList : app
+            list.swipeUp()
         }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add the Welcome notebook again")
         XCTAssertTrue(add.isEnabled)
@@ -182,7 +185,12 @@ final class CoreGapsUITests: XCTestCase {
         let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Draw with finger")).firstMatch
         XCTAssertTrue(finger.waitForExistence(timeout: 5), "no Draw with finger")
         finger.tap()
-        app.buttons["pdf.annotate"].firstMatch.tap()
+        // The menu closes, and Annotate is on, before the finger writes: a tap that only closed the menu left the
+        // reader in select, so the stroke went nowhere (iPad).
+        let annotate = app.buttons["pdf.annotate"].firstMatch
+        XCTAssertTrue(finger.waitForNonExistence(timeout: 3), "the More menu stayed open after Draw with finger")
+        annotate.tap()
+        XCTAssertTrue(annotate.waitForSelection(true), "Annotate did not turn on")
         let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
@@ -207,7 +215,7 @@ final class CoreGapsUITests: XCTestCase {
         let addOutline = app.buttons["pdf.ownOutline.add"].firstMatch
         XCTAssertTrue(addOutline.waitForExistence(timeout: 5), "no Your outline")
         addOutline.tap()
-        let save = app.alerts.buttons["Save"].firstMatch
+        let save = app.buttons["Save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5), "no title to give")
         save.tap()
         XCTAssertTrue(app.buttons["pdf.ownOutline.entry"].firstMatch.waitForExistence(timeout: 5), "the entry is not listed")

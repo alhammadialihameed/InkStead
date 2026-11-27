@@ -13,6 +13,9 @@ private struct LibraryChrome: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     /// M9: the window this is; each window keeps its own tabs.
     @Environment(\.inksteadWindow) private var window
+    /// On the open iPhone Duo: where the hinge is (FoldLayout).
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
@@ -124,7 +127,7 @@ private struct LibraryChrome: ViewModifier {
                 cover.shownChanged(shown)
             }
             .environment(\.inkOpenNamespace, openNamespace)
-            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
+            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store).clearOfFold() }
             .studyTimerOverlay()
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
@@ -159,6 +162,10 @@ private struct LibraryChrome: ViewModifier {
                     // and a finger stroke down the page is one: the open items
                     // close with Back or Library only.
                     .interactiveDismissDisabled()
+                    // The open Duo: the editors take their compact form while the hinge splits the window, each
+                    // bar kept to one half (docs/design-system/folds.md, step 2).
+                    .environment(\.foldOffset, foldOffset)
+                    .environment(\.horizontalSizeClass, foldOffset == nil ? horizontalSizeClass : .compact)
                     .environment(store)
                     .studyTimerOverlay()
                     .inkThemed()
@@ -240,25 +247,25 @@ private struct LibraryChrome: ViewModifier {
             .importSheet(store)
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
-            .alert(
+            // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
+            .inkAlert(
                 Text("Something went wrong"),
-                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.errorMessage ?? "")
-            }
-            .alert(
+                isPresented: Binding(
+                    get: { store.errorMessage != nil && StoreErrorHosts.shared.isEmpty(for: store) },
+                    set: { if !$0 { store.errorMessage = nil } }
+                ),
+                message: Text(verbatim: store.errorMessage ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
+            .inkAlert(
                 Text(verbatim: NotebookImportL10n.tr("Notebook imported")),
                 isPresented: Binding(
                     get: { store.notebookImportSummary != nil && store.errorMessage == nil },
                     set: { if !$0 { store.notebookImportSummary = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.notebookImportSummary ?? "")
-            }
+                ),
+                message: Text(verbatim: store.notebookImportSummary ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
     }
 }
 

@@ -32,16 +32,14 @@ final class StudyCardsUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
+        EditorPage.openNewNotebook(app)
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
 
         // Two words of "handwriting".
         func scribble(_ y: CGFloat) {
-            let a = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y))
-            let b = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: y + 0.02))
+            let a = EditorPage.point(app, canvas, 0.3, y)
+            let b = EditorPage.point(app, canvas, 0.55, y + 0.02)
             a.press(forDuration: 0.1, thenDragTo: b)
         }
         scribble(0.2)
@@ -50,7 +48,7 @@ final class StudyCardsUITests: XCTestCase {
 
         // Lasso the first one: a tap selects what is under it.
         app.buttons["tool.lasso"].firstMatch.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.21)).tap()
+        EditorPage.point(app, canvas, 0.42, 0.21).tap()
         let more = app.buttons["selection.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "lasso bar not shown")
         more.tap()
@@ -68,7 +66,7 @@ final class StudyCardsUITests: XCTestCase {
         sleep(2)
 
         // The second one as an occlusion card with one shape.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.46)).tap()
+        EditorPage.point(app, canvas, 0.42, 0.46).tap()
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
         let occlusion = app.buttons["selection.occlusion"].firstMatch

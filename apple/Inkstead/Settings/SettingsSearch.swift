@@ -209,56 +209,55 @@ struct SettingsSearchResults: View {
         let hits = SettingsSearch.hits(query)
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         if hits.isEmpty {
-            Text(SettingsSearchResults.nothingFound(colors: colors))
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .padding(.top, 10)
-                .padding(.horizontal, 4)
-                .accessibilityIdentifier("settings.search.none")
+            Section {
+                Text(SettingsSearchResults.nothingFound(colors: colors))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("settings.search.none")
+            }
         } else {
-            Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(EdgeInsets(top: 2, leading: 4, bottom: 6, trailing: 4))
-                .accessibilityIdentifier("settings.search.count")
-            ForEach(hits) { hit in
-                Button {
-                    open(hit.entry)
-                } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: hit.entry.place)
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                        Text(SettingsSearchResults.title(hit))
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                        if let synonym = hit.synonym {
-                            Text(verbatim: L10n.tr("matches “\(synonym)”"))
+            Section {
+                ForEach(hits) { hit in
+                    InkTapArea(inList: true) {
+                        open(hit.entry)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: hit.entry.place)
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
+                            Text(SettingsSearchResults.title(hit, colors))
+                                .font(.body)
+                                .foregroundStyle(colors.onSurface)
+                            if let synonym = hit.synonym {
+                                Text(verbatim: L10n.tr("matches “\(synonym)”"))
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
                         }
+                        .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, Tokens.Spacing.s2)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("settings.search.hit")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("settings.search.hit")
+            } header: {
+                Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
+                    .textCase(nil)
+                    .accessibilityIdentifier("settings.search.count")
             }
         }
     }
 
     /// The name with the matched part on the search highlight.
-    static func title(_ hit: SettingsHit) -> AttributedString {
+    static func title(_ hit: SettingsHit, _ colors: Tokens.Color) -> AttributedString {
         var text = AttributedString(hit.entry.title)
         if let mark = hit.mark,
            let lower = AttributedString.Index(mark.lowerBound, within: text),
            let upper = AttributedString.Index(mark.upperBound, within: text) {
-            text[lower..<upper].backgroundColor = Tokens.Ink.hlYellow.opacity(0.45)
+            // The Search result element's match colors.
+            text[lower..<upper].backgroundColor = SearchResultTokens.matchFill(colors)
+            text[lower..<upper].foregroundColor = SearchResultTokens.match(colors)
         }
         return text
     }

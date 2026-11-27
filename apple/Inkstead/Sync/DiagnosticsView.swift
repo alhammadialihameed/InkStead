@@ -23,7 +23,7 @@ struct DiagnosticsView: View {
         let info = store.syncInfo
         List {
             Section {
-                Button {
+                InkButton(variant: .quiet) {
                     Task { await runTest() }
                 } label: {
                     HStack {

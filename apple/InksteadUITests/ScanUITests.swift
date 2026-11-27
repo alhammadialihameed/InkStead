@@ -44,8 +44,8 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["scan.thumb.1"].firstMatch.isSelected, "moved page not selected")
         try capture("review", app)
 
-        // Rotate, Greyscale, then the crop: Whole photo, Done.
-        app.buttons["scan.rotate"].firstMatch.tap()
+        // Greyscale, then the crop: Whole photo, Done. ("Results" stays upright: the sample pages are upright, and a
+        // page turned sideways here is read through the sideways pass, which ScanTests covers.)
         app.buttons["scan.filter.greyscale"].firstMatch.tap()
         XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected)
         app.buttons["scan.crop"].firstMatch.tap()
@@ -55,8 +55,9 @@ final class ScanUITests: XCTestCase {
         app.buttons["scan.crop.done"].firstMatch.tap()
         XCTAssertTrue(pill.label.contains("Whole photo"), pill.label)
 
-        // Delete the last page.
+        // Rotate the last page, then delete it.
         app.buttons["scan.thumb.3"].firstMatch.tap()
+        app.buttons["scan.rotate"].firstMatch.tap()
         app.buttons["scan.delete"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Save 2 pages"].waitForExistence(timeout: 5), "page not deleted")
 
@@ -70,21 +71,23 @@ final class ScanUITests: XCTestCase {
         try capture("save", app)
         go.tap()
 
-        // The PDF opens: recognizing, then recognized.
+        // The PDF opens and its text is recognized at once. The progress bar and the "Text recognized" toast
+        // (4 s) can come and go before a wait for them starts (two pages read in a second or two), so they
+        // are only captured when seen; what stays is the recognized text, which the reader's search finds.
         XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "PDF not opened")
-        if app.descendants(matching: .any)["scan.ocr.progress"].firstMatch.waitForExistence(timeout: 5) { try capture("recognizing", app) }
+        if app.descendants(matching: .any)["scan.ocr.progress"].firstMatch.exists { try capture("recognizing", app) }
         let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 2 pages")).firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 90), "text not recognized")
-        try capture("recognized", app)
+        if done.exists { try capture("recognized", app) }
 
-        // The recognized text is found in the reader.
+        // The recognized text is found in the reader: the count fills in as the pages are read (the reader
+        // searches again after each page).
         app.buttons["pdf.search"].firstMatch.tap()
-        let field = app.textFields["pdf.search.field"].firstMatch
+        let field = app.searchFields["pdf.search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Results")
         // "Results" on page 1 and "the results" on page 2, read from the scan.
-        XCTAssertTrue(app.staticTexts["2 results"].firstMatch.waitForExistence(timeout: 10), "recognized text not found")
+        XCTAssertTrue(app.staticTexts["2 results"].firstMatch.waitForExistence(timeout: 150), "text not recognized: the scan's words are not found")
         try capture("search", app)
     }
 
@@ -201,9 +204,9 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 20), "notebook not opened")
         let reading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Recognizing text on 3 pages")).firstMatch
         if reading.waitForExistence(timeout: 10) { try capture("notebook-recognizing", app) }
-        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 3 scanned pages")).firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 120), "scanned pages not recognized")
-        try capture("notebook-recognized", app)
+        // The "Text recognized" toast lasts seconds and reading three pages took over two minutes on a busy
+        // iPad simulator (the toast came after a 120 s wait), so the test waits for what stays: the find bar
+        // below finding a printed word, which it does again when the reading ends.
 
         // The pages panel shows the scans.
         app.buttons["editor.pages"].firstMatch.tap()
@@ -214,13 +217,23 @@ final class ScanUITests: XCTestCase {
         app.buttons["editor.pages"].firstMatch.tap()
 
         // The find bar finds a printed word.
-        app.buttons["editor.findBar"].firstMatch.tap()
-        let field = app.textFields["find.field"].firstMatch
+        // Find in notebook is in More (Ali, 2026-11-26).
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        app.buttons["editor.find"].firstMatch.tap()
+        // An InkSearchField since #727: a multi-line SwiftUI field with the search trait, so it is a text view or a
+        // search field to XCUITest, not a text field.
+        let field = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND (elementType == %d OR elementType == %d OR elementType == %d)", "find.field",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue,
+            XCUIElement.ElementType.searchField.rawValue
+        )).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
         field.tap()
         field.typeText("pendulum")
         let position = app.staticTexts["find.position"].firstMatch
-        XCTAssertTrue(position.waitForExistence(timeout: 30), "no match count")
+        XCTAssertTrue(position.waitForExistence(timeout: 240), "scanned pages not recognized: no match count")
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 3 scanned pages")).firstMatch
+        if done.exists { try capture("notebook-recognized", app) }
         XCTAssertTrue(position.label.hasPrefix("1 of"), position.label)
         sleep(1)
         try capture("find-bar", app)
@@ -232,7 +245,7 @@ final class ScanUITests: XCTestCase {
         sleep(1)
         try capture("library-tile", app)
         app.buttons["sidebar.search"].firstMatch.tap()
-        let query = app.textFields["search.field"].firstMatch
+        let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
         query.typeText("pendulum")
@@ -272,7 +285,7 @@ final class ScanUITests: XCTestCase {
         app.buttons["editor.back"].firstMatch.tap()
 
         app.buttons["sidebar.search"].firstMatch.tap()
-        let query = app.textFields["search.field"].firstMatch
+        let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
         query.typeText("pendulum")

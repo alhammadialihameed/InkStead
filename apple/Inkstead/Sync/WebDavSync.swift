@@ -16,7 +16,7 @@ struct WebDavSyncSection: View {
         Section {
             if store.syncInfo.transports.contains(.webDav), let account = store.backend?.webDavSyncAccount() {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: SyncTransport.webDav.systemImage)
+                    Image(systemName: SyncTransport.webDav.symbol)
                         .foregroundStyle(colors.accent)
                         .frame(width: 28)
                         .accessibilityHidden(true)
@@ -30,22 +30,19 @@ struct WebDavSyncSection: View {
                             .environment(\.layoutDirection, .leftToRight)
                     }
                     Spacer(minLength: Tokens.Spacing.s2)
-                    Button("Disconnect", role: .destructive) { disconnecting = true }
-                        .buttonStyle(.borderless)
-                        .font(.subheadline)
+                    InkButton("Disconnect", variant: .quietDanger, role: .destructive) { disconnecting = true }
                         .accessibilityIdentifier("sync.webdav.disconnect")
                 }
                 .accessibilityElement(children: .contain)
-                .confirmationDialog(
+                .inkAlert(
                     Text("Stop syncing through this server?"),
                     isPresented: $disconnecting,
-                    titleVisibility: .visible
-                ) {
-                    Button("Disconnect", role: .destructive) { store.disconnectWebDav() }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here.")
-                }
+                    message: Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here."),
+                    actions: [
+                        InkAlertAction(Text("Cancel"), role: .cancel),
+                        InkAlertAction(Text("Disconnect"), role: .destructive) { store.disconnectWebDav() },
+                    ]
+                )
                 NavigationLink {
                     WebDavSyncSetupView()
                 } label: {
@@ -56,7 +53,7 @@ struct WebDavSyncSection: View {
                 NavigationLink {
                     WebDavSyncSetupView()
                 } label: {
-                    Label("Use WebDAV or Nextcloud", systemImage: SyncTransport.webDav.systemImage)
+                    Label("Use WebDAV or Nextcloud", systemImage: SyncTransport.webDav.symbol)
                 }
                 .accessibilityIdentifier("sync.webdav")
             }
@@ -84,6 +81,8 @@ struct WebDavSyncSetupView: View {
             }
             .navigationTitle(Text("WebDAV or Nextcloud"))
             .navigationBarTitleDisplayMode(.inline)
+            // The form shows the error itself; no alert over it.
+            .storeErrorAlert(store, showsAlert: false)
         }
     }
 
@@ -139,7 +138,7 @@ struct JoinFromWebDavView: View {
                 if let waiting = flow.waiting {
                     JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
                 } else {
-                    LibrarySwitchProgress()
+                    LibrarySwitchProgress(isCancelling: flow.isCancelled) { flow.cancelJoin() }
                 }
             }
         }

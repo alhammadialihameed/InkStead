@@ -98,6 +98,8 @@ data class CanvasState(
     val pointShapePage: String = "",
     val notice: CanvasNotice? = null,
     val noticeCount: Int = 0,
+    /** The notice's count is of strokes alone ("14 strokes"), not of mixed items ("3 items"). */
+    val noticeStrokes: Boolean = false,
     val prefs: CanvasPrefs = CanvasPrefs(),
 )
 
@@ -158,8 +160,9 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         listeners.toList().forEach { it(next) }
     }
 
-    fun notify(notice: CanvasNotice, count: Int = 0) = update { it.copy(notice = notice, noticeCount = count) }
-    fun noticeShown() = update { it.copy(notice = null, noticeCount = 0) }
+    fun notify(notice: CanvasNotice, count: Int = 0, strokes: Boolean = false) =
+        update { it.copy(notice = notice, noticeCount = count, noticeStrokes = strokes) }
+    fun noticeShown() = update { it.copy(notice = null, noticeCount = 0, noticeStrokes = false) }
 
     // Settings
 
@@ -686,14 +689,16 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         val p = page ?: return null
         val fragment = p.copy(sel)
         val svg = runCatching { p.fragmentSvg(fragment) }.getOrDefault("")
-        notice?.let { notify(it) }
+        // Flow 2 (`e2_lasso_copied`): "14 strokes copied".
+        notice?.let { notify(it, sel.size, sel.objects.isEmpty()) }
         return fragment to svg
     }
 
     fun cut(): Pair<String, String>? {
+        val sel = selection ?: return null
         val copied = copy(null) ?: return null
         editor.deleteSelection()
-        notify(CanvasNotice.Cut)
+        notify(CanvasNotice.Cut, sel.size, sel.objects.isEmpty())
         return copied
     }
 
@@ -704,7 +709,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         val fragment = p.copy(sel)
         val change = guarded { p.paste(fragment, bounds.x + 24f, bounds.y + 24f) }
         apply(change)
-        if (change != null) notify(CanvasNotice.Duplicated)
+        if (change != null) notify(CanvasNotice.Duplicated, sel.size, sel.objects.isEmpty())
     }
 
     /** Pastes a fragment with its top left at ([x], [y]), and selects what came in. */
@@ -891,6 +896,10 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     /** Insert › Sticky note: a 60 mm note centred at the page point ([x], [y]). */
     fun addStickyNote(x: Float, y: Float): CanvasObject? =
         add(StickyNote.newJson(x - StickyNote.SIDE / 2, y - StickyNote.SIDE / 2, stickyColor, stickiesStartFolded))
+
+    /** "Put on page" from Ask (`f14_ask_the_answer_on_the_page`): an open blue note with [text], its top left at ([x], [y]). */
+    fun addAnswerNote(x: Float, y: Float, text: String): CanvasObject? =
+        add(StickyNote.newJson(x, y, StickyNote.COLORS[2], folded = false, text = text))
 
     /** Opens or folds a note; one opened [byTap] folds back on the next tap elsewhere. */
     fun setStickyFolded(id: String, folded: Boolean, byTap: Boolean = false) {

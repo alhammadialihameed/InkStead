@@ -56,27 +56,29 @@ struct SyncSettingsView: View {
                 .environment(store)
                 .inkThemed()
         }
-        .confirmationDialog(
+        // The dialog clears `revoking` (its isPresented) before Revoke runs, so Revoke keeps the device it was opened for.
+        .inkAlert(
             Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")?")),
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
-            titleVisibility: .visible,
-            presenting: revoking
-        ) { device in
-            Button("Revoke", role: .destructive) { revoke(device) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("It can no longer send or receive changes, and new changes use a new key it does not have. Its own copy stays on it; if it connects again, it is offered to delete it.")
-        }
-        .confirmationDialog(
+            message: Text("It can no longer send or receive changes, and new changes use a new key it does not have. Its own copy stays on it; if it connects again, it is offered to delete it."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Revoke"), role: .destructive) { [revoking] in
+                    if let revoking { revoke(revoking) }
+                },
+            ]
+        )
+        .inkAlert(
             Text("Turn off sync on this device?"),
             isPresented: $confirmsTurnOff,
-            titleVisibility: .visible
-        ) {
-            Button("Turn off sync", role: .destructive) { store.disableSync() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one.")
-        }
+            message: Text("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Turn off sync"), role: .destructive) { store.disableSync() },
+            ]
+        )
+        // Revoke and Turn off can fail while Settings is a sheet: the message shows on it.
+        .storeErrorAlert(store)
     }
 
     // MARK: Off
@@ -109,7 +111,7 @@ struct SyncSettingsView: View {
             NavigationLink {
                 JoinFromCloudView()
             } label: {
-                Label("Join through your own cloud", systemImage: "externaldrive.connected.to.line.below")
+                Label("Join through your own cloud", systemImage: SyncWay.ownCloudSymbol)
             }
             .accessibilityIdentifier("sync.joinCloud")
             NavigationLink {
@@ -156,6 +158,12 @@ struct SyncSettingsView: View {
 /// Asks for Face ID, Touch ID or the passcode before something that can't
 /// be undone. A device without a passcode can't confirm, so it passes.
 enum DeviceOwner {
+    /// Whether this device can check its owner at all (a passcode is set).
+    static var canConfirm: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+
     @MainActor
     static func confirm(reason: String) async -> Bool {
         let context = LAContext()

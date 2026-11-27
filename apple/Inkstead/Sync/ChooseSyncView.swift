@@ -14,10 +14,7 @@ struct SyncMethodSections: View {
 
     var body: some View {
         Section {
-            SyncOptionRow(
-                verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet",
-                systemImage: "bolt.horizontal.icloud"
-            )
+            SyncOptionRow(way: .inkstead, verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet")
             .disabled(true)
             .accessibilityIdentifier("sync.choose.inkstead")
 
@@ -37,7 +34,7 @@ struct SyncMethodSections: View {
                                 }
                             }
                         } icon: {
-                            Image(systemName: service.transport.systemImage)
+                            Image(systemName: service.transport.symbol)
                         }
                         .opacity(service.isConfigured ? 1 : 0.5)
                     }
@@ -48,20 +45,20 @@ struct SyncMethodSections: View {
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             } label: {
-                SyncOptionRow(title: "Your own cloud", detail: "A few seconds · Free", systemImage: "icloud")
+                SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free")
             }
             .accessibilityIdentifier("sync.choose.cloud")
 
             NavigationLink {
                 TurnOnSyncView()
             } label: {
-                SyncOptionRow(title: "Your own server", detail: "Under a second · Free", systemImage: "server.rack")
+                SyncOptionRow(way: .server, title: "Your own server", detail: "Under a second · Free")
             }
             .accessibilityIdentifier("sync.choose.server")
             NavigationLink {
                 LanOnlySetupView()
             } label: {
-                SyncOptionRow(title: "Same Wi-Fi only", detail: "Instant at home · Free", systemImage: "wifi")
+                SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free")
             }
             .accessibilityIdentifier("sync.choose.lan")
         } header: {
@@ -79,41 +76,51 @@ struct SyncMethodSections: View {
     }
 }
 
-/// One way to sync: icon, name, and speed and price in a few words.
+/// One way to sync: icon, name, and speed and price in a few words. A way
+/// of "Choose how to sync" has the same icon as in the first run.
 struct SyncOptionRow: View {
     private let title: Text
     private let detail: Text
     private let systemImage: String
+    private let way: SyncWay?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric(relativeTo: .body) private var box: CGFloat = 36
 
-    init(title: LocalizedStringKey, detail: LocalizedStringKey, systemImage: String) {
+    init(way: SyncWay, title: LocalizedStringKey, detail: LocalizedStringKey) {
         self.title = Text(title)
         self.detail = Text(detail)
-        self.systemImage = systemImage
+        self.systemImage = ""
+        self.way = way
     }
 
-    init(verbatimTitle: String, detail: LocalizedStringKey, systemImage: String) {
+    init(way: SyncWay, verbatimTitle: String, detail: LocalizedStringKey) {
         self.title = Text(verbatim: verbatimTitle)
         self.detail = Text(detail)
-        self.systemImage = systemImage
+        self.systemImage = ""
+        self.way = way
     }
 
     init(verbatimTitle: String, verbatimDetail: String, systemImage: String) {
         self.title = Text(verbatim: verbatimTitle)
         self.detail = Text(verbatim: verbatimDetail)
         self.systemImage = systemImage
+        self.way = nil
     }
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: systemImage)
-                .font(.body)
-                .foregroundStyle(colors.onAccentContainer)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
-                .accessibilityHidden(true)
+            if let way {
+                SyncWayIcon(way: way)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.body)
+                    .foregroundStyle(colors.onAccentContainer)
+                    .frame(width: box, height: box)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .font(.body.weight(.semibold))
@@ -213,7 +220,7 @@ struct CloudSyncSetupView: View {
                     )
                     SyncSetupPoint(
                         systemImage: "arrow.uturn.backward", title: "Easy to leave",
-                        detail: Text("Disconnect and the folder can simply be deleted.")
+                        detail: Text("Disconnect any time. Delete the folder only once no device syncs through it.")
                     )
                 }
                 .padding(.vertical, Tokens.Spacing.s2)
@@ -221,11 +228,9 @@ struct CloudSyncSetupView: View {
 
             if isFirstDevice {
                 Section {
-                    TextField(text: $deviceName) {
-                        Text("Device name")
-                    }
-                    .textInputAutocapitalization(.words)
-                    .accessibilityIdentifier("sync.cloud.deviceName")
+                    InkTextField(Text("Device name"), text: $deviceName)
+                        .textInputAutocapitalization(.words)
+                        .accessibilityIdentifier("sync.cloud.deviceName")
                 } header: {
                     Text("This device's name")
                 } footer: {
@@ -234,7 +239,7 @@ struct CloudSyncSetupView: View {
             }
 
             Section {
-                Button(action: start) {
+                InkButton(variant: .quiet, action: start) {
                     HStack {
                         Text(verbatim: service.isFolder ? L10n.tr("Use \(service.name)") : L10n.tr("Sign in to \(service.name)"))
                         Spacer()
@@ -260,6 +265,8 @@ struct CloudSyncSetupView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isWorking)
         .onDisappear { signIn.cancel() }
+        // A failed sign-in or connection says why, over the Settings sheet.
+        .storeErrorAlert(store)
     }
 
     private func start() {
@@ -334,11 +341,9 @@ struct LanOnlySetupView: View {
             }
 
             Section {
-                TextField(text: $deviceName) {
-                    Text("Device name")
-                }
-                .textInputAutocapitalization(.words)
-                .accessibilityIdentifier("sync.lan.deviceName")
+                InkTextField(Text("Device name"), text: $deviceName)
+                    .textInputAutocapitalization(.words)
+                    .accessibilityIdentifier("sync.lan.deviceName")
             } header: {
                 Text("This device's name")
             } footer: {
@@ -346,7 +351,7 @@ struct LanOnlySetupView: View {
             }
 
             Section {
-                Button(action: start) {
+                InkButton(variant: .quiet, action: start) {
                     HStack {
                         Text("Use same Wi-Fi only")
                         Spacer()
@@ -362,6 +367,7 @@ struct LanOnlySetupView: View {
         .navigationTitle(Text("Same Wi-Fi"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isWorking)
+        .storeErrorAlert(store)
     }
 
     private func start() {

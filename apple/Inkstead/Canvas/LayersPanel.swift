@@ -37,7 +37,7 @@ struct LayersPanel: View {
                     .onMove(perform: move)
                 } footer: {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                        Text(canvas: "Hidden layers are skipped by the eraser and the lasso.")
+                        Text(canvas: "Layers belong to the whole notebook; hiding one here hides it on this page only.")
                         if !model.canAddLayer {
                             Text(canvas: "A notebook has at most 64 layers.")
                         }
@@ -85,10 +85,14 @@ struct LayersPanel: View {
             .inkAlert(
                 Text(canvas: "Rename layer"),
                 isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+                message: Text(canvas: newName.trimmingCharacters(in: .whitespaces).isEmpty
+                              ? "A layer needs a name."
+                              : "The new name is used on every page of this notebook."),
                 actions: [
                     InkAlertAction(Text(canvas: "Cancel"), role: .cancel) { renaming = nil },
+                    // Save is off while the name is empty (e2-layer-rename-empty).
                     // The layer is taken when the dialog is built: closing it clears `renaming` first.
-                    InkAlertAction(Text(canvas: "Rename")) { [layer = renaming] in
+                    InkAlertAction(Text(canvas: "Save"), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { [layer = renaming] in
                         if var layer, !newName.trimmingCharacters(in: .whitespaces).isEmpty {
                             layer.name = newName
                             model.updateLayer(layer)
@@ -96,7 +100,7 @@ struct LayersPanel: View {
                         renaming = nil
                     },
                 ],
-                field: AnyView(InkTextField(Text(canvas: "Name"), text: $newName))
+                field: AnyView(InkTextField(Text(canvas: "Layer name"), text: $newName))
             )
         }
     }
@@ -114,14 +118,10 @@ struct LayersPanel: View {
                     model.setActiveLayer(layer.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: layer.displayName)
+                        // "Photo of the setup · hidden" (e2-panel-layers).
+                        Text(verbatim: layer.hiddenOnPage ? CanvasL10n.format("%@ · hidden", layer.displayName) : layer.displayName)
                             .font(.body.weight(active ? .semibold : .regular))
                             .foregroundStyle(active ? colors.accent : colors.onSurface)
-                        if layer.hiddenOnPage {
-                            Text(canvas: "Hidden on this page")
-                                .font(.caption)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -154,10 +154,10 @@ struct LayersPanel: View {
                     Image(systemName: "ellipsis.circle")
                         .frame(width: 32, height: 32)
                 }
-                .accessibilityLabel(CanvasL10n.tr("Layer options"))
+                .accessibilityLabel(CanvasL10n.tr("Layer menu"))
             }
             if active {
-                InkSlider(Text(canvas: "Opacity"), value: Binding(
+                InkSlider(Text(verbatim: CanvasL10n.format("Opacity of %@", layer.displayName)), value: Binding(
                     get: { Double(layer.opacity) },
                     set: { value in
                         var next = layer

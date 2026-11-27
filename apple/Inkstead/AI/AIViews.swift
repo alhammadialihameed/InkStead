@@ -63,10 +63,9 @@ struct AIBanner: View {
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
-                Button(action: action) {
+                InkTapArea(action: action) {
                     Text(verbatim: actionTitle).font(.subheadline.weight(.semibold)).underline()
                 }
-                .buttonStyle(.plain)
                 .foregroundStyle(colors.onSurface)
             }
         }
@@ -150,7 +149,7 @@ struct AIAnswerView: View {
                 if !part.refs.isEmpty, AIRefs.show {
                     HStack(spacing: Tokens.Spacing.s1) {
                         ForEach(part.refs, id: \.self) { n in
-                            Button {
+                            InkTapArea {
                                 if let source = outcome.source(n) { onOpen(source) }
                             } label: {
                                 Text(verbatim: AIRefs.number(n))
@@ -160,7 +159,6 @@ struct AIAnswerView: View {
                                     .frame(minWidth: 20, minHeight: 20)
                                     .background(Capsule().fill(colors.accentContainer))
                             }
-                            .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: AIL10n.format("Source %lld", Int(n))))
                         }
                     }
@@ -190,7 +188,7 @@ struct AISourceCard: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 Text(verbatim: AIRefs.number(passage.n))
                     .font(.caption.weight(.semibold))
@@ -217,7 +215,6 @@ struct AISourceCard: View {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityHint(Text(ai: "Opens the spot in your notes"))
     }
 }
@@ -323,7 +320,7 @@ struct AIConsentSheet: View {
 
     private func passageRow(_ passage: AIPassage) -> some View {
         let on = included[passage.id] ?? true
-        return Button {
+        return InkTapArea {
             plan.setIncluded(passage.id, !on)
             included[passage.id] = !on
             tokens = plan.tokensToSend
@@ -345,22 +342,18 @@ struct AIConsentSheet: View {
             .padding(Tokens.Spacing.s3)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            Button(role: .cancel, action: onCancel) { Text(ai: "Cancel") }
-                .buttonStyle(.inkSecondary)
+            InkButton(variant: .secondary, role: .cancel, action: onCancel) { Text(ai: "Cancel") }
                 .accessibilityIdentifier("ai.consent.cancel")
             Spacer()
-            Button(action: onLocal) { Text(ai: "Do it locally") }
-                .buttonStyle(.inkSecondary)
+            InkButton(variant: .secondary, action: onLocal) { Text(ai: "Do it locally") }
                 .disabled(!localAvailable)
                 .accessibilityIdentifier("ai.consent.local")
-            Button(action: onSend) { Text(ai: "Send") }
-                .buttonStyle(.inkPrimary)
+            InkButton(variant: .primary, action: onSend) { Text(ai: "Send") }
                 .disabled(included.values.allSatisfy { !$0 } && !included.isEmpty)
                 .accessibilityIdentifier("ai.consent.send")
         }
@@ -412,7 +405,7 @@ struct AISummarySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { model.stop(); dismiss() } label: { Text(ai: "Close") }
+                    InkBarButton { model.stop(); dismiss() } label: { Text(ai: "Close") }
                 }
             }
             .safeAreaInset(edge: .bottom) { actions }
@@ -493,7 +486,7 @@ struct AISummarySheet: View {
                 actionTitle: AIL10n.tr("Try again"), action: { Task { await model.start() } }
             )
             if model.failedExternally, model.service.localAvailable {
-                Button { Task { await model.start() } } label: { Text(ai: "Try locally?") }
+                InkButton(variant: .quiet) { Task { await model.start() } } label: { Text(ai: "Try locally?") }
             }
         }
     }
@@ -502,42 +495,37 @@ struct AISummarySheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             if model.stage == .running {
-                Button(action: model.stop) { Label { Text(ai: "Stop") } icon: { Image(systemName: "stop.fill") } }
-                    .buttonStyle(.inkSecondary)
+                InkButton(variant: .secondary, action: model.stop) { Label { Text(ai: "Stop") } icon: { Image(systemName: "stop.fill") } }
                     .accessibilityIdentifier("ai.stop")
             }
             if model.stage == .done, let outcome = model.outcome, !outcome.parts.isEmpty {
-                Button {
+                InkButton(variant: .secondary) {
                     UIPasteboard.general.string = outcome.text
                     toast = AIL10n.tr("Copied")
                 } label: {
                     Text(ai: "Copy")
                 }
-                .buttonStyle(.inkSecondary)
                 Spacer()
-                Button {
+                InkButton(variant: .secondary) {
                     insertAsNote()
                 } label: {
                     Text(ai: "Insert as new note")
                 }
-                .buttonStyle(.inkSecondary)
                 if model.isMarkdownNote {
-                    Button {
+                    InkButton(variant: .primary) {
                         insert()
                     } label: {
                         Text(ai: "Insert")
                     }
-                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("ai.summary.insert")
                 }
             } else if model.stage == .idle || model.stage == .done {
                 Spacer()
-                Button {
+                InkButton(variant: .primary) {
                     Task { await model.start() }
                 } label: {
                     Text(ai: "Summarize")
                 }
-                .buttonStyle(.inkPrimary)
                 .disabled(model.engineConfig.engine == .off)
                 .accessibilityIdentifier("ai.summarize")
             }
@@ -585,7 +573,6 @@ struct AIAskSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
-    @FocusState private var focused: Bool
     @State private var openSettings = false
 
     var body: some View {
@@ -636,12 +623,12 @@ struct AIAskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { model.stop(); dismiss() } label: { Text(ai: "Close") }
+                    InkBarButton { model.stop(); dismiss() } label: { Text(ai: "Close") }
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Menu {
-                        Button { model.newChat() } label: { Label { Text(ai: "New chat") } icon: { Image(systemName: "square.and.pencil") } }
-                        Button { model.save() } label: { Label { Text(ai: "Save as note") } icon: { Image(systemName: "square.and.arrow.down") } }
+                    InkMenuButton {
+                        InkMenuItemButton { model.newChat() } label: { Label { Text(ai: "New chat") } icon: { Image(systemName: "square.and.pencil") } }
+                        InkMenuItemButton { model.save() } label: { Label { Text(ai: "Save as note") } icon: { Image(systemName: "square.and.arrow.down") } }
                             .disabled(model.entries.isEmpty)
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -664,14 +651,12 @@ struct AIAskSheet: View {
         .sheet(isPresented: $openSettings) {
             NavigationStack { AISettingsView() }.inkThemed()
         }
-        .alert(
+        .inkAlert(
             Text(ai: "Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button(role: .cancel) {} label: { Text(ai: "OK") }
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text(ai: "OK"), role: .cancel)]
+        )
         .task {
             AIRefs.show = model.service.settings.showSourceRefs
             AIBackgroundWatcher.watch(model.service)
@@ -715,27 +700,18 @@ struct AIAskSheet: View {
 
     private var inputBar: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            TextField(text: $model.question, axis: .vertical) { Text(ai: "Ask a question") }
-                .lineLimit(1...4)
-                .focused($focused)
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
-                .onSubmit { Task { await model.ask() } }
-                .accessibilityIdentifier("ai.ask.field")
+            // The Composer element: Send shows (dimmed) until there is a question; no microphone here.
+            InkComposer(
+                Text(ai: "Ask a question"),
+                text: $model.question,
+                sendLabel: Text(ai: "Ask"),
+                dictateLabel: Text(ai: "Ask"),
+                onSend: { Task { await model.ask() } }
+            )
+            .disabled(model.busy || model.engineConfig.engine == .off)
+            .accessibilityIdentifier("ai.ask.field")
             if model.busy {
-                Button(action: model.stop) { Image(systemName: "stop.fill").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget) }
-                    .accessibilityLabel(Text(ai: "Stop"))
-            } else {
-                Button {
-                    Task { await model.ask() }
-                } label: {
-                    Text(ai: "Ask")
-                }
-                .buttonStyle(.inkPrimary)
-                .controlSize(.large)
-                .disabled(model.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.engineConfig.engine == .off)
-                .accessibilityIdentifier("ai.ask.send")
+                InkIconButton(Text(ai: "Stop"), systemImage: "stop.fill", action: model.stop)
             }
         }
         .padding(Tokens.Spacing.s3)

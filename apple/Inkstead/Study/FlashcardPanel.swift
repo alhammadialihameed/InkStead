@@ -30,8 +30,7 @@ struct FlashcardPanel: View {
             HStack {
                 Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
                 Spacer()
-                Button { model.endCards() } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel(Text(s: "Close"))
+                InkIconButton(Text(s: "Close"), systemImage: "xmark") { model.endCards() }
             }
             .padding(Tokens.Spacing.s4)
             Divider()
@@ -53,10 +52,9 @@ struct FlashcardPanel: View {
                                 }
                             }
                     }
-                    Toggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
+                    InkToggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
                     if draft.convertQuestion {
-                        TextField(SL.tr("Recognized text, check it before saving"), text: binding(\.questionText), axis: .vertical)
-                            .textFieldStyle(.roundedBorder)
+                        InkTextField(Text(verbatim: SL.tr("Recognized text, check it before saving")), text: binding(\.questionText), kind: .multiline)
                             .task(id: draft.question?.selection) { await recognizeQuestion() }
                     }
                     section(SL.tr("Answer")) {
@@ -73,11 +71,9 @@ struct FlashcardPanel: View {
                         switch draft.answerMode {
                         case .select:
                             sidePicture(draft.answer, empty: SL.tr("Lasso the answer on any page"))
-                            Toggle(SL.tr("Convert answer to text"), isOn: binding(\.convertAnswer))
+                            InkToggle(SL.tr("Convert answer to text"), isOn: binding(\.convertAnswer))
                         case .type:
-                            TextField(SL.tr("Answer"), text: binding(\.answerText), axis: .vertical)
-                                .lineLimit(2...6)
-                                .textFieldStyle(.roundedBorder)
+                            InkTextField(Text(verbatim: SL.tr("Answer")), text: binding(\.answerText), kind: .multiline)
                                 .accessibilityIdentifier("card.answerText")
                         case .write:
                             ScratchPad(model: written, library: model.library, revision: written.revision, lined: false,
@@ -88,9 +84,9 @@ struct FlashcardPanel: View {
                         }
                     }
                     section(SL.tr("Deck")) {
-                        Menu {
+                        InkMenuButton {
                             ForEach(decks, id: \.self) { file in
-                                Button(file) { model.cardDraft?.deckFile = file }
+                                InkMenuItemButton(file) { model.cardDraft?.deckFile = file }
                             }
                         } label: {
                             HStack {
@@ -112,7 +108,7 @@ struct FlashcardPanel: View {
                         ])
                             .frame(maxWidth: 220)
                     }
-                    Toggle(isOn: Binding(
+                    InkToggle(isOn: Binding(
                         get: { model.cardDraft?.quick ?? false },
                         set: { on in
                             // Changed as a copy: reading the draft inside its own write
@@ -136,18 +132,16 @@ struct FlashcardPanel: View {
             }
             Divider()
             HStack(spacing: Tokens.Spacing.s3) {
-                Button { model.endCards() } label: {
+                InkButton(variant: .secondary) { model.endCards() } label: {
                     Text(s: draft.quick ? "Done" : "Cancel").frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.inkSecondary)
-                Button {
+                InkButton(variant: .primary) {
                     let strokes = written.strokes
                     Task { await model.saveFlashcard(written: strokes) }
                 } label: {
                     Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.inkPrimary)
                 .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
                 .accessibilityIdentifier("card.save")
             }
@@ -245,7 +239,7 @@ struct OcclusionEditor: View {
                         ForEach(draft.shapes) { shape in
                             HStack {
                                 Text("\(shape.id)").font(.headline.monospacedDigit()).frame(width: 28)
-                                TextField(SL.tr("Label (the answer)"), text: Binding(
+                                InkTextField(Text(verbatim: SL.tr("Label (the answer)")), text: Binding(
                                     get: { shape.label ?? "" },
                                     set: { text in
                                         guard let i = model.occlusionDraft?.shapes.firstIndex(where: { $0.id == shape.id }) else { return }
@@ -264,10 +258,10 @@ struct OcclusionEditor: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(SL.tr("Cancel")) { model.occlusionDraft = nil }
+                        InkBarButton(SL.tr("Cancel")) { model.occlusionDraft = nil }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(SL.tr("Save \(draft.shapes.count) cards")) {
+                        InkBarButton(SL.tr("Save \(draft.shapes.count) cards")) {
                             Task { await model.saveOcclusion() }
                         }
                         .disabled(draft.shapes.isEmpty)
@@ -288,7 +282,7 @@ struct OcclusionEditor: View {
                 }
                 ForEach(draft.shapes) { shape in
                     OcclusionMaskShape(mask: shape)
-                        .fill(Color.gray.opacity(0.75))
+                        .fill(Color.gray.opacity(0.75)) // ink-content: the mask over the hidden part of the picture
                         .overlay(OcclusionMaskShape(mask: shape).stroke(colors.accent, lineWidth: 1.5))
                         .frame(width: size.width, height: size.height)
                     Text("\(shape.id)")
@@ -349,9 +343,9 @@ struct TapeCard: View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
             Image(systemName: "bandage")
                 .font(.title3)
-                .foregroundStyle(Color(hex: 0x6B5200))
+                .foregroundStyle(colors.warning)
                 .frame(width: 40, height: 40)
-                .background(Color(hex: 0xFFF1C2), in: RoundedRectangle(cornerRadius: 10))
+                .background(colors.warningContainer, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 if let made = model.tapeCardsMade {
@@ -364,11 +358,7 @@ struct TapeCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     // Tape A3: a session of just these cards.
                     if model.tapeMade != nil {
-                        Button { model.studyTapeCards() } label: {
-                            Label(AO.tr("Study them now"), systemImage: "play.fill")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(StudyActionStyle(prominent: true))
+                        InkButton(AO.tr("Study them now"), systemImage: "play.fill") { model.studyTapeCards() }
                         .fixedSize()
                         .padding(.top, Tokens.Spacing.s1)
                         .accessibilityIdentifier("tape.studyNow")
@@ -389,11 +379,10 @@ struct TapeCard: View {
                 }
             }
             Spacer(minLength: 0)
-            Button { model.toggleTapeCard() } label: {
+            InkTapArea { model.toggleTapeCard() } label: {
                 Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: 28, height: 28)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(s: "Close"))
         }
         .padding(.horizontal, 20)
@@ -406,17 +395,12 @@ struct TapeCard: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button { model.occlusionFromTape() } label: {
-            Label(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle")
-                .font(.subheadline.weight(.semibold))
-        }
-        .buttonStyle(StudyActionStyle(prominent: true))
+        InkButton(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle") { model.occlusionFromTape() }
         .fixedSize()
         .accessibilityIdentifier("tape.make")
-        Button { model.peelAllTape() } label: {
+        InkButton(variant: .secondary) { model.peelAllTape() } label: {
             Text(s: model.peeledTape >= model.tapeStrips && model.tapeStrips > 0 ? "Put all back" : "Peel all")
         }
-        .buttonStyle(StudyActionStyle())
         .fixedSize()
         .accessibilityIdentifier("tape.peelAll")
     }

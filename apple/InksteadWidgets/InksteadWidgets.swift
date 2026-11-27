@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppIntents
+import InkDesign
 import SwiftUI
 import WidgetKit
 
@@ -30,7 +31,17 @@ private func tr(_ key: String.LocalizationValue) -> String {
     String(localized: key, table: "Knowledge")
 }
 
-private let accent = Color(red: 0.16, green: 0.36, blue: 0.85)
+/// Widgets follow the system's light and dark only: the design system's theme for the scheme.
+private struct WidgetTheme: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let colors = InkWidget.theme(dark: scheme == .dark).colors
+        content
+            .environment(\.inkColors, colors)
+            .containerBackground(InkWidget.fill(colors), for: .widget)
+    }
+}
 
 // MARK: - Capture
 
@@ -50,7 +61,7 @@ struct CaptureWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: CaptureShared.captureKind, provider: CaptureProvider()) { _ in
             CaptureWidgetView()
-                .containerBackground(.fill.tertiary, for: .widget)
+                .modifier(WidgetTheme())
         }
         .configurationDisplayName(tr("Quick capture"))
         .description(tr("Start a handwritten or typed note in one tap."))
@@ -91,13 +102,11 @@ private struct CaptureWidgetView: View {
     }
 
     private func captureButton(kind: String, title: String, icon: String) -> some View {
+        // The Widget element's buttons: Write is the main one in the accent, Type on the sunken fill.
         Link(destination: URL(string: "inkstead://capture?kind=\(kind)&via=widget")!) {
             Label { Text(verbatim: title) } icon: { Image(systemName: icon) }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 12).fill(accent))
         }
+        .buttonStyle(InkWidgetButtonStyle(isMain: kind == "notebook"))
     }
 }
 
@@ -130,7 +139,7 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: CaptureShared.todayKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .modifier(WidgetTheme())
                 .widgetURL(URL(string: "inkstead://tasks"))
         }
         .configurationDisplayName(tr("Today"))
@@ -142,6 +151,7 @@ struct TodayWidget: Widget {
 private struct TodayWidgetView: View {
     let entry: TodayEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.inkColors) private var colors
 
     private var items: [CaptureShared.TodayItem] {
         guard let snapshot = entry.snapshot else { return [] }
@@ -165,31 +175,21 @@ private struct TodayWidgetView: View {
                     .font(.headline)
                 Spacer()
                 Link(destination: URL(string: "inkstead://capture?via=widget")!) {
-                    Image(systemName: "square.and.pencil").foregroundStyle(accent)
+                    Image(systemName: "square.and.pencil").foregroundStyle(colors.accent)
                 }
                 .accessibilityLabel(Text(verbatim: tr("Quick note")))
             }
             if entry.snapshot?.locked == true {
                 Spacer()
-                Label { Text(verbatim: tr("Open Inkstead to see today.")) } icon: { Image(systemName: "lock.fill") }
-                    .font(.subheadline).foregroundStyle(.secondary)
+                InkWidgetEmpty(Text(verbatim: tr("Open Inkstead to see today.")), systemImage: "lock.fill")
                 Spacer()
             } else if items.isEmpty {
                 Spacer()
-                Text(verbatim: tr("Nothing due today.")).font(.subheadline).foregroundStyle(.secondary)
+                InkWidgetEmpty(Text(verbatim: tr("Nothing due today.")))
                 Spacer()
             } else {
                 ForEach(Array(items.prefix(limit).enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: item.isEvent ? "calendar" : "square")
-                            .font(.caption)
-                            .foregroundStyle(accent)
-                        Text(verbatim: item.text).font(.subheadline).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if let time = item.time {
-                            Text(verbatim: time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                    }
+                    InkWidgetLine(item.text, isEvent: item.isEvent, time: item.time)
                 }
                 Spacer(minLength: 0)
             }
@@ -203,8 +203,9 @@ struct QuickNoteControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: CaptureShared.controlKind) {
             ControlWidgetButton(action: QuickNoteIntent()) {
-                Label { Text(verbatim: tr("Quick note")) } icon: { Image(systemName: "square.and.pencil") }
+                Label { Text(verbatim: tr("Quick note")) } icon: { Image(systemName: InkQuickNoteControl.systemImage) }
             }
+            .tint(InkQuickNoteControl.tint)
         }
         .displayName(LocalizedStringResource("Quick note", table: "Knowledge"))
         .description(LocalizedStringResource("Opens a new note in the Inbox folder.", table: "Knowledge"))
@@ -220,25 +221,11 @@ import ActivityKit
 struct StudyTimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyTimerAttributes.self) { context in
-            HStack(spacing: 12) {
-                Image(systemName: context.state.phase == "focus" ? "timer" : "cup.and.saucer")
-                    .font(.title2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title(context))
-                        .font(.headline)
-                    if !context.attributes.subject.isEmpty {
-                        Text(context.attributes.subject).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                countdown(context)
-                    .font(.title.monospacedDigit().bold())
-            }
-            .padding()
-            .activityBackgroundTint(Color(.systemBackground).opacity(0.8))
+            // The Live Activity element, in the theme for the lock screen's scheme.
+            LockScreenTimer(context: context, title: title(context), kind: kind(context)) { countdown(context) }
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Image(systemName: "timer") }
+                DynamicIslandExpandedRegion(.leading) { Image(systemName: kind(context).systemImage).foregroundStyle(InkActivity.islandAccent) }
                 DynamicIslandExpandedRegion(.center) { Text(title(context)).font(.headline) }
                 DynamicIslandExpandedRegion(.trailing) { countdown(context).monospacedDigit() }
             } compactLeading: {
@@ -249,6 +236,11 @@ struct StudyTimerLiveActivity: Widget {
                 Image(systemName: "timer")
             }
         }
+    }
+
+    private func kind(_ context: ActivityViewContext<StudyTimerAttributes>) -> InkActivityKind {
+        if context.state.pausedRemaining != nil { return .paused }
+        return context.state.phase == "focus" ? .focus : .breakTime
     }
 
     private func title(_ context: ActivityViewContext<StudyTimerAttributes>) -> String {
@@ -263,6 +255,26 @@ struct StudyTimerLiveActivity: Widget {
         } else {
             Text(timerInterval: Date()...max(Date(), context.state.endsAt), countsDown: true)
         }
+    }
+}
+/// The lock screen's Live Activity: the element's icon, title, subject and time on its tint.
+private struct LockScreenTimer<Time: View>: View {
+    let context: ActivityViewContext<StudyTimerAttributes>
+    let title: String
+    let kind: InkActivityKind
+    @ViewBuilder let time: () -> Time
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let colors = InkWidget.theme(dark: scheme == .dark).colors
+        InkActivityView(kind: kind, title: Text(verbatim: title),
+                        line: context.attributes.subject.isEmpty ? nil : Text(verbatim: context.attributes.subject)) {
+            time()
+        } buttons: {
+            EmptyView()
+        }
+        .environment(\.inkColors, colors)
+        .activityBackgroundTint(InkActivity.fill(colors))
     }
 }
 #endif

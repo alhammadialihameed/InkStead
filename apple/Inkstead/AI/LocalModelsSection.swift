@@ -27,7 +27,7 @@ struct LocalModelsSection: View {
                 Text(ai: "The model list is not available yet. Models are downloaded from it and checked against its signature; they never come with the app.")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
-                Button { Task { await load(refresh: true) } } label: { Text(ai: "Check the model list") }
+                InkButton(variant: .quiet) { Task { await load(refresh: true) } } label: { Text(ai: "Check the model list") }
                     .accessibilityIdentifier("ai.local.refresh")
             }
             ForEach(models) { model in
@@ -62,23 +62,23 @@ struct LocalModelsSection: View {
                 }
             }
         }
-        .confirmationDialog(
+        // The dialog clears `deleting` (its isPresented) before Delete runs, so Delete keeps the model it was opened for.
+        .inkAlert(
             Text(ai: "Delete this model?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) {
-                if let model = deleting { delete(model) }
-            } label: { Text(ai: "Delete") }
-        }
-        .alert(
+            actions: [
+                InkAlertAction(Text(ai: "Cancel"), role: .cancel),
+                InkAlertAction(Text(ai: "Delete"), role: .destructive) { [deleting] in
+                    if let model = deleting { delete(model) }
+                },
+            ]
+        )
+        .inkAlert(
             Text(ai: "Something went wrong"),
-            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })
-        ) {
-            Button(role: .cancel) {} label: { Text(ai: "OK") }
-        } message: {
-            Text(verbatim: message ?? "")
-        }
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+            message: Text(verbatim: message ?? ""),
+            actions: [InkAlertAction(Text(ai: "OK"), role: .cancel)]
+        )
     }
 
     private func inUse(_ model: AILocalModel) -> Bool {
@@ -87,7 +87,7 @@ struct LocalModelsSection: View {
 
     private func row(_ model: AILocalModel) -> some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 if !model.isEmbedding, model.installed, status.runtime { use(model) }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -109,19 +109,14 @@ struct LocalModelsSection: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(inUse(model) ? .isSelected : [])
             Spacer(minLength: 0)
             if downloads[model.id] != nil {
-                Button(AIL10n.tr("Stop")) { service.stopLocalModelDownload(model.id) }
-                    .buttonStyle(.borderless)
+                InkButton(AIL10n.tr("Stop"), variant: .quiet) { service.stopLocalModelDownload(model.id) }
             } else if model.installed {
-                Button(role: .destructive) { deleting = model } label: { Image(systemName: "trash") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(ai: "Delete"))
+                InkIconButton(Text(ai: "Delete"), systemImage: "trash", role: .destructive) { deleting = model }
             } else if model.downloadable {
-                Button(AIL10n.tr("Download")) { download(model) }
-                    .buttonStyle(.borderless)
+                InkButton(AIL10n.tr("Download"), variant: .quiet) { download(model) }
                     .disabled(!model.fits)
                     .accessibilityIdentifier("ai.local.download.\(model.id)")
             }

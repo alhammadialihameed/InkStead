@@ -12,6 +12,14 @@ final class NoteMenuTests: XCTestCase {
         XCTAssertTrue(PageMenuRules.canDelete(pages: 40))
     }
 
+    /// Reading, or on a locked page: what would change the page is dimmed (T5), not offered and then ignored.
+    func testPageChangesAreDimmedWhileReadingOrLocked() {
+        XCTAssertTrue(PageMenuRules.canAddPage(readMode: false))
+        XCTAssertFalse(PageMenuRules.canAddPage(readMode: true))
+        XCTAssertTrue(PageMenuRules.canChangePage(readOnly: false))
+        XCTAssertFalse(PageMenuRules.canChangePage(readOnly: true))
+    }
+
     func testAMoreRowIsOnUnlessDimmed() {
         let row = MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true, kind: .action {})
         XCTAssertTrue(row.enabled)

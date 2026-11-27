@@ -32,6 +32,16 @@ final class Flow3ScreensUITests: XCTestCase {
 
     @MainActor
     private func openLabNotes(_ app: XCUIApplication) {
+        // On a phone the app opens on the Notes tab's home (design/app-frame.md): the folders are under All notes.
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneLibrary.showNotes(app)
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
+            for _ in 0..<3 where !anyFolder.exists {
+                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
+                _ = anyFolder.waitForExistence(timeout: 10)
+            }
+        }
         let school = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'School'")).firstMatch
         XCTAssertTrue(school.waitForExistence(timeout: 10), "School not shown")
         school.tap()
@@ -53,8 +63,11 @@ final class Flow3ScreensUITests: XCTestCase {
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
+        // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
+        // not shown").
+        let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
         for _ in 0..<6 where !element.exists || !element.isHittable {
-            app.swipeUp()
+            if column.exists { column.swipeUp() } else { app.swipeUp() }
         }
     }
 
@@ -121,7 +134,12 @@ final class Flow3ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["base.column.filter"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         app.buttons["base.column.filter"].firstMatch.tap()
-        let value = app.buttons["base.filter.value.Physics 2"].firstMatch
+        // By its id, or by its exact label: in a nested menu on an iPhone-sized system (the open Duo, iOS 27) the
+        // item shows but its id is not exposed (r1c). The table's chips read "Course: Physics 2", so the label alone
+        // is the menu's item.
+        let value = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR (label == %@ AND elementType != %d)",
+            "base.filter.value.Physics 2", "Physics 2", XCUIElement.ElementType.staticText.rawValue)).firstMatch
         XCTAssertTrue(value.waitForExistence(timeout: 5), "filter values not shown")
         sleep(1)
         value.tap()

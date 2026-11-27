@@ -3,8 +3,8 @@
 import UIKit
 import XCTest
 
-/// The app-only gaps of flows 1, 6, 8 and 11 on iPad: Scan among the empty
-/// library's quick actions, the settings that follow you (text size, tap
+/// The app-only gaps of flows 1, 6, 8 and 11 on iPad: the empty library's
+/// heading and four quick actions (no Scan), the settings that follow you (text size, tap
 /// timeout, the study reminder, Restore defaults), the tips seen, the core's
 /// crates under Licenses, quick mode over the page and tape's "Study them
 /// now". With SCREENSHOT_DIR it saves the screens.
@@ -23,7 +23,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         }
     }
 
-    /// Flow 1: the empty library's quick actions, with Scan.
+    /// Flow 1 `empty`: the heading and the four quick actions; Scan is in New › More, not here (decision 9).
     @MainActor
     func testEmptyLibraryQuickActions() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the library start is checked on iPad")
@@ -37,16 +37,24 @@ final class AppOnlyScreensUITests: XCTestCase {
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
         if english {
-            XCTAssertTrue(app.buttons["Last edited"].firstMatch.exists || app.staticTexts["Last edited"].firstMatch.exists,
-                          "the library is not in the order Last edited")
+            // The sort button says "Date edited" in the design, "Last edited" before.
+            let order = ["Date edited", "Last edited"].contains { app.buttons[$0].firstMatch.exists || app.staticTexts[$0].firstMatch.exists }
+            XCTAssertTrue(order, "the library is not in the order Date edited")
         }
         notebook.press(forDuration: 1.2)
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete in the menu")
+        // "Move to trash" in the design's item menu, "Delete" before.
+        let delete = app.buttons.matching(NSPredicate(format: "label IN %@", ["Move to trash", "Delete"])).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Move to trash in the menu")
         delete.tap()
         let record = app.buttons["start.record"].firstMatch
         XCTAssertTrue(record.waitForExistence(timeout: 10), "the empty library did not show")
-        XCTAssertTrue(app.buttons["start.scan"].firstMatch.exists, "Scan is not among the quick actions")
+        XCTAssertFalse(app.buttons["start.scan"].firstMatch.exists, "Scan is still among the quick actions")
+        for id in ["start.newNotebook", "start.quickNote", "start.import"] {
+            XCTAssertTrue(app.buttons[id].firstMatch.exists, "\(id) is not among the quick actions")
+        }
+        let heading = app.descendants(matching: .any).matching(identifier: "start.heading").firstMatch
+        XCTAssertTrue(heading.exists, "no heading over the quick actions")
+        if english { XCTAssertTrue(app.staticTexts["Start your library"].firstMatch.exists, "the heading is not Start your library") }
         sleep(1)
         shot("library-empty", app)
 
@@ -89,6 +97,12 @@ final class AppOnlyScreensUITests: XCTestCase {
 
         func open(_ id: String) {
             let group = app.buttons[id].firstMatch
+            // The groups are a List on the iPad (the split view's sidebar): rows past the bottom, About last, are
+            // only made once scrolled to. Swipe the list itself, not the page beside it.
+            for _ in 0..<4 where !group.waitForExistence(timeout: 2) {
+                let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+                if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp() }
+            }
             XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) missing")
             group.tap()
             sleep(1)
@@ -117,7 +131,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         shot("settings-general-tips", app)
         open("settings.group.appearance")
         scrollDown()
-        XCTAssertTrue(app.sliders["settings.appTextSize"].firstMatch.exists, "no Text size in Appearance")
+        XCTAssertTrue(app.sliders["Text size"].firstMatch.exists, "no Text size in Appearance")
         shot("settings-appearance", app)
         open("settings.group.gestures")
         XCTAssertTrue(app.buttons["settings.tapTimeout"].firstMatch.exists, "no Tap timeout")
@@ -127,7 +141,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(restore.waitForExistence(timeout: 5), "no Restore Markdown defaults")
         shot("settings-markdown", app)
         restore.tap()
-        let confirm = app.buttons["settings.restore.confirm"].firstMatch
+        let confirm = app.buttons["Restore"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Restore asks first")
         shot("settings-markdown-restore", app)
         confirm.tap()
@@ -171,8 +185,8 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
 
         func drag(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
-                .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+            EditorPage.point(canvas, x0, y0)
+                .press(forDuration: 0.1, thenDragTo: EditorPage.point(canvas, x1, y1))
         }
         // A question and an answer in "handwriting".
         drag(0.3, 0.2, 0.55, 0.22)
@@ -183,7 +197,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         let lassoCards = app.buttons["editor.lassoCards"].firstMatch
         XCTAssertTrue(lassoCards.waitForExistence(timeout: 5), "Lasso picks cards not in the title bar")
         lassoCards.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.21)).tap()
+        EditorPage.point(canvas, 0.42, 0.21).tap()
         let quick = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Quick mode")).firstMatch
         XCTAssertTrue(quick.waitForExistence(timeout: 5), "no Quick mode switch in the card panel")
         if !quick.isHittable { app.swipeUp() }
@@ -196,7 +210,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(quickDone.waitForExistence(timeout: 5), "quick mode is not over the page")
         XCTAssertEqual(app.staticTexts["quick.line"].firstMatch.label, "Now lasso its answer")
         // The answer: a card is made at once and shows under Made here.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.33)).tap()
+        EditorPage.point(canvas, 0.40, 0.33).tap()
         let made = app.staticTexts["Made here"].firstMatch
         XCTAssertTrue(made.waitForExistence(timeout: 8), "the card did not show under Made here")
         XCTAssertEqual(app.staticTexts["quick.count"].firstMatch.label, "1 card")

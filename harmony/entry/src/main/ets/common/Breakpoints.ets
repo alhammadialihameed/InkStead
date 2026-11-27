@@ -24,6 +24,14 @@ export class Breakpoints {
     return breakpoint === Breakpoints.LG;
   }
 
+  /**
+   * Flow 1 after QA-HM-2: the library has a side bar from md (tablet portrait, the open foldable): permanent on lg,
+   * embedded at 240 vp in the Notes tab on md. Only a phone has the Notes home.
+   */
+  static libraryHasSidebar(breakpoint: string): boolean {
+    return breakpoint === Breakpoints.MD || breakpoint === Breakpoints.LG;
+  }
+
   /** A phone (M9, design/phone.md): one pane, panels as sheets, the floating tray. */
   static isPhone(breakpoint: string): boolean {
     return breakpoint === Breakpoints.SM;
@@ -43,6 +51,21 @@ export class Breakpoints {
     return compact ? own.slice(0, Breakpoints.PHONE_TRAY_TOOLS) : own;
   }
 
+  /**
+   * The library grid's columns (flow 1): on a phone 3 (decided 26 Nov 2026), 2 at the largest text; on a tablet as
+   * many tiles of at least 136 vp as fit with 24 vp between them and 16 vp at the edges (5 in landscape, 4 in
+   * portrait), at least 3. `width` is the grid's width in vp, 0 before it is measured.
+   */
+  static libraryGridColumns(phone: boolean, width: number, fontScale: number, fallback: number): number {
+    if (phone) {
+      return fontScale >= 1.5 ? 2 : 3;
+    }
+    if (width <= 0) {
+      return fallback;
+    }
+    return Math.min(6, Math.max(3, Math.floor((width - 2 * 16 + 24) / (136 + 24))));
+  }
+
   /** Columns of the library grid. */
   static gridColumns(breakpoint: string): number {
     if (breakpoint === Breakpoints.LG) {
@@ -55,6 +78,8 @@ export class Breakpoints {
 /** AppStorage keys. Decorators need literals, so @StorageProp repeats these strings. */
 export class AppKeys {
   static readonly BREAKPOINT: string = 'inkstead.breakpoint';
+  /** The creases that split the window, as FoldState JSON (docs/design-system/folds.md). */
+  static readonly FOLDS: string = 'inkstead.folds';
   static readonly COLOR_MODE: string = 'inkstead.colorMode';
   /** Time the app last went to the background; the editor saves when it changes. */
   static readonly BACKGROUND_AT: string = 'inkstead.backgroundAt';
