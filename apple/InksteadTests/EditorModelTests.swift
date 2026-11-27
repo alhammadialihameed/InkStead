@@ -80,6 +80,30 @@ final class EditorModelTests: XCTestCase {
         XCTAssertFalse(model.page === old)
     }
 
+    /// lasso T2: a tap with the lasso selects the highlighter stroke under it, as it does any stroke (no exception for
+    /// the kind; the closed Duo's run 5c raised it).
+    func testALassoTapSelectsAHighlighterStroke() throws {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the linked core")
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let core = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try core.createNotebook(title: "Highlights")
+        let editor = try NotebookEditorModel(library: core, notebookID: item.id)
+        let points = (0..<30).map { i in
+            InkSample(x: 50 + Float(i) * 4, y: 300, pressure: 0.6, altitude: 1.2, azimuth: 0.3, tMs: UInt32(i * 4))
+        }
+        let style = InkStyle(tool: .highlighter, color: "#FFE14DFF", width: 14)
+        let stroke = try XCTUnwrap(editor.canvasCommitStroke(style: style, points: points), "no highlighter stroke")
+        XCTAssertEqual(editor.canvasHit(at: CGPoint(x: 100, y: 300), radius: 6).strokes, [stroke.id])
+        // The stub the previews use agrees.
+        let stub = StubLibraryBackend()
+        let stubItem = try stub.createNotebook(title: "Highlights")
+        let stubEditor = try NotebookEditorModel(library: stub, notebookID: stubItem.id)
+        let stubStroke = try XCTUnwrap(stubEditor.canvasCommitStroke(style: style, points: points))
+        XCTAssertEqual(stubEditor.canvasHit(at: CGPoint(x: 100, y: 300), radius: 6).strokes, [stubStroke.id])
+    }
+
     /// With the core, a scroll heading for a page reads it on another thread,
     /// and opening it then shows its strokes (#180).
     func testReadsAFlowPageAheadWithTheCore() throws {
