@@ -84,6 +84,12 @@ struct TabletRootView: View {
                 } detail: {
                     detail
                 }
+                // The split view writes the portrait state (sidebar hidden) back into the binding, and that kept the
+                // sidebar hidden after turning to landscape (batch 3b: "Show Sidebar" at 1180 x 820). Turning to
+                // landscape gives the system its own choice again, which there shows the sidebar (HIG).
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape in
+                    if landscape { columnVisibility = .automatic }
+                }
             }
         }
         // UIKit's split view keeps the side and direction it was made with.
