@@ -13,6 +13,19 @@ final class PhoneGateUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone's paths are checked on an iPhone")
     }
 
+    /// A failed test keeps a picture of the screen: these run on the iPhones and on the Duo's cover, whose pages differ.
+    override func tearDown() {
+        if let run = testRun, !run.hasSucceeded {
+            MainActor.assumeIsolated {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "failed-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        super.tearDown()
+    }
+
     // MARK: Helpers
 
     /// The sample notebook (or the one whose title contains `titled`), with the given launch arguments.
@@ -31,10 +44,31 @@ final class PhoneGateUITests: XCTestCase {
     /// A tool from the fan the pen button opens (the pens, the eraser, the lasso).
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
-        app.buttons["tool.fan"].tap()
-        let tool = app.buttons[id].firstMatch
-        XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
-        tool.tap()
+        let fan = app.buttons["tool.fan"].firstMatch
+        // The pen button names the tool in hand: the pick is checked by it, and tried once more. On the Duo's cover a
+        // tap on the lasso's place left the highlighter in hand (batch 2); if that happens again the fan's frames
+        // and a picture are kept, to tell the app's hit areas from the test.
+        for attempt in 0..<2 {
+            fan.tap()
+            let tool = app.buttons[id].firstMatch
+            XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
+            let name = tool.label
+            let frames = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.'")).allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.height > 0 }
+                .map { "\($0.identifier) \($0.frame.integral)" }
+            tool.tap()
+            _ = tool.waitForNonExistence(timeout: 2)
+            if fan.label.hasPrefix(name) { return }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "fan-pick-\(id)-\(attempt)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let note = XCTAttachment(string: "asked \(id) (\(name)), in hand \(fan.label); fan: \(frames.joined(separator: ", "))")
+            note.name = "fan-frames-\(id)-\(attempt)"
+            note.lifetime = .keepAlways
+            add(note)
+        }
+        XCTFail("\(id) is not in hand after two picks: \(fan.label)")
     }
 
     /// A tool or an insert from More tools on the tray (laser, text, tape, table…).
@@ -48,8 +82,9 @@ final class PhoneGateUITests: XCTestCase {
         tile.tap()
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) -> Bool {
@@ -62,6 +97,34 @@ final class PhoneGateUITests: XCTestCase {
         let value = canvas.value as? String ?? ""
         if let count = Int(value.split(separator: " ").first ?? "") { return count }
         return value.isEmpty ? -1 : 0
+    }
+
+    // MARK: Ruler T1
+
+    /// Ruler T1 on a phone (the owner's beta, #168): with the ruler out, a finger stroke drawn just above its edge
+    /// is kept as one ruled line and its length shows.
+    @MainActor
+    func testAStrokeAlongTheRulerIsARuledLineOnAPhone() {
+        let (app, canvas) = open()
+        // The iPhone's page: the open Duo has the iPad editor, checked by RulerUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
+        let more = app.buttons["tool.moreTools"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
+        more.tap()
+        let tile = MoreToolsPanel.tile(app, "aid.ruler")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "no Ruler in More tools")
+        tile.tap()
+        let ruler = app.descendants(matching: .any)["editor.ruler"].firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5), "the ruler did not show")
+        let before = strokes(canvas)
+        let edge = ruler.frame, page = canvas.frame
+        let from = max(edge.minX, page.minX) + 40, to = min(edge.maxX, page.maxX) - 40
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: from, dy: edge.minY - 6))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: to, dy: edge.minY - 4)))
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "no stroke kept: \(strokes(canvas))")
+        let length = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' cm' OR label ENDSWITH ' in'")).firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5), "the ruled line's length did not show")
     }
 
     // MARK: Pen T9
@@ -92,7 +155,7 @@ final class PhoneGateUITests: XCTestCase {
         let top = canvas.frame.minY
         let before = strokes(canvas)
         let spot = CGVector(dx: 0.3, dy: 0.62)
-        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
         let textBox = app.menuItems["Text box"].firstMatch
         XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
         XCTAssertTrue(app.menuItems["Table"].firstMatch.exists, "no Table in the menu")
@@ -101,7 +164,7 @@ final class PhoneGateUITests: XCTestCase {
         textBox.tap()
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Text box did not start a text box")
-        let point = canvas.coordinate(withNormalizedOffset: spot).screenPoint
+        let point = EditorPage.point(canvas, spot.dx, spot.dy).screenPoint
         XCTAssertEqual(editor.frame.minX, point.x, accuracy: 24)
     }
 
@@ -111,8 +174,8 @@ final class PhoneGateUITests: XCTestCase {
         let (app, canvas) = open()
         moreTools(app, "tool.text")
         // In the upper half: the keyboard covers the lower half.
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.30))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.32))
+        let start = EditorPage.point(canvas, 0.15, 0.30)
+        let end = EditorPage.point(canvas, 0.75, 0.32)
         start.press(forDuration: 0.05, thenDragTo: end)
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
@@ -137,8 +200,8 @@ final class PhoneGateUITests: XCTestCase {
         let (app, canvas) = open(["-pen.fingerDrawing", "never"])
         let page = canvas.label
         let before = strokes(canvas)
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let start = EditorPage.point(canvas, 0.5, 0.7)
+        let end = EditorPage.point(canvas, 0.5, 0.5)
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
         // On a phone the scroll brings the next page into focus, and "editor.canvas" then describes that page
@@ -154,11 +217,25 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testConvertToShapesInTheLassoMenuOnAPhone() {
         let (app, canvas) = open()
+        // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
+        // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
+        // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
+        // The pen button names the tool in hand ("Highlighter"); isSelected on the fan's item read true for the
+        // ballpoint while the highlighter was in hand (run 5c on the cover), so the label decides.
+        let fan = app.buttons["tool.fan"].firstMatch
+        if !fan.label.hasPrefix("Ballpoint") {
+            fan.tap()
+            let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+            XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
+            ballpoint.tap()
+            XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
+        }
+        XCTAssertTrue(fan.label.hasPrefix("Ballpoint"), "the ballpoint is not in hand: \(fan.label)")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
         pick(app, "tool.lasso")
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.665)).tap()
+        EditorPage.point(canvas, 0.45, 0.665).tap()
         let more = app.buttons["selection.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no selection bar after the lasso tap")
         more.tap()
@@ -198,11 +275,11 @@ final class PhoneGateUITests: XCTestCase {
         let strip = app.buttons["page.tape"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 5), "the strip was not kept")
         XCTAssertEqual(strip.value as? String, "Covered")
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        EditorPage.point(canvas, 0.45, 0.66).tap()
         XCTAssertTrue(wait { strip.value as? String == "Revealed" }, "a tap did not reveal the strip: \(strip.value ?? "")")
         // Past the double tap window, so this is a second single tap.
         sleep(1)
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        EditorPage.point(canvas, 0.45, 0.66).tap()
         XCTAssertTrue(wait { strip.value as? String == "Covered" }, "a second tap did not cover it: \(strip.value ?? "")")
     }
 
@@ -216,12 +293,12 @@ final class PhoneGateUITests: XCTestCase {
         // Empty paper below the sample's list on a phone (0.55 is its last handwritten line, which a long press
         // selects, as it should), as in testALongPressOnEmptyPaperInsertsThereOnAPhone.
         let spot = CGVector(dx: 0.2, dy: 0.62)
-        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
         // Leave the new table's selection with a tap on the paper beside it.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.45)).tap()
+        EditorPage.point(canvas, 0.92, 0.45).tap()
         XCTAssertTrue(wait { !app.otherElements["selectionBar"].firstMatch.exists }, "a tap on the paper did not end the table's selection")
         sleep(1)
         // Follow this page by its label: after a scroll, "first match" can be the next page.
@@ -230,7 +307,7 @@ final class PhoneGateUITests: XCTestCase {
         let top = page.frame.minY
         // Inside the table's first cells (96 × 28 pt at the page's scale).
         let scale = canvas.frame.width / 595.28
-        let start = canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 60 * scale, dy: 42 * scale))
+        let start = EditorPage.point(canvas, spot.dx, spot.dy).withOffset(CGVector(dx: 60 * scale, dy: 42 * scale))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: 600, thenHoldForDuration: 0.1)
         XCTAssertTrue(wait { !page.exists || page.frame.minY < top - 50 }, "the page did not scroll (top \(top), now \(page.frame.minY))")
         XCTAssertFalse(app.textViews["canvas.textEditor"].firstMatch.exists, "the drag opened a cell")
@@ -245,6 +322,9 @@ final class PhoneGateUITests: XCTestCase {
     func testLassoThenMathOpensTheSheetOnAPhone() {
         // The rectangle lasso: XCUITest drags in straight lines.
         let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"])
+        // The iPhone's page: on the open Duo the same strokes would cross the hinge and the tray in the left half;
+        // its editor is checked by FoldUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
         // x + 1, in straight strokes on empty paper.
         drag(canvas, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.36, dy: 0.67))
         drag(canvas, from: CGVector(dx: 0.36, dy: 0.62), to: CGVector(dx: 0.30, dy: 0.67))
@@ -315,7 +395,7 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.325, dy: 0.515), to: CGVector(dx: 0.34, dy: 0.50))
         drag(canvas, from: CGVector(dx: 0.34, dy: 0.50), to: CGVector(dx: 0.34, dy: 0.56))
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed · 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")

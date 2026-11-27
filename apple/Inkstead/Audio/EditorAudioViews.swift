@@ -54,6 +54,8 @@ struct EditorAudioOverlay: View {
                 }
                 .padding(.top, 10)
                 .padding(.horizontal, Tokens.Spacing.s4)
+                // The open Duo: in the trailing half, off the hinge.
+                .inFoldHalf()
                 .frame(maxWidth: .infinity)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)

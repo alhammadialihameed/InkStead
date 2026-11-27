@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Ink, Radius, ThemeColors } from '../design/Tokens';
+import { FontWeights, Ink, Radius, ThemeColors, TypeSize } from '../design/Tokens';
 import { builtinCovers, notebookCoverPicture } from './LooksBridge';
 import {
   builtinCoverColor,
@@ -291,19 +292,40 @@ export struct NotebookCover {
 export struct PinBadge {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop badgeSize: number = 24;
+  /** The pin and the word "Pinned" (status as icon and words, flow 1 tile); the pin alone where space is short. */
+  @Prop withWord: boolean = false;
 
   build() {
-    Stack() {
-      SymbolGlyph($r('sys.symbol.pin_fill'))
-        .fontSize(this.badgeSize * 0.6)
-        .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+    if (this.withWord) {
+      Row({ space: 2 }) {
+        SymbolGlyph($r('sys.symbol.pin_fill'))
+          .fontSize(this.badgeSize * 0.5)
+          .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+        Text($r('app.string.lib4_pinned_badge'))
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.caption)
+          .fontColor(inkColors(this.colorMode).onSurface)
+          .maxLines(1)
+      }
+      .height(this.badgeSize)
+      .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(8) })
+      .borderRadius(this.badgeSize / 2)
+      .backgroundColor(inkColors(this.colorMode).surfaceRaised)
+      .shadow(inkPanelShadow(false, 4))
+      .accessibilityGroup(true)
+    } else {
+      Stack() {
+        SymbolGlyph($r('sys.symbol.pin_fill'))
+          .fontSize(this.badgeSize * 0.6)
+          .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+      }
+      .width(this.badgeSize)
+      .height(this.badgeSize)
+      .borderRadius(this.badgeSize / 2)
+      .backgroundColor(inkColors(this.colorMode).surfaceRaised)
+      .shadow(inkPanelShadow(false, 4))
+      .accessibilityText($r('app.string.pinned'))
     }
-    .width(this.badgeSize)
-    .height(this.badgeSize)
-    .borderRadius(this.badgeSize / 2)
-    .backgroundColor(inkColors(this.colorMode).surfaceRaised)
-    .shadow(inkPanelShadow(false, 4))
-    .accessibilityText($r('app.string.pinned'))
   }
 }
 

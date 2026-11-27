@@ -468,7 +468,8 @@ private fun GroupContent(
                 }
             }
             // M10: a held finger gives the pen a second behavior (PEN-31, flow 12 settings A1).
-            Column(mark(SettingsTarget.FingerHeld)) { FingerHeldSection() }
+            // Its own page, from a row (Ali 2026-11-26, A11).
+            Column(mark(SettingsTarget.FingerHeld)) { HeldFingerRow() }
             SettingsSectionHeader(stringResource(R.string.settings_check_pen))
             var testing by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.PenTest)) {
@@ -538,6 +539,8 @@ private fun GroupContent(
         }
         // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
         SettingsGroup.Markdown -> {
+            // #184: Simple or Advanced for new and opened notes.
+            org.inkstead.app.markdown.MarkdownEditorSettings(settings.editorModes)
             Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
             RestoreDefaultsLink(group, onRestore)
         }
@@ -751,7 +754,19 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
     val lock = remember { org.inkstead.app.encryption.AppLockController.of(context) }
     val available = remember { org.inkstead.app.encryption.DeviceAuth.available(context) }
     val title = stringResource(R.string.applock_check_turn_on)
+    val offTitle = stringResource(R.string.applock_check_turn_off)
     val lockSettings = lock.settings
+
+    // Z4 (Ali 2026-11-27): weakening the lock (turning it off, or a longer Lock after) asks for the screen lock first.
+    // Without a screen lock there is nothing to ask, and the lock can't be turned on in the first place.
+    fun afterCheck(onPassed: () -> Unit) {
+        val activity = context.findFragmentActivity()
+        if (!available || activity == null) {
+            onPassed()
+            return
+        }
+        scope.launch { if (org.inkstead.app.encryption.DeviceAuth.check(activity, offTitle, null)) onPassed() }
+    }
     SettingsSectionHeader(stringResource(R.string.applock_title))
     Card(mark(SettingsTarget.AppLock)) {
         SettingSwitchRow(
@@ -759,7 +774,7 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
             lockSettings.on,
             { on ->
                 if (!on) {
-                    lock.save(lockSettings.copy(on = false))
+                    afterCheck { lock.save(lock.settings.copy(on = false)) }
                 } else {
                     // One check first, so nobody locks themselves out.
                     val activity = context.findFragmentActivity()
@@ -793,7 +808,10 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
             ChoiceRow(
                 label = stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes)),
                 selected = lockSettings.afterMinutes == minutes,
-                onClick = { lock.save(lockSettings.copy(afterMinutes = minutes)) },
+                onClick = {
+                    val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
+                    if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
+                },
                 tag = "appLockAfter-$minutes",
                 enabled = lockSettings.on,
             )

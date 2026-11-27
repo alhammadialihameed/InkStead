@@ -52,57 +52,11 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "apple/Inkstead/Canvas/CanvasEditorSheets.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Canvas/CanvasOverlays.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Canvas/CanvasRenderer.swift": {
-      "fixed-color": 21
-    },
-    "apple/Inkstead/Canvas/CanvasSettings.swift": {
-      "raw-control": 18
-    },
-    "apple/Inkstead/Canvas/CanvasSheets.swift": {
-      "fixed-color": 2,
-      "raw-control": 42
-    },
-    "apple/Inkstead/Canvas/LassoBar.swift": {
-      "raw-control": 17
-    },
-    "apple/Inkstead/Canvas/LayersPanel.swift": {
-      "raw-control": 15,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Canvas/MoreToolsView.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Canvas/OutlinePanel.swift": {
-      "raw-control": 18
-    },
-    "apple/Inkstead/Canvas/PressureCurve.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Canvas/ShapePanel.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Canvas/TextBoxEditor.swift": {
-      "fixed-color": 2
-    },
-    "apple/Inkstead/Canvas/ToolOptions.swift": {
-      "raw-control": 17
-    },
-    "apple/Inkstead/Canvas/ZoomWindow.swift": {
-      "fixed-color": 2,
-      "raw-control": 1
-    },
     "apple/Inkstead/Collaboration/JoinInviteView.swift": {
       "raw-control": 13
     },
     "apple/Inkstead/Collaboration/PresenceViews.swift": {
-      "raw-control": 8
+      "raw-control": 7
     },
     "apple/Inkstead/Collaboration/ShareLibraryView.swift": {
       "raw-control": 14
@@ -115,65 +69,6 @@
     },
     "apple/Inkstead/Design/InkEmptyState.swift": {
       "raw-control": 2
-    },
-    "apple/Inkstead/Editor/DeletedPages.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/EditorMoreMenu.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/InkCanvasView+InkTools.swift": {
-      "fixed-color": 6,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/InkCanvasView+PageFlow.swift": {
-      "fixed-color": 1
-    },
-    "apple/Inkstead/Editor/InkCanvasView.swift": {
-      "fixed-color": 16
-    },
-    "apple/Inkstead/Editor/NotebookEditorView.swift": {
-      "fixed-color": 3,
-      "raw-control": 12,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Editor/NotebookFind.swift": {
-      "fixed-color": 1,
-      "raw-control": 6,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/NotebookSettingsSheet.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Editor/PageOverview.swift": {
-      "raw-control": 9
-    },
-    "apple/Inkstead/Editor/PagePanel.swift": {
-      "fixed-color": 1,
-      "raw-control": 23
-    },
-    "apple/Inkstead/Editor/PaperSheet.swift": {
-      "raw-control": 9,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Editor/PenBoxView.swift": {
-      "raw-control": 10,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/StrokeReplay.swift": {
-      "fixed-color": 1,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/TipBubble.swift": {
-      "raw-control": 3,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/ToolTray.swift": {
-      "fixed-color": 24,
-      "raw-control": 13
-    },
-    "apple/Inkstead/Editor/WetInkLayer.swift": {
-      "fixed-color": 1
     },
     "apple/Inkstead/InkBlock/InkBlockDebugScreen.swift": {
       "raw-control": 2

@@ -9,38 +9,83 @@ struct TabletRootView: View {
     @State private var store = LibraryStore()
     @State private var selection: SidebarSelection = .section(.allNotes)
     @State private var compactColumn: NavigationSplitViewColumn = .detail
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var settingsSheet: SettingsSheet?
     @State private var showsAddDevice = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// The sidebar width from design/app-frame.md; wider at the accessibility
-    /// text sizes, so words don't break (UI-21).
+    /// text sizes, so words don't break (UI-21). On the open Duo the sidebar
+    /// fills the half before the hinge, so the content starts after it
+    /// (docs/design-system/folds.md).
     private var sidebarWidth: CGFloat {
-        typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
+        if let foldOffset { return foldOffset }
+        return typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
+    }
+
+    private var sidebar: some View {
+        AppSidebar(
+            selection: selection,
+            onSelect: { selected in
+                selection = selected
+                compactColumn = .detail
+            },
+            onSettings: { settingsSheet = SettingsSheet(page: nil) },
+            onSyncSettings: {
+                Perf.begin("open sync settings")
+                settingsSheet = SettingsSheet(page: .sync)
+            },
+            onAddDevice: { showsAddDevice = true }
+        )
+    }
+
+    private var detail: some View {
+        DetailStack(selection: selection) { folder in
+            selection = .folder(folder)
+        }
+        .id(selection)
     }
 
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            AppSidebar(
-                selection: selection,
-                onSelect: { selected in
-                    selection = selected
-                    compactColumn = .detail
-                },
-                onSettings: { settingsSheet = SettingsSheet(page: nil) },
-                onSyncSettings: {
-                    Perf.begin("open sync settings")
-                    settingsSheet = SettingsSheet(page: .sync)
-                },
-                onAddDevice: { showsAddDevice = true }
-            )
-            .navigationSplitViewColumnWidth(sidebarWidth)
-        } detail: {
-            DetailStack(selection: selection) { folder in
-                selection = .folder(folder)
+        Group {
+            if foldOffset != nil {
+                // The open Duo: two columns side by side, the sidebar filling the half before the hinge and the
+                // content the half after it. Not the system's split view: on an iPhone it reads the compact width
+                // and laid the sidebar over the content, dimming it, when the Duo was fully open (glass pass).
+                // The hinge is the middle of the whole window, safe areas included: the columns are laid out over
+                // the whole width so the sidebar ends exactly there (run 5c: the sidebar ended at 434 pt of 951 and
+                // the content crossed the hinge at 475.5). Each column keeps its own safe area inside.
+                GeometryReader { window in
+                    HStack(spacing: 0) {
+                        NavigationStack { sidebar }
+                            .frame(width: (window.size.width / 2).rounded())
+                            // The sidebar's own surface, as a sidebar column has; the hinge is its edge.
+                            .background(colors.surfaceSunken.ignoresSafeArea())
+                        detail
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .ignoresSafeArea(.container, edges: .horizontal)
+                .environment(\.horizontalSizeClass, .regular)
+            } else {
+                NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
+                    sidebar
+                        .navigationSplitViewColumnWidth(sidebarWidth)
+                } detail: {
+                    detail
+                }
+                // The split view writes the portrait state (sidebar hidden) back into the binding, and that kept the
+                // sidebar hidden after turning to landscape (batch 3b: "Show Sidebar" at 1180 x 820). Turning to
+                // landscape gives the system its own choice again, which there shows the sidebar (HIG).
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape in
+                    if landscape { columnVisibility = .automatic }
+                }
             }
-            .id(selection)
         }
         // UIKit's split view keeps the side and direction it was made with.
         // Switching between Arabic and a left-to-right language rebuilds it,
@@ -51,7 +96,7 @@ struct TabletRootView: View {
         .libraryToast(store)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
-        .overlay(alignment: .top) { JoinRequestBanner().environment(store) }
+        .overlay(alignment: .top) { JoinRequestBanner().environment(store).clearOfFold() }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil
@@ -132,3 +177,5 @@ private struct DetailStack: View {
     TabletRootView()
         .inkThemed()
 }
+
+

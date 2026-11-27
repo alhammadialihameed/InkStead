@@ -139,7 +139,7 @@ final class AccessibilityUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom != .pad {
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }

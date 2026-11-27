@@ -26,12 +26,13 @@ final class TextBoxUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             // Tabs from an earlier run come back over the library.
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }
-            PhoneTabs.tab(app, "Notes").tap()
-            let all = app.buttons["notes.allNotes"]
+            // At the largest text sizes on a short screen (the Duo's cover) All notes is below the fold.
+            PhoneLibrary.showNotes(app)
+            let all = app.buttons["notes.allNotes"].firstMatch
             XCTAssertTrue(all.waitForExistence(timeout: 10), "no All notes")
             all.tap()
         }
@@ -59,13 +60,13 @@ final class TextBoxUITests: XCTestCase {
     /// Done in the bar over the keyboard: on screen, inside the window and hittable.
     @MainActor
     private func assertDoneInView(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let done = app.toolbars.buttons["Done"].firstMatch
+        let done = PhoneLibrary.keyboardBarButton(app, "Done")
         XCTAssertTrue(done.waitForExistence(timeout: 5), "no Done over the keyboard", file: file, line: line)
         XCTAssertTrue(done.isHittable, "Done is not hittable", file: file, line: line)
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(window.contains(done.frame), "Done runs off the screen: \(done.frame) in \(window)", file: file, line: line)
         // The format buttons are there too.
-        XCTAssertTrue(app.toolbars.buttons["Bold"].firstMatch.exists, "no format bar", file: file, line: line)
+        XCTAssertTrue(PhoneLibrary.keyboardBarButton(app, "Bold").exists, "no format bar", file: file, line: line)
         done.tap()
         XCTAssertTrue(wait { !app.textViews["canvas.textEditor"].firstMatch.exists }, "Done did not close the editor", file: file, line: line)
     }
@@ -85,8 +86,8 @@ final class TextBoxUITests: XCTestCase {
         text.tap()
         // In the upper half: the keyboard covers the lower half, and the page does not yet scroll
         // a box out from under it (on the list for after the Pencil test).
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.38))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.40))
+        let start = EditorPage.point(canvas, 0.2, 0.38)
+        let end = EditorPage.point(canvas, 0.6, 0.40)
         start.press(forDuration: 0.05, thenDragTo: end)
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
@@ -111,8 +112,8 @@ final class TextBoxUITests: XCTestCase {
             XCTAssertTrue(text.waitForExistence(timeout: 5), "no Text in More tools")
         }
         text.tap()
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.74))
-        start.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.76)))
+        let start = EditorPage.point(canvas, 0.2, 0.74)
+        start.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, 0.76))
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
         let keyboard = app.keyboards.firstMatch
@@ -129,6 +130,8 @@ final class TextBoxUITests: XCTestCase {
     func testOnAnIPhoneDoneIsHittableWithTheFormatBar() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone editor")
         let (app, _) = openNotebook(["-pen.fingerDrawing", "never"])
+        // The iPhone keyboard's bar: the open Duo has the iPad layout and keyboard (FoldUITests checks its editor).
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         _ = editWelcomeBox(app)
         assertDoneInView(app)
     }

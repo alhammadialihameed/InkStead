@@ -618,6 +618,7 @@ extension View {
     func libraryToast(_ store: LibraryStore) -> some View {
         overlay(alignment: .bottom) {
             LibraryToastHost(store: store)
+                .clearOfFold()
         }
     }
 }

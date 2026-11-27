@@ -152,6 +152,18 @@ object MarkdownEditing {
         return TextEdit(text, (e.selStart + shift).coerceAtLeast(at), (e.selEnd + shift).coerceAtLeast(at))
     }
 
+    /** The line with the cursor as a heading of [level] (1 to 6), or as body text for 0 (the Heading level menu). */
+    fun setHeading(e: TextEdit, level: Int): TextEdit {
+        val at = lineStart(e.text, e.selMin)
+        val line = e.text.substring(at, lineEnd(e.text, at))
+        val m = Regex("^(#{1,6}) ").find(line)
+        val newPrefix = if (level <= 0) "" else "#".repeat(level.coerceAtMost(6)) + " "
+        val oldLen = m?.value?.length ?: 0
+        val text = e.text.substring(0, at) + newPrefix + e.text.substring(at + oldLen)
+        val shift = newPrefix.length - oldLen
+        return TextEdit(text, (e.selStart + shift).coerceAtLeast(at), (e.selEnd + shift).coerceAtLeast(at))
+    }
+
     /** `[selection](url)` with the cursor where the URL goes. */
     fun insertLink(e: TextEdit): TextEdit {
         val before = e.text.substring(0, e.selMin)

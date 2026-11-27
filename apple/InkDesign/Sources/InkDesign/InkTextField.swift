@@ -35,11 +35,13 @@ public struct InkTextField: View {
     private let strength: (InkPasswordStrength, Text)?
     private let leftToRight: Bool
     private let focus: FocusState<Bool>.Binding?
+    private let labelHidden: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @FocusState private var focused: Bool
     @State private var showsPassword = false
@@ -59,8 +61,10 @@ public struct InkTextField: View {
         optional: Text? = nil,
         strength: (InkPasswordStrength, Text)? = nil,
         leftToRight: Bool = false,
-        focus: FocusState<Bool>.Binding? = nil
+        focus: FocusState<Bool>.Binding? = nil,
+        labelHidden: Bool = false
     ) {
+        self.labelHidden = labelHidden
         _text = text
         self.label = label
         self.prompt = prompt
@@ -77,19 +81,22 @@ public struct InkTextField: View {
     private var isFocused: Bool { focus?.wrappedValue ?? focused }
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     public var body: some View {
         let look = InkTextFieldLook.of(enabled: isEnabled, focused: isFocused, error: error != nil, colors)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s1) {
-                label.font(.subheadline.weight(.semibold)).foregroundStyle(look.label)
-                if let optional {
-                    optional.font(.subheadline).foregroundStyle(look.hint)
+            // An inline field (a pen's name in the pen box) hides the label; the field still carries it for VoiceOver.
+            if !labelHidden {
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s1) {
+                    label.font(.subheadline.weight(.semibold)).foregroundStyle(look.label)
+                    if let optional {
+                        optional.font(.subheadline).foregroundStyle(look.hint)
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             InkTextFieldBox(look: look) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     field(look)

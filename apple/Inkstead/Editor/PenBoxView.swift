@@ -22,8 +22,9 @@ struct PenBoxView: View {
     /// The saved pen's name while it is edited.
     @State private var name = ""
     /// The system color well's own size: 36 pt on iOS 18, 28 on iOS 26.
-    @State private var wellSize: CGFloat = 36
     @FocusState private var nameFocused: Bool
+    /// Settings › Held finger, opened from the fill row's footnote (flow 12, fill A1).
+    @State private var showsHeldFinger = false
 
     var body: some View {
         if asPanel {
@@ -62,6 +63,9 @@ struct PenBoxView: View {
             if pen == .highlighter, model.hasInkTools {
                 fillRow
             }
+            if pen == .watercolor {
+                watercolorRows
+            }
             widthRow
             colorRow
         }
@@ -71,17 +75,27 @@ struct PenBoxView: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Text("Pen box")
+            // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
+            Group {
+                if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
+            }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-            Text("Tap to switch, hold to reorder")
+            // f12_fill: the highlighter says what it does.
+            Group {
+                if pen == .highlighter {
+                    Text(canvas: "Paints under the ink")
+                } else {
+                    Text("Tap to switch, hold to reorder")
+                }
+            }
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(1)
             Spacer()
             // Deletes the chosen saved pen (flow 2, Pen settings A4).
             if model.activePreset != nil {
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.select) { model.deleteActivePreset() }
                 } label: {
                     Image(systemName: "trash")
@@ -92,25 +106,32 @@ struct PenBoxView: View {
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("Delete this pen")
                 .accessibilityIdentifier("penBox.delete")
             }
-            Button {
-                model.showsPenBox = false
-                // The panel is part of the editor; only the popover is presented.
-                if !asPanel { dismiss() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+            if !asPanel, sizeClass == .compact {
+                // The iPhone's sheet ends with Done, as a sheet does (HIG: Sheets; f12_fill_phone).
+                InkButton(CanvasL10n.tr("Done"), variant: .quiet) {
+                    model.showsPenBox = false
+                    dismiss()
+                }
+                .accessibilityIdentifier("penBox.done")
+            } else {
+                InkTapArea {
+                    model.showsPenBox = false
+                    // The panel is part of the editor; only the popover is presented.
+                    if !asPanel { dismiss() }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
         }
     }
 
@@ -139,16 +160,15 @@ struct PenBoxView: View {
                     .accessibilityAction(named: Text("Move left")) { move(preset, by: -1) }
                     .accessibilityAction(named: Text("Move right")) { move(preset, by: 1) }
                 }
-                Button(action: model.saveCurrentPreset) {
+                InkTapArea(action: model.saveCurrentPreset) {
                     InkIconView(icon: .plus, size: 18)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: 52, height: 58)
                         .overlay(
                             RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                                .strokeBorder(colors.outlineStrong.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         )
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("Save current pen")
                 .accessibilityIdentifier("penBox.save")
             }
@@ -164,25 +184,18 @@ struct PenBoxView: View {
     /// pen, the kind's name.
     @ViewBuilder private var nameField: some View {
         if let preset = model.activePreset {
-            TextField(text: $name, prompt: Text(verbatim: preset.name)) {
-                Text("Pen name")
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(colors.onSurface)
-            .focused($nameFocused)
-            .submitLabel(.done)
-            .padding(.horizontal, 10)
-            .frame(width: 110, height: 36)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surface))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(nameFocused ? colors.accent : colors.outline, lineWidth: nameFocused ? 2 : 1)
-            )
+            InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.name), focus: $nameFocused, labelHidden: true)
+                .font(.subheadline.weight(.semibold))
+                .submitLabel(.done)
+                // Room for a default name ("Black ballpoint") beside the clear button's hit area.
+                .frame(width: 196)
             .onSubmit { model.renamePreset(preset.id, to: name) }
             .onChange(of: nameFocused) { _, focused in
                 if !focused { model.renamePreset(preset.id, to: name) }
             }
             .onChange(of: preset.id, initial: true) { _, _ in name = preset.name }
+            // On the field's group, so the clear button inside doesn't carry the same identifier.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("penBox.name")
         } else {
             Text(pen.name)
@@ -200,7 +213,7 @@ struct PenBoxView: View {
                 HStack(spacing: Tokens.Spacing.s2) {
                     ForEach(InkTool.allCases) { tool in
                         let selected = tool == pen
-                        Button {
+                        InkTapArea {
                             model.selectTool(.pen(tool))
                         } label: {
                             Text(tool.name)
@@ -212,7 +225,6 @@ struct PenBoxView: View {
                                 .overlay(Capsule().strokeBorder(selected ? colors.accentContainer : colors.outline, lineWidth: 1))
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -229,28 +241,79 @@ struct PenBoxView: View {
             ])
             .accessibilityIdentifier("penBox.fillMode")
             if model.highlighterFills {
-                HStack {
-                    Text(canvas: "Close gaps")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(colors.onSurface)
-                    Spacer()
-                    Text(verbatim: Self.millimetres(model.fillGapMM))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-                Slider(value: Binding(get: { Double(model.fillGapMM) }, set: { model.setFillGap(Float($0)) }),
-                       in: 0...Double(InkTools.maxGapMM), step: 0.5) {
-                    Text(canvas: "Close gaps")
-                }
-                .accessibilityValue(Text(verbatim: Self.millimetres(model.fillGapMM)))
-                .accessibilityIdentifier("penBox.fillGap")
-                Text(canvas: "Hold one finger on the page while you draw to fill without opening this panel.")
+                InkSlider(Text(canvas: "Close gaps up to"),
+                          value: Binding(get: { Double(model.fillGapMM) }, set: { model.setFillGap(Float($0)) }),
+                          in: 0...Double(InkTools.maxGapMM), step: 0.5,
+                          valueText: Text(verbatim: Self.millimetres(model.fillGapMM)))
                     .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("penBox.fillGap")
+            }
+            // In both modes: the held finger fills without this panel, and the row opens its settings.
+            if let tools = model.inkToolsLibrary {
+                InkTapArea {
+                    showsHeldFinger = true
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "hand.point.up.left")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        Text(canvas: "Rest one finger on the page while the pen draws to fill without opening this panel.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(canvas: "Held finger"))
+                .accessibilityIdentifier("penBox.heldFinger")
+                .sheet(isPresented: $showsHeldFinger) {
+                    NavigationStack {
+                        HeldFingerPage(tools: tools)
+                            .navigationTitle(Text(canvas: "Held finger"))
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    InkButton(CanvasL10n.tr("Done"), variant: .quiet) { showsHeldFinger = false }
+                                }
+                            }
+                    }
+                    .inkThemed()
+                }
             }
         }
+    }
+
+    /// The watercolor pen (PEN-34, flow 12 watercolor): how wet the paint is, Dry, Medium or Wet (Ali: "Wet"
+    /// everywhere, no subtitle), and the paper texture under it.
+    private var watercolorRows: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSegmentedControl(Text(canvas: "Wetness"), selection: Binding(
+                get: { Self.wetnessStep(model.watercolorWetness) },
+                set: { model.watercolorWetness = Self.wetnessSteps[$0] }
+            ), segments: [
+                InkSegment(0, Text(canvas: "Dry")), InkSegment(1, Text(canvas: "Medium")), InkSegment(2, Text(canvas: "Wet")),
+            ])
+            .accessibilityIdentifier("penBox.wetness")
+            InkToggle(isOn: $model.watercolorTexture) {
+                Text(canvas: "Paper texture")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurface)
+            }
+            .accessibilityIdentifier("penBox.texture")
+        }
+    }
+
+    /// Dry, Medium and Wet as the brush stores them (the core's steps, PEN-34).
+    static let wetnessSteps: [Float] = [0, 0.5, 1]
+
+    /// The step nearest to `wetness`.
+    static func wetnessStep(_ wetness: Float) -> Int {
+        wetnessSteps.indices.min(by: { abs(wetnessSteps[$0] - wetness) < abs(wetnessSteps[$1] - wetness) }) ?? 1
     }
 
     static func millimetres(_ mm: Float) -> String {
@@ -282,7 +345,7 @@ struct PenBoxView: View {
         ForEach(pen.quickWidthsMM, id: \.self) { mm in
             let points = Units.mm(mm)
             let selected = abs(Double(style.width) - points) < 0.05
-            Button {
+            InkTapArea {
                 model.setWidth(points)
             } label: {
                 // The width as a stroke of the pen's color; the chosen one
@@ -297,7 +360,6 @@ struct PenBoxView: View {
                             .fill(selected ? colors.onSurface : colors.surface)
                     )
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(L10n.tr("Width \(String(format: "%.1f", mm)) mm"))
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
@@ -307,21 +369,10 @@ struct PenBoxView: View {
     /// color's alpha, which every stroke carries.
     private var opacity: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text("Opacity")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(colors.onSurface)
-                Spacer()
-                Text(Self.percent(model.penOpacity))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            Slider(value: Binding(get: { model.penOpacity }, set: { model.setOpacity($0) }), in: 0.1...1) {
-                Text("Opacity")
-            }
-            .accessibilityValue(Text(verbatim: Self.percent(model.penOpacity)))
-            .accessibilityIdentifier("penBox.opacity")
+            InkSlider(Text("Opacity"), value: Binding(get: { model.penOpacity }, set: { model.setOpacity($0) }), in: 0.1...1,
+                      valueText: Text(verbatim: Self.percent(model.penOpacity)))
+                .font(.footnote)
+                .accessibilityIdentifier("penBox.opacity")
         }
         .frame(maxWidth: .infinity)
     }
@@ -351,19 +402,20 @@ struct PenBoxView: View {
                     model.setColor(entry.hex)
                 }
             }
-            ColorPicker(selection: Binding(
-                get: { InkColor(hex: InkColor.opaque(style.color))?.color ?? .black },
-                set: { model.setColor(InkColor($0).hex) }
-            ), supportsOpacity: false) {
-                Text("Color wheel")
-            }
-            .labelsHidden()
-            .fixedSize()
-            // The system's well is tapped only on itself (36 pt on iOS 18, 28 on iOS 26): drawn at
-            // 44 so it is tapped in 44 (HIG: Buttons).
-            .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { wellSize = max($0, 1) }
-            .scaleEffect(Tokens.Size.hitTarget / wellSize)
-            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            InkColorWell(Text("Color wheel"), color: Binding(
+                get: {
+                    let ink = InkColor(hex: InkColor.opaque(style.color)) ?? InkColor(red: 0, green: 0, blue: 0)
+                    return InkRGBA(red: ink.red, green: ink.green, blue: ink.blue, alpha: model.penOpacity)
+                },
+                set: { rgba in
+                    model.setColor(InkColor(red: rgba.red, green: rgba.green, blue: rgba.blue).hex)
+                    if abs(rgba.alpha - model.penOpacity) > 0.005 { model.setOpacity(rgba.alpha) }
+                }
+            ), title: Text("Color"), palette: palette.compactMap { entry in
+                InkColor(hex: entry.hex).map { InkNamedColor(entry.title, InkRGBA(red: $0.red, green: $0.green, blue: $0.blue)) }
+            }, showsOpacity: false, labels: .init(tabs: [Text("Palette"), Text("Spectrum"), Text("Sliders")], eyedropper: Text("Eyedropper"),
+                             opacity: Text("Opacity"), recent: Text("Recent"), red: Text("Red"), green: Text("Green"),
+                             blue: Text("Blue"), spectrum: Text("Spectrum")))
             .accessibilityIdentifier("penBox.wheel")
         }
     }
@@ -384,7 +436,7 @@ private struct PresetButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: 2) {
                 PenWave(kind: .preset)
                     .stroke(swatch.opacity(preset.style.tool == .highlighter ? 0.6 : 1),
@@ -393,20 +445,21 @@ private struct PresetButton: View {
                 Text(preset.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 68)
             .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                    .fill(isSelected ? colors.accentContainer.opacity(0.3) : colors.surface)
+                    .fill(isSelected ? colors.accentContainer : colors.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
                     .strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2)
             )
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("\(preset.name), \(preset.style.tool.name)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

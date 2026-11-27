@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "recovery_warning",
+      "value": "Anyone with this code and your server address can read your notes. Don't share it."
+    },
+    {
+      "name": "recovery_check",
+      "value": "Unlock to show your recovery code"
+    },
+    {
+      "name": "recovery_no_lock",
+      "value": "Set a screen lock on this device first. The recovery code is shown only after you unlock."
+    },
+    {
+      "name": "recovery_copied_clears",
+      "value": "Recovery code copied. It's cleared from the clipboard in 60 seconds."
+    },
+    {
+      "name": "applock_check_change",
+      "value": "Unlock to change the app lock"
+    }
+  ]
+}

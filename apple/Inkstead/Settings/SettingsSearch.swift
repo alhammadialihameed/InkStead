@@ -137,6 +137,8 @@ enum SettingsSearch {
             entry(L10n.tr("Test page and pressure"), .pen, L10n.tr("pressure, tilt, test, check your pen"), .row("settings.penTest")),
             entry(CanvasL10n.tr("Hold to shape"), .pen),
             entry(CanvasL10n.tr("Scribble to erase"), .pen),
+            entry(CanvasL10n.tr("Held finger"), .pen, CanvasL10n.tr("finger, modifier, straight line, fill, shift"), .row("settings.heldFinger")),
+            entry(CanvasL10n.tr("Circle to select"), .pen, CanvasL10n.tr("lasso, loop, select, hold")),
             entry(CanvasL10n.tr("Selection rule"), .pen),
             entry(CanvasL10n.tr("Ruler unit"), .pen),
             entry(CanvasL10n.tr("Double tap"), .pen, synPen, .row("settings.doubleTap")),
@@ -207,44 +209,42 @@ struct SettingsSearchResults: View {
         let hits = SettingsSearch.hits(query)
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         if hits.isEmpty {
-            Text(SettingsSearchResults.nothingFound(colors: colors))
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .padding(.top, 10)
-                .padding(.horizontal, 4)
-                .accessibilityIdentifier("settings.search.none")
+            Section {
+                Text(SettingsSearchResults.nothingFound(colors: colors))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("settings.search.none")
+            }
         } else {
-            Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(EdgeInsets(top: 2, leading: 4, bottom: 6, trailing: 4))
-                .accessibilityIdentifier("settings.search.count")
-            ForEach(hits) { hit in
-                InkTapArea {
-                    open(hit.entry)
-                } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: hit.entry.place)
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                        Text(SettingsSearchResults.title(hit, colors))
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                        if let synonym = hit.synonym {
-                            Text(verbatim: L10n.tr("matches “\(synonym)”"))
+            Section {
+                ForEach(hits) { hit in
+                    InkTapArea(inList: true) {
+                        open(hit.entry)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: hit.entry.place)
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
+                            Text(SettingsSearchResults.title(hit, colors))
+                                .font(.body)
+                                .foregroundStyle(colors.onSurface)
+                            if let synonym = hit.synonym {
+                                Text(verbatim: L10n.tr("matches “\(synonym)”"))
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
                         }
+                        .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, Tokens.Spacing.s2)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("settings.search.hit")
                 }
-                .accessibilityIdentifier("settings.search.hit")
+            } header: {
+                Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
+                    .textCase(nil)
+                    .accessibilityIdentifier("settings.search.count")
             }
         }
     }

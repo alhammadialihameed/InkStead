@@ -257,7 +257,7 @@ struct TasksScreen: View {
             FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
             if model.groups.isEmpty, !model.isLoading {
                 InkEmptyState(
-                    systemImage: "checkmark.square",
+                    systemImage: "checklist",
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
                     message: Text(k: model.isFiltered ? "Try another filter, or clear them." : "New checkboxes in your notes show up here."),
                     primary: model.isFiltered
@@ -328,7 +328,7 @@ struct TasksScreen: View {
                             .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
                             .swipeActions(edge: .trailing) {
                                 if entry.group == .overdue {
-                                    InkBarButton { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
+                                    InkBarButton { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "calendar") }
                                         .tint(colors.accent)
                                 }
                             }

@@ -20,7 +20,7 @@
     "Swatch ring": "The ring of each of the three quick colors (the Swatch element, drawn in the tray's tokens).",
     "Chosen color": "The 2 pt accent ring of the color in use.",
     "Color wheel": "The round button after the colors that opens the Color picker. Its colors are decoration; its ring carries it.",
-    "Tray icon": "More tools, the iPhone pen button's icon and the rail's tool icons.",
+    "Tray icon": "More tools, the rail's tool icons, and the iPhone's tools in e-ink.",
     "Collapse handle": "HarmonyOS: the grip at the end of the pen panel that collapses it to one round button.",
     "Rail selected fill": "Side rail and docked bar: the fill of the chosen tool button. Decoration.",
     "Rail selected edge": "Side rail and docked bar: the 1.5 pt accent edge of the chosen tool: the selection mark.",
@@ -108,7 +108,7 @@
     {"name": "Side rail", "use": "Settings › Toolbar: the tools stacked on the trailing edge as Tool buttons, in the tray's order; the chosen tool's options sit in a bar at the top of the canvas (Tool options panel)."},
     {"name": "Docked on top", "use": "One 56 pt bar under the title bar: tools, three colors, the width and More. Tools never cover the page."},
     {"name": "iPhone floating bar", "use": "One small bar at the bottom (decision 22): the pen button, three colors, the wheel, the width, More tools and Draw with finger at the end."},
-    {"name": "Pen fan (iPhone)", "use": "Holding the pen button fans out six tools and More on an arc; slide to one and lift (decision 7)."},
+    {"name": "Pen fan (iPhone)", "use": "Holding the pen button fans out six tools and More on an arc; slide to one and lift (decision 7). The pen button and the six tools are drawn as on the iPad's tray, each in its round button with its ink; More tools is the glyph (owner, 2026-11-27)."},
     {"name": "HarmonyOS pen panel, collapsed", "use": "The floating pen panel collapses to one 48 vp round button with the pen at the trailing bottom corner; a tap opens it again where it was."},
     {"name": "More tools", "use": "The ⋯ opens every tool in groups (inserts, aids, lasso and nib options) and Edit the tray at the bottom; a popover on iPad, a sheet on iPhone."}
   ],

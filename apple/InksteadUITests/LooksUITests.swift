@@ -38,7 +38,7 @@ final class LooksUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         // On a phone the app opens on the Notes tab's home: the folders and notebooks are under All notes.
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let phone = !PhoneLibrary.usesTabletShell(app)
         if phone {
             PhoneLibrary.showNotes(app)
             let allNotes = app.buttons["notes.allNotes"].firstMatch
@@ -76,7 +76,7 @@ final class LooksUITests: XCTestCase {
 
         // On a phone Pinned is a row on the Notes home: back from All notes, then Pinned.
         if phone {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            PhoneLibrary.back(app)
             let pinnedRow = app.buttons["notes.pinned"].firstMatch
             XCTAssertTrue(pinnedRow.waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
             pinnedRow.tap()

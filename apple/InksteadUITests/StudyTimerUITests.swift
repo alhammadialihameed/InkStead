@@ -31,9 +31,8 @@ final class StudyTimerUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
-        if isPad {
-            let study = app.buttons["sidebar.study"].firstMatch
-            for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+        if PhoneLibrary.usesTabletShell(app) {
+            let study = SidebarList.row(app, "sidebar.study")
             study.tap()
         } else {
             PhoneTabs.tab(app, 2).tap()

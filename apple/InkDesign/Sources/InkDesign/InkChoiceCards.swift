@@ -40,6 +40,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     public init(selection: Binding<Value>, choices: [InkChoice<Value>], arrangement: Arrangement = .stacked) {
@@ -49,7 +50,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     }
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     public var body: some View {
@@ -119,6 +120,7 @@ struct InkChoiceCardBody<Value: Hashable>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var baselineBelowLineCenter: CGFloat = 6
 
     var body: some View {
@@ -132,17 +134,15 @@ struct InkChoiceCardBody<Value: Hashable>: View {
                     preview.accessibilityHidden(true)
                 }
                 if let badge = choice.badge {
-                    // The badge sits after the title while both fit on one line, else under it: squeezed into the
-                    // title's line it was cut off at larger text sizes.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                            title(look)
-                            badgeView(badge).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                            title(look)
-                            badgeView(badge)
-                        }
+                    // The badge sits after the title, and under it from xxLarge text on: squeezed into the title's
+                    // line it was cut off. AnyLayout keeps the title and badge the same views as they grow.
+                    let beside = typeSize < .xxLarge
+                    let layout = beside
+                        ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2))
+                        : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+                    layout {
+                        title(look)
+                        badgeView(badge).fixedSize(horizontal: beside, vertical: true)
                     }
                 } else {
                     title(look)
@@ -221,10 +221,11 @@ private struct InkChoiceCardPressed<Label: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         label
             .scaleEffect(pressed && motion.moves ? 0.98 : 1)
             .animation(motion.movement(Tokens.Motion.crossfade), value: pressed)

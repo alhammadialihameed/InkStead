@@ -161,11 +161,14 @@ extension NotebookEditorModel {
         showFindMatch()
     }
 
-    /// Previous and next: on through the ink matches, around at the ends.
+    /// Previous and next: on through the ink matches, stopping at the first and the last
+    /// (find-bar.json: the arrow is off there, so "6 of 6" means the end).
     func stepFind(_ delta: Int) {
         let count = findInkHits.count
         guard count > 0 else { return }
-        find.index = ((find.index + delta) % count + count) % count
+        let next = min(max(find.index + delta, 0), count - 1)
+        guard next != find.index else { return }
+        find.index = next
         showFindMatch()
     }
 
@@ -275,6 +278,41 @@ struct NotebookFindBar: View {
     private var count: Int { model.findInkHits.count }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            bar
+            noMatch
+        }
+        // A bar of controls: it grows up to the third accessibility size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
+        .background(colors.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(search: "Find in this notebook"))
+        .accessibilityIdentifier("find.bar")
+        .task(id: model.find.query) {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await model.runFind()
+        }
+        .onAppear { focused = model.find.query.isEmpty }
+    }
+
+    /// e2-find-none: what was looked for, and what to try.
+    @ViewBuilder
+    private var noMatch: some View {
+        if count == 0, !model.find.searched.isEmpty, model.find.recognizing == 0, model.find.readingScans == 0 {
+            Text(verbatim: SearchL10n.format("Nothing in this notebook matches “%@”. Check the spelling.", model.find.searched))
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("find.none")
+        }
+    }
+
+    private var bar: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s2) {
                 field.frame(minWidth: typeSize.isAccessibilitySize ? 320 : 200, maxWidth: typeSize.isAccessibilitySize ? 480 : 320)
@@ -298,51 +336,14 @@ struct NotebookFindBar: View {
                 }
             }
         }
-        // A bar of controls: it grows up to the third accessibility size.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .padding(.vertical, 8)
-        .frame(minHeight: 56)
-        .background(colors.surface)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(search: "Find in this notebook"))
-        .accessibilityIdentifier("find.bar")
-        .task(id: model.find.query) {
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            await model.runFind()
-        }
-        .onAppear { focused = model.find.query.isEmpty }
     }
 
     private var field: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            TextField(SearchL10n.tr("Find in this notebook"), text: $model.find.query)
-                .textFieldStyle(.plain)
-                .focused($focused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onSubmit { model.stepFind(1) }
-                .accessibilityIdentifier("find.field")
-            if !model.find.query.isEmpty {
-                Button {
-                    model.find.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(colors.onSurfaceMuted)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(search: "Clear"))
-            }
+        InkSearchField(Text(search: "Find"), text: $model.find.query, cancelLabel: Text("Cancel"),
+                       focus: $focused, fieldIdentifier: "find.field") {
+            model.stepFind(1)
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(focused ? colors.accent : colors.outline, lineWidth: focused ? 2 : 1))
+        .textInputAutocapitalization(.never)
     }
 
     @ViewBuilder
@@ -369,21 +370,25 @@ struct NotebookFindBar: View {
 
     private var steps: some View {
         HStack(spacing: 0) {
-            stepButton("chevron.up", label: "Previous match", id: "find.previous") { model.stepFind(-1) }
-            stepButton("chevron.down", label: "Next match", id: "find.next") { model.stepFind(1) }
+            stepButton("chevron.up", label: "Previous match", id: "find.previous", on: count > 0 && model.find.index > 0) {
+                model.stepFind(-1)
+            }
+            stepButton("chevron.down", label: "Next match", id: "find.next", on: count > 0 && model.find.index < count - 1) {
+                model.stepFind(1)
+            }
         }
-        .disabled(count == 0)
     }
 
-    private func stepButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    /// An arrow, off at the first or last match (find-bar.json); 44 pt.
+    private func stepButton(_ symbol: String, label: String, id: String, on: Bool, action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(count == 0 ? colors.onSurfaceMuted.opacity(0.5) : colors.onSurface)
-                .frame(width: 40, height: 40)
+                .foregroundStyle(on ? colors.onSurface : colors.onSurfaceDisabled)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .disabled(!on)
         .accessibilityLabel(Text(search: label))
         .accessibilityIdentifier(id)
     }
@@ -400,7 +405,7 @@ struct NotebookFindBar: View {
     }
 
     private func switchItem(_ key: String, on: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button {
+        InkTapArea {
             withInkAnimation(Tokens.Motion.select, action)
         } label: {
             Text(search: key)
@@ -418,13 +423,12 @@ struct NotebookFindBar: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 
     private var done: some View {
-        Button {
+        InkTapArea {
             withInkAnimation(Tokens.Motion.bar) { model.closeFind() }
         } label: {
             Text(search: "Done")
@@ -436,7 +440,6 @@ struct NotebookFindBar: View {
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("find.done")
@@ -461,7 +464,7 @@ struct SpokenMatchesStrip: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.accent)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(colors.accentContainer.opacity(0.6)))
+                .background(Circle().fill(colors.accentContainer))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: SearchL10n.format("Said %lld times", hits.count))
@@ -504,17 +507,16 @@ struct SpokenMatchesStrip: View {
                 .frame(height: geo.size.height)
                 .accessibilityHidden(true)
                 ForEach(Array(hits.enumerated()), id: \.offset) { index, hit in
-                    Button {
+                    InkTapArea {
                         model.playFindMatch(hit, in: recording)
                     } label: {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(Tokens.Ink.hlYellow)
-                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(hex: 0xB07A00).opacity(0.6), lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(hex: 0xB07A00).opacity(0.6), lineWidth: 1)) // ink-content: the dark edge of a highlighter-yellow mark, as on the page
                             .frame(width: 6, height: geo.size.height + 8)
                             .frame(width: 22, height: geo.size.height + 12)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .offset(x: geo.size.width * NotebookFind.fraction(hit.atMs, durationMs: recording.durationMs) - 11)
                     .accessibilityLabel(Text(verbatim: SearchL10n.format(
                         "Said at %@, %lld of %lld", AudioTime.clock(UInt64(max(0, hit.atMs ?? 0))), index + 1, hits.count

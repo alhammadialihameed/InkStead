@@ -47,7 +47,14 @@ internal fun propertyLabel(value: String, locale: Locale = Locale.getDefault()):
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PropertyChipLine(properties: List<NoteProperty>, onStatus: ((String) -> Unit)?, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+fun PropertyChipLine(
+    properties: List<NoteProperty>,
+    onStatus: ((String) -> Unit)?,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** A tag chip opens that tag (Ali 2026-11-26, M1); without it the chip opens [onEdit] as the others do. */
+    onTag: ((String) -> Unit)? = null,
+) {
     val editLabel = stringResource(R.string.f3_props_edit)
     val statusLabel = stringResource(R.string.f3_status_cycle)
     FlowRow(
@@ -67,7 +74,7 @@ fun PropertyChipLine(properties: List<NoteProperty>, onStatus: ((String) -> Unit
                         .testTag("statusChip"),
                 )
                 p.key.equals("tags", ignoreCase = true) -> propertyValues(p.value).forEach { tag ->
-                    TagChip(tag, Modifier.clip(shape).clickable(role = Role.Button, onClickLabel = editLabel, onClick = onEdit))
+                    TagChip(tag, Modifier.clip(shape).clickable(role = Role.Button, onClickLabel = editLabel) { onTag?.invoke(tag) ?: onEdit() })
                 }
                 else -> propertyValues(p.value).forEach { v ->
                     PlainChip(

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import libraryFlowTest from './LibraryFlow.test';
+import holdMenuTest from './HoldMenu.test';
+import liveMathTipTest from './LiveMathTip.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
@@ -16,6 +19,7 @@ import glideTest from './Glide.test';
 import listMirrorTest from './ListMirror.test';
 import catalogFontsTest from './CatalogFonts.test';
 import wetInkTest from './WetInk.test';
+import editorModeTest from './EditorMode.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -193,4 +197,8 @@ export default function testsuite() {
   reminderPrivacyTest();
   waitingIntentsTest();
   foldTest();
+  libraryFlowTest();
+  editorModeTest();
+  holdMenuTest();
+  liveMathTipTest();
 }

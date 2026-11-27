@@ -94,6 +94,8 @@ internal object SettingsRestore {
         // own default template is kept, as it belongs to the folder.
         SettingsGroup.Markdown -> {
             org.inkstead.app.knowledge.KnowledgeSettings.forApp(context).restoreDefaults()
+            // The editor for new and opened notes is Simple again (#184).
+            settings.editorModes.restoreDefault()
             true
         }
         // Each book's reading settings (theme, font, size, margins, scrolling).
@@ -187,14 +189,14 @@ internal fun TapTimeoutRow(settings: AppSettings, tag: String) {
     )
 }
 
-/** Settings › Accessibility › Reduce motion: follows the system, or on. */
+/** Settings › Accessibility › Reduce motion: System / On / Off (flow 8; Off keeps animations whatever the system says). */
 @Composable
 internal fun ReduceMotionRow(settings: AppSettings) {
     SettingMenuRow(
         stringResource(R.string.a11y_reduce_motion),
-        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on)),
-        if (settings.reduceMotion) 1 else 0,
-        { settings.updateReduceMotion(it == 1) },
+        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on), stringResource(R.string.reduce_motion_off)),
+        settings.motionChoice,
+        { settings.updateMotion(it) },
         "settingsReduceMotion",
         detail = stringResource(R.string.reduce_motion_detail),
         scope = SettingScope.FollowsYou,
@@ -282,6 +284,7 @@ private val TipId.title: Int
         TipId.LassoDrag -> R.string.tips_seen_lasso
         TipId.WriteHint -> R.string.tips_seen_write
         TipId.BaseCellEdit -> R.string.tips_seen_base
+        TipId.LiveMathOff -> R.string.tips_seen_live_math
     }
 
 /** "N of M tips seen. Seen tips come back one by one." */

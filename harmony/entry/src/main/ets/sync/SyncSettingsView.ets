@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeviceInfo } from 'libinkstead_ohos.so';
@@ -405,7 +406,7 @@ export struct SyncSettingsView {
       .accessibilityGroup(true)
       Divider().color(this.c().outline)
       this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
-        'syncShowRecovery', () => this.showRecovery())
+        'syncShowRecovery', () => this.showRecoveryAfterUnlock())
       Divider().color(this.c().outline)
       this.linkRow(IconPaths.info, $r('app.string.diagnostics'), $r('app.string.diagnostics_hint'),
         'syncDiagnostics', () => {
@@ -557,6 +558,29 @@ export struct SyncSettingsView {
   }
 
   // Actions
+
+  /**
+   * Options › Show recovery code: only after the device's own unlock (face, fingerprint or PIN); with no screen lock
+   * on the device it says to set one (security check, 27 Nov 2026). Right after sync is turned on the code shows at
+   * once, since it was just made in front of the person.
+   */
+  private showRecoveryAfterUnlock(): void {
+    if (!AppLockCenter.available()) {
+      this.toast($r('app.string.recovery_no_lock'));
+      return;
+    }
+    let reason = '';
+    try {
+      reason = getContext(this).resourceManager.getStringSync($r('app.string.recovery_check').id);
+    } catch (e) {
+      reason = '';
+    }
+    AppLockCenter.check(reason).then((ok: boolean) => {
+      if (ok) {
+        this.showRecovery();
+      }
+    });
+  }
 
   private showRecovery(): void {
     const lib = SyncCenter.library();

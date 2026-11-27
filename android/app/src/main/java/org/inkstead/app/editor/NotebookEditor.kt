@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -86,7 +87,7 @@ import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.canvas.CanvasSelectionBar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
-import org.inkstead.app.canvas.ReadModePill
+import org.inkstead.app.canvas.ReadModeBar
 import org.inkstead.app.canvas.RestyleBar
 import org.inkstead.app.canvas.SelectionActions
 import org.inkstead.app.canvas.ShapePanel
@@ -105,7 +106,6 @@ import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.PopsIn
-import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkFadeIn
 import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.design.inkSlideIn
@@ -213,6 +213,8 @@ fun NotebookEditorScreen(
     var showsHistory by remember { mutableStateOf(false) }
     // The page overview (PAG-08, `e2-overview`), full screen.
     var showsOverview by remember { mutableStateOf(false) }
+    // Live math settings from the page menu (A1).
+    var mathSettingsOpen by remember { mutableStateOf(false) }
     // Replay strokes (flow 2 `e2-replay`): null when not replaying.
     var strokeReplay by remember { mutableStateOf<StrokeReplayState?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -232,7 +234,8 @@ fun NotebookEditorScreen(
     val canvasEditing by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.editing != null } }
     // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
     val focused = org.inkstead.app.study.FocusMode.active
-    val bare = reading || focused
+    // Read mode keeps the title bar (Ali 2026-11-26, A5); focus mode still clears the screen.
+    val bare = focused
     ImmersiveWhile(bare)
 
     val messages = MessageTexts.load(context)
@@ -269,6 +272,17 @@ fun NotebookEditorScreen(
     }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
+    // Flow 14 (S1): "Turn on AI features" in More while AI is off, also after the library card's Not now.
+    val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(controller.libraryHandle)
+    // Flow 14: Ask about the selection, and where its answer goes on the page (right of the selection).
+    var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
+    var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val askScope = rememberCoroutineScope()
+    // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
+    var viewsOpen by remember { mutableStateOf(false) }
+    val noteViews = remember(aiSheets, controller.notebookPath) {
+        aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
+    }
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
@@ -305,6 +319,8 @@ fun NotebookEditorScreen(
         }
     }
 
+    // The app's tips, for live math's one-time "Turn on live math?" in the message handler below.
+    val liveMathTips = LocalAppSettings.current?.tips
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { next ->
             saved = next.savedVersions
@@ -312,17 +328,42 @@ fun NotebookEditorScreen(
             if (state.differsBeyondThePage(next)) state = next
         }
         controller.addStateListener(listener)
-        controller.onMessage = { message ->
+        // Live math's one-time tip (owner, 2026-11-27): look for a written sum only while it may still show.
+        controller.offSumCheck = liveMathTips?.let { it.on && org.inkstead.app.ui.TipId.LiveMathOff !in it.seen } == true
+        controller.onMessage = handler@{ message ->
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
             val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
+            if (message == EditorMessage.LiveMathOffSum) {
+                controller.offSumCheck = false
+                // "Turn on live math? Answers appear after = as you write." with Turn on (this page); once per device.
+                if (liveMathTips?.once(org.inkstead.app.ui.TipId.LiveMathOff) == true) {
+                    show(
+                        context.getString(R.string.live_math_off_tip),
+                        context.getString(R.string.live_math_turn_on) to {
+                            controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
+                        },
+                    )
+                }
+                return@handler
+            }
             show(
-                messages.getValue(message),
+                // Flow 2 (`e2_toast`): "Page 48 deleted".
+                if (deleted != null && controller.lastDeletedPageNumber > 0) {
+                    context.getString(R.string.toast_page_n_deleted, controller.lastDeletedPageNumber)
+                } else {
+                    messages.getValue(message)
+                },
                 deleted?.let { id ->
                     context.getString(R.string.undo) to {
                         runCatching { controller.restorePage(id) }
                             .onFailure { show(context.getString(R.string.toast_edit_failed)) }
                         Unit
                     }
+                } ?: if (message == EditorMessage.Undone) {
+                    // `e2_undo_toast`: Undone, with Redo.
+                    context.getString(R.string.redo) to { controller.redo(); Unit }
+                } else {
+                    null
                 },
             )
         }
@@ -367,7 +408,7 @@ fun NotebookEditorScreen(
             when (tips?.showing) {
                 org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
                 org.inkstead.app.ui.TipId.TwoFingerUndo -> if (canRedo) tips.dismiss()
-                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
+                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, org.inkstead.app.ui.TipId.LiveMathOff, null -> Unit
             }
         }
     }
@@ -435,7 +476,12 @@ fun NotebookEditorScreen(
     LaunchedEffect(canvasNotice) {
         val st = cv?.state ?: return@LaunchedEffect
         val n = st.notice ?: return@LaunchedEffect
-        show(noticeText(context, n, st.noticeCount))
+        // Cut and Duplicate can be undone from the toast (flow 2, `e2_lasso_cut`).
+        val undoable = n == org.inkstead.app.canvas.CanvasNotice.Cut || n == org.inkstead.app.canvas.CanvasNotice.Duplicated
+        show(
+            noticeText(context, n, st.noticeCount, st.noticeStrokes),
+            if (undoable) context.getString(R.string.undo) to { controller.undo(); Unit } else null,
+        )
         // The circle to lasso tip counts per device (PEN-35 T15).
         if (n == org.inkstead.app.canvas.CanvasNotice.CircleSelectTip) org.inkstead.app.canvas.CanvasPrefsStore(context).save(st.prefs)
         cv.canvas.noticeShown()
@@ -605,8 +651,17 @@ fun NotebookEditorScreen(
     var fingerDraws by remember { mutableStateOf(false) }
     val penSettings = remember(context) {
         PenPrefs(context) {
-            show(context.getString(R.string.toast_pen_only))
+            // Flow 2 (`e2_pen_seen`): the first pen turns finger drawing off, with a way back.
             fingerDraws = false
+            show(
+                context.getString(if (compactWindow(context)) R.string.toast_pen_found_phone else R.string.toast_pen_found_tablet),
+                context.getString(R.string.toast_turn_back_on) to {
+                    val on = org.inkstead.app.ui.FingerDrawing.Always
+                    appSettings?.updateFingerDrawing(on)
+                        ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, on.stored).apply()
+                    fingerDraws = true
+                },
+            )
         }
     }
     LaunchedEffect(appSettings?.fingerDrawing) { fingerDraws = penSettings.fingerWrites }
@@ -615,6 +670,18 @@ fun NotebookEditorScreen(
         appSettings?.updateFingerDrawing(next)
             ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, next.stored).apply()
         fingerDraws = !fingerDraws
+        // Flow 2 (`e2_finger`): turning finger drawing on says how to scroll now, with Turn off.
+        if (fingerDraws) {
+            show(
+                context.getString(if (compactWindow(context)) R.string.toast_finger_on_phone else R.string.toast_finger_on_tablet),
+                context.getString(R.string.toast_turn_off) to {
+                    val off = org.inkstead.app.ui.FingerDrawing.Never
+                    appSettings?.updateFingerDrawing(off)
+                        ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, off.stored).apply()
+                    fingerDraws = false
+                },
+            )
+        }
     }
     // The open page's paper color: this scope reads it only when it changes, not with each page.
     val paperColor by remember(controller) {
@@ -663,14 +730,30 @@ fun NotebookEditorScreen(
                     onClick = { close(); open(); canvas.setReadMode(true) },
                     modifier = Modifier.testTag("pageMenuRead"),
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (canvas.openInRead()) R.string.cv_open_to_write else R.string.cv_open_in_read)) },
-                    onClick = { close(); canvas.setOpenInRead(!canvas.openInRead()) },
-                )
+                // "Open in read mode" is in Notebook settings (Ali 2026-11-26, A2).
+                // `f12_toggle`: Insert math… and Graph… before Live math.
+                if (org.inkstead.app.math.SearchMathBridge.math != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_insert_math_menu)) },
+                        onClick = { close(); open(); screen.math = org.inkstead.app.math.MathRequest.Typed },
+                        modifier = Modifier.testTag("pageMenuInsertMath"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_graph_menu)) },
+                        onClick = { close(); open(); org.inkstead.app.math.MathActions.insertGraph(screen, emptyList()) },
+                        modifier = Modifier.testTag("pageMenuGraph"),
+                    )
+                }
                 // M10: Off, This page, Notebook (flow 12, switch A2).
                 if (controller.inkTools.isNative) {
                     androidx.compose.material3.HorizontalDivider()
                     LiveMathMenuItem(controller, close)
+                    // A1: decimals, angles and the answer color in one sheet.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_settings_menu)) },
+                        onClick = { close(); mathSettingsOpen = true },
+                        modifier = Modifier.testTag("pageMenuMathSettings"),
+                    )
                 }
             }
         },
@@ -727,6 +810,7 @@ fun NotebookEditorScreen(
             if (!bare) FollowPage({ page }) { open ->
             TitleBar(
                 state = state.on(open),
+                readOnly = reading,
                 // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
                 compact = compact || fold.split,
                 panelOpen = panelOpen,
@@ -753,7 +837,6 @@ fun NotebookEditorScreen(
                 canRecognizePage = { controller.canRecognizePage },
                 onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
-                folder = EditorContextLine.folderName(controller.notebookPath),
                 infoOpen = infoOpen,
                 onInfo = { infoOpen = !infoOpen },
                 onShare = cv?.let { screen ->
@@ -803,10 +886,28 @@ fun NotebookEditorScreen(
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
                 pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
                 workItems = { close ->
+                    if (aiTurnOn.showsMenuRow) {
+                        // `f14_notebook_menu_turn_on_ai_features_phone`: the note line over the row on phones.
+                        if (compact) {
+                            Text(
+                                stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalInkColors.current.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).widthIn(max = 320.dp),
+                            )
+                        }
+                        MoreItem(R.drawable.ic_ai, stringResource(R.string.ai_turn_on_features), "moreTurnOnAi", close) {
+                            aiTurnOn.turnOn()
+                            org.inkstead.app.ui.SettingsRequests.open()
+                        }
+                    }
                     // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
                     audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
+                        // `f5_ed_more`: Recordings and transcript opens the recordings in this notebook.
                         MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {
-                            a.transcriptOpen = true
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = true
                         }
                     }
                     if (audio != null) {
@@ -845,10 +946,11 @@ fun NotebookEditorScreen(
                         InsertGroup(
                             screen = cv,
                             tool = state.tool,
-                            mic = audio?.let { a ->
+                            // R5 (Ali 2026-11-27): the microphone steps aside while this notebook records;
+                            // the capsule then does its job.
+                            mic = audio?.takeIf { recordingNotebook != controller.notebookId }?.let { a ->
                                 {
-                                    val here = recordingNotebook == controller.notebookId
-                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, danger = here, tag = "record") { a.onMic() }
+                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, tag = "record") { a.onMic() }
                                 }
                             },
                         )
@@ -858,6 +960,22 @@ fun NotebookEditorScreen(
                 },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
+                // Flow 14: "Views" in the title bar while note views are on (labelled on a tablet).
+                viewsButton = if (noteViews != null && aiSheets.showsNoteViews) {
+                    { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
+                } else {
+                    null
+                },
+                // Flow 5: "Audio" opens the recordings in this notebook, while it has any (Ali, flow 2).
+                audioButton = audio?.takeIf { it.recordings.isNotEmpty() }?.let { a ->
+                    {
+                        BarButton(R.drawable.ic_waveform, R.string.audio_panel_title, pressed = a.listOpen, tag = "audioButton") {
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = !a.listOpen
+                        }
+                    }
+                },
                 // Flow 5: the transcript opens from the title bar, beside the microphone.
                 transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
                     {
@@ -888,7 +1006,7 @@ fun NotebookEditorScreen(
                 // Flow 11 (UI-06): the panel opens on the side away from the writing hand.
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
                 val sidePanel: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-                    AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
+                    AnimatedVisibility(panelOpen && !bare && !reading, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
                         val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                         FollowPage({ page }) { open ->
                         PagesPanel(
@@ -937,7 +1055,7 @@ fun NotebookEditorScreen(
                 }
                 if (!panelAtEnd) sidePanel()
                 // On a phone the panel and the info sheet cover the page; read and focus mode hide them, so the page shows.
-                if (!(compact && !bare && (panelOpen || infoOpen))) {
+                if (!(compact && !bare && !reading && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
@@ -970,6 +1088,8 @@ fun NotebookEditorScreen(
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         // A long press on an empty spot: paste, text box, image or table there (#194).
                                         onLongPressMenu = { x, y -> if (!screen.state.readMode) screen.longPressAt = x to y }
+                                        // A long press on an object: that object's menu at the spot (flow 2, decision 9).
+                                        onObjectMenu = { x, y -> if (!screen.state.readMode) screen.objectMenuAt = x to y }
                                         // What a finger tap would act on, for the touch model (#193).
                                         hasTapTarget = { x, y -> canvasTapTarget(screen, x, y) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
@@ -1061,6 +1181,24 @@ fun NotebookEditorScreen(
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
+                            PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
+                            val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                            ObjectMenu(
+                                cv,
+                                ObjectMenuActions(
+                                    onCut = { guarded { clipObject(cv.canvas.cut()) } },
+                                    onCopy = { guarded { clipObject(cv.canvas.copy()) } },
+                                    onDelete = {
+                                        guarded { controller.deleteSelection() }
+                                        show(
+                                            context.resources.getQuantityString(R.plurals.cv_n_items_deleted, 1, 1),
+                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                        )
+                                    },
+                                    onEditLink = { cv.dialog = CanvasDialog.Link },
+                                    onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
+                                ),
+                            )
                         }
                         // A video playing in place (PAG-27).
                         if (cv != null) VideoOverlay(cv)
@@ -1075,7 +1213,7 @@ fun NotebookEditorScreen(
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
                             FollowPage({ page.summary.plannerDate }) { date -> PlannerCalendarLayer(cv, date) }
-                            if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
+                            if (reading) ReadModeBar(onEdit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.BottomCenter).padding(Spacing.s4))
                             FollowPage({ page.summary.isWhiteboard }) { whiteboard ->
                                 if (whiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
                                     FollowPage({ cv.transform }) { t ->
@@ -1157,12 +1295,14 @@ fun NotebookEditorScreen(
                                     .clearOfFold(),
                             )
                         }
+                        // A6 (Ali 2026-11-26): on a phone the tools dock across the bottom edge instead of floating.
+                        val docked = compact && !fold.split
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
+                                .padding(start = Spacing.s3, end = Spacing.s3, bottom = if (docked && !reading) 0.dp else 18.dp),
                         ) {
                             AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
                                 Toast(toast.orEmpty(), toastAction?.let { (label, act) ->
@@ -1227,8 +1367,29 @@ fun NotebookEditorScreen(
                                                 actions = SelectionActions(
                                                     onDelete = {
                                                         guarded { controller.deleteSelection() }
-                                                        show(context.getString(R.string.cv_notice_deleted))
+                                                        // `e2_lasso_deleted`: "14 strokes deleted", with Undo.
+                                                        show(
+                                                            org.inkstead.app.canvas.selectionCount(context, sel.size, sel.objects.isEmpty(), R.plurals.cv_n_strokes_deleted, R.plurals.cv_n_items_deleted),
+                                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                                        )
                                                     },
+                                                    // Ask leads the bar while AI and "Ask about a selection" are on (S2, S6).
+                                                    onAsk = if (aiSheets.asksAboutSelections) {
+                                                        {
+                                                            // The page handle on the main thread; the reading off it.
+                                                            val handle = controller.pageHandle
+                                                            askScope.launch {
+                                                                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    if (sel.ids.isEmpty()) null else runCatching { handle.readStrokes(sel.ids) }.getOrNull()
+                                                                }.orEmpty()
+                                                                askAnswerAt = (sel.bounds.right + 12f) to sel.bounds.y
+                                                                selectionAsk = aiSheets.askAboutSelection(controller.notebookPath, text)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    askOn = selectionAsk != null,
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
                                                     },
@@ -1287,8 +1448,7 @@ fun NotebookEditorScreen(
                                     state = state,
                                     actions = PenBoxActions(
                                         onPreset = { controller.applyPreset(it) },
-                                        onSavePreset = {
-                                            val name = context.getString(R.string.preset_name, state.presets.size + 1)
+                                        onSavePreset = { name ->
                                             if (controller.saveCurrentAsPreset(name) != null) show(context.getString(R.string.toast_preset_saved))
                                         },
                                         onDeletePreset = { controller.deletePreset(it) },
@@ -1306,6 +1466,14 @@ fun NotebookEditorScreen(
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
                                         watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
+                                        watercolorTexture = cv?.state?.prefs?.watercolorTexture ?: true,
+                                        onWatercolorTexture = cv?.let { screen ->
+                                            { on: Boolean ->
+                                                val next = screen.state.prefs.copy(watercolorTexture = on)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                         onWatercolorWetness = cv?.let { screen ->
                                             { w: Float ->
                                                 val next = screen.state.prefs.copy(watercolorWetness = w)
@@ -1329,6 +1497,23 @@ fun NotebookEditorScreen(
                                 onSeek = { t -> strokeReplay = strokeReplay?.let { it.copy(time = t.coerceIn(0.0, it.timeline.total)) } },
                                 onSpeed = { strokeReplay = replaying.copy(speed = if (replaying.speed >= 8) 1 else replaying.speed * 2) },
                                 onClose = { strokeReplay = null },
+                            ) else if (!reading && docked && state.selection == null) PhoneDockedToolbar(
+                                state = state,
+                                onTool = onTrayTool,
+                                onColor = { controller.setColor(it) },
+                                onWidth = { controller.setWidth(it) },
+                                onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                onRuler = cv?.let { screen -> { val (x, y) = screen.viewCentre(); screen.canvas.toggleRuler("ruler", x, y) } },
+                                onMoreTools = if (moreTools != null) { { moreToolsOpen = true } } else null,
+                                fingerDrawing = fingerDraws to toggleFingerDrawing,
+                                moreTools = moreTools,
+                                // Across the whole width: out of the column's side padding.
+                                modifier = Modifier.layout { measurable, constraints ->
+                                    val extra = (Spacing.s3 * 2).roundToPx()
+                                    val width = constraints.maxWidth + extra
+                                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+                                },
                             ) else if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
                                 state = state,
                                 compact = trayCompact,
@@ -1343,17 +1528,21 @@ fun NotebookEditorScreen(
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
-                        if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        if (firstHint && !bare && !reading) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
-                            CanvasHint(stringResource(R.string.cv_point_shape_hint), Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"))
+                            CanvasHint(
+                                stringResource(R.string.cv_point_shape_hint),
+                                Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"),
+                                onDone = { cv.canvas.finishPointShape() },
+                            )
                         }
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
-                        FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
+                        FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) { text, action -> show(text, action) } }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         // Saves are read only with the tape out, so they recompose nothing otherwise.
-                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact) FollowPage({ page }) { open ->
+                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !reading && !compact) FollowPage({ page }) { open ->
                         val tapeVersion = saved[open.summary.id]
                         val tapeStrips = remember(cards, open.summary.id, tapeVersion, open.canUndo, open.canRedo) { cards.tapeStrips }
                         if (tapeStrips > 0) {
@@ -1432,6 +1621,10 @@ fun NotebookEditorScreen(
                         show = { show(it) },
                         modifier = Modifier.width(420.dp),
                     )
+                }
+                if (!compact && !reading && viewsOpen && noteViews != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
                 cards?.draft?.takeIf { !it.quick }?.let {
@@ -1558,9 +1751,17 @@ fun NotebookEditorScreen(
             NotebookSettingsDialog(
                 controller = controller,
                 hasLiveMath = controller.inkTools.isNative,
+                openInRead = cv?.canvas?.let { c -> c.openInRead() },
+                onOpenInRead = { read -> cv?.canvas?.setOpenInRead(read) },
                 onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = controller.state.currentIndex, defaults = true) },
                 onDismiss = { notebookSettings = false },
             )
+        }
+        if (mathSettingsOpen) {
+            org.inkstead.app.math.MathSettingsSheet(onDone = {
+                mathSettingsOpen = false
+                controller.refreshLiveMath()
+            })
         }
         val history = controller.versionHistory
         if (showsHistory && history != null) {
@@ -1571,6 +1772,37 @@ fun NotebookEditorScreen(
                     guarded { controller.pageRestored(version.part.pageId) }
                 },
                 onClose = { showsHistory = false },
+            )
+        }
+        val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        if (askOnPhone && viewsOpen && noteViews != null) {
+            org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = true, onClose = { viewsOpen = false })
+        }
+        selectionAsk?.let { ask ->
+            org.inkstead.app.ai.AskSelectionCard(
+                ask,
+                onClose = {
+                    ask.stop()
+                    selectionAsk = null
+                },
+                // Put on page (S4): a blue sticky note with the answer beside the selection, with Undo.
+                onPutOnPage = { text ->
+                    val (x, y) = askAnswerAt ?: (72f to 72f)
+                    val note = cv?.canvas?.addAnswerNote(x, y, text)
+                    selectionAsk = null
+                    if (note != null) {
+                        show(
+                            context.getString(if (askOnPhone) R.string.ai_answer_on_page_phone else R.string.ai_answer_on_page_tablet),
+                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                        )
+                    } else {
+                        show(context.getString(R.string.toast_edit_failed))
+                    }
+                },
+                onContinue = {
+                    selectionAsk = null
+                    aiSheets.continueAsk(ask)
+                },
             )
         }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
@@ -1631,8 +1863,10 @@ private fun TitleBar(
     recordingHere: Boolean = false,
     /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
     transcriptButton: (@Composable () -> Unit)? = null,
-    /** The notebook's folder for the context line ("School · Page 48 of 48"); null at the top level. */
-    folder: String? = null,
+    /** "Views" (flow 14): the note's views; null while AI or note views are off. */
+    viewsButton: (@Composable () -> Unit)? = null,
+    /** "Audio" (flow 5): the recordings in this notebook; null while it has none. */
+    audioButton: (@Composable () -> Unit)? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1646,6 +1880,8 @@ private fun TitleBar(
     onNotebookSettings: (() -> Unit)? = null,
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
     findOpen: Boolean = false,
+    /** Read mode (`e2_read`): a "Read only" chip, Find and Share; the writing buttons are away. */
+    readOnly: Boolean = false,
 ) {
     androidx.compose.runtime.SideEffect { EditorCompositions.titleBar++ }
     val ink = LocalInkColors.current
@@ -1664,28 +1900,38 @@ private fun TitleBar(
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "notebookBack")
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
+        // The title, then "Page 48 of 48" under it (M3 top app bar; Ali 2026-11-26, A7: the page only, no folder).
         Column(Modifier.weight(1f).padding(start = 4.dp, top = 2.dp, bottom = 2.dp)) {
             Text(
-                if (folder != null) {
-                    stringResource(R.string.editor_context_folder, folder, state.currentIndex + 1, state.pages.size)
-                } else {
-                    stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-                modifier = Modifier.testTag("pageContext"),
-            )
-            Text(
                 state.notebookTitle,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
+                style = MaterialTheme.typography.titleLarge,
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("notebookTitle"),
             )
+            Text(
+                stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                modifier = Modifier.testTag("pageContext"),
+            )
         }
         recordCapsule?.invoke()
+        if (readOnly) {
+            // `e2_read`: the bar stays, with "Read only", Find and Share (Ali 2026-11-26, A5).
+            Text(
+                stringResource(R.string.read_only_chip),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurface,
+                modifier = Modifier
+                    .background(ink.surfaceSunken, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("readOnlyChip"),
+            )
+            onFind?.let { BarButton(R.drawable.ic_search, R.string.find_in_notebook, pressed = findOpen, tag = "readFind", onClick = it) }
+        } else {
         canvasActions?.invoke()
         if (!compact) cardsButton?.invoke()
         // `e2-write`: Draw with finger, | Undo Redo |, Text, Shapes, Image and Record, | Share and More.
@@ -1702,6 +1948,13 @@ private fun TitleBar(
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
+        }
+        // Audio and Transcript sit in the bar while the notebook has audio (flow 2, flow 5); on a phone they are in More.
+        if (!compact) {
+            audioButton?.invoke()
+            transcriptButton?.invoke()
+        }
+        viewsButton?.invoke()
         }
         if (!compact) {
             BarDivider()
@@ -1855,6 +2108,8 @@ internal object MessageTexts {
         EditorMessage.LayerLocked to context.getString(R.string.cv_notice_layer_locked),
         EditorMessage.Scribbled to context.getString(R.string.cv_notice_scribbled),
         EditorMessage.LiveMathNoReader to context.getString(R.string.live_math_no_reader),
+        EditorMessage.LiveMathOffSum to context.getString(R.string.live_math_off_tip),
+        EditorMessage.LiveMathCouldntRead to context.getString(R.string.live_math_couldnt_read),
     )
 }
 
@@ -1984,7 +2239,7 @@ private fun FirstNotebookHint(modifier: Modifier) {
 
 /** A short hint above the page while a tool needs one (PEN-33: "Tap the first point to close"). */
 @Composable
-private fun CanvasHint(text: String, modifier: Modifier) {
+private fun CanvasHint(text: String, modifier: Modifier, onDone: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
     androidx.compose.material3.Surface(
         color = ink.surfaceRaised,
@@ -1993,12 +2248,16 @@ private fun CanvasHint(text: String, modifier: Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
         modifier = modifier.padding(horizontal = Spacing.s4),
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+            // `f12_m12_polyline_drawing`: Done ends the shape there (a tap on the first point closes it).
+            onDone?.let { InkButton(stringResource(R.string.done), it, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("pointShapeDone")) }
+        }
     }
 }
 
@@ -2082,3 +2341,6 @@ private fun TipBubble(
         }
     }
 }
+
+/** A phone-sized window (under 600 dp at its smallest), for messages that name the device. */
+private fun compactWindow(context: Context): Boolean = context.resources.configuration.smallestScreenWidthDp < 600

@@ -87,6 +87,10 @@ extension NotebookEditorModel {
     /// the top of the library has the page alone.
     var contextLine: String {
         guard !pages.isEmpty else { return "" }
+        // During a replay the line says so (e2-replay, e2-replay-paused).
+        if let replay = strokeReplay {
+            return replay.playing ? L10n.tr("Replaying page \(currentIndex + 1)") : L10n.tr("Replay paused")
+        }
         let page = L10n.tr("Page \(currentIndex + 1) of \(pages.count)")
         let parent = LibraryPath.parent(notebookPath)
         guard !parent.isEmpty else { return page }
@@ -284,8 +288,10 @@ extension NotebookEditorModel {
             deleteSelection()
             return
         }
+        let count = selectionCountPhrase
         deleteSelection()
-        toast = EditorToast(message: CanvasL10n.tr("Deleted. Undo brings it back."))
+        toast = EditorToast(message: CanvasL10n.format("%@ deleted", count),
+                            actionTitle: CanvasL10n.tr("Undo")) { [weak self] in self?.undo() }
     }
 }
 

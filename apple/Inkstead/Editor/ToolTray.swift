@@ -60,14 +60,14 @@ struct ToolTray: View {
         .accessibilityLabel("Tools")
         .accessibilityIdentifier("toolTray")
         .contextMenu {
-            Button {
+            InkMenuItemButton {
                 showsCustomize = true
             } label: {
                 Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
             }
-            Picker(DL.tr("Toolbar position"), selection: Binding(
+            InkPicker(DL.tr("Toolbar position"), selection: Binding(
                 get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-            )) {
+            ), kind: .menu) {
                 ForEach(ToolbarPlacement.allCases) { place in
                     Text(verbatim: place.title).tag(place)
                 }
@@ -97,9 +97,11 @@ struct ToolTray: View {
         }
     }
 
+    /// The tools of the tray; More tools comes last, after the colors (e2-write), so `more` picks
+    /// either the tools or that one slot.
     @ViewBuilder
-    private func toolButtons(vertical: Bool) -> some View {
-        ForEach(model.toolbarTools) { item in
+    private func toolButtons(vertical: Bool, more: Bool = false) -> some View {
+        ForEach(model.toolbarTools.filter { ($0.editorTool == nil) == more }) { item in
             if item.editorTool == nil {
                 // The editor-specific slot: the M4 pens and tools, and any tool
                 // left off the toolbar (design/app-frame.md).
@@ -138,6 +140,8 @@ struct ToolTray: View {
 
             trailing
                 .frame(height: 60)
+
+            toolButtons(vertical: false, more: true)
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.bottom, Tokens.Spacing.s2)
@@ -158,6 +162,7 @@ struct ToolTray: View {
                 }
             }
             PenBoxButton(model: model)
+            toolButtons(vertical: true, more: true)
         }
         .padding(.vertical, Tokens.Spacing.s4)
         .padding(.horizontal, Tokens.Spacing.s2)
@@ -191,7 +196,7 @@ private struct ToolOptionsContent: View {
             .frame(maxHeight: .infinity)
         case .shape:
             HStack(spacing: Tokens.Spacing.s3) {
-                Button {
+                InkTapArea {
                     model.canvasSheet = .shapes
                 } label: {
                     ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.coreName, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
@@ -200,7 +205,6 @@ private struct ToolOptionsContent: View {
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(CanvasL10n.tr("Shapes"))
                 .accessibilityIdentifier("tool.shapePanel")
                 ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
@@ -209,12 +213,16 @@ private struct ToolOptionsContent: View {
                     }
                 }
                 if model.shapeKind.isPointKind {
-                    // Point by point (PEN-33, shapes T10): the hint above the page on a tablet.
-                    Text(canvas: "Tap the first point to close · Done")
+                    // Point by point (PEN-33, shapes T10): the hint, and Done as a real button once there is a line.
+                    Text(canvas: "Tap the first point to close")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(2)
                         .frame(maxWidth: 220)
+                    if model.pointShapePoints.count > 1 {
+                        InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                            .accessibilityIdentifier("shape.pointsDone")
+                    }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -303,20 +311,63 @@ struct PhoneToolBar: View {
 
     private var fan: [ToolbarTool] { PhoneLayout.fanTools(model.toolbarTools) }
 
+    /// The name of the tool in hand.
+    private var currentTitle: String {
+        model.tool.pen?.name ?? model.toolbarTools.first { $0.editorTool == model.tool }?.title ?? CanvasL10n.tr("More tools")
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
+        // Narrow phones (the iPhone SE, the folded Duo): the width goes first, then the two colors
+        // not in use, so the bar never runs off the screen (flow2.js, e2-phone-write at 400 and 380 pt).
+        ViewThatFits(in: .horizontal) {
+            bar(width: true, allColors: true)
+            bar(width: false, allColors: true)
+            bar(width: false, allColors: false)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .overlay(alignment: .topLeading) {
+            if fanOpen { fanArc }
+        }
+        .coordinateSpace(name: Self.space)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("phoneTray")
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .sheet(isPresented: $model.showsPenBox) {
+            PenBoxView(model: model)
+                .inkThemed()
+                .presentationDetents(sheetDetents)
+                // f12_fill_phone: no scrim; the page stays live under the pen box up to its middle height.
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
+        .sheet(isPresented: $model.showsMoreTools) {
+            MoreToolsView(model: model) { model.showsMoreTools = false }
+                .inkThemed()
+                .presentationDetents(sheetDetents)
+        }
+    }
+
+    private func bar(width: Bool, allColors: Bool) -> some View {
+        let current = InkColor.opaque(model.styles[model.lastPen]?.color ?? "")
+        let quick = Array(InkPalette.quickColors(for: model.lastPen).prefix(3))
+        let shown = allColors ? quick : quick.filter { model.tool.pen != nil && $0.hex == current }
+        return HStack(spacing: 0) {
             penButton
             separator
-            ForEach(InkPalette.quickColors(for: model.lastPen).prefix(3)) { entry in
-                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil
-                            && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+            ForEach(shown) { entry in
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && current == entry.hex) {
                     if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }
             PenBoxButton(model: model)
             separator
-            widthButton
+            if width { widthButton }
+            // A shape made point by point (shapes T10): Done ends it, on the phone too.
+            if model.canvasDrawsPointShape, model.pointShapePoints.count > 1 {
+                InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                    .fixedSize()
+                    .accessibilityIdentifier("shape.pointsDone")
+            }
             barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
                     isOn: model.toolIsOffBar) {
                 model.showsMoreTools = true
@@ -334,24 +385,6 @@ struct PhoneToolBar: View {
                 .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
         )
         .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
-        .overlay(alignment: .topLeading) {
-            if fanOpen { fanArc }
-        }
-        .coordinateSpace(name: Self.space)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("phoneTray")
-        .padding(.horizontal, Tokens.Spacing.s2)
-        .sheet(isPresented: $model.showsPenBox) {
-            PenBoxView(model: model)
-                .inkThemed()
-                .presentationDetents(sheetDetents)
-        }
-        .sheet(isPresented: $model.showsMoreTools) {
-            MoreToolsView(model: model) { model.showsMoreTools = false }
-                .inkThemed()
-                .presentationDetents(sheetDetents)
-        }
     }
 
     /// At the accessibility sizes the sheets open full height: the large text needs the room, and
@@ -370,10 +403,16 @@ struct PhoneToolBar: View {
     /// The pen in hand with its ink: tap opens the fan; hold and slide picks a tool.
     private var penButton: some View {
         ZStack(alignment: .bottomTrailing) {
-            InkIconView(icon: currentIcon, size: 24)
-                .foregroundStyle(colors.onAccent)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().fill(colors.accent))
+            // The drawn pen, as on the iPad's tray (Ali, 27 Nov: drawn pens on the iPhone too); a tool without a
+            // drawing, and e-ink, keep the glyph.
+            if !DisplaySettings.shared.eink, let glyph = TrayGlyph(currentIcon) {
+                PhoneToolDrawing(glyph: glyph, ink: inkColor(model.tool.pen), selected: true)
+            } else {
+                InkIconView(icon: currentIcon, size: 24)
+                    .foregroundStyle(colors.onAccent)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .background(Circle().fill(colors.accent))
+            }
             if model.tool.pen != nil {
                 Circle()
                     .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
@@ -417,8 +456,9 @@ struct PhoneToolBar: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(fanOpen ? Text("Close tools") : Text("Tools"))
-        .accessibilityHint(Text("Hold and slide to a tool"))
+        // The tool in hand, and how to reach the others: "Ballpoint pen, hold for tools" (e2-phone-write).
+        .accessibilityLabel(fanOpen ? Text("Close the tools") : Text(verbatim: currentTitle))
+        .accessibilityHint(Text("Hold for tools"))
         .accessibilityAction { setFan(!fanOpen) }
         .accessibilityIdentifier("tool.fan")
     }
@@ -458,32 +498,68 @@ struct PhoneToolBar: View {
                     .transition(.scale(scale: 0.4).combined(with: .opacity)
                         .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
             }
+            // f12_fan_phone: over the tool in hand, what a second tap does.
+            if let active = zip(fan, spots).first(where: { isActive($0.0) }) {
+                let spot = CGPoint(x: active.1.x, y: active.1.y - Self.item / 2 - Tokens.Spacing.s3)
+                Text("Tap again for its panel")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(colors.surfaceRaised))
+                    .fixedSize()
+                    .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - spot.x, y: spot.y) : spot)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
         }
         .frame(width: barWidth, height: 1, alignment: .topLeading)
     }
 
+    /// Whether `item` is the tool in hand (More tools: a tool from there is).
+    private func isActive(_ item: ToolbarTool) -> Bool {
+        item.editorTool == nil ? model.toolIsOffBar : model.tool == item.editorTool
+    }
+
+    /// A pen's ink for its drawing, the accent for a tool without ink.
+    private func inkColor(_ pen: InkTool?) -> Color {
+        guard let pen, let hex = model.styles[pen]?.color else { return colors.accent }
+        return InkColor(hex: hex)?.color ?? colors.accent
+    }
+
     private func fanItem(_ item: ToolbarTool) -> some View {
         let isMore = item.editorTool == nil
-        let isActive = isMore ? model.toolIsOffBar : model.tool == item.editorTool
+        let isActive = self.isActive(item)
         let isHovered = hovered == item.accessibilityID
-        return Button {
+        let icon = isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon
+        return InkTapArea {
             pick(item)
         } label: {
-            InkIconView(icon: isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon, size: 22)
-                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: Self.item, height: Self.item)
-                .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(Circle().strokeBorder(isHovered ? colors.accent : colors.outlineStrong, lineWidth: isHovered ? 2 : 1))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                .scaleEffect(isHovered ? 1.12 : 1)
-                .contentShape(Circle())
+            Group {
+                // Drawn pens and tools, as on the iPad (Ali, 27 Nov); only More tools is a glyph.
+                if !isMore, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+                    TrayObject(glyph: glyph, color: inkColor(item.editorTool?.pen))
+                        .frame(width: 16, height: 47)
+                        .offset(y: 9)
+                } else {
+                    InkIconView(icon: icon, size: 22)
+                        .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
+                }
+            }
+            .frame(width: Self.item, height: Self.item)
+            .clipShape(Circle())
+            .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(isHovered || isActive ? colors.accent : colors.outlineStrong, lineWidth: isHovered || isActive ? 2 : 1))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .scaleEffect(isHovered ? 1.12 : 1)
+            .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
         .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityHint(isActive ? Text("Tap again for its panel") : Text(verbatim: ""))
     }
 
     private func pick(_ item: ToolbarTool) {
@@ -505,7 +581,7 @@ struct PhoneToolBar: View {
     /// The width of the pen in hand, as a dot; it opens the pen box.
     private var widthButton: some View {
         let width = CGFloat(model.activeStyleValue.width)
-        return Button {
+        return InkTapArea {
             model.showsPenBox = true
         } label: {
             Circle()
@@ -516,14 +592,13 @@ struct PhoneToolBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(canvas: "Width"))
         .accessibilityValue(Text(verbatim: String(format: "%.1f pt", Double(width))))
         .accessibilityIdentifier("tool.width")
     }
 
     private func barIcon(_ icon: InkIcon, label: String, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
@@ -531,14 +606,13 @@ struct PhoneToolBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func barSymbol(_ symbol: String, label: Text, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
@@ -547,7 +621,6 @@ struct PhoneToolBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -586,7 +659,7 @@ private struct ToolButton: View {
     /// The tool as the prototype draws it on the floating row (flow 2, Writing A2): an object
     /// standing in the tray, the chosen one raised. E-ink and the side rails keep the icons.
     private func objectButton(_ glyph: TrayGlyph) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             TrayObject(glyph: glyph, color: dot ?? colors.accent)
                 .frame(width: 34, height: 100)
                 .offset(y: isSelected ? 0 : 14)
@@ -598,7 +671,6 @@ private struct ToolButton: View {
                 .frame(width: Self.target, height: 84)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, -(Self.target - 34) / 2)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
@@ -609,7 +681,7 @@ private struct ToolButton: View {
     }
 
     private var iconButton: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: Tokens.Spacing.s1) {
                 InkIconView(icon: icon, size: 26)
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
@@ -631,7 +703,6 @@ private struct ToolButton: View {
             .inkAnimation(Tokens.Motion.select, value: isSelected)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
@@ -673,14 +744,7 @@ struct TrayObject: View {
     let glyph: TrayGlyph
     let color: Color
 
-    private static let barrel = [Color(hex: 0xDFE5E5), Color(hex: 0xFFFFFF), Color(hex: 0xD7DEDE)]
-    private static let metal = [Color(hex: 0xC3CACB), Color(hex: 0xF3F5F5), Color(hex: 0xB9C1C2)]
-    private static let dark = [Color(hex: 0x0D1719), Color(hex: 0x3B4A4C), Color(hex: 0x0B1416)]
-    private static let gold = [Color(hex: 0xB8A674), Color(hex: 0xF1E6C6), Color(hex: 0xA8965F)]
-    private static let wood = [Color(hex: 0xE2C79A), Color(hex: 0xF6E7C8), Color(hex: 0xD9BC8B)]
-    private static let rubber = [Color(hex: 0xE9A29A), Color(hex: 0xF7C4BD), Color(hex: 0xE39990)]
-    private static let ring = Color(hex: 0xB9C1C2)
-    private static let shine = Color.white.opacity(0.9)
+    @Environment(\.inkColors) private var colors
 
     var body: some View {
         Canvas { ctx, size in
@@ -691,8 +755,10 @@ struct TrayObject: View {
         .accessibilityHidden(true)
     }
 
-    private func across(_ colors: [Color], _ x: CGFloat, _ w: CGFloat) -> GraphicsContext.Shading {
-        .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: x + w, y: 0))
+    /// A part of the tool: flat in the page color with its 1 pt edge (tool-tray: the owner's flat pens, 2026-11-24).
+    private func barrel(_ ctx: inout GraphicsContext, _ path: Path) {
+        ctx.fill(path, with: .color(ToolTrayTokens.barrel(colors)))
+        ctx.stroke(path, with: .color(ToolTrayTokens.penEdge(colors)), lineWidth: 1)
     }
 
     private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
@@ -714,22 +780,21 @@ struct TrayObject: View {
         let ink = GraphicsContext.Shading.color(color)
         switch glyph {
         case .ballpoint:
-            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
-            ctx.fill(poly([(10.5, 27.5), (16, 6.5), (18, 6.5), (23.5, 27.5)]), with: across(Self.metal, 10, 14))
+            barrel(&ctx, rect(10, 27, 14, 74))
+            barrel(&ctx, poly([(10.5, 27.5), (16, 6.5), (18, 6.5), (23.5, 27.5)]))
             ctx.fill(poly([(15.8, 8), (17, 2.6), (18.2, 8)]), with: ink)
-            ctx.fill(rect(10, 26, 14, 2), with: .color(Self.ring))
+            ctx.fill(rect(10, 26, 14, 2), with: .color(ToolTrayTokens.penEdge(colors)))
             ctx.fill(rect(10, 42, 14, 3), with: ink)
-            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
         case .fountain, .calligraphy:
-            ctx.fill(rect(10, 30, 14, 71), with: across(Self.dark, 10, 14))
-            ctx.fill(rect(10.8, 24, 12.4, 7), with: .color(Color(hex: 0x1B2729)))
+            barrel(&ctx, rect(10, 30, 14, 71))
+            ctx.fill(rect(10.8, 24, 12.4, 7), with: .color(ToolTrayTokens.penEdge(colors)))
             if glyph == .fountain {
                 var nib = Path()
                 nib.move(to: CGPoint(x: 11.5, y: 25))
                 nib.addCurve(to: CGPoint(x: 17, y: 2), control1: CGPoint(x: 11.5, y: 16), control2: CGPoint(x: 14.5, y: 8))
                 nib.addCurve(to: CGPoint(x: 22.5, y: 25), control1: CGPoint(x: 19.5, y: 8), control2: CGPoint(x: 22.5, y: 16))
                 nib.closeSubpath()
-                ctx.fill(nib, with: across(Self.gold, 11, 12))
+                barrel(&ctx, nib)
                 var slit = Path()
                 slit.move(to: CGPoint(x: 17, y: 6))
                 slit.addLine(to: CGPoint(x: 17, y: 18))
@@ -737,7 +802,7 @@ struct TrayObject: View {
                 ctx.fill(circle(17, 18.5, 1.4), with: ink)
             } else {
                 // A broad, flat nib.
-                ctx.fill(poly([(11, 25), (12, 6), (22, 3), (23, 25)]), with: across(Self.gold, 11, 12))
+                barrel(&ctx, poly([(11, 25), (12, 6), (22, 3), (23, 25)]))
                 var edge = Path()
                 edge.move(to: CGPoint(x: 12, y: 5.5))
                 edge.addLine(to: CGPoint(x: 22, y: 2.5))
@@ -745,31 +810,28 @@ struct TrayObject: View {
             }
             ctx.fill(rect(10, 44, 14, 3), with: ink)
         case .pencil:
-            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
-            ctx.fill(poly([(10.5, 27.5), (16, 7), (18, 7), (23.5, 27.5)]), with: across(Self.wood, 10, 14))
+            barrel(&ctx, rect(10, 27, 14, 74))
+            barrel(&ctx, poly([(10.5, 27.5), (16, 7), (18, 7), (23.5, 27.5)]))
             ctx.fill(poly([(15.4, 9), (17, 2.6), (18.6, 9)]), with: ink)
             ctx.fill(rect(10, 42, 14, 3), with: ink)
-            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
         case .highlighter:
-            ctx.fill(rect(8, 30, 18, 71), with: across(Self.barrel, 8, 18))
-            ctx.fill(rect(9, 18, 16, 13), with: across(Self.metal, 9, 16))
+            barrel(&ctx, rect(8, 30, 18, 71))
+            barrel(&ctx, rect(9, 18, 16, 13))
             ctx.fill(poly([(11, 18.5), (11, 9), (23, 4), (23, 18.5)]), with: ink)
             ctx.fill(rect(8, 44, 18, 3), with: ink)
-            ctx.fill(rect(10.6, 33, 1.3, 66), with: .color(Self.shine))
         case .eraser:
-            ctx.fill(Path(roundedRect: CGRect(x: 10, y: 5, width: 14, height: 27), cornerRadius: 4.5), with: across(Self.rubber, 10, 14))
-            ctx.fill(Path(roundedRect: CGRect(x: 9, y: 25, width: 16, height: 76), cornerRadius: 3), with: across(Self.barrel, 9, 16))
-            ctx.fill(rect(9, 38, 16, 2), with: .color(Color(hex: 0xC3CACB)))
-            ctx.fill(rect(11.6, 29, 1.3, 70), with: .color(Self.shine))
+            barrel(&ctx, Path(roundedRect: CGRect(x: 10, y: 5, width: 14, height: 27), cornerRadius: 4.5))
+            barrel(&ctx, Path(roundedRect: CGRect(x: 9, y: 25, width: 16, height: 76), cornerRadius: 3))
+            ctx.fill(rect(9, 38, 16, 2), with: .color(ToolTrayTokens.penEdge(colors)))
         case .lasso:
-            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
-            ctx.fill(poly([(10.5, 27.5), (16, 8.5), (18, 8.5), (23.5, 27.5)]), with: across(Self.metal, 10, 14))
-            ctx.fill(rect(10, 26, 14, 2), with: .color(Self.ring))
+            barrel(&ctx, rect(10, 27, 14, 74))
+            barrel(&ctx, poly([(10.5, 27.5), (16, 8.5), (18, 8.5), (23.5, 27.5)]))
+            ctx.fill(rect(10, 26, 14, 2), with: .color(ToolTrayTokens.penEdge(colors)))
             ctx.stroke(circle(17, 11, 6.5), with: ink, style: StrokeStyle(lineWidth: 1.5, dash: [2.4, 2.2]))
             ctx.fill(rect(10, 42, 14, 3), with: ink)
         case .brush, .softPaint, .watercolor:
-            ctx.fill(rect(11, 34, 12, 67), with: across(Self.wood, 11, 12))
-            ctx.fill(rect(10, 22, 14, 13), with: across(Self.metal, 10, 14))
+            barrel(&ctx, rect(11, 34, 12, 67))
+            barrel(&ctx, rect(10, 22, 14, 13))
             var tip = Path()
             tip.move(to: CGPoint(x: 10.5, y: 22.5))
             tip.addCurve(to: CGPoint(x: 17, y: glyph == .brush ? 2 : 5), control1: CGPoint(x: 10, y: 14), control2: CGPoint(x: 14, y: 6))
@@ -782,44 +844,43 @@ struct TrayObject: View {
             }
             ctx.fill(rect(11, 46, 12, 3), with: ink)
         case .tape:
-            ctx.fill(circle(17, 40, 14), with: across(Self.barrel, 3, 28))
+            barrel(&ctx, circle(17, 40, 14))
             ctx.stroke(circle(17, 40, 14), with: ink, lineWidth: 5)
-            ctx.fill(circle(17, 40, 5), with: .color(Color(hex: 0xC3CACB)))
+            ctx.fill(circle(17, 40, 5), with: .color(ToolTrayTokens.penEdge(colors)))
             ctx.fill(rect(17, 50, 14, 6), with: ink)
         case .shapes:
-            ctx.fill(rect(6, 50, 22, 51), with: across(Self.barrel, 6, 22))
+            barrel(&ctx, rect(6, 50, 22, 51))
             ctx.fill(rect(6, 60, 22, 3), with: ink)
             ctx.stroke(circle(12, 26, 7), with: ink, lineWidth: 1.6)
             ctx.stroke(poly([(21, 10), (29, 24), (13, 24)]), with: ink, lineWidth: 1.6)
             ctx.stroke(rect(17, 32, 11, 11), with: ink, lineWidth: 1.6)
         case .text:
-            ctx.fill(rect(8, 44, 18, 57), with: across(Self.barrel, 8, 18))
+            barrel(&ctx, rect(8, 44, 18, 57))
             ctx.fill(rect(7, 8, 20, 3.2), with: ink)
             ctx.fill(rect(15.4, 8, 3.2, 26), with: ink)
             ctx.fill(rect(8, 56, 18, 3), with: ink)
         case .laser:
-            ctx.fill(Path(roundedRect: CGRect(x: 11, y: 26, width: 12, height: 75), cornerRadius: 5), with: across(Self.dark, 11, 12))
+            barrel(&ctx, Path(roundedRect: CGRect(x: 11, y: 26, width: 12, height: 75), cornerRadius: 5))
             ctx.fill(circle(17, 14, 7), with: .color(color.opacity(0.25)))
             ctx.fill(circle(17, 14, 3.4), with: ink)
             ctx.fill(rect(15.5, 40, 3, 6), with: ink)
         case .measure:
-            ctx.fill(rect(9, 6, 16, 95), with: across(Self.barrel, 9, 16))
+            barrel(&ctx, rect(9, 6, 16, 95))
             var ticks = Path()
             for k in 0..<9 {
                 let y = 10 + CGFloat(k) * 6
                 ticks.move(to: CGPoint(x: 9, y: y))
                 ticks.addLine(to: CGPoint(x: k % 2 == 0 ? 17 : 13, y: y))
             }
-            ctx.stroke(ticks, with: .color(Color(hex: 0x41494B)), lineWidth: 0.9)
+            ctx.stroke(ticks, with: .color(ToolTrayTokens.penEdge(colors)), lineWidth: 0.9)
             ctx.fill(rect(9, 64, 16, 3), with: ink)
         case .excerpt:
-            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
+            barrel(&ctx, rect(10, 27, 14, 74))
             ctx.fill(rect(11, 14, 12, 14), with: ink)
             ctx.stroke(rect(11, 2, 12, 9), with: ink, style: StrokeStyle(lineWidth: 1.4, dash: [2.4, 2]))
             ctx.fill(rect(10, 42, 14, 3), with: ink)
-            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
         case .space:
-            ctx.fill(rect(10, 44, 14, 57), with: across(Self.barrel, 10, 14))
+            barrel(&ctx, rect(10, 44, 14, 57))
             var lines = Path()
             lines.move(to: CGPoint(x: 4, y: 6)); lines.addLine(to: CGPoint(x: 30, y: 6))
             lines.move(to: CGPoint(x: 4, y: 34)); lines.addLine(to: CGPoint(x: 30, y: 34))
@@ -847,7 +908,7 @@ struct ColorSwatch: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Circle()
                 .fill(entry.color)
                 .frame(width: size, height: size)
@@ -858,7 +919,6 @@ struct ColorSwatch: View {
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(entry.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -871,7 +931,7 @@ private struct PenBoxButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button {
+        InkTapArea {
             model.showsPenBox.toggle()
         } label: {
             Circle()
@@ -885,7 +945,6 @@ private struct PenBoxButton: View {
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("More colors and pen settings")
         .accessibilityIdentifier("tool.penBox")
     }
@@ -906,24 +965,25 @@ private struct EraserOptions: View {
             .frame(minWidth: 120, idealWidth: 200, maxWidth: 200)
             .layoutPriority(-1)
             .accessibilityIdentifier("eraser.mode")
-            Button {
+            InkTapArea {
                 model.canvasSheet = .eraseAll
             } label: {
                 Image(systemName: model.eraserFilter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .font(.title3)
                     // The tray doesn't grow; held, the symbol shows large (HIG Large content viewer).
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(model.eraserFilter.isActive ? colors.accent : colors.onSurface)
+                    // Disabled in its own color, never faded (#237).
+                    .foregroundStyle(!model.hasCanvas ? colors.onSurfaceDisabled
+                                     : model.eraserFilter.isActive ? colors.accent : colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(!model.hasCanvas)
             .accessibilityLabel(CanvasL10n.tr("What the eraser takes"))
             .largeToolbarLabel(CanvasL10n.tr("What the eraser takes"))
             .accessibilityIdentifier("eraser.filter")
             ForEach([2.0, 5.0, 12.0], id: \.self) { size in
-                Button {
+                InkTapArea {
                     model.eraserSizeMM = size
                 } label: {
                     Circle()
@@ -938,12 +998,31 @@ private struct EraserOptions: View {
                         .frame(width: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .padding(.horizontal, -(Tokens.Size.hitTarget - 36) / 2)
                 .accessibilityLabel("Eraser \(Int(size)) mm")
                 .accessibilityAddTraits(model.eraserSizeMM == size ? .isSelected : [])
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The pen in hand on the iPhone's bar: its drawing standing in a 44 pt circle with the accent ring (tool-tray,
+/// iPhone: drawn pens as on the iPad).
+struct PhoneToolDrawing: View {
+    let glyph: TrayGlyph
+    let ink: Color
+    var selected = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        TrayObject(glyph: glyph, color: ink)
+            .frame(width: 16, height: 47)
+            .offset(y: 9)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .clipShape(Circle())
+            .background(Circle().fill(colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2 : 1))
     }
 }

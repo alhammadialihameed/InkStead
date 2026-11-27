@@ -102,8 +102,9 @@ final class EraserToolUITests: XCTestCase {
         XCTAssertTrue(wait { self.strokes(canvas) == drawn }, "one undo did not restore the page: \(strokes(canvas))")
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ condition: @escaping () -> Bool) -> Bool {

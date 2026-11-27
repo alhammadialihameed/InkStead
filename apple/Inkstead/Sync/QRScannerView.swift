@@ -7,8 +7,11 @@ import VisionKit
 
 /// The camera, reading QR codes (SYN-06 platform notes): VisionKit's data
 /// scanner where the device supports it, otherwise AVFoundation's metadata
-/// output. Reports each new code once; the camera is used for nothing else.
+/// output. Reports each new code once, until `resetToken` changes: then
+/// the code in front of the camera is reported again (after a failed join,
+/// or once the device has a name). The camera is used for nothing else.
 struct QRScannerView: View {
+    var resetToken = 0
     let onCode: (String) -> Void
 
     @State private var access = CameraAccess.current
@@ -20,9 +23,9 @@ struct QRScannerView: View {
             switch access {
             case .granted:
                 if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
-                    DataScannerRepresentable(onCode: onCode)
+                    DataScannerRepresentable(resetToken: resetToken, onCode: onCode)
                 } else {
-                    MetadataScannerRepresentable(onCode: onCode)
+                    MetadataScannerRepresentable(resetToken: resetToken, onCode: onCode)
                 }
             case .undetermined:
                 ProgressView()
@@ -84,10 +87,13 @@ enum CameraAccess: Equatable {
 // MARK: - VisionKit
 
 private struct DataScannerRepresentable: UIViewControllerRepresentable {
+    let resetToken: Int
     let onCode: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onCode: onCode)
+        let coordinator = Coordinator(onCode: onCode)
+        coordinator.resetToken = resetToken
+        return coordinator
     }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -98,7 +104,8 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
             isHighFrameRateTrackingEnabled: false,
             isPinchToZoomEnabled: true,
             isGuidanceEnabled: false,
-            isHighlightingEnabled: true
+            // The screen draws its own finder corners; one highlight for one code.
+            isHighlightingEnabled: false
         )
         scanner.delegate = context.coordinator
         return scanner
@@ -106,6 +113,12 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
         context.coordinator.onCode = onCode
+        if context.coordinator.resetToken != resetToken {
+            context.coordinator.resetToken = resetToken
+            context.coordinator.forget()
+            // A code still in view is only added again after a restart.
+            if scanner.isScanning { scanner.stopScanning() }
+        }
         if !scanner.isScanning {
             try? scanner.startScanning()
         }
@@ -118,11 +131,14 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         var onCode: (String) -> Void
+        var resetToken = 0
         private var last: String?
 
         init(onCode: @escaping (String) -> Void) {
             self.onCode = onCode
         }
+
+        func forget() { last = nil }
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in addedItems {
@@ -138,17 +154,20 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
 // MARK: - AVFoundation
 
 private struct MetadataScannerRepresentable: UIViewRepresentable {
+    let resetToken: Int
     let onCode: (String) -> Void
 
     func makeUIView(context: Context) -> MetadataScannerView {
         let view = MetadataScannerView()
         view.onCode = onCode
+        view.resetToken = resetToken
         view.start()
         return view
     }
 
     func updateUIView(_ view: MetadataScannerView, context: Context) {
         view.onCode = onCode
+        view.resetToken = resetToken
     }
 
     static func dismantleUIView(_ view: MetadataScannerView, coordinator: ()) {
@@ -159,6 +178,10 @@ private struct MetadataScannerRepresentable: UIViewRepresentable {
 /// A camera preview that reads QR codes with `AVCaptureMetadataOutput`.
 final class MetadataScannerView: UIView, AVCaptureMetadataOutputObjectsDelegate {
     var onCode: ((String) -> Void)?
+    /// A new token forgets the last code, so the same one is reported again.
+    var resetToken = 0 {
+        didSet { if resetToken != oldValue { last = nil } }
+    }
 
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "org.inkstead.camera")

@@ -255,6 +255,15 @@ export class DeviceSettings {
     AppStorage.setOrCreate('inkstead.readyCard', on);
   }
 
+  /** The phone tab used last ('notes', 'today', …), or '' before any; the phone opens on it next time. */
+  static lastPhoneTab(): string {
+    return DeviceSettings.readString('ui.phone.lastTab');
+  }
+
+  static setLastPhoneTab(id: string): void {
+    DeviceSettings.write('ui.phone.lastTab', id);
+  }
+
   /** The folder of the sample notebook in this tablet's library, or ''. */
   static sampleFolder(): string {
     const store = DeviceSettings.store;

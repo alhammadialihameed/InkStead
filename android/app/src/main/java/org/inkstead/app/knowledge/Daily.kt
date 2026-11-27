@@ -261,9 +261,27 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
     val scope = rememberCoroutineScope()
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     var calendar by remember { mutableStateOf(false) }
+    // The day the bar shows: the open note's, or a day without a note (Ali 2026-11-26, M10: browsing makes no files).
+    var shown by remember(date) { mutableStateOf(date) }
     fun step(n: Int) {
+        val target = shown.plusDays(n.toLong())
+        if (target == date) {
+            shown = date
+            return
+        }
         scope.launch {
-            runCatching { repository.know { adjacentDaily(path, n) ?: dailyNote(date.plusDays(n.toLong()).toString()) } }
+            val has = runCatching { repository.know { dailyNoteDates(YearMonth.from(target).toString()) } }.getOrDefault(emptyList())
+                .any { it.take(10) == target.toString() }
+            if (has) {
+                runCatching { repository.know { dailyNote(target.toString()) } }.onSuccess { onOpenPath(it.path) }
+            } else {
+                shown = target
+            }
+        }
+    }
+    fun create(day: LocalDate) {
+        scope.launch {
+            runCatching { repository.know { dailyNote(day.toString()) } }
                 .onSuccess {
                     repository.changed()
                     onOpenPath(it.path)
@@ -281,7 +299,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
     ) {
         KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_day), tag = "dailyPrevious") { step(-1) }
         Text(
-            date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            shown.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
             style = MaterialTheme.typography.labelLarge,
             color = ink.onSurface,
             maxLines = 1,
@@ -290,6 +308,18 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
         )
         KbIconButton(R.drawable.ic_kb_calendar, stringResource(R.string.kb_daily_calendar), tag = "dailyCalendar") { calendar = true }
         KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_day), tag = "dailyNext") { step(1) }
+    }
+    if (shown != date) {
+        // `f3_md_daily_next`: a day without a note, and the way to make it.
+        val day = shown.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken).padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("dailyEmpty"),
+        ) {
+            Text(stringResource(R.string.md_daily_none, day), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+            Text(stringResource(R.string.md_daily_none_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.md_daily_create), { create(shown) }, modifier = Modifier.testTag("dailyCreate"))
+        }
     }
     if (calendar) {
         var month by remember { mutableStateOf(YearMonth.from(date)) }

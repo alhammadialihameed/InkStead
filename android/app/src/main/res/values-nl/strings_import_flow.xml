@@ -36,7 +36,7 @@
         <item quantity="one">In deze map, %d getoond</item>
         <item quantity="other">In deze map, %d getoond</item>
     </plurals>
-    <string name="lib_sort_last_edited">Laatst bewerkt</string>
+    <string name="lib_sort_last_edited">Datum bewerkt</string>
     <string name="lib_sort_by">Sorteren op %1$s</string>
     <string name="lib_open">%1$s openen</string>
 

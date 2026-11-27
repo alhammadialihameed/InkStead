@@ -25,7 +25,7 @@ final class WetInkLayer: CALayer {
     /// One copy of the stroke per transform: the stroke itself, or its
     /// mirror images.
     private var copies: [Copy] = []
-    private var fill: CGColor = UIColor.black.cgColor
+    private var fill: CGColor = UIColor.black.cgColor // ink-content: black ink until the stroke hands its own color
     /// The pieces so far and the live tail, for the zoom window.
     private var piecePaths: [CGPath] = []
     private var livePath: CGPath?

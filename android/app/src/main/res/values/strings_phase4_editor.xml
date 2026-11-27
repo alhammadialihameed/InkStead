@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 2: the object menus (decision 9, Ali 2026-11-26). -->
+<resources>
+    <string name="cv_edit_link">Edit link…</string>
+    <string name="cv_copy_link">Copy link</string>
+    <string name="cv_remove_link">Remove link</string>
+    <string name="cv_check">Check</string>
+    <string name="cv_uncheck">Uncheck</string>
+    <string name="find_short">Find</string>
+    <string name="find_clear">Clear</string>
+    <string name="find_none_line">Nothing in this notebook matches “%1$s”. Check the spelling.</string>
+    <string name="toast_page_n_deleted">Page %1$d deleted</string>
+    <string name="toast_turn_back_on">Turn back on</string>
+    <string name="toast_turn_off">Turn off</string>
+    <string name="toast_finger_on_tablet">Finger drawing on for this tablet. Scroll with two fingers.</string>
+    <string name="toast_finger_on_phone">Finger drawing on for this phone. Scroll with two fingers.</string>
+    <string name="toast_pen_found_tablet">Pen found. Finger drawing is off on this tablet now: one finger scrolls, the pen writes.</string>
+    <string name="toast_pen_found_phone">Pen found. Finger drawing is off on this phone now: one finger scrolls, the pen writes.</string>
+    <plurals name="cv_n_strokes_copied">
+        <item quantity="one">%1$d stroke copied</item>
+        <item quantity="other">%1$d strokes copied</item>
+    </plurals>
+    <plurals name="cv_n_items_copied">
+        <item quantity="one">%1$d item copied</item>
+        <item quantity="other">%1$d items copied</item>
+    </plurals>
+    <plurals name="cv_n_strokes_cut">
+        <item quantity="one">Cut %1$d stroke. Hold the page to paste.</item>
+        <item quantity="other">Cut %1$d strokes. Hold the page to paste.</item>
+    </plurals>
+    <plurals name="cv_n_items_cut">
+        <item quantity="one">Cut %1$d item. Hold the page to paste.</item>
+        <item quantity="other">Cut %1$d items. Hold the page to paste.</item>
+    </plurals>
+    <plurals name="cv_n_strokes_duplicated">
+        <item quantity="one">Duplicated %1$d stroke</item>
+        <item quantity="other">Duplicated %1$d strokes</item>
+    </plurals>
+    <plurals name="cv_n_items_duplicated">
+        <item quantity="one">Duplicated %1$d item</item>
+        <item quantity="other">Duplicated %1$d items</item>
+    </plurals>
+    <plurals name="cv_n_strokes_deleted">
+        <item quantity="one">%1$d stroke deleted</item>
+        <item quantity="other">%1$d strokes deleted</item>
+    </plurals>
+    <plurals name="cv_n_items_deleted">
+        <item quantity="one">%1$d item deleted</item>
+        <item quantity="other">%1$d items deleted</item>
+    </plurals>
+    <string name="pen_box_highlighter_hint">Paints under the ink</string>
+    <string name="live_math_problem_loop">Loop</string>
+    <string name="live_math_answer_title">Answer</string>
+    <string name="live_math_problem">Problem</string>
+    <string name="live_math_kept_toast">Kept as ink. It won’t update any more.</string>
+    <string name="live_math_copied_toast">Answer copied</string>
+    <string name="live_math_hidden_toast">Answer hidden</string>
+    <string name="read_mode_group">Read mode</string>
+    <string name="open_in_read_hint">Opens with pens off, for reading. Edit in the bar turns them on.</string>
+    <string name="rename_preset">Rename pen</string>
+    <string name="width_pt">%1$s pt</string>
+    <string name="read_only_chip">Read only</string>
+    <string name="read_mode_line">Reading. Pens are off; swipe to turn pages.</string>
+    <string name="read_mode_edit">Edit</string>
+    <string name="m12_rotate">Rotate</string>
+    <string name="math_settings_menu">Math settings…</string>
+    <string name="math_answer_color">Answer color</string>
+    <string name="math_ink_blue">Ink blue</string>
+    <string name="math_pen_color">Pen color</string>
+    <string name="math_decimal_places">Decimal places</string>
+    <string name="math_angles">Angles</string>
+    <string name="math_settings_note">These apply to live math and formulas in every notebook on this device.</string>
+    <string name="held_detail_fill">Paint inside the lines you touch</string>
+    <string name="held_detail_straight">A straight stroke, in 15° steps</string>
+    <string name="held_detail_other_eraser">While your eraser erases part of a stroke</string>
+    <string name="held_detail_proportions">Circles stay round, squares square</string>
+    <string name="held_detail_center">The shape grows out of where you start</string>
+    <string name="held_detail_nothing_highlighter">The highlighter draws as usual</string>
+    <string name="held_detail_nothing_pen">The pen draws as usual</string>
+    <string name="held_detail_nothing_eraser">The eraser erases as usual</string>
+    <string name="held_detail_nothing_lasso">The lasso selects as usual</string>
+    <string name="held_detail_nothing_shapes">Shapes draw as usual</string>
+    <string name="held_finger_chip_note">The chip above your finger shows the choice while you hold.</string>
+    <string name="phone_pen_hold">%1$s, hold for tools</string>
+    <string name="phone_fan_hint">Slide to a tool and lift</string>
+    <string name="phone_width">Width %1$s pt</string>
+    <string name="math_insert_math_menu">Insert math…</string>
+    <string name="math_graph_menu">Graph…</string>
+    <string name="live_math_step">%1$d / %2$d</string>
+    <string name="live_math_previous">Previous answer</string>
+    <string name="live_math_next">Next answer</string>
+</resources>
