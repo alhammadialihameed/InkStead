@@ -119,6 +119,8 @@ object AppSync {
             org.inkstead.app.cloudfolder.CloudFolderSync.foreground()
             // M8: a scheduled backup that is due runs now (SYN-19), also when the app opens.
             scope.launch { runCatching { BackupRunner.runIfDue(app, repository, updateSchedule = true) } }
+            // Y6: "Tell me when sync stops" checks once a day, also while the app is closed.
+            runCatching { org.inkstead.app.ui.sync.SyncStopWork.schedule(app) }
             autoLock?.cancel()
             autoLock = org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { model ->
                 scope.launch {

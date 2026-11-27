@@ -444,7 +444,7 @@
     <string name="lan_none">No devices found on this network</string>
     <string name="lan_peer_connected">Connected</string>
     <string name="lan_peer_found">Found</string>
-    <string name="transports_title">How this library syncs</string>
+    <string name="transports_title">Change method</string>
     <string name="sync_detail_transports">Through</string>
     <string name="transports_none">Nothing right now</string>
     <string name="server_reachable">Connected</string>
