@@ -11,9 +11,17 @@ final class HeldFingerSettingsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     @MainActor
     func testHeldFingerIsAPageWithAChoiceListPerTool() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Settings from the iPad library")
+        // Landscape: Settings is the gear on the sidebar's sync card, and in portrait the sidebar is hidden (run of
+        // batch 2: "no Settings in the library"), as AppOnlyScreensUITests does.
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
