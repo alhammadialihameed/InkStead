@@ -1072,7 +1072,7 @@ object LiveActivityTokens {
 /** Live math answer (group 5). */
 object LiveMathAnswerTokens {
     fun nameMark(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
-    fun answer(c: InkTokens.Colors): Color = c.lasso
+    fun answer(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
     fun ring(c: InkTokens.Colors): Color = c.lasso
     fun pageFocus(c: InkTokens.Colors): Color = c.lasso
     fun problemPlate(c: InkTokens.Colors): Color = c.warningContainer
