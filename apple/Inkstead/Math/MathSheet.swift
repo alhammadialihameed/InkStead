@@ -214,11 +214,12 @@ struct MathSheet: View {
         HStack {
             Text(verbatim: label).foregroundStyle(colors.onSurfaceMuted)
             Spacer()
+            // The value is math, left to right; the label follows the app's language.
             Text(verbatim: value)
                 .font(.body.monospacedDigit())
                 .textSelection(.enabled)
+                .environment(\.layoutDirection, .leftToRight)
         }
-        .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .combine)
     }
 

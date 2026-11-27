@@ -674,7 +674,8 @@ private struct EditorTitleBar: View {
             // Back, Pages and the title; on the open Duo they end before the hinge.
             HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
                 InkIconView(icon: .sidebar, size: 20)

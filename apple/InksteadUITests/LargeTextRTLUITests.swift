@@ -275,6 +275,27 @@ final class LargeTextRTLUITests: XCTestCase {
         assertLaidOut(targets(rows), in: window(app), "page menu", scrolls: .vertically)
     }
 
+    /// Page order follows the notebook, not the app's language (UI-08.6): in Arabic the sample notebook (written
+    /// left to right) still has page 1 on the left of page 2 in the overview.
+    @MainActor
+    func testTheOverviewKeepsTheNotebooksPageOrderInArabic() throws {
+        let app = openNotebook([], language: "ar")
+        element(app, "editor.more").tap()
+        let overview = app.buttons["editor.overview"].firstMatch
+        let menu = element(app, "editor.moreMenu")
+        var tries = 0
+        while !overview.isHittable, tries < 8, menu.exists {
+            menu.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        overview.tap()
+        let first = element(app, "overview.page.1"), second = element(app, "overview.page.2")
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists, "the overview did not open")
+        if abs(first.frame.midY - second.frame.midY) < 4 {
+            XCTAssertLessThan(first.frame.midX, second.frame.midX, "page 1 is not on the left in a left-to-right notebook")
+        }
+    }
+
     // MARK: The title bar, its More menu, the tool options
 
     /// The title bar doesn't grow at the largest sizes (HIG Typography: bars keep their height

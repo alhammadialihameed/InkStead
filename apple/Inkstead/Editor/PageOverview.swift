@@ -51,9 +51,12 @@ struct PageOverviewView: View {
                                     dismiss()
                                 }
                             }
+                            .appDirection()
                             .id(page.id)
                         }
                     }
+                    // Page 1 where the notebook starts, whatever the app's language.
+                    .notebookPageOrder(rightToLeft: model.isRightToLeft)
                     .padding(Tokens.Spacing.s4)
                     if !model.deletedPages.isEmpty, !selecting {
                         DeletedPagesRow(count: model.deletedPages.count) { showsDeleted = true }

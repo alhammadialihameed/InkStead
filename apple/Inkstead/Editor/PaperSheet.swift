@@ -180,7 +180,7 @@ struct TemplatePickerSheet: View {
                     paper.template = name
                 } label: {
                     VStack(spacing: Tokens.Spacing.s2) {
-                        TemplatePreview(name: name, pageSize: paper.pointSize, paperColor: paper.color)
+                        TemplatePreview(name: name, pageSize: paper.pointSize, paperColor: paper.color, rtl: model.isRightToLeft)
                             .frame(width: 104, height: min(138, previewSize.height))
                             .frame(height: 138)
                             .padding(3)

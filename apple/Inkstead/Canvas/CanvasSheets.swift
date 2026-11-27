@@ -615,6 +615,8 @@ struct CropSheet: View {
                         handle(fit: fit.size, corner: 0)
                         handle(fit: fit.size, corner: 1)
                     }
+                    // The picture isn't mirrored, so its crop box isn't either (Arabic).
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: fit.width, height: fit.height)
                     .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
                 } else {

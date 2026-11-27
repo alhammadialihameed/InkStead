@@ -58,7 +58,8 @@ final class ZoomWindowView: UIView {
         for (symbol, label, action) in [
             ("arrow.backward", CanvasL10n.tr("Move the box back"), #selector(back)),
             ("arrow.forward", CanvasL10n.tr("Move the box on"), #selector(forward)),
-            ("arrow.turn.down.left", CanvasL10n.tr("Next line"), #selector(newLine)),
+            // The next line starts on the right in Arabic, the side the box goes back to (Arabic audit).
+            (AppSettings.shared.isRightToLeft ? "arrow.turn.down.right" : "arrow.turn.down.left", CanvasL10n.tr("Next line"), #selector(newLine)),
             ("xmark", CanvasL10n.tr("Close the zoom window"), #selector(close)),
         ] {
             let button = UIButton(type: .system)
