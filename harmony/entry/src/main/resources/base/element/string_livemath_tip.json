@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "live_math_tip_title",
+      "value": "Turn on live math?"
+    },
+    {
+      "name": "live_math_tip_line",
+      "value": "Answers appear after = as you write."
+    },
+    {
+      "name": "live_math_tip_turn_on",
+      "value": "Turn on"
+    },
+    {
+      "name": "tips_seen_live_math",
+      "value": "Turn on live math"
+    }
+  ]
+}

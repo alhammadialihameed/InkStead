@@ -369,6 +369,29 @@
         }
       }
     },
+    "Change the app lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير قفل التطبيق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the app lock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De appvergrendeling wijzigen"
+          }
+        }
+      }
+    },
     "Choose a longer password, or a few unrelated words." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -372,13 +372,29 @@ struct NotesHomeView: View {
         .inkThemed()
 }
 
-/// The system's minimize on scroll, where there is one (iOS 26).
+/// The system's minimize on scroll, where there is one (iOS 26). With Reduce Transparency on (Inkstead's own On,
+/// or iOS's while the app's is System) the tab bar is the solid raised surface instead of glass.
 private struct TabBarMinimizes: ViewModifier {
+    @Environment(\.inkColors) private var colors
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+
+    private var solid: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
+
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
+        let minimizing: AnyView = {
+            if #available(iOS 26, *) { return AnyView(content.tabBarMinimizeBehavior(.onScrollDown)) }
+            return AnyView(content)
+        }()
+        if solid {
+            minimizing
+                .toolbarBackground(colors.surfaceRaised, for: .tabBar)
+                .toolbarBackgroundVisibility(.visible, for: .tabBar)
         } else {
-            content
+            minimizing
         }
     }
 }

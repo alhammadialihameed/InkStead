@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "live_math_tip_title",
+      "value": "هل تشغّل الحساب المباشر؟"
+    },
+    {
+      "name": "live_math_tip_line",
+      "value": "تظهر الإجابات بعد = أثناء الكتابة."
+    },
+    {
+      "name": "live_math_tip_turn_on",
+      "value": "تشغيل"
+    },
+    {
+      "name": "tips_seen_live_math",
+      "value": "تشغيل الحساب المباشر"
+    }
+  ]
+}

@@ -72,6 +72,14 @@ pub fn candidates_from_text(file: &rec::TextFile, settings: &MathSettings) -> Ve
     }
     let conf = file.words.iter().map(|w| w.conf).sum::<f64>() / file.words.len() as f64;
     let mut texts = vec![words.join(" ")];
+    // #171: the reader can join a handwritten "a x b" into "ax b"; the split reading is offered next.
+    for (i, w) in words.iter().enumerate() {
+        if let Some(split) = split_times(w, i + 1 < words.len(), i > 0) {
+            let mut v: Vec<String> = words.iter().map(|s| (*s).to_string()).collect();
+            v[i] = split;
+            texts.push(v.join(" "));
+        }
+    }
     for (i, w) in file.words.iter().enumerate() {
         for alt in w.alt.iter().take(2) {
             let mut v = words.clone();
@@ -103,6 +111,23 @@ pub fn candidates_from_text(file: &rec::TextFile, settings: &MathSettings) -> Ve
         });
     }
     out
+}
+
+/// A two-letter word that may be an operand and a times sign read as one: "ax" before another word reads "a x",
+/// "xb" after one reads "x b". The x itself, and anything longer, stays as it is.
+fn split_times(word: &str, has_next: bool, has_prev: bool) -> Option<String> {
+    let chars: Vec<char> = word.chars().collect();
+    if chars.len() != 2 {
+        return None;
+    }
+    let operand = |c: char| c.is_alphanumeric() && c != 'x' && c != 'X';
+    if has_next && operand(chars[0]) && chars[1] == 'x' {
+        return Some(format!("{} x", chars[0]));
+    }
+    if has_prev && chars[0] == 'x' && operand(chars[1]) {
+        return Some(format!("x {}", chars[1]));
+    }
+    None
 }
 
 /// Reads the formula in `strokes` (a lasso selection): with `math` when
