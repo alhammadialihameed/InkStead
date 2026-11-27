@@ -176,8 +176,11 @@
     </plurals>
     <string name="scan_lang_automatic">Automatic (%1$s)</string>
     <string name="scan_start_title">Scan pages with the camera</string>
-    <string name="scan_start_point1">Take each page, then fix its crop by hand.</string>
-    <string name="scan_start_point2">The pictures stay on this device until you save the scan.</string>
-    <string name="scan_start_point3">Inkstead asks for the camera next; you can change it later in Settings.</string>
+    <string name="scan_start_point1">Take each page, then fix its crop by hand</string>
+    <string name="scan_start_point2">Text is recognized on this tablet, so search finds it</string>
+    <string name="scan_start_point3">Pages stay on this tablet until you sync them</string>
     <string name="scan_start_continue">Continue</string>
+    <string name="scan_start_body">Inkstead asks for the camera next. It is on only while you scan.</string>
+    <string name="scan_start_point2_phone">Text is recognized on this phone, so search finds it</string>
+    <string name="scan_start_point3_phone">Pages stay on this phone until you sync them</string>
 </resources>
