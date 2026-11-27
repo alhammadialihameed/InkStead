@@ -24,8 +24,14 @@ struct InsertBlockMenu: View {
         StubKnowledge.builtInCallouts.map(\.name).filter { !callouts.contains($0) }
     }
 
-    /// The blocks this menu offers, in its order. The "/" popover (flow 3, M9) shows the same list.
-    static func items(canInk: Bool = InkBlockHost.canCreate) -> [InsertBlockItem] {
+    /// The blocks this menu offers on this device, in its order. The "/" popover (flow 3, M9) shows the same list.
+    /// Not a default argument: a default is evaluated outside the main actor, and `InkBlockHost` is on it (Swift 6).
+    @MainActor static func items() -> [InsertBlockItem] {
+        items(canInk: InkBlockHost.canCreate)
+    }
+
+    /// The blocks, with the handwriting block first when `canInk`.
+    static func items(canInk: Bool) -> [InsertBlockItem] {
         var items: [InsertBlockItem] = []
         if canInk {
             items.append(InsertBlockItem(id: "handwriting", title: "Handwriting block", systemImage: "pencil.tip", kind: .handwriting))
