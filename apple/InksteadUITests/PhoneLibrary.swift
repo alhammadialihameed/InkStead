@@ -166,7 +166,15 @@ enum SidebarList {
     static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let row = app.buttons[id].firstMatch
         let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
-        for _ in 0..<8 where !(row.exists && row.isHittable) {
+        // Clear of the sync card pinned at the sidebar's foot too: a row scrolled under it counts as hittable, but a
+        // tap there opens Sync and devices (run 6: Study and Tasks never opened, Settings did).
+        let card = app.buttons["sidebar.sync"].firstMatch
+        func clear() -> Bool {
+            guard row.exists, row.isHittable else { return false }
+            guard card.exists, card.frame.height > 0 else { return true }
+            return row.frame.maxY <= card.frame.minY - 4
+        }
+        for _ in 0..<8 where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
             // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
