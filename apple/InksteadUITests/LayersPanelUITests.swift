@@ -38,12 +38,14 @@ final class LayersPanelUITests: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "no Rename layer dialog")
         XCTAssertTrue(alert.staticTexts["The new name is used on every page of this notebook."].exists, "the dialog doesn't say what the name is for")
+        // The field first: its Clear button is always in the tree but works (and shows) only while the field has
+        // focus with text (InkTextField), so a tap on it before that cleared nothing (batch 2: "no line").
+        let field = alert.textFields.firstMatch
+        field.tap()
         let clear = alert.buttons["Clear text"].firstMatch
-        if clear.exists {
+        if clear.waitForExistence(timeout: 1), clear.isHittable {
             clear.tap()
         } else {
-            let field = alert.textFields.firstMatch
-            field.tap()
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
         }
         XCTAssertTrue(alert.staticTexts["A layer needs a name."].waitForExistence(timeout: 3), "no line when the name is empty")
