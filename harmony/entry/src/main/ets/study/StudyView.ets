@@ -92,6 +92,12 @@ export struct StudyView {
   @StorageProp('inkstead.newFlashcard') @Watch('openNewCard') newCardRequest: number = 0;
   @State newCardShown: boolean = false;
   @State newCard: NewCardModel | undefined = undefined;
+  /**
+   * Flow 6 F11 (Ali, 26 Nov 2026): a typed card survives a swipe-away of the sheet (front, back and deck) until Done,
+   * Cancel or Close; no confirm.
+   */
+  private cardDraft: string[] = [];
+  private cardClosedOnPurpose: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -179,6 +185,9 @@ export struct StudyView {
         dragBar: true,
         onDisappear: () => {
           this.newCardShown = false;
+          const m = this.newCard;
+          this.cardDraft = !this.cardClosedOnPurpose && m !== undefined &&
+            (m.front.trim().length > 0 || m.back.trim().length > 0) ? [m.front, m.back, m.deckFile] : [];
           this.newCard = undefined;
           bumpLibrary();
           this.reload();
@@ -274,6 +283,7 @@ export struct StudyView {
       NewCardSheet({
         model: this.newCard,
         onClose: () => {
+          this.cardClosedOnPurpose = true;
           this.newCardShown = false;
         }
       })
@@ -291,7 +301,18 @@ export struct StudyView {
     } catch (e) {
       files = [];
     }
-    this.newCard = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    // A card swiped away half typed comes back as it was (F11).
+    if (this.cardDraft.length === 3) {
+      model.front = this.cardDraft[0];
+      model.back = this.cardDraft[1];
+      if (this.cardDraft[2].length > 0 && files.indexOf(this.cardDraft[2]) >= 0) {
+        model.selectDeck(this.cardDraft[2]);
+      }
+    }
+    this.cardDraft = [];
+    this.cardClosedOnPurpose = false;
+    this.newCard = model;
     this.newCardShown = true;
   }
 
