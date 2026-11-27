@@ -43,6 +43,10 @@
     {
       "name": "math_back_to_handwriting",
       "value": "رجوع إلى الكتابة اليدوية"
+    },
+    {
+      "name": "live_math_not_read",
+      "value": "تعذّرت قراءة العملية الحسابية. اكتبها أكبر قليلًا."
     }
   ]
 }

@@ -43,6 +43,10 @@
     {
       "name": "math_back_to_handwriting",
       "value": "Back to handwriting"
+    },
+    {
+      "name": "live_math_not_read",
+      "value": "Couldn't read the sum. Write it a bit larger."
     }
   ]
 }

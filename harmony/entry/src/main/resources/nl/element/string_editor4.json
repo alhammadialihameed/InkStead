@@ -43,6 +43,10 @@
     {
       "name": "math_back_to_handwriting",
       "value": "Terug naar handschrift"
+    },
+    {
+      "name": "live_math_not_read",
+      "value": "De som kon niet gelezen worden. Schrijf hem iets groter."
     }
   ]
 }

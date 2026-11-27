@@ -458,6 +458,8 @@ export struct PageCanvas {
   @State private chipX: number = 0;
   @State private chipY: number = 0;
   @State private liveMath: LiveMathPage = noLiveMath();
+  /** The page whose live math could not be read, told once (until a read works again). */
+  private liveReadWarned: string = '';
   /** A tape strip opened or closed: its screen reader element says Covered or Revealed. */
   @State private tapeTick: number = 0;
   @State private liveCard: LiveMathLine | null = null;
@@ -3421,9 +3423,17 @@ export struct PageCanvas {
       on = false;
     }
     const read: Promise<boolean> = on && recognize ? readPageForSearch(page) : Promise.resolve(true);
-    read.then(() => {
+    read.then((readOk: boolean) => {
       if (run !== this.liveRun || this.controller?.page !== page) {
         return;
+      }
+      // The kit could not read the page: say so once for this page instead of keeping quiet (the next pen-up tries
+      // again). The live-math-answer element has no state for this yet, so it is the toast.
+      if (!readOk && this.liveReadWarned !== id) {
+        this.liveReadWarned = id;
+        this.onToast($r('app.string.live_math_not_read'));
+      } else if (readOk && this.liveReadWarned === id) {
+        this.liveReadWarned = '';
       }
       let result = noLiveMath();
       try {
