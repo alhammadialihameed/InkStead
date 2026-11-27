@@ -139,6 +139,7 @@ final class ModifierChipView: UIView {
 extension InkCanvasView {
     private static let chipTag = 0x4D31
     private static let cardTag = 0x4D32
+    private static let fingerRingTag = 0x4D33
 
     /// Shows the chip above `point` (canvas coordinates), shifted inward so it
     /// stays whole.
@@ -151,6 +152,7 @@ extension InkCanvasView {
             return chip
         }()
         chip.show(behavior, eraser: eraser)
+        showFingerRing(at: point)
         let size = chip.systemLayoutSizeFitting(CGSize(width: 320, height: 36))
         chip.frame = ModifierChipView.frame(fitting: size.width, above: point, in: bounds, topInset: safeAreaInsets.top)
         bringSubviewToFront(chip)
@@ -160,8 +162,31 @@ extension InkCanvasView {
         }
     }
 
-    /// Fades the chip out (the finger lifted).
+    /// The soft ring under the held finger (f12_chip): 44 pt across, the accent at a quarter, so the hand sees which
+    /// finger the page is reading. Not hittable and hidden from VoiceOver; the chip says it.
+    private func showFingerRing(at point: CGPoint) {
+        let ring = viewWithTag(Self.fingerRingTag) ?? {
+            let ring = UIView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+            ring.tag = Self.fingerRingTag
+            ring.isUserInteractionEnabled = false
+            ring.isAccessibilityElement = false
+            ring.layer.cornerRadius = 22
+            ring.backgroundColor = tintColor.withAlphaComponent(0.25)
+            ring.alpha = 0
+            addSubview(ring)
+            return ring
+        }()
+        ring.center = point
+        if ring.alpha < 1 { InkMotion.animate(Tokens.Motion.crossfade) { ring.alpha = 1 } }
+    }
+
+    /// Fades the chip and the ring out (the finger lifted).
     func hideModifierChip() {
+        if let ring = viewWithTag(Self.fingerRingTag) {
+            InkMotion.animate(Tokens.Motion.crossfade, { ring.alpha = 0 }, completion: {
+                if ring.alpha == 0 { ring.removeFromSuperview() }
+            })
+        }
         guard let chip = viewWithTag(Self.chipTag) else { return }
         InkMotion.animate(Tokens.Motion.crossfade, { chip.alpha = 0 }, completion: {
             if chip.alpha == 0 { chip.removeFromSuperview() }
@@ -230,8 +255,15 @@ final class LiveMathLayer: CALayer {
 
     private static var highContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
-    /// The answer font: light and handwriting-like.
+    /// The answer font on the page.
     static func font(size: CGFloat) -> UIFont {
+        // The UI font, not a handwriting one: an answer is the app's, not the user's ink (Ali, live math (5);
+        // live-math-answer.json). Medium weight keeps it solid beside handwriting.
+        .systemFont(ofSize: size, weight: .medium)
+    }
+
+    /// The handwriting look Keep as ink turns an answer into: then it is ink on the page.
+    static func inkFont(size: CGFloat) -> UIFont {
         UIFont(name: "Noteworthy-Light", size: size) ?? .italicSystemFont(ofSize: size)
     }
 
@@ -363,7 +395,7 @@ enum LiveMathInk {
     /// The answer as strokes in a handwriting font: each dark run of each row
     /// becomes one stroke of a thin pen (Keep as ink, AUD-21 step 6).
     static func strokes(_ text: String, at origin: CGPoint, height: CGFloat, step: CGFloat) -> [[InkSample]] {
-        let font = LiveMathLayer.font(size: height * 0.78)
+        let font = LiveMathLayer.inkFont(size: height * 0.78)
         let scale = max(1, 1 / max(step, 0.25))
         let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black]) // ink-content: the answer drawn in black only to find its dark runs, never shown
         let size = attributed.size()
@@ -414,6 +446,10 @@ struct LiveMathCard: View {
     var done: () -> Void = {}
     /// Opens the formula sheet to type a line that can't be read.
     var typeInstead: () -> Void = {}
+    /// Where this answer is among the page's answers (0-based) and how many there are; nil for one answer alone.
+    var position: (index: Int, count: Int)? = nil
+    /// Moves the card to the previous (-1) or next (+1) answer on the page.
+    var step: (Int) -> Void = { _ in }
 
     @Environment(\.inkColors) private var colors
 
@@ -448,11 +484,15 @@ struct LiveMathCard: View {
                 }
                 .controlSize(.large)
             } else {
-                if let name = line.name {
-                    // The result first: "g ≈ 9.86" (flow 12, card A1).
-                    Text(verbatim: "\(name) ≈ \(line.answer)")
-                        .font(.title2.weight(.semibold))
-                        .environment(\.layoutDirection, .leftToRight)
+                HStack(alignment: .firstTextBaseline) {
+                    if let name = line.name {
+                        // The result first: "g ≈ 9.86" (flow 12, card A1).
+                        Text(verbatim: "\(name) ≈ \(line.answer)")
+                            .font(.title2.weight(.semibold))
+                            .environment(\.layoutDirection, .leftToRight)
+                    }
+                    Spacer(minLength: 8)
+                    if let position { answerNav(position) }
                 }
                 Text(line.filled.isEmpty ? line.text : line.filled)
                     .font(.system(.title3, design: .serif).italic())
@@ -489,6 +529,36 @@ struct LiveMathCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(math: line.isError ? "Problem" : "Answer"))
         .accessibilityIdentifier("livemath.card")
+    }
+
+    /// Previous and next answer on this page, with "1 / 8" between (card A1).
+    private func answerNav(_ position: (index: Int, count: Int)) -> some View {
+        HStack(spacing: 0) {
+            InkTapArea { step(-1) } label: {
+                Image(systemName: "chevron.backward")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .disabled(position.index == 0)
+            .accessibilityLabel(Text(math: "Previous answer"))
+            .accessibilityIdentifier("livemath.previous")
+            Text(verbatim: "\(position.index + 1) / \(position.count)")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+            InkTapArea { step(1) } label: {
+                Image(systemName: "chevron.forward")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .disabled(position.index >= position.count - 1)
+            .accessibilityLabel(Text(math: "Next answer"))
+            .accessibilityIdentifier("livemath.next")
+        }
+        .foregroundStyle(colors.onSurface)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(math: "Answers on this page"))
+        .accessibilityValue(Text(verbatim: "\(position.index + 1) / \(position.count)"))
     }
 
     private var title: String {

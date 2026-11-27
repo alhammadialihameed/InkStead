@@ -31,10 +31,7 @@ final class CoreGapsUITests: XCTestCase {
 
     @MainActor
     private func openSidebar(_ id: String, _ app: XCUIApplication) {
-        let item = app.buttons[id].firstMatch
-        for _ in 0..<4 where !(item.exists && item.isHittable) {
-            app.swipeUp()
-        }
+        let item = SidebarList.row(app, id)
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the sidebar")
         item.tap()
     }

@@ -98,6 +98,7 @@ public struct InkTrayPen: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     /// - Parameter label: the pen and its ink, "Ballpoint pen, black".
@@ -110,7 +111,7 @@ public struct InkTrayPen: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         Button(action: action) {
             InkFlatPenFace(tip: .of(pen), ink: pen == .eraser ? nil : ink, enabled: isEnabled)
                 .frame(width: Self.size.width, height: Self.size.height)
@@ -220,7 +221,13 @@ public struct InkToolTray<Content: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+    /// The system's Reduce Transparency, or Inkstead's own On / Off (flow 8): the solid token instead of glass.
+    private var reduceTransparency: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
     @Environment(\.colorSchemeContrast) private var contrast
 
     public init(_ label: Text, @ViewBuilder content: () -> Content) {

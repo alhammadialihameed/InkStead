@@ -319,6 +319,8 @@ fun NotebookEditorScreen(
         }
     }
 
+    // The app's tips, for live math's one-time "Turn on live math?" in the message handler below.
+    val liveMathTips = LocalAppSettings.current?.tips
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { next ->
             saved = next.savedVersions
@@ -326,9 +328,24 @@ fun NotebookEditorScreen(
             if (state.differsBeyondThePage(next)) state = next
         }
         controller.addStateListener(listener)
-        controller.onMessage = { message ->
+        // Live math's one-time tip (owner, 2026-11-27): look for a written sum only while it may still show.
+        controller.offSumCheck = liveMathTips?.let { it.on && org.inkstead.app.ui.TipId.LiveMathOff !in it.seen } == true
+        controller.onMessage = handler@{ message ->
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
             val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
+            if (message == EditorMessage.LiveMathOffSum) {
+                controller.offSumCheck = false
+                // "Turn on live math? Answers appear after = as you write." with Turn on (this page); once per device.
+                if (liveMathTips?.once(org.inkstead.app.ui.TipId.LiveMathOff) == true) {
+                    show(
+                        context.getString(R.string.live_math_off_tip),
+                        context.getString(R.string.live_math_turn_on) to {
+                            controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
+                        },
+                    )
+                }
+                return@handler
+            }
             show(
                 // Flow 2 (`e2_toast`): "Page 48 deleted".
                 if (deleted != null && controller.lastDeletedPageNumber > 0) {
@@ -391,7 +408,7 @@ fun NotebookEditorScreen(
             when (tips?.showing) {
                 org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
                 org.inkstead.app.ui.TipId.TwoFingerUndo -> if (canRedo) tips.dismiss()
-                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
+                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, org.inkstead.app.ui.TipId.LiveMathOff, null -> Unit
             }
         }
     }
@@ -886,8 +903,11 @@ fun NotebookEditorScreen(
                     }
                     // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
                     audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
+                        // `f5_ed_more`: Recordings and transcript opens the recordings in this notebook.
                         MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {
-                            a.transcriptOpen = true
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = true
                         }
                     }
                     if (audio != null) {
@@ -926,10 +946,11 @@ fun NotebookEditorScreen(
                         InsertGroup(
                             screen = cv,
                             tool = state.tool,
-                            mic = audio?.let { a ->
+                            // R5 (Ali 2026-11-27): the microphone steps aside while this notebook records;
+                            // the capsule then does its job.
+                            mic = audio?.takeIf { recordingNotebook != controller.notebookId }?.let { a ->
                                 {
-                                    val here = recordingNotebook == controller.notebookId
-                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, danger = here, tag = "record") { a.onMic() }
+                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, tag = "record") { a.onMic() }
                                 }
                             },
                         )
@@ -944,6 +965,16 @@ fun NotebookEditorScreen(
                     { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
                 } else {
                     null
+                },
+                // Flow 5: "Audio" opens the recordings in this notebook, while it has any (Ali, flow 2).
+                audioButton = audio?.takeIf { it.recordings.isNotEmpty() }?.let { a ->
+                    {
+                        BarButton(R.drawable.ic_waveform, R.string.audio_panel_title, pressed = a.listOpen, tag = "audioButton") {
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = !a.listOpen
+                        }
+                    }
                 },
                 // Flow 5: the transcript opens from the title bar, beside the microphone.
                 transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
@@ -1834,6 +1865,8 @@ private fun TitleBar(
     transcriptButton: (@Composable () -> Unit)? = null,
     /** "Views" (flow 14): the note's views; null while AI or note views are off. */
     viewsButton: (@Composable () -> Unit)? = null,
+    /** "Audio" (flow 5): the recordings in this notebook; null while it has none. */
+    audioButton: (@Composable () -> Unit)? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1915,6 +1948,11 @@ private fun TitleBar(
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
+        }
+        // Audio and Transcript sit in the bar while the notebook has audio (flow 2, flow 5); on a phone they are in More.
+        if (!compact) {
+            audioButton?.invoke()
+            transcriptButton?.invoke()
         }
         viewsButton?.invoke()
         }
@@ -2070,6 +2108,8 @@ internal object MessageTexts {
         EditorMessage.LayerLocked to context.getString(R.string.cv_notice_layer_locked),
         EditorMessage.Scribbled to context.getString(R.string.cv_notice_scribbled),
         EditorMessage.LiveMathNoReader to context.getString(R.string.live_math_no_reader),
+        EditorMessage.LiveMathOffSum to context.getString(R.string.live_math_off_tip),
+        EditorMessage.LiveMathCouldntRead to context.getString(R.string.live_math_couldnt_read),
     )
 }
 

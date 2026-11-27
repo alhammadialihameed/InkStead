@@ -651,6 +651,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.s3))
                 Text(stringResource(R.string.recovery_warning), style = MaterialTheme.typography.bodySmall, color = ink.warning)
+                org.inkstead.app.encryption.HideFromRecentsWhileShown()
                 Spacer(Modifier.height(Spacing.s4))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
                     InkButton(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy), {
@@ -658,6 +659,15 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                             copied = true
                         }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.weight(1f))
                     InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
+                }
+                if (copied) {
+                    // Y1: Android 13 and later say "Copied" themselves; below that the whole line.
+                    Text(
+                        stringResource(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) R.string.recovery_clipboard_clears else R.string.recovery_copied_clears),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(top = Spacing.s2).testTag("recoveryClipboardNote"),
+                    )
                 }
             }
         }

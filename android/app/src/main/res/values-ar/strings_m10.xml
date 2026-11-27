@@ -57,4 +57,7 @@
         <item quantity="many">تغيّر %1$s · تحدّثت %2$d إجابة</item>
         <item quantity="other">تغيّر %1$s · تحدّثت %2$d إجابة</item>
     </plurals>
+    <string name="live_math_off_tip">هل تريد تشغيل الحساب المباشر؟ تظهر الإجابات بعد = أثناء الكتابة.</string>
+    <string name="live_math_turn_on">تشغيل</string>
+    <string name="live_math_couldnt_read">تعذّرت قراءة المسألة. اكتبها أكبر قليلًا.</string>
 </resources>
