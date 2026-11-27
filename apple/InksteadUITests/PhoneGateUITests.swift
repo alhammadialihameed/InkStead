@@ -169,8 +169,17 @@ final class PhoneGateUITests: XCTestCase {
     func testConvertToShapesInTheLassoMenuOnAPhone() {
         let (app, canvas) = open()
         // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
-        // drew with the highlighter, and its stroke wasn't what the lasso tap picked).
-        pick(app, "tool.ballpoint")
+        // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
+        // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
+        app.buttons["tool.fan"].tap()
+        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+        XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
+        if ballpoint.isSelected {
+            app.buttons["tool.fan"].tap()
+        } else {
+            ballpoint.tap()
+        }
+        XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
