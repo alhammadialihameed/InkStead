@@ -9,6 +9,9 @@ Designs (flow 12, chosen: live math A1, card A1, errors A1, page-menu switch A2)
 - **T1 Turned on in the page menu.** Page › Live math: Off, This page, Notebook, with a line saying each page keeps its
   own variables; on phones the page menu is a bottom sheet. Off by default. Turned on with no math reader available,
   the app says so instead of doing nothing.
+  Live math is off by default. The first time a sum ending in "=" is written while it is off, a quiet one-time
+  toast offers "Turn on live math? Answers appear after = as you write." with Turn on (this page); never again on
+  that device, and not with tips off (decided by the owner, 2026-11-27, all platforms).
 - **T2 An answer appears.** Writing `12 + 30 =` shows `42` after the `=`, about 1 s after the pen lifts, in the light
   answer color and a handwriting-like font.
 - **T3 Variables.** `S = 1600` declares S (its name gets a soft accent highlight); formulas may use names declared

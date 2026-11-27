@@ -114,6 +114,7 @@ struct InkSliderTrack: UIViewRepresentable {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     func makeCoordinator() -> InkSliderCoordinator {
@@ -133,7 +134,7 @@ struct InkSliderTrack: UIViewRepresentable {
     func updateUIView(_ slider: UISlider, context: Context) {
         let coordinator = context.coordinator
         coordinator.state = InkSliderCoordinator.State(
-            range: range, step: step, eink: eink, animatesTaps: !(eink || systemReduceMotion || appReduceMotion),
+            range: range, step: step, eink: eink, animatesTaps: !(eink || InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff)),
             set: { value = $0 }, get: { value }, onValue: onValue, onValueEnd: onValueEnd
         )
         slider.minimumValue = Float(range.lowerBound)

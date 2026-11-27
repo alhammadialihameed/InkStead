@@ -99,6 +99,8 @@ struct TurnOnSyncView: View {
         .navigationTitle(Text("Turn on sync"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if server.isEmpty { focus = .server } }
+        // A server that can't be reached says so here, over the Settings sheet.
+        .storeErrorAlert(store)
     }
 
     private func connect() {
@@ -131,6 +133,8 @@ struct RecoveryCodeView: View {
     @State private var code: String?
     @State private var copied = false
     @State private var failed = false
+    /// Why the code could not be read, when the core said.
+    @State private var failure: String?
 
     init(mode: Mode, onSaved: (() -> Void)? = nil) {
         self.mode = mode
@@ -146,7 +150,7 @@ struct RecoveryCodeView: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     Text("Your recovery code")
                         .font(.title2.weight(.semibold))
-                    Text("If you lose every device, this code is the only way back to your notes. Nobody else can open them, not even whoever runs the server.")
+                    Text("If you lose every device, this code is the only way back to your notes. Anyone with this code and your server address can read your notes, so keep it private, away from this device.")
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
@@ -157,7 +161,11 @@ struct RecoveryCodeView: View {
                     ContentUnavailableView {
                         Label("The code can't be shown", systemImage: "lock")
                     } description: {
-                        Text("Confirm with Face ID, Touch ID or your passcode to see it.")
+                        if let failure {
+                            Text(verbatim: failure)
+                        } else {
+                            Text("Confirm with Face ID, Touch ID or your passcode to see it.")
+                        }
                     } actions: {
                         InkButton("Try again", variant: .secondary) { Task { await reveal() } }
                     }
@@ -196,6 +204,9 @@ struct RecoveryCodeView: View {
         .task {
             if case .reveal = mode, code == nil { await reveal() }
         }
+        // Not in the app switcher's picture while the code is on screen, with or without the app lock.
+        .onAppear { AppLockController.shared.secretShown() }
+        .onDisappear { AppLockController.shared.secretHidden() }
     }
 
     private var isFirstTime: Bool {
@@ -249,6 +260,16 @@ struct RecoveryCodeView: View {
 
     private func reveal() async {
         failed = false
+        failure = nil
+        // SYN-08: only after Face ID, Touch ID or the passcode. A device without a passcode can't check who is
+        // holding it, so the code waits until one is set.
+        guard DeviceOwner.canConfirm else {
+            failure = UIDevice.current.userInterfaceIdiom == .pad
+                ? L10n.tr("Set a passcode for this iPad in Settings to see the recovery code.")
+                : L10n.tr("Set a passcode for this iPhone in Settings to see the recovery code.")
+            failed = true
+            return
+        }
         guard await DeviceOwner.confirm(reason: L10n.tr("Show the recovery code")) else {
             failed = true
             return
@@ -257,8 +278,9 @@ struct RecoveryCodeView: View {
         do {
             code = try await Task.detached(priority: .userInitiated) { try backend.recoveryCode() }.value
         } catch {
+            // Shown in place of the code, where the person is looking.
+            failure = error.userMessage
             failed = true
-            store.errorMessage = error.userMessage
         }
     }
 }

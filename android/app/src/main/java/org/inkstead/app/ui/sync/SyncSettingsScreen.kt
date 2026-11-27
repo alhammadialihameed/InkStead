@@ -189,9 +189,12 @@ fun SyncSettingsScreen(
                         SyncOn(
                             repository = repository,
                             onAddDevice = { addDevice = true },
+                            // SYN-08: showing the recovery code asks for the fingerprint, face or screen lock first.
                             onRecovery = {
-                                scope.launch {
-                                    runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                DeviceAuth.confirm(context, context.getString(R.string.sync_recovery_auth)) {
+                                    scope.launch {
+                                        runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                    }
                                 }
                             },
                             onDiagnostics = { diagnostics = true },
@@ -446,7 +449,10 @@ private fun SyncOn(
     revoke?.let { device ->
         ConfirmDialog(
             title = stringResource(R.string.sync_revoke_title, isolate(device.name)),
-            text = stringResource(R.string.sync_revoke_text, isolate(device.name)),
+            // Y7 (Ali 2026-11-27): say the screen lock is asked only when the device has one.
+            text = stringResource(R.string.sync_revoke_text, isolate(device.name)) + "\n\n" + stringResource(
+                if (org.inkstead.app.encryption.DeviceAuth.available(context)) R.string.sync_revoke_asks_lock else R.string.sync_revoke_set_lock,
+            ),
             confirmLabel = stringResource(R.string.sync_revoke),
             onDismiss = { revoke = null },
             onConfirm = {

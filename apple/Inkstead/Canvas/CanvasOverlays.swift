@@ -63,7 +63,7 @@ struct MinimapView: View {
             .accessibilityLabel(CanvasL10n.tr("Minimap"))
             .accessibilityIdentifier("canvas.minimap")
 
-            Button {
+            InkTapArea {
                 model.fitContent()
             } label: {
                 Label { Text(canvas: "Fit content") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
@@ -73,7 +73,6 @@ struct MinimapView: View {
                     .background(Capsule().fill(colors.surfaceRaised))
                     .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("canvas.fitContent")
         }
         .task(id: model.strokeCount) { refresh() }
@@ -162,7 +161,7 @@ struct SqueezePalette: View {
     }
 
     private func tool(_ icon: InkIcon, _ label: String, _ value: EditorTool) -> some View {
-        Button {
+        InkTapArea {
             model.selectTool(value)
             model.showsSqueezePalette = false
         } label: {
@@ -171,7 +170,6 @@ struct SqueezePalette: View {
                 .frame(width: 40, height: 40)
                 .background(Circle().fill(model.tool == value ? colors.accentContainer : Color.clear))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
@@ -187,7 +185,7 @@ struct ReadModeBar: View {
             Image(systemName: model.currentPage?.locked == true ? "lock.fill" : "book")
             Text(verbatim: model.currentPage?.locked == true && !model.readMode ? CanvasL10n.tr("This page is locked") : CanvasL10n.tr("Read mode"))
                 .font(.subheadline.weight(.medium))
-            Button {
+            InkTapArea {
                 if model.readMode {
                     model.setReadMode(false)
                 } else {
@@ -199,7 +197,6 @@ struct ReadModeBar: View {
                     .foregroundStyle(colors.accent)
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("readMode.edit")
         }
         .foregroundStyle(colors.onSurface)
@@ -216,7 +213,7 @@ struct PlannerTodayButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: model.goToToday) {
+        InkTapArea(action: model.goToToday) {
             Label { Text(canvas: "Today") } icon: { Image(systemName: "calendar") }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, Tokens.Spacing.s3)
@@ -224,7 +221,6 @@ struct PlannerTodayButton: View {
                 .background(Capsule().fill(colors.surfaceRaised))
                 .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("planner.today")
     }
 }

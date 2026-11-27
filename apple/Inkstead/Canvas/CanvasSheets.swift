@@ -28,7 +28,7 @@ struct StickerSheet: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Tokens.Spacing.s2) {
                         ForEach(packs.filter { !$0.hidden }) { pack in
-                            Button {
+                            InkTapArea {
                                 packID = pack.id
                                 reload()
                             } label: {
@@ -38,10 +38,9 @@ struct StickerSheet: View {
                                     .frame(minHeight: 36)
                                     .background(Capsule().fill(pack.id == packID ? colors.accentContainer : colors.surface))
                             }
-                            .buttonStyle(.plain)
                             .contextMenu {
                                 if !pack.builtin || packs.filter({ !$0.hidden }).count > 1 {
-                                    Button(CanvasL10n.tr("Hide this pack"), systemImage: "eye.slash") { setHidden(pack, true) }
+                                    InkMenuItemButton(CanvasL10n.tr("Hide this pack"), systemImage: "eye.slash") { setHidden(pack, true) }
                                 }
                             }
                         }
@@ -56,7 +55,7 @@ struct StickerSheet: View {
                     }
                     LazyVGrid(columns: columns, spacing: Tokens.Spacing.s3) {
                         ForEach(stickers) { sticker in
-                            Button {
+                            InkTapArea {
                                 model.placeSticker(sticker, packID: packID)
                                 dismiss()
                             } label: {
@@ -65,7 +64,6 @@ struct StickerSheet: View {
                                     .frame(maxWidth: .infinity, minHeight: 72)
                                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
                             }
-                            .buttonStyle(.plain)
                             .accessibilityLabel(sticker.name)
                         }
                     }
@@ -79,17 +77,19 @@ struct StickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Close")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Close")) { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button(CanvasL10n.tr("Import a pack"), systemImage: "square.and.arrow.down") { importing = true }
+                    InkMenuButton {
+                        InkMenuItemButton(CanvasL10n.tr("Import a pack"), systemImage: "square.and.arrow.down") { importing = true }
                         let hidden = packs.filter(\.hidden)
                         if !hidden.isEmpty {
-                            Menu(CanvasL10n.tr("Hidden packs")) {
+                            InkMenuButton {
                                 ForEach(hidden) { pack in
-                                    Button(pack.name) { setHidden(pack, false) }
+                                    InkMenuItemButton(pack.name) { setHidden(pack, false) }
                                 }
+                            } label: {
+                                Text(canvas: "Hidden packs")
                             }
                         }
                     } label: {
@@ -256,7 +256,7 @@ struct LinkPickerSheet: View {
                 switch tab {
                 case 0:
                     List(model.pages) { page in
-                        Button {
+                        InkTapArea(inList: true) {
                             model.addLink(model.linkTarget(forPage: page.id))
                             dismiss()
                         } label: {
@@ -274,10 +274,11 @@ struct LinkPickerSheet: View {
                     }
                 case 1:
                     Form {
-                        TextField(CanvasL10n.tr("Note, notebook or PDF, like Biology/Cells.md"), text: $noteTarget)
+                        InkTextField(Text(canvas: "Note or file"), text: $noteTarget,
+                                     prompt: Text(canvas: "Note, notebook or PDF, like Biology/Cells.md"), leftToRight: true)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        Button(CanvasL10n.tr("Add link")) {
+                        InkButton(CanvasL10n.tr("Add link"), variant: .quiet) {
                             let target = noteTarget.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !target.isEmpty else { return }
                             model.addLink(target.hasPrefix("[[") ? target : "[[\(target)]]")
@@ -286,11 +287,11 @@ struct LinkPickerSheet: View {
                     }
                 default:
                     Form {
-                        TextField(CanvasL10n.tr("Web address"), text: $address)
+                        InkTextField(Text(canvas: "Web address"), text: $address, leftToRight: true)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        Button(CanvasL10n.tr("Add link")) {
+                        InkButton(CanvasL10n.tr("Add link"), variant: .quiet) {
                             var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !text.isEmpty else { return }
                             if !text.contains("://") { text = "https://" + text }
@@ -305,7 +306,7 @@ struct LinkPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
             }
         }
@@ -326,7 +327,7 @@ struct LinkedFromSheet: View {
                     }
                 } else {
                     List(model.linkedFrom) { mention in
-                        Button {
+                        InkTapArea(inList: true) {
                             model.openRequest = CanvasOpenRequest(path: mention.sourcePath, pageID: nil)
                             dismiss()
                         } label: {
@@ -345,7 +346,7 @@ struct LinkedFromSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(CanvasL10n.tr("Done")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Done")) { dismiss() }
                 }
             }
         }
@@ -368,7 +369,7 @@ struct ExportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker(selection: $allPages) {
+                InkPicker(selection: $allPages) {
                     Text(canvas: "All pages").tag(true)
                     Text(canvas: "This page").tag(false)
                 } label: {
@@ -377,7 +378,7 @@ struct ExportSheet: View {
                 if liveLayers.count > 1 {
                     Section {
                         ForEach(liveLayers) { layer in
-                            Toggle(isOn: Binding(
+                            InkToggle(isOn: Binding(
                                 get: { chosenLayers.contains(layer.id) },
                                 set: { on in if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) } }
                             )) {
@@ -388,14 +389,14 @@ struct ExportSheet: View {
                         Text(canvas: "Layers")
                     }
                 }
-                Toggle(isOn: $tape) { Text(canvas: "Include tape") }
+                InkToggle(isOn: $tape) { Text(canvas: "Include tape") }
                 Section {
                     if let result {
                         ShareLink(item: result) {
                             Label { Text(canvas: "Share PDF") } icon: { Image(systemName: "square.and.arrow.up") }
                         }
                     } else {
-                        Button(CanvasL10n.tr("Make PDF")) {
+                        InkButton(CanvasL10n.tr("Make PDF"), variant: .quiet) {
                             let pages = allPages ? model.pages.map(\.id) : [model.currentPage?.id].compactMap { $0 }
                             result = model.exportPDF(pageIDs: pages, layerIDs: Array(chosenLayers), tape: tape)
                         }
@@ -409,7 +410,7 @@ struct ExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Close")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Close")) { dismiss() }
                 }
             }
         }
@@ -445,25 +446,21 @@ struct RestyleSheet: View {
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 200)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(Color.white))
-                VStack(alignment: .leading) {
-                    Text(canvas: "Tidier")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    Slider(value: $amount, in: 0...1)
-                        .onChange(of: amount) { _, value in preview = model.restylePreview(amount: value) }
-                }
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(Color.white)) // ink-content: the preview shows the ink on white paper
+                InkSlider(Text(canvas: "Tidier"), value: $amount, in: 0...1,
+                          valueText: Text(amount, format: .percent.precision(.fractionLength(0))))
+                    .font(.footnote)
+                    .onChange(of: amount) { _, value in preview = model.restylePreview(amount: value) }
                 HStack {
-                    Button(CanvasL10n.tr("Restore original")) {
+                    InkButton(CanvasL10n.tr("Restore original"), variant: .secondary) {
                         model.restorOriginalSelection()
                         dismiss()
                     }
                     Spacer()
-                    Button(CanvasL10n.tr("Apply")) {
+                    InkButton(CanvasL10n.tr("Apply"), variant: .primary) {
                         model.restyleSelection(amount: amount)
                         dismiss()
                     }
-                    .buttonStyle(.inkPrimary)
                 }
                 Spacer()
             }
@@ -472,7 +469,7 @@ struct RestyleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
             }
         }
@@ -489,7 +486,7 @@ struct MoveToPageSheet: View {
     var body: some View {
         NavigationStack {
             List(model.pages.filter { $0.id != model.currentPage?.id }) { page in
-                Button {
+                InkTapArea(inList: true) {
                     model.moveSelection(toPage: page.id)
                     dismiss()
                 } label: {
@@ -500,7 +497,7 @@ struct MoveToPageSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
             }
         }
@@ -519,11 +516,11 @@ struct EraserFilterSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle(isOn: $filter.ink) { Text(canvas: "Ink") }
-                    Toggle(isOn: $filter.highlights) { Text(canvas: "Highlights") }
-                    Toggle(isOn: $filter.shapes) { Text(canvas: "Shapes") }
-                    Toggle(isOn: $filter.tape) { Text(canvas: "Tape") }
-                    Picker(selection: Binding(get: { filter.color ?? "" }, set: { filter.color = $0.isEmpty ? nil : $0 })) {
+                    InkToggle(isOn: $filter.ink) { Text(canvas: "Ink") }
+                    InkToggle(isOn: $filter.highlights) { Text(canvas: "Highlights") }
+                    InkToggle(isOn: $filter.shapes) { Text(canvas: "Shapes") }
+                    InkToggle(isOn: $filter.tape) { Text(canvas: "Tape") }
+                    InkPicker(selection: Binding(get: { filter.color ?? "" }, set: { filter.color = $0.isEmpty ? nil : $0 })) {
                         Text(canvas: "Any color").tag("")
                         ForEach(InkPalette.pens + InkPalette.highlighters) { entry in
                             Text(verbatim: entry.title).tag(entry.hex)
@@ -532,7 +529,7 @@ struct EraserFilterSheet: View {
                         Text(canvas: "Only this color")
                     }
                     if model.layers.filter({ !$0.isDeleted }).count > 1 {
-                        Picker(selection: Binding(get: { filter.layer ?? "" }, set: { filter.layer = $0.isEmpty ? nil : $0 })) {
+                        InkPicker(selection: Binding(get: { filter.layer ?? "" }, set: { filter.layer = $0.isEmpty ? nil : $0 })) {
                             Text(canvas: "Any layer").tag("")
                             ForEach(model.layers.filter { !$0.isDeleted }) { layer in
                                 Text(verbatim: layer.displayName).tag(layer.id)
@@ -547,7 +544,7 @@ struct EraserFilterSheet: View {
                 Section {
                     let count = model.countMatching(filter)
                     // With no filter it takes everything the eraser may: Clear page (PEN-10).
-                    Button(role: .destructive) {
+                    InkButton(variant: .quietDanger, role: .destructive) {
                         confirming = true
                     } label: {
                         Text(verbatim: filter.isActive
@@ -562,7 +559,7 @@ struct EraserFilterSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(CanvasL10n.tr("Done")) {
+                    InkBarButton(CanvasL10n.tr("Done")) {
                         model.eraserFilter = filter
                         dismiss()
                     }
@@ -570,7 +567,8 @@ struct EraserFilterSheet: View {
             }
             .confirmationDialog(CanvasL10n.tr(filter.isActive ? "Erase all of this on the page?" : "Clear the page?"),
                                 isPresented: $confirming, titleVisibility: .visible) {
-                Button(CanvasL10n.tr("Erase"), role: .destructive) {
+                // The system's confirmation sheet keeps its item, and the identifier EraserToolUITests taps.
+                InkMenuItemButton(CanvasL10n.tr("Erase"), role: .destructive) {
                     model.eraseAll(filter)
                     dismiss()
                 }
@@ -609,7 +607,7 @@ struct CropSheet: View {
                             .frame(width: fit.width, height: fit.height)
                         Rectangle()
                             .strokeBorder(colors.accent, lineWidth: 2)
-                            .background(Color.white.opacity(0.08))
+                            .background(Color.white.opacity(0.08)) // ink-content: a faint wash inside the crop, over the photo
                             .frame(width: crop.width * fit.width, height: crop.height * fit.height)
                             .offset(x: crop.minX * fit.width, y: crop.minY * fit.height)
                         handle(fit: fit.size, corner: 0)
@@ -629,16 +627,16 @@ struct CropSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(CanvasL10n.tr("Done")) {
+                    InkBarButton(CanvasL10n.tr("Done")) {
                         model.cropImage(objectID, to: crop)
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Button(CanvasL10n.tr("Reset")) { crop = CGRect(x: 0, y: 0, width: 1, height: 1) }
+                    InkBarButton(CanvasL10n.tr("Reset")) { crop = CGRect(x: 0, y: 0, width: 1, height: 1) }
                 }
             }
         }
@@ -690,8 +688,7 @@ struct AltTextSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(CanvasL10n.tr("Describe the image"), text: $text, axis: .vertical)
-                        .lineLimit(3...8)
+                    InkTextField(Text(canvas: "Alt text"), text: $text, prompt: Text(canvas: "Describe the image"), kind: .multiline)
                 } footer: {
                     Text(canvas: "Read aloud by VoiceOver and kept in exports.")
                 }
@@ -700,10 +697,10 @@ struct AltTextSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(CanvasL10n.tr("Done")) {
+                    InkBarButton(CanvasL10n.tr("Done")) {
                         model.updateObject(objectID, ["alt": text])
                         dismiss()
                     }

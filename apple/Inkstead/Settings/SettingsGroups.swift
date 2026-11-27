@@ -858,7 +858,7 @@ private struct GroupSections: View {
             .disabled(!SystemAuth.isAvailable && !value.on)
             .accessibilityIdentifier("applock.toggle")
             .settingsRow("applock.toggle")
-            InkToggle(isOn: Binding(get: { value.quickCapture }, set: { lock.setQuickCapture($0) })) {
+            InkToggle(isOn: Binding(get: { value.quickCapture }, set: { on in Task { await lock.setQuickCapture(on) } })) {
                 SettingLabel("Allow quick capture while locked", detail: "A new blank note opens, nothing else shows", scope: .thisDevice)
             }
             .disabled(!value.on)
@@ -870,7 +870,7 @@ private struct GroupSections: View {
         Section {
             ForEach(AppLockAfter.allCases) { after in
                 InkChoiceRow(isSelected: value.afterMinutes == after.rawValue) {
-                    lock.setAfter(after)
+                    Task { await lock.setAfter(after) }
                 } label: {
                     Text(verbatim: AppLockSettingsText.after(after))
                 }

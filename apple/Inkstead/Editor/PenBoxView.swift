@@ -23,6 +23,8 @@ struct PenBoxView: View {
     @State private var name = ""
     /// The system color well's own size: 36 pt on iOS 18, 28 on iOS 26.
     @FocusState private var nameFocused: Bool
+    /// Settings › Held finger, opened from the fill row's footnote (flow 12, fill A1).
+    @State private var showsHeldFinger = false
 
     var body: some View {
         if asPanel {
@@ -66,6 +68,9 @@ struct PenBoxView: View {
             if pen == .highlighter, model.hasInkTools {
                 fillRow
             }
+            if pen == .watercolor {
+                watercolorRows
+            }
             widthRow
             colorRow
         }
@@ -75,10 +80,20 @@ struct PenBoxView: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Text("Pen box")
+            // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
+            Group {
+                if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
+            }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-            Text("Tap to switch, hold to reorder")
+            // f12_fill: the highlighter says what it does.
+            Group {
+                if pen == .highlighter {
+                    Text(canvas: "Paints under the ink")
+                } else {
+                    Text("Tap to switch, hold to reorder")
+                }
+            }
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(1)
@@ -99,20 +114,29 @@ struct PenBoxView: View {
                 .accessibilityLabel("Delete this pen")
                 .accessibilityIdentifier("penBox.delete")
             }
-            InkTapArea {
-                model.showsPenBox = false
-                // The panel is part of the editor; only the popover is presented.
-                if !asPanel { dismiss() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+            if !asPanel, sizeClass == .compact {
+                // The iPhone's sheet ends with Done, as a sheet does (HIG: Sheets; f12_fill_phone).
+                InkButton(CanvasL10n.tr("Done"), variant: .quiet) {
+                    model.showsPenBox = false
+                    dismiss()
+                }
+                .accessibilityIdentifier("penBox.done")
+            } else {
+                InkTapArea {
+                    model.showsPenBox = false
+                    // The panel is part of the editor; only the popover is presented.
+                    if !asPanel { dismiss() }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close")
             }
-            .accessibilityLabel("Close")
         }
     }
 
@@ -222,15 +246,79 @@ struct PenBoxView: View {
             ])
             .accessibilityIdentifier("penBox.fillMode")
             if model.highlighterFills {
-                InkSlider(Text(canvas: "Close gaps"),
+                InkSlider(Text(canvas: "Close gaps up to"),
                           value: Binding(get: { Double(model.fillGapMM) }, set: { model.setFillGap(Float($0)) }),
                           in: 0...Double(InkTools.maxGapMM), step: 0.5,
-                          valueText: Text(verbatim: Self.millimetres(model.fillGapMM)),
-                          hint: Text(canvas: "Hold one finger on the page while you draw to fill without opening this panel."))
+                          valueText: Text(verbatim: Self.millimetres(model.fillGapMM)))
                     .font(.footnote)
                     .accessibilityIdentifier("penBox.fillGap")
             }
+            // In both modes: the held finger fills without this panel, and the row opens its settings.
+            if let tools = model.inkToolsLibrary {
+                InkTapArea {
+                    showsHeldFinger = true
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "hand.point.up.left")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        Text(canvas: "Rest one finger on the page while the pen draws to fill without opening this panel.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(canvas: "Held finger"))
+                .accessibilityIdentifier("penBox.heldFinger")
+                .sheet(isPresented: $showsHeldFinger) {
+                    NavigationStack {
+                        HeldFingerPage(tools: tools)
+                            .navigationTitle(Text(canvas: "Held finger"))
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    InkButton(CanvasL10n.tr("Done"), variant: .quiet) { showsHeldFinger = false }
+                                }
+                            }
+                    }
+                    .inkThemed()
+                }
+            }
         }
+    }
+
+    /// The watercolor pen (PEN-34, flow 12 watercolor): how wet the paint is, Dry, Medium or Wet (Ali: "Wet"
+    /// everywhere, no subtitle), and the paper texture under it.
+    private var watercolorRows: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSegmentedControl(Text(canvas: "Wetness"), selection: Binding(
+                get: { Self.wetnessStep(model.watercolorWetness) },
+                set: { model.watercolorWetness = Self.wetnessSteps[$0] }
+            ), segments: [
+                InkSegment(0, Text(canvas: "Dry")), InkSegment(1, Text(canvas: "Medium")), InkSegment(2, Text(canvas: "Wet")),
+            ])
+            .accessibilityIdentifier("penBox.wetness")
+            InkToggle(isOn: $model.watercolorTexture) {
+                Text(canvas: "Paper texture")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurface)
+            }
+            .accessibilityIdentifier("penBox.texture")
+        }
+    }
+
+    /// Dry, Medium and Wet as the brush stores them (the core's steps, PEN-34).
+    static let wetnessSteps: [Float] = [0, 0.5, 1]
+
+    /// The step nearest to `wetness`.
+    static func wetnessStep(_ wetness: Float) -> Int {
+        wetnessSteps.indices.min(by: { abs(wetnessSteps[$0] - wetness) < abs(wetnessSteps[$1] - wetness) }) ?? 1
     }
 
     static func millimetres(_ mm: Float) -> String {

@@ -7,7 +7,8 @@ import { passwordStrength } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { copyText, ltr } from '../sync/SyncPanels';
+import { copySecret, ltr } from '../sync/SyncPanels';
+import { AppLockCenter } from './AppLockCenter';
 import { BiometricLockState, BiometricUnlockResult } from './BiometricUnlock';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from './EncryptionCenter';
 import {
@@ -67,7 +68,9 @@ export struct EncryptionSheet {
   @Prop mode: EncryptionSheetMode = 'setup';
   @Prop purpose: EncryptionPurpose = 'settings';
   /** 'form', 'recover' (unlock with the recovery code) or 'code' (the code is shown). */
-  @State step: string = 'form';
+  @State @Watch('onStep') step: string = 'form';
+  /** The recovery code is on screen: the recent-apps snapshot hides the app meanwhile. */
+  private secretShown: boolean = false;
   @State current: string = '';
   @State password: string = '';
   @State repeat: string = '';
@@ -84,6 +87,21 @@ export struct EncryptionSheet {
   private bio: BiometricLockState = new BiometricLockState(false);
   onDone: (ok: boolean) => void = () => {
   };
+
+  onStep(): void {
+    const shown = this.step === 'code';
+    if (shown !== this.secretShown) {
+      this.secretShown = shown;
+      AppLockCenter.showingSecret(shown);
+    }
+  }
+
+  aboutToDisappear(): void {
+    if (this.secretShown) {
+      this.secretShown = false;
+      AppLockCenter.showingSecret(false);
+    }
+  }
 
   aboutToAppear(): void {
     this.hasRecoveryCode = EncryptionCenter.view().hasRecoveryCode;
@@ -298,7 +316,8 @@ export struct EncryptionSheet {
             .fontSize(TypeSize.mdH3)
             .fontFamily('monospace')
             .fontColor(this.c().onSurface)
-            .copyOption(CopyOptions.LocalDevice)
+            // Copy goes through the button, which clears the clipboard again.
+            .copyOption(CopyOptions.None)
         }, (line: string) => line)
       }
       .width('100%')
@@ -316,7 +335,7 @@ export struct EncryptionSheet {
           variant: InkButtonVariant.SECONDARY,
           fill: true,
           controlId: 'encCodeCopy',
-          onTap: () => copyText(this.code, $r('app.string.enc_code_copied'))
+          onTap: () => copySecret(this.code, $r('app.string.recovery_copied_clears'))
         })
           .layoutWeight(1)
         InkButton({
