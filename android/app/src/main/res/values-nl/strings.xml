@@ -19,7 +19,7 @@
     <string name="settings">Instellingen</string>
     <string name="back">Terug</string>
     <string name="open_sidebar">Zijbalk openen</string>
-    <string name="quick_open">Snel openen</string>
+    <string name="quick_open">Snel wisselen</string>
     <string name="expand">Uitklappen</string>
     <string name="collapse">Inklappen</string>
     <string name="sync_status_up_to_date">Bijgewerkt</string>
@@ -113,8 +113,8 @@
     <string name="filter_notes">Notities</string>
     <string name="filter_notebooks">Notitieboeken</string>
     <string name="filter_files">Bestanden</string>
-    <string name="quick_switcher_placeholder">Zoek een notitie op naam</string>
-    <string name="create_note_named">Notitie %1$s maken</string>
+    <string name="quick_switcher_placeholder">Ga naar een notitie, notitieboek of map</string>
+    <string name="create_note_named">Notitie ‘%1$s’ maken</string>
 
     <!-- Markdown editor -->
     <string name="note_error">Deze notitie kon niet worden geopend.</string>
@@ -732,4 +732,10 @@
     <!-- The show and hide button of a password field. -->
     <string name="password_show">Tonen</string>
     <string name="password_hide">Verbergen</string>
+    <string name="search_nothing_detail">Controleer de spelling, probeer een andere bron of haal een filter weg.</string>
+    <string name="search_results_in_items">%1$s in %2$s</string>
+    <plurals name="search_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>
