@@ -48,4 +48,9 @@
     <string name="recovery_copied_clears">Recovery code copied. The clipboard clears in 1 minute.</string>
     <string name="sync_revoke_asks_lock">Revoke asks for your fingerprint, face or screen lock first.</string>
     <string name="sync_revoke_set_lock">Set a screen lock to have Inkstead ask for it here.</string>
+    <string name="recovery_save_pdf">Save as PDF</string>
+    <string name="recovery_pdf_name">Inkstead recovery code</string>
+    <string name="recovery_pdf_saved">Recovery code saved.</string>
+    <string name="recovery_pdf_failed">Couldn\'t save the file. Try another place.</string>
+    <string name="diag_share">Share</string>
 </resources>
