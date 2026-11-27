@@ -350,9 +350,13 @@ struct AIConsentSheet: View {
             InkButton(variant: .secondary, role: .cancel, action: onCancel) { Text(ai: "Cancel") }
                 .accessibilityIdentifier("ai.consent.cancel")
             Spacer()
-            InkButton(variant: .secondary, action: onLocal) { Text(ai: "Do it locally") }
-                .disabled(!localAvailable)
-                .accessibilityIdentifier("ai.consent.local")
+            // R12 (2026-11-26): hidden until the core can run one request on this device in place of the chosen
+            // engine; until then this button only cancelled.
+            if LocalOverride.isSupported {
+                InkButton(variant: .secondary, action: onLocal) { Text(ai: "Do it locally") }
+                    .disabled(!localAvailable)
+                    .accessibilityIdentifier("ai.consent.local")
+            }
             InkButton(variant: .primary, action: onSend) { Text(ai: "Send") }
                 .disabled(included.values.allSatisfy { !$0 } && !included.isEmpty)
                 .accessibilityIdentifier("ai.consent.send")
@@ -485,7 +489,8 @@ struct AISummarySheet: View {
                 tone: .danger, text: message,
                 actionTitle: AIL10n.tr("Try again"), action: { Task { await model.start() } }
             )
-            if model.failedExternally, model.service.localAvailable {
+            // R12: hidden until the core supports the local override; until then it ran the same engine again.
+            if LocalOverride.isSupported, model.failedExternally, model.service.localAvailable {
                 InkButton(variant: .quiet) { Task { await model.start() } } label: { Text(ai: "Try locally?") }
             }
         }
@@ -777,4 +782,10 @@ enum AISheet: Identifiable {
         case .ask(let m): ObjectIdentifier(m)
         }
     }
+}
+
+/// Whether the core can run one AI request on this device in place of the chosen engine (R12). Not yet: "Do it
+/// locally" and "Try locally?" stay hidden until it can.
+enum LocalOverride {
+    static let isSupported = false
 }
