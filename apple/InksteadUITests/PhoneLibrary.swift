@@ -179,6 +179,15 @@ enum SidebarList {
             from.press(forDuration: 0.1, thenDragTo: to)
             _ = row.waitForExistence(timeout: 1)
         }
+        // Until the list has stopped: a tap on a list that is still gliding only stops it and opens nothing (run 5:
+        // Study and Tasks were found, but their screens didn't open).
+        var last = row.exists ? row.frame : .null
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = row.exists ? row.frame : .null
+            if now == last { break }
+            last = now
+        }
         return row
     }
 }
