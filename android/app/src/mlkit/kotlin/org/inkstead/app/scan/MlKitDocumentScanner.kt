@@ -58,7 +58,8 @@ object MlKitDocumentScanner : SystemScanner {
             // Picking pictures has its own way in ("Import a photo or PDF instead").
             .setGalleryImportAllowed(false)
             .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            // C4 (Ali 2026-11-27): crop, rotate and reorder only; the filters live in our review, as designed.
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
             .apply { if (pageLimit > 0) setPageLimit(pageLimit) }
             .build()
         return GmsDocumentScanning.getClient(options)
