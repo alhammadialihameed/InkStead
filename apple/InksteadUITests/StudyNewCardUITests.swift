@@ -129,12 +129,8 @@ final class StudyNewCardUITests: XCTestCase {
         if PhoneLibrary.usesTabletShell(app) {
             // The split view can keep the sidebar hidden, even in landscape (b5b iPad: "Study not in the sidebar").
             LibraryTestSteps.showSidebar(app)
-            let study = app.buttons["sidebar.study"].firstMatch
-            // The sidebar list makes only the rows on screen: scroll the list itself, not the window.
-            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
-            for _ in 0..<4 where !(study.waitForExistence(timeout: 2) && study.isHittable) {
-                if list.exists { list.swipeUp() } else { app.swipeUp() }
-            }
+            // Below the fold: the sidebar list scrolls only with a press and a slow drag inside it (SidebarList, r6b).
+            let study = SidebarList.row(app, "sidebar.study")
             XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
             study.tap()
         } else {
