@@ -102,6 +102,29 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore) {
     fun ask(notePath: String?, folder: String, scope: AskScope? = null) {
         service?.let { ask = AskState(it, notePath, folder, keys, scope) }
     }
+
+    /** "Ask about the selection" (AUD-24): a chat that reads [text], the selection's recognized text and maths. */
+    fun askAboutSelection(notePath: String, text: String): AskState? =
+        service?.let { AskState(it, notePath, AiLogic.parent(notePath), keys, AskScope.Note, AskSelection(notePath, text)) }
+
+    /** "Continue in Ask": the Ask sheet carries on the selection's chat (`f14_ask_the_answer`). */
+    fun continueAsk(state: AskState) {
+        ask = state
+    }
+
+    /** Whether Note views show (AUD-22, AUD-23: AI on, its switch on, an engine chosen). */
+    val showsNoteViews: Boolean
+        get() = service?.let { s ->
+            AiSwitchEvents.version
+            runCatching { s.aiState.shows(AiSwitch.NoteViews) && s.engineConfig(null).engine != EngineKind.Off }.getOrDefault(false)
+        } == true
+
+    /** Whether Ask about a selection shows (AUD-22: AI on, its switch on, an engine chosen). */
+    val asksAboutSelections: Boolean
+        get() = service?.let { s ->
+            AiSwitchEvents.version
+            runCatching { s.aiState.shows(AiSwitch.AskSelection) && s.engineConfig(AiFeature.Ask).engine != EngineKind.Off }.getOrDefault(false)
+        } == true
 }
 
 @Composable
@@ -128,6 +151,18 @@ fun AiMenuItems(sheets: AiSheets, path: String, askLabel: Int, close: () -> Unit
         text = { Text(stringResource(askLabel)) },
         onClick = { close(); sheets.ask(path, AiLogic.parent(path)) },
         modifier = Modifier.testTag("aiAsk"),
+    )
+}
+
+/** One AI item for a note (Ali 2026-11-26, M12): "Summarize and ask", the summary sheet, where questions follow. */
+@Composable
+fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
+    if (!sheets.available || path.isEmpty()) return
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.ai_summarize_and_ask)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_ai), contentDescription = null) },
+        onClick = { close(); sheets.summarize(path) },
+        modifier = Modifier.testTag("aiSummarizeAsk"),
     )
 }
 
@@ -437,13 +472,16 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(ink.surfaceSunken).padding(Spacing.s3),
                 )
             }
-            if (!localAvailable) {
+            if (AiLocalOverride.supported && !localAvailable) {
                 Text(stringResource(R.string.ai_no_local), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.ai_cancel), onCancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiConsentCancel"))
                 Spacer(Modifier.weight(1f))
-                InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
+                // R12 (Ali 2026-11-27): hidden until the core can run a plan on the local engine instead.
+                if (AiLocalOverride.supported) {
+                    InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
+                }
                 InkButton(stringResource(R.string.ai_send), onSend, enabled = included.isEmpty() || included.values.any { it }, modifier = Modifier.testTag("aiConsentSend"))
             }
         }
@@ -524,7 +562,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                 }
                 is SummaryStage.Failed -> {
                     AiBanner(BannerTone.Danger, aiFailureText(context, stage.error), stringResource(R.string.ai_try_again)) { scope.launch { state.start() } }
-                    if (state.failedExternally && state.service.localAvailable) {
+                    if (AiLocalOverride.supported && state.failedExternally && state.service.localAvailable) {
                         InkButton(stringResource(R.string.ai_try_locally), { scope.launch { state.start() } }, style = InkButtonStyle.Quiet)
                     }
                 }
@@ -694,4 +732,13 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
             onCancel = { scope.launch { state.decline() } },
         )
     }
+}
+
+/**
+ * Flow 5, R12 (Ali 2026-11-27): "Do it locally" and "Try locally?" need prepareSummary and prepareAsk to take a
+ * local-engine override. Until the core has it they repeated the external request or did the same as Cancel, so both
+ * stay hidden.
+ */
+object AiLocalOverride {
+    const val supported = false
 }

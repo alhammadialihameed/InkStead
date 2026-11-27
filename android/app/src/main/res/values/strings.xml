@@ -125,7 +125,7 @@
     <string name="toast_note_save_failed">Could not save the note. Your text is still here.</string>
     <string name="view_mode">View</string>
     <string name="view_source">Source</string>
-    <string name="view_live">Live preview</string>
+    <string name="view_live">Live</string>
     <string name="view_reading">Reading</string>
     <string name="note_info">Note info</string>
     <string name="outline">Outline</string>
@@ -147,9 +147,9 @@
     <string name="format_highlight">Highlight</string>
     <string name="format_code">Code</string>
     <string name="format_link">Link</string>
-    <string name="format_wikilink">Link to a note</string>
-    <string name="format_task">Task list</string>
-    <string name="format_bullets">Bulleted list</string>
+    <string name="format_wikilink">Link</string>
+    <string name="format_task">Checklist</string>
+    <string name="format_bullets">List</string>
     <string name="format_numbers">Numbered list</string>
     <string name="format_quote">Quote</string>
 
@@ -471,14 +471,14 @@
     <string name="doc_continue">Continue</string>
     <string name="doc_copied">Copied</string>
     <string name="doc_copy">Copy</string>
-    <string name="doc_export_title">Export PDF</string>
+    <string name="doc_export_title">Export as PDF</string>
     <string name="doc_export_action">Export</string>
     <string name="doc_export_flattened">Flattened</string>
-    <string name="doc_export_flattened_hint">Ink and highlights become part of the pages. Opens the same everywhere.</string>
-    <string name="doc_export_layers">With layers</string>
-    <string name="doc_export_layers_hint">Ink and highlights stay as annotations that other apps can edit.</string>
-    <string name="doc_export_original">Original</string>
-    <string name="doc_export_original_hint">The file as you imported it, without your marks.</string>
+    <string name="doc_export_flattened_hint">Your marks become part of the pages. Opens the same in every app.</string>
+    <string name="doc_export_layers">With annotation layers</string>
+    <string name="doc_export_layers_hint">Marks stay editable in other PDF apps.</string>
+    <string name="doc_export_original">Original only</string>
+    <string name="doc_export_original_hint">The PDF as you imported it, without your marks.</string>
     <string name="doc_export_save_next">Save next to the original</string>
     <string name="doc_export_share">Share</string>
     <string name="doc_field_on">Checked</string>

@@ -20,6 +20,7 @@ struct TemplatePickerSheet: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var isAdding: Bool { sheet == .add }
     /// Size and orientation are chosen for new pages only; a page keeps its size.
@@ -29,8 +30,9 @@ struct TemplatePickerSheet: View {
         return false
     }
 
-    /// At the accessibility sizes the options go under the papers.
-    private var stacked: Bool { typeSize.isAccessibilitySize }
+    /// On a phone and at the accessibility sizes the options go under the papers: one column
+    /// (e2-phone-addpage), so the grid keeps its width.
+    private var stacked: Bool { typeSize.isAccessibilitySize || sizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -90,16 +92,16 @@ struct TemplatePickerSheet: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
+            // The sheet's one Cancel, in words (e2-addpage).
             InkTapArea {
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
+                Text("Cancel")
+                    .font(.body)
+                    .foregroundStyle(colors.accent)
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
-            .accessibilityLabel("Close")
             .accessibilityIdentifier("template.close")
             Text(title)
                 .font(.headline)
@@ -217,18 +219,22 @@ struct TemplatePickerSheet: View {
                 }
                 if !paper.isEndless {
                     group("Orientation") {
-                        FlowChips(items: ["portrait", "landscape"], selected: paper.orientation,
-                                  title: { $0 == "landscape" ? L10n.tr("Landscape") : L10n.tr("Portrait") },
-                                  id: { "template.orientation.\($0)" }) { paper.orientation = $0 }
+                        InkSegmentedControl(Text("Orientation"), selection: $paper.orientation, segments: [
+                            InkSegment("portrait", Text(verbatim: L10n.tr("Portrait"))),
+                            InkSegment("landscape", Text(verbatim: L10n.tr("Landscape"))),
+                        ])
+                        .accessibilityIdentifier("template.orientation")
                     }
                 }
             }
             if isAdding {
                 group("Where") {
-                    ForEach(PagePosition.allCases) { place in
-                        radio(place)
-                    }
+                    InkSegmentedControl(Text("Where"), selection: $position,
+                                        segments: PagePosition.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
+                        .accessibilityIdentifier("template.where")
                 }
+            }
+            if isAdding || isChanging {
                 InkToggle(isOn: $useForNewPages) {
                     Text("Use for new pages")
                         .font(.subheadline)
@@ -279,33 +285,10 @@ struct TemplatePickerSheet: View {
         .accessibilityIdentifier("template.color.\(name)")
     }
 
-    private func radio(_ place: PagePosition) -> some View {
-        let selected = position == place
-        return InkTapArea {
-            position = place
-        } label: {
-            HStack(spacing: Tokens.Spacing.s2) {
-                ZStack {
-                    Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: 1.5)
-                    if selected { Circle().fill(colors.accent).padding(5) }
-                }
-                .frame(width: 20, height: 20)
-                Text(verbatim: place.title)
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurface)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("template.where.\(place.rawValue)")
-    }
-
     private var confirmTitle: LocalizedStringKey {
         switch sheet {
         case .add: "Add page"
-        case .change: "Apply"
+        case .change: "Change"
         case .defaults: "Save"
         }
     }
@@ -318,25 +301,12 @@ struct TemplatePickerSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("template.summary")
             InkTapArea {
-                dismiss()
-            } label: {
-                Text("Cancel")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .padding(.horizontal, 22)
-                    .frame(minHeight: 52)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(colors.outline, lineWidth: 1)
-                    )
-                    .contentShape(Rectangle())
-            }
-            InkTapArea {
                 switch sheet {
                 case .add: model.addPage(paper: paper, position: position, useForNewPages: useForNewPages)
                 case .change(let ids):
                     // The overview changes the paper of several pages at once.
                     for id in ids { model.setPaper(template: paper.template, color: paper.color, for: id) }
+                    if useForNewPages { model.setPageDefaults(paper) }
                 case .defaults: model.setPageDefaults(paper)
                 }
                 dismiss()

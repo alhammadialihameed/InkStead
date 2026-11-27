@@ -145,7 +145,8 @@ fun LiveBlocksField(
             b.end <= text.length && (front == null || b.start > front.end) && drawsBlock(b, env.settings) && !(selMax >= b.start && selMin <= b.end)
         }
     }
-    val segments = remember(text, drawn) { BlockSegments.propertiesAfterTitle(text, BlockSegments.segments(text, drawn)) }
+    // The property chips stay where the front matter is, above the title (Ali 2026-11-26, M1).
+    val segments = remember(text, drawn) { BlockSegments.segments(text, drawn) }
     var focused by remember { mutableIntStateOf(-1) }
     val texts = segments.filterIsInstance<BlockSegments.Text>()
     // The text segment that holds the cursor gets the editor's focus requester.

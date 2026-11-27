@@ -539,6 +539,8 @@ private fun GroupContent(
         }
         // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
         SettingsGroup.Markdown -> {
+            // #184: Simple or Advanced for new and opened notes.
+            org.inkstead.app.markdown.MarkdownEditorSettings(settings.editorModes)
             Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
             RestoreDefaultsLink(group, onRestore)
         }

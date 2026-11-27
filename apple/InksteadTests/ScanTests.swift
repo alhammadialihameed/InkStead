@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import PDFKit
+import UIKit
 import XCTest
 @testable import Inkstead
 
@@ -134,6 +135,22 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(ScanSnippet.mark("pendulum", in: "Lab 4: the Pendulum"), "Lab 4: the \u{2}Pendulum\u{3}")
     }
 
+    /// A search that read a page before it was recognized must not put its empty lines back once the page is
+    /// recognized and forgotten (the race behind "the scan's words are not found").
+    func testAReadFromBeforeARecognitionIsNotKept() {
+        let cache = ScanWordCache()
+        let line = ScanWord(text: "Results", rect: CGRect(x: 0, y: 0, width: 10, height: 10))
+        // The search's read: the page is recognized (and forgotten) while it reads the old, empty lines.
+        let stale = cache.words(page: 0) {
+            cache.forget(page: 0)
+            return []
+        }
+        XCTAssertEqual(stale, [])
+        XCTAssertEqual(cache.words(page: 0) { [line] }, [line], "the empty read from before the recognition was kept")
+        // Without a recognition in between, a read is kept.
+        XCTAssertEqual(cache.words(page: 0) { [] }, [line])
+    }
+
     // MARK: With the core
 
     /// The sample pages saved as a PDF through the core's import, read by
@@ -194,4 +211,49 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(objects.count, 1)
         XCTAssertEqual(objects.first?.kind, .image)
     }
+
+    // MARK: Sideways pages (Vision)
+
+    #if canImport(InksteadCore)
+    /// Vision's boxes for a picture read turned a quarter come back in the picture's own space.
+    func testABoxReadSidewaysComesBackInThePicturesSpace() {
+        // Shown turned clockwise, the picture's left column is the top strip.
+        let top = CGRect(x: 0, y: 0.9, width: 1, height: 0.1) // Vision: bottom-left origin
+        let right = VisionTextReader.pictureBox(top, orientation: .right)
+        XCTAssertEqual(right.minX, 0, accuracy: 1e-9)
+        XCTAssertEqual(right.width, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(right.height, 1, accuracy: 1e-9)
+        // Shown turned anticlockwise, it is the picture's right column.
+        let left = VisionTextReader.pictureBox(top, orientation: .left)
+        XCTAssertEqual(left.minX, 0.9, accuracy: 1e-9)
+        XCTAssertEqual(left.width, 0.1, accuracy: 1e-9)
+        // Upright, only the origin moves to the top left.
+        let up = VisionTextReader.pictureBox(CGRect(x: 0.2, y: 0.7, width: 0.3, height: 0.1), orientation: .up)
+        XCTAssertEqual(up.minY, 0.2, accuracy: 1e-9)
+        XCTAssertEqual(up.minX, 0.2, accuracy: 1e-9)
+    }
+
+    /// A printed page turned a quarter left (as the scan review's Rotate leaves an upright page) is still read.
+    func testAPrintedPageTurnedSidewaysIsRead() throws {
+        let size = CGSize(width: 1100, height: 1556)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let upright = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIColor.white.setFill()
+            UIRectFill(CGRect(origin: .zero, size: size))
+            ("Results" as NSString).draw(at: CGPoint(x: 90, y: 110), withAttributes: [.font: UIFont.systemFont(ofSize: 64, weight: .bold)])
+            ("The period grows with the length." as NSString).draw(at: CGPoint(x: 90, y: 260), withAttributes: [.font: UIFont.systemFont(ofSize: 44)])
+        }
+        // A quarter turn left: the text runs from the bottom up.
+        let turnedSize = CGSize(width: size.height, height: size.width)
+        let turned = UIGraphicsImageRenderer(size: turnedSize, format: format).image { context in
+            context.cgContext.translateBy(x: 0, y: turnedSize.height)
+            context.cgContext.rotate(by: -.pi / 2)
+            upright.draw(at: .zero)
+        }
+        let image = try XCTUnwrap(turned.cgImage)
+        let lines = try VisionTextReader.readLines(image, langs: ["en-US"], printed: true)
+        XCTAssertTrue(lines.contains { $0.text.localizedCaseInsensitiveContains("Results") }, "\(lines.map(\.text))")
+    }
+    #endif
 }

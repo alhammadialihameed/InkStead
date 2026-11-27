@@ -22,9 +22,10 @@ struct NotebookSettingsSheet: View {
             Rectangle().fill(colors.surfaceSunken).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                    // e2-nbsettings: the paper, the page flow, then the writing direction.
                     newPages
-                    direction
                     pageFlow
+                    direction
                     if model.hasInkTools { liveMath }
                 }
                 .padding(.horizontal, Tokens.Spacing.s6)
@@ -43,23 +44,23 @@ struct NotebookSettingsSheet: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            InkTapArea {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
-            }
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("notebookSettings.close")
+            Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
             Text("Notebook settings")
                 .font(.headline)
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
+            // Every choice applies at once, so the sheet closes with Done, on the trailing side (e2-nbsettings).
+            InkTapArea {
+                dismiss()
+            } label: {
+                Text("Done")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("notebookSettings.close")
         }
         .padding(.horizontal, Tokens.Spacing.s4)
         .frame(minHeight: 64)
@@ -131,7 +132,7 @@ struct NotebookSettingsSheet: View {
 
     private var direction: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            groupTitle("Reading direction")
+            groupTitle("Writing direction")
             FlowChips(
                 items: ["ltr", "rtl"], selected: model.notebookDirection,
                 title: { $0 == "rtl" ? L10n.tr("Right to left") : L10n.tr("Left to right") },
@@ -154,7 +155,7 @@ struct NotebookSettingsSheet: View {
                 title: { L10n.tr($0 == FlowDirection.horizontal.rawValue ? "Horizontal" : "Vertical") },
                 id: { "notebookSettings.pageFlow.\($0)" }
             ) { model.setFlowDirection(FlowDirection(rawValue: $0) ?? .vertical) }
-            Text("Vertical: pages below each other. Horizontal: one page at a time, like a book; swipe sideways to turn the page.")
+            Text("Vertical: pages below each other; scroll through them. Horizontal: one page at a time, like a book.")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .fixedSize(horizontal: false, vertical: true)
