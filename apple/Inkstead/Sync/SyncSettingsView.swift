@@ -158,6 +158,12 @@ struct SyncSettingsView: View {
 /// Asks for Face ID, Touch ID or the passcode before something that can't
 /// be undone. A device without a passcode can't confirm, so it passes.
 enum DeviceOwner {
+    /// Whether this device can check its owner at all (a passcode is set).
+    static var canConfirm: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+
     @MainActor
     static func confirm(reason: String) async -> Bool {
         let context = LAContext()

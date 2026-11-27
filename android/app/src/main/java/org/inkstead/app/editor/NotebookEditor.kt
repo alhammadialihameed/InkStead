@@ -886,8 +886,11 @@ fun NotebookEditorScreen(
                     }
                     // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
                     audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
+                        // `f5_ed_more`: Recordings and transcript opens the recordings in this notebook.
                         MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {
-                            a.transcriptOpen = true
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = true
                         }
                     }
                     if (audio != null) {
@@ -926,10 +929,11 @@ fun NotebookEditorScreen(
                         InsertGroup(
                             screen = cv,
                             tool = state.tool,
-                            mic = audio?.let { a ->
+                            // R5 (Ali 2026-11-27): the microphone steps aside while this notebook records;
+                            // the capsule then does its job.
+                            mic = audio?.takeIf { recordingNotebook != controller.notebookId }?.let { a ->
                                 {
-                                    val here = recordingNotebook == controller.notebookId
-                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, danger = here, tag = "record") { a.onMic() }
+                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, tag = "record") { a.onMic() }
                                 }
                             },
                         )
@@ -944,6 +948,16 @@ fun NotebookEditorScreen(
                     { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
                 } else {
                     null
+                },
+                // Flow 5: "Audio" opens the recordings in this notebook, while it has any (Ali, flow 2).
+                audioButton = audio?.takeIf { it.recordings.isNotEmpty() }?.let { a ->
+                    {
+                        BarButton(R.drawable.ic_waveform, R.string.audio_panel_title, pressed = a.listOpen, tag = "audioButton") {
+                            a.panelOpen = true
+                            a.optionsOpen = false
+                            a.listOpen = !a.listOpen
+                        }
+                    }
                 },
                 // Flow 5: the transcript opens from the title bar, beside the microphone.
                 transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
@@ -1834,6 +1848,8 @@ private fun TitleBar(
     transcriptButton: (@Composable () -> Unit)? = null,
     /** "Views" (flow 14): the note's views; null while AI or note views are off. */
     viewsButton: (@Composable () -> Unit)? = null,
+    /** "Audio" (flow 5): the recordings in this notebook; null while it has none. */
+    audioButton: (@Composable () -> Unit)? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1915,6 +1931,11 @@ private fun TitleBar(
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
+        }
+        // Audio and Transcript sit in the bar while the notebook has audio (flow 2, flow 5); on a phone they are in More.
+        if (!compact) {
+            audioButton?.invoke()
+            transcriptButton?.invoke()
         }
         viewsButton?.invoke()
         }

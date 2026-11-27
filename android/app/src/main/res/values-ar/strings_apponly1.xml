@@ -56,4 +56,5 @@
     <string name="tips_seen_base">انقر خلية لتغيير ملاحظة</string>
     <string name="untitled_notebook">دفتر بلا عنوان</string>
     <string name="first_notebook_saved_as">حُفظ باسم %1$s. يمكنك تغيير اسمه متى شئت.</string>
+    <string name="reduce_motion_off">متوقف</string>
 </resources>

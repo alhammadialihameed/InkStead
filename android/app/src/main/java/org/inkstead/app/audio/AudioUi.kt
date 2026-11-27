@@ -416,7 +416,7 @@ fun PlayerCapsule(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.heightIn(min = 52.dp).padding(start = 6.dp, end = 8.dp)) {
             // In right-to-left the back and forward buttons swap places with the timeline (AUD-05).
             SkipButton(back = true, seconds = skipS, onClick = onBack)
-            InkPlayButton(playing, stringResource(R.string.audio_play_pause), stringResource(R.string.audio_play_pause), onPlayPause, modifier = Modifier.testTag("playPause"))
+            InkPlayButton(playing, stringResource(R.string.voice_play), stringResource(R.string.voice_pause), onPlayPause, modifier = Modifier.testTag("playPause"))
             SkipButton(back = false, seconds = skipS, onClick = onForward)
             Column(
                 Modifier
@@ -430,7 +430,7 @@ fun PlayerCapsule(
                 Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
             }
             if (!compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.weight(1f), time, hits)
-            Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.height(32.dp).widthIn(min = 48.dp).testTag("speed")) {
+            Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("speed")) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(PlaybackSpeeds.label(speed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
                 }
@@ -785,7 +785,7 @@ fun RecordingsPanel(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 18.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.audio_panel_title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                    Text(stringResource(R.string.audio_recordings_title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
                     Text(
                         androidx.compose.ui.res.pluralStringResource(R.plurals.audio_count, recordings.size, recordings.size),
                         style = MaterialTheme.typography.bodySmall,
@@ -861,7 +861,7 @@ private fun RecordingRow(
                 )
             }
             Box {
-                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.size(36.dp).testTag("recordingMenu-${rec.id}"), tint = ink.onSurfaceMuted)
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.audio_more_for, rec.title), { menu = true }, modifier = Modifier.size(48.dp).testTag("recordingMenu-${rec.id}"), tint = ink.onSurfaceMuted)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_rename)) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_export)) }, onClick = { menu = false; onExport() })

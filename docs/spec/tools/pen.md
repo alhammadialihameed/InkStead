@@ -25,7 +25,9 @@ decision P5), `f12-fan-phone` (the iPhone tool fan).
 - **T7 Hold to shape.** Keeping the pen still at the end of a stroke for 0.5 s (Short, the default) turns it into a
   clean shape (see [shapes.md](shapes.md)); a pause inside handwriting smaller than 8 mm never does.
 - **T8 The tool tray shows the drawn pens of the design**, on phones too (the iPhone fan in `f12-fan-phone`, the
-  Android and HarmonyOS phone bar in `e2-phone-write`), and the selected pen is marked.
+  Android and HarmonyOS phone bar in `e2-phone-write`), and the selected pen is marked. On the iPhone the pen in
+  hand and every tool in the fan are drawn as on the iPad's tray, each in its round button; only More tools is a
+  glyph (decided by the owner, 2026-11-27). E-ink keeps the glyphs.
 - **T9 Undo and redo.** One stroke is one undo step. A two-finger tap undoes and a three-finger tap redoes, never
   while the pen writes.
 
@@ -55,9 +57,10 @@ decision P5), `f12-fan-phone` (the iPhone tool fan).
   measured on the iPad with the Pencil and on an Android pen tablet.
 - **#247 Scrolling taken as a straight line or a page tap** (open): see [held-finger.md](held-finger.md); for the
   pen it means T4 and T7 (a scroll never becomes a stroke or a shape).
-- **#175 Tool icons on iPhone are wrong** (closed by #307): T8. The iPhone fan of `f12-fan-phone` is round buttons
-  with each tool's glyph, which #307 built; the Android phone tray draws the pens. Phase 2 checks both with the T8
-  tests; a screenshot next to `f12-fan-phone` comes with the Phase 3 screenshot diff.
+- **#175 Tool icons on iPhone are wrong** (closed by #307): T8. The iPhone fan of `f12-fan-phone` is round buttons;
+  #307 put each tool's glyph in them, and since the owner's decision of 2026-11-27 they hold the drawn tools, as the
+  iPad's tray and the Android phone tray do (More tools stays a glyph). Phase 2 checks both with the T8 tests; a
+  screenshot next to `f12-fan-phone` comes with the Phase 3 screenshot diff.
 
 ## Tests
 
