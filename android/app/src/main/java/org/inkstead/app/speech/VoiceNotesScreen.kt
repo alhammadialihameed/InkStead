@@ -923,7 +923,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)) {
                     Icon(painterResource(R.drawable.ic_chevron_up), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
                     Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.voice_lock), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+                    Text(stringResource(R.string.voice_slide_lock), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
                 }
             }
         }
@@ -932,8 +932,16 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         InkAlertDialog(
             onDismissRequest = { askMic = false },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
-            text = { Text(stringResource(R.string.voice_mic_denied)) },
-            confirmButton = { InkButton(stringResource(R.string.done), { askMic = false }, style = InkButtonStyle.Quiet) },
+            text = { Text(stringResource(R.string.voice_mic_off_body)) },
+            // Flow 5: Open Settings, where the microphone is turned on, and Cancel.
+            confirmButton = {
+                InkButton(stringResource(R.string.speech_open_settings), {
+                        askMic = false
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                        runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }, style = InkButtonStyle.Quiet)
+            },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { askMic = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -1024,7 +1032,14 @@ private fun MicButton(
     val ink = LocalInkColors.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val label = stringResource(if (recording) R.string.voice_send else R.string.voice_record)
+    // Flow 5: while a held recording runs, letting go sends it ("Release to send").
+    val label = stringResource(
+        when {
+            recording && mode == RecordMode.Hold && !locked -> R.string.voice_release_send
+            recording -> R.string.voice_send
+            else -> R.string.voice_record
+        },
+    )
     // The gesture outlives a recomposition (a hold starts the recording), so it reads the latest
     // values instead of restarting with them.
     val isRecording by androidx.compose.runtime.rememberUpdatedState(recording)
