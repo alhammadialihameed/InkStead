@@ -486,7 +486,7 @@ struct FolderScreen: View {
         InkMenuItemButton { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
             InkMenuItemButton { InksteadWindows.open(path: entry.path) } label: {
-                Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+                Label(WSL.tr("Open in new window"), systemImage: "macwindow.badge.plus")
             }
             .accessibilityIdentifier("item.newWindow")
         }

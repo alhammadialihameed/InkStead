@@ -410,7 +410,7 @@ private struct WorkspaceTabStrip: View {
                     Button(WSL.tr("Float")) { workspace.float(tab.id) }
                 }
                 if InksteadWindows.canOpen {
-                    Button(WSL.tr("Open in New Window")) { openInNewWindow(tab) }
+                    Button(WSL.tr("Open in new window")) { openInNewWindow(tab) }
                 }
                 Button(WSL.tr("Close tab")) { onClose(tab.id) }
                 if workspace.tabs.count > 1 {
@@ -451,7 +451,7 @@ private struct WorkspaceTabStrip: View {
             }
             if InksteadWindows.canOpen {
                 Button { openInNewWindow(tab) } label: {
-                    Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+                    Label(WSL.tr("Open in new window"), systemImage: "macwindow.badge.plus")
                 }
                 .accessibilityIdentifier("workspace.tab.newWindow")
             }

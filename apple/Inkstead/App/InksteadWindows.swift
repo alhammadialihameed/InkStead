@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// A window of the app (M9): its id for the core's per-window tabs and,
-/// for a window just opened with "Open in New Window" or by dragging a tab
+/// for a window just opened with "Open in new window" or by dragging a tab
 /// or an item out, the item to show first.
 struct InksteadWindow: Equatable {
     /// The core's window id; `WorkspaceState.mainWindow` for the first window.

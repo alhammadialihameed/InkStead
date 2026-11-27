@@ -69,6 +69,8 @@ struct FirstRunView: View {
     @State private var step: Step = .welcome
     @State private var place: Place = .device
     @State private var choice = SyncChoice.current
+    /// The welcome's language list on an iPhone (O1).
+    @State private var choosesLanguage = false
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -165,9 +167,71 @@ struct FirstRunView: View {
             }
             .accessibilityIdentifier("onboarding.promises")
             primary("Get started", identifier: "onboarding.start") { step = .place }
+            languageButton
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Tokens.Spacing.s12)
+    }
+
+    /// The languages the app speaks, each in itself.
+    private var languages: [AppLanguage] { AppLanguage.allCases.filter { $0 != .system } }
+
+    /// The language in use, named in itself.
+    private var currentLanguage: AppLanguage {
+        AppLanguage(rawValue: AppSettings.shared.language.resolvedCode) ?? .en
+    }
+
+    /// The welcome's quiet language button (Ali, O1): the app's own language setting, as in Settings › General.
+    /// A menu on an iPad; on an iPhone a short sheet with the list.
+    @ViewBuilder private var languageButton: some View {
+        let label = Label { Text(currentLanguage.title) } icon: { Image(systemName: "globe") }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            InkMenuButton {
+                ForEach(languages) { language in
+                    InkMenuItemButton { AppSettings.shared.setLanguage(language) } label: {
+                        if language == currentLanguage {
+                            Label { Text(language.title) } icon: { Image(systemName: "checkmark") }
+                        } else {
+                            Text(language.title)
+                        }
+                    }
+                }
+            } label: { label }
+            .accessibilityIdentifier("onboarding.language")
+        } else {
+            InkButton(variant: .quiet) { choosesLanguage = true } label: { label }
+                .accessibilityIdentifier("onboarding.language")
+                .sheet(isPresented: $choosesLanguage) {
+                    NavigationStack {
+                        List(languages) { language in
+                            InkTapArea {
+                                AppSettings.shared.setLanguage(language)
+                                choosesLanguage = false
+                            } label: {
+                                HStack {
+                                    Text(language.title).foregroundStyle(colors.onSurface)
+                                    Spacer()
+                                    if language == currentLanguage {
+                                        Image(systemName: "checkmark").foregroundStyle(colors.accent)
+                                    }
+                                }
+                                .frame(minHeight: Tokens.Size.hitTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(language == currentLanguage ? .isSelected : [])
+                        }
+                        .navigationTitle(Text("Language"))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                InkButton(variant: .quiet) { choosesLanguage = false } label: { Text("Done") }
+                            }
+                        }
+                    }
+                    .presentationDetents([.medium])
+                    .inkThemed()
+                }
+        }
     }
 
     private var places: some View {

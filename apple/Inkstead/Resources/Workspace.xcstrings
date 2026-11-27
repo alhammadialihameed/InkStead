@@ -452,6 +452,29 @@
         }
       }
     },
+    "Open in new window": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح في نافذة جديدة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in new window"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Openen in nieuw venster"
+          }
+        }
+      }
+    },
     "Resize": {
       "extractionState": "manual",
       "localizations": {
