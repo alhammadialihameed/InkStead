@@ -5,6 +5,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { InkMenuItemStyle, InkToolbar, InkToolbarButton } from 'inkdesign';
+import { requestNewCard } from '../study/NewCardSheet';
 
 /**
  * Title bar of a library screen (Toolbar, group 2). Trailing: the quick switcher, and on phones search, a menu
@@ -50,6 +51,15 @@ export struct FrameHeader {
         controlId: 'openSwitcher',
         onTap: () => this.onQuickSwitch()
       })
+      if (this.titleId === 'study') {
+        // + (New flashcard) on Study (#185).
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.study_new_flashcard'),
+          controlId: 'studyNewCard',
+          onTap: () => requestNewCard()
+        })
+      }
       this.libraryActions()
       if (this.showSettings) {
         InkToolbarButton({
