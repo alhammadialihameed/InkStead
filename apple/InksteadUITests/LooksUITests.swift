@@ -75,9 +75,13 @@ final class LooksUITests: XCTestCase {
         app.buttons["cover.done"].firstMatch.tap()
         menu(app, on: tile(app, "notebook", startingWith: "Sketchbook"), choose: "item.pin")
         // Decision 5: the pinned notebook leads All notes' one grid; there is no separate Pinned section.
+        // Back to the top first: the grid is lazy, so after the scroll to Sketchbook the first tile in the tree is one
+        // near there, not the first of All notes (batch 3d).
+        for _ in 0..<6 { app.swipeDown(velocity: .fast) }
         let first = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertTrue(first.label.hasPrefix("Sketchbook"), "the pinned notebook does not lead All notes: \(first.label)")
+        let leads = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label.hasPrefix("Sketchbook") }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [leads], timeout: 10), .completed,
+                       "the pinned notebook does not lead All notes: \(first.exists ? first.label : "no tile")")
         XCTAssertFalse(app.buttons["pinned.item"].firstMatch.exists, "All notes still has a Pinned section")
 
         // Pinned lists both: a row on the iPhone's Notes home, a sidebar place on an iPad.
