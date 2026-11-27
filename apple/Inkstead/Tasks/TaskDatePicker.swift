@@ -128,10 +128,18 @@ struct TaskDatePicker: View {
     }
 
     var body: some View {
-        // Its own height when it fits; it scrolls at the largest text sizes.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+        Group {
+            if compact {
+                // A sheet on an iPhone: it scrolls. One copy of the content: the second copy ViewThatFits measures
+                // stayed in the accessibility tree with the old line (r9 iPhone: no "📅" in any picker line).
+                ScrollView { content }
+            } else {
+                // Its own height when it fits; it scrolls at the largest text sizes.
+                ViewThatFits(in: .vertical) {
+                    content
+                    ScrollView { content }
+                }
+            }
         }
         // A popover's width on the iPad; the sheet's own width on an iPhone (r6c iPhone: Done at x 493 on a 402 pt
         // screen, off the right edge).
@@ -391,6 +399,8 @@ struct TaskDatePicker: View {
                         .foregroundStyle(colors.onSurface)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                        // Said as it is now: the label follows each change of the line.
+                        .accessibilityLabel(Text(verbatim: line))
                         .accessibilityIdentifier("tasks.picker.line")
                 }
             }
