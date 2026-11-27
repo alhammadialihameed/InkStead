@@ -54,7 +54,8 @@ final class Flow3ScreensUITests: XCTestCase {
         _ = element.waitForExistence(timeout: 3)
         // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
         // not shown").
-        let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
+        // (Found by any library tile: an element not made yet has no identifier to look for.)
+        let column = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
         // Slow drags, and a wait after each: a lazy grid drops a row that glides past between `exists` and
         // `isHittable` (open Duo, batch 2: "No matches … The pendulum").
         for _ in 0..<8 {
