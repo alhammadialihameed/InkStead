@@ -94,6 +94,8 @@ fun AiSettingsSection(service: AiService?) {
         runCatching { service.setSettings(next) }
     }
 
+    // The AI features switch comes first (AUD-22; Ali 2026-11-27, S1–S6).
+    AiFeaturesGroup(service, config.engine)
     Group(stringResource(R.string.ai_speech_and_ai)) {
         if (managedOff) {
             Column(Modifier.padding(Spacing.s3)) { AiBanner(BannerTone.Info, stringResource(R.string.ai_managed_off)) }

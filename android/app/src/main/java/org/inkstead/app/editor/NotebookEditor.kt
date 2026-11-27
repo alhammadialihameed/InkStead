@@ -272,6 +272,17 @@ fun NotebookEditorScreen(
     }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
+    // Flow 14 (S1): "Turn on AI features" in More while AI is off, also after the library card's Not now.
+    val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(controller.libraryHandle)
+    // Flow 14: Ask about the selection, and where its answer goes on the page (right of the selection).
+    var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
+    var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val askScope = rememberCoroutineScope()
+    // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
+    var viewsOpen by remember { mutableStateOf(false) }
+    val noteViews = remember(aiSheets, controller.notebookPath) {
+        aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
+    }
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
@@ -858,6 +869,21 @@ fun NotebookEditorScreen(
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
                 pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
                 workItems = { close ->
+                    if (aiTurnOn.showsMenuRow) {
+                        // `f14_notebook_menu_turn_on_ai_features_phone`: the note line over the row on phones.
+                        if (compact) {
+                            Text(
+                                stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalInkColors.current.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).widthIn(max = 320.dp),
+                            )
+                        }
+                        MoreItem(R.drawable.ic_ai, stringResource(R.string.ai_turn_on_features), "moreTurnOnAi", close) {
+                            aiTurnOn.turnOn()
+                            org.inkstead.app.ui.SettingsRequests.open()
+                        }
+                    }
                     // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
                     audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
                         MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {
@@ -913,6 +939,12 @@ fun NotebookEditorScreen(
                 },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
+                // Flow 14: "Views" in the title bar while note views are on (labelled on a tablet).
+                viewsButton = if (noteViews != null && aiSheets.showsNoteViews) {
+                    { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
+                } else {
+                    null
+                },
                 // Flow 5: the transcript opens from the title bar, beside the microphone.
                 transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
                     {
@@ -1310,6 +1342,23 @@ fun NotebookEditorScreen(
                                                             context.getString(R.string.undo) to { controller.undo(); Unit },
                                                         )
                                                     },
+                                                    // Ask leads the bar while AI and "Ask about a selection" are on (S2, S6).
+                                                    onAsk = if (aiSheets.asksAboutSelections) {
+                                                        {
+                                                            // The page handle on the main thread; the reading off it.
+                                                            val handle = controller.pageHandle
+                                                            askScope.launch {
+                                                                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    if (sel.ids.isEmpty()) null else runCatching { handle.readStrokes(sel.ids) }.getOrNull()
+                                                                }.orEmpty()
+                                                                askAnswerAt = (sel.bounds.right + 12f) to sel.bounds.y
+                                                                selectionAsk = aiSheets.askAboutSelection(controller.notebookPath, text)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    askOn = selectionAsk != null,
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
                                                     },
@@ -1542,6 +1591,10 @@ fun NotebookEditorScreen(
                         modifier = Modifier.width(420.dp),
                     )
                 }
+                if (!compact && !reading && viewsOpen && noteViews != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
                 cards?.draft?.takeIf { !it.quick }?.let {
                     if (!compact) {
@@ -1690,6 +1743,37 @@ fun NotebookEditorScreen(
                 onClose = { showsHistory = false },
             )
         }
+        val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        if (askOnPhone && viewsOpen && noteViews != null) {
+            org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = true, onClose = { viewsOpen = false })
+        }
+        selectionAsk?.let { ask ->
+            org.inkstead.app.ai.AskSelectionCard(
+                ask,
+                onClose = {
+                    ask.stop()
+                    selectionAsk = null
+                },
+                // Put on page (S4): a blue sticky note with the answer beside the selection, with Undo.
+                onPutOnPage = { text ->
+                    val (x, y) = askAnswerAt ?: (72f to 72f)
+                    val note = cv?.canvas?.addAnswerNote(x, y, text)
+                    selectionAsk = null
+                    if (note != null) {
+                        show(
+                            context.getString(if (askOnPhone) R.string.ai_answer_on_page_phone else R.string.ai_answer_on_page_tablet),
+                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                        )
+                    } else {
+                        show(context.getString(R.string.toast_edit_failed))
+                    }
+                },
+                onContinue = {
+                    selectionAsk = null
+                    aiSheets.continueAsk(ask)
+                },
+            )
+        }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.
             val target = org.inkstead.app.ai.AiLogic.linkOf(p)
@@ -1748,6 +1832,8 @@ private fun TitleBar(
     recordingHere: Boolean = false,
     /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
     transcriptButton: (@Composable () -> Unit)? = null,
+    /** "Views" (flow 14): the note's views; null while AI or note views are off. */
+    viewsButton: (@Composable () -> Unit)? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1830,6 +1916,7 @@ private fun TitleBar(
             BarDivider()
             micButton()
         }
+        viewsButton?.invoke()
         }
         if (!compact) {
             BarDivider()
