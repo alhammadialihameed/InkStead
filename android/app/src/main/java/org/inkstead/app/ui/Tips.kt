@@ -19,6 +19,9 @@ enum class TipId(val stored: String) {
 
     /** Flow 3: on a base's table, "Tap a cell to change the property in the note itself". */
     BaseCellEdit("baseCellEdit"),
+
+    /** Live math (owner, 2026-11-27): the first sum ending in "=" written while live math is off. A toast, not a bubble. */
+    LiveMathOff("liveMathOff"),
 }
 
 /** One app open: at most one tip shows in it. The app frame starts a new one each time the app comes to the front. */
@@ -89,6 +92,16 @@ class Tips(
         session.use()
         markSeen(id)
         showing = id
+        return true
+    }
+
+    /**
+     * A tip that shows as a toast, not a bubble (live math's "Turn on live math?"): true the one time it may show on this
+     * device, which then counts it as seen. Not with tips off.
+     */
+    fun once(id: TipId): Boolean {
+        if (!on || id in seen) return false
+        markSeen(id)
         return true
     }
 

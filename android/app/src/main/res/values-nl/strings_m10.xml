@@ -53,4 +53,7 @@
         <item quantity="one">%1$s gewijzigd · %2$d antwoord bijgewerkt</item>
         <item quantity="other">%1$s gewijzigd · %2$d antwoorden bijgewerkt</item>
     </plurals>
+    <string name="live_math_off_tip">Live rekenen aanzetten? Antwoorden verschijnen na = terwijl je schrijft.</string>
+    <string name="live_math_turn_on">Aanzetten</string>
+    <string name="live_math_couldnt_read">Kon de som niet lezen. Schrijf iets groter.</string>
 </resources>
