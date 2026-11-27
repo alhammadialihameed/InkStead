@@ -808,6 +808,26 @@ mod tests {
         assert_eq!(tap.locked_skipped, 1);
     }
 
+    /// lasso T2: a tap selects the stroke under it whatever its kind, a highlighter stroke too.
+    #[test]
+    fn a_tap_selects_a_highlighter_stroke() {
+        let (_dir, mut ed) = editor();
+        let hl = ed
+            .add_stroke(
+                crate::ink::StrokeStyle::for_pen(
+                    crate::ink::Tool::Highlighter,
+                    Color::rgba(255, 225, 77, 255),
+                    14.0,
+                ),
+                horizontal(10.0),
+            )
+            .unwrap();
+        assert_eq!(ed.hit(50.0, 10.0, 2.0).strokes, vec![hl.id.clone()]);
+        // Ink drawn over it later is what a tap there takes, as with any two strokes.
+        let ink = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
+        assert_eq!(ed.hit(50.0, 10.0, 2.0).strokes, vec![ink.id.clone()]);
+    }
+
     #[test]
     fn reorder_shares_z_with_objects() {
         let (_dir, mut ed) = editor();

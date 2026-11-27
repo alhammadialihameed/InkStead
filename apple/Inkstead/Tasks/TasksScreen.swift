@@ -332,7 +332,7 @@ struct TasksScreen: View {
                             .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
                             .swipeActions(edge: .trailing) {
                                 if entry.group == .overdue {
-                                    InkBarButton { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
+                                    InkBarButton { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "calendar") }
                                         .tint(colors.accent)
                                 }
                             }

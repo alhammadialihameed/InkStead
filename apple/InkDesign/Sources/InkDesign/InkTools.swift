@@ -125,10 +125,11 @@ private struct InkSwatchButtonBody: View {
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         configuration.label
             .scaleEffect(configuration.isPressed && motion.moves ? 0.92 : 1)
             .animation(motion.movement(Tokens.Motion.select), value: configuration.isPressed)
@@ -554,6 +555,7 @@ struct InkToolButtonBody<Label: View>: View {
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     static func look(isSelected: Bool, enabled: Bool, _ c: Tokens.Color) -> (icon: Color, fill: Color?, edge: Color?) {
@@ -563,7 +565,7 @@ struct InkToolButtonBody<Label: View>: View {
     }
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let look = Self.look(isSelected: isSelected, enabled: isEnabled, colors)
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         VStack(spacing: 3) {
@@ -631,6 +633,7 @@ public struct InkQuickPalette: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @State private var open = false
 
@@ -658,7 +661,7 @@ public struct InkQuickPalette: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         GeometryReader { proxy in
             let center = Self.center(tip: tip, in: proxy.size)
             let places = Self.places(count: items.count, around: center)

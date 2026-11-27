@@ -126,6 +126,8 @@ function tipTitle(id: TipId): Resource {
       return $r('app.string.tips_seen_lasso');
     case 'writeHint':
       return $r('app.string.tips_seen_write');
+    case 'liveMathOff':
+      return $r('app.string.tips_seen_live_math');
     default:
       return $r('app.string.tips_seen_base');
   }
@@ -164,6 +166,12 @@ const THREE_TAP: Choice[] = [
   new Choice('none', $r('app.string.tap_nothing'))
 ];
 
+// #184: the editor new and opened notes use on this device.
+const EDITOR_MODES: Choice[] = [
+  new Choice('simple', $r('app.string.md_mode_simple')),
+  new Choice('advanced', $r('app.string.md_mode_advanced'))
+];
+
 const NOTE_VIEWS: Choice[] = [
   new Choice('live', $r('app.string.view_live')),
   new Choice('source', $r('app.string.view_source')),
@@ -190,6 +198,7 @@ export struct SettingsView {
   @State darkPages: string = AppSettings.darkPages();
   @State language: string = AppSettings.language();
   @State noteView: string = AppSettings.defaultNoteView();
+  @State editorMode: string = AppSettings.editorModes().deviceDefault();
   // Flow 8.
   @State startup: string = AppSettings.startup();
   @State resume: boolean = AppSettings.resume();
@@ -1136,6 +1145,19 @@ export struct SettingsView {
 
   @Builder
   notesPage() {
+    SettingsSectionHeader({ title: $r('app.string.md_settings_editor'), scope: 'device' })
+    Column({ space: Spacing.s2 }) {
+      this.segmentRow($r('app.string.md_settings_editor_for'), EDITOR_MODES, this.editorMode, 'editorMode', '')
+      Text($r('app.string.md_settings_editor_detail'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .id('settingsMarkdownEditor')
     SettingsSectionHeader({ title: $r('app.string.settings_markdown'), scope: 'follows' })
     Column() {
       this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView', '')
@@ -1454,10 +1476,18 @@ export struct SettingsView {
     });
   }
 
+  /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private saveLock(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
     const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.save(next);
-    this.reloadLock();
+    let reason = '';
+    try {
+      reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_change').id);
+    } catch (e) {
+      reason = '';
+    }
+    AppLockCenter.change(next, reason).then(() => {
+      this.reloadLock();
+    });
   }
 
   @Builder
@@ -1810,6 +1840,7 @@ export struct SettingsView {
     switch (group) {
       case 'markdown':
         AppSettings.setDefaultNoteView('live');
+        AppSettings.editorModes().restoreDefault();
         restoreKnowledgeDefaults(lib);
         return true;
       case 'documents':
@@ -1848,6 +1879,7 @@ export struct SettingsView {
       return;
     }
     this.noteView = AppSettings.defaultNoteView();
+    this.editorMode = AppSettings.editorModes().deviceDefault();
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
     this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
@@ -1995,6 +2027,8 @@ export struct SettingsView {
         return this.darkPages === id;
       case 'noteView':
         return this.noteView === id;
+      case 'editorMode':
+        return this.editorMode === id;
       case 'startup':
         return this.startup === id;
       case 'finger':
@@ -2028,6 +2062,10 @@ export struct SettingsView {
       case 'noteView':
         this.noteView = id;
         AppSettings.setDefaultNoteView(id as NoteView);
+        break;
+      case 'editorMode':
+        this.editorMode = id;
+        AppSettings.editorModes().setDeviceDefault(id === 'advanced' ? 'advanced' : 'simple');
         break;
       case 'startup':
         this.startup = id;
