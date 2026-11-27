@@ -92,7 +92,7 @@ final class LibraryFolderUITests: XCTestCase {
             }
             createFolder(app, named: name)
             waitForTitle(app, name, "Create did not open \(name)")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            LibraryTestSteps.goBack(app)
         }
         let notes = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "library.folder", "Notes")).firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 10), "the subfolders are not listed")

@@ -8,6 +8,8 @@ import SwiftUI
 struct TabletRootView: View {
     @State private var store = LibraryStore()
     @State private var selection: SidebarSelection = .section(.allNotes)
+    /// Bumped when the selected place is chosen again: its stack goes back to its top, as in Files.
+    @State private var reselected = 0
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var settingsSheet: SettingsSheet?
@@ -32,6 +34,8 @@ struct TabletRootView: View {
         AppSidebar(
             selection: selection,
             onSelect: { selected in
+                // The place already shown, chosen again: back to its top (HIG: Sidebars; Files does the same).
+                if selected == selection { reselected += 1 }
                 selection = selected
                 compactColumn = .detail
             },
@@ -48,7 +52,7 @@ struct TabletRootView: View {
         DetailStack(selection: selection) { folder in
             selection = .folder(folder)
         }
-        .id(selection)
+        .id([AnyHashable(selection), AnyHashable(reselected)])
     }
 
     var body: some View {

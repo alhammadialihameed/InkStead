@@ -21,7 +21,37 @@ enum LibraryTestSteps {
             for _ in 0..<3 where !row.waitForExistence(timeout: 3) { app.swipeUp() }
             return row
         }
-        return app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sidebar.folder", name)).firstMatch
+        // On an iPad the sidebar shows beside the content in landscape; in portrait it is hidden until shown. (The
+        // open Duo shows it beside the content either way.)
+        if UIDevice.current.userInterfaceIdiom == .pad, XCUIDevice.shared.orientation != .landscapeLeft {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sidebar.folder", name)).firstMatch
+        // The system sidebar list makes only the rows on screen: scroll the list itself until the row is there.
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
+        for _ in 0..<6 where !(row.waitForExistence(timeout: 2) && row.isHittable) {
+            guard list.exists else { break }
+            let frame = list.frame
+            let visibleMinX = max(frame.minX, 0)
+            let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
+            list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
+                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3)))
+        }
+        return row
+    }
+
+    /// Back one screen in the library: the navigation bar's own back button. The bar's first button is the sidebar's
+    /// on an iPad, not Back (batch 3: a folder made "inside" the one just left).
+    static func goBack(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        if back.waitForExistence(timeout: 5) {
+            back.tap()
+        } else {
+            // A crumb of the path above the folder (iPad), its last one before the current folder.
+            let crumbs = app.buttons.matching(identifier: "breadcrumb.segment").allElementsBoundByIndex.filter(\.isEnabled)
+            XCTAssertFalse(crumbs.isEmpty, "no way back", file: file, line: line)
+            crumbs.last?.tap()
+        }
     }
 
     /// Opens the top-level folder whose name starts with `name`.
@@ -37,7 +67,8 @@ enum LibraryTestSteps {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         } else {
-            let row = app.buttons["sidebar.allNotes"].firstMatch
+            // Chosen again, the place goes back to its top (TabletRootView), so this also leaves a folder.
+            let row = SidebarList.row(app, "sidebar.allNotes")
             if row.waitForExistence(timeout: 5) { row.tap() }
         }
     }
