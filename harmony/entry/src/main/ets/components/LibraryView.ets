@@ -135,7 +135,7 @@ export struct LibraryView {
   /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
-  @StorageProp('inkstead.phone') phone: boolean = false;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   /** The grid's measured width, for its columns (flow 1). */
   @State gridWidth: number = 0;
@@ -490,7 +490,7 @@ export struct LibraryView {
                 secondaryLabel: $r('app.string.import'),
                 tertiaryLabel: $r('app.string.lib4_move_here'),
                 onPrimary: () => {
-                  if (this.phone) {
+                  if (this.onPhone()) {
                     this.newSheetShown = true;
                   } else {
                     this.emptyNewMenuShown = true;
@@ -1065,6 +1065,11 @@ export struct LibraryView {
     }
   }
 
+  /** A phone: menus as sheets from the bottom, the phone's words (Breakpoints, not the window's columns). */
+  private onPhone(): boolean {
+    return Breakpoints.isPhone(this.breakpoint);
+  }
+
   private lastPart(path: string): string {
     const cut = path.lastIndexOf('/');
     return cut < 0 ? path : path.substring(cut + 1);
@@ -1549,7 +1554,7 @@ export struct LibraryView {
   /** ··· (48 vp) beside the title: the item menu without a long press (flow 1 tile). */
   @Builder
   moreButton(item: LibraryItem) {
-    if (this.phone) {
+    if (this.onPhone()) {
       // Phone: an action sheet from the bottom, within thumb reach (flow 1 `item-menu-phone`).
       InkToolbarButton({
         icon: IconPaths.more,
@@ -1835,7 +1840,7 @@ export struct LibraryView {
       InkBanner({
         kind: InkBannerKind.SUCCESS,
         title: $r('app.string.ready_title'),
-        message: this.phone ? $r('app.string.ready_place_phone') : $r('app.string.ready_place_tablet'),
+        message: this.onPhone() ? $r('app.string.ready_place_phone') : $r('app.string.ready_place_tablet'),
         actionLabel: $r('app.string.lib4_got_it'),
         closable: false,
         controlId: 'libraryReady',

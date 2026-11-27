@@ -24,6 +24,14 @@ export class Breakpoints {
     return breakpoint === Breakpoints.LG;
   }
 
+  /**
+   * Flow 1 after QA-HM-2: the library has a side bar from md (tablet portrait, the open foldable): permanent on lg,
+   * embedded at 240 vp in the Notes tab on md. Only a phone has the Notes home.
+   */
+  static libraryHasSidebar(breakpoint: string): boolean {
+    return breakpoint === Breakpoints.MD || breakpoint === Breakpoints.LG;
+  }
+
   /** A phone (M9, design/phone.md): one pane, panels as sheets, the floating tray. */
   static isPhone(breakpoint: string): boolean {
     return breakpoint === Breakpoints.SM;
