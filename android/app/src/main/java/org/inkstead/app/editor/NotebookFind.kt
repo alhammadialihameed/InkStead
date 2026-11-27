@@ -277,39 +277,18 @@ fun NotebookFindBar(
     }
 }
 
-/** Ink or Ink and audio, on a sunken track with the chosen one raised (Search A3). */
+/** Ink or Ink and audio as an M3 segmented button (Search A3); the tags `findScope` and `findScope-<value>` stay. */
 @Composable
 private fun ScopeSwitch(scope: FindScope, onPick: (FindScope) -> Unit) {
-    val ink = LocalInkColors.current
     val label = stringResource(R.string.find_scope)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(ink.surfaceSunken)
-            .padding(3.dp)
-            .semantics { contentDescription = label }
-            .testTag("findScope"),
-    ) {
-        for ((value, text) in listOf(FindScope.Ink to R.string.find_scope_ink, FindScope.InkAndAudio to R.string.find_scope_audio)) {
-            val on = value == scope
-            Surface(
-                onClick = { onPick(value) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (on) ink.surfaceRaised else Color.Transparent,
-                contentColor = if (on) ink.accent else ink.onSurface,
-                shadowElevation = if (on) 1.dp else 0.dp,
-                modifier = Modifier
-                    .heightIn(min = 32.dp)
-                    .semantics { role = Role.Tab; selected = on }
-                    .testTag("findScope-$value"),
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(text), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                }
-            }
-        }
-    }
+    val scopes = listOf(FindScope.Ink, FindScope.InkAndAudio)
+    org.inkstead.inkdesign.InkSegmented(
+        options = listOf(stringResource(R.string.find_scope_ink), stringResource(R.string.find_scope_audio)),
+        selected = scopes.indexOf(scope).coerceAtLeast(0),
+        onSelect = { onPick(scopes[it]) },
+        modifier = Modifier.semantics { contentDescription = label }.testTag("findScope"),
+        tags = scopes.map { "findScope-$it" },
+    )
 }
 
 /** The count on a page thumbnail in the strip while find is open (Search A3), spoken with the page. */

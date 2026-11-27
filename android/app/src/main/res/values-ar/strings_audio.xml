@@ -12,7 +12,7 @@
     <string name="audio_stop">إيقاف</string>
     <string name="audio_mark">علامة</string>
     <string name="audio_mark_default">لحظة معلَّمة %1$d</string>
-    <string name="audio_marked">تم تعليم اللحظة عند %1$s. اضغط مطولًا على «علامة» لتسمية التالية.</string>
+    <string name="audio_marked">وُضعت علامة على لحظة عند %1$s. اضغط عليها مطولًا لاحقًا لإعادة تسميتها.</string>
     <string name="audio_name_mark">سمِّ هذه اللحظة</string>
     <string name="audio_save">حفظ</string>
     <string name="audio_paused">متوقف مؤقتًا</string>
@@ -42,8 +42,8 @@
     <string name="audio_notice_title">أخبر الآخرين أنك تسجّل</string>
     <string name="audio_notice_text">استأذن قبل أن تسجّل الناس. ما تكتبه أثناء التسجيل يرتبط باللحظة، فيمكنك لاحقًا الضغط عليه لسماع ما قيل. يبقى الصوت على هذا الجهاز ما لم تكن المزامنة مفعّلة.</string>
     <string name="audio_start_recording">بدء التسجيل</string>
-    <string name="audio_mic_denied_title">لا يستطيع Inkstead استخدام الميكروفون</string>
-    <string name="audio_mic_denied_text">للتسجيل أثناء الكتابة، اسمح لـ Inkstead باستخدام الميكروفون في إعدادات النظام.</string>
+    <string name="audio_mic_denied_title">الوصول إلى الميكروفون متوقف</string>
+    <string name="audio_mic_denied_text">يحتاج Inkstead إلى الميكروفون للتسجيل أثناء الكتابة. يمكنك تشغيله من الإعدادات.</string>
     <string name="audio_open_settings">فتح الإعدادات</string>
     <string name="audio_other_title">هناك تسجيل جارٍ بالفعل</string>
     <string name="audio_other_text">يجري تسجيل «%1$s» في دفتر آخر. هل تريد إيقافه أولًا؟ يعمل تسجيل واحد فقط في كل مرة.</string>
@@ -86,8 +86,8 @@
     <string name="audio_writing_along">كتابة مع التشغيل</string>
     <string name="audio_delete_title">حذف «%1$s»؟</string>
     <string name="audio_delete_text">ينتقل التسجيل إلى سلة المهملات لمدة 30 يومًا. يمكن أن تبقى أوقاته على الحبر لتشغيله مجددًا بعد استعادته.</string>
-    <string name="audio_delete_keep">حذف مع إبقاء الأوقات</string>
-    <string name="audio_delete_with">حذف مع الأوقات</string>
+    <string name="audio_delete_keep">حذف التسجيل والإبقاء على الطوابع الزمنية</string>
+    <string name="audio_delete_with">حذف التسجيل والطوابع الزمنية</string>
     <string name="audio_deleted">نُقل إلى سلة المهملات لمدة 30 يومًا.</string>
     <string name="audio_not_on_device">هذا التسجيل غير موجود على هذا الجهاز.</string>
     <string name="audio_tap_while_recording">جارٍ التسجيل. اضغط على الخطوط بعد الإيقاف لسماعها.</string>
@@ -134,4 +134,14 @@
     <string name="audio_clear_selection">مسح التحديد</string>
     <string name="audio_recordings_title">التسجيلات في هذا الدفتر</string>
     <string name="audio_more_for">المزيد لـ %1$s</string>
+    <string name="audio_notice_text_device">في أماكن كثيرة يُلزمك القانون بإخبار الناس قبل تسجيلهم. يبقى الصوت على %1$s ولا يُزامَن إلا مع أجهزتك.</string>
+    <string name="audio_marked_at">وُضعت العلامة عند %1$s</string>
+    <string name="audio_field_name">الاسم</string>
+    <string name="audio_moment_name">اسم اللحظة</string>
+    <string name="audio_recording_name">اسم التسجيل</string>
+    <string name="audio_rename_action">إعادة التسمية</string>
+    <string name="audio_rename_recording">إعادة تسمية التسجيل</string>
+    <string name="audio_clear_name">مسح الاسم</string>
+    <string name="audio_delete_this">حذف هذا التسجيل؟</string>
+    <string name="audio_delete_body">ينتقل %1$s إلى سلة المهملات لمدة 30 يومًا. من دون الطوابع الزمنية لن يُشغّل النقر على الحبر أي شيء.</string>
 </resources>
