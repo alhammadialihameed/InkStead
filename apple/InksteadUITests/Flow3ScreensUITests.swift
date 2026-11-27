@@ -66,8 +66,11 @@ final class Flow3ScreensUITests: XCTestCase {
         // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
         // not shown").
         let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
-        for _ in 0..<6 where !element.exists || !element.isHittable {
-            if column.exists { column.swipeUp() } else { app.swipeUp() }
+        // Slow drags, and a wait after each: a lazy grid drops a row that glides past between `exists` and
+        // `isHittable` (open Duo, batch 2: "No matches … The pendulum").
+        for _ in 0..<8 {
+            if element.waitForExistence(timeout: 1), element.isHittable { break }
+            if column.exists { column.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
     }
 
