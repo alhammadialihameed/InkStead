@@ -293,6 +293,17 @@ private fun AppFrameBody(
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // A message from a note that closed (flow 3: "“Lab 4” moved to Trash" with Undo).
+    // Watched, not keyed on: taking it clears it, and a key change would cancel the toast it just started.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { org.inkstead.app.markdown.AppNotices.pending.value }.collect {
+            val n = org.inkstead.app.markdown.AppNotices.take() ?: return@collect
+            launch {
+                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+            }
+        }
+    }
     // Flow 1: unpinning says so on the frame's snackbar, with Undo.
     val looksForSnackbar = org.inkstead.app.looks.LocalLooks.current
     androidx.compose.runtime.SideEffect { looksForSnackbar?.snackbar = snackbar }
@@ -1439,7 +1450,12 @@ private fun TabletFrame(
                 modifier = Modifier.testTag("rail"),
             )
             Scaffold(
-                topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch) },
+                topBar = {
+                    FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch) {
+                        // + (New flashcard) on Study (#185, decision 11A).
+                        if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction()
+                    }
+                },
                 snackbarHost = { SnackbarHost(snackbar) },
                 containerColor = ink.surface,
                 modifier = Modifier.weight(1f),
@@ -1500,7 +1516,10 @@ private fun PhoneFrame(
                     onSearch = onSearch,
                     // Flow 1 (`f9_today_phone`): Settings sits on Today's top bar, not on the Notes home.
                     onSettings = if (selected == PhoneTab.Today) onOpenSettings else null,
-                )
+                ) {
+                    // + (New flashcard) on the Study tab (#185, decision 11A).
+                    if (selected == PhoneTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
             }
         },
         bottomBar = {
@@ -1552,6 +1571,8 @@ private fun FrameTopBar(
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    /** The place's own actions, first in the bar: + (New flashcard) on Study (#185). */
+    actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
@@ -1563,6 +1584,7 @@ private fun FrameTopBar(
             }
         },
         actions = {
+            actions()
             if (onSearch != null) {
                 InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
             }

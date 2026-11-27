@@ -13,8 +13,14 @@ final class FoldLayoutTests: XCTestCase {
         XCTAssertFalse(FoldLayout.usesTabletShell(idiom: .phone, windowWidth: 402))
         // The inner screen, open or half open: the sidebar and content.
         XCTAssertTrue(FoldLayout.usesTabletShell(idiom: .phone, windowWidth: 951))
-        // An iPad, even in a narrow Split View slot.
-        XCTAssertTrue(FoldLayout.usesTabletShell(idiom: .pad, windowWidth: 320))
+        // An iPad: its size class decides. Full screen or half of Split View is regular: the sidebar. Slide Over or a
+        // third of Split View is compact: the tab bar, as on an iPhone (HIG: Layout).
+        XCTAssertTrue(FoldLayout.usesTabletShell(idiom: .pad, windowWidth: 1180, sizeClass: .regular))
+        XCTAssertTrue(FoldLayout.usesTabletShell(idiom: .pad, windowWidth: 694, sizeClass: .regular))
+        XCTAssertFalse(FoldLayout.usesTabletShell(idiom: .pad, windowWidth: 320, sizeClass: .compact))
+        XCTAssertFalse(FoldLayout.usesTabletShell(idiom: .pad, windowWidth: 507, sizeClass: .compact))
+        // An iPhone is compact even open: the Duo's width still decides there.
+        XCTAssertTrue(FoldLayout.usesTabletShell(idiom: .phone, windowWidth: 951, sizeClass: .compact))
     }
 
     func testTheFoldIsTheMiddleOfTheOpenDuoOnly() {

@@ -132,6 +132,15 @@ final class AudioUITests: XCTestCase {
         let position = app.staticTexts["find.position"].firstMatch
         XCTAssertTrue(position.waitForExistence(timeout: 60), "no match count")
         XCTAssertEqual(position.label, "No matches")
+        // e2-find-none: the line says what was looked for; both arrows are off and 44 pt.
+        let none = app.staticTexts["find.none"].firstMatch
+        XCTAssertTrue(none.exists, "no line under the bar when nothing matches")
+        XCTAssertTrue(none.label.contains("“zzzz”"), "the line doesn't quote the search: \(none.label)")
+        for id in ["find.previous", "find.next"] {
+            let arrow = app.buttons[id].firstMatch
+            XCTAssertFalse(arrow.isEnabled, "\(id) is on with nothing found")
+            XCTAssertGreaterThanOrEqual(min(arrow.frame.width, arrow.frame.height), 44 - 0.01, "\(id) is \(arrow.frame.size)")
+        }
         app.buttons["find.done"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Done did not close the bar")
     }

@@ -1368,29 +1368,6 @@
         }
       }
     },
-    "A page says what its handwriting was recognized as" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقول الصفحة ما تعرّف عليه التطبيق من كتابتها اليدوية"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A page says what its handwriting was recognized as"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een pagina zegt als wat het handschrift werd herkend"
-          }
-        }
-      }
-    },
     "A4" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1886,29 +1863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الإجابة"
-          }
-        }
-      }
-    },
-    "Anyone looking at the app switcher or a locked Inkstead sees only this. No titles, no pages." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "من ينظر إلى مبدّل التطبيقات أو إلى Inkstead مقفلًا يرى هذا فقط. لا عناوين ولا صفحات."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anyone looking at the app switcher or a locked Inkstead sees only this. No titles, no pages."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie naar de appkiezer of een vergrendeld Inkstead kijkt, ziet alleen dit. Geen titels, geen pagina's."
           }
         }
       }
@@ -3154,29 +3108,6 @@
         }
       }
     },
-    "Colors for color blindness" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ألوان لعمى الألوان"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colors for color blindness"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kleuren voor kleurenblindheid"
-          }
-        }
-      }
-    },
     "Confirm with Face ID, Touch ID or your passcode to see it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3621,29 +3552,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إنشاء ملاحظة «%@»"
-          }
-        }
-      }
-    },
-    "Crossfades instead of slides and springs" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تلاشٍ متقاطع بدلًا من الانزلاق والارتداد"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crossfades instead of slides and springs"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overvloeien in plaats van schuiven en veren"
           }
         }
       }
@@ -4364,98 +4272,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عُسر القراءة"
-          }
-        }
-      }
-    },
-    "Encrypted pieces, only to the way you chose" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قطع مشفّرة، إلى الطريقة التي اخترتها فقط"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encrypted pieces, only to the way you chose"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versleutelde stukjes, alleen naar de manier die je koos"
-          }
-        }
-      }
-    },
-    "Export the whole library" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تصدير المكتبة كلها"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export the whole library"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De hele bibliotheek exporteren"
-          }
-        }
-      }
-    },
-    "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا تحليلات ولا تتبع في Inkstead. هذا كل ما يمكن أن يغادر هذا الجهاز، ومتى."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inkstead heeft geen analyse en volgt je niet. Dit is alles wat dit apparaat kan verlaten, en wanneer."
-          }
-        }
-      }
-    },
-    "Never: transcripts are made on this device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أبدًا: تُصنع النصوص على هذا الجهاز"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Never: transcripts are made on this device"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nooit: transcripties worden op dit apparaat gemaakt"
           }
         }
       }
@@ -5620,29 +5436,6 @@
         }
       }
     },
-    "For books you open for the first time. Each book keeps the theme and page turn you chose in it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "للكتب التي تفتحها أول مرة. يحتفظ كل كتاب بالمظهر وطريقة تقليب الصفحات التي اخترتها فيه."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For books you open for the first time. Each book keeps the theme and page turn you chose in it."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voor boeken die je voor het eerst opent. Elk boek onthoudt het thema en de manier van bladeren die je erin koos."
-          }
-        }
-      }
-    },
     "Formatting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6251,29 +6044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تمييز"
-          }
-        }
-      }
-    },
-    "Highlight colors also get a shape, so they are told apart by more than hue" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تحصل ألوان التظليل على شكل أيضًا، فتُميَّز بأكثر من اللون"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Highlight colors also get a shape, so they are told apart by more than hue"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Markeerkleuren krijgen ook een vorm, zodat ze niet alleen aan de tint te onderscheiden zijn"
           }
         }
       }
@@ -7537,29 +7307,6 @@
         }
       }
     },
-    "License" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الرخصة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "License"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Licentie"
-          }
-        }
-      }
-    },
     "Light" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8502,29 +8249,6 @@
         }
       }
     },
-    "No backup yet. Sync is not a backup: a page erased here is erased everywhere." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا توجد نسخة احتياطية بعد. المزامنة ليست نسخًا احتياطيًا: الصفحة الممسوحة هنا تُمسح في كل مكان."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No backup yet. Sync is not a backup: a page erased here is erased everywhere."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nog geen reservekopie. Synchronisatie is geen reservekopie: een pagina die je hier wist, is overal gewist."
-          }
-        }
-      }
-    },
     "No backups on this server yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8767,29 +8491,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا يوجد جهاز آخر على هذه الشبكة الآن"
-          }
-        }
-      }
-    },
-    "No pen on iPhone: write with a finger. Only speed shows." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا قلم على الـ iPhone: اكتب بإصبعك. تظهر السرعة فقط."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No pen on iPhone: write with a finger. Only speed shows."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen pen op de iPhone: schrijf met een vinger. Alleen de snelheid wordt getoond."
           }
         }
       }
@@ -9320,29 +9021,6 @@
         }
       }
     },
-    "Only when you send one" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فقط حين ترسل تقريرًا"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only when you send one"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alleen als je er een verstuurt"
-          }
-        }
-      }
-    },
     "of %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9551,29 +9229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "على جهازك اللوحي الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه."
-          }
-        }
-      }
-    },
-    "One .zip with your notes and their history" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ملف ‎.zip واحد بملاحظاتك وتاريخها"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One .zip with your notes and their history"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eén .zip met je notities en hun geschiedenis"
           }
         }
       }
@@ -11033,29 +10688,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مقروء"
-          }
-        }
-      }
-    },
-    "Read recognized handwriting aloud" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read recognized handwriting aloud"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herkend handschrift voorlezen"
           }
         }
       }
@@ -12528,29 +12160,6 @@
         }
       }
     },
-    "Set times" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أوقات محددة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set times"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaste tijden"
-          }
-        }
-      }
-    },
     "Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13060,52 +12669,6 @@
         }
       }
     },
-    "Stop backing up" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أوقف النسخ"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop backing up"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stoppen met back-ups"
-          }
-        }
-      }
-    },
-    "Stop backing up to this folder…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إيقاف النسخ إلى هذا المجلد…"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop backing up to this folder…"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen back-ups meer naar deze map…"
-          }
-        }
-      }
-    },
     "Stop syncing through %@?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13159,29 +12722,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الدراسة"
-          }
-        }
-      }
-    },
-    "Sunset to sunrise" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "من الغروب إلى الشروق"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunset to sunrise"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zonsondergang tot zonsopgang"
           }
         }
       }
@@ -13446,29 +12986,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تجري المزامنة عبر %@"
-          }
-        }
-      }
-    },
-    "System" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "النظام"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "System"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Systeem"
           }
         }
       }
@@ -13925,29 +13442,6 @@
         }
       }
     },
-    "The first screens, as on the first launch" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الشاشات الأولى، كما في أول تشغيل"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The first screens, as on the first launch"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De eerste schermen, zoals bij de eerste keer openen"
-          }
-        }
-      }
-    },
     "The library comes over and keeps syncing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13967,29 +13461,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تنتقل المكتبة وتستمر في المزامنة."
-          }
-        }
-      }
-    },
-    "The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يغطي القفل التطبيق كله ومحتوى أدواته ومبدّل التطبيقات. تبقى الملفات مقروءة في تطبيق الملفات؛ شفّر الملاحظات لذلك. دون رمز للجهاز لا يمكن تشغيل القفل."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het slot dekt de hele app af, de inhoud van de widgets en de appkiezer. In de app Bestanden blijven de bestanden leesbaar; versleutel notities daarvoor. Zonder toegangscode op het apparaat kan het slot niet aan."
           }
         }
       }
@@ -14185,29 +13656,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "السمة"
-          }
-        }
-      }
-    },
-    "Theme for new books" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سمة الكتب الجديدة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Theme for new books"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thema voor nieuwe boeken"
           }
         }
       }
@@ -15090,29 +14538,6 @@
         }
       }
     },
-    "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اليوم من %1$@ إلى %2$@، تقديرًا من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vandaag %1$@ tot %2$@, geschat uit je tijdzone. Inkstead vraagt niet waar je bent."
-          }
-        }
-      }
-    },
     "Tools" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15909,29 +15334,6 @@
         }
       }
     },
-    "VoiceOver, screen reader, handwriting, speak" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceOver، قارئ الشاشة، الكتابة اليدوية، نطق"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceOver, screen reader, handwriting, speak"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceOver, schermlezer, handschrift, voorlezen"
-          }
-        }
-      }
-    },
     "Waiting for your other device…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16066,29 +15468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "WebDAV أو Nextcloud"
-          }
-        }
-      }
-    },
-    "What leaves this device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ما يغادر هذا الجهاز"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What leaves this device"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wat dit apparaat verlaat"
           }
         }
       }
@@ -33198,6 +32577,503 @@
         }
       }
     },
+    "Page %lld deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld deleted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذفت الصفحة %lld"
+          }
+        }
+      }
+    },
+    "Duplicated as page %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicated as page %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedupliceerd als pagina %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُسخت في الصفحة %lld"
+          }
+        }
+      }
+    },
+    "Page %lld bookmarked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld bookmarked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzer op pagina %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيفت علامة إلى الصفحة %lld"
+          }
+        }
+      }
+    },
+    "Bookmark removed from page %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark removed from page %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzer van pagina %lld verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُزيلت العلامة من الصفحة %lld"
+          }
+        }
+      }
+    },
+    "Pages bookmarked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages bookmarked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzers toegevoegd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيفت علامات إلى الصفحات"
+          }
+        }
+      }
+    },
+    "Bookmarks removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmarks removed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzers verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُزيلت العلامات"
+          }
+        }
+      }
+    },
+    "Moved to page %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to page %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaatst naar pagina %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُقلت إلى الصفحة %lld"
+          }
+        }
+      }
+    },
+    "Bookmark added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark added"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzer toegevoegd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيفت علامة"
+          }
+        }
+      }
+    },
+    "Turn back on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn back on"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weer aanzetten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعد التشغيل"
+          }
+        }
+      }
+    },
+    "Turn off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet uit"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف"
+          }
+        }
+      }
+    },
+    "Pen found. Finger drawing is off on this device now: one finger scrolls, the pen writes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pen found. Finger drawing is off on this device now: one finger scrolls, the pen writes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pen gevonden. Tekenen met je vinger staat nu uit op dit apparaat: één vinger scrolt, de pen schrijft."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وُجد القلم. الرسم بالإصبع متوقف الآن على هذا الجهاز: إصبع واحد يمرّر والقلم يكتب."
+          }
+        }
+      }
+    },
+    "Finger drawing on for this device. Scroll with two fingers." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finger drawing on for this device. Scroll with two fingers."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekenen met je vinger staat aan op dit apparaat. Scroll met twee vingers."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسم بالإصبع مفعّل على هذا الجهاز. مرّر بإصبعين."
+          }
+        }
+      }
+    },
+    "Close the tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close the tools"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluit het gereedschap"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أغلق الأدوات"
+          }
+        }
+      }
+    },
+    "Hold for tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold for tools"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd vast voor gereedschap"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مطولًا لعرض الأدوات"
+          }
+        }
+      }
+    },
+    "Writing direction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing direction"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijfrichting"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتجاه الكتابة"
+          }
+        }
+      }
+    },
+    "Vertical: pages below each other; scroll through them. Horizontal: one page at a time, like a book." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical: pages below each other; scroll through them. Horizontal: one page at a time, like a book."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verticaal: pagina's onder elkaar; je scrolt erdoorheen. Horizontaal: één pagina tegelijk, zoals een boek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمودي: الصفحات تحت بعضها؛ مرّر خلالها. أفقي: صفحة واحدة في كل مرة، مثل الكتاب."
+          }
+        }
+      }
+    },
+    "%lld bookmarks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmark"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bookmarks"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bladwijzer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bladwijzers"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا علامات"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "علامة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "علامتان"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld علامات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld علامة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld علامة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Overview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overzicht"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نظرة عامة"
+          }
+        }
+      }
+    },
+    "Tap the ribbon at the top right of a page to bookmark it. Hold the ribbon to name it or change its color." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the ribbon at the top right of a page to bookmark it. Hold the ribbon to name it or change its color."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op het lint rechtsboven op een pagina om er een bladwijzer van te maken. Houd het lint vast om het een naam of kleur te geven."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على الشريط أعلى يمين الصفحة لتضع عليها علامة. اضغط مطولًا على الشريط لتسميته أو تغيير لونه."
+          }
+        }
+      }
+    },
     "With your iPhone passcode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33309,6 +33185,765 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى في سلسلة المفاتيح على هذا الـ iPhone."
+          }
+        }
+      }
+    },
+    "Swipe a device or touch and hold it to revoke it, for example when it is lost or sold." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب على جهاز أو المس معه مطولًا لإلغاء صلاحيته، مثلًا عند فقدانه أو بيعه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe a device or touch and hold it to revoke it, for example when it is lost or sold."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veeg over een apparaat of houd het ingedrukt om het in te trekken, bijvoorbeeld als het kwijt of verkocht is."
+          }
+        }
+      }
+    },
+    "Enter a name for this device first. Then hold the code up again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل اسمًا لهذا الجهاز أولًا. ثم وجّه الكاميرا إلى الرمز مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name for this device first. Then hold the code up again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef dit apparaat eerst een naam. Houd de code daarna opnieuw voor de camera."
+          }
+        }
+      }
+    },
+    "Enter a name for this device first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل اسمًا لهذا الجهاز أولًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name for this device first"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geef dit apparaat eerst een naam"
+          }
+        }
+      }
+    },
+    "Stopping…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الإيقاف…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopping…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen…"
+          }
+        }
+      }
+    },
+    "Stop import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الاستيراد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop import"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import stoppen"
+          }
+        }
+      }
+    },
+    "What came over so far stays in your library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تم نقله حتى الآن يبقى في مكتبتك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What came over so far stays in your library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat al is overgekomen, blijft in je bibliotheek."
+          }
+        }
+      }
+    },
+    "A page says what its handwriting was recognized as" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقول الصفحة ما تعرّف عليه التطبيق من كتابتها اليدوية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A page says what its handwriting was recognized as"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een pagina zegt als wat het handschrift werd herkend"
+          }
+        }
+      }
+    },
+    "Anyone looking at the app switcher or a locked Inkstead sees only this. No titles, no pages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من ينظر إلى مبدّل التطبيقات أو إلى Inkstead مقفلًا يرى هذا فقط. لا عناوين ولا صفحات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone looking at the app switcher or a locked Inkstead sees only this. No titles, no pages."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie naar de appkiezer of een vergrendeld Inkstead kijkt, ziet alleen dit. Geen titels, geen pagina's."
+          }
+        }
+      }
+    },
+    "Colors for color blindness" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألوان لعمى الألوان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colors for color blindness"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleuren voor kleurenblindheid"
+          }
+        }
+      }
+    },
+    "Crossfades instead of slides and springs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلاشٍ متقاطع بدلًا من الانزلاق والارتداد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crossfades instead of slides and springs"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overvloeien in plaats van schuiven en veren"
+          }
+        }
+      }
+    },
+    "Encrypted pieces, only to the way you chose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قطع مشفّرة، إلى الطريقة التي اخترتها فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted pieces, only to the way you chose"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde stukjes, alleen naar de manier die je koos"
+          }
+        }
+      }
+    },
+    "Export the whole library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير المكتبة كلها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export the whole library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De hele bibliotheek exporteren"
+          }
+        }
+      }
+    },
+    "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تحليلات ولا تتبع في Inkstead. هذا كل ما يمكن أن يغادر هذا الجهاز، ومتى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead heeft geen analyse en volgt je niet. Dit is alles wat dit apparaat kan verlaten, en wanneer."
+          }
+        }
+      }
+    },
+    "Never: transcripts are made on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبدًا: تُصنع النصوص على هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never: transcripts are made on this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nooit: transcripties worden op dit apparaat gemaakt"
+          }
+        }
+      }
+    },
+    "For books you open for the first time. Each book keeps the theme and page turn you chose in it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للكتب التي تفتحها أول مرة. يحتفظ كل كتاب بالمظهر وطريقة تقليب الصفحات التي اخترتها فيه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For books you open for the first time. Each book keeps the theme and page turn you chose in it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor boeken die je voor het eerst opent. Elk boek onthoudt het thema en de manier van bladeren die je erin koos."
+          }
+        }
+      }
+    },
+    "Highlight colors also get a shape, so they are told apart by more than hue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل ألوان التظليل على شكل أيضًا، فتُميَّز بأكثر من اللون"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight colors also get a shape, so they are told apart by more than hue"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeerkleuren krijgen ook een vorm, zodat ze niet alleen aan de tint te onderscheiden zijn"
+          }
+        }
+      }
+    },
+    "License" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرخصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "License"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licentie"
+          }
+        }
+      }
+    },
+    "No backup yet. Sync is not a backup: a page erased here is erased everywhere." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد نسخة احتياطية بعد. المزامنة ليست نسخًا احتياطيًا: الصفحة الممسوحة هنا تُمسح في كل مكان."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backup yet. Sync is not a backup: a page erased here is erased everywhere."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen reservekopie. Synchronisatie is geen reservekopie: een pagina die je hier wist, is overal gewist."
+          }
+        }
+      }
+    },
+    "No pen on iPhone: write with a finger. Only speed shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا قلم على الـ iPhone: اكتب بإصبعك. تظهر السرعة فقط."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pen on iPhone: write with a finger. Only speed shows."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen pen op de iPhone: schrijf met een vinger. Alleen de snelheid wordt getoond."
+          }
+        }
+      }
+    },
+    "Only when you send one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فقط حين ترسل تقريرًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only when you send one"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen als je er een verstuurt"
+          }
+        }
+      }
+    },
+    "One .zip with your notes and their history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف ‎.zip واحد بملاحظاتك وتاريخها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One .zip with your notes and their history"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eén .zip met je notities en hun geschiedenis"
+          }
+        }
+      }
+    },
+    "Read recognized handwriting aloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read recognized handwriting aloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herkend handschrift voorlezen"
+          }
+        }
+      }
+    },
+    "Set times" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقات محددة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set times"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaste tijden"
+          }
+        }
+      }
+    },
+    "Stop backing up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف النسخ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop backing up"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen met back-ups"
+          }
+        }
+      }
+    },
+    "Stop backing up to this folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف النسخ إلى هذا المجلد…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop backing up to this folder…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen back-ups meer naar deze map…"
+          }
+        }
+      }
+    },
+    "Sunset to sunrise" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من الغروب إلى الشروق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunset to sunrise"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zonsondergang tot zonsopgang"
+          }
+        }
+      }
+    },
+    "System" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النظام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systeem"
+          }
+        }
+      }
+    },
+    "The first screens, as on the first launch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشاشات الأولى، كما في أول تشغيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first screens, as on the first launch"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De eerste schermen, zoals bij de eerste keer openen"
+          }
+        }
+      }
+    },
+    "The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يغطي القفل التطبيق كله ومحتوى أدواته ومبدّل التطبيقات. تبقى الملفات مقروءة في تطبيق الملفات؛ شفّر الملاحظات لذلك. دون رمز للجهاز لا يمكن تشغيل القفل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het slot dekt de hele app af, de inhoud van de widgets en de appkiezer. In de app Bestanden blijven de bestanden leesbaar; versleutel notities daarvoor. Zonder toegangscode op het apparaat kan het slot niet aan."
+          }
+        }
+      }
+    },
+    "Theme for new books" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سمة الكتب الجديدة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme for new books"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thema voor nieuwe boeken"
+          }
+        }
+      }
+    },
+    "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم من %1$@ إلى %2$@، تقديرًا من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandaag %1$@ tot %2$@, geschat uit je tijdzone. Inkstead vraagt niet waar je bent."
+          }
+        }
+      }
+    },
+    "VoiceOver, screen reader, handwriting, speak" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver، قارئ الشاشة، الكتابة اليدوية، نطق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, screen reader, handwriting, speak"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, schermlezer, handschrift, voorlezen"
+          }
+        }
+      }
+    },
+    "What leaves this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يغادر هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What leaves this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat dit apparaat verlaat"
           }
         }
       }

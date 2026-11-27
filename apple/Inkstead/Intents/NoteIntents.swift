@@ -104,6 +104,23 @@ struct OpenNoteIntent: AppIntent {
     }
 }
 
+/// The open intent the system needs for a note it found itself (visual search, NoteVisualSearch): a query whose
+/// result is a NoteEntity must have an OpenIntent for that entity, or App Intents metadata fails the archive. It does
+/// what Open a note does; it is not shown in Shortcuts, so Siri and Shortcuts keep Open a note and its phrases.
+struct OpenNoteEntityIntent: OpenIntent {
+    static let title = LocalizedStringResource("Open a note", table: "Knowledge")
+    static let isDiscoverable = false
+
+    @Parameter(title: LocalizedStringResource("Note", table: "Knowledge"))
+    var target: NoteEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AssistantRequests.post(.open(target.id))
+        return .result()
+    }
+}
+
 struct StartRecordingIntent: AppIntent {
     static let title = LocalizedStringResource("Start a recording", table: "Knowledge")
     static let openAppWhenRun = true

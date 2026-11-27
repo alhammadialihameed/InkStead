@@ -72,7 +72,7 @@
   "variants": [
     {"name": "Mark", "use": "One per card, in the leading margin at the first line of its strokes; a page with many cards keeps them in one column. Hidden with Show page marks off, and never exported or printed."},
     {"name": "Popover", "use": "Grows from the mark: the deck, when it is due, the last review, Review now and Open card. On iPhone it is a small sheet."},
-    {"name": "On a white page in the dark theme", "use": "The canvas keeps a page white in the dark theme unless Pages in dark theme is Tinted; there the mark, its ring and its focus ring use the lasso color (the -untinted tokens), which reaches 3:1 on white in every theme. On a tinted page they use accent and focus-ring. In the light, paper, high contrast light and e-ink themes both sets are the same color."},
+    {"name": "On a white page in the dark theme", "use": "The canvas keeps a page white in the dark theme unless Pages in dark theme is Dark; there the mark, its ring and its focus ring use the lasso color (the -untinted tokens), which reaches 3:1 on white in every theme. On a tinted page they use accent and focus-ring. In the light, paper, high contrast light and e-ink themes both sets are the same color."},
     {"name": "Suspended card", "use": "The popover says the card is suspended; Review now is off and Open card can unsuspend it."}
   ],
   "rtl": "The margin is on the right of the page in Arabic, so the mark sits at the right and the popover's arrow points to it from the right; the glyph is not mirrored. Handwriting is never mirrored.",
