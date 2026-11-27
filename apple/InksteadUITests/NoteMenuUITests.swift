@@ -221,6 +221,8 @@ final class NoteMenuUITests: XCTestCase {
     func testThePageMenuIsASheetOnAnIPhone() throws {
         try XCTSkipIf(isPad, "the iPhone's page menu")
         let app = open()
+        // The open Duo has the iPad layout, where the page menu is a menu, not a sheet.
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         moreRow(app, "editor.overview").tap()
         let page = app.descendants(matching: .any).matching(identifier: "overview.page.1").firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5), "the overview did not open")
@@ -235,8 +237,10 @@ final class NoteMenuUITests: XCTestCase {
             XCTAssertTrue(row.exists, "\(id) is not in the sheet")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }
-        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
-        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        // From the sheet's top edge (its grabber): once the sheet is full height, a drag lower down scrolls its list
+        // instead (run 4, the Duo's cover).
+        let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 6))
+        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
         XCTAssertTrue(page.exists, "the overview closed with the sheet")
     }
