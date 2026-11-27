@@ -129,8 +129,18 @@ enum SidebarList {
     static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let row = app.buttons[id].firstMatch
         let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
-        for _ in 0..<6 where !(row.exists && row.isHittable) {
-            if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp() }
+        for _ in 0..<8 where !(row.exists && row.isHittable) {
+            guard list.exists else { app.swipeUp(); continue }
+            // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
+            // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
+            // landscape, so its middle is near the edge).
+            let frame = list.frame
+            let visibleMinX = max(frame.minX, 0)
+            let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = row.waitForExistence(timeout: 1)
         }
         return row
     }
