@@ -313,6 +313,8 @@ final class NotebookEditorModel {
     @ObservationIgnored private(set) var appearance: CanvasAppearance?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
+    /// Page saves sent to the save queue whose result hasn't come back to the main thread yet.
+    @ObservationIgnored private var savesInFlight = 0
     @ObservationIgnored let thumbnails = ThumbnailCache()
     /// Pictures of the pages around the one being edited (PAG-09 page flow):
     /// a few at a time, so memory stays flat in a long notebook.
@@ -1032,16 +1034,21 @@ final class NotebookEditorModel {
         guard dirty, let page else { return }
         dirty = false
         let pageID = currentPage?.id
+        savesInFlight += 1
         Self.saveQueue.async { [weak self] in
             do {
                 try page.save()
                 DispatchQueue.main.async {
+                    self?.savesInFlight -= 1
                     if let pageID { self?.thumbnails.invalidate(pageID) }
                     try? self?.reloadPages()
                     Announcer.saved()
                 }
             } catch {
-                DispatchQueue.main.async { self?.report(error) }
+                DispatchQueue.main.async {
+                    self?.savesInFlight -= 1
+                    self?.report(error)
+                }
             }
         }
     }
@@ -1050,6 +1057,16 @@ final class NotebookEditorModel {
     func flushSaves() {
         saveNow()
         Self.saveQueue.sync {}
+    }
+
+    /// Back: writes what is unsaved and waits only for that. With nothing unsaved it doesn't wait at all, so Back
+    /// isn't held by another notebook's version checkpoint queued on the same queue (#183: Back felt slow).
+    /// Returns whether it waited.
+    @discardableResult
+    func flushSavesForClosing() -> Bool {
+        guard dirty || saveWork != nil || savesInFlight > 0 else { return false }
+        flushSaves()
+        return true
     }
 
     func pageSVG(_ id: String) -> String? {

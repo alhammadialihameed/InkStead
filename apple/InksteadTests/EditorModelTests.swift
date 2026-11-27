@@ -22,6 +22,18 @@ final class EditorModelTests: XCTestCase {
         }
     }
 
+    /// Back (#183): with nothing unsaved it doesn't wait on the save queue; after writing it waits for that save.
+    func testBackWaitsOnlyForWhatIsUnsaved() {
+        XCTAssertFalse(model.flushSavesForClosing(), "Back waited with nothing to save")
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble())
+        XCTAssertTrue(model.flushSavesForClosing(), "Back didn't wait for the stroke's save")
+        // The save is done and back on the main thread: nothing left to wait for.
+        let settled = expectation(description: "the save reported back")
+        DispatchQueue.main.async { settled.fulfill() }
+        wait(for: [settled], timeout: 2)
+        XCTAssertFalse(model.flushSavesForClosing(), "Back waited again after the save")
+    }
+
     /// Draw with finger applies to the open notebook at once, from the bar
     /// and from Settings, and stays on this device (#195).
     func testDrawWithFingerAppliesAtOnce() {

@@ -62,7 +62,7 @@ struct NotebookEditorScreen: View {
 
     private func close() {
         Perf.begin(Perf.Mark.back)
-        model?.flushSaves()
+        model?.flushSavesForClosing()
         onClose()
         Perf.endAtNextFrame(Perf.Mark.back)
     }

@@ -1565,7 +1565,7 @@ extension NotebookEditorModel {
             beginEditing(text, cell: nil)
         } else if let table = objects.last(where: { $0.kind == .table }) {
             let layout = TableLayout(table)
-            if let cell = layout.cell(at: point), let key = layout.cellKey(row: cell.row, column: cell.column) {
+            if let cell = layout.nearestCell(to: point), let key = layout.cellKey(row: cell.row, column: cell.column) {
                 beginEditing(table, cell: key)
             }
         } else {
