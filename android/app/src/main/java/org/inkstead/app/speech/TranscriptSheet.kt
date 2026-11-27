@@ -396,13 +396,23 @@ private fun ColumnScope.TranscriptBody(
                     menu = {
                         val cue = cueMenu
                         if (cue != null) InkDropdownMenu(expanded = true, onDismissRequest = { cueMenu = null }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.voice_edit)) }, onClick = { cueMenu = null; editing = cue })
+                            // Flow 5: Copy text, Insert as text box, Edit cue, then the speakers by name (the current one ticked).
+                            DropdownMenuItem(text = { Text(stringResource(R.string.voice_copy)) }, onClick = {
+                                cueMenu = null
+                                clipboardText(context, cue.text)
+                            })
                             DropdownMenuItem(text = { Text(stringResource(R.string.transcript_insert)) }, onClick = { cueMenu = null; insert(cue.text, cue.startMs, cue.endMs) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.voice_edit)) }, onClick = { cueMenu = null; editing = cue })
+                            if (t.speakers.isNotEmpty()) androidx.compose.material3.HorizontalDivider(color = ink.outline)
                             t.speakers.forEach { sp ->
-                                DropdownMenuItem(text = { Text(stringResource(R.string.transcript_assign, sp.name)) }, onClick = {
+                                DropdownMenuItem(
+                                    text = { Text(sp.name) },
+                                    trailingIcon = { if (t.cues.getOrNull(cue.index)?.speaker == sp.key) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                    onClick = {
                                     cueMenu = null
                                     update({ assignTranscriptSpeaker(audio, cue.index, sp.key, settings.pauseMs) })
-                                })
+                                },
+                                )
                             }
                             DropdownMenuItem(text = { Text(stringResource(R.string.transcript_new_speaker)) }, onClick = {
                                 cueMenu = null
@@ -767,3 +777,9 @@ private fun formatLabel(f: TranscriptFormat): String = stringResource(
 /** The window is a phone's (the words say "this phone" there, "this tablet" otherwise). */
 @Composable
 internal fun phoneScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+
+/** Copies [text] (a passage's words) to the clipboard. */
+private fun clipboardText(context: android.content.Context, text: String) {
+    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.transcript_title), text))
+}
