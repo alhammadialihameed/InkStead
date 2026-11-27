@@ -87,6 +87,8 @@ import { BUILTIN_CALLOUTS, calloutSnippet } from './Callouts';
 import { InkBlockHost, InkBlockRequest } from './InkBlockHost';
 import { LiveBlocks, PictureJob } from './LiveBlocks';
 import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
+import { applyTextStyle, currentTextStyle, MdEditorMode, SimpleTextStyle } from './EditorMode';
+import { EditorModeSheet, SimpleBar } from './SimpleEditor';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf } from '../ai/AiDevice';
@@ -129,6 +131,8 @@ const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
 const REFOLD_DELAY_MS = 60;
+/** Simple (#184): no line is the cursor's, so every mark stays hidden. */
+const NO_ACTIVE_LINE: ActiveRange = new ActiveRange(-2, -2);
 /** How often other people's carets are placed again while shown (the editor reports no scroll). */
 const PEER_CARETS_TICK_MS = 120;
 /** How often the people here are read again while their carets show (to drop those who left). */
@@ -277,6 +281,10 @@ export struct MarkdownEditor {
   };
 
   @State mode: NoteView = 'live';
+  /** #184: Simple (the default) or Advanced; Simple always shows the live view, without marks. */
+  @State editorMode: MdEditorMode = 'simple';
+  @State modeSheet: boolean = false;
+  @State simpleStyle: SimpleTextStyle = 'body';
   @State title: string = '';
   @State contextLine: string = '';
   @State loaded: boolean = false;
@@ -422,7 +430,8 @@ export struct MarkdownEditor {
     } catch (e) {
       this.createdMs = 0;
     }
-    this.mode = AppSettings.viewFor(this.notePath);
+    this.editorMode = AppSettings.editorModes().openMode(this.notePath);
+    this.mode = this.editorMode === 'simple' ? 'live' : AppSettings.viewFor(this.notePath);
     this.pickerOpen = false;
     this.resumeCaret = -1;
     this.live.attach(Knowledge.of(getContext(this)), this.session.path);
@@ -470,7 +479,8 @@ export struct MarkdownEditor {
             } else {
               // Flow 3: in the live view the chips sit in the text under the title; the reading view
               // (and a live view that draws no blocks) shows them above.
-              if (this.chipItems.length > 0 && (this.mode === 'reading' || (this.mode === 'live' && !this.live.enabled))) {
+              if (this.chipItems.length > 0 && this.editorMode === 'advanced' &&
+                (this.mode === 'reading' || (this.mode === 'live' && !this.live.enabled))) {
                 this.chipRow()
               }
               if (this.mode === 'reading') {
@@ -484,7 +494,11 @@ export struct MarkdownEditor {
                   }
                   .transition(InkMotion.slide(TransitionEdge.BOTTOM, Motion.bar))
                 }
-                this.formatBar()
+                if (this.editorMode === 'simple') {
+                  this.simpleBar()
+                } else {
+                  this.formatBar()
+                }
               }
             }
           }
@@ -545,6 +559,13 @@ export struct MarkdownEditor {
         title: { title: $r('app.string.history_title') },
         onDisappear: () => {
           this.historySheet = false;
+        }
+      }))
+      .bindSheet($$this.modeSheet, this.modeSheetContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        onDisappear: () => {
+          this.modeSheet = false;
         }
       }))
       .bindSheet($$this.aiSheet, this.aiSheetContent(), inkSheet({
@@ -623,7 +644,8 @@ export struct MarkdownEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'noteRedo', this.canRedo && this.mode !== 'reading',
         () => this.undoRedo(false))
 
-      if (this.wideTitleBar()) {
+      // Simple (#184) has no view switch and inserts from its own bar.
+      if (this.editorMode === 'advanced' && this.wideTitleBar()) {
         this.barDivider()
         // The views on a sunken track, the open one raised (flow 3).
         Row({ space: 2 }) {
@@ -638,7 +660,7 @@ export struct MarkdownEditor {
           this.setMode(this.mode === 'source' ? 'live' : 'source');
         })
         .id('noteViewMenu')
-      } else {
+      } else if (this.editorMode === 'advanced') {
         Column() {
           InkToolbarButton({
             icon: this.modeIcon(),
@@ -653,7 +675,7 @@ export struct MarkdownEditor {
         })
       }
 
-      if (this.mode !== 'reading') {
+      if (this.mode !== 'reading' && this.editorMode === 'advanced') {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.kn_insert'),
@@ -778,6 +800,12 @@ export struct MarkdownEditor {
   @Builder
   moreMenu() {
     Menu() {
+      // #184: the editor in use; opens the Simple / Advanced sheet.
+      MenuItem({ content: this.editorMode === 'simple' ? $r('app.string.md_editor_simple') : $r('app.string.md_editor_advanced') })
+        .onClick(() => {
+          this.modeSheet = true;
+        })
+        .id('editorMode')
       MenuItem({ content: $r('app.string.kn_insert_template') })
         .enabled(this.mode !== 'reading')
         .onClick(() => {
@@ -835,6 +863,37 @@ export struct MarkdownEditor {
   }
 
   // Body
+
+  /** The bar of the Simple editor (#184). */
+  @Builder
+  simpleBar() {
+    SimpleBar({
+      current: this.simpleStyle,
+      narrow: this.breakpoint === Breakpoints.SM,
+      canHandwrite: InkBlockHost.create !== null,
+      onAction: (id: string) => this.simpleAction(id),
+      onStyle: (style: SimpleTextStyle) => {
+        if (this.richReady) {
+          this.applyEdit(applyTextStyle(this.session.text, this.caretText(), style));
+        }
+      }
+    })
+  }
+
+  /** More › Editor: "How do you want to write?" (#184), in a half-modal sheet. */
+  @Builder
+  modeSheetContent() {
+    EditorModeSheet({
+      current: this.editorMode,
+      onChoose: (mode: MdEditorMode, forEveryNote: boolean) => {
+        this.modeSheet = false;
+        this.setEditorMode(mode, forEveryNote);
+      },
+      onCancel: () => {
+        this.modeSheet = false;
+      }
+    })
+  }
 
   /** The properties as a line of chips (flow 3, Write A1): the status moves on when tapped. */
   @Builder
@@ -1469,7 +1528,8 @@ export struct MarkdownEditor {
     }
     const text = this.session.text;
     const c = Math.max(0, Math.min(text.length, caret));
-    this.active = activeRangeAt(text, c, this.spans);
+    // Simple (#184): no line is active, so the marks are hidden on every line.
+    this.active = this.editorMode === 'simple' ? NO_ACTIVE_LINE : activeRangeAt(text, c, this.spans);
     const runs = styleRuns(text, this.spans, this.mode as EditorMode, this.active);
     const styles: StyleOptions[] = [];
     let at = 0;
@@ -1632,6 +1692,7 @@ export struct MarkdownEditor {
     this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
     this.headingLevel = headingLevelOf(text.substring(b[0], b[1]));
     this.caretImage = this.imageFileAt(text, caret);
+    this.simpleStyle = currentTextStyle(text, caret);
     if (this.pendingDate !== undefined && lineOfOffset(text, caret) !== this.pendingDateLine) {
       this.pendingDate = undefined;
       this.dateHint = '';
@@ -1976,7 +2037,7 @@ export struct MarkdownEditor {
       this.inkSheet = true;
       return;
     }
-    const next = activeRangeAt(this.session.text, caret, this.spans);
+    const next = this.editorMode === 'simple' ? NO_ACTIVE_LINE : activeRangeAt(this.session.text, caret, this.spans);
     const refold = this.live.signature(this.session.text, this.spans, caret) !== this.live.currentSignature();
     if (refold || next.start !== this.active.start || next.end !== this.active.end) {
       clearTimeout(this.restyleTimer);
@@ -2544,6 +2605,13 @@ export struct MarkdownEditor {
   // Other actions
 
   private setMode(mode: NoteView): void {
+    if (this.editorMode === 'simple' && mode !== 'live') {
+      // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
+      // Advanced, which has them (#184).
+      AppSettings.editorModes().choose('advanced', this.session.path, false);
+      this.editorMode = 'advanced';
+      this.readProps(this.session.text);
+    }
     if (mode === this.mode) {
       return;
     }
@@ -2556,6 +2624,48 @@ export struct MarkdownEditor {
     this.pickerOpen = false;
     this.mode = mode;
     AppSettings.setViewFor(this.session.path, mode);
+  }
+
+  /** The choice from the mode sheet (#184); Advanced comes back in the view last used for this note. */
+  private setEditorMode(mode: MdEditorMode, forEveryNote: boolean): void {
+    AppSettings.editorModes().choose(mode, this.session.path, forEveryNote);
+    if (mode === this.editorMode) {
+      return;
+    }
+    this.editorMode = mode;
+    this.readProps(this.session.text);
+    const view: NoteView = mode === 'simple' ? 'live' : AppSettings.viewFor(this.session.path);
+    if (view !== this.mode) {
+      this.setMode(view);
+    } else if (this.richReady) {
+      this.applyStyledText(this.caretText());
+    }
+  }
+
+  /** The Simple bar's Bold, List, Checklist, Link, Photo and Handwriting. */
+  private simpleAction(id: string): void {
+    switch (id) {
+      case 'bold':
+        this.format('bold');
+        break;
+      case 'list':
+        this.format('bullet');
+        break;
+      case 'checklist':
+        this.format('task');
+        break;
+      case 'link':
+        this.format('wikilink');
+        break;
+      case 'photo':
+        this.pickImage();
+        break;
+      case 'handwriting':
+        this.insertInkBlock();
+        break;
+      default:
+        break;
+    }
   }
 
   private modeIcon(): string {
@@ -2669,7 +2779,8 @@ export struct MarkdownEditor {
     this.props = noteProperties(text);
     this.chipItems = propertyChips(this.props);
     const dark = this.isDark();
-    this.live.setChips(this.chipItems.map((chip: PropChip): LineChip => {
+    // #184: Simple has no chips; the properties stay in Note info.
+    this.live.setChips(this.editorMode === 'simple' ? [] : this.chipItems.map((chip: PropChip): LineChip => {
       const colors = this.chipColors(chip);
       return new LineChip(this.chipLabel(chip), colors[0], colors[1], dark);
     }));
