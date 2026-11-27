@@ -73,7 +73,7 @@ final class LooksUITests: XCTestCase {
 
         // Pinned lists both: a row on the iPhone's Notes home, a sidebar place on an iPad.
         if phone {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            PhoneLibrary.back(app)
             let pinnedRow = app.buttons["notes.pinned"].firstMatch
             XCTAssertTrue(pinnedRow.waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
             pinnedRow.tap()

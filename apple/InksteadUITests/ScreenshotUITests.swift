@@ -133,7 +133,7 @@ final class ScreenshotUITests: XCTestCase {
         if isPad {
             app.buttons["sidebar.search"].firstMatch.tap()
         } else {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            PhoneLibrary.back(app)
             let search = app.buttons["notes.search"].firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5), "Search row not found")
             search.tap()
