@@ -1,0 +1,132 @@
+{
+  "string": [
+    {
+      "name": "md_simple_formatting",
+      "value": "التنسيق"
+    },
+    {
+      "name": "md_simple_bold",
+      "value": "عريض"
+    },
+    {
+      "name": "md_simple_list",
+      "value": "قائمة"
+    },
+    {
+      "name": "md_simple_checklist",
+      "value": "قائمة مهام"
+    },
+    {
+      "name": "md_simple_link",
+      "value": "رابط"
+    },
+    {
+      "name": "md_simple_link_hint",
+      "value": "رابط إلى ملاحظة"
+    },
+    {
+      "name": "md_simple_more",
+      "value": "المزيد"
+    },
+    {
+      "name": "md_simple_text_styles",
+      "value": "أنماط النص"
+    },
+    {
+      "name": "md_simple_photo",
+      "value": "صورة"
+    },
+    {
+      "name": "md_simple_handwriting",
+      "value": "خط اليد"
+    },
+    {
+      "name": "md_style_title",
+      "value": "عنوان رئيسي"
+    },
+    {
+      "name": "md_style_heading",
+      "value": "عنوان"
+    },
+    {
+      "name": "md_style_subheading",
+      "value": "عنوان فرعي"
+    },
+    {
+      "name": "md_style_body",
+      "value": "نص"
+    },
+    {
+      "name": "md_style_quote",
+      "value": "اقتباس"
+    },
+    {
+      "name": "md_mode_title",
+      "value": "كيف تريد أن تكتب؟"
+    },
+    {
+      "name": "md_mode_simple",
+      "value": "بسيط"
+    },
+    {
+      "name": "md_mode_advanced",
+      "value": "متقدم"
+    },
+    {
+      "name": "md_mode_simple_detail",
+      "value": "مثل تطبيق ملاحظات. التنسيق بالأزرار."
+    },
+    {
+      "name": "md_mode_advanced_detail",
+      "value": "Markdown مع كل الأدوات: مباشر والمصدر والقراءة والخصائص."
+    },
+    {
+      "name": "md_mode_every_note",
+      "value": "استخدامه لكل الملاحظات"
+    },
+    {
+      "name": "md_mode_every_note_on",
+      "value": "تُفتح كل الملاحظات في هذا المحرر."
+    },
+    {
+      "name": "md_mode_every_note_off",
+      "value": "تُفتح هذه الملاحظة وحدها في هذا المحرر."
+    },
+    {
+      "name": "md_mode_same_file",
+      "value": "كلاهما يحرر ملف Markdown نفسه."
+    },
+    {
+      "name": "md_mode_done",
+      "value": "تم"
+    },
+    {
+      "name": "md_mode_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "md_editor_simple",
+      "value": "المحرر: بسيط"
+    },
+    {
+      "name": "md_editor_advanced",
+      "value": "المحرر: متقدم"
+    },
+    {
+      "name": "md_settings_editor",
+      "value": "المحرر"
+    },
+    {
+      "name": "md_settings_editor_for",
+      "value": "المحرر للملاحظات الجديدة والمفتوحة"
+    },
+    {
+      "name": "md_settings_editor_detail",
+      "value": "البسيط مثل تطبيق ملاحظات؛ والمتقدم يعرض Markdown مع كل الأدوات. الملاحظة التي غيّرتها وحدها من المزيد › المحرر تحتفظ باختيارها."
+    },
+    {
+      "name": "md_mode_default",
+      "value": "افتراضي"
+    }
+  ]
+}
