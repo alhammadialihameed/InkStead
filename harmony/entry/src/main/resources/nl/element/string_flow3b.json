@@ -23,6 +23,10 @@
     {
       "name": "f3_create_daily",
       "value": "Dagnotitie maken"
+    },
+    {
+      "name": "f3_renamed_links",
+      "value": "Hernoemd. %s links in %s notities bijgewerkt."
     }
   ]
 }

@@ -18,7 +18,8 @@ import {
   NoteProperty,
   TaskFields,
   TemplateResult,
-  AiPassage
+  AiPassage,
+  LinkRef
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -109,7 +110,7 @@ import { Study } from '../study/StudyCore';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
-import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
+import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -668,7 +669,8 @@ export struct MarkdownEditor {
           this.setMode(this.mode === 'source' ? 'live' : 'source');
         })
         .id('noteViewMenu')
-      } else if (this.editorMode === 'advanced') {
+      } else if (this.editorMode === 'advanced' && !this.onPhone()) {
+        // Flow 3 M2: on a phone the views are under More.
         Column() {
           InkToolbarButton({
             icon: this.modeIcon(),
@@ -683,7 +685,8 @@ export struct MarkdownEditor {
         })
       }
 
-      if (this.mode !== 'reading' && this.editorMode === 'advanced') {
+      // Flow 3 M3: on a phone Insert ends the format bar instead.
+      if (this.mode !== 'reading' && this.editorMode === 'advanced' && !this.onPhone()) {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.kn_insert'),
@@ -814,6 +817,10 @@ export struct MarkdownEditor {
           this.modeSheet = true;
         })
         .id('editorMode')
+      if (this.editorMode === 'advanced' && this.onPhone()) {
+        MenuItem({ content: $r('app.string.note_view'), builder: (): void => this.viewMenu() })
+          .id('noteViewMore')
+      }
       MenuItem({ content: $r('app.string.kn_insert_template') })
         .enabled(this.mode !== 'reading')
         .onClick(() => {
@@ -920,8 +927,7 @@ export struct MarkdownEditor {
           .backgroundColor(this.chipColors(chip)[0])
           .responseRegion({ x: 0, y: -10, width: '100%', height: 44 })
           .accessibilityText(`${chip.key}: ${this.chipLabel(chip)}`)
-          .accessibilityDescription(chip.kind === 'status' ? $r('app.string.f3_status_cycle') :
-            $r('app.string.f3_props_edit'))
+          .accessibilityDescription($r('app.string.f3_props_edit'))
           .onClick(() => this.tapChip(i))
           .id(chip.kind === 'status' ? 'statusChip' : `propChip-${i}`)
       }, (chip: PropChip, i: number) => `${i}:${chip.key}=${chip.value}`)
@@ -1060,6 +1066,18 @@ export struct MarkdownEditor {
             if (this.caretImage.length > 0) {
               this.barDivider()
               this.imageDragGrip()
+            }
+            if (this.onPhone()) {
+              // Flow 3 M3: Insert (+) ends the phone's format bar, so callouts, code, math, tables and diagrams
+              // are in reach.
+              this.barDivider()
+              InkToolbarButton({
+                icon: IconPaths.plus,
+                label: $r('app.string.kn_insert'),
+                controlId: 'fmt-insert',
+                hasMenu: true,
+                menu: (): void => this.insertMenu()
+              })
             }
           }
           .padding(edges(Spacing.s1, Spacing.s1, 6, 6))
@@ -1301,18 +1319,8 @@ export struct MarkdownEditor {
    */
   @Builder
   linkPicker() {
+    // Flow 3 M4: no "Link to a note · N matches" head; the list says it, and Cancel stays for touch.
     Column() {
-      Row() {
-        Text($r('app.string.link_to_note'))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-          .layoutWeight(1)
-        Text(this.matchCount())
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-      .width('100%')
-      .padding(edges(10, 10, 6, Spacing.s2))
       ForEach(this.pickerItems, (item: LibraryItem, index: number) => {
         Row({ space: Spacing.s3 }) {
           InkIcon({
@@ -1400,15 +1408,6 @@ export struct MarkdownEditor {
       return [name, '', ''];
     }
     return [name.substring(0, at), name.substring(at, at + q.length), name.substring(at + q.length)];
-  }
-
-  /** "3 matches" for the picker's head. */
-  private matchCount(): string {
-    try {
-      return this.hostContext().resourceManager.getPluralStringByNameSync('link_matches', this.pickerItems.length);
-    } catch (e) {
-      return `${this.pickerItems.length}`;
-    }
   }
 
   private allNotesName(): string {
@@ -2738,6 +2737,11 @@ export struct MarkdownEditor {
     }
   }
 
+  /** A phone: the views under More, Insert at the end of the format bar (flow 3 M2, M3). */
+  private onPhone(): boolean {
+    return Breakpoints.isPhone(this.breakpoint);
+  }
+
   private toggleInfo(): void {
     if (this.usesSidePanel()) {
       this.infoOpen = !this.infoOpen;
@@ -2765,11 +2769,24 @@ export struct MarkdownEditor {
     }
     this.session.saveNow();
     try {
-      const item = LibraryApi.of(getContext(this)).rename(this.session.path, name);
+      const api = LibraryApi.of(getContext(this));
+      // Flow 3 M11: the core updates the links to the note; the toast says how many (counted before the rename).
+      let links: LinkRef[] = [];
+      try {
+        links = api.backlinks(this.session.path);
+      } catch (e) {
+        links = [];
+      }
+      const item = api.rename(this.session.path, name);
       this.session.movedTo(item.path, item.name);
       this.title = item.name;
       bumpLibrary();
       this.onRenamed(item.path);
+      if (links.length > 0) {
+        const notes = new Set<string>(links.map((r: LinkRef) => r.sourcePath)).size;
+        const tag = AppSettings.localeTag();
+        this.toast($r('app.string.f3_renamed_links', links.length.toLocaleString(tag), notes.toLocaleString(tag)));
+      }
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'rename failed: %{public}s', errorText(e));
       this.toast($r('app.string.name_taken', name));
@@ -2870,29 +2887,19 @@ export struct MarkdownEditor {
     return [c.surfaceSunken, c.onSurface];
   }
 
-  /** A tap on chip i: the status moves on; any other chip shows the YAML. */
+  /** A tap on chip i: a tag opens its notes, any other chip Note info. */
   private tapChip(index: number): void {
     if (index < 0 || index >= this.chipItems.length) {
       return;
     }
     const chip = this.chipItems[index];
-    if (chip.kind === 'status') {
-      const r = cycleStatus(this.session.text, chip.value);
-      this.setNoteText(r[0]);
-      this.toast(this.fmt($r('app.string.f3_status_toast'), r[1]));
+    // Flow 3 M1 (Ali, 26 Nov 2026): a tag chip opens its notes; every other chip opens Note info (status cycles only in
+    // the bases' tables).
+    if (chip.kind === 'tag') {
+      this.onOpenTag(chip.value);
       return;
     }
-    this.editYaml();
-  }
-
-  /** The front matter as YAML: at its first key in the live view, else in the source view. */
-  private editYaml(): void {
-    if (this.mode === 'live' && this.richReady) {
-      this.applyStyledText(Math.min(4, this.session.text.length));
-      return;
-    }
-    this.setMode('source');
-    this.resumeCaret = 0;
+    this.toggleInfo();
   }
 
   /** The whole text as one undoable edit; the caret keeps its place in the text after the change. */

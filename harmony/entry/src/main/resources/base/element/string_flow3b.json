@@ -23,6 +23,10 @@
     {
       "name": "f3_create_daily",
       "value": "Create daily note"
+    },
+    {
+      "name": "f3_renamed_links",
+      "value": "Renamed. %s links in %s notes updated."
     }
   ]
 }
