@@ -448,20 +448,15 @@ struct FolderScreen: View {
     }
 
     /// Grid or list: a two-part control where there is room (flow 1,
-    /// Library A1), one button on a narrow screen.
+    /// Library A1), one button on a narrow screen. In the iOS 26 glass bar it is one button everywhere: the bar draws
+    /// its items vibrant, so the control's track and thumb came out white in dark mode (run 2, the open Duo), and the
+    /// system's apps put the view choice behind one bar button there too (HIG: Toolbars).
     @ViewBuilder
     private var layoutControl: some View {
-        if sizeClass == .compact {
-            InkMenuItemButton {
-                options.layout = options.layout == .grid ? .list : .grid
-            } label: {
-                if options.layout == .grid {
-                    Label("Show as list", systemImage: "list.bullet")
-                } else {
-                    Label("Show as grid", systemImage: "square.grid.2x2")
-                }
-            }
-            .accessibilityIdentifier("library.layout")
+        if #available(iOS 26, *) {
+            layoutButton
+        } else if sizeClass == .compact {
+            layoutButton
         } else {
             InkSegmentedControl(Text("Layout"), selection: $options.layout, segments: [
                 InkSegment(FolderViewOptions.Layout.grid, Text("Grid"), systemImage: "square.grid.2x2"),
@@ -470,6 +465,20 @@ struct FolderScreen: View {
             .fixedSize()
             .accessibilityIdentifier("library.layout")
         }
+    }
+
+    /// The one button: it shows the other layout.
+    private var layoutButton: some View {
+        InkMenuItemButton {
+            options.layout = options.layout == .grid ? .list : .grid
+        } label: {
+            if options.layout == .grid {
+                Label("Show as list", systemImage: "list.bullet")
+            } else {
+                Label("Show as grid", systemImage: "square.grid.2x2")
+            }
+        }
+        .accessibilityIdentifier("library.layout")
     }
 
     @ViewBuilder

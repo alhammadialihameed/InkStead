@@ -1887,6 +1887,29 @@
         }
       }
     },
+    "Set a passcode for this iPhone in Settings to use the app lock." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيّن رمز دخول لهذا الـ iPhone في الإعدادات لاستخدام قفل التطبيق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a passcode for this iPhone in Settings to use the app lock."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel in Instellingen een toegangscode in voor deze iPhone om de app-vergrendeling te gebruiken."
+          }
+        }
+      }
+    },
     "Show titles of locked notebooks" : {
       "extractionState" : "manual",
       "localizations" : {

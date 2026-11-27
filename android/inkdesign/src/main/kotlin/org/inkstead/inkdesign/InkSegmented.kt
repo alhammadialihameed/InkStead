@@ -116,6 +116,8 @@ fun InkTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     disabled: Set<Int> = emptySet(),
+    /** A test tag for each tab, where screens and their tests name them. */
+    tags: List<String>? = null,
 ) {
     val ink = LocalInkColors.current
     PrimaryTabRow(
@@ -145,7 +147,8 @@ fun InkTabs(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .inkFocusRing(interactions, TabsTokens.focus(ink), corner = 8.dp)
-                    .semantics { collectionItemInfo = CollectionItemInfo(rowIndex = 0, rowSpan = 1, columnIndex = i, columnSpan = 1) },
+                    .semantics { collectionItemInfo = CollectionItemInfo(rowIndex = 0, rowSpan = 1, columnIndex = i, columnSpan = 1) }
+                    .then(tags?.getOrNull(i)?.let { Modifier.testTag(it) } ?: Modifier),
             )
         }
     }
