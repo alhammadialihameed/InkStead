@@ -300,14 +300,21 @@ extension InkCanvasView {
         let id = pageID ?? (flowPages.indices.contains(k) ? flowPages[k].id : nil)
         guard let id, let number = all.firstIndex(where: { $0.id == id }) else { return }
         let locale = AppSettings.shared.locale
-        flowPageNumber.text = "\((number + 1).formatted(.number.locale(locale))) / \(all.count.formatted(.number.locale(locale)))"
-        let size = flowPageNumber.sizeThatFits(CGSize(width: 200, height: 24))
-        let width = size.width + 20
-        let rtl = AppSettings.shared.isRightToLeft
-        // Above the tool tray at the bottom.
-        flowPageNumber.frame = CGRect(
-            x: rtl ? 16 : bounds.width - width - 16, y: bounds.height - 24 - Self.trayClearance, width: width, height: 24
-        )
+        let text = "\((number + 1).formatted(.number.locale(locale))) / \(all.count.formatted(.number.locale(locale)))"
+        // Called on every scroll frame: the label is measured and placed only when its text or the view's size
+        // changed (#180: no layout work per frame while scrolling).
+        let placement = CGSize(width: bounds.width, height: bounds.height)
+        if text != flowPageNumber.text || placement != flowNumberPlacement {
+            flowPageNumber.text = text
+            flowNumberPlacement = placement
+            let size = flowPageNumber.sizeThatFits(CGSize(width: 200, height: 24))
+            let width = size.width + 20
+            let rtl = AppSettings.shared.isRightToLeft
+            // Above the tool tray at the bottom.
+            flowPageNumber.frame = CGRect(
+                x: rtl ? 16 : bounds.width - width - 16, y: bounds.height - 24 - Self.trayClearance, width: width, height: 24
+            )
+        }
         bringSubviewToFront(flowPageNumber)
         flowPageNumber.alpha = 1
         flowNumberHide?.cancel()
@@ -327,6 +334,8 @@ final class PageSlotView: UIImageView {
     weak var canvas: InkCanvasView?
     private var pageID = ""
     private var imageKey = ""
+    /// The bounds the shadow path was made for.
+    private var shadowBounds: CGRect = .null
     /// The picture is the page as it was last live, which can be newer than
     /// the core's picture of it.
     private var hasSnapshot = false
@@ -357,7 +366,12 @@ final class PageSlotView: UIImageView {
     }
 
     func show(_ page: InkPageInfo) {
-        layer.shadowPath = UIBezierPath(rect: bounds).cgPath
+        // The shadow's path only when the page's size changed: show runs for every nearby page on every scroll
+        // frame (#180).
+        if shadowBounds != bounds {
+            shadowBounds = bounds
+            layer.shadowPath = UIBezierPath(rect: bounds).cgPath
+        }
         let key = "\(page.id)-\(page.modifiedMs)"
         guard key != imageKey else { return }
         // A snapshot stays until the page's entry says it changed again.

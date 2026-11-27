@@ -82,6 +82,7 @@ export struct NoteInfo {
   @Prop stats: NoteStats = new NoteStats();
   /** When the note was made, Unix ms; 0 when unknown. */
   @Prop createdMs: number = 0;
+  @Prop modifiedMs: number = 0;
   /** Flow 3: "Add property" (1) or "Add tag" (2) open under their group. */
   @State adding: number = 0;
   @State newKey: string = '';
@@ -320,13 +321,14 @@ export struct NoteInfo {
 
         this.label($r('app.string.info_details'))
         Column() {
-          this.row(this.str('info_words'), `${this.stats.words}`, false)
-          if (this.stats.tasks > 0) {
-            this.row(this.str('tasks'), this.str('info_tasks_done', this.stats.tasksDone, this.stats.tasks), false)
-          }
-          this.row(this.str('info_links_out'), `${this.stats.linksOut}`, false)
+          // Flow 3 M7: Words, Created, Modified (links are on the Links tab).
+          this.row(this.str('info_words'), this.stats.words.toLocaleString(AppSettings.localeTag()), false)
           if (this.createdMs > 0) {
             this.row(this.str('f3_info_created'), formatMoment('MMM D, YYYY, HH:mm', this.createdMs,
+              langOf(AppSettings.languageTag())), false)
+          }
+          if (this.modifiedMs > 0) {
+            this.row(this.str('f3_info_modified'), formatMoment('MMM D, YYYY, HH:mm', this.modifiedMs,
               langOf(AppSettings.languageTag())), false)
           }
         }

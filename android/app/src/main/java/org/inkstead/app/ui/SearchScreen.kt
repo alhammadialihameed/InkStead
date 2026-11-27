@@ -240,6 +240,8 @@ fun SearchScreen(
             shown.isEmpty() -> EmptyState(
                 icon = R.drawable.ic_search,
                 text = if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                // `f5_search_empty`: what to try next.
+                detail = if (all.isEmpty()) stringResource(R.string.search_nothing_detail) else null,
                 secondary = when {
                     all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
                     SearchSyntax.kindOf(query) != null -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
@@ -256,8 +258,13 @@ fun SearchScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = Spacing.s3).testTag("searchResults"),
                     ) {
+                        // "24 results in 9 items" (`f5_search`).
                         Text(
-                            pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                            stringResource(
+                                R.string.search_results_in_items,
+                                pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                                pluralStringResource(R.plurals.search_items, groups.size, groups.size),
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = ink.onSurfaceMuted,
                         )

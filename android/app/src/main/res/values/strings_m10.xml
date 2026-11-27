@@ -53,4 +53,7 @@
         <item quantity="one">%1$s changed · %2$d answer updated</item>
         <item quantity="other">%1$s changed · %2$d answers updated</item>
     </plurals>
+    <string name="live_math_off_tip">Turn on live math? Answers appear after = as you write.</string>
+    <string name="live_math_turn_on">Turn on</string>
+    <string name="live_math_couldnt_read">Couldn\'t read the sum. Write it a bit larger.</string>
 </resources>
