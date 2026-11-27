@@ -73,7 +73,7 @@ struct LibraryLocationView: View {
                         Label {
                             Text(verbatim: Self.useThisDevice)
                         } icon: {
-                            Image(systemName: "ipad")
+                            Image(systemName: DeviceName.symbol)
                         }
                     }
                     .accessibilityIdentifier("location.device")
@@ -116,7 +116,7 @@ struct LibraryLocationView: View {
 
     private var place: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: LibraryStore.isInFolder ? (LibraryPlace.folder?.provider != nil ? "icloud" : "folder") : "ipad")
+            Image(systemName: LibraryStore.isInFolder ? (LibraryPlace.folder?.provider != nil ? "icloud" : "folder") : DeviceName.symbol)
                 .font(.title3)
                 .foregroundStyle(colors.accent)
                 .frame(width: 32)
@@ -133,7 +133,7 @@ struct LibraryLocationView: View {
                 } else {
                     Text(verbatim: Self.onThisDevice)
                         .font(.body.weight(.semibold))
-                    Text("Files shows it under On My iPad › Inkstead.")
+                    (Self.isPad ? Text("Files shows it under On My iPad › Inkstead.") : Text("Files shows it under On My iPhone › Inkstead."))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
