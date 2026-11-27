@@ -28,7 +28,7 @@
     <string name="scan_back">Back</string>
     <string name="scan_hint">Fit the whole page in view, or capture and crop by hand.</string>
     <string name="scan_own_camera">This tablet has no system scanner, so Inkstead uses its own.</string>
-    <string name="scan_no_camera">This device has no camera. Import a photo or PDF instead.</string>
+    <string name="scan_no_camera">This device has no document camera. Import a photo or PDF of the pages instead.</string>
     <string name="scan_capture_failed">The photo could not be taken. Try again.</string>
 
     <!-- Camera access is off (Result A4) -->
@@ -165,4 +165,22 @@
         <item quantity="one">Recognizing text on %1$d page</item>
         <item quantity="other">Recognizing text on %1$d pages</item>
     </plurals>
+    <string name="scan_no_pages_detail">Add pages with the camera, or cancel the scan.</string>
+    <string name="scan_last_deleted">Last page deleted</string>
+    <string name="scan_no_camera_title">No camera scanner here</string>
+    <string name="scan_move_left">Move left</string>
+    <string name="scan_move_right">Move right</string>
+    <plurals name="scan_ocr_skipped">
+        <item quantity="one">%d page couldn\'t be read and was skipped.</item>
+        <item quantity="other">%d pages couldn\'t be read and were skipped.</item>
+    </plurals>
+    <string name="scan_lang_automatic">Automatic (%1$s)</string>
+    <string name="scan_start_title">Scan pages with the camera</string>
+    <string name="scan_start_point1">Take each page, then fix its crop by hand</string>
+    <string name="scan_start_point2">Text is recognized on this tablet, so search finds it</string>
+    <string name="scan_start_point3">Pages stay on this tablet until you sync them</string>
+    <string name="scan_start_continue">Continue</string>
+    <string name="scan_start_body">Inkstead asks for the camera next. It is on only while you scan.</string>
+    <string name="scan_start_point2_phone">Text is recognized on this phone, so search finds it</string>
+    <string name="scan_start_point3_phone">Pages stay on this phone until you sync them</string>
 </resources>

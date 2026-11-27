@@ -445,6 +445,14 @@ object Reminders {
         scheduleNow(context)
     }
 
+    /** Moves the reminder to [atMs] ("Pick a date…" in the app, T7). */
+    suspend fun snoozeAt(context: Context, task: String, atMs: Long) {
+        val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
+        runCatching { KnowledgeBridge.library(repository.library).snoozeTask(task, atMs) }
+        repository.changed()
+        scheduleNow(context)
+    }
+
     /** Done, Later and its choices, and "All later" from the notifications. */
     suspend fun act(context: Context, intent: Intent) {
         // A Done or Later of a notification shown before the app lock was turned on writes

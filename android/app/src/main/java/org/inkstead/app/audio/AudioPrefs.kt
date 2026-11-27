@@ -39,6 +39,8 @@ data class AudioSettings(
     val defaultSpeed: Float = 1f,
     /** Skip silence in the player's options (flow 5, Main): the player leaves out silent stretches. */
     val skipSilence: Boolean = false,
+    /** "Keep playing after leaving the notebook" (flow 5, Ali 2026-11-27 R11); the library shows a mini player. */
+    val keepPlaying: Boolean = true,
 )
 
 /** Keeps [AudioSettings] in the app's shared preferences, next to the other device settings. */
@@ -56,6 +58,7 @@ class AudioPrefs(context: Context) {
         skipS = prefs.getInt(KEY_SKIP, 15).takeIf { it in AudioChoices.skipSteps } ?: 15,
         defaultSpeed = PlaybackSpeeds.nearest(prefs.getFloat(KEY_SPEED, 1f)),
         skipSilence = prefs.getBoolean(KEY_SKIP_SILENCE, false),
+        keepPlaying = prefs.getBoolean(KEY_KEEP_PLAYING, true),
     )
 
     fun save(s: AudioSettings) {
@@ -70,6 +73,7 @@ class AudioPrefs(context: Context) {
             .putInt(KEY_SKIP, s.skipS)
             .putFloat(KEY_SPEED, s.defaultSpeed)
             .putBoolean(KEY_SKIP_SILENCE, s.skipSilence)
+            .putBoolean(KEY_KEEP_PLAYING, s.keepPlaying)
             .apply()
         listeners.forEach { it(s) }
     }
@@ -90,6 +94,7 @@ class AudioPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_TAP_TIP, value).apply()
 
     companion object {
+        private const val KEY_KEEP_PLAYING = "audio.keepPlaying"
         private const val KEY_QUALITY = "audio.quality"
         private const val KEY_MIC = "audio.mic"
         private const val KEY_NOISE = "audio.noiseSuppression"

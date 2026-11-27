@@ -39,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -323,6 +324,99 @@ private fun TimelineRow(t: String, label: String, color: Color, bold: Boolean) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * The recording on a phone (flow 5, Ali 2026-11-27 R1): a bar above the home bar and the pens with the dot, the time,
+ * then Mark moment, Pause and Stop as 48 dp buttons. A long press on Mark names the moment. Tablets keep the card.
+ */
+@Composable
+fun PhoneRecordingBar(
+    live: LiveRecording,
+    time: (Long) -> String,
+    onMark: () -> Unit,
+    onNameMark: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+    stopping: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val elapsed = rememberElapsed(live)
+    val state = when {
+        live.interrupted -> stringResource(R.string.audio_state_interrupted)
+        live.paused -> stringResource(R.string.audio_paused)
+        else -> stringResource(R.string.audio_recording)
+    }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = ink.surfaceRaised,
+        border = popoverBorder(),
+        shadowElevation = 8.dp,
+        modifier = modifier.testTag("recordingBar"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.heightIn(min = 56.dp).padding(start = 18.dp, end = 4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$state, ${time(elapsed)}" },
+            ) {
+                PulseDot(if (live.paused) ink.warning else ink.danger, pulse = !live.paused, size = 10.dp)
+                Text(
+                    time(elapsed),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                    color = ink.onSurface,
+                    maxLines = 1,
+                )
+                if (live.paused || live.interrupted) {
+                    Text(state, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            BarButton(R.drawable.ic_flag, stringResource(R.string.audio_mark_moment), ink.danger, onMark, enabled = !live.paused && !stopping, tag = "recMark", onLongClick = onNameMark, longLabel = stringResource(R.string.audio_name_mark))
+            BarButton(
+                if (live.paused) R.drawable.ic_play else R.drawable.ic_pause,
+                stringResource(if (live.paused) R.string.audio_resume else R.string.audio_pause),
+                ink.onSurface,
+                onPause,
+                enabled = !stopping,
+                tag = "recPause",
+            )
+            BarButton(R.drawable.ic_stop, stringResource(R.string.audio_stop), ink.onDanger, onStop, enabled = !stopping, tag = "recStop", container = ink.danger)
+        }
+    }
+}
+
+/** A 48 dp round button of the phone recording bar; off, it keeps its place in the muted color (no opacity). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BarButton(
+    icon: Int,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    tag: String,
+    container: Color? = null,
+    onLongClick: (() -> Unit)? = null,
+    longLabel: String? = null,
+) {
+    val ink = LocalInkColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .then(if (container != null) Modifier.background(if (enabled) container else ink.surfaceSunken) else Modifier)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = null, onLongClickLabel = longLabel, onClick = onClick, onLongClick = onLongClick)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = if (enabled) tint else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+    }
+}
+
 @Composable
 private fun CardButton(
     label: String,
@@ -653,6 +747,60 @@ fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> St
     }
 }
 
+/**
+ * The library's mini player (flow 5, Ali 2026-11-27 R11): what keeps playing after leaving its notebook, with
+ * Play/Pause and Close. A tap on the title opens the notebook, where the player picks it up.
+ */
+@Composable
+fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
+    val state by AudioPlayer.state.collectAsState()
+    val s = state ?: return
+    if (s.notebookPath.isEmpty() || s.missing) return
+    val ink = LocalInkColors.current
+    val arabic = AudioTime.wantsArabicDigits(java.util.Locale.getDefault())
+    val duration = s.durationMs.takeIf { it > 0 } ?: s.recording.durationMs
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = ink.surfaceRaised,
+        border = popoverBorder(),
+        shadowElevation = 6.dp,
+        modifier = modifier.testTag("libraryMiniPlayer"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.heightIn(min = 56.dp).padding(end = 4.dp),
+        ) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.audio_open_notebook)) {
+                        org.inkstead.app.knowledge.KnowledgeNav.openPath(s.notebookPath, null)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(s.recording.title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${s.notebookTitle} · ${AudioTime.format(s.positionMs, arabic)} / ${AudioTime.format(duration, arabic)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BarButton(
+                if (s.playing) R.drawable.ic_pause else R.drawable.ic_play,
+                stringResource(if (s.playing) R.string.audio_pause else R.string.audio_play),
+                ink.accent,
+                { AudioPlayer.playPause() },
+                enabled = true,
+                tag = "miniPlayPause",
+            )
+            BarButton(R.drawable.ic_close, stringResource(R.string.audio_close_player), ink.onSurfaceMuted, { AudioPlayer.close() }, enabled = true, tag = "miniClose")
+        }
+    }
+}
+
 /** The ⚙ popover: how ink shows while playing (AUD-03), Follow page and the lead-in (AUD-02). */
 @Composable
 fun PlaybackOptions(
@@ -671,7 +819,8 @@ fun PlaybackOptions(
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.audio_show_ink), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted, modifier = Modifier.padding(bottom = 8.dp))
             Segmented(
-                options = ReplayMode.entries.map { it to modeLabel(it) },
+                // R4 (Ali 2026-11-27): Follow, the spec's default, first; then the design's Build up, Dim future, Off.
+                options = listOf(ReplayMode.Follow, ReplayMode.BuildUp, ReplayMode.DimFuture, ReplayMode.Off).map { it to modeLabel(it) },
                 selected = settings.mode,
                 onPick = onMode,
             )
@@ -737,30 +886,16 @@ private fun modeHint(mode: ReplayMode): String = stringResource(
     },
 )
 
+/** A choice as an M3 segmented button (InkSegmented); each segment keeps its tag `mode-<value>`. */
 @Composable
 private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(ink.surfaceSunken).padding(3.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Surface(
-                onClick = { onPick(value) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (on) ink.surfaceRaised else Color.Transparent,
-                contentColor = if (on) ink.accent else ink.onSurface,
-                shadowElevation = if (on) 1.dp else 0.dp,
-                modifier = Modifier.weight(1f).heightIn(min = 32.dp).testTag("mode-$value"),
-            ) {
-                // Two lines at the largest text sizes ("Dim / future") rather than cut words.
-                Box(contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.sp), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 1.dp, vertical = 4.dp))
-                }
-            }
-        }
-    }
+    org.inkstead.inkdesign.InkSegmented(
+        options = options.map { it.second },
+        selected = options.indexOfFirst { it.first == selected }.coerceAtLeast(0),
+        onSelect = { onPick(options[it].first) },
+        modifier = Modifier.fillMaxWidth(),
+        tags = options.map { "mode-${it.first}" },
+    )
 }
 
 /** The notebook's recordings (AUD-01 point 9, AUD-06): name, date and length, Import, and a menu per row. */
@@ -922,8 +1057,9 @@ fun StrokeMenuCard(
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
             )
             MenuRow(R.drawable.ic_play, stringResource(R.string.audio_play_from_here), time(menu.hit.playFromMs), onPlay, "menuPlay")
-            MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
+            // `f5_stroke_menu`: Play from here, Show in transcript, Copy time link, Select strokes, Make flashcard.
             onShowTranscript?.let { MenuRow(R.drawable.ic_transcript, stringResource(R.string.audio_show_in_transcript), null, it, "menuTranscript") }
+            MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
             onSelect?.let { MenuRow(R.drawable.ic_lasso, stringResource(R.string.audio_select_strokes), null, it, "menuSelect") }
             onMakeCard?.let { MenuRow(R.drawable.ic_kb_cards, stringResource(R.string.audio_make_flashcard), null, it, "menuCard") }
         }
@@ -939,7 +1075,7 @@ private fun MenuRow(icon: Int, label: String, trailing: String?, onClick: () -> 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).testTag(tag),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))

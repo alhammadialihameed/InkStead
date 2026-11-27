@@ -78,4 +78,23 @@
         <item quantity="one">%d pagina wordt nog herkend. De resultaten vullen zich aan zodra hij klaar is.</item>
         <item quantity="other">%d pagina\'s worden nog herkend. De resultaten vullen zich aan zodra ze klaar zijn.</item>
     </plurals>
+    <string name="search_filter_source">Bron</string>
+    <string name="search_filter_kind">Soort</string>
+    <string name="search_filter_folder">Map</string>
+    <string name="search_filter_tag">Tag</string>
+    <string name="search_filter_shown">%1$s: %2$s</string>
+    <string name="search_source_all">Alle bronnen</string>
+    <string name="search_source_typed">Getypte tekst</string>
+    <string name="search_source_pdf">PDF-tekst</string>
+    <string name="search_source_spoken">Gesproken woorden</string>
+    <string name="search_kind_everything">Alles</string>
+    <string name="search_any_folder">Elke map</string>
+    <string name="search_any_tag">Elke tag</string>
+    <string name="search_filters">Filters</string>
+    <string name="search_clear_filter">Filter wissen</string>
+    <string name="search_clear_all">Alles wissen</string>
+    <plurals name="search_show_results">
+        <item quantity="one">%d resultaat tonen</item>
+        <item quantity="other">%d resultaten tonen</item>
+    </plurals>
 </resources>

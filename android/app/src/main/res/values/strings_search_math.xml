@@ -78,4 +78,23 @@
         <item quantity="one">%d page is still being recognized. Results fill in as it finishes.</item>
         <item quantity="other">%d pages are still being recognized. Results fill in as they finish.</item>
     </plurals>
+    <string name="search_filter_source">Source</string>
+    <string name="search_filter_kind">Kind</string>
+    <string name="search_filter_folder">Folder</string>
+    <string name="search_filter_tag">Tag</string>
+    <string name="search_filter_shown">%1$s: %2$s</string>
+    <string name="search_source_all">All sources</string>
+    <string name="search_source_typed">Typed text</string>
+    <string name="search_source_pdf">PDF text</string>
+    <string name="search_source_spoken">Spoken words</string>
+    <string name="search_kind_everything">Everything</string>
+    <string name="search_any_folder">Any folder</string>
+    <string name="search_any_tag">Any tag</string>
+    <string name="search_filters">Filters</string>
+    <string name="search_clear_filter">Clear filter</string>
+    <string name="search_clear_all">Clear all</string>
+    <plurals name="search_show_results">
+        <item quantity="one">Show %d result</item>
+        <item quantity="other">Show %d results</item>
+    </plurals>
 </resources>
