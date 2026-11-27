@@ -38,6 +38,8 @@ export struct DocSidebar {
   @State collapsed: number[] = [];
   /** Pages filter: 0 all, 1 annotated, 2 bookmarked (Nav A2). */
   @State pageFilter: number = 0;
+  /** Flow 4 P6 (Ali, 26 Nov 2026): the Notes tab by kind: 0 all, 1 highlights, 2 notes (ink comes later). */
+  @State notesFilter: number = 0;
   onOpenEntry: (entry: OutlineEntry) => void = () => {
   };
   onOpenPage: (page: number) => void = () => {
@@ -106,6 +108,7 @@ export struct DocSidebar {
       } else if (this.tab === 3) {
         this.bookmarkList()
       } else {
+        this.notesFilters()
         this.annotations()
       }
     }
@@ -138,9 +141,9 @@ export struct DocSidebar {
   @Builder
   pageFilters() {
     Row({ space: 2 }) {
-      this.filterButton($r('app.string.reader_filter_all'), 0)
-      this.filterButton($r('app.string.reader_filter_annotated'), 1)
-      this.filterButton($r('app.string.reader_filter_bookmarked'), 2)
+      this.filterButton($r('app.string.reader_filter_all'), 0, false)
+      this.filterButton($r('app.string.reader_filter_annotated'), 1, false)
+      this.filterButton($r('app.string.reader_filter_bookmarked'), 2, false)
     }
     .padding(3)
     .borderRadius(Radius.m)
@@ -148,19 +151,50 @@ export struct DocSidebar {
     .margin({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2 })
   }
 
+  /** Flow 4 P6: All, Highlights (no note) and Notes (with a note) over the Notes tab. */
   @Builder
-  filterButton(label: Resource, index: number) {
+  notesFilters() {
+    if (this.highlights.length > 0) {
+      Row({ space: 2 }) {
+        this.filterButton($r('app.string.reader_filter_all'), 0, true)
+        this.filterButton($r('app.string.reader_filter_highlights'), 1, true)
+        this.filterButton($r('app.string.reader_filter_notes'), 2, true)
+      }
+      .padding(3)
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().surfaceSunken)
+      .margin({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2 })
+      .id('notesFilter')
+    }
+  }
+
+  @Builder
+  filterButton(label: Resource, index: number, notes: boolean) {
     Text(label)
       .fontSize(TypeSize.footnote)
-      .fontWeight(this.pageFilter === index ? FontWeights.headline : FontWeights.footnote)
-      .fontColor(this.pageFilter === index ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.pageFilter === index ? this.c().surfaceRaised : Color.Transparent)
+      .fontWeight(this.filterIs(index, notes) ? FontWeights.headline : FontWeights.footnote)
+      .fontColor(this.filterIs(index, notes) ? this.c().accent : this.c().onSurface)
+      .backgroundColor(this.filterIs(index, notes) ? this.c().surfaceRaised : Color.Transparent)
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-      .accessibilitySelected(this.pageFilter === index)
+      .accessibilitySelected(this.filterIs(index, notes))
       .onClick(() => {
-        this.pageFilter = index;
+        if (notes) {
+          this.notesFilter = index;
+        } else {
+          this.pageFilter = index;
+        }
       })
+  }
+
+  private filterIs(index: number, notes: boolean): boolean {
+    return (notes ? this.notesFilter : this.pageFilter) === index;
+  }
+
+  /** The marks the Notes filter shows. */
+  private shownMarks(): Highlight[] {
+    return this.highlights.filter((h: Highlight) => this.notesFilter === 0 ||
+      (this.notesFilter === 1 ? h.note.trim().length === 0 : h.note.trim().length > 0));
   }
 
   @Builder
@@ -456,7 +490,7 @@ export struct DocSidebar {
       this.empty($r('app.string.doc_no_annotations'))
     } else {
       List({ space: Spacing.s1 }) {
-        ForEach(this.highlights, (h: Highlight) => {
+        ForEach(this.shownMarks(), (h: Highlight) => {
           ListItem() {
             Row({ space: Spacing.s2 }) {
               Column()

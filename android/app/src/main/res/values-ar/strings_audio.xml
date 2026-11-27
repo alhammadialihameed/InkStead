@@ -144,4 +144,10 @@
     <string name="audio_clear_name">مسح الاسم</string>
     <string name="audio_delete_this">حذف هذا التسجيل؟</string>
     <string name="audio_delete_body">ينتقل %1$s إلى سلة المهملات لمدة 30 يومًا. من دون الطوابع الزمنية لن يُشغّل النقر على الحبر أي شيء.</string>
+    <string name="audio_transcribing_now">يُفرَّغ على هذا الجهاز، ولا يغادره شيء.</string>
+    <string name="audio_mark_moment">تمييز اللحظة</string>
+    <string name="audio_set_keep_playing">متابعة التشغيل بعد مغادرة الدفتر</string>
+    <string name="audio_play">تشغيل</string>
+    <string name="audio_open_notebook">فتح الدفتر</string>
+    <string name="audio_close_player">إغلاق المشغّل</string>
 </resources>
