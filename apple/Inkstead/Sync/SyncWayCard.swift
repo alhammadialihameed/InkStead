@@ -123,9 +123,10 @@ private struct CloudChip: View {
         InkTapArea(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 Label {
+                    // Unavailable: the disabled color and its reason, on a sunken chip; no fading.
                     Text(verbatim: service.name)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
+                        .foregroundStyle(isAvailable ? colors.onSurface : colors.onSurfaceDisabled)
                         .lineLimit(1)
                 } icon: {
                     Image(systemName: service.transport.systemImage)
@@ -141,12 +142,11 @@ private struct CloudChip: View {
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(isAvailable ? colors.surfaceRaised : colors.surfaceSunken))
             .overlay(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .strokeBorder(isSelected ? colors.accent : colors.outline, lineWidth: isSelected ? 1.5 : 1)
             )
-            .opacity(isAvailable ? 1 : 0.5)
             .contentShape(Rectangle())
         }
         .disabled(!isAvailable)

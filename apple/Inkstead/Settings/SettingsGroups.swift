@@ -531,7 +531,7 @@ private struct GroupSections: View {
                 FirstRun.shared.showAgain()
             } label: {
                 HStack {
-                    SettingLabel("Start the welcome tour again")
+                    SettingLabel("Show the welcome again")
                     Spacer()
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))

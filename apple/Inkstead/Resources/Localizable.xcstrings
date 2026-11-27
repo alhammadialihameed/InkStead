@@ -33073,6 +33073,167 @@
           }
         }
       }
+    },
+    "Your notes stay on this iPhone either way. Sync copies them to your other devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes stay on this iPhone either way. Sync copies them to your other devices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities blijven hoe dan ook op deze iPhone. Synchroniseren kopieert ze naar je andere apparaten."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى ملاحظاتك على هذا الآيفون في الحالتين. المزامنة تنسخها إلى أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "Your notes stay on this iPad either way. Sync copies them to your other devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes stay on this iPad either way. Sync copies them to your other devices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities blijven hoe dan ook op deze iPad. Synchroniseren kopieert ze naar je andere apparaten."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى ملاحظاتك على هذا الآيباد في الحالتين. المزامنة تنسخها إلى أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "You can move the library later in Settings › General › Library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can move the library later in Settings › General › Library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt de bibliotheek later verplaatsen in Instellingen › Algemeen › Bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك نقل المكتبة لاحقًا من الإعدادات › عام › المكتبة."
+          }
+        }
+      }
+    },
+    "Right hand is used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right hand is used."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De rechterhand wordt gebruikt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُستخدم اليد اليمنى."
+          }
+        }
+      }
+    },
+    "Try it below with your finger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try it below with your finger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probeer het hieronder met je vinger."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جرّبه أدناه بإصبعك."
+          }
+        }
+      }
+    },
+    "Touch the strip with your Apple Pencil." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch the strip with your Apple Pencil."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raak de strook aan met je Apple Pencil."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المس الشريط بقلم Apple Pencil."
+          }
+        }
+      }
+    },
+    "Indexing. You can use the library now; search fills in as it goes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indexing. You can use the library now; search fills in as it goes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezig met indexeren. Je kunt de bibliotheek nu al gebruiken; zoeken vult zich gaandeweg aan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الفهرسة. يمكنك استخدام المكتبة الآن؛ يكتمل البحث تدريجيًا."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
