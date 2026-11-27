@@ -131,4 +131,21 @@ final class TableToolTests: XCTestCase {
         let ltr = TableLayout(try XCTUnwrap(InkObject(fields: fields)))
         XCTAssertEqual(ltr.cellRect(row: 0, column: 0).minX, ltr.frame.minX, accuracy: 0.01)
     }
+
+    /// A tap on a cell line or just outside the table still opens the nearest cell (the owner's beta, #173).
+    func testATapOnALineOpensTheNearestCell() throws {
+        let object = try XCTUnwrap(InkObject(fields: [
+            "id": "o-1", "type": "table", "layer": "", "z": "a0", "x": 100, "y": 50, "w": 288, "h": 56, "rot": 0, "locked": false,
+            "rows": [["id": "r1", "h": 28, "header": true], ["id": "r2", "h": 28]],
+            "cols": [["id": "c1", "w": 96], ["id": "c2", "w": 96], ["id": "c3", "w": 96]],
+            "cells": [:], "style": ["dir": "ltr", "borders": "all"],
+        ]))
+        let layout = TableLayout(object)
+        // Inside a cell: that cell.
+        XCTAssertEqual(layout.nearestCell(to: CGPoint(x: 110, y: 60)).map { [$0.row, $0.column] }, [0, 0])
+        // Just above the table, over the second column: the top cell of that column.
+        XCTAssertEqual(layout.nearestCell(to: CGPoint(x: 250, y: 46)).map { [$0.row, $0.column] }, [0, 1])
+        // Just below, past the last column: the bottom-right cell.
+        XCTAssertEqual(layout.nearestCell(to: CGPoint(x: 392, y: 110)).map { [$0.row, $0.column] }, [1, 2])
+    }
 }

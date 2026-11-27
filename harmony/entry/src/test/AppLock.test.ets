@@ -11,7 +11,8 @@ import {
   lockActionFor,
   lockedIntent,
   NotebookAccess,
-  PlainAppLockRules
+  PlainAppLockRules,
+  weakensAppLock
 } from '../main/ets/encryption/AppLockModel';
 import { AppIntent, asTypedCapture, decodeIntent, encodeIntent } from '../main/ets/capture/IntentRouter';
 import { StubLibrary } from '../main/ets/core/StubCore';
@@ -40,6 +41,16 @@ async function rejection(p: Promise<Object | void | null>): Promise<string> {
 
 export default function appLockTest() {
   describe('AppLockModel', () => {
+    // Security check (27 Nov 2026): off, later, or quick capture while locked asks for the device's unlock first.
+    it('knowsWhatMakesTheLockWeaker', 0, () => {
+      const on: AppLock = { on: true, afterMinutes: 1, quickCapture: false };
+      expect(weakensAppLock(on, { on: false, afterMinutes: 1, quickCapture: false })).assertTrue();
+      expect(weakensAppLock(on, { on: true, afterMinutes: 5, quickCapture: false })).assertTrue();
+      expect(weakensAppLock(on, { on: true, afterMinutes: 1, quickCapture: true })).assertTrue();
+      expect(weakensAppLock(on, { on: true, afterMinutes: 0, quickCapture: false })).assertFalse();
+      expect(weakensAppLock({ on: false, afterMinutes: 1, quickCapture: true }, on)).assertFalse();
+    });
+
     const rules = new PlainAppLockRules();
 
     it('readsTheSettingBackAndStartsOff', 0, () => {

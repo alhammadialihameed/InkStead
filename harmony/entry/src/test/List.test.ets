@@ -2,6 +2,7 @@
 
 import breakpointsTest from './Breakpoints.test';
 import libraryFlowTest from './LibraryFlow.test';
+import holdMenuTest from './HoldMenu.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
@@ -197,4 +198,5 @@ export default function testsuite() {
   waitingIntentsTest();
   foldTest();
   libraryFlowTest();
+  holdMenuTest();
 }

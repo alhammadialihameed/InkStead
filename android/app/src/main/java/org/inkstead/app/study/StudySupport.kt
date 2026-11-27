@@ -77,6 +77,12 @@ interface StudyLibrary {
     /** Makes a card from handwriting and adds it to its deck file. */
     fun makeInkCard(card: NewInkCardInfo): MadeCardInfo
 
+    /**
+     * Takes a card that was just made out of its deck file again (Undo on the "Added to …"
+     * snackbar, #185). False when the file has no such card any more.
+     */
+    fun removeCard(deckFile: String, block: String): Boolean
+
     /** "Update from source": draws a card's images again from its strokes. */
     fun updateInkCard(deckFile: String, block: String)
 

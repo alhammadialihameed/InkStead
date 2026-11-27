@@ -77,6 +77,8 @@ struct SyncSettingsView: View {
                 InkAlertAction(Text("Turn off sync"), role: .destructive) { store.disableSync() },
             ]
         )
+        // Revoke and Turn off can fail while Settings is a sheet: the message shows on it.
+        .storeErrorAlert(store)
     }
 
     // MARK: Off
@@ -109,7 +111,7 @@ struct SyncSettingsView: View {
             NavigationLink {
                 JoinFromCloudView()
             } label: {
-                Label("Join through your own cloud", systemImage: "externaldrive.connected.to.line.below")
+                Label("Join through your own cloud", systemImage: SyncWay.ownCloudSymbol)
             }
             .accessibilityIdentifier("sync.joinCloud")
             NavigationLink {
@@ -156,6 +158,12 @@ struct SyncSettingsView: View {
 /// Asks for Face ID, Touch ID or the passcode before something that can't
 /// be undone. A device without a passcode can't confirm, so it passes.
 enum DeviceOwner {
+    /// Whether this device can check its owner at all (a passcode is set).
+    static var canConfirm: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+
     @MainActor
     static func confirm(reason: String) async -> Bool {
         let context = LAContext()

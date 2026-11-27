@@ -8,6 +8,11 @@ import XCTest
 /// last step is "Choose how to sync"; a dimmed way can't be picked, and the
 /// button names the choice and opens what it needs.
 final class FirstRunUITests: XCTestCase {
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -74,7 +79,9 @@ final class FirstRunUITests: XCTestCase {
     /// No pen switches to the finger, and the hand is in Settings afterwards.
     @MainActor
     func testHandStepKeepsTheHandAndTheStripDraws() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
@@ -127,7 +134,9 @@ final class FirstRunUITests: XCTestCase {
     /// Sync and devices with "Use same Wi-Fi only".
     @MainActor
     func testChooseHowToSyncOpensWhatTheWayNeeds() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
