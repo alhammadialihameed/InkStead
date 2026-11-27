@@ -55,8 +55,7 @@ struct LayersPanel: View {
                                         .foregroundStyle(colors.onSurfaceMuted)
                                 }
                                 Spacer()
-                                Button(CanvasL10n.tr("Restore")) { model.restoreLayer(layer.id) }
-                                    .buttonStyle(.borderless)
+                                InkButton(CanvasL10n.tr("Restore"), variant: .quiet) { model.restoreLayer(layer.id) }
                             }
                         }
                     } header: {
@@ -67,7 +66,7 @@ struct LayersPanel: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .safeAreaInset(edge: .bottom) {
-                Button {
+                InkTapArea {
                     model.addLayer()
                 } label: {
                     Label { Text(canvas: "Add layer") } icon: { Image(systemName: "plus") }
@@ -76,7 +75,6 @@ struct LayersPanel: View {
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
                         .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
                 .disabled(!model.canAddLayer)
                 .padding(Tokens.Spacing.s3)
                 // Opaque down to the screen edge, so a long list (64 layers)
@@ -84,17 +82,22 @@ struct LayersPanel: View {
                 .background(colors.surface.ignoresSafeArea(edges: .bottom))
                 .accessibilityIdentifier("layers.add")
             }
-            .alert(CanvasL10n.tr("Rename layer"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-                TextField(CanvasL10n.tr("Name"), text: $newName)
-                Button(CanvasL10n.tr("Rename")) {
-                    if var layer = renaming, !newName.trimmingCharacters(in: .whitespaces).isEmpty {
-                        layer.name = newName
-                        model.updateLayer(layer)
-                    }
-                    renaming = nil
-                }
-                Button(CanvasL10n.tr("Cancel"), role: .cancel) { renaming = nil }
-            }
+            .inkAlert(
+                Text(canvas: "Rename layer"),
+                isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+                actions: [
+                    InkAlertAction(Text(canvas: "Cancel"), role: .cancel) { renaming = nil },
+                    // The layer is taken when the dialog is built: closing it clears `renaming` first.
+                    InkAlertAction(Text(canvas: "Rename")) { [layer = renaming] in
+                        if var layer, !newName.trimmingCharacters(in: .whitespaces).isEmpty {
+                            layer.name = newName
+                            model.updateLayer(layer)
+                        }
+                        renaming = nil
+                    },
+                ],
+                field: AnyView(InkTextField(Text(canvas: "Name"), text: $newName))
+            )
         }
     }
 
@@ -102,16 +105,12 @@ struct LayersPanel: View {
         let active = layer.id == model.activeLayerID
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(spacing: Tokens.Spacing.s2) {
-                Button {
+                InkIconButton(layer.visible ? CanvasL10n.tr("Hide layer") : CanvasL10n.tr("Show layer"),
+                              systemImage: layer.visible ? "eye" : "eye.slash") {
                     model.setLayer(layer.id, shown: !layer.visible)
-                } label: {
-                    Image(systemName: layer.visible ? "eye" : "eye.slash")
-                        .frame(width: 32, height: 32)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(layer.visible ? CanvasL10n.tr("Hide layer") : CanvasL10n.tr("Show layer"))
 
-                Button {
+                InkTapArea(inList: true) {
                     model.setActiveLayer(layer.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 1) {
@@ -127,36 +126,30 @@ struct LayersPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(active ? .isSelected : [])
 
-                Button {
+                InkIconButton(layer.locked ? CanvasL10n.tr("Unlock layer") : CanvasL10n.tr("Lock layer"),
+                              systemImage: layer.locked ? "lock.fill" : "lock.open") {
                     var next = layer
                     next.locked.toggle()
                     model.updateLayer(next)
-                } label: {
-                    Image(systemName: layer.locked ? "lock.fill" : "lock.open")
-                        .frame(width: 32, height: 32)
-                        .foregroundStyle(layer.locked ? colors.onSurface : colors.onSurfaceMuted)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(layer.locked ? CanvasL10n.tr("Unlock layer") : CanvasL10n.tr("Lock layer"))
 
-                Menu {
-                    Button(CanvasL10n.tr("Rename"), systemImage: "pencil") {
+                InkMenuButton {
+                    InkMenuItemButton(CanvasL10n.tr("Rename"), systemImage: "pencil") {
                         newName = layer.name
                         renaming = layer
                     }
-                    Button(layer.hiddenOnPage ? CanvasL10n.tr("Show on this page") : CanvasL10n.tr("Hide on this page"),
+                    InkMenuItemButton(layer.hiddenOnPage ? CanvasL10n.tr("Show on this page") : CanvasL10n.tr("Hide on this page"),
                            systemImage: "doc.badge.ellipsis") {
                         model.setLayerHiddenOnPage(layer.id, hidden: !layer.hiddenOnPage)
                     }
-                    Button(CanvasL10n.tr("Duplicate"), systemImage: "plus.square.on.square") { model.duplicateLayer(layer.id) }
+                    InkMenuItemButton(CanvasL10n.tr("Duplicate"), systemImage: "plus.square.on.square") { model.duplicateLayer(layer.id) }
                     if layer.order > (live.last?.order ?? 0) {
-                        Button(CanvasL10n.tr("Merge down"), systemImage: "arrow.down.to.line") { model.mergeLayerDown(layer.id) }
+                        InkMenuItemButton(CanvasL10n.tr("Merge down"), systemImage: "arrow.down.to.line") { model.mergeLayerDown(layer.id) }
                     }
                     Divider()
-                    Button(CanvasL10n.tr("Delete layer"), systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
+                    InkMenuItemButton(CanvasL10n.tr("Delete layer"), systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .frame(width: 32, height: 32)
@@ -164,25 +157,18 @@ struct LayersPanel: View {
                 .accessibilityLabel(CanvasL10n.tr("Layer options"))
             }
             if active {
-                HStack {
-                    Text(canvas: "Opacity")
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    Slider(value: Binding(
-                        get: { Double(layer.opacity) },
-                        set: { value in
-                            var next = layer
-                            next.opacity = Float(value)
-                            model.updateLayer(next)
-                        }
-                    ), in: 0.1...1)
-                    Text(verbatim: "\(Int((layer.opacity * 100).rounded())) %")
-                        .font(.caption.monospacedDigit())
-                        .frame(width: 44, alignment: .trailing)
-                }
+                InkSlider(Text(canvas: "Opacity"), value: Binding(
+                    get: { Double(layer.opacity) },
+                    set: { value in
+                        var next = layer
+                        next.opacity = Float(value)
+                        model.updateLayer(next)
+                    }
+                ), in: 0.1...1, valueText: Text(verbatim: "\(Int((layer.opacity * 100).rounded())) %"))
+                .font(.caption)
             }
         }
-        .listRowBackground(active ? colors.accentContainer.opacity(0.35) : colors.surfaceRaised)
+        .listRowBackground(active ? colors.accentContainer : colors.surfaceRaised)
         .accessibilityIdentifier("layers.row")
     }
 
