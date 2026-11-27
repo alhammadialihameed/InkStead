@@ -177,8 +177,19 @@ struct NotebookEditorView: View {
                 pageArea
                 if panelTrails { sidePanel }
             }
+            // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
+            .overlay(alignment: Alignment(horizontal: FoldLayout.viewsPanelHalf(hand: hand.hand), vertical: .center)) {
+                if showsViews, let width = FoldLayout.viewsPanelWidth(fold: foldOffset), let viewsModel {
+                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                        .frame(width: width)
+                        .frame(maxHeight: .infinity)
+                        .background(colors.surface)
+                        .accessibilityIdentifier("views.foldHalf")
+                        .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
+                }
+            }
             // Flow 14 (AUD-23): the note's views beside the page on iPad, so the handwriting stays in sight.
-            .inspector(isPresented: Binding(get: { showsViews && !isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            .inspector(isPresented: Binding(get: { showsViews && !isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
                 if let viewsModel {
                     NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
                         .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
@@ -250,7 +261,7 @@ struct NotebookEditorView: View {
             .inkThemed()
         }
         // On iPhone the views are a sheet (f14_note_views_*_phone).
-        .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
             if let viewsModel {
                 NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
                     .presentationDetents([.medium, .large])

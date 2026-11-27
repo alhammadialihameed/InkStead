@@ -15,6 +15,10 @@ struct LassoBar: View {
     /// Flow 14 (AUD-24): the Ask card, a popover from the bar on iPad and a sheet on iPhone.
     @State private var askCard: AIAskSelectionModel?
     @State private var aiState = AIState()
+    /// A14-1: the selection in the bar's coordinates when the card opened; nil points at the bar.
+    @State private var askAnchor: CGRect?
+    /// The bar's frame in window points, to turn the selection's frame into the bar's coordinates.
+    @State private var barFrame: CGRect = .zero
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Share as image: the picture on its way to the share sheet.
     @State private var sharedImage: EditorShareItem?
@@ -41,7 +45,11 @@ struct LassoBar: View {
             closeAsk()
         }
         .readsAIState(aiService, into: $aiState)
-        .popover(item: $askCard, arrowEdge: .bottom) { card in
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { barFrame = $0 }
+        .popover(item: $askCard,
+                 attachmentAnchor: askAnchor.map { PopoverAttachmentAnchor.rect(.rect($0)) } ?? .rect(.bounds),
+                 // Beside the selection (the arrow on the card's leading edge), above the bar otherwise.
+                 arrowEdge: askAnchor == nil ? Edge.bottom : Edge.leading) { card in
             AIAskSelectionCard(
                 model: card,
                 onClose: closeAsk,
@@ -79,6 +87,11 @@ struct LassoBar: View {
         showsMore = false
         model.flushSaves()
         let card = AIAskSelectionModel(service: service, notePath: model.notebookPath)
+        if let screen = model.selectionOnScreen {
+            askAnchor = AIAskAnchor.rect(selection: screen.selection, window: screen.window, bar: barFrame)
+        } else {
+            askAnchor = nil
+        }
         askCard = card
         Task { @MainActor in
             let selection = await model.selectionForAsk()

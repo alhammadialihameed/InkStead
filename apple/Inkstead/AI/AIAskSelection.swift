@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 
 // AUD-24 on iPad and iPhone (flow 14, `f14_ask_about_the_selection`, `f14_ask_the_answer`): Ask in the
-// lasso bar opens the Ask card. On iPad it is a popover from the selection bar, on iPhone (and in
-// compact windows) a sheet. The core makes the plan from the selection's recognized text and its
+// lasso bar opens the Ask card. On iPad it is a popover pointing at the selection (A14-1; at the selection
+// bar when the selection is off screen), on iPhone (and in compact windows) a sheet. The core makes the plan from the selection's recognized text and its
 // picture; the answer streams into the card; Put on page leaves it on the page as a blue sticky note;
 // Continue in Ask opens the full chat with the same question and answer.
 
@@ -58,6 +58,22 @@ enum AIAskCardText {
     static func plain(_ answer: String) -> String {
         answer.replacingOccurrences(of: #"\s?\[\d+(?:,\s?\d+)*\]"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Where the iPad popover points (A14-1): at the selection on the page, or at the selection bar when the
+/// selection is off screen or has no frame. Pure, for the tests.
+enum AIAskAnchor {
+    /// The least of the selection that must be on screen to point at it.
+    static let minimumVisible: CGFloat = 8
+
+    /// The part of `selection` (window points) inside `window`, in the coordinates of the bar the popover hangs
+    /// from (`bar`, window points); nil to fall back to the bar.
+    static func rect(selection: CGRect?, window: CGRect, bar: CGRect) -> CGRect? {
+        guard let selection, !selection.isNull, !selection.isEmpty, !window.isEmpty else { return nil }
+        let visible = selection.intersection(window)
+        guard !visible.isNull, visible.width >= minimumVisible, visible.height >= minimumVisible else { return nil }
+        return visible.offsetBy(dx: -bar.minX, dy: -bar.minY)
     }
 }
 
@@ -297,6 +313,12 @@ extension NotebookEditorModel {
             }
         }
         return (parts.joined(separator: "\n"), png)
+    }
+
+    /// The selection on screen and the window it is in, both in window points; nil when the page has no window.
+    var selectionOnScreen: (selection: CGRect?, window: CGRect)? {
+        guard let page = canvas?.pageView, let window = page.window else { return nil }
+        return (page.selectionFrameInWindow, window.bounds)
     }
 
     /// Where the answer's note goes: beside the selection on the side away from the page edge, else

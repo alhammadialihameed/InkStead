@@ -121,6 +121,45 @@ final class SmartNotesFlow14Tests: XCTestCase {
         XCTAssertEqual(ask.scope, .note)
     }
 
+    // MARK: A14-1: the popover points at the selection
+
+    func testPopoverPointsAtTheVisibleSelectionInTheBarsCoordinates() {
+        let window = CGRect(x: 0, y: 0, width: 1180, height: 820)
+        let bar = CGRect(x: 300, y: 700, width: 580, height: 60)
+        let rect = AIAskAnchor.rect(selection: CGRect(x: 400, y: 200, width: 160, height: 90), window: window, bar: bar)
+        XCTAssertEqual(rect, CGRect(x: 100, y: -500, width: 160, height: 90))
+        // Partly scrolled off: only the part on screen.
+        let part = AIAskAnchor.rect(selection: CGRect(x: 400, y: -50, width: 160, height: 90), window: window, bar: bar)
+        XCTAssertEqual(part, CGRect(x: 100, y: -700, width: 160, height: 40))
+    }
+
+    func testPopoverFallsBackToTheBar() {
+        let window = CGRect(x: 0, y: 0, width: 1180, height: 820)
+        let bar = CGRect(x: 300, y: 700, width: 580, height: 60)
+        XCTAssertNil(AIAskAnchor.rect(selection: nil, window: window, bar: bar))
+        XCTAssertNil(AIAskAnchor.rect(selection: .null, window: window, bar: bar))
+        XCTAssertNil(AIAskAnchor.rect(selection: CGRect(x: 0, y: -400, width: 100, height: 100), window: window, bar: bar), "off screen")
+        XCTAssertNil(AIAskAnchor.rect(selection: CGRect(x: 10, y: 816, width: 100, height: 100), window: window, bar: bar), "4 pt on screen")
+    }
+
+    // MARK: A14-2: the Views panel on the open Duo
+
+    func testViewsPanelTakesTheHalfAwayFromTheWritingHand() {
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: nil), .trailing)
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .right), .trailing)
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .left), .leading)
+    }
+
+    func testViewsPanelIsOneHalfAndNeverCrossesTheHinge() {
+        let fold = FoldLayout.foldOffset(idiom: .phone, windowWidth: 951)
+        let width = FoldLayout.viewsPanelWidth(fold: fold)
+        XCTAssertEqual(width, 476)
+        XCTAssertLessThanOrEqual(width ?? .infinity, fold ?? 0)
+        // No fold (iPad, Duo folded): the inspector or the sheet instead.
+        XCTAssertNil(FoldLayout.viewsPanelWidth(fold: FoldLayout.foldOffset(idiom: .phone, windowWidth: 466)))
+        XCTAssertNil(FoldLayout.viewsPanelWidth(fold: FoldLayout.foldOffset(idiom: .pad, windowWidth: 1180)))
+    }
+
     // MARK: Put on page
 
     func testAnswerNoteGoesBesideTheSelectionOrUnderIt() {

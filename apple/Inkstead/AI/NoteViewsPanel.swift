@@ -332,3 +332,16 @@ struct NoteViewsPanel: View {
         .inkThemed()
     }
 }
+
+extension FoldLayout {
+    /// A14-2: on the open Duo the Views panel fills one half and the page the other, so it never crosses the
+    /// hinge. Trailing by default; leading for a left-handed writer (Settings › Pen and handwriting › Writing hand).
+    static func viewsPanelHalf(hand: WritingHand?) -> HorizontalAlignment {
+        hand == .left ? .leading : .trailing
+    }
+
+    /// The panel's width on the open Duo: the half up to the hinge; nil without a fold.
+    static func viewsPanelWidth(fold: CGFloat?) -> CGFloat? {
+        halfWidth(fold: fold, margin: 0)
+    }
+}
