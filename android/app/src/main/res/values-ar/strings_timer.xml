@@ -46,4 +46,5 @@
         <item quantity="many">%1$d د في %2$d فترة</item>
         <item quantity="other">%1$d د في %2$d فترة</item>
     </plurals>
+    <string name="focus_banner">تنتظر التبويبات الأخرى والإشعارات حتى تخرج من التركيز.</string>
 </resources>

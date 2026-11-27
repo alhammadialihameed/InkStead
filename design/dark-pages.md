@@ -3,8 +3,10 @@
 The dark theme changes the app around the page. The page itself is a separate choice, under
 Settings › Appearance › Pages in dark theme:
 
-- **Paper** (default). Pages stay white and ink is shown exactly as it was written.
-- **Tinted**. Pages turn dark gray (`page-tinted`) and ink is adjusted for display.
+- **Keep light** (default). Pages stay white and ink is shown exactly as it was written.
+- **Dark**. Pages turn dark gray (`page-tinted`) and ink is adjusted for display.
+
+The words say what happens to the page (Ali, 2026-11-27, A8-3); "Paper" and "Tinted" are only the stored values.
 
 The setting (`ui.theme.darkPages`: `paper` or `tinted`) is stored once per device and applies to every
 document: notebooks, handwriting inside Markdown, PDF and ePub, study cards and scans. It has no effect in
