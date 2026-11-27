@@ -18,7 +18,8 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
     )
 
     private fun parse(query: String): Query {
-        val tokens = Regex("-?\"[^\"]*\"|\\S+").findAll(query).map { it.value }.toList()
+        // A quote may follow a key: `path:"Lab reports"` is one token, as in the core.
+        val tokens = Regex("-?[^\\s\"]*\"[^\"]*\"\\S*|\\S+").findAll(query).map { it.value }.toList()
         val groups = ArrayList<MutableList<String>>()
         val excluded = ArrayList<String>()
         val tags = ArrayList<String>()

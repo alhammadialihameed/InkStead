@@ -54,6 +54,33 @@ object SearchSyntax {
 
     /** The query for a tag, including nested tags: `tag:#a/b`. */
     fun tagQuery(tag: String): String = "tag:#" + tag.removePrefix("#")
+
+    private fun token(key: String) = Regex("(^|\\s)$key:(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+
+    /** The value of `key:` in [query] (quotes taken off), or null. */
+    fun valueOf(query: String, key: String): String? = token(key).find(query)?.groupValues?.get(2)?.trim('"')?.takeIf { it.isNotEmpty() }
+
+    /** [query] with `key:value` set (replacing an earlier one), or taken out for a null [value]. */
+    fun withValue(query: String, key: String, value: String?): String {
+        val without = query.replace(token(key), " ").replace(Regex("\\s+"), " ").trim()
+        if (value.isNullOrEmpty()) return without
+        val v = if (value.any { it.isWhitespace() }) "\"$value\"" else value
+        return if (without.isEmpty()) "$key:$v " else "$without $key:$v "
+    }
+
+    /** The folder filter, `path:Biology/Cells`. */
+    fun folderOf(query: String): String? = valueOf(query, "path")?.trim('/')
+
+    fun withFolder(query: String, folder: String?): String = withValue(query, "path", folder)
+
+    /** The tag filter, `tag:#topic`, without the `#`. */
+    fun tagOf(query: String): String? = valueOf(query, "tag")?.removePrefix("#")
+
+    fun withTag(query: String, tag: String?): String = withValue(query, "tag", tag?.let { "#" + it.removePrefix("#") })
+
+    /** [query] with the kind, folder and tag filters taken out (the words stay). */
+    fun withoutFilters(query: String): String =
+        withTag(withFolder(kindOf(query)?.let { toggleKind(query, it) } ?: query, null), null)
 }
 
 /**
