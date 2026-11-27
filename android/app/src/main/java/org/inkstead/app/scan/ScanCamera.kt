@@ -120,7 +120,6 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
     LaunchedEffect(Unit) { if (!hasCameraPermission(context)) onDenied() }
     LaunchedEffect(flow.flash) {
         capture.flashMode = when (flow.flash) {
-            ScanFlow.Flash.Auto -> ImageCapture.FLASH_MODE_AUTO
             ScanFlow.Flash.On -> ImageCapture.FLASH_MODE_ON
             ScanFlow.Flash.Off -> ImageCapture.FLASH_MODE_OFF
         }
@@ -238,7 +237,6 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
 private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onReview: () -> Unit) {
     val flashName = stringResource(
         when (flow.flash) {
-            ScanFlow.Flash.Auto -> R.string.scan_flash_auto
             ScanFlow.Flash.On -> R.string.scan_flash_on
             ScanFlow.Flash.Off -> R.string.scan_flash_off
         },
@@ -267,12 +265,10 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
             flashName,
             stringResource(R.string.scan_flash_state, flashName),
             "scanFlash",
+            on = flow.flash == ScanFlow.Flash.On,
         ) {
-            flow.flash = when (flow.flash) {
-                ScanFlow.Flash.Auto -> ScanFlow.Flash.On
-                ScanFlow.Flash.On -> ScanFlow.Flash.Off
-                ScanFlow.Flash.Off -> ScanFlow.Flash.Auto
-            }
+            // C6 (Ali 2026-11-27): one toggle, as in the design and the element.
+            flow.flash = if (flow.flash == ScanFlow.Flash.On) ScanFlow.Flash.Off else ScanFlow.Flash.On
         }
         RailButton(R.drawable.ic_filter, filterName, stringResource(R.string.scan_filter_new, filterName), "scanCameraFilter") {
             flow.cameraFilter = when (flow.cameraFilter) {
@@ -396,7 +392,8 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                     Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
                 }
                 Text(
-                    stringResource(R.string.scan_denied_title),
+                    // Flow 10 bug: a device without a camera is not a permission problem.
+                    stringResource(if (noCamera) R.string.scan_no_camera_title else R.string.scan_denied_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ink.onSurface,
@@ -416,9 +413,68 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanOpenSettings"))
                 }
-                InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"))
-                InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
+                // Without a camera, Import is the only way on: the primary button, and Close (design).
+                InkButton(
+                    stringResource(R.string.scan_import_instead),
+                    onImport,
+                    style = if (noCamera) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"),
+                )
+                InkButton(stringResource(if (noCamera) R.string.close else R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
             }
+        }
+    }
+}
+
+/** Whether "Start a scan" was shown on this device (C2): it comes once, before the first camera request. */
+internal object ScanStart {
+    private const val KEY = "scan.startShown"
+
+    fun shown(context: android.content.Context): Boolean =
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun markShown(context: android.content.Context) {
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
+    }
+}
+
+/**
+ * "Start a scan" (flow 10, Ali 2026-11-27 C2): what the camera is for, before the system asks for it. Only on the own
+ * camera; the system scanner needs no permission. Its first point says crops are fixed by hand until the core finds
+ * edges (C3).
+ */
+@Composable
+internal fun ScanStartScreen(onContinue: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+    val ink = LocalInkColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart"),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(Spacing.s6),
+        ) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(ink.accentContainer), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
+            }
+            Text(
+                stringResource(R.string.scan_start_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            listOf(R.string.scan_start_point1, R.string.scan_start_point2, R.string.scan_start_point3).forEachIndexed { i, point ->
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth()) {
+                    Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink.accent)
+                    Text(stringResource(point), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                }
+            }
+            InkButton(stringResource(R.string.scan_start_continue), onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartContinue"))
+            InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Quiet, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartImport"))
+            InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanStartClose"))
         }
     }
 }
