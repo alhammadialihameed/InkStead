@@ -169,6 +169,10 @@ final class InkGalleryUITests: XCTestCase {
             XCTAssertTrue(picker.waitForExistence(timeout: 10), batch.joined(separator: ", "))
             for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
                 picker.buttons[theme].tap()
+                // Let the page settle in its new theme before the audit, without asking the app anything: run right
+                // after the tap, the Dynamic Type audit failed text that passed 2.3 s later (iPad r9 against b5b), and a
+                // whole-tree query here to wait on crashed the app in its hierarchy snapshot.
+                Thread.sleep(forTimeInterval: 2.5)
                 // Known from the batch, not asked of the app: a query over the whole tree after every theme faulted in
                 // every element each time, and the app crashed (SIGSEGV) in such a hierarchy snapshot on iPad.
                 let hasMonth = batch.contains("Calendar")
