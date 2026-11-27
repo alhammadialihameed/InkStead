@@ -70,35 +70,34 @@ internal fun BarRule() {
 }
 
 /**
- * The two lines at the start of a reader bar (flow 4): where the reader is ("Chapter 4 · Page 112
- * of 486", or "7 · The pendulum clock") muted over the title in the reading face.
+ * The two lines at the start of a reader bar (flow 4, M3 small top app bar): where the reader is ("Chapter 4 · Page 112
+ * of 486", or "7 · The pendulum clock") as the title, the book's name under it. Phones show only the place.
  */
 @Composable
 internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifier = Modifier, onContextClick: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
+    val compact = org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val place = context?.takeIf { it.isNotEmpty() }
     Column(modifier) {
-        if (!context.isNullOrEmpty()) {
+        Text(
+            place ?: title,
+            // A book's own words ("1 · Shadows and water") keep their direction in an Arabic app.
+            style = MaterialTheme.typography.titleLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+            color = ink.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = (if (place != null && onContextClick != null) Modifier.clickable(onClick = onContextClick) else Modifier)
+                .then(if (place != null) Modifier.testTag("pageIndicator") else Modifier),
+        )
+        if (place != null && !compact) {
             Text(
-                context,
-                // A book's own words ("1 · Shadows and water") keep their direction in an Arabic app.
+                title,
                 style = MaterialTheme.typography.labelMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = (if (onContextClick != null) Modifier.clickable(onClick = onContextClick) else Modifier).testTag("pageIndicator"),
             )
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = org.inkstead.app.design.ReadingFont,
-                fontWeight = FontWeight.SemiBold,
-                textDirection = androidx.compose.ui.text.style.TextDirection.Content,
-            ),
-            color = ink.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
