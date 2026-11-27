@@ -56,4 +56,5 @@
     <string name="tips_seen_base">Tap a cell to change a note</string>
     <string name="untitled_notebook">Untitled notebook</string>
     <string name="first_notebook_saved_as">Saved as %1$s. Rename it any time.</string>
+    <string name="reduce_motion_off">Off</string>
 </resources>

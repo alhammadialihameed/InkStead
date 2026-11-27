@@ -189,14 +189,14 @@ internal fun TapTimeoutRow(settings: AppSettings, tag: String) {
     )
 }
 
-/** Settings › Accessibility › Reduce motion: follows the system, or on. */
+/** Settings › Accessibility › Reduce motion: System / On / Off (flow 8; Off keeps animations whatever the system says). */
 @Composable
 internal fun ReduceMotionRow(settings: AppSettings) {
     SettingMenuRow(
         stringResource(R.string.a11y_reduce_motion),
-        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on)),
-        if (settings.reduceMotion) 1 else 0,
-        { settings.updateReduceMotion(it == 1) },
+        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on), stringResource(R.string.reduce_motion_off)),
+        settings.motionChoice,
+        { settings.updateMotion(it) },
         "settingsReduceMotion",
         detail = stringResource(R.string.reduce_motion_detail),
         scope = SettingScope.FollowsYou,
