@@ -255,8 +255,9 @@ private struct LooksSheetHost: ViewModifier {
                 case .cover(let entry): CoverSheet(entry: entry)
                 }
             }
-            // A small picker: half the screen on an iPhone first (HIG: Sheets).
-            .presentationDetents([.medium, .large])
+            // A small picker: half the screen on an iPhone first (HIG: Sheets). On an iPad the form sheet keeps its
+            // full height: a medium detent there cut the symbols off (batch 3d).
+            .presentationDetents(UIDevice.current.userInterfaceIdiom == .phone ? [.medium, .large] : [.large])
             .environment(store)
             .inkThemed()
         }
