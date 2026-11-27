@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -412,6 +413,7 @@ private fun TasksHead(
     onAdd: () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -427,10 +429,12 @@ private fun TasksHead(
             color = ink.onSurfaceMuted,
             modifier = Modifier.weight(1f).testTag("tasksSubtitle"),
         )
-        if (!sidebarViews && TaskViews.saved.isNotEmpty()) {
+        // T4 (Ali 2026-11-27): one Views menu on both devices: All tasks, the saved views, todo.txt and calendar.txt.
+        run {
             var menu by remember { mutableStateOf(false) }
+            val kbSettings = remember { org.inkstead.app.knowledge.KnowledgeSettings.forApp(context) }
             Box {
-                BarButton(view?.name ?: stringResource(R.string.kb_saved_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
+                BarButton(view?.name ?: stringResource(R.string.kb_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.kb_all_tasks)) }, onClick = {
                         menu = false
@@ -447,6 +451,29 @@ private fun TasksHead(
                             },
                         )
                     }
+                    HorizontalDivider(color = ink.outline)
+                    DropdownMenuItem(
+                        text = { Text("todo.txt") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_checklist), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            org.inkstead.app.knowledge.KnowledgeNav.openDoc(
+                                org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, kbSettings[org.inkstead.app.knowledge.KnowledgeSettings.TODO_PATH]),
+                            )
+                        },
+                        modifier = Modifier.testTag("viewsTodo"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("calendar.txt") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_calendar), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            org.inkstead.app.knowledge.KnowledgeNav.openDoc(
+                                org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.CALENDAR, kbSettings[org.inkstead.app.knowledge.KnowledgeSettings.CALENDAR_PATH]),
+                            )
+                        },
+                        modifier = Modifier.testTag("viewsCalendar"),
+                    )
                 }
             }
         }
