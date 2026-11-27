@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -464,51 +465,31 @@ private fun MessageRow(
                     VoiceMessageKind.Voice -> VoiceBubble(state, message, onMore = { menu = true })
                 }
             }
-            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            // The message's actions: an M3 menu on tablets, one sheet on phones with the message first (R15).
+            val actions = buildList<MessageAction> {
                 if (message.text.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.voice_copy)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
-                        onClick = { menu = false; clipboard.setText(AnnotatedString(message.text)) },
-                    )
+                    add(MessageAction(stringResource(R.string.voice_copy), R.drawable.ic_copy) { clipboard.setText(AnnotatedString(message.text)) })
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (message.kind == VoiceMessageKind.Voice) R.string.voice_edit_transcript else R.string.voice_edit)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_text), null) },
-                    onClick = { menu = false; onEdit() },
-                )
+                add(MessageAction(stringResource(if (message.kind == VoiceMessageKind.Voice) R.string.voice_edit_transcript else R.string.voice_edit), R.drawable.ic_text) { onEdit() })
                 if (message.kind == VoiceMessageKind.Voice && message.audioPath != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.voice_transcribe_again)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_repeat), null) },
-                        trailingIcon = { Text(stringResource(R.string.voice_accurate), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) },
-                        onClick = {
-                            menu = false
+                    add(
+                        MessageAction(stringResource(R.string.voice_transcribe_again), R.drawable.ic_kb_repeat, trailing = stringResource(R.string.voice_accurate)) {
                             SpeechQueue.queue(message.audioPath, SpeechPrefs(context).load().jobOptions(again = true), user = true)
                         },
                     )
                     // Another language for a message the detection got wrong (AUD-07 point 7).
                     SpeechSettings.languages.filter { it != "auto" && it != message.lang }.take(3).forEach { code ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.voice_transcribe_in, languageName(code))) },
-                            onClick = {
-                                menu = false
+                        add(
+                            MessageAction(stringResource(R.string.voice_transcribe_in, languageName(code)), null) {
                                 SpeechQueue.queue(message.audioPath, SpeechPrefs(context).load().jobOptions(again = true, lang = code), user = true)
                             },
                         )
                     }
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.voice_move_to_note)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_note), null) },
-                    onClick = { menu = false; onMove() },
-                )
+                add(MessageAction(stringResource(R.string.voice_move_to_note), R.drawable.ic_note) { onMove() })
                 if (message.text.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.voice_make_task)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_tasks), null) },
-                        onClick = {
-                            menu = false
+                    add(
+                        MessageAction(stringResource(R.string.voice_make_task), R.drawable.ic_tasks) {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) {
                                     runCatching { KnowledgeBridge.library(state.repository.library).todoAdd("todo.txt", SpeechLogic.taskText(message)) }.isSuccess
@@ -518,11 +499,64 @@ private fun MessageRow(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.voice_delete), color = ink.danger) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, tint = ink.danger) },
-                    onClick = { menu = false; onDelete() },
-                )
+                add(MessageAction(stringResource(R.string.voice_delete), R.drawable.ic_trash, danger = true) { onDelete() })
+            }
+            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) {
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    actions.forEach { a ->
+                        DropdownMenuItem(
+                            text = { Text(a.label, color = if (a.danger) ink.danger else ink.onSurface) },
+                            leadingIcon = if (a.icon != null) {
+                                { Icon(painterResource(a.icon), null, tint = if (a.danger) ink.danger else ink.onSurfaceMuted) }
+                            } else {
+                                null
+                            },
+                            trailingIcon = if (a.trailing != null) {
+                                { Text(a.trailing, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) }
+                            } else {
+                                null
+                            },
+                            onClick = { menu = false; a.onClick() },
+                        )
+                    }
+                }
+            } else if (menu) {
+                org.inkstead.app.design.InkBottomSheet(onDismissRequest = { menu = false }, modifier = Modifier.testTag("voiceMessageSheet")) {
+                    Column(Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2)) {
+                        when (message.kind) {
+                            VoiceMessageKind.Voice -> VoiceBubble(state, message, onMore = {})
+                            else -> Text(
+                                message.text,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
+                                color = ink.onSurface,
+                                maxLines = 6,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = ink.outline)
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.s4)) {
+                        actions.forEach { a ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { menu = false; a.onClick() }
+                                    .padding(horizontal = Spacing.s6),
+                            ) {
+                                if (a.icon != null) {
+                                    Icon(painterResource(a.icon), null, tint = if (a.danger) ink.danger else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+                                } else {
+                                    Spacer(Modifier.size(22.dp))
+                                }
+                                Text(a.label, style = MaterialTheme.typography.bodyLarge, color = if (a.danger) ink.danger else ink.onSurface, modifier = Modifier.weight(1f))
+                                a.trailing?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1127,3 +1161,6 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
+
+/** One action on a voice note, shared by the tablet menu and the phone sheet (R15). */
+private class MessageAction(val label: String, val icon: Int?, val danger: Boolean = false, val trailing: String? = null, val onClick: () -> Unit)
