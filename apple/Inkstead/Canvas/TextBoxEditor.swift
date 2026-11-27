@@ -84,6 +84,15 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         if superview != nil { grow() }
     }
 
+    /// The bar is made again once the box is in a window: only then is the room beside the keyboard known (the
+    /// Duo's cover keeps a column at its trailing edge for the system).
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        inputAccessoryView = makeAccessory()
+        if isFirstResponder { reloadInputViews() }
+    }
+
     // MARK: Keyboard
 
     /// In a table cell, Tab and Shift-Tab move between cells instead of typing a tab.
@@ -132,8 +141,11 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         }
         // At the accessibility text sizes on a narrow screen the six buttons and Done do not fit
         // the bar: the first three stay, the rest go under More, so Done stays in view (HIG Toolbars).
-        let crowded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            && traitCollection.horizontalSizeClass == .compact
+        // Also where the bar has under 400 pt (the Duo's cover: 342 pt beside its system column, run 4), or iOS
+        // puts the last buttons and Done under its own overflow, and Done can't be seen.
+        let usable = window.map { $0.bounds.width - $0.safeAreaInsets.left - $0.safeAreaInsets.right } ?? .infinity
+        let crowded = (traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            && traitCollection.horizontalSizeClass == .compact) || usable < 400
         var items: [UIBarButtonItem]
         if crowded {
             items = actions.prefix(3).map(item)

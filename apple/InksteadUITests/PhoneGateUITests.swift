@@ -168,6 +168,18 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testConvertToShapesInTheLassoMenuOnAPhone() {
         let (app, canvas) = open()
+        // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
+        // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
+        // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
+        app.buttons["tool.fan"].tap()
+        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+        XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
+        if ballpoint.isSelected {
+            app.buttons["tool.fan"].tap()
+        } else {
+            ballpoint.tap()
+        }
+        XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
@@ -332,7 +344,7 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.325, dy: 0.515), to: CGVector(dx: 0.34, dy: 0.50))
         drag(canvas, from: CGVector(dx: 0.34, dy: 0.50), to: CGVector(dx: 0.34, dy: 0.56))
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed · 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")

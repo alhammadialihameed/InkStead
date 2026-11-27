@@ -77,6 +77,8 @@ final class LibrarySidebarUITests: XCTestCase {
     func testTheNotesHomeEndsWithTrashAndMyLibrary() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone's Notes home")
         let app = launch()
+        // The open Duo has the iPad layout: its sidebar is checked by the test above.
+        try XCTSkipIf(PhoneLibrary.usesTabletShell(app), "the open Duo has the sidebar, not the Notes home")
         PhoneLibrary.showNotes(app)
         let allNotes = app.buttons["notes.allNotes"].firstMatch
         let tags = app.buttons["notes.tags"].firstMatch
