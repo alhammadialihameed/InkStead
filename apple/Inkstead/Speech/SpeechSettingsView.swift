@@ -18,6 +18,7 @@ struct SpeechSettingsView: View {
 
     private var library: SpeechLibraryBackend? { store?.backend as? SpeechLibraryBackend }
     private var ramMb: UInt64 { SpeechSettings.deviceRamMb }
+    @Bindable private var audioSettings = AudioSettings.shared
 
     var body: some View {
         List {
@@ -27,8 +28,11 @@ struct SpeechSettingsView: View {
                 } label: {
                     Text(speech: "Record by")
                 }
-                InkToggle(isOn: $settings.liveTranscript) { Text(speech: "Live transcript while recording") }
-                    .accessibilityIdentifier("speech.live")
+                InkToggle(isOn: $settings.liveTranscript) {
+                    SettingLabel(Text(speech: "Live transcript while recording"),
+                                 detail: Text(speech: "Uses more battery; pauses when the battery is low"))
+                }
+                .accessibilityIdentifier("speech.live")
             } header: {
                 Text(speech: "Voice notes")
             } footer: {
@@ -36,10 +40,20 @@ struct SpeechSettingsView: View {
             }
 
             Section {
-                InkPicker(selection: $settings.when) {
-                    ForEach(TranscribeWhen.allCases) { Text(verbatim: $0.title).tag($0) }
-                } label: {
-                    Text(speech: "Transcribe")
+                // After a recording: Ask (the default), Always or Never (AUD-01, flow 5 R2); While charging is a
+                // choice of Always.
+                SegmentedSettingRow(title: Text(speech: "After a recording"), identifier: "speech.afterRecording", stacked: true) {
+                    InkSegmentedControl(
+                        Text(speech: "After a recording"),
+                        selection: Binding(get: { audioSettings.afterStop }, set: { SpeechAfterRecording.choose($0) }),
+                        segments: AfterStopChoice.allCases.map { InkSegment($0, Text(verbatim: $0.shortTitle)) }
+                    )
+                }
+                if audioSettings.afterStop == .always {
+                    InkToggle(isOn: Binding(get: { settings.when == .charging }, set: { settings.when = $0 ? .charging : .now })) {
+                        Text(speech: "While charging")
+                    }
+                    .accessibilityIdentifier("speech.whileCharging")
                 }
                 InkPicker(selection: $settings.language) {
                     ForEach(SpeechSettings.languages, id: \.self) { Text(verbatim: SpeechSettings.languageName($0)).tag($0) }
@@ -464,5 +478,15 @@ struct SpeechSettingsView: View {
             }
             monitor.start(queue: DispatchQueue(label: "org.inkstead.speech.network"))
         }
+    }
+}
+
+/// "After a recording" (R2): Ask, Always or Never for the notebook's recordings. Only Always waits for the charger
+/// when While charging is on; Ask and Never leave the queue to run at once, so a Transcribe the user asks for and
+/// voice notes start right away.
+enum SpeechAfterRecording {
+    static func choose(_ choice: AfterStopChoice, audio: AudioSettings = .shared, speech: SpeechSettings = .shared) {
+        audio.afterStop = choice
+        if choice != .always || speech.when == .manual { speech.when = .now }
     }
 }

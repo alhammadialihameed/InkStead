@@ -230,7 +230,9 @@ final class RecordingController {
         if now - lastSpaceCheck > 30 {
             lastSpaceCheck = now
             if Self.freeSpace < Self.stopBelow {
-                notice = AudioL10n.tr("Storage is almost full, so the recording stopped. Everything up to now is saved.")
+                notice = AudioL10n.format(
+                    "Storage is almost full, so the recording stopped. Everything up to now is saved (%@).", AudioTime.clock(status.elapsedMs)
+                )
                 Task { @MainActor in _ = await self.stopAndKeep() }
             }
         }

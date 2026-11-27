@@ -490,6 +490,10 @@ struct NotebookEditorView: View {
                         ))
                         .padding(.horizontal, Tokens.Spacing.s4)
                 }
+                // The phone's recording bar and the player, above the tray (flow 5 R1, R3).
+                if model.hasAudio, model.strokeReplay == nil {
+                    EditorAudioBottom(model: model, isCompact: isCompact)
+                }
                 if model.strokeReplay != nil {
                     // The replay bar takes the tray's place (`e2-replay`, `e2-phone-replay`).
                     StrokeReplayBar(model: model, compact: isCompact)
@@ -705,17 +709,24 @@ private struct EditorTitleBar: View {
                 .padding(.trailing, Tokens.Spacing.s2)
 
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
-                RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }
+                RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
                     .transition(.inkSlide(.top))
                     .popover(isPresented: $model.audio.showsRecordingCard) {
                         RecordingCard(
                             recorder: recorder,
+                            onMark: model.recordingMarked,
+                            onRename: { model.nameMark($0, number: $1) },
                             onStop: { Task { await model.stopRecording() } },
                             onClose: { model.audio.showsRecordingCard = false }
                         )
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
                     }
+                    .padding(.trailing, Tokens.Spacing.s1)
+            } else if model.hasAudio, model.playerRecording != nil, !model.audio.panelOpen {
+                // The hidden player comes back from the same place in the title bar (flow 5 R3).
+                ShowPlayerCapsule(player: .shared) { model.openAudioPanel() }
+                    .transition(.inkSlide(.top))
                     .padding(.trailing, Tokens.Spacing.s1)
             }
 
@@ -737,10 +748,17 @@ private struct EditorTitleBar: View {
             // Find and Info are in More (Ali, 2026-11-26).
             if !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
                 divider
-                insertGroup
+                if model.hasCanvas || !model.isRecordingHere { insertGroup }
                 if model.hasAudio {
-                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.panelOpen, action: model.toggleAudioPanel) {
+                    // Audio opens the notebook's recordings (flow 5 `recordings`); a row plays in the player.
+                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.showsRecordings, action: model.showRecordings) {
                         Image(systemName: "waveform")
+                    }
+                    .popover(isPresented: Binding(get: { model.audio.showsRecordings && !isCompact },
+                                                  set: { if !$0 { model.audio.showsRecordings = false } })) {
+                        RecordingsList(model: model, player: .shared) { model.audio.showsRecordings = false }
+                            .presentationCompactAdaptation(.popover)
+                            .inkThemed()
                     }
                     // The transcript beside the page (flow 5, Transcript).
                     if model.speechLibrary != nil {
@@ -830,7 +848,8 @@ private struct EditorTitleBar: View {
                     model.canvasSheet = .photos
                 }
             }
-            if model.hasAudio {
+            // While this notebook records, the capsule does the microphone's job (flow 5 R5).
+            if model.hasAudio, !model.isRecordingHere {
                 recordButton
             }
         }
@@ -992,7 +1011,7 @@ private struct EditorTitleBar: View {
                                     kind: .action { Task { await model.startRecording() } }))
             }
             work.append(MoreRow(id: "editor.more.audio", title: Text("Recordings and transcript"), symbol: "waveform",
-                                kind: .action(model.toggleAudioPanel)))
+                                kind: .action(model.showRecordings)))
             if isCompact, model.speechLibrary != nil {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
