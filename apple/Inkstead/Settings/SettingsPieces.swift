@@ -84,8 +84,8 @@ enum SettingsRestore {
             Task { await StudyReminder.apply(nil) }
         case .privacy:
             let lock = AppLockController.shared
-            lock.setAfter(.immediately)
-            lock.setQuickCapture(true)
+            // One change, checked once if it weakens the lock (quick capture back on).
+            Task { await lock.change(AppLockValue(on: lock.value.on, afterMinutes: AppLockAfter.immediately.rawValue, quickCapture: true)) }
         case .accessibility:
             DisplaySettings.shared.setIncreaseContrast(false)
             settings.setFlag(SyncedSetting.reduceMotion, false)

@@ -21,6 +21,7 @@ public struct InkComposer: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @FocusState private var focused: Bool
 
@@ -44,7 +45,7 @@ public struct InkComposer: View {
     private var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let target = motion.hitTarget
         HStack(alignment: .bottom, spacing: Tokens.Spacing.s2) {
             TextField(text: $text, prompt: prompt.foregroundStyle(ComposerTokens.placeholder(colors)), axis: .vertical) { prompt }

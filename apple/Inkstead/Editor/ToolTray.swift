@@ -213,12 +213,16 @@ private struct ToolOptionsContent: View {
                     }
                 }
                 if model.shapeKind.isPointKind {
-                    // Point by point (PEN-33, shapes T10): the hint above the page on a tablet.
-                    Text(canvas: "Tap the first point to close · Done")
+                    // Point by point (PEN-33, shapes T10): the hint, and Done as a real button once there is a line.
+                    Text(canvas: "Tap the first point to close")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(2)
                         .frame(maxWidth: 220)
+                    if model.pointShapePoints.count > 1 {
+                        InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                            .accessibilityIdentifier("shape.pointsDone")
+                    }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -332,6 +336,8 @@ struct PhoneToolBar: View {
             PenBoxView(model: model)
                 .inkThemed()
                 .presentationDetents(sheetDetents)
+                // f12_fill_phone: no scrim; the page stays live under the pen box up to its middle height.
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .sheet(isPresented: $model.showsMoreTools) {
             MoreToolsView(model: model) { model.showsMoreTools = false }
@@ -356,6 +362,12 @@ struct PhoneToolBar: View {
             PenBoxButton(model: model)
             separator
             if width { widthButton }
+            // A shape made point by point (shapes T10): Done ends it, on the phone too.
+            if model.canvasDrawsPointShape, model.pointShapePoints.count > 1 {
+                InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                    .fixedSize()
+                    .accessibilityIdentifier("shape.pointsDone")
+            }
             barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
                     isOn: model.toolIsOffBar) {
                 model.showsMoreTools = true
@@ -391,10 +403,16 @@ struct PhoneToolBar: View {
     /// The pen in hand with its ink: tap opens the fan; hold and slide picks a tool.
     private var penButton: some View {
         ZStack(alignment: .bottomTrailing) {
-            InkIconView(icon: currentIcon, size: 24)
-                .foregroundStyle(colors.onAccent)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().fill(colors.accent))
+            // The drawn pen, as on the iPad's tray (Ali, 27 Nov: drawn pens on the iPhone too); a tool without a
+            // drawing, and e-ink, keep the glyph.
+            if !DisplaySettings.shared.eink, let glyph = TrayGlyph(currentIcon) {
+                PhoneToolDrawing(glyph: glyph, ink: inkColor(model.tool.pen), selected: true)
+            } else {
+                InkIconView(icon: currentIcon, size: 24)
+                    .foregroundStyle(colors.onAccent)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .background(Circle().fill(colors.accent))
+            }
             if model.tool.pen != nil {
                 Circle()
                     .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
@@ -480,31 +498,68 @@ struct PhoneToolBar: View {
                     .transition(.scale(scale: 0.4).combined(with: .opacity)
                         .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
             }
+            // f12_fan_phone: over the tool in hand, what a second tap does.
+            if let active = zip(fan, spots).first(where: { isActive($0.0) }) {
+                let spot = CGPoint(x: active.1.x, y: active.1.y - Self.item / 2 - Tokens.Spacing.s3)
+                Text("Tap again for its panel")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(colors.surfaceRaised))
+                    .fixedSize()
+                    .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - spot.x, y: spot.y) : spot)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
         }
         .frame(width: barWidth, height: 1, alignment: .topLeading)
     }
 
+    /// Whether `item` is the tool in hand (More tools: a tool from there is).
+    private func isActive(_ item: ToolbarTool) -> Bool {
+        item.editorTool == nil ? model.toolIsOffBar : model.tool == item.editorTool
+    }
+
+    /// A pen's ink for its drawing, the accent for a tool without ink.
+    private func inkColor(_ pen: InkTool?) -> Color {
+        guard let pen, let hex = model.styles[pen]?.color else { return colors.accent }
+        return InkColor(hex: hex)?.color ?? colors.accent
+    }
+
     private func fanItem(_ item: ToolbarTool) -> some View {
         let isMore = item.editorTool == nil
-        let isActive = isMore ? model.toolIsOffBar : model.tool == item.editorTool
+        let isActive = self.isActive(item)
         let isHovered = hovered == item.accessibilityID
+        let icon = isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon
         return InkTapArea {
             pick(item)
         } label: {
-            InkIconView(icon: isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon, size: 22)
-                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: Self.item, height: Self.item)
-                .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(Circle().strokeBorder(isHovered ? colors.accent : colors.outlineStrong, lineWidth: isHovered ? 2 : 1))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                .scaleEffect(isHovered ? 1.12 : 1)
-                .contentShape(Circle())
+            Group {
+                // Drawn pens and tools, as on the iPad (Ali, 27 Nov); only More tools is a glyph.
+                if !isMore, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+                    TrayObject(glyph: glyph, color: inkColor(item.editorTool?.pen))
+                        .frame(width: 16, height: 47)
+                        .offset(y: 9)
+                } else {
+                    InkIconView(icon: icon, size: 22)
+                        .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
+                }
+            }
+            .frame(width: Self.item, height: Self.item)
+            .clipShape(Circle())
+            .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(isHovered || isActive ? colors.accent : colors.outlineStrong, lineWidth: isHovered || isActive ? 2 : 1))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .scaleEffect(isHovered ? 1.12 : 1)
+            .contentShape(Circle())
         }
         .accessibilityLabel(item.title)
         .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
         .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityHint(isActive ? Text("Tap again for its panel") : Text(verbatim: ""))
     }
 
     private func pick(_ item: ToolbarTool) {
@@ -949,5 +1004,25 @@ private struct EraserOptions: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The pen in hand on the iPhone's bar: its drawing standing in a 44 pt circle with the accent ring (tool-tray,
+/// iPhone: drawn pens as on the iPad).
+struct PhoneToolDrawing: View {
+    let glyph: TrayGlyph
+    let ink: Color
+    var selected = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        TrayObject(glyph: glyph, color: ink)
+            .frame(width: 16, height: 47)
+            .offset(y: 9)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .clipShape(Circle())
+            .background(Circle().fill(colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2 : 1))
     }
 }

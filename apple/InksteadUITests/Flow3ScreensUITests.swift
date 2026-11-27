@@ -63,8 +63,14 @@ final class Flow3ScreensUITests: XCTestCase {
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<6 where !element.exists || !element.isHittable {
-            app.swipeUp()
+        // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
+        // not shown").
+        let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
+        // Slow drags, and a wait after each: a lazy grid drops a row that glides past between `exists` and
+        // `isHittable` (open Duo, batch 2: "No matches … The pendulum").
+        for _ in 0..<8 {
+            if element.waitForExistence(timeout: 1), element.isHittable { break }
+            if column.exists { column.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
     }
 
