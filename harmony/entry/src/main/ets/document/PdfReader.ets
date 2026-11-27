@@ -129,8 +129,11 @@ export struct PdfReader {
   @State showFields: boolean = true;
 
   // Tools
-  // Read A1 opens with Annotate on: the pen tray, fingers as the device setting says.
-  @State tool: string = PEN_TOOLS[0];
+  // Flow 4 P1 (Ali, 26 Nov 2026): the PDF opens for reading; Annotate brings out the tray. A stylus writes in every
+  // mode with the last pen; a finger selects text while reading.
+  @State tool: string = 'text';
+  /** The last pen picked, for the stylus while reading. */
+  @State lastPen: string = PEN_TOOLS[0];
   @State penColors: string[] = DEFAULT_PEN_COLORS.slice();
   @State penWidths: number[] = DEFAULT_PEN_WIDTHS.slice();
   @State eraserPartial: boolean = false;
@@ -301,6 +304,7 @@ export struct PdfReader {
             PdfCanvas({
               controller: this.view,
               tool: this.tool,
+              readingPen: this.lastPen,
               color: this.currentColor(),
               penWidth: this.currentWidth(),
               eraserPartial: this.eraserPartial,
@@ -501,8 +505,11 @@ export struct PdfReader {
         .id('docPageField')
         this.barRule()
       }
-      this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
-      this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      // Flow 4 P2 (Ali, 26 Nov 2026): Undo and Redo only while Annotate is on; on a phone they are More's first rows.
+      if (this.annotating() && this.usesPanel()) {
+        this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
+        this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      }
       if (this.usesPanel()) {
         this.barRule()
         this.barButton(IconPaths.pencil, $r('app.string.reader_annotate'), 'docAnnotate', () => this.toggleAnnotate())
@@ -573,6 +580,18 @@ export struct PdfReader {
   @Builder
   moreMenu() {
     Menu() {
+      if (!this.usesPanel() && this.annotating()) {
+        MenuItemGroup() {
+          MenuItem({ content: $r('app.string.undo') })
+            .enabled(this.canUndo)
+            .onClick(() => this.undo())
+            .id('docUndo')
+          MenuItem({ content: $r('app.string.redo') })
+            .enabled(this.canRedo)
+            .onClick(() => this.redo())
+            .id('docRedo')
+        }
+      }
       if (!this.usesPanel()) {
         MenuItem({ content: $r('app.string.reader_annotate') })
           .selected(this.annotating())
@@ -1780,6 +1799,9 @@ export struct PdfReader {
       return;
     }
     this.tool = t;
+    if (isPenTool(t)) {
+      this.lastPen = t;
+    }
     this.penBoxOpen = false;
     this.eraserOpen = false;
     this.dismissPopup(true);
@@ -1880,10 +1902,11 @@ export struct PdfReader {
     this.penColors = colors;
     this.penWidths = widths;
     this.tool = p.style.tool;
+    this.lastPen = p.style.tool;
   }
 
   private penToolForBox(): string {
-    return isPenTool(this.tool) ? this.tool : PEN_TOOLS[0];
+    return isPenTool(this.tool) ? this.tool : this.lastPen;
   }
 
   private currentColor(): string {
