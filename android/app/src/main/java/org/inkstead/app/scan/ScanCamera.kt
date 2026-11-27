@@ -446,35 +446,52 @@ internal object ScanStart {
 @Composable
 internal fun ScanStartScreen(onContinue: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart"),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(Spacing.s6),
-        ) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(ink.accentContainer), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
-            }
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart")) {
+        // The design's bar: Not now and the title Scan.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s3)) {
+            InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanStartClose"))
             Text(
-                stringResource(R.string.scan_start_title),
-                style = MaterialTheme.typography.titleLarge,
+                stringResource(R.string.scan_new),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = ink.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            listOf(R.string.scan_start_point1, R.string.scan_start_point2, R.string.scan_start_point3).forEachIndexed { i, point ->
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth()) {
-                    Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink.accent)
-                    Text(stringResource(point), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Spacer(Modifier.widthIn(min = 72.dp))
+        }
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(Spacing.s6),
+            ) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(ink.accentContainer), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
                 }
+                Text(
+                    stringResource(R.string.scan_start_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(stringResource(R.string.scan_start_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+                // The first point is C2's: crops are fixed by hand until the core finds edges.
+                listOf(
+                    R.drawable.ic_crop to R.string.scan_start_point1,
+                    R.drawable.ic_search to if (phone) R.string.scan_start_point2_phone else R.string.scan_start_point2,
+                    R.drawable.ic_lock to if (phone) R.string.scan_start_point3_phone else R.string.scan_start_point3,
+                ).forEach { (icon, point) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth()) {
+                        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
+                        Text(stringResource(point), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                    }
+                }
+                InkButton(stringResource(R.string.scan_start_continue), onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartContinue"))
+                InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Quiet, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartImport"))
             }
-            InkButton(stringResource(R.string.scan_start_continue), onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartContinue"))
-            InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Quiet, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartImport"))
-            InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanStartClose"))
         }
     }
 }

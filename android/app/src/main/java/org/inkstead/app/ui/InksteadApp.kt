@@ -936,7 +936,14 @@ private fun AppFrameBody(
                         onQuickOpen = { showSwitcher = true },
                         onSearch = { go(Place.Search) },
                         onPlace = ::go,
-                        newButton = { RailNewButton(currentFolder, onNew = railNew, compact = true) },
+                        newButton = {
+                            RailNewButton(
+                                currentFolder,
+                                onNew = railNew,
+                                compact = true,
+                                newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
+                            )
+                        },
                     )
                     AppLayout.BottomBar -> PhoneFrame(
                         place = place,
