@@ -3,7 +3,7 @@
 Shared design sources for all three apps.
 
 - `motion.md`: motion rules and the list of named animations.
-- `dark-pages.md`: how pages and ink are shown in the dark theme (Paper or Tinted).
+- `dark-pages.md`: how pages and ink are shown in the dark theme (Keep light or Dark).
 - `app-frame.md`: the parts every screen shares (sidebar, editor title bar, pen tray, panels, toast) and the words to use.
 - `sync.md`: the one design of Settings › Sync and devices (sync off and on) on every platform.
 - `phone.md`: what changes on a phone (and in a narrow window): the widths, the tab bar, one pane, the floating toolbar, sheets.

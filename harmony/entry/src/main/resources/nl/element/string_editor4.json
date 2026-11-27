@@ -1,0 +1,52 @@
+{
+  "string": [
+    {
+      "name": "canvas_hold_edit_text",
+      "value": "Tekst bewerken"
+    },
+    {
+      "name": "canvas_hold_add_row",
+      "value": "Rij toevoegen"
+    },
+    {
+      "name": "canvas_hold_add_column",
+      "value": "Kolom toevoegen"
+    },
+    {
+      "name": "canvas_hold_open",
+      "value": "Openen"
+    },
+    {
+      "name": "canvas_hold_edit_link",
+      "value": "Link bewerken…"
+    },
+    {
+      "name": "canvas_hold_copy_link",
+      "value": "Link kopiëren"
+    },
+    {
+      "name": "canvas_hold_remove_link",
+      "value": "Link verwijderen"
+    },
+    {
+      "name": "canvas_hold_check",
+      "value": "Aanvinken"
+    },
+    {
+      "name": "canvas_hold_uncheck",
+      "value": "Uitvinken"
+    },
+    {
+      "name": "canvas_hold_menu",
+      "value": "Menu voor dit object"
+    },
+    {
+      "name": "math_back_to_handwriting",
+      "value": "Terug naar handschrift"
+    },
+    {
+      "name": "live_math_not_read",
+      "value": "De som kon niet gelezen worden. Schrijf hem iets groter."
+    }
+  ]
+}

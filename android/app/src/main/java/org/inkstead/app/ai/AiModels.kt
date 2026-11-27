@@ -145,6 +145,9 @@ data class AskEntry(
 )
 
 /** "Ask" (AUD-17): a chat about one note, a folder or the library. */
+/** What a selection's Ask reads (AUD-24): the note it is in and its recognized text and maths. */
+data class AskSelection(val path: String, val text: String)
+
 class AskState(
     val service: AiService,
     /** The note or notebook the chat was opened from, if any. */
@@ -152,6 +155,8 @@ class AskState(
     val folderPath: String,
     private val keys: AiKeyStore,
     scope: AskScope? = null,
+    /** Set for "Ask about the selection": the questions read the selection (`f14_ask_about_the_selection`). */
+    val selection: AskSelection? = null,
 ) {
     var scope by mutableStateOf(
         (scope ?: service.settings.askScope).let { if (it == AskScope.Note && notePath == null) AskScope.Folder else it },
@@ -186,7 +191,14 @@ class AskState(
         val scope = scope
         val path = scopePath
         try {
-            val plan = withContext(Dispatchers.IO) { service.prepareAsk(chat, text, scope, path, key) }
+            val selection = selection
+            val plan = withContext(Dispatchers.IO) {
+                if (selection != null) {
+                    service.prepareAskSelection(chat, selection.path, selection.text, null, text, key)
+                } else {
+                    service.prepareAsk(chat, text, scope, path, key)
+                }
+            }
             notices = plan.notices
             if (plan.needsConsent) consentPlan = plan else send(plan)
         } catch (e: AiFailure) {
