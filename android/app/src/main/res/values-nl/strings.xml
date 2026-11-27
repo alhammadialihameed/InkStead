@@ -318,8 +318,8 @@
     <string name="sync_turn_off_text">Dit apparaat stopt met wijzigingen sturen en ontvangen. Je notities blijven hier als bestanden, en je andere apparaten blijven synchroniseren.</string>
     <string name="sync_turn_off_confirm">Uitzetten</string>
     <string name="recovery_title">Je herstelcode</string>
-    <string name="recovery_text">Als alle apparaten weg zijn, is deze code de enige weg terug naar je notities. Niemand anders heeft hem, ook de server niet. Schrijf hem op of bewaar hem in een wachtwoordbeheerder.</string>
-    <string name="recovery_warning">Zonder deze code en zonder je apparaten kan niemand je notities op de server lezen. Jij niet, en wij ook niet.</string>
+    <string name="recovery_text">Als je al je apparaten kwijtraakt, is deze code de enige weg terug naar je notities. Schrijf hem op en bewaar hem bij je belangrijke papieren, of sla hem op in je wachtwoordbeheerder.</string>
+    <string name="recovery_warning">Iedereen met deze code en het adres van je server kan je notities lezen. Bewaar hem ergens anders dan op dit apparaat.</string>
     <string name="recovery_copy">Kopiëren</string>
     <string name="recovery_copied">Herstelcode gekopieerd</string>
     <string name="recovery_saved">Ik heb hem bewaard</string>
@@ -434,7 +434,7 @@
     <string name="cloud_connect">Koppelen</string>
     <string name="cloud_disconnect">Ontkoppelen</string>
     <string name="cloud_disconnect_title">%1$s ontkoppelen?</string>
-    <string name="cloud_disconnect_text">Dit apparaat synchroniseert niet meer via %1$s. Je notities blijven hier, en de Inkstead-map in %1$s kun je gewoon verwijderen.</string>
+    <string name="cloud_disconnect_text">Dit apparaat synchroniseert niet meer via %1$s. Je andere apparaten synchroniseren nog via de Inkstead-map daar, dus laat die map staan. Je notities blijven hier.</string>
     <string name="wifi_intro">Je apparaten synchroniseren rechtstreeks met elkaar als ze op hetzelfde wifi zitten. Geen server en geen internet nodig.</string>
     <string name="lan_title">Hetzelfde wifi</string>
     <string name="lan_detail">Rechtstreeks synchroniseren met je apparaten in de buurt</string>
