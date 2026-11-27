@@ -44,10 +44,31 @@ final class PhoneGateUITests: XCTestCase {
     /// A tool from the fan the pen button opens (the pens, the eraser, the lasso).
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
-        app.buttons["tool.fan"].tap()
-        let tool = app.buttons[id].firstMatch
-        XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
-        tool.tap()
+        let fan = app.buttons["tool.fan"].firstMatch
+        // The pen button names the tool in hand: the pick is checked by it, and tried once more. On the Duo's cover a
+        // tap on the lasso's place left the highlighter in hand (batch 2); if that happens again the fan's frames
+        // and a picture are kept, to tell the app's hit areas from the test.
+        for attempt in 0..<2 {
+            fan.tap()
+            let tool = app.buttons[id].firstMatch
+            XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
+            let name = tool.label
+            let frames = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.'")).allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.height > 0 }
+                .map { "\($0.identifier) \($0.frame.integral)" }
+            tool.tap()
+            _ = tool.waitForNonExistence(timeout: 2)
+            if fan.label.hasPrefix(name) { return }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "fan-pick-\(id)-\(attempt)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let note = XCTAttachment(string: "asked \(id) (\(name)), in hand \(fan.label); fan: \(frames.joined(separator: ", "))")
+            note.name = "fan-frames-\(id)-\(attempt)"
+            note.lifetime = .keepAlways
+            add(note)
+        }
+        XCTFail("\(id) is not in hand after two picks: \(fan.label)")
     }
 
     /// A tool or an insert from More tools on the tray (laser, text, tape, table…).
