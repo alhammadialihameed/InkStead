@@ -59,7 +59,8 @@ final class FoldUITests: XCTestCase {
     @MainActor
     func testTheLibraryKeepsOffTheFold() throws {
         let app = try launch()
-        XCTAssertTrue(app.buttons.matching(identifier: "library.notebook").firstMatch.waitForExistence(timeout: 20),
+        // Any tile: All notes lists every note, newest first, so a notebook may be further down (decision 4).
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch.waitForExistence(timeout: 20),
                       "All notes not shown beside the sidebar")
         attach(app, "library")
         XCTAssertEqual(onTheFold(app), [], "on the fold in the library")
