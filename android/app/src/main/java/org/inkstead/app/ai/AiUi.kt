@@ -465,13 +465,16 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(ink.surfaceSunken).padding(Spacing.s3),
                 )
             }
-            if (!localAvailable) {
+            if (AiLocalOverride.supported && !localAvailable) {
                 Text(stringResource(R.string.ai_no_local), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.ai_cancel), onCancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiConsentCancel"))
                 Spacer(Modifier.weight(1f))
-                InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
+                // R12 (Ali 2026-11-27): hidden until the core can run a plan on the local engine instead.
+                if (AiLocalOverride.supported) {
+                    InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
+                }
                 InkButton(stringResource(R.string.ai_send), onSend, enabled = included.isEmpty() || included.values.any { it }, modifier = Modifier.testTag("aiConsentSend"))
             }
         }
@@ -552,7 +555,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                 }
                 is SummaryStage.Failed -> {
                     AiBanner(BannerTone.Danger, aiFailureText(context, stage.error), stringResource(R.string.ai_try_again)) { scope.launch { state.start() } }
-                    if (state.failedExternally && state.service.localAvailable) {
+                    if (AiLocalOverride.supported && state.failedExternally && state.service.localAvailable) {
                         InkButton(stringResource(R.string.ai_try_locally), { scope.launch { state.start() } }, style = InkButtonStyle.Quiet)
                     }
                 }
@@ -722,4 +725,13 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
             onCancel = { scope.launch { state.decline() } },
         )
     }
+}
+
+/**
+ * Flow 5, R12 (Ali 2026-11-27): "Do it locally" and "Try locally?" need prepareSummary and prepareAsk to take a
+ * local-engine override. Until the core has it they repeated the external request or did the same as Cancel, so both
+ * stay hidden.
+ */
+object AiLocalOverride {
+    const val supported = false
 }
