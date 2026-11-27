@@ -329,7 +329,7 @@ internal fun ExcerptCollectionPane(
             Spacer(Modifier.width(8.dp))
             CountChip(pluralStringResource(R.plurals.reader_sources, ExcerptCollection.sources(list), ExcerptCollection.sources(list)))
             Spacer(Modifier.weight(1f))
-            SegmentedTrack(
+            org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.reader_grid), stringResource(R.string.reader_list)),
                 selected = if (grid) 0 else 1,
                 onSelect = { grid = it == 0 },
