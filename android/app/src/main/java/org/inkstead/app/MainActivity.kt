@@ -80,7 +80,10 @@ class MainActivity : AppCompatActivity() {
             }
             val tint = rememberComfortTint(display, resumed = resumed)
             // Flow 8: Reduce motion on top of the system's "Remove animations".
-            SideEffect { org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion }
+            SideEffect {
+                org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion
+                org.inkstead.app.display.EinkMotion.always = settings.reduceMotionOff
+            }
             // Flow 8: Text size, the app's percent on top of the system's font size.
             val density = LocalDensity.current
             val scaled = remember(density, settings.textScale) {

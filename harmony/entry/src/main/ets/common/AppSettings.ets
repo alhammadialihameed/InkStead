@@ -17,6 +17,7 @@ import {
 } from './SettingsChoices';
 import { DeviceSettings } from './DeviceSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { EditorModeStore } from '../markdown/EditorMode';
 
 /** UI-07 `ui.theme`; Paper is the warm light theme (flow 8), as on the iPad. */
 export type ThemeChoice = 'system' | 'light' | 'paper' | 'dark';
@@ -443,6 +444,17 @@ export class AppSettings {
     AppSettings.write(`md.view.${path}`, view);
   }
 
+  /** Simple or Advanced in the Markdown editor, per note and for this device (#184). */
+  static editorModes(): EditorModeStore {
+    return new EditorModeStore((key: string): string => AppSettings.read(key, ''), (key: string, value: string) => {
+      if (value.length === 0) {
+        AppSettings.remove(key);
+      } else {
+        AppSettings.write(key, value);
+      }
+    });
+  }
+
   // Open at startup and Resume where you left off (flow 8); both follow you.
 
   static startup(): StartupChoice {
@@ -761,6 +773,19 @@ export class AppSettings {
       return store.getSync(key, fallback) as string;
     } catch (e) {
       return fallback;
+    }
+  }
+
+  private static remove(key: string): void {
+    const store = AppSettings.store;
+    if (store === undefined) {
+      return;
+    }
+    try {
+      store.deleteSync(key);
+      store.flush();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'preferences delete failed: %{public}s', JSON.stringify(e));
     }
   }
 

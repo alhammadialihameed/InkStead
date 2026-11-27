@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "recovery_warning",
+      "value": "Iedereen met deze code en het adres van je server kan je notities lezen. Deel hem niet."
+    },
+    {
+      "name": "recovery_check",
+      "value": "Ontgrendel om je herstelcode te tonen"
+    },
+    {
+      "name": "recovery_no_lock",
+      "value": "Stel eerst een schermvergrendeling in op dit apparaat. De herstelcode verschijnt pas nadat je ontgrendelt."
+    },
+    {
+      "name": "recovery_copied_clears",
+      "value": "Herstelcode gekopieerd. Hij wordt over 60 seconden van het klembord gehaald."
+    },
+    {
+      "name": "applock_check_change",
+      "value": "Ontgrendel om de app-vergrendeling te wijzigen"
+    }
+  ]
+}

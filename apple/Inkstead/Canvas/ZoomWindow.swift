@@ -37,7 +37,7 @@ final class ZoomWindowView: UIView {
         layer.borderColor = UIColor.separator.cgColor
         layer.borderWidth = 1
         imageLayer.contentsGravity = .resize
-        imageLayer.backgroundColor = UIColor.white.cgColor
+        imageLayer.backgroundColor = UIColor.white.cgColor // ink-content: the zoomed page is white paper under the ink
         imageLayer.actions = ["contents": NSNull(), "contentsRect": NSNull(), "frame": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer.addSublayer(imageLayer)
         wetLayer.actions = ["path": NSNull(), "transform": NSNull()]
@@ -46,7 +46,7 @@ final class ZoomWindowView: UIView {
         grainMask.actions = ["path": NSNull(), "frame": NSNull(), "bounds": NSNull(), "position": NSNull()]
         grainLayer.mask = grainMask
         layer.addSublayer(grainLayer)
-        guideLayer.strokeColor = UIColor.systemTeal.withAlphaComponent(0.6).cgColor
+        guideLayer.strokeColor = UIColor.systemTeal.withAlphaComponent(0.6).cgColor // ink-content: the writing guide drawn over the zoomed page
         guideLayer.lineWidth = 1
         guideLayer.lineDashPattern = [4, 4]
         guideLayer.fillColor = nil
@@ -61,7 +61,7 @@ final class ZoomWindowView: UIView {
             ("arrow.turn.down.left", CanvasL10n.tr("Next line"), #selector(newLine)),
             ("xmark", CanvasL10n.tr("Close the zoom window"), #selector(close)),
         ] {
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .system) // ink-native: a UIKit button in the zoom window, which is UIKit with no SwiftUI there
             button.setImage(UIImage(systemName: symbol), for: .normal)
             button.accessibilityLabel = label
             button.addTarget(self, action: action, for: .touchUpInside)

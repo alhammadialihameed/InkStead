@@ -27,10 +27,11 @@ private struct InkTokenButtonBody: View {
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let shape = Capsule()
         let fill = isEnabled ? style.fill : (style.fill == nil ? nil : style.disabledFill)
         configuration.label
@@ -132,10 +133,11 @@ private struct InkContextBarPresenter: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     func body(content: Content) -> some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let bar {
@@ -227,10 +229,11 @@ struct InkEmptyDrawing: View {
     @Environment(\.inkEInk) private var eink
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @State private var drawn: CGFloat = 0
 
     var body: some View {
-        let still = systemReduceMotion || appReduceMotion
+        let still = InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff)
         ZStack {
             Canvas { context, size in
                 let step: CGFloat = 12
@@ -297,6 +300,7 @@ public struct InkReminderCard<LaterMenu: View>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @State private var swing = false
     @State private var drag: CGFloat = 0
@@ -323,7 +327,7 @@ public struct InkReminderCard<LaterMenu: View>: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             Button(action: onOpen) {
@@ -394,10 +398,11 @@ private struct InkReminderPresenter<Card: View>: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     func body(content: Content) -> some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         content
             .overlay(alignment: .top) {
                 if let card {
@@ -481,10 +486,11 @@ private struct InkSyncStatusBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let icon = InkSyncStatus.icon(state, colors)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -698,11 +704,12 @@ private struct InkTipPresenter: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @State private var anchor = CGSize.zero
 
     func body(content: Content) -> some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let trailing = alignment == .trailing
         let middle = anchor.width / 2
         content
