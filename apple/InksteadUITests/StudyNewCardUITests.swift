@@ -74,13 +74,9 @@ final class StudyNewCardUITests: XCTestCase {
         // Typed and swiped away: the card comes back with +, until Done (F11).
         front.tap()
         front.typeText("Kept")
-        app.swipeDown(velocity: .fast)
+        swipeAway(app)
         let sheetFront = app.textFields["newCard.front"].firstMatch
-        if sheetFront.waitForExistence(timeout: 2), sheetFront.isHittable {
-            // The keyboard took the swipe: one more closes the sheet.
-            app.navigationBars.firstMatch.swipeDown(velocity: .fast)
-        }
-        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        waitHittable(plus)
         plus.tap()
         XCTAssertTrue(sheetFront.waitForExistence(timeout: 5), "sheet not open again")
         XCTAssertEqual(sheetFront.value as? String, "Kept", "the typed card was lost")
@@ -92,7 +88,8 @@ final class StudyNewCardUITests: XCTestCase {
         shot("card-advanced", app)
         app.buttons["newCard.type.bothWays"].firstMatch.tap()
         app.buttons["newCard.cancel"].firstMatch.tap()
-        XCTAssertTrue(plus.waitForExistence(timeout: 5), "sheet did not close")
+        XCTAssertTrue(app.otherElements["newCard.sheet"].firstMatch.waitForNonExistence(timeout: 5), "sheet did not close")
+        waitHittable(plus)
         // Cancel kept nothing; leave Simple as the remembered choice.
         plus.tap()
         XCTAssertTrue(app.buttons["Simple"].firstMatch.waitForExistence(timeout: 5))
@@ -117,6 +114,27 @@ final class StudyNewCardUITests: XCTestCase {
             from.press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
         }
         segment.tap()
+    }
+
+    /// Swipes the sheet down from its own top, until it is gone. Not the window's middle: on the open Duo that is the
+    /// hinge (r7 Duo open: + was still covered, "sheet not open again"). A first swipe can go to the keyboard.
+    @MainActor
+    private func swipeAway(_ app: XCUIApplication) {
+        let sheet = app.otherElements["newCard.sheet"].firstMatch
+        for _ in 0..<3 where sheet.exists {
+            let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)),
+                      withVelocity: .fast, thenHoldForDuration: 0)
+            _ = sheet.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertFalse(sheet.exists, "a swipe down did not close the sheet")
+    }
+
+    /// Until `element` can be tapped: a button behind a closing sheet exists but takes no tap.
+    @MainActor
+    private func waitHittable(_ element: XCUIElement) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [hittable], timeout: 5), .completed, "\(element) not tappable")
     }
 
     /// An empty field reads as nothing or as its placeholder.
