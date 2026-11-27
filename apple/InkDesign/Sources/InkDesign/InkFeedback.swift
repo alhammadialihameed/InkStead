@@ -269,11 +269,6 @@ public struct InkProgress: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(alignment: .firstTextBaseline) {
                 label.font(.subheadline).foregroundStyle(ProgressTokens.label(colors))
-                    // VoiceOver meets a system progress indicator: "Importing from Goodnotes, 30 percent, progress". It
-                    // sits on the words, not on the 6 pt bar: the audit read the bar's fill, track and surface as text
-                    // and failed it on contrast, though the fill is 5.5:1 or more on both (progress.json asks 3:1).
-                    .accessibilityRepresentation { ProgressView(value: value) { label } }
-                    .accessibilitySortPriority(3)
                 Spacer(minLength: Tokens.Spacing.s2)
                 if let actionLabel, let action {
                     Button(action: action) {
@@ -282,19 +277,16 @@ public struct InkProgress: View {
                             .frame(minHeight: Tokens.Size.hitTarget).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilitySortPriority(1)
                 }
             }
             InkProgressBar(value: value)
                 .frame(height: 6)
-                .accessibilityHidden(true)
+                // VoiceOver meets a system progress indicator: "Importing from Goodnotes, 30 percent, progress".
+                .accessibilityRepresentation { ProgressView(value: value) { label } }
             if let detail {
                 detail.font(.footnote).foregroundStyle(ProgressTokens.detail(colors)).monospacedDigit()
-                    .accessibilitySortPriority(2)
             }
         }
-        // Read as the page says: the progress, the count, then Cancel.
-        .accessibilityElement(children: .contain)
     }
 }
 
