@@ -1105,6 +1105,11 @@ fun NotebookEditorScreen(
                                             when (screen.state.prefs.sideButtonClick) {
                                                 "lasso" -> controller.selectTool(if (controller.state.tool == EditorTool.Lasso) EditorTool.of(controller.state.lastPen) else EditorTool.Lasso)
                                                 "previous" -> controller.selectTool(EditorTool.of(controller.state.lastPen))
+                                                // Z2: the color palette of the pen in hand (the pen box).
+                                                "palette" -> {
+                                                    if (controller.state.tool.pen == null) controller.selectTool(EditorTool.of(controller.state.lastPen))
+                                                    penBoxOpen = !penBoxOpen
+                                                }
                                             }
                                         }
                                     }
