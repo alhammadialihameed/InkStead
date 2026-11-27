@@ -20,6 +20,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { countdown, relativeTime, stateLabel } from './SyncText';
 import { BrandMark } from '../components/FirstRunView';
 import { platformLabel } from '../core/SyncModel';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { ringFraction } from './SyncChoice';
 import { InkButton, InkButtonVariant } from 'inkdesign';
 
@@ -48,6 +49,66 @@ export function copyText(value: string, done: ResourceStr): void {
   }
 }
 
+/** How long a copied recovery code stays on the clipboard. */
+const SECRET_CLIPBOARD_MS = 60000;
+let secretClearTimer: number = -1;
+let secretWatch: (() => void) | undefined = undefined;
+
+function stopSecretWatch(): void {
+  if (secretClearTimer >= 0) {
+    clearTimeout(secretClearTimer);
+    secretClearTimer = -1;
+  }
+  const w = secretWatch;
+  secretWatch = undefined;
+  if (w !== undefined) {
+    try {
+      pasteboard.getSystemPasteboard().off('update', w);
+    } catch (e) {
+      // Already off.
+    }
+  }
+}
+
+/**
+ * Copies a secret (the recovery code): on this device only (not to other devices' clipboards), and cleared after
+ * 60 s unless something else was copied meanwhile (security check, 27 Nov 2026).
+ */
+export function copySecret(value: string, done: ResourceStr): void {
+  stopSecretWatch();
+  try {
+    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
+    const props = data.getProperty();
+    props.shareOption = pasteboard.ShareOption.LocalDevice;
+    data.setProperty(props);
+    const board = pasteboard.getSystemPasteboard();
+    board.setData(data).then(() => {
+      promptAction.showToast({ message: done, duration: Motion.toastHold });
+      // Something else copied after it: leave the clipboard alone.
+      const watch = (): void => stopSecretWatch();
+      secretWatch = watch;
+      try {
+        board.on('update', watch);
+      } catch (e) {
+        secretWatch = undefined;
+      }
+      secretClearTimer = setTimeout(() => {
+        secretClearTimer = -1;
+        stopSecretWatch();
+        try {
+          board.clearDataSync();
+        } catch (e) {
+          hilog.warn(0x0000, 'Inkstead', 'clipboard clear failed: %{public}s', errorText(e));
+        }
+      }, SECRET_CLIPBOARD_MS);
+    }).catch((err: BusinessError) => {
+      hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
+    });
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}s', errorText(e));
+  }
+}
+
 /**
  * The recovery code (SYN-08), shown once after sync is turned on and again from Options.
  * "I saved it" closes the sheet.
@@ -59,6 +120,15 @@ export struct RecoveryCodePanel {
   onSaved: () => void = () => {
   };
 
+  aboutToAppear(): void {
+    // The recent-apps snapshot and screenshots hide the code while it is shown.
+    AppLockCenter.showingSecret(true);
+  }
+
+  aboutToDisappear(): void {
+    AppLockCenter.showingSecret(false);
+  }
+
   build() {
     Column({ space: Spacing.s4 }) {
       InkIcon({ path: IconPaths.key, iconSize: 32, color: this.c().accent })
@@ -69,6 +139,18 @@ export struct RecoveryCodePanel {
       Text($r('app.string.recovery_body'))
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
+      // What the code gives away, said plainly (security check, 27 Nov 2026).
+      Row({ space: Spacing.s2 }) {
+        InkIcon({ path: IconPaths.alert, iconSize: 18, color: this.c().warning })
+        Text($r('app.string.recovery_warning'))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+      .id('recoveryWarning')
 
       Column({ space: Spacing.s2 }) {
         ForEach(codeRows(this.code, 3), (row: string) => {
@@ -76,7 +158,8 @@ export struct RecoveryCodePanel {
             .fontSize(TypeSize.headline)
             .fontFamily('monospace')
             .fontColor(this.c().onSurface)
-            .copyOption(CopyOptions.LocalDevice)
+            // Copy goes through the button, which clears the clipboard again.
+            .copyOption(CopyOptions.None)
         }, (row: string) => row)
       }
       .width('100%')
@@ -92,7 +175,7 @@ export struct RecoveryCodePanel {
           variant: InkButtonVariant.SECONDARY,
           fill: true,
           controlId: 'recoveryCopy',
-          onTap: () => copyText(this.code, $r('app.string.recovery_copied'))
+          onTap: () => copySecret(this.code, $r('app.string.recovery_copied_clears'))
         })
           .layoutWeight(1)
         InkButton({
