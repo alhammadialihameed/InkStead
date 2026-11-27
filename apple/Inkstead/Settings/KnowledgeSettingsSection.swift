@@ -9,12 +9,12 @@ import SwiftUI
 struct KnowledgeSettingsSection: View {
     var body: some View {
         Section {
-            NavigationLink { MarkdownBlockSettings() } label: { KLabel("Formulas, diagrams and code", systemImage: "function") }
-            NavigationLink { TemplateSettings() } label: { KLabel("Templates and daily notes", systemImage: "doc.on.doc") }
-            NavigationLink { TaskSettings() } label: { KLabel("Tasks and reminders", systemImage: "checklist") }
-            NavigationLink { TextFileSettings() } label: { KLabel("todo.txt and calendar.txt", systemImage: "text.badge.checkmark") }
-            NavigationLink { SlideSettings() } label: { KLabel("Slides", systemImage: "play.rectangle") }
-            NavigationLink { CaptureSettings() } label: { KLabel("Quick capture", systemImage: "square.and.pencil") }
+            NavigationLink { MarkdownBlockSettings().settingsDone() } label: { KLabel("Formulas, diagrams and code", systemImage: "function") }
+            NavigationLink { TemplateSettings().settingsDone() } label: { KLabel("Templates and daily notes", systemImage: "doc.on.doc") }
+            NavigationLink { TaskSettings().settingsDone() } label: { KLabel("Tasks and reminders", systemImage: "checklist") }
+            NavigationLink { TextFileSettings().settingsDone() } label: { KLabel("todo.txt and calendar.txt", systemImage: "text.badge.checkmark") }
+            NavigationLink { SlideSettings().settingsDone() } label: { KLabel("Slides", systemImage: "play.rectangle") }
+            NavigationLink { CaptureSettings().settingsDone() } label: { KLabel("Quick capture", systemImage: "square.and.pencil") }
         } header: {
             SettingsSectionHeader(Text(k: "Notes and tasks"), scope: .followsYou)
         }

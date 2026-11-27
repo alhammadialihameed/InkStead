@@ -33326,6 +33326,121 @@
           }
         }
       }
+    },
+    "With your iPhone passcode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With your iPhone passcode"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met de toegangscode van je iPhone"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "برمز iPhone"
+          }
+        }
+      }
+    },
+    "%@, with your iPhone passcode as fallback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, with your iPhone passcode as fallback"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, met de toegangscode van je iPhone als terugval"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@، مع رمز iPhone كبديل"
+          }
+        }
+      }
+    },
+    "Files shows it under On My iPhone › Inkstead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files shows it under On My iPhone › Inkstead."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden toont hem onder Op mijn iPhone › Inkstead."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرضها تطبيق الملفات ضمن «على iPhone الخاص بي» › Inkstead."
+          }
+        }
+      }
+    },
+    "It opens as a new library. The library on this iPhone is kept aside, as when joining another library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opens as a new library. The library on this iPhone is kept aside, as when joining another library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hij opent als nieuwe bibliotheek. De bibliotheek op deze iPhone wordt apart bewaard, zoals bij het aansluiten op een andere bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفتح كمكتبة جديدة. تُحفظ المكتبة الموجودة على هذا الـ iPhone جانبًا، كما عند الانضمام إلى مكتبة أخرى."
+          }
+        }
+      }
+    },
+    "On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak in Nextcloud een app-wachtwoord onder Instellingen › Beveiliging. Het blijft in de sleutelhanger op deze iPhone."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى في سلسلة المفاتيح على هذا الـ iPhone."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
