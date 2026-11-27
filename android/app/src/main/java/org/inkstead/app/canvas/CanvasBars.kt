@@ -126,7 +126,16 @@ fun CanvasSelectionBar(
         (if (lockedSkipped > 0) ", " + stringResource(R.string.cv_locked_skipped, lockedSkipped) else "")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
-        if (more) MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
+        // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
+        val phoneMore = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        if (more && phoneMore) {
+            SelectionMoreSheet(onDismiss = { more = false }) {
+                MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+            }
+        } else if (more) {
+            MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        }
         CvCard(
             modifier = Modifier
                 .testTag("selectionBar")
@@ -235,6 +244,17 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
 }
 
 /** The rest of the selection's actions (flow 2, Lasso A2): two columns of rows 42 dp high. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionMoreSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    org.inkstead.app.design.InkBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("selectionMoreSheet"),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4), contentAlignment = Alignment.TopCenter) { content() }
+    }
+}
+
 @Composable
 private fun MoreActions(
     canvas: CanvasController,
