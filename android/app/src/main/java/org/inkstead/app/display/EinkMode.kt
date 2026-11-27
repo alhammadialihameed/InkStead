@@ -63,7 +63,15 @@ object EinkMotion : MotionDurationScale {
     @Volatile
     var reduce = false
 
-    override val scaleFactor: Float get() = if (off || reduce) 0f else systemScale
+    /** Motion "Off" (`a11y.reduceMotionOff`): animations run even when the system's scale is 0. */
+    @Volatile
+    var always = false
+
+    override val scaleFactor: Float get() = when {
+        off || reduce -> 0f
+        always && systemScale == 0f -> 1f
+        else -> systemScale
+    }
 
     /** Reads the system's animator duration scale; 1 when it can't be read. */
     fun readSystemScale(context: Context) {

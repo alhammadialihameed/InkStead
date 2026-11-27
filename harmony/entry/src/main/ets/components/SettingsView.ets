@@ -1474,10 +1474,18 @@ export struct SettingsView {
     });
   }
 
+  /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private saveLock(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
     const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.save(next);
-    this.reloadLock();
+    let reason = '';
+    try {
+      reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_change').id);
+    } catch (e) {
+      reason = '';
+    }
+    AppLockCenter.change(next, reason).then(() => {
+      this.reloadLock();
+    });
   }
 
   @Builder

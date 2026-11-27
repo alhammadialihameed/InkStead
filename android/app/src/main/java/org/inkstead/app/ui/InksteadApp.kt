@@ -1450,7 +1450,12 @@ private fun TabletFrame(
                 modifier = Modifier.testTag("rail"),
             )
             Scaffold(
-                topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch) },
+                topBar = {
+                    FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch.takeIf { place != Place.Search }) {
+                        // + (New flashcard) on Study (#185, decision 11A).
+                        if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction()
+                    }
+                },
                 snackbarHost = { SnackbarHost(snackbar) },
                 containerColor = ink.surface,
                 modifier = Modifier.weight(1f),
@@ -1508,10 +1513,14 @@ private fun PhoneFrame(
                     title = if (selected == PhoneTab.Notes) placeTitle(place) else stringResource(selected.label),
                     onBack = if (selected == PhoneTab.Notes) onBack else null,
                     onQuickOpen = onQuickOpen,
-                    onSearch = onSearch,
+                    // No Search button while Search is open (`f5_search`).
+                    onSearch = onSearch.takeIf { place != Place.Search },
                     // Flow 1 (`f9_today_phone`): Settings sits on Today's top bar, not on the Notes home.
                     onSettings = if (selected == PhoneTab.Today) onOpenSettings else null,
-                )
+                ) {
+                    // + (New flashcard) on the Study tab (#185, decision 11A).
+                    if (selected == PhoneTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
             }
         },
         bottomBar = {
@@ -1563,6 +1572,8 @@ private fun FrameTopBar(
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    /** The place's own actions, first in the bar: + (New flashcard) on Study (#185). */
+    actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
@@ -1574,6 +1585,7 @@ private fun FrameTopBar(
             }
         },
         actions = {
+            actions()
             if (onSearch != null) {
                 InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
             }

@@ -52,4 +52,6 @@
     <string name="tips_seen_base">Tik op een cel om een notitie te wijzigen</string>
     <string name="untitled_notebook">Naamloos notitieboek</string>
     <string name="first_notebook_saved_as">Bewaard als %1$s. Je kunt het altijd een andere naam geven.</string>
+    <string name="reduce_motion_off">Uit</string>
+    <string name="tips_seen_live_math">Live rekenen aanzetten</string>
 </resources>

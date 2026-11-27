@@ -296,7 +296,7 @@ struct BackupSettingsView: View {
     private var restoreSection: some View {
         Section {
             NavigationLink {
-                BackupRestoreView(config: config)
+                BackupRestoreView(config: config).settingsDone()
             } label: {
                 Label("Restore from a backup", systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
             }
@@ -384,7 +384,9 @@ struct BackupRestoreView: View {
         .inkAlert(
             Text("Restore this backup?"),
             isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
-            message: Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library."),
+            message: DeviceName.isPad
+                ? Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
+                : Text("It opens as a new library. The library on this iPhone is kept aside, as when joining another library."),
             actions: restoreActions(chosen)
         )
         .sheet(item: $needsPassword) { item in
@@ -495,6 +497,8 @@ struct BackupPasswordView: View {
     let onCancel: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The lock's circle, growing with the text.
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
     @State private var password = ""
     @State private var isChecking = false
     @State private var error: String?
@@ -508,7 +512,7 @@ struct BackupPasswordView: View {
                         Image(systemName: "lock.fill")
                             .font(.title2)
                             .foregroundStyle(colors.accent)
-                            .frame(width: 56, height: 56)
+                            .frame(width: badge, height: badge)
                             .background(Circle().fill(colors.accentContainer))
                         Text("This backup is encrypted")
                             .font(.headline)

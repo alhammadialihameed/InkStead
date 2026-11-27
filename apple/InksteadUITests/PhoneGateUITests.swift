@@ -13,6 +13,19 @@ final class PhoneGateUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone's paths are checked on an iPhone")
     }
 
+    /// A failed test keeps a picture of the screen: these run on the iPhones and on the Duo's cover, whose pages differ.
+    override func tearDown() {
+        if let run = testRun, !run.hasSucceeded {
+            MainActor.assumeIsolated {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "failed-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        super.tearDown()
+    }
+
     // MARK: Helpers
 
     /// The sample notebook (or the one whose title contains `titled`), with the given launch arguments.
@@ -63,6 +76,34 @@ final class PhoneGateUITests: XCTestCase {
         let value = canvas.value as? String ?? ""
         if let count = Int(value.split(separator: " ").first ?? "") { return count }
         return value.isEmpty ? -1 : 0
+    }
+
+    // MARK: Ruler T1
+
+    /// Ruler T1 on a phone (the owner's beta, #168): with the ruler out, a finger stroke drawn just above its edge
+    /// is kept as one ruled line and its length shows.
+    @MainActor
+    func testAStrokeAlongTheRulerIsARuledLineOnAPhone() {
+        let (app, canvas) = open()
+        // The iPhone's page: the open Duo has the iPad editor, checked by RulerUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
+        let more = app.buttons["tool.moreTools"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
+        more.tap()
+        let tile = MoreToolsPanel.tile(app, "aid.ruler")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "no Ruler in More tools")
+        tile.tap()
+        let ruler = app.descendants(matching: .any)["editor.ruler"].firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5), "the ruler did not show")
+        let before = strokes(canvas)
+        let edge = ruler.frame, page = canvas.frame
+        let from = max(edge.minX, page.minX) + 40, to = min(edge.maxX, page.maxX) - 40
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: from, dy: edge.minY - 6))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: to, dy: edge.minY - 4)))
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "no stroke kept: \(strokes(canvas))")
+        let length = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' cm' OR label ENDSWITH ' in'")).firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5), "the ruled line's length did not show")
     }
 
     // MARK: Pen T9
@@ -155,6 +196,18 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testConvertToShapesInTheLassoMenuOnAPhone() {
         let (app, canvas) = open()
+        // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
+        // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
+        // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
+        app.buttons["tool.fan"].tap()
+        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+        XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
+        if ballpoint.isSelected {
+            app.buttons["tool.fan"].tap()
+        } else {
+            ballpoint.tap()
+        }
+        XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
@@ -246,6 +299,9 @@ final class PhoneGateUITests: XCTestCase {
     func testLassoThenMathOpensTheSheetOnAPhone() {
         // The rectangle lasso: XCUITest drags in straight lines.
         let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"])
+        // The iPhone's page: on the open Duo the same strokes would cross the hinge and the tray in the left half;
+        // its editor is checked by FoldUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
         // x + 1, in straight strokes on empty paper.
         drag(canvas, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.36, dy: 0.67))
         drag(canvas, from: CGVector(dx: 0.36, dy: 0.62), to: CGVector(dx: 0.30, dy: 0.67))
@@ -316,7 +372,7 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.325, dy: 0.515), to: CGVector(dx: 0.34, dy: 0.50))
         drag(canvas, from: CGVector(dx: 0.34, dy: 0.50), to: CGVector(dx: 0.34, dy: 0.56))
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed · 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")

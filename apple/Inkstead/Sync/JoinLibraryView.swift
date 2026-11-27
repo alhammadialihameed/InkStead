@@ -21,6 +21,11 @@ struct JoinLibraryView: View {
     @State private var deviceName = SyncIdentity.deviceName
     @State private var flow = LibrarySwitchFlow()
     @State private var width: CGFloat = 0
+    /// Bumped whenever the screen is ready for a new scan, so the camera
+    /// reports a code it read before again.
+    @State private var scanAttempt = 0
+    /// A code was read before this device had a name: the name is asked for.
+    @State private var needsName = false
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case word(Int), server, name }
@@ -65,16 +70,36 @@ struct JoinLibraryView: View {
         .navigationBarBackButtonHidden(flow.isRunning)
         .overlay {
             if flow.isRunning, flow.waiting == nil {
-                LibrarySwitchProgress()
+                LibrarySwitchProgress(isCancelling: flow.isCancelled) { flow.cancelJoin() }
             }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
         .inkAlert(
             Text("Joining did not work"),
-            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil; scanned = nil } }),
+            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil; readyForScan() } }),
             message: Text(verbatim: flow.failure ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
+        .onChange(of: flow.isRunning) { _, running in
+            // Cancelled or failed without an alert: the camera may read the code again.
+            if !running, !flow.isDone, flow.failure == nil { readyForScan() }
+        }
+        .onChange(of: flow.needsConfirmation) { asked, asks in
+            // "This device already has notes" was cancelled: ready for a scan again.
+            if asked, !asks, !flow.isRunning { readyForScan() }
+        }
+        .onChange(of: trimmedName.isEmpty) { _, empty in
+            // Named now: the code that was held up before is read again.
+            if !empty, needsName {
+                needsName = false
+                readyForScan()
+            }
+        }
+    }
+
+    private func readyForScan() {
+        scanned = nil
+        scanAttempt += 1
     }
 
     // MARK: Sides
@@ -153,7 +178,7 @@ struct JoinLibraryView: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             Text("This device's name")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
+                .foregroundStyle(needsName ? colors.danger : colors.onSurfaceMuted)
             TextField(text: $deviceName) { // ink-native: moves focus field to field through a FocusState enum; InkTextField takes only a Bool focus
                 Text("This device's name")
             }
@@ -162,11 +187,19 @@ struct JoinLibraryView: View {
             .submitLabel(.done)
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                .strokeBorder(needsName ? colors.danger : colors.outline, lineWidth: needsName ? 1.5 : 1))
             .accessibilityIdentifier("sync.joinDeviceName")
-            Text("Your other devices show this name, for example in the device list.")
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
+            if needsName {
+                Text("Enter a name for this device first. Then hold the code up again.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.danger)
+                    .accessibilityIdentifier("sync.joinNeedsName")
+            } else {
+                Text("Your other devices show this name, for example in the device list.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
         }
     }
 
@@ -174,8 +207,16 @@ struct JoinLibraryView: View {
     /// under it that says what the camera is for.
     private var scanner: some View {
         VStack(spacing: Tokens.Spacing.s3) {
-            QRScannerView { code in
-                guard SyncCodes.isPairingPayload(code), scanned == nil, !flow.isRunning, !trimmedName.isEmpty else { return }
+            QRScannerView(resetToken: scanAttempt) { code in
+                guard SyncCodes.isPairingPayload(code), scanned == nil, !flow.isRunning else { return }
+                guard !trimmedName.isEmpty else {
+                    // Say why nothing happens, and ask for the name; the code is read again once it is typed.
+                    needsName = true
+                    focus = .name
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                    UIAccessibility.post(notification: .announcement, argument: L10n.tr("Enter a name for this device first. Then hold the code up again."))
+                    return
+                }
                 scanned = code
                 focus = nil
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -200,7 +241,9 @@ struct JoinLibraryView: View {
                 .frame(width: 180, height: 180)
                 .accessibilityHidden(true)
             Spacer()
-            Text(read ? LocalizedStringKey("Code read") : LocalizedStringKey("Point at the code on your other tablet"))
+            Text(read ? LocalizedStringKey("Code read")
+                 : trimmedName.isEmpty ? LocalizedStringKey("Enter a name for this device first")
+                 : LocalizedStringKey("Point at the code on your other tablet"))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.5), radius: 3)
@@ -308,11 +351,11 @@ struct JoinLibraryView: View {
             InkButton(variant: .quiet) {
                 withInkAnimation(Tokens.Motion.crossfade) {
                     typing.toggle()
-                    scanned = nil
+                    readyForScan()
                 }
             } label: {
                 Label(typing ? LocalizedStringKey("Scan the code instead") : LocalizedStringKey("Can't scan? Enter six words"),
-                      systemImage: typing ? "qrcode.viewfinder" : "key")
+                      systemImage: typing ? "qrcode.viewfinder" : "textformat.abc")
             }
             .padding(.top, Tokens.Spacing.s4)
             .accessibilityIdentifier("sync.toggleTyping")
@@ -438,7 +481,8 @@ struct LibrarySwitchFlow {
 
     var needsConfirmation: Bool { pending != nil && localCount > 0 && !isRunning }
 
-    /// Stops waiting for the other device; the library stays as it was.
+    /// Stops the join; the library stays as it was. Before the other
+    /// device was reached, the join is stopped as soon as it starts waiting.
     mutating func cancelJoin() {
         isCancelled = true
         waiting?.cancel()
@@ -467,6 +511,8 @@ private struct LibraryReplaceConfirmation: ViewModifier {
                 do {
                     try await LibrarySwitch.run(source, store: store) { pending in
                         flow.waiting = pending
+                        // Cancel was tapped while the join was still being set up.
+                        if flow.isCancelled { pending.cancel() }
                     }
                     flow.isDone = true
                 } catch {
@@ -486,8 +532,12 @@ extension View {
     }
 }
 
-/// Covers the screen while the library comes over.
+/// Covers the screen while the library comes over. A join can still be
+/// stopped (Cancel) until the other device answers; a restore can't.
 struct LibrarySwitchProgress: View {
+    var isCancelling = false
+    var onCancel: (() -> Void)?
+
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -496,12 +546,17 @@ struct LibrarySwitchProgress: View {
             VStack(spacing: Tokens.Spacing.s3) {
                 ProgressView()
                     .controlSize(.large)
-                Text("Getting your library")
+                Text(isCancelling ? LocalizedStringKey("Stopping…") : LocalizedStringKey("Getting your library"))
                     .font(.headline)
                 Text("This takes a moment. Notes keep arriving in the background afterwards.")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
+                if let onCancel {
+                    InkButton("Cancel", variant: .secondary, role: .cancel, action: onCancel)
+                        .disabled(isCancelling)
+                        .accessibilityIdentifier("sync.cancelGetting")
+                }
             }
             .padding(Tokens.Spacing.s6)
             .frame(maxWidth: 320)
@@ -528,7 +583,7 @@ struct JoinConfirmProgress: View {
                     .font(.headline)
                 // Digits stay left to right in Arabic too (SYN-06).
                 Text(verbatim: SyncCodes.formattedConfirmCode(code))
-                    .font(.system(size: 44, weight: .semibold).monospacedDigit())
+                    .font(.system(.largeTitle, design: .default, weight: .semibold).monospacedDigit())
                     .foregroundStyle(colors.onSurface)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
@@ -562,7 +617,8 @@ struct LibrarySwitchDone: View {
     var body: some View {
         VStack(spacing: Tokens.Spacing.s4) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 56))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(colors.accent)
                 .accessibilityHidden(true)
             Text("You're in")
