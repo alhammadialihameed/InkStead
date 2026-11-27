@@ -1,0 +1,44 @@
+{
+  "string": [
+    {
+      "name": "canvas_hold_edit_text",
+      "value": "Edit text"
+    },
+    {
+      "name": "canvas_hold_add_row",
+      "value": "Add row"
+    },
+    {
+      "name": "canvas_hold_add_column",
+      "value": "Add column"
+    },
+    {
+      "name": "canvas_hold_open",
+      "value": "Open"
+    },
+    {
+      "name": "canvas_hold_edit_link",
+      "value": "Edit link…"
+    },
+    {
+      "name": "canvas_hold_copy_link",
+      "value": "Copy link"
+    },
+    {
+      "name": "canvas_hold_remove_link",
+      "value": "Remove link"
+    },
+    {
+      "name": "canvas_hold_check",
+      "value": "Check"
+    },
+    {
+      "name": "canvas_hold_uncheck",
+      "value": "Uncheck"
+    },
+    {
+      "name": "canvas_hold_menu",
+      "value": "Menu for this object"
+    }
+  ]
+}

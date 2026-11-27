@@ -52,9 +52,10 @@ import {
   selectionOfChange,
   ShapeTarget
 } from '../canvas/CanvasInput';
-import { encodeImage, PickedImage } from '../canvas/EditorKits';
+import { copyText, encodeImage, PickedImage } from '../canvas/EditorKits';
+import { holdEntries, holdEntryIsDanger, holdKindOf } from '../canvas/HoldMenu';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
-import { drawOrder, objectRect } from '../canvas/CanvasObjects';
+import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf } from '../canvas/CanvasObjects';
 import {
   drawItems,
   drawTemplateArt,
@@ -338,6 +339,11 @@ export struct PageCanvas {
   @StorageProp('inkstead.backgroundAt') @Watch('leftTheApp') backgroundAt: number = 0;
   /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
   @State private menuAt: number[] = [];
+  /** Flow 2 `e2-hold-*`: the held object's own menu at the spot (page point), its kind and state. */
+  @State private holdAt: number[] = [];
+  @State private holdKind: string = '';
+  @State private holdChecked: boolean = false;
+  private holdId: string = '';
   private longPressTimer: number = -1;
   /** A secondary mouse button went down: its touch draws nothing. */
   private secondaryClick: boolean = false;
@@ -746,6 +752,9 @@ export struct PageCanvas {
       }
       if (this.menuAt.length === 2) {
         this.longPressMenu()
+      }
+      if (this.holdAt.length === 2) {
+        this.holdMenu()
       }
       if (this.playingVideo.length > 0) {
         this.videoPlayer()
@@ -2777,6 +2786,150 @@ export struct PageCanvas {
     this.label(ctx, `${shownAngle(pose.angleDeg)}°`, mx / n, my / n);
   }
 
+  /**
+   * Flow 2 `e2-hold-*`: a held object's menu at the spot. Text box: Edit text, Copy, Duplicate; table: Add row, Add
+   * column, Copy; link: Open, Edit link…, Copy link, Remove link; checkbox: Check or Uncheck; sticker: Copy,
+   * Duplicate, Bring to front; image: Cut, Copy, Duplicate, Add link, Bring to front. Delete last, in red.
+   */
+  @Builder
+  holdMenu() {
+    Column() {
+      ForEach(holdEntries(this.holdKind, this.holdChecked), (id: string, i: number) => {
+        if (id === '-') {
+          Divider().color(this.c().outline).margin({ top: Spacing.s1, bottom: Spacing.s1 })
+        } else {
+          Row({ space: Spacing.s3 }) {
+            Text(this.holdLabel(id))
+              .fontSize(TypeSize.callout)
+              .fontColor(holdEntryIsDanger(id) ? this.c().danger : this.c().onSurface)
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .constraintSize({ minHeight: Size.hitTarget })
+          .padding({ left: Spacing.s3, right: Spacing.s3 })
+          .borderRadius(Radius.s)
+          .onClick(() => this.holdAction(id))
+          .accessibilityText(this.holdLabel(id))
+          .id(`hold-${id}`)
+        }
+      }, (id: string, i: number) => `${i}|${id}`)
+    }
+    .width(230)
+    .padding(Spacing.s1)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.m })
+    .position({ x: Math.max(8, Math.min(this.viewW - 238, this.holdAt[0] * this.viewScale + this.ox - 115)),
+      y: Math.max(8, this.holdAt[1] * this.viewScale + this.oy + 24) })
+    .accessibilityText($r('app.string.canvas_hold_menu'))
+    .id('holdMenu')
+  }
+
+  private holdLabel(id: string): Resource {
+    switch (id) {
+      case 'editText':
+        return $r('app.string.canvas_hold_edit_text');
+      case 'copy':
+        return $r('app.string.canvas_copy');
+      case 'cut':
+        return $r('app.string.canvas_cut');
+      case 'duplicate':
+        return $r('app.string.canvas_duplicate');
+      case 'addRow':
+        return $r('app.string.canvas_hold_add_row');
+      case 'addColumn':
+        return $r('app.string.canvas_hold_add_column');
+      case 'open':
+        return $r('app.string.canvas_hold_open');
+      case 'editLink':
+        return $r('app.string.canvas_hold_edit_link');
+      case 'copyLink':
+        return $r('app.string.canvas_hold_copy_link');
+      case 'removeLink':
+        return $r('app.string.canvas_hold_remove_link');
+      case 'check':
+        return $r('app.string.canvas_hold_check');
+      case 'uncheck':
+        return $r('app.string.canvas_hold_uncheck');
+      case 'bringFront':
+        return $r('app.string.canvas_bring_front');
+      case 'addLink':
+        return $r('app.string.canvas_add_link');
+      default:
+        return $r('app.string.delete');
+    }
+  }
+
+  /** What a held object's menu entry does; the selection is that object. */
+  private holdAction(id: string): void {
+    this.holdAt = [];
+    const c = this.controller;
+    const input = this.input;
+    if (c === undefined || input === undefined) {
+      return;
+    }
+    const o = c.canvas.objects.find((x: CanvasObject) => x.id === this.holdId);
+    if (o === undefined) {
+      return;
+    }
+    switch (id) {
+      case 'editText':
+        this.onOpenObject(o, this.viewRectOf(objectRect(o)), '');
+        break;
+      case 'copy':
+        input.copySelection();
+        break;
+      case 'cut':
+        input.cutSelection();
+        break;
+      case 'duplicate':
+        input.duplicateSelection();
+        break;
+      case 'addRow':
+      case 'addColumn': {
+        // One at the end, then the table opens for typing in it.
+        const t = tableOf(parseJson(o.json));
+        const row = id === 'addRow';
+        c.canvas.tableEdit(o.id, row ? 'insertRow' : 'insertCol', row ? t.rows.length : t.cols.length, 0);
+        const fresh = c.canvas.objects.find((x: CanvasObject) => x.id === o.id);
+        if (fresh !== undefined) {
+          const ft = tableOf(parseJson(fresh.json));
+          if (ft.rows.length > 0 && ft.cols.length > 0) {
+            this.onOpenObject(fresh, this.viewRectOf(objectRect(fresh)),
+              row ? ft.cellKey(ft.rows.length - 1, 0) : ft.cellKey(0, ft.cols.length - 1));
+          }
+        }
+        break;
+      }
+      case 'open': {
+        const target = linkTargetOf(o, parseJson(o.json));
+        if (target.length > 0) {
+          this.onFollowLink(target);
+        }
+        break;
+      }
+      case 'editLink':
+      case 'addLink':
+        this.onSelectionAction('link');
+        break;
+      case 'copyLink':
+        copyText(linkTargetOf(o, parseJson(o.json)));
+        break;
+      case 'check':
+      case 'uncheck':
+        c.canvas.toggleCheckbox(o.id);
+        break;
+      case 'bringFront':
+        input.arrange('front');
+        break;
+      default:
+        // Delete, and Remove link (the link goes; the words stay as ink).
+        input.deleteSelection();
+        break;
+    }
+    this.onStateChanged();
+    this.redrawAll();
+  }
+
   /** A long press on an empty spot: Paste (when there is something), Text box, Image, Table (#203). */
   @Builder
   longPressMenu() {
@@ -2842,6 +2995,8 @@ export struct PageCanvas {
         this.onPointerDown();
         this.pasteAt = [];
         this.menuAt = [];
+        // A tap elsewhere closes the held object's menu and keeps the selection.
+        this.holdAt = [];
         if (this.pointerOf.size === 0) {
           // A new hand on the page: the settings as they are now (a change applies at once).
           this.applyTouchRules();
@@ -4089,6 +4244,14 @@ export struct PageCanvas {
       sel.objects = [top.id];
       input.setSelection(sel);
       this.redrawWet();
+      // Flow 2 (decision 9): its own menu at the spot, per kind; the object stays selected.
+      const kind = holdKindOf(top.kind);
+      if (kind.length > 0) {
+        this.holdId = top.id;
+        this.holdKind = kind;
+        this.holdChecked = top.kind === 'checkbox' && checkboxOf(parseJson(top.json)).checked;
+        this.holdAt = [p.x, p.y];
+      }
       return;
     }
     if (input.hasSelection() && this.hitsSelection(sx, sy)) {
