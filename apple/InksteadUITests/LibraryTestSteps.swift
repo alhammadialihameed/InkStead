@@ -94,8 +94,19 @@ enum LibraryTestSteps {
             XCTAssertTrue(more.waitForExistence(timeout: 5), "no More in New", file: file, line: line)
             more.tap()
         }
-        let item = app.buttons[id].firstMatch
+        // By its id, or by its English words: in a nested menu on an iPhone-sized system (the open Duo) the item
+        // shows but its id is not exposed (as Flow3's filter value, run 1c).
+        let words = englishLabels[id]
+        let item = app.buttons.matching(words.map {
+            NSPredicate(format: "identifier == %@ OR label == %@", id, $0)
+        } ?? NSPredicate(format: "identifier == %@", id)).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in New", file: file, line: line)
         return item
     }
+
+    /// The words of New's items under More, for systems that don't expose their ids.
+    static let englishLabels: [String: String] = [
+        "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
+        "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page as PDF",
+    ]
 }
