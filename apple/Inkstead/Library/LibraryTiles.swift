@@ -178,7 +178,7 @@ private struct NoteCard: View {
                     if entry.encrypted {
                         // No preview: the text stays encrypted (SYN-23).
                         Label(EL.tr("Encrypted"), systemImage: "lock.fill")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in

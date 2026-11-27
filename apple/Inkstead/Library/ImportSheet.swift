@@ -11,6 +11,7 @@ struct ImportSheet: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Step: Equatable {
         case pick
@@ -116,10 +117,11 @@ struct ImportSheet: View {
                         .padding(.horizontal, Tokens.Spacing.s2)
                         .contentShape(Rectangle())
                     }
+                    .largeToolbarLabel(Text("Back"))
                     .accessibilityIdentifier("import.back")
                 }
             }
-            .frame(width: 100, alignment: .leading)
+            .frame(minWidth: 100, alignment: .leading)
             title
                 .font(.headline)
                 .foregroundStyle(colors.onSurface)
@@ -136,11 +138,14 @@ struct ImportSheet: View {
                             .contentShape(Circle())
                     }
                     .accessibilityLabel(Text("Close"))
+                    .largeToolbarLabel(Text("Close"))
                     .accessibilityIdentifier("import.close")
                 }
             }
-            .frame(width: 100, alignment: .trailing)
+            .frame(minWidth: 100, alignment: .trailing)
         }
+        // A bar: it stops growing at xxxLarge, a long press shows the large label (UI-21 item 3).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(minHeight: 64)
         .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
@@ -195,19 +200,27 @@ struct ImportSheet: View {
     }
 
     private var banner: some View {
-        HStack(spacing: 20) {
-            ZStack(alignment: .topLeading) {
-                appTile("N").rotationEffect(.degrees(-8)).offset(x: 0, y: 14)
-                appTile("O").offset(x: 16, y: 4)
-                appTile("G", strong: true).rotationEffect(.degrees(6)).offset(x: 34, y: 18)
+        // At the accessibility sizes the art goes above the words, so they keep the width (UI-21 item 2).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 20))
+        return layout {
+            HStack(spacing: 20) {
+                ZStack(alignment: .topLeading) {
+                    appTile("N").rotationEffect(.degrees(-8)).offset(x: 0, y: 14)
+                    appTile("O").offset(x: 16, y: 4)
+                    appTile("G", strong: true).rotationEffect(.degrees(6)).offset(x: 34, y: 18)
+                }
+                .frame(width: 88, height: 64, alignment: .topLeading)
+                .environment(\.layoutDirection, .leftToRight)
+                Image(systemName: "arrow.forward")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colors.outlineStrong)
+                BrandMark()
+                    .frame(height: 56)
             }
-            .frame(width: 88, height: 64, alignment: .topLeading)
-            .environment(\.layoutDirection, .leftToRight)
-            Image(systemName: "arrow.forward")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(colors.outlineStrong)
-            BrandMark()
-                .frame(height: 56)
+            // The letters sit in fixed tiles: they stop growing where the tiles still hold them.
+            .dynamicTypeSize(...DynamicTypeSize.large)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Bring your notes along")
                     .font(.title3.weight(.bold))
@@ -336,7 +349,7 @@ struct ImportSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: picked.count == 1 ? picked[0].lastPathComponent : L10n.tr("\(picked.count) files"))
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
                 if !pickedMeta.isEmpty {
                     Text(verbatim: pickedMeta).font(.footnote)
                 }
@@ -655,6 +668,8 @@ private struct ImportProgressView: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The big percentage grows with the text size (UI-21).
+    @ScaledMetric(relativeTo: .largeTitle) private var percentSize: CGFloat = 30
 
     private static let slots = 7
 
@@ -677,7 +692,7 @@ private struct ImportProgressView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: L10n.number(run.percent) + "%")
-                        .font(.system(size: 30, weight: .bold).monospacedDigit())
+                        .font(.system(size: percentSize, weight: .bold).monospacedDigit())
                         .foregroundStyle(colors.accent)
                         .contentTransition(.numericText())
                         .accessibilityHidden(true)
@@ -753,7 +768,7 @@ private struct ImportProgressView: View {
             Text(verbatim: run.arrived.last.map { L10n.tr("\($0.shownName) just arrived") } ?? L10n.tr("Reading the export"))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
         }
     }
 
@@ -781,11 +796,13 @@ private struct CountTile: View {
     var large = false
 
     @Environment(\.inkColors) private var colors
+    /// The number grows with the text size (UI-21).
+    @ScaledMetric(relativeTo: .title) private var numberSize: CGFloat = 24
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value, format: .number.locale(AppSettings.shared.locale))
-                .font(.system(size: large ? 26 : 24, weight: .bold).monospacedDigit())
+                .font(.system(size: large ? numberSize * 26 / 24 : numberSize, weight: .bold).monospacedDigit())
                 .foregroundStyle(colors.onSurface)
                 .contentTransition(.numericText())
             Text(verbatim: label)

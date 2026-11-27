@@ -138,7 +138,7 @@ struct TaskDatePicker: View {
                 Text(verbatim: title + " · " + summary)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
                     .accessibilityAddTraits(.isHeader)
                 let wide = !typeSize.isAccessibilitySize
                 let layout = wide
@@ -186,8 +186,8 @@ struct TaskDatePicker: View {
             month = String(day.prefix(7))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(1)
+                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
+                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1)
             }
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s2)
@@ -255,7 +255,7 @@ struct TaskDatePicker: View {
         InkTapArea(action: action) {
             HStack(spacing: 4) {
                 if let icon { Image(systemName: icon).font(.caption) }
-                Text(verbatim: label).lineLimit(1)
+                Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)

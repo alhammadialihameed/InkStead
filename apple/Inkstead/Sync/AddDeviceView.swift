@@ -357,7 +357,7 @@ struct AddDeviceView: View {
             Task { await answer(request, accept: false) }
         } label: {
             Text("Not mine")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .fixedSize()
         }
         .accessibilityIdentifier("sync.rejectDevice")
@@ -617,6 +617,8 @@ struct PairingStep: View {
 struct PairingWords: View {
     let words: [String]
     @Environment(\.inkColors) private var colors
+    /// The word's number column grows with the text (UI-21).
+    @ScaledMetric(relativeTo: .caption) private var numberWidth: CGFloat = 14
 
     var body: some View {
         Grid(horizontalSpacing: Tokens.Spacing.s2, verticalSpacing: Tokens.Spacing.s2) {
@@ -643,7 +645,7 @@ struct PairingWords: View {
             Text(verbatim: "\(number)")
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: numberWidth, alignment: .trailing)
             Text(verbatim: word)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)

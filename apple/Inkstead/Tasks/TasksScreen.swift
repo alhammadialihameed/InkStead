@@ -527,7 +527,7 @@ private struct FilterBar: View {
             Text(k: "\(model.openCount) of \(model.openAll.count)")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .accessibilityIdentifier("tasks.filterCount")
         } else {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -535,7 +535,7 @@ private struct FilterBar: View {
                 Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 InkTapArea {
                     model.byPriority.toggle()
                 } label: {
@@ -636,7 +636,7 @@ private struct FilterBar: View {
             InkTapArea { open = open == which ? nil : which } label: {
                 HStack(spacing: 6) {
                     Image(systemName: icon).font(.footnote)
-                    Text(verbatim: label).lineLimit(1)
+                    Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
                     if !active && !compact {
                         Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
                     }
@@ -722,7 +722,7 @@ private struct FilterMenu: View {
                             Text(verbatim: option.label)
                                 .font(.subheadline.weight(option.isOn ? .semibold : .regular))
                                 .foregroundStyle(colors.onSurface)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                             Spacer(minLength: Tokens.Spacing.s4)
                             Text(option.count, format: .number.locale(AppSettings.shared.locale))
                                 .font(.footnote)
@@ -817,7 +817,8 @@ enum TaskWhere {
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
         // todo.txt keeps its extension, as in the sidebar.
-        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
+        // The name is isolated, so a Latin name keeps its comma in an Arabic line (UI-08).
+        let stem = PlacesBidi.name(task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path))
         let place: String
         switch task.source {
         case .notebook: place = page.map { KL.tr("\(stem), p. \($0)") } ?? stem
@@ -983,7 +984,7 @@ struct TaskRow: View {
                 Color.clear.frame(width: 18, height: 1)
             }
         }
-        .lineLimit(1)
+        .lineLimit(wrappingAtLargeSizes: 1)
     }
 }
 

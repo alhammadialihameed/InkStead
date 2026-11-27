@@ -167,7 +167,7 @@ struct ThemeCards: View {
                     Text(theme.title)
                         .font(.subheadline.weight(on ? .semibold : .regular))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(wrappingAtLargeSizes: 2)
                     Spacer(minLength: 0)
                     if on {
                         Image(systemName: "checkmark.circle.fill")
@@ -241,6 +241,8 @@ private struct ThemePreview: View {
                     .offset(x: w * 0.14, y: h * 0.84)
             }
         }
+        // A page preview: its squiggle and lines don't mirror (UI-08 item 4).
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 }

@@ -403,6 +403,8 @@ private struct InkSquiggle: View {
             .frame(width: 150, height: 70, alignment: .topLeading)
             .scaleEffect(scale, anchor: .topLeading)
         }
+        // A drawing: the squiggle and its dot keep their places in Arabic too (UI-08 item 4).
+        .environment(\.layoutDirection, .leftToRight)
         .onAppear {
             // Off, reduced or on e-ink, withInkAnimation sets it at once.
             withInkAnimation(Tokens.Motion.openNotebook) { drawn = 1 }

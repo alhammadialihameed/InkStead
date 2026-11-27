@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The places around the editor at the largest text size and in Arabic (Phase 5, UI-08 and
+/// UI-21): the library's home and a folder, Settings with its groups and one page, the sync
+/// status, the import sheet, the tasks list and search results. At AX5 the key controls stay
+/// inside the window and keep 44 pt; in Arabic the same controls come in the mirrored order.
+/// The editor's own parts are in LargeTextRTLUITests.
+final class LargeTextRTLPlacesUITests: XCTestCase {
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    override func setUp() {
+        continueAfterFailure = true
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    // MARK: Helpers
+
+    @MainActor
+    private func launch(_ arguments: [String] = [], language: String = "en") -> XCUIApplication {
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(language: language) + arguments
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 30), "app did not start")
+        return app
+    }
+
+    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func window(_ app: XCUIApplication) -> CGRect { app.windows.firstMatch.frame }
+
+    /// `id` is there, has a size, and lies inside the window. A control (`minimum`) is at least that
+    /// many points each way.
+    @MainActor
+    @discardableResult
+    private func assertInside(_ app: XCUIApplication, _ id: String, _ name: String, minimum: CGFloat = 0,
+                              timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
+        let item = element(app, id)
+        guard item.waitForExistence(timeout: timeout) else {
+            XCTFail("\(name): \(id) not shown", file: file, line: line)
+            return .zero
+        }
+        let frame = item.frame
+        let bounds = window(app).insetBy(dx: -0.5, dy: -0.5)
+        XCTAssertTrue(frame.width > 0 && frame.height > 0, "\(name): \(id) has no size: \(frame)", file: file, line: line)
+        XCTAssertTrue(bounds.contains(frame), "\(name): \(id) is cut off: \(frame) in \(bounds)", file: file, line: line)
+        if minimum > 0 {
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), minimum - 0.5,
+                                        "\(name): \(id) is \(frame.size) pt", file: file, line: line)
+        }
+        return frame
+    }
+
+    /// `first` comes before `second` in the reading direction: left of it in English, right of it
+    /// in Arabic.
+    private func assertOrder(_ first: CGRect, _ second: CGRect, rightToLeft: Bool, _ name: String,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        guard first != .zero, second != .zero else { return }
+        if rightToLeft {
+            XCTAssertGreaterThan(first.midX, second.midX, "\(name): not mirrored: \(first) and \(second)", file: file, line: line)
+        } else {
+            XCTAssertLessThan(first.midX, second.midX, "\(name): out of order: \(first) and \(second)", file: file, line: line)
+        }
+    }
+
+    /// The side the iPad sidebar is on: the start side (left in English, right in Arabic).
+    @MainActor
+    private func assertSidebarSide(_ app: XCUIApplication, rightToLeft: Bool, _ name: String,
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        let sidebar = element(app, "sidebar.allNotes")
+        guard sidebar.waitForExistence(timeout: 10) else { return }
+        let middle = window(app).midX
+        if rightToLeft {
+            XCTAssertGreaterThan(sidebar.frame.midX, middle, "\(name): the sidebar is not on the right", file: file, line: line)
+        } else {
+            XCTAssertLessThan(sidebar.frame.midX, middle, "\(name): the sidebar is not on the left", file: file, line: line)
+        }
+    }
+
+    @MainActor
+    private func openSettingsGeneral(_ app: XCUIApplication) {
+        app.buttons["settings.open"].firstMatch.tap()
+        // On a phone Settings opens on its groups; on an iPad General shows beside them.
+        let general = app.buttons["settings.group.general"].firstMatch
+        XCTAssertTrue(general.waitForExistence(timeout: 10), "no General group")
+        general.tap()
+    }
+
+    @MainActor
+    private func openSearch(_ app: XCUIApplication, query: String) {
+        if PhoneLibrary.usesTabletShell(app) {
+            app.buttons["sidebar.search"].firstMatch.tap()
+        } else {
+            PhoneLibrary.showNotes(app)
+            let search = app.buttons["notes.search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "Search row not found")
+            search.tap()
+        }
+        let field = app.searchFields["search.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "search field not found")
+        field.tap()
+        field.typeText(query)
+    }
+
+    @MainActor
+    private func openTasks(_ app: XCUIApplication) {
+        if PhoneLibrary.usesTabletShell(app) {
+            let tasks = app.buttons["sidebar.tasks"].firstMatch
+            for _ in 0..<4 where !(tasks.exists && tasks.isHittable) { app.swipeUp() }
+            XCTAssertTrue(tasks.waitForExistence(timeout: 10), "Tasks not in the sidebar")
+            tasks.tap()
+        } else {
+            PhoneTabs.tab(app, "Tasks").tap()
+        }
+    }
+
+    // MARK: The library
+
+    @MainActor
+    private func checkLibrary(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        if tablet {
+            assertSidebarSide(app, rightToLeft: rightToLeft, name)
+            assertInside(app, "sidebar.allNotes", name, minimum: 44)
+            element(app, "sidebar.allNotes").tap()
+        } else {
+            PhoneLibrary.showNotes(app)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        let notebook = assertInside(app, "library.notebook", name, timeout: 30)
+        let folder = app.buttons.matching(identifier: "library.folder").firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10), "\(name): no folder in All notes")
+        let sidebar = element(app, "sidebar.allNotes")
+        if tablet, sidebar.exists {
+            assertOrder(sidebar.frame, notebook, rightToLeft: rightToLeft, "\(name) sidebar and shelf")
+        }
+        folder.tap()
+        // The folder's own screen: its sort menu and its first item.
+        assertInside(app, "library.sort", "\(name) folder", minimum: 44)
+        let item = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.folder"])).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(name) folder: no items")
+        XCTAssertTrue(window(app).insetBy(dx: -0.5, dy: -0.5).intersects(item.frame), "\(name) folder: the first item is off screen")
+    }
+
+    @MainActor
+    func testLibraryHomeAndAFolderAtTheLargestTextSize() {
+        checkLibrary(launch(Self.largest), "AX5 library", rightToLeft: false)
+    }
+
+    @MainActor
+    func testLibraryHomeAndAFolderInArabicAreMirrored() {
+        checkLibrary(launch(language: "ar"), "Arabic library", rightToLeft: true)
+    }
+
+    // MARK: Settings
+
+    @MainActor
+    private func checkSettings(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
+        openSettingsGeneral(app)
+        let language = assertInside(app, "settings.language", "\(name) General")
+        let groups = app.buttons["settings.group.general"].firstMatch
+        if isPad, groups.exists {
+            // The list of groups is on the start side, the page beside it.
+            assertOrder(groups.frame, language, rightToLeft: rightToLeft, "\(name) groups and page")
+        }
+        // Opened in the language it shows: no note to reopen.
+        XCTAssertFalse(element(app, "settings.language.reopen").exists, "\(name): the reopen note shows without a change")
+        // One page of a group: Appearance's theme row.
+        if !isPad { PhoneLibrary.back(app) }
+        let appearance = app.buttons["settings.group.appearance"].firstMatch
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10), "\(name): no Appearance group")
+        appearance.tap()
+        assertInside(app, "settings.theme", "\(name) Appearance")
+    }
+
+    @MainActor
+    func testSettingsAtTheLargestTextSize() {
+        checkSettings(launch(Self.largest), "AX5 settings", rightToLeft: false)
+    }
+
+    @MainActor
+    func testSettingsInArabicAreMirrored() {
+        checkSettings(launch(language: "ar"), "Arabic settings", rightToLeft: true)
+    }
+
+    // MARK: Sync status
+
+    @MainActor
+    private func checkSync(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
+        if PhoneLibrary.usesTabletShell(app) {
+            let card = assertInside(app, "sidebar.sync", name)
+            let middle = window(app).midX
+            if card != .zero {
+                XCTAssertTrue(rightToLeft ? card.midX > middle : card.midX < middle, "\(name): the status is not in the sidebar's side")
+            }
+            element(app, "sidebar.sync").tap()
+            assertInside(app, "sync.details.state", "\(name) details")
+            assertInside(app, "sync.details.addDevice", "\(name) details", minimum: 44)
+        } else {
+            PhoneLibrary.showNotes(app)
+            let row = element(app, "notes.sync")
+            for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+            assertInside(app, "notes.sync", name)
+        }
+    }
+
+    @MainActor
+    func testSyncStatusAtTheLargestTextSize() {
+        checkSync(launch(Self.largest), "AX5 sync", rightToLeft: false)
+    }
+
+    @MainActor
+    func testSyncStatusInArabicIsMirrored() {
+        checkSync(launch(language: "ar"), "Arabic sync", rightToLeft: true)
+    }
+
+    // MARK: Import
+
+    @MainActor
+    private func checkImport(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) throws {
+        let open = app.buttons["library.import"].firstMatch
+        guard open.waitForExistence(timeout: 10) else { throw XCTSkip("\(name): no Import button in this layout") }
+        open.tap()
+        let title = assertInside(app, "import.title", name)
+        let close = assertInside(app, "import.close", name, minimum: 44)
+        // Close is at the end of the bar: right in English, left in Arabic.
+        assertOrder(title, close, rightToLeft: rightToLeft, "\(name) bar")
+        assertInside(app, "import.app.onenote", name, minimum: 44)
+    }
+
+    @MainActor
+    func testImportSheetAtTheLargestTextSize() throws {
+        try checkImport(launch(Self.largest), "AX5 import", rightToLeft: false)
+    }
+
+    @MainActor
+    func testImportSheetInArabicIsMirrored() throws {
+        try checkImport(launch(language: "ar"), "Arabic import", rightToLeft: true)
+    }
+
+    // MARK: Tasks
+
+    @MainActor
+    private func checkTasks(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
+        openTasks(app)
+        let search = assertInside(app, "tasks.search", name, minimum: 44, timeout: 15)
+        let new = assertInside(app, "tasks.new", name, minimum: 44)
+        // Search comes before New task in the header.
+        assertOrder(search, new, rightToLeft: rightToLeft, "\(name) header")
+    }
+
+    @MainActor
+    func testTasksListAtTheLargestTextSize() {
+        checkTasks(launch(Self.largest), "AX5 tasks", rightToLeft: false)
+    }
+
+    @MainActor
+    func testTasksListInArabicIsMirrored() {
+        checkTasks(launch(language: "ar"), "Arabic tasks", rightToLeft: true)
+    }
+
+    // MARK: Search
+
+    @MainActor
+    private func checkSearch(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
+        // A word of the sample notebook, the same in every language.
+        openSearch(app, query: "pendulum")
+        let result = assertInside(app, "search.result", name, timeout: 15)
+        assertInside(app, "search.kind", name)
+        let sidebar = element(app, "sidebar.search")
+        if PhoneLibrary.usesTabletShell(app), sidebar.exists {
+            assertOrder(sidebar.frame, result, rightToLeft: rightToLeft, "\(name) sidebar and results")
+        }
+    }
+
+    @MainActor
+    func testSearchResultsAtTheLargestTextSize() {
+        checkSearch(launch(Self.largest), "AX5 search", rightToLeft: false)
+    }
+
+    @MainActor
+    func testSearchResultsInArabicAreMirrored() {
+        checkSearch(launch(language: "ar"), "Arabic search", rightToLeft: true)
+    }
+}

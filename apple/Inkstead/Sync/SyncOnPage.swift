@@ -400,7 +400,7 @@ struct DevicesDiagram: View {
             Text(verbatim: device.platformName)
                 .font(.caption2)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .fixedSize()
         }
     }

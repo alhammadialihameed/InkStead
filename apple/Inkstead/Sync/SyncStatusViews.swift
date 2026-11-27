@@ -120,6 +120,13 @@ struct SidebarSyncCard: View {
         return run
     }
 
+    private var details: some View {
+        SyncDetailsView(
+            onAddDevice: { showsDetails = false; onAddDevice() },
+            onSettings: { showsDetails = false; onSyncSettings() }
+        )
+    }
+
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s2) {
@@ -135,7 +142,7 @@ struct SidebarSyncCard: View {
                         Text(verbatim: info.health.title)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                             .minimumScaleFactor(0.7)
                             .allowsTightening(true)
                         if let run = importing {
@@ -143,7 +150,7 @@ struct SidebarSyncCard: View {
                             Text(verbatim: ImportRun.sidebarLabel(percent: run.percent))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                                 .contentTransition(.numericText())
                                 .accessibilityIdentifier("sidebar.importing")
                             ProgressView(value: Double(run.percent) / 100)
@@ -157,7 +164,7 @@ struct SidebarSyncCard: View {
                             Text(verbatim: IndexingHint.label(store.indexState))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                                 .accessibilityIdentifier("sidebar.indexing")
                             ProgressView(value: store.indexState.fraction)
                                 .progressViewStyle(.linear)
@@ -189,10 +196,11 @@ struct SidebarSyncCard: View {
             .accessibilityHint(Text("Shows sync details and your devices"))
             .accessibilityIdentifier("sidebar.sync")
             .popover(isPresented: $showsDetails, arrowEdge: .leading) {
-                SyncDetailsView(
-                    onAddDevice: { showsDetails = false; onAddDevice() },
-                    onSettings: { showsDetails = false; onSyncSettings() }
-                )
+                // Its own height when it fits; it scrolls at the largest text sizes (UI-21).
+                ViewThatFits(in: .vertical) {
+                    details
+                    ScrollView { details }
+                }
                 .environment(store)
                 .inkThemed()
                 .frame(minWidth: 340, idealWidth: 360)
@@ -299,13 +307,13 @@ extension SyncDetailsView {
     @ViewBuilder fileprivate var detailButtons: some View {
         InkButton(variant: .secondary, action: onAddDevice) {
             Label("Add device", systemImage: "plus")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.addDevice")
         InkButton(variant: .secondary, action: onSettings) {
             Label("Sync settings", systemImage: "gearshape")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.settings")
@@ -426,15 +434,20 @@ struct SyncFactRow: View {
     let value: String
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // At the accessibility sizes the value goes under its name (UI-21 item 2).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text(verbatim: title)
                 .foregroundStyle(colors.onSurfaceMuted)
-            Spacer(minLength: Tokens.Spacing.s4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: Tokens.Spacing.s4) }
             Text(verbatim: value)
                 .foregroundStyle(colors.onSurface)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.subheadline)
         .padding(.vertical, Tokens.Spacing.s2)
@@ -515,7 +528,7 @@ struct SyncStatusRow: View {
                 Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
             }
         }
         .accessibilityElement(children: .combine)

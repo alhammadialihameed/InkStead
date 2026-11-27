@@ -14,6 +14,8 @@ struct HandoffBanner: View {
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: "arrow.turn.down.right")
+                // It points to where the note opens, so it turns with the reading direction (UI-08).
+                .flipsForRightToLeftLayoutDirection(true)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccentContainer)
                 .frame(width: 32, height: 32)
@@ -21,15 +23,15 @@ struct HandoffBanner: View {
                 .accessibilityHidden(true)
             InkTapArea(action: onContinue) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: L10n.tr("Continue in \(LibraryPath.stem(handoff.path))"))
+                    Text(verbatim: L10n.tr("Continue in \(PlacesBidi.name(LibraryPath.stem(handoff.path)))"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: L10n.tr("From \(handoff.deviceName), \(SyncTime.relative(handoff.at, now: context.date))"))
+                        Text(verbatim: L10n.tr("From \(PlacesBidi.name(handoff.deviceName)), \(SyncTime.relative(handoff.at, now: context.date))"))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -101,7 +101,7 @@ struct LanPeerRow: View {
             Text(verbatim: peer.name)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: Tokens.Spacing.s2)
             Text(peer.connected ? LocalizedStringKey("Connected") : LocalizedStringKey("Nearby"))
                 .font(.caption)

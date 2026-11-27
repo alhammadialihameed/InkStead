@@ -12,6 +12,8 @@ import UIKit
 struct JoinLibraryView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    /// The word's number column grows with the text (UI-21).
+    @ScaledMetric(relativeTo: .caption) private var numberWidth: CGFloat = 14
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var typing = !CameraAccess.hasCamera
@@ -264,7 +266,7 @@ struct JoinLibraryView: View {
             Text(verbatim: "\(index + 1)")
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: numberWidth, alignment: .trailing)
                 .accessibilityHidden(true)
             TextField(text: Binding(get: { words[index] }, set: { setWord($0, at: index) })) { // ink-native: moves focus field to field through a FocusState enum; InkTextField takes only a Bool focus
                 Text(verbatim: L10n.tr("Word \(index + 1)"))
@@ -519,6 +521,8 @@ struct JoinConfirmProgress: View {
     let onCancel: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The code grows with the text size and shrinks back to fit one line (UI-21).
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 44
 
     var body: some View {
         ZStack {
@@ -528,7 +532,9 @@ struct JoinConfirmProgress: View {
                     .font(.headline)
                 // Digits stay left to right in Arabic too (SYN-06).
                 Text(verbatim: SyncCodes.formattedConfirmCode(code))
-                    .font(.system(size: 44, weight: .semibold).monospacedDigit())
+                    .font(.system(size: codeSize, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(colors.onSurface)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))

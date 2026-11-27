@@ -119,7 +119,7 @@ struct ScanReviewView: View {
                                                     folder: session.folder, notebook: session.targetNotebook?.title))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .accessibilityIdentifier("scan.review.line")
                 Text(scan: "Review scan")
                     .font(.headline)
@@ -221,7 +221,7 @@ struct ScanReviewView: View {
             Image(systemName: "crop").font(.caption.weight(.semibold)).accessibilityHidden(true)
             Text(verbatim: ScanL10n.format("Page %lld of %lld", session.selected + 1, session.pages.count) + " · " + state)
                 .font(.footnote.weight(.semibold))
-                .lineLimit(2)
+                .lineLimit(wrappingAtLargeSizes: 2)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
@@ -412,7 +412,7 @@ struct ScanToolBar: View {
                     Text(verbatim: filter.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 32)
                         .background {
@@ -440,7 +440,7 @@ struct ScanToolBar: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol).font(.body.weight(.medium))
-                Text(scan: key).font(.caption2.weight(.semibold)).lineLimit(1)
+                Text(scan: key).font(.caption2.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
             }
             .foregroundStyle(tint ?? colors.onSurface)
             .padding(.horizontal, 8)
@@ -519,6 +519,8 @@ struct ScanCropStage: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .coordinateSpace(name: "crop")
         }
+        // The photo and its corners are physical: the crop never mirrors (UI-08 item 4).
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 

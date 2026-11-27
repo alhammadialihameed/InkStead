@@ -107,7 +107,7 @@ struct DateSuggestionChip: View {
             InkTapArea(action: onAccept) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     Image(systemName: match.time == nil ? "calendar" : "bell")
-                    Text(verbatim: label).lineLimit(1)
+                    Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
                 }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(colors.onAccentContainer)

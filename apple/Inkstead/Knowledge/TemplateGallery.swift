@@ -259,7 +259,7 @@ struct TemplateGallerySheet: View {
             Text(verbatim: folderLine)
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: 0)
             InkTapArea { dismiss() } label: {
                 Image(systemName: "xmark")
@@ -405,12 +405,12 @@ struct TemplateGallerySheet: View {
                     Text(verbatim: name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(wrappingAtLargeSizes: 2)
                     if !line.isEmpty {
                         Text(verbatim: line)
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(2)
+                            .lineLimit(wrappingAtLargeSizes: 2)
                     }
                 }
                 .multilineTextAlignment(.leading)

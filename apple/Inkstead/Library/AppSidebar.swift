@@ -25,6 +25,7 @@ struct AppSidebar: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var showsTags = true
     /// Flow 1: the counts beside Pinned and All notes, from what the
@@ -143,7 +144,7 @@ struct AppSidebar: View {
                     } label: {
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(showsTags ? 90 : 0))
+                            .rotationEffect(.degrees(showsTags ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                             .foregroundStyle(colors.onSurfaceMuted)
                             .frame(width: 32, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
@@ -220,6 +221,7 @@ private struct SidebarFolderRow: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
     /// The folder icon's slot grows with the text, so it never covers the name.
     @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 22
     @State private var isExpanded = false
@@ -235,7 +237,7 @@ private struct SidebarFolderRow: View {
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: 24, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
@@ -297,6 +299,7 @@ private struct SidebarTagRow: View {
     let onSelect: (SidebarSelection) -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var isExpanded = false
 
     private var isSelected: Bool { selection == .tag(node.tag) }
@@ -309,7 +312,7 @@ private struct SidebarTagRow: View {
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: 24, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
