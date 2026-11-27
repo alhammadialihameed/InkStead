@@ -54,8 +54,10 @@ final class HeldFingerSettingsUITests: XCTestCase {
         straight.tap()
         XCTAssertTrue(straight.isSelected, "Straight line is not chosen")
         // Back on the page, the row says what the highlighter does now; then put it back.
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(highlighter.waitForExistence(timeout: 5))
+        // Back by UIKit's own back button: the first button of any bar was another bar's on the iPad (batch 2: the row
+        // was gone after it).
+        PhoneLibrary.back(app)
+        XCTAssertTrue(highlighter.waitForExistence(timeout: 5), "not back on the Held finger page")
         XCTAssertTrue(highlighter.label.contains("Straight line"), "the row doesn't show the choice: \(highlighter.label)")
         highlighter.tap()
         app.buttons["settings.fingerHeld.highlighter.fill"].firstMatch.tap()
