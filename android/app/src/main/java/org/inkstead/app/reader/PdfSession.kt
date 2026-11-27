@@ -85,6 +85,15 @@ class PdfSession(
     val tiles = PdfTiles(context, doc, pageCount, notebook::knownSize)
 
     var tool by mutableStateOf(ReaderTool.Ink)
+
+    /**
+     * P1 (Ali, 2026-11-26): a PDF opens for reading: no pen tray until Annotate, a finger never draws, and the stylus
+     * still writes. A finger long press on words selects them in either state.
+     */
+    var reading by mutableStateOf(true)
+
+    /** Where a finger long press on words landed (page pt); [SelectionOverlay] starts its selection there. */
+    var selectAt by mutableStateOf<Pair<Float, Float>?>(null)
     var outline by mutableStateOf<List<OutlineEntry>>(emptyList())
         private set
     var highlights by mutableStateOf<List<Highlight>>(emptyList())
@@ -271,6 +280,13 @@ class PdfSession(
     fun chapterPages(page: Int): IntRange {
         val start = chapterOf(page)?.page ?: return 0 until pageCount
         val next = outline.firstOrNull { it.level == 0 && it.page != null && it.page > start }?.page ?: pageCount
+        return start until next
+    }
+
+    /** The pages of the section [page] is in, at any level ("This section" in search, `f4_pdf_search`). */
+    fun sectionPages(page: Int): IntRange {
+        val start = sectionOf(page)?.page ?: return 0 until pageCount
+        val next = outline.firstOrNull { it.page != null && it.page > start }?.page ?: pageCount
         return start until next
     }
 
