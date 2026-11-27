@@ -29,6 +29,7 @@ import org.inkstead.inkdesign.InkAssistAction
  * field and Send, and what it reads. After: the question as the title, the answer, Put on page (filled) and Continue in
  * Ask; Stop while it streams. An external engine asks for consent first.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AskSelectionCard(state: AskState, onClose: () -> Unit, onPutOnPage: (String) -> Unit, onContinue: () -> Unit) {
     val context = LocalContext.current

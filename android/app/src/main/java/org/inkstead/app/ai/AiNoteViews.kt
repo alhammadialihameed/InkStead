@@ -150,6 +150,7 @@ class NoteViewsState(val service: AiService, private val library: InkLibraryHand
 }
 
 /** The Views panel: beside the page on tablets ([sheet] false), a bottom sheet on phones. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NoteViewsPanel(state: NoteViewsState, sheet: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()

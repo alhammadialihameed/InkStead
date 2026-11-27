@@ -47,14 +47,14 @@ class AiTurnOn(private val service: AiService?) {
     val showsMenuRow: Boolean get() = state?.let { !it.enabled && !it.managedOff } == true
 
     fun turnOn() {
-        service ?: return
-        runCatching { service.setAiEnabled(true) }
+        val s = service ?: return
+        runCatching { s.setAiEnabled(true) }
         refresh()
     }
 
     fun notNow() {
-        service ?: return
-        runCatching { service.closeAiCard() }
+        val s = service ?: return
+        runCatching { s.closeAiCard() }
         refresh()
     }
 
