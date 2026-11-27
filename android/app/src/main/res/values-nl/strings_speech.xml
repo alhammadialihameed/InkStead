@@ -209,4 +209,8 @@
     <string name="transcript_none_title">Nog geen transcript</string>
     <string name="voice_waiting_body_tablet">Download één keer een model. Daarna wordt elke opname op deze tablet uitgeschreven, ook offline.</string>
     <string name="voice_waiting_body_phone">Download één keer een model. Daarna wordt elke opname op deze telefoon uitgeschreven, ook offline.</string>
+    <string name="transcript_options">Transcriptopties</string>
+    <string name="transcript_copy_text">Tekst kopiëren</string>
+    <string name="transcript_export_menu">Exporteren</string>
+    <string name="transcript_export_formats">Markdown, platte tekst, WebVTT, SRT</string>
 </resources>

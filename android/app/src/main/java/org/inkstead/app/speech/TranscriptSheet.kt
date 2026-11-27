@@ -103,7 +103,6 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
-import org.inkstead.inkdesign.InkToolbarToggle
 import org.inkstead.inkdesign.TranscriptTokens
 
 /**
@@ -192,7 +191,6 @@ private fun ColumnScope.TranscriptBody(
     val player by AudioPlayer.state.collectAsState()
     var transcript by remember { mutableStateOf<Transcript?>(null) }
     var job by remember { mutableStateOf<SpeechJob?>(null) }
-    var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var editing by remember { mutableStateOf<TranscriptCue?>(null) }
@@ -284,16 +282,47 @@ private fun ColumnScope.TranscriptBody(
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2)
         }
-        if (t != null && t.cues.isNotEmpty()) {
-            InkToolbarToggle(painterResource(R.drawable.ic_search), stringResource(R.string.transcript_search), searching, { searching = it; if (!it) query = "" }, modifier = Modifier.testTag("transcriptSearchButton"))
-        }
+        // Flow 5: one "Transcript options" menu: Copy text, Export (the four formats), Transcribe again, Identify speakers.
         if (t != null) {
+            var formats by remember { mutableStateOf(false) }
             Box {
-                InkIconButton(painterResource(R.drawable.ic_share), stringResource(R.string.transcript_export), { exportMenu = true }, tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.transcript_options), { exportMenu = true }, modifier = Modifier.testTag("transcriptOptions"), tint = ink.onSurface)
                 InkDropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                    if (t.cues.isNotEmpty()) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.transcript_copy_text)) }, onClick = {
+                            exportMenu = false
+                            val parts = SpeechLogic.paragraphs(t.cues)
+                            clipboardText(context, parts.joinToString("\n\n") { r -> r.joinToString(" ") { i -> t.cues[i].text.trim() } })
+                            show(context.resources.getQuantityString(R.plurals.transcript_copied, parts.size, parts.size))
+                        })
+                    }
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(stringResource(R.string.transcript_export_menu))
+                                Text(stringResource(R.string.transcript_export_formats), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                            }
+                        },
+                        onClick = { exportMenu = false; formats = true },
+                        modifier = Modifier.testTag("transcriptExport"),
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = ink.outline)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.voice_transcribe_again)) }, onClick = { exportMenu = false; queue(again = true) })
+                    if (speakerLabels) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.speech_set_speakers)) },
+                            onClick = {
+                                exportMenu = false
+                                SpeechQueue.queue(audio, settings.jobOptions(speakersOnly = true), user = true)
+                            },
+                            modifier = Modifier.testTag("transcriptSpeakers"),
+                        )
+                    }
+                }
+                InkDropdownMenu(expanded = formats, onDismissRequest = { formats = false }) {
                     TranscriptFormat.entries.forEach { f ->
                         DropdownMenuItem(text = { Text(formatLabel(f)) }, onClick = {
-                            exportMenu = false
+                            formats = false
                             scope.launch {
                                 val file = withContext(Dispatchers.IO) {
                                     runCatching {
@@ -307,17 +336,6 @@ private fun ColumnScope.TranscriptBody(
                             }
                         })
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.voice_transcribe_again)) }, onClick = { exportMenu = false; queue(again = true) })
-                    if (speakerLabels) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.speech_set_speakers)) },
-                            onClick = {
-                                exportMenu = false
-                                SpeechQueue.queue(audio, settings.jobOptions(speakersOnly = true), user = true)
-                            },
-                            modifier = Modifier.testTag("transcriptSpeakers"),
-                        )
-                    }
                 }
             }
         }
@@ -327,7 +345,8 @@ private fun ColumnScope.TranscriptBody(
 
     Status(job, t, percent, heldBack, onTranscribe = { queue(again = it) }, onStop = { j -> SpeechQueue.cancel(j) })
 
-    if (searching && t != null) {
+    // The search field stays under the head while there are passages (flow 5).
+    if (t != null && t.cues.isNotEmpty()) {
         InkTextField(query, { query = it }, stringResource(R.string.transcript_search), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"), showLabel = false)
     }
 

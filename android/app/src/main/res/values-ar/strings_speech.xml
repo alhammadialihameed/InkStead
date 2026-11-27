@@ -237,4 +237,8 @@
     <string name="transcript_none_title">لا نص بعد</string>
     <string name="voice_waiting_body_tablet">نزّل نموذجًا واحدًا مرة واحدة. بعد ذلك يُفرَّغ كل تسجيل على هذا الجهاز اللوحي، حتى دون اتصال.</string>
     <string name="voice_waiting_body_phone">نزّل نموذجًا واحدًا مرة واحدة. بعد ذلك يُفرَّغ كل تسجيل على هذا الهاتف، حتى دون اتصال.</string>
+    <string name="transcript_options">خيارات النص</string>
+    <string name="transcript_copy_text">نسخ النص</string>
+    <string name="transcript_export_menu">تصدير</string>
+    <string name="transcript_export_formats">Markdown، نص عادي، WebVTT، SRT</string>
 </resources>

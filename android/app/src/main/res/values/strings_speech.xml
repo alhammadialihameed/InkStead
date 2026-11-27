@@ -209,4 +209,8 @@
     <string name="transcript_none_title">No transcript yet</string>
     <string name="voice_waiting_body_tablet">Download one model once. After that every recording is transcribed on this tablet, also offline.</string>
     <string name="voice_waiting_body_phone">Download one model once. After that every recording is transcribed on this phone, also offline.</string>
+    <string name="transcript_options">Transcript options</string>
+    <string name="transcript_copy_text">Copy text</string>
+    <string name="transcript_export_menu">Export</string>
+    <string name="transcript_export_formats">Markdown, plain text, WebVTT, SRT</string>
 </resources>
