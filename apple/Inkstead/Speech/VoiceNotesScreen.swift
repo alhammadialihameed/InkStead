@@ -40,6 +40,8 @@ private struct VoiceConversationView: View {
     @State private var showsNewConversation = false
     @State private var newTitle = ""
     @State private var editing: InkVoiceMessage?
+    @State private var retranscribing: InkVoiceMessage?
+    @Environment(\.horizontalSizeClass) private var phoneSizeClass
     @State private var moving: InkVoiceMessage?
     @State private var deleting: InkVoiceMessage?
     @State private var showsSpeechSettings = false
@@ -89,7 +91,14 @@ private struct VoiceConversationView: View {
             ]
         )
         .sheet(item: $editing) { message in
-            EditMessageSheet(message: message) { model.edit(message, text: $0) }
+            EditMessageSheet(
+                model: model, message: message, actions: phoneSizeClass == .compact ? phoneActions(for: message) : []
+            ) { model.edit(message, text: $0) }
+            .inkThemed()
+        }
+        // Transcribe again (flow 5 `voice-retranscribe-ipad`, `voice-retranscribe`).
+        .sheet(item: $retranscribing) { message in
+            TranscribeAgainSheet(model: model, message: message)
                 .inkThemed()
         }
         .sheet(item: $moving) { message in
@@ -206,7 +215,9 @@ private struct VoiceConversationView: View {
                         ForEach(day.messages) { message in
                             VoiceMessageRow(
                                 model: model, message: message, onDownloadModel: { showsSpeechSettings = true },
-                                moreMenu: AnyView(menu(for: message))
+                                moreMenu: AnyView(menu(for: message)),
+                                // R15: on a phone Message options opens one sheet with the text and the actions.
+                                onOptions: phoneSizeClass == .compact ? { editing = message } : nil
                             )
                             .id(message.id)
                             .contextMenu { menu(for: message) }
@@ -285,12 +296,8 @@ private struct VoiceConversationView: View {
             Label { Text(speech: "Move to note") } icon: { Image(systemName: "arrow.right.doc.on.clipboard") }
         }
         if message.kind == .voice {
-            InkMenuButton {
-                InkMenuItemButton(SpeechL10n.tr("Same settings")) { model.transcribeAgain(message) }
-                Divider()
-                ForEach(SpeechSettings.languages.filter { $0 != "auto" }, id: \.self) { code in
-                    InkMenuItemButton(SpeechSettings.languageName(code)) { model.transcribeAgain(message, language: code) }
-                }
+            InkMenuItemButton {
+                retranscribing = message
             } label: {
                 Label { Text(speech: "Transcribe again") } icon: { Image(systemName: "arrow.clockwise") }
             }
@@ -302,6 +309,39 @@ private struct VoiceConversationView: View {
             Label { Text(speech: "Delete") } icon: { Image(systemName: "trash") }
         }
     }
+
+    /// The actions under the text in the phone's sheet (R15), in Message options' order. Each closes the sheet
+    /// first; a sheet or alert that follows opens once it is gone.
+    private func phoneActions(for message: InkVoiceMessage) -> [VoiceSheetAction] {
+        func after(_ then: @escaping () -> Void) -> () -> Void {
+            {
+                editing = nil
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    then()
+                }
+            }
+        }
+        var out: [VoiceSheetAction] = []
+        if !message.text.isEmpty {
+            out.append(VoiceSheetAction(id: "copy", title: Text(speech: "Copy text"), systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = message.text
+                store.show(SpeechL10n.tr("Text copied."))
+            })
+            out.append(VoiceSheetAction(id: "task", title: Text(speech: "Make task"), systemImage: "checkmark.square") {
+                if model.makeTask(message) { store.show(SpeechL10n.tr("Added to todo.txt.")) }
+            })
+        }
+        out.append(VoiceSheetAction(id: "move", title: Text(speech: "Move to note"), systemImage: "arrow.right.doc.on.clipboard",
+                                    perform: after { moving = message }))
+        if message.kind == .voice {
+            out.append(VoiceSheetAction(id: "again", title: Text(speech: "Transcribe again"), systemImage: "arrow.clockwise",
+                                        perform: after { retranscribing = message }))
+        }
+        out.append(VoiceSheetAction(id: "delete", title: Text(speech: "Delete"), systemImage: "trash", destructive: true,
+                                    perform: after { deleting = message }))
+        return out
+    }
 }
 
 // MARK: - A message
@@ -311,6 +351,7 @@ private struct VoiceMessageRow: View {
     let message: InkVoiceMessage
     let onDownloadModel: () -> Void
     let moreMenu: AnyView
+    var onOptions: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
@@ -364,7 +405,7 @@ private struct VoiceMessageRow: View {
             }
         case .voice:
             HStack {
-                VoiceBubble(model: model, message: message, onDownloadModel: onDownloadModel, moreMenu: moreMenu)
+                VoiceBubble(model: model, message: message, onDownloadModel: onDownloadModel, moreMenu: moreMenu, onOptions: onOptions)
                 Spacer(minLength: Tokens.Spacing.s8)
             }
         }
@@ -376,6 +417,7 @@ private struct VoiceBubble: View {
     let message: InkVoiceMessage
     let onDownloadModel: () -> Void
     let moreMenu: AnyView
+    var onOptions: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
@@ -410,12 +452,12 @@ private struct VoiceBubble: View {
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize()
-                InkMenuButton { moreMenu } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
+                Group {
+                    if let onOptions {
+                        InkTapArea(action: onOptions) { optionsIcon }
+                    } else {
+                        InkMenuButton { moreMenu } label: { optionsIcon }
+                    }
                 }
                 .accessibilityLabel(Text(speech: "Message options"))
                 .accessibilityIdentifier("voice.more")
@@ -516,11 +558,14 @@ private struct VoiceBubble: View {
         return "\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(message.durationMs))"
     }
 
-    private var meta: String {
-        var parts = [VoiceNotesModel.time(message.date)]
-        if !message.lang.isEmpty { parts.append(SpeechSettings.languageName(message.lang)) }
-        if message.transcript == .done { parts.append(SpeechL10n.tr("On device")) }
-        return parts.joined(separator: " · ")
+    private var meta: String { VoiceMeta.line(message) }
+
+    private var optionsIcon: some View {
+        Image(systemName: "ellipsis")
+            .font(.subheadline)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
     }
 }
 
@@ -1052,37 +1097,6 @@ private struct VoiceCameraPicker: UIViewControllerRepresentable {
 }
 
 // MARK: - Sheets
-
-private struct EditMessageSheet: View {
-    let message: InkVoiceMessage
-    let onSave: (String) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
-
-    var body: some View {
-        NavigationStack {
-            TextEditor(text: $text)
-                .font(.reading(.body))
-                .padding(Tokens.Spacing.s3)
-                .navigationTitle(Text(speech: message.kind == .voice ? "Edit transcript" : "Edit"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        InkBarButton(L10n.tr("Cancel")) { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        InkBarButton(SpeechL10n.tr("Save")) {
-                            onSave(text)
-                            dismiss()
-                        }
-                    }
-                }
-        }
-        .onAppear { text = message.text }
-        .presentationDetents([.medium, .large])
-    }
-}
 
 private struct MoveToNoteSheet: View {
     let model: VoiceNotesModel

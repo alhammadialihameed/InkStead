@@ -158,4 +158,37 @@ final class Flow5Phase4Tests: XCTestCase {
         XCTAssertTrue(FirstSpeechModels.detail(choices[1]).hasSuffix(SpeechL10n.tr("good for lectures")))
         XCTAssertTrue(FirstSpeechModels.detail(choices[2]).hasSuffix(SpeechL10n.tr("accents and Arabic dialects, slower")))
     }
+
+    // MARK: Voice note sheets (`voice-retranscribe-ipad`, `voice-edit-ipad`, R15)
+
+    func testTranscribeAgainHandsOnlyTheChosenOverride() {
+        XCTAssertTrue(RetranscribeChoice.overrides(.same, model: "medium", language: "ar") == (nil, nil))
+        XCTAssertTrue(RetranscribeChoice.overrides(.model, model: "medium", language: "ar") == (nil, "medium"))
+        XCTAssertTrue(RetranscribeChoice.overrides(.language, model: "medium", language: "ar") == ("ar", nil))
+        XCTAssertEqual(RetranscribeChoice.allCases, [.same, .model, .language])
+    }
+
+    func testAnotherModelSaysWhatItDownloads() {
+        let accurate = model("medium", .accurate, size: 1500)
+        XCTAssertEqual(RetranscribeChoice.modelLine(accurate), SpeechL10n.format(
+            "%1$@ · %2$@ to download", accurate.tierTitle,
+            ByteCountFormatter.string(fromByteCount: 1_500_000_000, countStyle: .file)
+        ))
+        var here = accurate
+        here.installed = true
+        XCTAssertEqual(RetranscribeChoice.modelLine(here), accurate.tierTitle)
+    }
+
+    func testTheEditSheetsLineIsTheMessagesLine() {
+        let message = InkVoiceMessage(
+            id: "m1", kind: .voice, atMs: 1_795_000_000_000, heading: "", audioPath: "Voice notes/a.m4a", photoPath: nil,
+            durationMs: 42_000, lang: "en", model: "base.en", text: "Ten swings", transcript: .done, doneMs: 42_000, message: ""
+        )
+        let parts = VoiceMeta.line(message).components(separatedBy: " · ")
+        XCTAssertEqual(parts, [VoiceNotesModel.time(message.date), SpeechSettings.languageName("en"), SpeechL10n.tr("On device")])
+        var waiting = message
+        waiting.transcript = .queued
+        waiting.lang = ""
+        XCTAssertEqual(VoiceMeta.line(waiting), VoiceNotesModel.time(message.date))
+    }
 }
