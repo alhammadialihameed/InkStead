@@ -436,17 +436,27 @@ private struct SidebarSearchButton: View {
     }
 }
 
-/// The sidebar's own fill and bar color before iOS 26; from iOS 26 the system's glass (HIG: Sidebars, Materials).
+/// The sidebar's own fill and bar color before iOS 26; from iOS 26 the system's glass (HIG: Sidebars, Materials),
+/// unless Reduce Transparency is on: Inkstead's own On wins, System follows iOS (InkAccessibilityChoice).
 private struct SidebarFill: ViewModifier {
     let color: Color
 
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+
+    private var solid: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
+
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, *), !solid {
             content
         } else {
             content
                 .background(color)
                 .toolbarBackground(color, for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         }
     }
 }
