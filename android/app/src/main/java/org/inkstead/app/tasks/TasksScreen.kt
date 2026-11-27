@@ -585,9 +585,9 @@ private fun FilterRow(
                 modifier = Modifier.testTag("filterTag"),
             )
             val bandNames = mapOf(
-                TaskFilters.Band.High to stringResource(R.string.kb_priority_high),
-                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_medium),
-                TaskFilters.Band.Low to stringResource(R.string.kb_priority_low),
+                TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+                TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
                 TaskFilters.Band.None to stringResource(R.string.kb_none),
             )
             val bands = TaskFilters.bands(filter)
@@ -898,9 +898,9 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 /** "High priority", or null for none. */
 @Composable
 private fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(priority)) {
-    TaskFilters.Band.High -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_high))
-    TaskFilters.Band.Medium -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_medium))
-    TaskFilters.Band.Low -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_low))
+    TaskFilters.Band.High -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_a))
+    TaskFilters.Band.Medium -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_b))
+    TaskFilters.Band.Low -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_c))
     TaskFilters.Band.None -> null
 }
 
@@ -1040,9 +1040,9 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
     val ink = LocalInkColors.current
     val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
     val bandNames = mapOf(
-        TaskFilters.Band.High to stringResource(R.string.kb_priority_high),
-        TaskFilters.Band.Medium to stringResource(R.string.kb_priority_medium),
-        TaskFilters.Band.Low to stringResource(R.string.kb_priority_low),
+        TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+        TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+        TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
         TaskFilters.Band.None to stringResource(R.string.kb_none),
     )
     val chips = sources.map { stringResource(R.string.kb_from_source, sourceNames.getValue(it)) } + filter.folders + TaskFilters.pickedTags(filter) +
