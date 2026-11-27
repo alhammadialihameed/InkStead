@@ -179,15 +179,18 @@ struct TaskDatePicker: View {
                     TaskDates.weekdayDate(days[3])]
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s2) {
-                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i]) }
+                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i], id: Self.quickIDs[i]) }
             }
             VStack(spacing: Tokens.Spacing.s2) {
-                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i]) }
+                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i], id: Self.quickIDs[i]) }
             }
         }
     }
 
-    private func quickButton(_ label: String, _ sub: String, day: String) -> some View {
+    /// Today, Tomorrow, the day after and Next week, for UI tests.
+    private static let quickIDs = ["tasks.picker.today", "tasks.picker.tomorrow", "tasks.picker.dayAfter", "tasks.picker.nextWeek"]
+
+    private func quickButton(_ label: String, _ sub: String, day: String, id: String) -> some View {
         let on = draft.fields.due == day
         return InkTapArea {
             draft.setDue(day)
@@ -207,6 +210,7 @@ struct TaskDatePicker: View {
         }
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private var chipShape: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous) }

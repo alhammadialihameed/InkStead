@@ -56,8 +56,11 @@ final class TasksUITests: XCTestCase {
         let line = app.staticTexts["tasks.picker.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "picker not shown")
         XCTAssertTrue(line.label.hasPrefix("- [ ] Measure each length three times"), line.label)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today,")).firstMatch.tap()
-        XCTAssertTrue(line.label.contains("📅"), line.label)
+        // The picker's own Today, by its id: a label search can find another "Today, …" first (r7 iPhone: the line
+        // kept no date). The line is waited for, not read right after the tap.
+        app.buttons["tasks.picker.today"].firstMatch.tap()
+        let dated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "📅"), object: line)
+        XCTAssertEqual(XCTWaiter().wait(for: [dated], timeout: 5), .completed, line.label)
         app.buttons["tasks.picker.done"].firstMatch.tap()
 
         // Now due today, in its file.

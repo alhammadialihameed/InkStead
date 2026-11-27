@@ -204,11 +204,20 @@ final class AccessibilityUITests: XCTestCase {
     private static func visibleAreas(_ app: XCUIApplication) -> [CGRect] {
         let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
         let lists = app.collectionViews.allElementsBoundByIndex + app.scrollViews.allElementsBoundByIndex
-        return lists.map(\.frame).map { list in
-            guard let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY else { return list }
-            // The scroll edge effect reaches a little below the bar.
-            let top = bar + 16
-            return CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
+        // The sync card pinned at the sidebar's foot: the list scrolls on under it (r7 iPad: 'Trash' below the card).
+        let card = app.buttons["sidebar.sync"].firstMatch
+        let foot: CGRect? = card.exists && card.frame.height > 0 ? card.frame : nil
+        return lists.map(\.frame).map { list -> CGRect in
+            var area = list
+            if let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY {
+                // The scroll edge effect reaches a little below the bar.
+                let top = bar + 16
+                area = CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
+            }
+            if let foot, foot.intersects(area), foot.minY > area.minY {
+                area.size.height = max(0, foot.minY - area.minY)
+            }
+            return area
         }
     }
 
