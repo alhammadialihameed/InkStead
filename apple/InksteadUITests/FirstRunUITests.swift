@@ -122,7 +122,13 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let pen = app.buttons["settings.group.pen"].firstMatch
-        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        // The groups list makes only the rows on screen; on a short window (the open Duo) Pen and handwriting can
+        // be below the fold (run 5c), so the list itself is dragged up until it shows.
+        let groups = app.collectionViews.containing(.button, identifier: "settings.group.general").firstMatch
+        for _ in 0..<5 where !(pen.waitForExistence(timeout: 1) && pen.isHittable) {
+            if groups.exists { groups.swipeUp(velocity: .slow) } else { break }
+        }
+        XCTAssertTrue(pen.waitForExistence(timeout: 5), "no Pen and handwriting in Settings")
         pen.tap()
         let card = app.buttons["settings.hand.left"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the Writing hand cards are missing")

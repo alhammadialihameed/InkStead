@@ -63,8 +63,11 @@ final class Flow3ScreensUITests: XCTestCase {
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
+        // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
+        // not shown").
+        let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
         for _ in 0..<6 where !element.exists || !element.isHittable {
-            app.swipeUp()
+            if column.exists { column.swipeUp() } else { app.swipeUp() }
         }
     }
 
