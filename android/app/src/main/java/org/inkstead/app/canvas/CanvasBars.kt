@@ -96,6 +96,10 @@ class SelectionActions(
     val onOcclusion: (() -> Unit)? = null,
     /** "Share as image" (flow 2, Lasso A2): the selected ink as a picture to the share sheet. */
     val onShareImage: (() -> Unit)? = null,
+    /** "Ask" about the selection (AUD-24, `f14_lasso_ask`); null while AI or "Ask about a selection" is off. */
+    val onAsk: (() -> Unit)? = null,
+    /** Ask's card is open: the action is drawn on. */
+    val askOn: Boolean = false,
 )
 
 /**
@@ -150,6 +154,11 @@ fun CanvasSelectionBar(
                         )
                 }
                 val actionButtons: @Composable () -> Unit = {
+                    // `f12_lasso`: Math leads the bar for handwriting; a formula or a graph is edited from the bar.
+                    // Ask leads the bar while AI is on (`f14_lasso_ask`; no "New" badge, S2).
+                    actions.onAsk?.let { LabeledAction(R.drawable.ic_ai, R.string.ai_ask, on = actions.askOn, tag = "selectionAsk", onClick = it) }
+                    actions.onMath?.let { LabeledAction(R.drawable.ic_sigma, R.string.math_math, tag = "selectionMath", onClick = it) }
+                    actions.editMath?.let { (label, edit) -> LabeledAction(R.drawable.ic_sigma, label, tag = "selectionEditMath", onClick = edit) }
                     LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
                     LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
                     LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
@@ -252,7 +261,6 @@ private fun MoreActions(
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
-        actions.editMath?.let { (label, edit) -> add(label to edit) }
         actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
@@ -263,7 +271,6 @@ private fun MoreActions(
         add(R.string.cv_group to { canvas.group() })
         add(R.string.cv_ungroup to { canvas.ungroup() })
         add(R.string.cv_lock to { canvas.setLocked(true) })
-        actions.onMath?.let { add(R.string.math_math to it) }
         add(R.string.cv_reflow to { canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) })
         add(R.string.cv_restyle to { canvas.startRestyle() })
         if (canvas.canRestoreOriginal) add(R.string.cv_restore_original to { canvas.restoreOriginal() })

@@ -16,7 +16,7 @@ struct WebDavSyncSection: View {
         Section {
             if store.syncInfo.transports.contains(.webDav), let account = store.backend?.webDavSyncAccount() {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: SyncTransport.webDav.systemImage)
+                    Image(systemName: SyncTransport.webDav.symbol)
                         .foregroundStyle(colors.accent)
                         .frame(width: 28)
                         .accessibilityHidden(true)
@@ -53,7 +53,7 @@ struct WebDavSyncSection: View {
                 NavigationLink {
                     WebDavSyncSetupView()
                 } label: {
-                    Label("Use WebDAV or Nextcloud", systemImage: SyncTransport.webDav.systemImage)
+                    Label("Use WebDAV or Nextcloud", systemImage: SyncTransport.webDav.symbol)
                 }
                 .accessibilityIdentifier("sync.webdav")
             }
@@ -81,6 +81,8 @@ struct WebDavSyncSetupView: View {
             }
             .navigationTitle(Text("WebDAV or Nextcloud"))
             .navigationBarTitleDisplayMode(.inline)
+            // The form shows the error itself; no alert over it.
+            .storeErrorAlert(store, showsAlert: false)
         }
     }
 
@@ -136,7 +138,7 @@ struct JoinFromWebDavView: View {
                 if let waiting = flow.waiting {
                     JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
                 } else {
-                    LibrarySwitchProgress()
+                    LibrarySwitchProgress(isCancelling: flow.isCancelled) { flow.cancelJoin() }
                 }
             }
         }

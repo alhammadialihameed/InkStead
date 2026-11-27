@@ -16,6 +16,7 @@ struct TabletRootView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// On the open iPhone Duo: where the hinge is.
     @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// The sidebar width from design/app-frame.md; wider at the accessibility
@@ -27,41 +28,52 @@ struct TabletRootView: View {
         return typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
     }
 
-    var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
-            AppSidebar(
-                selection: selection,
-                onSelect: { selected in
-                    selection = selected
-                    compactColumn = .detail
-                },
-                onSettings: { settingsSheet = SettingsSheet(page: nil) },
-                onSyncSettings: {
-                    Perf.begin("open sync settings")
-                    settingsSheet = SettingsSheet(page: .sync)
-                },
-                onAddDevice: { showsAddDevice = true }
-            )
-            // On the open Duo the sidebar asks for exactly the half before the hinge (min, ideal and max), so
-            // UIKit doesn't cap it at its own maximum (s17: 434 of 476 pt).
-            .navigationSplitViewColumnWidth(min: foldOffset ?? sidebarWidth, ideal: sidebarWidth, max: foldOffset ?? sidebarWidth)
-        } detail: {
-            DetailStack(selection: selection) { folder in
-                selection = .folder(folder)
-            }
-            .id(selection)
-            // Should the sidebar still end short of the hinge, the content starts after it all the same.
-            .modifier(StartAfterFold())
+    private var sidebar: some View {
+        AppSidebar(
+            selection: selection,
+            onSelect: { selected in
+                selection = selected
+                compactColumn = .detail
+            },
+            onSettings: { settingsSheet = SettingsSheet(page: nil) },
+            onSyncSettings: {
+                Perf.begin("open sync settings")
+                settingsSheet = SettingsSheet(page: .sync)
+            },
+            onAddDevice: { showsAddDevice = true }
+        )
+    }
+
+    private var detail: some View {
+        DetailStack(selection: selection) { folder in
+            selection = .folder(folder)
         }
-        // Beside, never over: the automatic style slid the sidebar over the content on the open Duo, which
-        // dimmed it and cut its leading edge (s17, 1-open-library, 3-half-open-library-clipped).
-        .modifier(BalancedOnFold(fold: foldOffset))
-        // The open Duo: the sidebar always beside the content, never sliding
-        // over it across the hinge. Its window is wide, but an iPhone's, so
-        // the split view is told it has room for both columns.
-        .environment(\.horizontalSizeClass, foldOffset == nil ? horizontalSizeClass : .regular)
-        .onChange(of: foldOffset, initial: true) { _, fold in
-            columnVisibility = fold == nil ? .automatic : .all
+        .id(selection)
+    }
+
+    var body: some View {
+        Group {
+            if let fold = foldOffset {
+                // The open Duo: two columns side by side, the sidebar filling the half before the hinge and the
+                // content the half after it. Not the system's split view: on an iPhone it reads the compact width
+                // and laid the sidebar over the content, dimming it, when the Duo was fully open (glass pass).
+                HStack(spacing: 0) {
+                    NavigationStack { sidebar }
+                        .frame(width: fold)
+                        // The sidebar's own surface, as a sidebar column has; the hinge is its edge.
+                        .background(colors.surfaceSunken.ignoresSafeArea())
+                    detail
+                        .frame(maxWidth: .infinity)
+                }
+                .environment(\.horizontalSizeClass, .regular)
+            } else {
+                NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
+                    sidebar
+                        .navigationSplitViewColumnWidth(sidebarWidth)
+                } detail: {
+                    detail
+                }
+            }
         }
         // UIKit's split view keeps the side and direction it was made with.
         // Switching between Arabic and a left-to-right language rebuilds it,
@@ -154,39 +166,4 @@ private struct DetailStack: View {
         .inkThemed()
 }
 
-/// The open Duo: the split view keeps both columns side by side. Elsewhere the system's own choice stays.
-private struct BalancedOnFold: ViewModifier {
-    let fold: CGFloat?
 
-    func body(content: Content) -> some View {
-        if fold != nil {
-            content.navigationSplitViewStyle(.balanced)
-        } else {
-            content
-        }
-    }
-}
-
-/// The content column on the open Duo: when its leading edge is short of the hinge (the sidebar narrower than
-/// asked), the gap is padded, so nothing in the content sits on or before the fold.
-private struct StartAfterFold: ViewModifier {
-    @Environment(\.foldOffset) private var foldOffset
-    @Environment(\.layoutDirection) private var direction
-    @State private var leadingEdge: CGFloat?
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.leading, Self.gap(fold: foldOffset, leadingEdge: leadingEdge))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                // The column's own leading edge, from the window's leading side (in Arabic, the right). The padding
-                // is inside this frame, so it doesn't move the edge it is measured from.
-                let width = (foldOffset ?? 0) * 2
-                leadingEdge = direction == .rightToLeft ? width - frame.maxX : frame.minX
-            }
-    }
-
-    static func gap(fold: CGFloat?, leadingEdge: CGFloat?) -> CGFloat {
-        guard let fold, let leadingEdge else { return 0 }
-        return max(0, fold - leadingEdge)
-    }
-}

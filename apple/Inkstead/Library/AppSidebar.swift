@@ -11,8 +11,8 @@ enum SidebarSelection: Hashable {
     case knowledge(String)
 }
 
-/// The one app sidebar from design/app-frame.md: search field, Recent, Pinned,
-/// All notes, the folder tree, Tags, Voice notes, Study, Tasks, Trash, and the
+/// The one app sidebar from design/app-frame.md and flow 1: the library switcher, search field, Recent, Pinned,
+/// All notes, the folder tree, then under "More" Tags, Voice notes, Study, Tasks, Today and Trash, and the
 /// sync card with the settings gear at the bottom.
 struct AppSidebar: View {
     let selection: SidebarSelection
@@ -38,11 +38,16 @@ struct AppSidebar: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    // Decision 10: the open library on top, its menu switches, adds, shares and manages libraries.
+                    SidebarCollabBlock()
                     SidebarSearchButton(isSelected: selection == .section(.search)) { onSelect(.section(.search)) }
                     group(LibrarySection.libraryGroup)
                     foldersGroup
-                    tagsGroup
-                    SidebarCollabBlock()
+                    // Decision 11: Tags, the tools, Today and Trash under one "More" header.
+                    VStack(alignment: .leading, spacing: 2) {
+                        SidebarHeader(title: "More")
+                        tagsGroup
+                    }
                     VStack(spacing: 2) {
                         group(LibrarySection.toolGroup)
                         // Flow 9: the saved task views under Tasks, with their open tasks.

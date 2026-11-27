@@ -452,6 +452,16 @@ final class ImportRun {
     let choices: ImportChoices
     /// Signed in to a Microsoft account: the run reads OneNote from there.
     private(set) var readsAccount = false
+    /// Several files or notebooks: the run can stop after the one it is on.
+    private(set) var canStop = false
+    /// Stop was asked: what came over so far stays, the rest is left out.
+    private(set) var isStopping = false
+
+    /// Stops after the item being read now; the report shows what came over.
+    func stop() {
+        guard canStop else { return }
+        isStopping = true
+    }
 
     init(app: ImportApp, parent: String, choices: ImportChoices = ImportChoices()) {
         self.app = app
@@ -565,6 +575,7 @@ final class ImportRun {
             let box = UncheckedSendable(backend)
             let work = await Task.detached(priority: .userInitiated) { Self.work(for: urls, app: app) }.value
             total = work.count
+            canStop = work.count > 1
             var folder = parent
             if app.makesFolder, !work.isEmpty {
                 let name = L10n.tr("Imported from \(app.name)")
@@ -577,6 +588,7 @@ final class ImportRun {
             let choices = choices
             var made: [String: String] = [:]
             for item in work {
+                if isStopping { break }
                 var into = folder
                 if choices.keepFolders, !item.subfolder.isEmpty {
                     into = Self.folder(item.subfolder, in: folder, made: &made, backend: backend)

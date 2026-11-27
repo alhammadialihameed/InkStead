@@ -125,9 +125,9 @@ extension NotebookEditorModel {
         guard flash, let name = reading.changed.first else { return }
         let count = reading.updated.count
         let message = count > 0
-            ? MathL10n.format("%1$@ changed, %2$@", name, MathL10n.format("%lld answers updated", count))
+            ? MathL10n.format("%1$@ changed · %2$@", name, MathL10n.format("%lld answers updated", count))
             : MathL10n.format("%@ changed", name)
-        toast = EditorToast(message: message)
+        toast = EditorToast(message: message, actionTitle: MathL10n.tr("Undo"), perform: { [weak self] in self?.undo() })
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 
@@ -141,13 +141,29 @@ extension NotebookEditorModel {
             copy: { [weak self] in
                 UIPasteboard.general.string = line.answer
                 self?.closeLiveMathCard()
+                self?.mathToast(MathL10n.tr("Answer copied"))
             },
             hide: { [weak self] in
                 self?.hiddenAnswers.insert(line.line)
                 self?.closeLiveMathCard()
+                self?.mathToast(MathL10n.tr("Answer hidden. It shows again when you come back to this page."), undo: {
+                    self?.hiddenAnswers.remove(line.line)
+                    self?.closeLiveMathCard()
+                })
+            },
+            done: { [weak self] in self?.closeLiveMathCard() },
+            typeInstead: { [weak self] in
+                self?.closeLiveMathCard()
+                self?.canvasSheet = .math(.typed)
             }
         )
         canvas.showCard(card, under: rect)
+    }
+
+    /// A live math toast, read out; with `undo` it has an Undo.
+    private func mathToast(_ message: String, undo: (() -> Void)? = nil) {
+        toast = EditorToast(message: message, actionTitle: undo == nil ? nil : MathL10n.tr("Undo"), perform: undo)
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     func closeLiveMathCard() {
@@ -163,12 +179,17 @@ extension NotebookEditorModel {
         guard let board, ensureWritableLayer() else { return }
         let width: Float = 0.9
         let strokes = LiveMathInk.strokes(line.answer, at: .zero, height: rect.height, step: CGFloat(width))
-        guard let fragment = Self.fragment(strokes, color: "#4580DBFF", width: width) else { return }
+        // The ink blue of the answers (#1F5FBF), so the kept ink looks like the answer it replaces.
+        guard let fragment = Self.fragment(strokes, color: "#1F5FBFFF", width: width) else { return }
         do {
             let change = try board.paste(fragment, x: Float(rect.minX), y: Float(rect.minY))
             hiddenAnswers.insert(line.line)
             canvas?.apply(change)
             noteEdited(change)
+            mathToast(MathL10n.tr("Kept as ink. It won't update any more."), undo: { [weak self] in
+                self?.hiddenAnswers.remove(line.line)
+                self?.undo()
+            })
         } catch {
             report(error)
         }

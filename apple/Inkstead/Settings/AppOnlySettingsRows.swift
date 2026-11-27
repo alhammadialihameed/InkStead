@@ -23,7 +23,6 @@ struct TextSizeRow: View {
                   valueText: Text(verbatim: AO.percent(shown)),
                   hint: SettingScope.followsYou.hint(Text(verbatim: AO.tr("Interface and markdown text")), colors),
                   onValueEnd: { end in settings.setTextScale(stops[min(max(Int(end.rounded()), 0), stops.count - 1)]) })
-        .font(.subheadline.weight(.medium))
         .accessibilityIdentifier(identifier)
         .padding(.vertical, 2)
         .onAppear { position = Double(stops.firstIndex(of: settings.textScale) ?? 1) }
@@ -59,7 +58,6 @@ struct StudyReminderRow: View {
                 Task { await plan(next, ask: false) }
             }), kind: .time) {
                 Text(verbatim: AO.tr("Time"))
-                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(colors.onSurface)
             }
             .accessibilityIdentifier("settings.studyReminder.time")
