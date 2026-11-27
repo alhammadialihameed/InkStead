@@ -84,6 +84,10 @@ struct NotebookEditorView: View {
     @State private var scanning = false
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    /// Flow 14: Settings › AI from "Turn on AI features", and the note's Views panel.
+    @State private var showsAISettings = false
+    @State private var showsViews = false
+    @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
@@ -135,6 +139,9 @@ struct NotebookEditorView: View {
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
+                onTurnOnAI: { showsAISettings = true },
+                viewsOpen: showsViews,
+                onViews: { withInkAnimation(Tokens.Motion.panel) { showsViews.toggle() } },
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
@@ -169,6 +176,13 @@ struct NotebookEditorView: View {
                 if !panelTrails { sidePanel }
                 pageArea
                 if panelTrails { sidePanel }
+            }
+            // Flow 14 (AUD-23): the note's views beside the page on iPad, so the handwriting stays in sight.
+            .inspector(isPresented: Binding(get: { showsViews && !isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+                if let viewsModel {
+                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                        .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+                }
             }
         }
         .background(colors.surfaceSunken)
@@ -221,6 +235,34 @@ struct NotebookEditorView: View {
             AISheetHost(sheet: sheet, onOpen: openSource)
                 .environment(store)
                 .inkThemed()
+        }
+        // Flow 14: "Turn on AI features" opens Settings › AI, where the switch is first.
+        .sheet(isPresented: $showsAISettings) {
+            NavigationStack {
+                AISettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            InkBarButton("Done") { showsAISettings = false }
+                        }
+                    }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        // On iPhone the views are a sheet (f14_note_views_*_phone).
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
+            }
+        }
+        .onChange(of: showsViews) { _, open in
+            guard open else { return }
+            model.flushSaves()
+            if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
+                viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+            }
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
@@ -476,7 +518,7 @@ struct NotebookEditorView: View {
                         .transition(.inkPop(anchor: .bottom))
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
-                    LassoBar(model: model)
+                    LassoBar(model: model, onContinueInAsk: { aiSheet = .ask($0) })
                         .transition(.inkPop(anchor: .bottom))
                 }
                 // The pen box as a panel above the floating tray (flow 2, Pen settings A2).
@@ -633,6 +675,10 @@ private struct EditorTitleBar: View {
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // Flow 14: "Turn on AI features" in More, and the Views button.
+    let onTurnOnAI: () -> Void
+    let viewsOpen: Bool
+    let onViews: () -> Void
     // M8
     let onHistory: () -> Void
     // M9
@@ -646,6 +692,8 @@ private struct EditorTitleBar: View {
     @Environment(\.workspacePane) private var pane
     @State private var showsInfo = false
     @State private var showsMore = false
+    /// AUD-22: what the AI switches show.
+    @State private var aiState = AIState()
     /// What a More row runs once the menu has gone (a sheet can't open over it).
     @State private var pendingMore: (() -> Void)?
     /// The bar's width. Narrow (beside the transcript, in portrait, side by
@@ -767,6 +815,12 @@ private struct EditorTitleBar: View {
                     Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
                 }
             }
+            if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
+                // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
+                BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack").font(.body.weight(.medium))
+                }
+            }
             moreMenu
                 // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
                 .popover(isPresented: $showsInfo, arrowEdge: .top) {
@@ -783,6 +837,7 @@ private struct EditorTitleBar: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.titleBar")
+        .readsAIState(aiService, into: $aiState)
     }
 
     private var recorder: RecordingController { .shared }
@@ -943,6 +998,8 @@ private struct EditorTitleBar: View {
                 groups: moreGroups,
                 columns: width >= 700 ? 2 : 1,
                 asSheet: asSheet,
+                note: aiService != nil && AIEntryRules.showsMoreNote(aiState, compact: asSheet)
+                    ? Text(verbatim: AIL10n.tr(AIEntryRules.cardSentenceKey(pad: false))) : nil,
                 onPick: { row in
                     switch row.kind {
                     case let .action(run): pick(run)
@@ -1006,9 +1063,13 @@ private struct EditorTitleBar: View {
                                 kind: .action { model.setReadMode(!model.readMode) }))
         }
         if aiService?.isOn == true {
-            // Flow 5: Summarize and Ask, between Read mode and Focus mode.
-            work.append(MoreRow(id: "editor.summarize", title: Text(verbatim: AIL10n.tr("Summarize")), symbol: "sparkles", kind: .action(onSummarize)))
-            work.append(MoreRow(id: "editor.ask", title: Text(verbatim: AIL10n.tr("Ask about this notebook")), symbol: "questionmark.bubble", kind: .action(onAsk)))
+            // Flow 5: Summarize and Ask, between Read mode and Focus mode; each behind its switch (AUD-22).
+            if aiState.shows(.summaries) {
+                work.append(MoreRow(id: "editor.summarize", title: Text(verbatim: AIL10n.tr("Summarize")), symbol: "sparkles", kind: .action(onSummarize)))
+            }
+            if aiState.shows(.ask) {
+                work.append(MoreRow(id: "editor.ask", title: Text(verbatim: AIL10n.tr("Ask about this notebook")), symbol: "questionmark.bubble", kind: .action(onAsk)))
+            }
         }
         if !isCompact {
             // Focus mode and Draw with finger need the iPad (e2-phone-more).
@@ -1054,6 +1115,11 @@ private struct EditorTitleBar: View {
         }
 
         var groups = [page, work, notebook].filter { !$0.isEmpty }
+        if aiService != nil, AIEntryRules.showsTurnOnRow(aiState) {
+            // Flow 14 (`f14_notebook_menu_turn_on_ai_features_phone`): the first row while AI is off.
+            groups.insert([MoreRow(id: "editor.turnOnAI", title: Text(verbatim: AIL10n.tr("Turn on AI features")), symbol: "sparkles",
+                                   kind: .action(onTurnOnAI))], at: 0)
+        }
         if let current = model.currentPage {
             // Dimmed on the only page (note menu T5).
             groups.append([MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true,

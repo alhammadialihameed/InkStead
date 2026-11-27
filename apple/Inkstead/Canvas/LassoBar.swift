@@ -3,13 +3,19 @@
 import SwiftUI
 
 /// The selection bar above the tray (flow 2, Lasso A3 and A2): freeform or
-/// rectangle, then Cut, Copy, Duplicate, Color, Delete and More, each an icon
+/// rectangle, then Ask while AI features are on (flow 14), Cut, Copy, Duplicate, Color, Delete and More, each an icon
 /// over its name. More opens the rest of the actions as a two-column menu
 /// above the bar (PEN-13, PAG-19).
 struct LassoBar: View {
     @Bindable var model: NotebookEditorModel
+    /// Flow 14: "Continue in Ask" hands the selection's chat to the editor's Ask sheet.
+    var onContinueInAsk: (AIAskModel) -> Void = { _ in }
     @Bindable private var settings = CanvasSettings.shared
     @State private var showsMore = false
+    /// Flow 14 (AUD-24): the Ask card, a popover from the bar on iPad and a sheet on iPhone.
+    @State private var askCard: AIAskSelectionModel?
+    @State private var aiState = AIState()
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Share as image: the picture on its way to the share sheet.
     @State private var sharedImage: EditorShareItem?
 
@@ -30,12 +36,67 @@ struct LassoBar: View {
         // bar keeps to one row; VoiceOver and Large Content Viewer still read every name.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .inkAnimation(Tokens.Motion.popover, value: showsMore)
-        .onChange(of: model.selection) { _, _ in showsMore = false }
+        .onChange(of: model.selection) { _, _ in
+            showsMore = false
+            closeAsk()
+        }
+        .readsAIState(aiService, into: $aiState)
+        .popover(item: $askCard, arrowEdge: .bottom) { card in
+            AIAskSelectionCard(
+                model: card,
+                onClose: closeAsk,
+                onPutOnPage: { answer in
+                    askCard = nil
+                    model.putAnswerOnPage(answer, compact: sizeClass == .compact)
+                },
+                onContinue: { continueInAsk(card) }
+            )
+            .presentationCompactAdaptation(.sheet)
+            .presentationDetents([.medium, .large])
+            .inkThemed()
+        }
         .sheet(item: $sharedImage) { file in
             ShareSheet(items: file.items) { done in
                 if done { model.toast = EditorToast(message: CanvasL10n.tr("Shared as an image")) }
             }
         }
+    }
+
+    private var aiService: AIService? { libraryAI(model.library) }
+
+    /// Ask first in the bar (f14_lasso_ask), while its switch is on and an engine answers questions.
+    private var showsAsk: Bool {
+        guard let service = aiService, model.hasCanvas, !model.selectionIsLocked, !model.notebookPath.isEmpty else { return false }
+        return AIEntryRules.showsAskSelection(aiState, askEngine: service.engineConfig(.ask).engine)
+    }
+
+    private func openAsk() {
+        guard let service = aiService else { return }
+        if askCard != nil {
+            closeAsk()
+            return
+        }
+        showsMore = false
+        model.flushSaves()
+        let card = AIAskSelectionModel(service: service, notePath: model.notebookPath)
+        askCard = card
+        Task { @MainActor in
+            let selection = await model.selectionForAsk()
+            card.load(text: selection.text, picture: selection.picture)
+        }
+    }
+
+    private func closeAsk() {
+        askCard?.stop()
+        askCard = nil
+    }
+
+    private func continueInAsk(_ card: AIAskSelectionModel) {
+        let path = model.notebookPath
+        let ask = AIAskModel(service: card.service, notePath: path, folderPath: LibraryPath.parent(path), scope: .note,
+                             chat: card.chat, entries: card.continueEntries)
+        askCard = nil
+        onContinueInAsk(ask)
     }
 
     private func shareImage() {
@@ -90,6 +151,9 @@ struct LassoBar: View {
 
     @ViewBuilder
     private var actions: some View {
+        if showsAsk {
+            barButton(AIL10n.tr("Ask"), symbol: "sparkles", id: "selection.ask", isOn: askCard != nil, action: openAsk)
+        }
         if model.hasCanvas {
             if model.selectionIsLocked {
                 barButton(CanvasL10n.tr("Unlock"), symbol: "lock.open", id: "selection.unlock") { model.setSelectionLocked(false) }

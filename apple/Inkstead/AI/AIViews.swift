@@ -440,7 +440,7 @@ struct AISummarySheet: View {
         case .idle:
             if model.engineConfig.engine == .off {
                 AIBanner(
-                    tone: .info, text: AIL10n.tr("AI is off. Choose an engine in Settings › Speech and AI."),
+                    tone: .info, text: AIL10n.offText(model.service),
                     actionTitle: AIL10n.tr("Open settings"), action: { openSettings = true }
                 )
             } else {
@@ -590,7 +590,7 @@ struct AIAskSheet: View {
                             AIEngineBadge(engine: nil, config: model.engineConfig)
                             if model.engineConfig.engine == .off {
                                 AIBanner(
-                                    tone: .info, text: AIL10n.tr("AI is off. Choose an engine in Settings › Speech and AI."),
+                                    tone: .info, text: AIL10n.offText(model.service),
                                     actionTitle: AIL10n.tr("Open settings"), action: { openSettings = true }
                                 )
                             } else if model.entries.isEmpty {

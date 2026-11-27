@@ -33073,6 +33073,75 @@
           }
         }
       }
+    },
+    "Turn on AI features for note views, summaries and questions. They run on this iPad." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل ميزات الذكاء الاصطناعي لعروض الملاحظات والملخصات والأسئلة. تعمل على هذا الـ iPad."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on AI features for note views, summaries and questions. They run on this iPad."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze werken op deze iPad."
+          }
+        }
+      }
+    },
+    "Turn on AI features for note views, summaries and questions. They run on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل ميزات الذكاء الاصطناعي لعروض الملاحظات والملخصات والأسئلة. تعمل على هذا الـ iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on AI features for note views, summaries and questions. They run on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze werken op deze iPhone."
+          }
+        }
+      }
+    },
+    "Turn on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanzetten"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
