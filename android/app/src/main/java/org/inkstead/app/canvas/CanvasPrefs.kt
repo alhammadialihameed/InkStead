@@ -184,7 +184,7 @@ data class CanvasPrefs(
                 zoomAutoAdvance = b("zoomAutoAdvance", d.zoomAutoAdvance),
                 hoverPreview = b("hoverPreview", d.hoverPreview),
                 sideButtonHold = s("sideButtonHold", d.sideButtonHold, listOf("eraser", "lasso", "highlighter", "nothing")),
-                sideButtonClick = s("sideButtonClick", d.sideButtonClick, listOf("lasso", "previous", "nothing")),
+                sideButtonClick = s("sideButtonClick", d.sideButtonClick, listOf("lasso", "previous", "palette", "nothing")),
                 nibAngle = f("nibAngle", d.nibAngle).coerceIn(0f, 90f),
                 nibRatio = f("nibRatio", d.nibRatio).coerceIn(1f, 20f),
                 watercolorWetness = f("watercolorWetness", d.watercolorWetness).coerceIn(0f, 1f),

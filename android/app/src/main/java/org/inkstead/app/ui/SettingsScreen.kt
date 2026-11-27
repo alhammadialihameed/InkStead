@@ -8,13 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalContext
@@ -125,14 +125,18 @@ fun SettingsScreen(
                         .fillMaxHeight()
                         .background(ink.surfaceSunken)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s6, bottom = 14.dp),
+                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s3, bottom = 14.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.settings),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(horizontal = 6.dp).semantics { heading() },
-                    )
+                    // Z1 (Ali 2026-11-27): full-screen list-detail; Close at the start of the list pane's bar (M3 full-screen dialog).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.testTag("settingsClose"), tint = ink.onSurface)
+                        Text(
+                            stringResource(R.string.settings),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = ink.onSurface,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                     SettingsGroupList(group, query, { query = it }, ::select, ::pick)
                 }
                 VerticalDivider(color = ink.outline)
@@ -147,7 +151,6 @@ fun SettingsScreen(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.background(ink.surfaceSunken, CircleShape).testTag("settingsClose"), tint = ink.onSurface)
                     }
                     key(group) { GroupPage(group, settings, coreVersion, links, jump) { jump = null } }
                 }

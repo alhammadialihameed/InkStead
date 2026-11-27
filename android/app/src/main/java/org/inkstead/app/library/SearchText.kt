@@ -36,23 +36,51 @@ object Snippets {
  * are two views of the same query.
  */
 object SearchSyntax {
-    /** Values for `kind:`, in chip order. */
+    /** Values for `type:`, in chip order. */
     val kinds = listOf("note", "notebook", "file")
 
-    private val kindToken = Regex("(^|\\s)kind:(\\S+)")
+    /** Chips write `type:` (the spec's word, R10); `kind:` typed by hand is still read. */
+    private val kindToken = Regex("(^|\\s)(?:type|kind):(\\S+)", RegexOption.IGNORE_CASE)
 
     fun kindOf(query: String): String? = kindToken.find(query)?.groupValues?.get(2)?.lowercase()
 
-    /** Sets `kind:<kind>` in [query], replacing another kind, or removes it when it is already set. */
+    /** Sets `type:<kind>` in [query], replacing another kind, or removes it when it is already set. */
     fun toggleKind(query: String, kind: String): String {
         val current = kindOf(query)
         val without = query.replace(kindToken, " ").replace(Regex("\\s+"), " ").trim()
         if (current == kind) return without
-        return if (without.isEmpty()) "kind:$kind " else "$without kind:$kind "
+        return if (without.isEmpty()) "type:$kind " else "$without type:$kind "
     }
 
     /** The query for a tag, including nested tags: `tag:#a/b`. */
     fun tagQuery(tag: String): String = "tag:#" + tag.removePrefix("#")
+
+    private fun token(key: String) = Regex("(^|\\s)$key:(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+
+    /** The value of `key:` in [query] (quotes taken off), or null. */
+    fun valueOf(query: String, key: String): String? = token(key).find(query)?.groupValues?.get(2)?.trim('"')?.takeIf { it.isNotEmpty() }
+
+    /** [query] with `key:value` set (replacing an earlier one), or taken out for a null [value]. */
+    fun withValue(query: String, key: String, value: String?): String {
+        val without = query.replace(token(key), " ").replace(Regex("\\s+"), " ").trim()
+        if (value.isNullOrEmpty()) return without
+        val v = if (value.any { it.isWhitespace() }) "\"$value\"" else value
+        return if (without.isEmpty()) "$key:$v " else "$without $key:$v "
+    }
+
+    /** The folder filter, `path:Biology/Cells`. */
+    fun folderOf(query: String): String? = valueOf(query, "path")?.trim('/')
+
+    fun withFolder(query: String, folder: String?): String = withValue(query, "path", folder)
+
+    /** The tag filter, `tag:#topic`, without the `#`. */
+    fun tagOf(query: String): String? = valueOf(query, "tag")?.removePrefix("#")
+
+    fun withTag(query: String, tag: String?): String = withValue(query, "tag", tag?.let { "#" + it.removePrefix("#") })
+
+    /** [query] with the kind, folder and tag filters taken out (the words stay). */
+    fun withoutFilters(query: String): String =
+        withTag(withFolder(kindOf(query)?.let { toggleKind(query, it) } ?: query, null), null)
 }
 
 /**
