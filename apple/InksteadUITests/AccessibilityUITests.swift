@@ -130,6 +130,14 @@ final class AccessibilityUITests: XCTestCase {
         notebook.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 10))
         Self.allowedTruncation = [app.staticTexts["editor.title"].firstMatch.label]
+        // The page line stays inside the 60 pt bar, capped at the largest standard size (Large Content Viewer
+        // beyond): it was clipped at the bar's bottom on the iPhone.
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        let bar = app.otherElements["editor.titleBar"].firstMatch
+        if pageNumber.exists, bar.exists {
+            XCTAssertLessThanOrEqual(pageNumber.frame.maxY, bar.frame.maxY + 0.5, "the page line runs past the title bar")
+            XCTAssertGreaterThanOrEqual(pageNumber.frame.minY, bar.frame.minY - 0.5, "the page line runs past the title bar")
+        }
         defer { Self.allowedTruncation = [] }
         audit(app, "notebook editor at the largest text size", types: [.dynamicType, .textClipped], into: &issues)
         XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
@@ -246,6 +254,10 @@ final class AccessibilityUITests: XCTestCase {
         if type == .dynamicType, element.label == "Inkstead" { return true }
         // The kind on a sample tile's cover grows, but not all the way.
         if type == .dynamicType, element.label == "Sample" { return true }
+        // The editor's title bar is 60 pt: its page line and title stop growing at the largest standard size, as a
+        // system bar's do (HIG: Toolbars, Large Content Viewer), and the Large Content Viewer shows them whole; the
+        // audit reads that cap as partial support (r7). Only these two, by id; the test checks they stay in the bar.
+        if type == .dynamicType, element.id == "editor.pageNumber" || element.id == "editor.title" { return true }
         return element.id.hasPrefix("UIStatusBar") || element.type == .key || element.type == .keyboard
     }
 }
