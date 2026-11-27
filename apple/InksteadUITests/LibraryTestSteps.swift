@@ -26,6 +26,7 @@ enum LibraryTestSteps {
         if UIDevice.current.userInterfaceIdiom == .pad, XCUIDevice.shared.orientation != .landscapeLeft {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
+        showSidebar(app)
         let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sidebar.folder", name)).firstMatch
         // The system sidebar list makes only the rows on screen: scroll the list itself until the row is there.
         let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
@@ -38,6 +39,17 @@ enum LibraryTestSteps {
                 .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3)))
         }
         return row
+    }
+
+    /// The tablet shell's sidebar, shown with the bar's Show Sidebar button when it is hidden: a split view can keep it
+    /// hidden even in landscape (batch 3b, iPad: "Show Sidebar" in the bar, no sidebar rows).
+    static func showSidebar(_ app: XCUIApplication) {
+        let place = app.buttons["sidebar.allNotes"].firstMatch
+        let toggle = app.buttons["ToggleSidebar"].firstMatch
+        for _ in 0..<2 where !place.waitForExistence(timeout: 2) {
+            guard toggle.exists, toggle.isHittable else { return }
+            toggle.tap()
+        }
     }
 
     /// Back one screen in the library: the navigation bar's own back button. The bar's first button is the sidebar's
@@ -68,6 +80,7 @@ enum LibraryTestSteps {
             app.buttons["notes.allNotes"].firstMatch.tap()
         } else {
             // Chosen again, the place goes back to its top (TabletRootView), so this also leaves a folder.
+            showSidebar(app)
             let row = SidebarList.row(app, "sidebar.allNotes")
             if row.waitForExistence(timeout: 5) { row.tap() }
         }

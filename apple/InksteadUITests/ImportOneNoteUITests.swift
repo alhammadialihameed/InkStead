@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
 
 /// Flow 1 for OneNote (ORG-19): the import sheet signs in with Microsoft
@@ -52,10 +53,14 @@ final class ImportOneNoteUITests: XCTestCase {
 
     @MainActor
     func testOneNoteFileStaysPossible() throws {
+        // In landscape, with the sidebar shown, as the test above: on an iPad in portrait the sidebar, and with it the
+        // settings button, is hidden (batch 3b: "app did not start" twice; the app had started).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         LibraryTestSteps.openImport(app)
         let onenote = app.buttons["import.app.onenote"].firstMatch
