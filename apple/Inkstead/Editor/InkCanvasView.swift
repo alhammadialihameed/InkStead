@@ -1047,6 +1047,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             return
         }
         let maxY = max(-scrollView.contentInset.top, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
+        // The box is on the live page: when the scroll rests, the page the view is on must not become live, or its
+        // load ends the typing and drops the new empty box (Duo cover: the keyboard leaves room for the next page's
+        // top, batch 3).
+        flowKeepsLive = true
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(max(-scrollView.contentInset.top, y), maxY)), animated: true)
     }
 
