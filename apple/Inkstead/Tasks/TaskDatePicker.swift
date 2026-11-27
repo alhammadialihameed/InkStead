@@ -79,7 +79,8 @@ struct TaskDateDraft: Equatable {
         fields.recurrence = nil
     }
 
-    static let presetTimes = ["09:00", "13:00", "18:00"]
+    // The design's three (f9_date_picker): 9:00, 13:00, 17:30.
+    static let presetTimes = ["09:00", "13:00", "17:30"]
 }
 
 struct TaskDatePicker: View {
@@ -101,6 +102,7 @@ struct TaskDatePicker: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     init(title: String, fields: TaskFieldValues, source: TaskSource, busyDays: Set<String> = [], fileLabel: String,
          preview: @escaping (TaskFieldValues) -> String?, onDone: @escaping (TaskFieldValues) -> Void, onCancel: @escaping () -> Void) {
@@ -129,18 +131,25 @@ struct TaskDatePicker: View {
             content
             ScrollView { content }
         }
-        .frame(width: typeSize.isAccessibilitySize ? 560 : 760)
+        // One column (f9_date_picker): about 380 pt in the iPad's popover; on an iPhone the sheet's own width, which
+        // a fixed 760 pt ran off (a 390 pt screen).
+        .frame(width: sizeClass == .compact ? nil : (typeSize.isAccessibilitySize ? 560 : 380))
+        .frame(maxWidth: .infinity)
         .background(colors.surfaceRaised)
     }
 
     private var content: some View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                Text(verbatim: title + " · " + summary)
+                // "Date and reminder", then the task and what is chosen (f9_date_picker).
+                Text(verbatim: KL.tr("Date and reminder"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
-                let wide = !typeSize.isAccessibilitySize
+                Text(verbatim: title + " · " + summary)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(2)
+                let wide = false
                 let layout = wide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s4))
@@ -227,7 +236,7 @@ struct TaskDatePicker: View {
                         draft.setReminder(time)
                     }
                 }
-                timeChip(KL.tr("Other"), on: selected == "other", id: "other", icon: "clock") {
+                timeChip(KL.tr("Other…"), on: selected == "other", id: "other", icon: "clock") {
                     other = true
                     if draft.reminderTime == nil { draft.setReminder("16:00") }
                 }

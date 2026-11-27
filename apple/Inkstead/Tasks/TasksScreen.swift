@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 // The Tasks screen of flow 9 (LRN-02): every open task of the library in
-// the groups Overdue, Today, Next 7 days, Later and No date, with filters on
+// the groups Overdue, Today, Tomorrow, This week, Later and No date, with filters on
 // source, folder, tag and priority (each with its counts), saved views, a
 // panel with the task as it stands in its file or on its page, and the date
 // and reminder picker at the task.
@@ -45,16 +45,18 @@ final class TasksModel {
     var openAll: [TaskEntry] { tasks.filter { !$0.done } }
 
     enum Group: String, CaseIterable, Identifiable {
-        case overdue, today, week, later, noDate, done
+        case overdue, today, tomorrow, week, later, noDate, done
         var id: String { rawValue }
 
         var title: String {
             switch self {
             case .overdue: KL.tr("Overdue")
             case .today: KL.tr("Today")
-            case .week: KL.tr("Next 7 days")
+            case .tomorrow: KL.tr("Tomorrow")
+            case .week: KL.tr("This week")
             case .later: KL.tr("Later")
             case .noDate: KL.tr("No date")
+            // "Done today" needs the day a task was checked off, which the core doesn't give yet.
             case .done: KL.tr("Done")
             }
         }
@@ -70,6 +72,8 @@ final class TasksModel {
         guard let day = day(task) else { return .noDate }
         if day < today { return .overdue }
         if day == today { return .today }
+        // Tomorrow on its own, then the rest of the coming week (f9_tasks: Tomorrow, This week).
+        if day == DayString.adding(days: 1, to: today) { return .tomorrow }
         if day <= DayString.adding(days: 7, to: today) { return .week }
         return .later
     }
@@ -374,6 +378,7 @@ struct TasksScreen: View {
             onCancel: { dating = nil }
         )
         .presentationCompactAdaptation(.sheet)
+        .presentationDetents([.medium, .large])
         .inkThemed()
     }
 
@@ -425,7 +430,7 @@ struct TasksScreen: View {
     /// "11 open, from 6 notes and files", "4 open, filtered" or "Saved view · 3 open".
     private func subtitle(_ model: TasksModel) -> String {
         if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
-        if model.isFiltered { return KL.tr("\(model.openCount) open, filtered") }
+        if model.isFiltered { return KL.tr("\(model.openCount) of \(model.openAll.count) open, filtered") }
         return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
     }
 }
@@ -587,7 +592,7 @@ private struct FilterBar: View {
                 chip(.priority, label: priorityLabel, icon: "flag", active: !model.filters.priorities.isEmpty,
                      clear: { model.filters.priorities = [] }) {
                     FilterMenu(title: KL.tr("Priority"), options: TaskPriority.allCases.map { priority in
-                        .init(id: priority.rawValue, label: priority.title, isOn: model.filters.priorities.contains(priority),
+                        .init(id: priority.rawValue, label: priority.longTitle, isOn: model.filters.priorities.contains(priority),
                               count: model.count { TaskPriority($0) == priority },
                               flag: priority == .none ? nil : PriorityFlag.color(priority, colors)) {
                             model.filters.priorities.formSymmetricDifference([priority])
@@ -816,8 +821,8 @@ private struct GroupHeader: View {
 enum TaskWhere {
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
-        // todo.txt keeps its extension, as in the sidebar.
-        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
+        // Files keep their extension ("Inbox.md, line 4", f9_tasks); a notebook is named without one.
+        let stem = task.source == .notebook ? LibraryPath.stem(task.path) : LibraryPath.lastComponent(task.path)
         let place: String
         switch task.source {
         case .notebook: place = page.map { KL.tr("\(stem), p. \($0)") } ?? stem
@@ -893,8 +898,9 @@ struct TaskRow: View {
             .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
             VStack(alignment: .leading, spacing: 1) {
                 if isInk, let library = store.backend {
+                    // Done ink goes gray, not faint: no opacity, it stays readable (task-row.json).
                     TaskInkView(task: task, library: library, height: inkHeight, onPage: onPage)
-                        .opacity(task.done ? 0.55 : 1)
+                        .grayscale(task.done ? 1 : 0)
                 } else {
                     TaskTitle(task: task)
                         .font(.body)
@@ -958,7 +964,10 @@ struct TaskRow: View {
                 // A handwritten task's date is kept with its checkbox on the page.
                 InkTapArea(action: onDate) {
                     if let day = TasksModel.day(task) {
-                        Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
+                        // Overdue says so with a warning sign and a word, never by color alone (task-row.json).
+                        Label { Text(verbatim: group == .overdue ? KL.tr("Overdue, \(TaskDates.due(day))") : TaskDates.due(day)) } icon: {
+                            Image(systemName: group == .overdue ? "exclamationmark.triangle.fill" : "calendar")
+                        }
                             .foregroundStyle(dueColor)
                             .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
                     } else {
@@ -974,11 +983,17 @@ struct TaskRow: View {
             }
             let priority = TaskPriority(task)
             if priority != .none {
-                Image(systemName: "flag.fill")
-                    .font(.caption)
-                    .foregroundStyle(PriorityFlag.color(priority, colors))
-                    .frame(width: 18)
-                    .accessibilityLabel(Text(verbatim: priority.longTitle))
+                // The flag and its letter (T1): the letter says it without the color.
+                HStack(spacing: 2) {
+                    Image(systemName: "flag.fill")
+                        .font(.caption)
+                    Text(verbatim: priority.title)
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(PriorityFlag.color(priority, colors))
+                .frame(minWidth: 18)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: priority.longTitle))
             } else {
                 Color.clear.frame(width: 18, height: 1)
             }
@@ -1298,9 +1313,8 @@ struct SaveTaskViewSheet: View {
                             Text(k: "A summary of this view at 9:00").font(.caption).foregroundStyle(.inkMuted)
                         }
                     }
-                } footer: {
-                    Text(k: "Syncs to your other devices.")
                 }
+                // T6: saved views sync later, with todo.txt's saved filters; until then no word about syncing.
                 if existing != nil {
                     InkTapArea(role: .destructive, inList: true) {
                         var views = KnowledgeSettings.shared.savedTaskViews
@@ -1310,7 +1324,7 @@ struct SaveTaskViewSheet: View {
                     } label: { Text(k: "Delete view").foregroundStyle(colors.danger) }
                 }
             }
-            .navigationTitle(Text(k: "Save view"))
+            .navigationTitle(Text(k: existing == nil ? "Save view" : "Edit view"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { InkBarButton { dismiss() } label: { Text(k: "Cancel") } }
