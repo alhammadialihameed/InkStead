@@ -250,6 +250,7 @@ struct SelectionMenu: View {
                         Circle()
                             .fill(entry.color)
                             .frame(width: 26, height: 26)
+                            .highlightMark(entry.name)
                             .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
                             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Circle())

@@ -571,6 +571,7 @@ private struct AnnotationList: View {
                         Circle()
                             .fill(entry.color)
                             .frame(width: 26, height: 26)
+                            .highlightMark(entry.name)
                             .padding(3)
                             .overlay(Circle().strokeBorder(on ? colors.accent : Color.clear, lineWidth: 2))
                             .frame(width: 40, height: Tokens.Size.hitTarget)

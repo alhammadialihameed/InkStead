@@ -576,6 +576,29 @@
         }
       }
     },
+    "Preview the question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معاينة السؤال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview the question"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vraag bekijken"
+          }
+        }
+      }
+    },
     "Saved reports" : {
       "extractionState" : "manual",
       "localizations" : {

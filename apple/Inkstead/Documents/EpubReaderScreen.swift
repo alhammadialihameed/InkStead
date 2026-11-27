@@ -1459,6 +1459,7 @@ struct EpubHighlightSheet: View {
                                 Circle()
                                     .fill(entry.color)
                                     .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
+                                    .highlightMark(entry.name)
                                     .padding(3)
                                     .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
                             }

@@ -56,6 +56,7 @@ enum SettingsRestore {
             settings.setTheme(.system)
             settings.setDarkPages(false)
             settings.setEyeComfort(EyeComfortValue())
+            DisplaySettings.shared.setEyeComfortSunset(false)
             settings.setTextScale(TextScale.default)
             DisplaySettings.shared.setEink(false)
         case .pen:
@@ -84,8 +85,10 @@ enum SettingsRestore {
             lock.setAfter(.immediately)
             lock.setQuickCapture(true)
         case .accessibility:
-            DisplaySettings.shared.setIncreaseContrast(false)
-            settings.setFlag(SyncedSetting.reduceMotion, false)
+            DisplaySettings.shared.setContrast(.system)
+            settings.setMotionChoice(.system)
+            settings.setFlag(SyncedSetting.colorBlindMarks, false)
+            settings.setFlag(SyncedSetting.readHandwriting, true)
             settings.setFlag(SyncedSetting.announceToolChanges, true)
             settings.setFlag(SyncedSetting.announceRemoteChanges, true)
             settings.setTextScale(TextScale.default)

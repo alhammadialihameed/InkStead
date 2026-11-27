@@ -33,6 +33,8 @@ extension Tokens.Theme {
 /// black on white, nothing animates and controls are larger.
 private struct InkThemed: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    /// The system's Increase Contrast, for Settings › Accessibility's System choice.
+    @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -43,7 +45,8 @@ private struct InkThemed: ViewModifier {
         let eink = display.eink
         let effective = eink ? .light : settings.theme.colorScheme ?? scheme
         let colors = Tokens.Theme.resolve(
-            scheme: effective, paper: settings.theme == .paper, contrast: display.increaseContrast, eink: eink
+            scheme: effective, paper: settings.theme == .paper,
+            contrast: display.contrast.resolve(system: systemContrast == .increased), eink: eink
         ).colors
         return content
             .environment(\.inkColors, colors)

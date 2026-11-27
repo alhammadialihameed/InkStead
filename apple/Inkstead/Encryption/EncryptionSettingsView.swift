@@ -28,6 +28,11 @@ struct EncryptionSettingsView: View {
     @State private var confirmsRemoveCode = false
     /// The notebook or folder whose encryption is about to go.
     @State private var removing: String?
+    /// Flow 8 (enc-settings-off): notebooks and folders to encrypt right away.
+    @State private var candidates: [LibraryEntry] = []
+    /// The one asked about ("Encrypt this notebook?"), then the one that waits for the password.
+    @State private var confirming: LibraryEntry?
+    @State private var encryptAfterSetUp: LibraryEntry?
     @State private var error: String?
 
     private var info: EncryptionInfo { store.encryption }
@@ -45,6 +50,29 @@ struct EncryptionSettingsView: View {
                     InkButton(EL.tr("Choose a password"), systemImage: "lock", variant: .primary) { sheet = .setUp }
                         .fixedSize()
                         .accessibilityIdentifier("encryption.choose")
+                }
+                if !candidates.isEmpty {
+                    Section {
+                        ForEach(candidates) { entry in
+                            InkTapArea(inList: true) { confirming = entry } label: {
+                                HStack {
+                                    Label(entry.shownName, systemImage: entry.kind == .folder ? "folder" : "book.closed")
+                                        .foregroundStyle(colors.onSurface)
+                                    Spacer(minLength: Tokens.Spacing.s2)
+                                    Image(systemName: "chevron.forward")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("encryption.encryptNow")
+                        }
+                    } header: {
+                        Text(verbatim: EL.tr("Or encrypt one now"))
+                    } footer: {
+                        Text(verbatim: EL.tr("Later, Encrypt is also in each notebook's and folder's menu."))
+                    }
                 }
             } else {
                 Section(EL.tr("Status")) {
@@ -141,6 +169,7 @@ struct EncryptionSettingsView: View {
         .navigationTitle(Text(verbatim: EL.tr("Encrypted notes")))
         .onAppear {
             store.refreshEncryption()
+            candidates = EncryptCandidates.pick((try? store.backend?.listFolder("", sort: SortSpec())) ?? [])
             if let id = store.backend?.encryptionLibraryID { biometricsOn = BiometricKey.isEnabled(libraryID: id) }
         }
         .sheet(item: $sheet) { sheet in
@@ -162,13 +191,29 @@ struct EncryptionSettingsView: View {
             ]
         )
         .inkAlert(
+            Text(verbatim: confirming?.kind == .folder ? EL.tr("Encrypt this folder?") : EL.tr("Encrypt this notebook?")),
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            message: Text(verbatim: (confirming?.kind == .folder
+                ? EL.tr("Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are.")
+                : EL.tr("Its pages, images and recordings are encrypted.")) + " " + EL.tr("The first time, you choose one password for all encrypted notes.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                // The dialog clears `confirming` before an action runs: keep the one it was drawn for.
+                InkAlertAction(Text(verbatim: EL.tr("Encrypt"))) { [entry = confirming] in
+                    encryptAfterSetUp = entry
+                    // After the dialog has gone, so the sheet doesn't meet it on the way.
+                    Task { @MainActor in sheet = .setUp }
+                },
+            ]
+        )
+        .inkAlert(
             Text(verbatim: EL.tr("Remove encryption from “\(removing.map { LibraryPath.lastComponent($0) } ?? "")”?")),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             message: Text(verbatim: EL.tr("It is stored without encryption again: readable in Files and in backups.")),
             actions: [
                 InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
-                InkAlertAction(Text(verbatim: EL.tr("Remove encryption")), role: .destructive) {
-                    if let path = removing { removeEncryption(path) }
+                InkAlertAction(Text(verbatim: EL.tr("Remove encryption")), role: .destructive) { [path = removing] in
+                    if let path { removeEncryption(path) }
                 },
             ]
         )
@@ -183,6 +228,22 @@ struct EncryptionSettingsView: View {
                 .fixedSize()
                 .disabled(!info.isUnlocked)
                 .accessibilityIdentifier("encryption.remove")
+        }
+    }
+
+    /// The core encrypts in place, as "Encrypt…" in the item's menu does.
+    private func encrypt(_ entry: LibraryEntry) {
+        guard let backend = store.backend else { return }
+        let path = entry.path
+        Task {
+            do {
+                _ = try await Task.detached { try backend.encrypt(path) }.value
+                error = nil
+                store.changed()
+            } catch {
+                self.error = EncryptionFailure(error).message
+            }
+            store.refreshEncryption()
         }
     }
 
@@ -217,8 +278,14 @@ struct EncryptionSettingsView: View {
         case .setUp:
             PasswordSetupView(backend: backend, actionTitle: EL.tr("Save"), busyTitle: EL.tr("Saving…")) { code in
                 store.refreshEncryption()
+                // The notebook or folder chosen on this page, now that there is a password.
+                if let entry = encryptAfterSetUp {
+                    encryptAfterSetUp = nil
+                    encrypt(entry)
+                }
                 self.sheet = code.map { .code($0) }
             } onCancel: {
+                encryptAfterSetUp = nil
                 self.sheet = nil
             }
         case .code(let code):
@@ -295,5 +362,14 @@ extension EncryptionInfo {
     var summary: String {
         guard isSetUp else { return EL.tr("Not set up") }
         return isUnlocked ? EL.tr("Unlocked") : EL.tr("Locked")
+    }
+}
+
+/// The notebooks and folders the setup page offers to encrypt right away
+/// (flow 8, enc-settings-off): at the library's top level, not yet
+/// encrypted, folders and notebooks only, at most `limit`.
+enum EncryptCandidates {
+    static func pick(_ entries: [LibraryEntry], limit: Int = 5) -> [LibraryEntry] {
+        Array(entries.filter { ($0.kind == .notebook || $0.kind == .folder) && !$0.encrypted }.prefix(limit))
     }
 }

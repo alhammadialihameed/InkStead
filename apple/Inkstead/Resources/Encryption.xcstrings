@@ -1151,6 +1151,29 @@
         }
       }
     },
+    "Later, Encrypt is also in each notebook's and folder's menu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاحقًا، يوجد «تشفير» أيضًا في قائمة كل دفتر وكل مجلد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later, Encrypt is also in each notebook's and folder's menu."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later staat Versleutelen ook in het menu van elk notitieboek en elke map."
+          }
+        }
+      }
+    },
     "Lock" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1584,6 +1607,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” openen"
+          }
+        }
+      }
+    },
+    "Or encrypt one now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو شفّر واحدًا الآن"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or encrypt one now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of versleutel er nu een"
           }
         }
       }
@@ -2113,6 +2159,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die herstelcode past niet. Controleer hem en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "The first time, you choose one password for all encrypted notes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في المرة الأولى تختار كلمة مرور واحدة لكل الملاحظات المشفّرة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first time, you choose one password for all encrypted notes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De eerste keer kies je één wachtwoord voor alle versleutelde notities."
           }
         }
       }

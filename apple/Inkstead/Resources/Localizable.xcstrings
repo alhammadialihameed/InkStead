@@ -1368,6 +1368,29 @@
         }
       }
     },
+    "A page says what its handwriting was recognized as" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقول الصفحة ما تعرّف عليه التطبيق من كتابتها اليدوية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A page says what its handwriting was recognized as"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een pagina zegt als wat het handschrift werd herkend"
+          }
+        }
+      }
+    },
     "A4" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3131,6 +3154,29 @@
         }
       }
     },
+    "Colors for color blindness" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألوان لعمى الألوان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colors for color blindness"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleuren voor kleurenblindheid"
+          }
+        }
+      }
+    },
     "Confirm with Face ID, Touch ID or your passcode to see it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3575,6 +3621,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إنشاء ملاحظة «%@»"
+          }
+        }
+      }
+    },
+    "Crossfades instead of slides and springs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلاشٍ متقاطع بدلًا من الانزلاق والارتداد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crossfades instead of slides and springs"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overvloeien in plaats van schuiven en veren"
           }
         }
       }
@@ -6182,6 +6251,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تمييز"
+          }
+        }
+      }
+    },
+    "Highlight colors also get a shape, so they are told apart by more than hue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحصل ألوان التظليل على شكل أيضًا، فتُميَّز بأكثر من اللون"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight colors also get a shape, so they are told apart by more than hue"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeerkleuren krijgen ook een vorm, zodat ze niet alleen aan de tint te onderscheiden zijn"
           }
         }
       }
@@ -10945,6 +11037,29 @@
         }
       }
     },
+    "Read recognized handwriting aloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read recognized handwriting aloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herkend handschrift voorlezen"
+          }
+        }
+      }
+    },
     "Reader view" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12413,6 +12528,29 @@
         }
       }
     },
+    "Set times" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقات محددة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set times"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaste tijden"
+          }
+        }
+      }
+    },
     "Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13025,6 +13163,29 @@
         }
       }
     },
+    "Sunset to sunrise" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من الغروب إلى الشروق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunset to sunrise"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zonsondergang tot zonsopgang"
+          }
+        }
+      }
+    },
     "study, focus, pomodoro, timer, break" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13285,6 +13446,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تجري المزامنة عبر %@"
+          }
+        }
+      }
+    },
+    "System" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النظام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systeem"
           }
         }
       }
@@ -14906,6 +15090,29 @@
         }
       }
     },
+    "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم من %1$@ إلى %2$@، تقديرًا من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today %@ to %@, estimated from your time zone. Inkstead doesn't ask where you are."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandaag %1$@ tot %2$@, geschat uit je tijdzone. Inkstead vraagt niet waar je bent."
+          }
+        }
+      }
+    },
     "Tools" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15698,6 +15905,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الملاحظات الصوتية"
+          }
+        }
+      }
+    },
+    "VoiceOver, screen reader, handwriting, speak" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver، قارئ الشاشة، الكتابة اليدوية، نطق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, screen reader, handwriting, speak"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, schermlezer, handschrift, voorlezen"
           }
         }
       }
@@ -33125,6 +33355,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schrijf op een pagina en zie meteen de snelheid."
+          }
+        }
+      }
+    },
+    "color blind, colour, shapes, highlight, hue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمى الألوان، لون، أشكال، تظليل، درجة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "color blind, colour, shapes, highlight, hue"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kleurenblind, kleur, vormen, markeren, tint"
           }
         }
       }

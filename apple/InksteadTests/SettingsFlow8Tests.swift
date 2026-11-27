@@ -189,6 +189,108 @@ final class SettingsFlow8Tests: XCTestCase {
         XCTAssertTrue(SettingsSearch.hits("switcher", in: phone).contains { $0.entry.target == .row("settings.lockPreview") })
     }
 
+    // MARK: Accessibility: System / On / Off, color shapes, handwriting
+
+    func testA11yChoiceFollowsTheSystemUnlessSet() {
+        XCTAssertTrue(A11yChoice.system.resolve(system: true))
+        XCTAssertFalse(A11yChoice.system.resolve(system: false))
+        XCTAssertTrue(A11yChoice.on.resolve(system: false))
+        XCTAssertFalse(A11yChoice.off.resolve(system: true))
+    }
+
+    func testContrastChoiceIsKeptAndTheOldSwitchReadsAsOn() {
+        let old = freshDefaults()
+        old.set(true, forKey: DisplaySettings.contrastKey)
+        XCTAssertEqual(DisplaySettings(defaults: old).contrast, .on)
+        let defaults = freshDefaults()
+        XCTAssertEqual(DisplaySettings(defaults: defaults).contrast, .system)
+        DisplaySettings(defaults: defaults).setContrast(.off)
+        XCTAssertEqual(DisplaySettings(defaults: defaults).contrast, .off)
+    }
+
+    func testMotionChoiceIsTwoFlags() {
+        let defaults = freshDefaults()
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.motionChoice, .system)
+        settings.setMotionChoice(.off)
+        XCTAssertEqual(AppSettings(defaults: defaults).motionChoice, .off)
+        XCTAssertFalse(AppSettings(defaults: defaults).reduceMotion)
+        settings.setMotionChoice(.on)
+        XCTAssertEqual(AppSettings(defaults: defaults).motionChoice, .on)
+        XCTAssertTrue(AppSettings(defaults: defaults).reduceMotion, "a device that knows only the old flag reads On")
+    }
+
+    func testEveryHighlightColorHasItsOwnShape() {
+        let symbols = HighlightPalette.all.compactMap { HighlightShapes.symbol(for: $0.name) }
+        XCTAssertEqual(symbols.count, HighlightPalette.all.count)
+        XCTAssertEqual(Set(symbols).count, symbols.count)
+    }
+
+    func testPageLeavesOutHandwritingWhenNotReadAloud() {
+        XCTAssertTrue(PageDescription.value(strokes: 3, recognized: "hello").contains("hello"))
+        XCTAssertFalse(PageDescription.value(strokes: 3, recognized: "hello", readsHandwriting: false).contains("hello"))
+    }
+
+    // MARK: Eye comfort from sunset to sunrise
+
+    private func day(_ month: Int, _ day: Int, _ zone: String) -> (Date, TimeZone) {
+        let tz = TimeZone(identifier: zone)!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tz
+        return (calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12))!, tz)
+    }
+
+    func testSunTimesFollowTheSeasonAndTheHemisphere() {
+        let (june, ams) = day(6, 21, "Europe/Amsterdam")
+        let summer = SunTimes.times(on: june, timeZone: ams)
+        XCTAssertGreaterThan(summer.sunset, 20 * 60)
+        XCTAssertLessThan(summer.sunrise, 6 * 60)
+        let (december, _) = day(12, 21, "Europe/Amsterdam")
+        let winter = SunTimes.times(on: december, timeZone: ams)
+        XCTAssertLessThan(winter.sunset, 17 * 60)
+        XCTAssertGreaterThan(winter.sunrise, 7 * 60)
+        let (juneSydney, sydney) = day(6, 21, "Australia/Sydney")
+        XCTAssertLessThan(SunTimes.times(on: juneSydney, timeZone: sydney).sunset, 18 * 60, "June is winter in the south")
+    }
+
+    func testSunsetScheduleReplacesOnlyTheTimes() {
+        let (june, ams) = day(6, 21, "Europe/Amsterdam")
+        var value = EyeComfortValue(on: true, strength: 0.4, scheduled: true, fromMinute: 21 * 60, toMinute: 7 * 60)
+        let sun = SunTimes.times(on: june, timeZone: ams)
+        let shifted = SunTimes.schedule(value, sunset: true, date: june, timeZone: ams)
+        XCTAssertEqual(shifted.fromMinute, sun.sunset)
+        XCTAssertEqual(shifted.toMinute, sun.sunrise)
+        XCTAssertEqual(shifted.strength, 0.4)
+        XCTAssertEqual(SunTimes.schedule(value, sunset: false, date: june, timeZone: ams), value)
+        value.scheduled = false
+        XCTAssertEqual(SunTimes.schedule(value, sunset: true, date: june, timeZone: ams), value)
+    }
+
+    // MARK: Toolbar order for VoiceOver
+
+    func testMoveUpAndDownKeepMoreToolsLast() {
+        let tools = ["ballpoint", "pencil", "eraser", "more"]
+        XCTAssertEqual(ToolbarOrder.move(tools, "pencil", by: -1, keepLast: ["more"]), ["pencil", "ballpoint", "eraser", "more"])
+        XCTAssertEqual(ToolbarOrder.move(tools, "pencil", by: 1, keepLast: ["more"]), ["ballpoint", "eraser", "pencil", "more"])
+        XCTAssertEqual(ToolbarOrder.move(tools, "eraser", by: 1, keepLast: ["more"]), tools, "nothing passes More tools")
+        XCTAssertEqual(ToolbarOrder.move(tools, "ballpoint", by: -1, keepLast: ["more"]), tools)
+        XCTAssertEqual(ToolbarOrder.move(tools, "more", by: -1, keepLast: ["more"]), tools)
+    }
+
+    // MARK: Encrypt one now
+
+    func testSetupPageOffersTopLevelNotebooksAndFoldersNotYetEncrypted() {
+        func entry(_ path: String, _ kind: EntryKind, encrypted: Bool = false) -> LibraryEntry {
+            var e = LibraryEntry(path: path, name: path, kind: kind, parent: "", modifiedMs: 0, createdMs: 0, size: 0, childCount: 0, notebookID: nil)
+            e.encrypted = encrypted
+            return e
+        }
+        let list = [entry("Journal", .notebook), entry("Semester 2", .folder), entry("todo.md", .note),
+                    entry("Secret", .notebook, encrypted: true), entry("scan.pdf", .file)]
+        XCTAssertEqual(EncryptCandidates.pick(list).map(\.path), ["Journal", "Semester 2"])
+        XCTAssertEqual(EncryptCandidates.pick(list, limit: 1).count, 1)
+    }
+
     // MARK: What leaves this device
 
     func testWhatLeavesThisDeviceNamesEachFeatureAndItsPage() {

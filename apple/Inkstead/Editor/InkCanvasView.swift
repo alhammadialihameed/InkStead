@@ -1730,7 +1730,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The stroke count and handwriting. Read when VoiceOver next reaches
     /// the page; no notification.
     private func updateAccessibilityValue() {
-        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        // Settings › Accessibility › Read recognized handwriting aloud (flow 8, UI-20).
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText,
+                                                                  readsHandwriting: AppSettings.shared.readHandwriting)
     }
 
     /// The text boxes', images' and other objects' elements, made again only when the objects, the

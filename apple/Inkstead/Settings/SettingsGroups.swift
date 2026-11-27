@@ -648,9 +648,15 @@ private struct GroupSections: View {
                 HStack {
                     SettingLabel("Schedule", detail: "Used when Eye comfort is set to Scheduled", scope: .followsYou)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Text(verbatim: "\(clock(value.fromMinute)) – \(clock(value.toMinute))")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .environment(\.layoutDirection, .leftToRight)
+                    Group {
+                        if display.eyeComfortSunset {
+                            Text(verbatim: L10n.tr("Sunset to sunrise"))
+                        } else {
+                            Text(verbatim: "\(clock(value.fromMinute)) – \(clock(value.toMinute))")
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
+                    }
+                    .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
             .accessibilityIdentifier("settings.eyeSchedule")
@@ -943,19 +949,28 @@ private struct GroupSections: View {
     @ViewBuilder private var accessibility: some View {
         Section {
             TextSizeRow(identifier: "settings.textSize")
-            InkToggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
+            // System, On or Off (flow 8, spec 09 UI-22): the system's setting until set here.
+            InkPicker(selection: Binding(get: { display.contrast }, set: { display.setContrast($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
                 SettingLabel("Increase contrast", detail: "Darker text and lines in every theme", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.contrast")
             .settingsRow("settings.contrast")
-            InkPicker(selection: flag(SyncedSetting.reduceMotion)) {
-                Text("Follows the system").tag(false)
-                Text("On").tag(true)
+            InkPicker(selection: Binding(get: { settings.motionChoice }, set: { settings.setMotionChoice($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
-                SettingLabel("Reduce motion", scope: .followsYou)
+                SettingLabel(Text("Reduce motion"), detail: Text(verbatim: L10n.tr("Crossfades instead of slides and springs")), scope: .followsYou)
             }
             .accessibilityIdentifier("settings.reduceMotion")
             .settingsRow("settings.reduceMotion")
+            InkToggle(isOn: flag(SyncedSetting.colorBlindMarks)) {
+                SettingLabel(Text(verbatim: L10n.tr("Colors for color blindness")),
+                             detail: Text(verbatim: L10n.tr("Highlight colors also get a shape, so they are told apart by more than hue")),
+                             scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.colorBlind")
+            .settingsRow("settings.colorBlind")
             tapTimeoutRow(identifier: "settings.a11yTapTimeout")
         } header: {
             SettingsSectionHeader("Seeing and moving")
@@ -978,8 +993,25 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.announceRemote")
             .settingsRow("settings.announceRemote")
+            InkToggle(isOn: flag(SyncedSetting.readHandwriting)) {
+                SettingLabel(Text(verbatim: L10n.tr("Read recognized handwriting aloud")),
+                             detail: Text(verbatim: L10n.tr("A page says what its handwriting was recognized as")), scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.readHandwriting")
+            .settingsRow("settings.readHandwriting")
         } header: {
             SettingsSectionHeader(Text(verbatim: AL.tr("VoiceOver")))
+        }
+    }
+}
+
+extension A11yChoice {
+    /// "System", "On" or "Off", as the Accessibility rows say them.
+    var title: String {
+        switch self {
+        case .system: L10n.tr("System")
+        case .on: L10n.tr("On")
+        case .off: L10n.tr("Off")
         }
     }
 }
