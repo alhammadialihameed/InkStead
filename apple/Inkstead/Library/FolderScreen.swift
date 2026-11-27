@@ -405,22 +405,28 @@ struct FolderScreen: View {
                     )
                 } else {
                     // Flow 1 `folder-empty`: the line, "New in this folder" (New's menu) and Import.
-                    InkDesign.InkEmptyState(
-                        Text("This folder is empty."),
-                        message: Text("Add a notebook, bring files in, or move things here from your library.")
-                    ) {
-                        InkMenuButton {
-                            newMenuItems
-                        } label: {
-                            Label("New in this folder", systemImage: "plus")
+                    // The app's empty state for the picture, title and line (its own type hides InkDesign's), with
+                    // New's menu as the first action, which a plain button can't be.
+                    VStack(spacing: Tokens.Spacing.s4) {
+                        InkEmptyState(
+                            systemImage: "folder",
+                            title: Text("This folder is empty."),
+                            message: Text("Add a notebook, bring files in, or move things here from your library.")
+                        )
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            InkMenuButton {
+                                newMenuItems
+                            } label: {
+                                Label("New in this folder", systemImage: "plus")
+                            }
+                            .menuStyle(.button)
+                            .buttonStyle(InkButtonStyle(.primary))
+                            .accessibilityIdentifier("empty.new")
+                            InkButton("Import", variant: .secondary) { store.openImport(into: path) }
+                                .accessibilityIdentifier("empty.import")
                         }
-                        .menuStyle(.button)
-                        .buttonStyle(InkButtonStyle(.primary))
-                        .accessibilityIdentifier("empty.new")
-                        InkButton("Import", variant: .secondary) { store.openImport(into: path) }
-                            .accessibilityIdentifier("empty.import")
                     }
-                    .frame(minHeight: 360)
+                    .frame(maxWidth: .infinity, minHeight: 360)
                 }
             }
         }
