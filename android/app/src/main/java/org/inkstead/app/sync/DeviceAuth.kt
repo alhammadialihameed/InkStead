@@ -51,8 +51,20 @@ object DeviceAuth {
         if (sensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(clip)
+        // Y1 (Ali 2026-11-27): a recovery code leaves the clipboard after a minute, if it is still ours and the app still
+        // runs. Android lets an app read the clipboard only while it is in front; if it can't, the code stays.
+        if (sensitive) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                val still = runCatching { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == text }.getOrDefault(false)
+                if (still) runCatching { clipboard.clearPrimaryClip() }
+            }, CLEAR_AFTER_MS)
+        }
     }
+
+    /** How long a recovery code stays in the clipboard (Y1). */
+    const val CLEAR_AFTER_MS = 60_000L
 
     private tailrec fun Context.findActivity(): android.app.Activity? = when (this) {
         is android.app.Activity -> this

@@ -83,6 +83,7 @@ struct InkButtonBody<Label: View>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     static var pressedScale: CGFloat { 0.97 }
@@ -92,7 +93,7 @@ struct InkButtonBody<Label: View>: View {
         let enabled = enabledOverride ?? isEnabled
         let focused = (focusedOverride ?? isFocused) && enabled
         let look = InkButtonLook.of(variant, enabled: enabled, colors)
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let shape = Capsule()
         Group {
             // The icon only; the screen reader still reads the label's title.

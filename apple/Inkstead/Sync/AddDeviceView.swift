@@ -31,6 +31,7 @@ struct AddDeviceView: View {
     @State private var turnedAway: String?
     @State private var answerFailure: String?
     @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var deviceIcon: CGFloat = 36
 
     /// The code and the steps side by side (Pair A1); under each other in a
     /// narrow window or at the accessibility text sizes.
@@ -62,25 +63,21 @@ struct AddDeviceView: View {
             .navigationTitle(Text("Add a device"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    InkTapArea { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(colors.onSurface)
-                            .frame(width: 36, height: 36)
-                            .background(colors.surfaceSunken, in: Circle())
-                    }
-                    .accessibilityLabel(Text("Close"))
-                    .accessibilityIdentifier("sync.addDevice.close")
+                // The one way to close, where the system puts it.
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton("Done") { dismiss() }
+                        .accessibilityIdentifier("sync.addDevice.close")
                 }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if joined == nil, turnedAway == nil, !answersOnly, request == nil {
-                    footer
+                if showsWordsSwitch {
+                    ToolbarItem(placement: .bottomBar) { wordsSwitch }
                 }
             }
         }
         .presentationSizing(.page)
+        // Only the question about a waiting device: half a sheet on iPhone.
+        .presentationDetents(answersOnly ? [.medium, .large] : [.large])
+        // A failed code or answer can also come through the store.
+        .storeErrorAlert(store)
         .task { await start() }
         .onAppear { if !answersOnly { store.isAddDeviceOpen = true } }
         .onDisappear { if !answersOnly { store.isAddDeviceOpen = false } }
@@ -127,32 +124,24 @@ struct AddDeviceView: View {
         }
     }
 
-    /// "Can't scan?" on the leading side, Done on the trailing side (Pair A1).
-    private var footer: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: Tokens.Spacing.s4) {
-                // Over the LAN only the QR code works: no words there.
-                if offer?.words.isEmpty != true {
-                    InkButton(variant: .quiet) {
-                        withInkAnimation(Tokens.Motion.crossfade) { showsWords.toggle() }
-                    } label: {
-                        Label(
-                            showsWords ? LocalizedStringKey("Show the QR code") : LocalizedStringKey("Can't scan? Use six words instead"),
-                            systemImage: showsWords ? "qrcode" : "textformat.abc"
-                        )
-                    }
-                    .disabled(offer == nil)
-                    .accessibilityIdentifier("sync.showWords")
-                }
-                Spacer(minLength: Tokens.Spacing.s2)
-                InkButton("Done", variant: .secondary) { dismiss() }
-                    .accessibilityIdentifier("sync.addDevice.done")
-            }
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.vertical, Tokens.Spacing.s3)
+    /// "Can't scan?" in the bottom bar (Pair A1), while the code shows.
+    /// Over the LAN only the QR code works: no words there.
+    private var showsWordsSwitch: Bool {
+        joined == nil && turnedAway == nil && !answersOnly && request == nil && offer?.words.isEmpty != true
+    }
+
+    private var wordsSwitch: some View {
+        InkBarButton {
+            withInkAnimation(Tokens.Motion.crossfade) { showsWords.toggle() }
+        } label: {
+            Label(
+                showsWords ? LocalizedStringKey("Show the QR code") : LocalizedStringKey("Can't scan? Use six words instead"),
+                systemImage: showsWords ? "qrcode" : "textformat.abc"
+            )
+            .labelStyle(.titleAndIcon)
         }
-        .background(colors.surfaceRaised)
+        .disabled(offer == nil)
+        .accessibilityIdentifier("sync.showWords")
     }
 
     // MARK: Code
@@ -298,7 +287,7 @@ struct AddDeviceView: View {
                     Image(systemName: request.device.systemImage)
                         .font(.body)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 36, height: 36)
+                        .frame(width: deviceIcon, height: deviceIcon)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
@@ -384,7 +373,8 @@ struct AddDeviceView: View {
     private func turnedAwayView(_ name: String) -> some View {
         VStack(spacing: Tokens.Spacing.s4) {
             Image(systemName: "xmark.circle")
-                .font(.system(size: 56))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .accessibilityHidden(true)
             Text(verbatim: L10n.tr("\(name) was not added"))
@@ -420,7 +410,8 @@ struct AddDeviceView: View {
     private func joinedView(_ device: SyncDevice) -> some View {
         VStack(spacing: Tokens.Spacing.s4) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 56))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(colors.accent)
                 .accessibilityHidden(true)
             Text(verbatim: L10n.tr("\(device.name) joined"))
@@ -432,6 +423,7 @@ struct AddDeviceView: View {
                 .multilineTextAlignment(.center)
             InkButton("Done", variant: .primary) { dismiss() }
                 .controlSize(.large)
+                .accessibilityIdentifier("sync.addDevice.done")
         }
         .frame(maxWidth: 480)
         .padding(.top, Tokens.Spacing.s12)
@@ -579,6 +571,7 @@ struct PairingStep: View {
     var isCurrent = false
 
     @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .subheadline) private var circle: CGFloat = 28
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
@@ -594,7 +587,7 @@ struct PairingStep: View {
                         .foregroundStyle(colors.onAccentContainer)
                 }
             }
-            .frame(width: 28, height: 28)
+            .frame(width: circle, height: circle)
             .overlay(Circle().strokeBorder(colors.accent, lineWidth: isCurrent ? 1.5 : 0))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

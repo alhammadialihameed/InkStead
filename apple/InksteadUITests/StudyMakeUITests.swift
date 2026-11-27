@@ -82,8 +82,7 @@ final class StudyMakeUITests: XCTestCase {
 
         // Study: the cards just made.
         app.buttons["editor.back"].firstMatch.tap()
-        let study = app.buttons["sidebar.study"].firstMatch
-        for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+        let study = SidebarList.row(app, "sidebar.study")
         XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
         study.tap()
         let start = app.buttons["study.start"].firstMatch
