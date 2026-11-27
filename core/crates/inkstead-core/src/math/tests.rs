@@ -488,7 +488,11 @@ fn a_joined_ax_b_also_offers_a_times_b() {
     assert!(c.iter().any(|c| c.latex == "a \\times b"));
     // A lone word has nothing to multiply: no split.
     let single = text_file(vec![word("ax", &[])]);
-    assert!(candidates_from_text(&single, &s()).iter().all(|c| c.latex != "a \\times"));
+    assert!(
+        candidates_from_text(&single, &s())
+            .iter()
+            .all(|c| c.latex != "a \\times")
+    );
 }
 
 /// #172: an x right between two numbers is the times sign: "2x2".
