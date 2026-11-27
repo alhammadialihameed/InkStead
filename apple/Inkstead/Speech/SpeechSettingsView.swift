@@ -124,10 +124,13 @@ struct SpeechSettingsView: View {
 
     private var modelSection: some View {
         Section {
-            modelRow(
-                id: "system", title: SpeechL10n.tr("Apple on-device recognizer"),
-                detail: SpeechL10n.tr("No download. Fewer languages and no word confidence."), installed: true, model: nil
-            )
+            // A5-3: the system recognizer is a real engine on Apple; Own API key waits for the core (SpeechEngine).
+            if SpeechEngine.shown.contains(.system) {
+                modelRow(
+                    id: "system", title: SpeechL10n.tr("Apple on-device recognizer"),
+                    detail: SpeechL10n.tr("No download. Fewer languages and no word confidence."), installed: true, model: nil
+                )
+            }
             ForEach(models) { model in
                 modelRow(id: model.id, title: tierTitle(model), detail: detail(model), installed: model.installed, model: model)
             }
@@ -478,6 +481,19 @@ struct SpeechSettingsView: View {
             }
             monitor.start(queue: DispatchQueue(label: "org.inkstead.speech.network"))
         }
+    }
+}
+
+/// The speech engines Settings › Speech offers (flow 5 `speech-settings`, R7, A5-3): the downloaded Whisper models
+/// and Apple's on-device recognizer, which run today. "Own API key" (audio sent to a provider after you agree) stays
+/// hidden until the core can transcribe through a connection; then `ownKeySupported` turns it on.
+enum SpeechEngine: String, CaseIterable {
+    case model, system, ownKey
+
+    static let ownKeySupported = false
+
+    static var shown: [SpeechEngine] {
+        allCases.filter { $0 != .ownKey || ownKeySupported }
     }
 }
 

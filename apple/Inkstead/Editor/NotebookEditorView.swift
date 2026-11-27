@@ -248,7 +248,11 @@ struct NotebookEditorView: View {
             model.checkpointVersions()
             model.audioEditorClosed()
         }
-        .modifier(EditorAudioModifiers(model: model))
+        // Free up space (A5-2): back to the library, on its Trash.
+        .modifier(EditorAudioModifiers(model: model, onFreeUpSpace: {
+            store?.sectionRequest = .trash
+            onClose()
+        }))
         // In a modifier of its own: reading the page here would rebuild the
         // whole editor on every page change.
         .modifier(EditorPageHooks(model: model, store: store, pane: pane))

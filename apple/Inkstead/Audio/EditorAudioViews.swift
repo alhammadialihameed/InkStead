@@ -61,6 +61,15 @@ struct EditorAudioOverlay: View {
 }
 
 
+/// The toast for a notice of the recording (flow 5 `rec-storage`): storage running out offers "Free up space",
+/// which opens Inkstead's Trash (A5-2).
+enum RecordingNotice {
+    static func toast(_ message: String, offersTrash: Bool, freeUpSpace: @escaping () -> Void) -> EditorToast {
+        guard offersTrash else { return EditorToast(message: message) }
+        return EditorToast(message: message, actionTitle: AudioL10n.tr("Free up space"), perform: freeUpSpace)
+    }
+}
+
 /// At the bottom of the page, above the tool tray: the recording bar on a
 /// phone (flow 5 `rec-phone`, R1) and the player (flow 5 `player`, R3).
 struct EditorAudioBottom: View {
@@ -127,6 +136,9 @@ struct ShowPlayerCapsule: View {
 /// Alerts and sheets of recording and playback in the editor.
 struct EditorAudioModifiers: ViewModifier {
     @Bindable var model: NotebookEditorModel
+    /// "Free up space" after storage stopped a recording: Inkstead's own Trash (A5-2); iOS has no public link to
+    /// its storage settings, so none is tried.
+    var onFreeUpSpace: () -> Void = {}
 
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -231,8 +243,10 @@ struct EditorAudioModifiers: ViewModifier {
             }
             .onChange(of: recorder.notice) { _, notice in
                 guard let notice else { return }
+                let offersTrash = recorder.noticeOffersTrash
                 recorder.notice = nil
-                model.toast = EditorToast(message: notice)
+                recorder.noticeOffersTrash = false
+                model.toast = RecordingNotice.toast(notice, offersTrash: offersTrash, freeUpSpace: onFreeUpSpace)
             }
             .onChange(of: recorder.isRecording) { _, recording in
                 // A recording that stopped on its own (8 hours, storage) shows up in the list.

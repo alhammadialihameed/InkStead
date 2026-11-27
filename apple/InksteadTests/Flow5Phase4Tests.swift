@@ -191,4 +191,22 @@ final class Flow5Phase4Tests: XCTestCase {
         waiting.lang = ""
         XCTAssertEqual(VoiceMeta.line(waiting), VoiceNotesModel.time(message.date))
     }
+
+    // MARK: Owner answers A5-2, A5-3
+
+    func testStorageRunningOutOffersTheTrashAndOtherNoticesNothing() {
+        var opened = false
+        let storage = RecordingNotice.toast("full", offersTrash: true) { opened = true }
+        XCTAssertEqual(storage.actionTitle, AudioL10n.tr("Free up space"))
+        storage.perform?()
+        XCTAssertTrue(opened, "Free up space does not open the Trash")
+        let other = RecordingNotice.toast("The recording reached 8 hours and stopped.", offersTrash: false) { opened = false }
+        XCTAssertNil(other.actionTitle)
+        XCTAssertNil(other.perform)
+    }
+
+    func testSpeechSettingsOfferTheSystemRecognizerAndNoOwnKeyYet() {
+        XCTAssertFalse(SpeechEngine.ownKeySupported)
+        XCTAssertEqual(SpeechEngine.shown, [.model, .system])
+    }
 }
