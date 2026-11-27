@@ -126,13 +126,24 @@ extension NotebookEditorModel {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
             // The answers come from the recognized lines (.text.json).
-            let (reading, couldRead) = await Task.detached(priority: .userInitiated) { () -> (LiveMathReading?, Bool) in
+            let (reading, couldRead, text) = await Task.detached(priority: .userInitiated) { () -> (LiveMathReading?, Bool, String?) in
                 var couldRead = true
-                do { _ = try box.value.0.recognizePage() } catch { couldRead = false }
-                return (try? box.value.1.liveMath(settings: settings), couldRead)
+                var text: String?
+                do { text = try box.value.0.recognizePage() } catch { couldRead = false }
+                return (try? box.value.1.liveMath(settings: settings), couldRead, text)
             }.value
             guard let self, !Task.isCancelled, self.page === box.value.0 else { return }
             if fromSwitch, let notice = LiveMathNotice.afterSwitch(to: mode, couldRead: couldRead) {
+                self.toast = EditorToast(message: notice)
+                UIAccessibility.post(notification: .announcement, argument: notice)
+            } else if !fromSwitch, couldRead, let reading,
+                      LiveMathNotice.couldntRead(text: text, reading: reading),
+                      let pageID = self.currentPage?.id, !self.liveMathUnreadSaid.contains(pageID) {
+                // The reader ran but made no sum of writing that ends in "=": said once per page while it is open, the
+                // same words as the other platforms (live-math-answer.json, Couldn't read). No reader at all has its
+                // own message, at the switch.
+                self.liveMathUnreadSaid.insert(pageID)
+                let notice = MathL10n.tr("Couldn't read the sum. Write it a bit larger.")
                 self.toast = EditorToast(message: notice)
                 UIAccessibility.post(notification: .announcement, argument: notice)
             }
@@ -260,6 +271,12 @@ enum LiveMathNotice {
     static func afterSwitch(to mode: LiveMathMode, couldRead: Bool) -> String? {
         guard mode != .off, !couldRead else { return nil }
         return MathL10n.tr("Live math needs handwriting recognition, which isn't available on this device.")
+    }
+
+    /// The reader ran, the page's text has a sum waiting for its answer, and live math made no line of it.
+    static func couldntRead(text: String?, reading: LiveMathReading) -> Bool {
+        guard reading.on, reading.lines.isEmpty, let text else { return false }
+        return LiveMathTip.asksForAnswer(text)
     }
 
     /// "Answer 42" for each shown answer that changed in this reading.

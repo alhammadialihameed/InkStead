@@ -206,6 +206,8 @@ final class NotebookEditorModel {
     @ObservationIgnored var liveMathTask: Task<Void, Never>?
     /// When the page was last read for the one-time live math tip (at most every five seconds).
     @ObservationIgnored var liveMathTipCheckedAt = Date.distantPast
+    /// Pages where "Couldn't read the sum" was said since the notebook opened.
+    @ObservationIgnored var liveMathUnreadSaid: Set<String> = []
 
     // M7 state (NotebookEditorModel+Study.swift).
     var cardDraft: CardDraft?

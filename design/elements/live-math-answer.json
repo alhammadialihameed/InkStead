@@ -94,6 +94,7 @@
     {"name": "What changed", "use": "After a value changes (Correct the reading): a dashed ring on the changed name, a ring on each answer that changed, and the label beside the name for 2.5 seconds."},
     {"name": "Problems", "use": "? for a name that isn't on the page or a line that can't be read, Undefined for a division by zero, Loop for lines that need each other; the same name twice gets dashed outlines and the lower line wins. A tap opens a card that says why and what to do."},
     {"name": "Off tip", "use": "Live math is off by default. The first time a sum ending in = is written while it is off, a Toast says “Turn on live math? Answers appear after = as you write.” with Turn on (this page); once per device, not with tips off (owner, 27 Nov, all platforms)."},
+    {"name": "Couldn't read", "use": "Live math is on but the reader fails on the page's handwriting: a Toast says “Couldn't read the sum. Write it a bit larger.” once per page, until the page is reopened; no answer is guessed. The same words on every platform."},
     {"name": "Kept as ink and hidden", "use": "Keep as ink turns the answer into ink in the pen's color, which no longer updates; Hide leaves a small eye mark after the =. Both offer Undo in a Toast."}
   ],
   "rtl": "Math stays left to right in Arabic, as written. The card and the trace header mirror (step arrows at the left, actions from the right) and their words are Arabic; numbers inside math keep Western digits so they match the handwriting.",

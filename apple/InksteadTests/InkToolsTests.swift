@@ -420,6 +420,18 @@ final class InkToolsTests: XCTestCase {
     }
 
     /// Live math T1: turned on where the handwriting can't be read, the app
+    /// "Couldn't read the sum": live math on, the reader ran, a sum ends in "=" and no line was made of it.
+    func testCouldntReadIsSaidOnlyForAnUnreadSum() {
+        var on = LiveMathReading()
+        on.on = true
+        XCTAssertTrue(LiveMathNotice.couldntRead(text: "12 + 30 =", reading: on))
+        XCTAssertFalse(LiveMathNotice.couldntRead(text: "Shopping list", reading: on), "no sum on the page")
+        XCTAssertFalse(LiveMathNotice.couldntRead(text: nil, reading: on), "nothing read")
+        var off = on
+        off.on = false
+        XCTAssertFalse(LiveMathNotice.couldntRead(text: "12 + 30 =", reading: off), "live math is off")
+    }
+
     /// The one-time tip (the owner, 27 Nov): a sum ending in "=" written with live math off; once per device, never
     /// with tips off.
     func testTheLiveMathTipWaitsForASumEndingInEquals() throws {

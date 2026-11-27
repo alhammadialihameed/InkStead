@@ -498,6 +498,29 @@
         }
       }
     },
+    "Couldn't read the sum. Write it a bit larger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the sum. Write it a bit larger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De som kon niet worden gelezen. Schrijf hem iets groter."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة العملية. اكتبها بحجم أكبر قليلًا."
+          }
+        }
+      }
+    },
     "Crossing" : {
       "extractionState" : "manual",
       "localizations" : {
