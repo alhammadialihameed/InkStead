@@ -330,7 +330,7 @@ fun NotebookEditorScreen(
         controller.addStateListener(listener)
         // Live math's one-time tip (owner, 2026-11-27): look for a written sum only while it may still show.
         controller.offSumCheck = liveMathTips?.let { it.on && org.inkstead.app.ui.TipId.LiveMathOff !in it.seen } == true
-        controller.onMessage = { message ->
+        controller.onMessage = handler@{ message ->
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
             val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
             if (message == EditorMessage.LiveMathOffSum) {
@@ -344,7 +344,7 @@ fun NotebookEditorScreen(
                         },
                     )
                 }
-                return@onMessage
+                return@handler
             }
             show(
                 // Flow 2 (`e2_toast`): "Page 48 deleted".
