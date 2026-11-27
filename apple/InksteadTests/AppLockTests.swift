@@ -67,15 +67,29 @@ final class AppLockTests: XCTestCase {
         XCTAssertFalse(AppLockRules.capturesWhileLocked(AppLockValue(on: true, quickCapture: false)))
     }
 
-    func testTheControllerLocksOnLaunchOnlyWhenOn() {
+    func testTheControllerLocksOnLaunchOnlyWhenOn() async {
         XCTAssertFalse(AppLockController(defaults: defaults).isLocked)
         defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: 15)), forKey: AppLockRules.key)
         let controller = AppLockController(defaults: defaults)
         XCTAssertTrue(controller.isLocked)
         XCTAssertEqual(controller.value.afterMinutes, 15)
-        controller.setQuickCapture(false)
+        await controller.setQuickCapture(false)
         XCTAssertEqual(AppLockRules.parse(defaults.string(forKey: AppLockRules.key)).quickCapture, false)
         XCTAssertFalse(controller.capturesWhileLocked)
+    }
+
+    /// The recovery code on screen covers the app switcher's picture even with the app lock off.
+    func testTheShieldGoesUpWhileASecretIsOnScreen() {
+        let controller = AppLockController(defaults: defaults)
+        controller.sensitiveScreens += 1
+        controller.willResignActive()
+        XCTAssertTrue(controller.isShielded)
+        controller.didBecomeActive()
+        controller.sensitiveScreens -= 1
+        controller.sensitiveScreens -= 1
+        XCTAssertEqual(controller.sensitiveScreens, 0, "never below zero")
+        controller.willResignActive()
+        XCTAssertFalse(controller.covers)
     }
 
     func testTheShieldGoesUpWhenLeavingWithALockedNotebook() {
