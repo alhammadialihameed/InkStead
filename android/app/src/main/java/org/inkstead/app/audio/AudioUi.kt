@@ -671,7 +671,8 @@ fun PlaybackOptions(
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.audio_show_ink), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted, modifier = Modifier.padding(bottom = 8.dp))
             Segmented(
-                options = ReplayMode.entries.map { it to modeLabel(it) },
+                // R4 (Ali 2026-11-27): Follow, the spec's default, first; then the design's Build up, Dim future, Off.
+                options = listOf(ReplayMode.Follow, ReplayMode.BuildUp, ReplayMode.DimFuture, ReplayMode.Off).map { it to modeLabel(it) },
                 selected = settings.mode,
                 onPick = onMode,
             )
@@ -737,30 +738,16 @@ private fun modeHint(mode: ReplayMode): String = stringResource(
     },
 )
 
+/** A choice as an M3 segmented button (InkSegmented); each segment keeps its tag `mode-<value>`. */
 @Composable
 private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(ink.surfaceSunken).padding(3.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Surface(
-                onClick = { onPick(value) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (on) ink.surfaceRaised else Color.Transparent,
-                contentColor = if (on) ink.accent else ink.onSurface,
-                shadowElevation = if (on) 1.dp else 0.dp,
-                modifier = Modifier.weight(1f).heightIn(min = 32.dp).testTag("mode-$value"),
-            ) {
-                // Two lines at the largest text sizes ("Dim / future") rather than cut words.
-                Box(contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.sp), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 1.dp, vertical = 4.dp))
-                }
-            }
-        }
-    }
+    org.inkstead.inkdesign.InkSegmented(
+        options = options.map { it.second },
+        selected = options.indexOfFirst { it.first == selected }.coerceAtLeast(0),
+        onSelect = { onPick(options[it].first) },
+        modifier = Modifier.fillMaxWidth(),
+        tags = options.map { "mode-${it.first}" },
+    )
 }
 
 /** The notebook's recordings (AUD-01 point 9, AUD-06): name, date and length, Import, and a menu per row. */
@@ -922,8 +909,9 @@ fun StrokeMenuCard(
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
             )
             MenuRow(R.drawable.ic_play, stringResource(R.string.audio_play_from_here), time(menu.hit.playFromMs), onPlay, "menuPlay")
-            MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
+            // `f5_stroke_menu`: Play from here, Show in transcript, Copy time link, Select strokes, Make flashcard.
             onShowTranscript?.let { MenuRow(R.drawable.ic_transcript, stringResource(R.string.audio_show_in_transcript), null, it, "menuTranscript") }
+            MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
             onSelect?.let { MenuRow(R.drawable.ic_lasso, stringResource(R.string.audio_select_strokes), null, it, "menuSelect") }
             onMakeCard?.let { MenuRow(R.drawable.ic_kb_cards, stringResource(R.string.audio_make_flashcard), null, it, "menuCard") }
         }
@@ -939,7 +927,7 @@ private fun MenuRow(icon: Int, label: String, trailing: String?, onClick: () -> 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).testTag(tag),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp).testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))

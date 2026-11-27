@@ -91,7 +91,9 @@ extension NotebookEditorModel {
         if let replay = strokeReplay {
             return replay.playing ? L10n.tr("Replaying page \(currentIndex + 1)") : L10n.tr("Replay paused")
         }
-        let page = L10n.tr("Page \(currentIndex + 1) of \(pages.count)")
+        // The page in view while the flow scrolls, as the corner chip; at rest the live page.
+        let shown = visiblePageIndex ?? currentIndex
+        let page = L10n.tr("Page \(shown + 1) of \(pages.count)")
         let parent = LibraryPath.parent(notebookPath)
         guard !parent.isEmpty else { return page }
         return "\(LibraryPath.lastComponent(parent)) · \(page)"
