@@ -9,7 +9,7 @@
     <string name="settings_resume">Verdergaan waar je was</string>
     <string name="settings_resume_detail">Dezelfde notitieboeken, dezelfde pagina</string>
     <string name="settings_switch_library">Andere bibliotheek…</string>
-    <string name="settings_welcome_tour">Rondleiding opnieuw starten</string>
+    <string name="settings_welcome_tour">Het welkom opnieuw tonen</string>
     <string name="settings_restore_defaults">Standaard voor %1$s herstellen</string>
     <string name="settings_restored">%1$s staat weer op de standaard</string>
     <string name="dark_pages_keep_light">Licht houden</string>
