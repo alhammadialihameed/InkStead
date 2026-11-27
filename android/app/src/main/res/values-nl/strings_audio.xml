@@ -142,4 +142,8 @@
     <string name="audio_delete_body">%1$s gaat 30 dagen naar de prullenbak. Zonder tijdstempels speelt een tik op de inkt niets meer af.</string>
     <string name="audio_transcribing_now">Wordt uitgeschreven op dit apparaat, er gaat niets weg.</string>
     <string name="audio_mark_moment">Moment markeren</string>
+    <string name="audio_set_keep_playing">Blijven afspelen na het verlaten van het notitieboek</string>
+    <string name="audio_play">Afspelen</string>
+    <string name="audio_open_notebook">Notitieboek openen</string>
+    <string name="audio_close_player">Speler sluiten</string>
 </resources>

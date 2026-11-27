@@ -81,6 +81,8 @@ fun rememberNotebookAudio(controller: EditorController, show: (String, Pair<Stri
         controller.onPageTurned = { pageId -> AudioRecorder.pageShown(controller.notebookId, pageId) }
         onDispose {
             controller.onPageTurned = {}
+            // R11: with "Keep playing" off, leaving the notebook pauses its recording; on, the library's mini player has it.
+            if (!audio.settings.keepPlaying && AudioPlayer.state.value?.notebookId == controller.notebookId) AudioPlayer.pause()
             audio.dispose()
         }
     }

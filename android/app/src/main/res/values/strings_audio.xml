@@ -142,4 +142,8 @@
     <string name="audio_delete_body">%1$s goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.</string>
     <string name="audio_transcribing_now">Transcribing on this device, nothing leaves it.</string>
     <string name="audio_mark_moment">Mark moment</string>
+    <string name="audio_set_keep_playing">Keep playing after leaving the notebook</string>
+    <string name="audio_play">Play</string>
+    <string name="audio_open_notebook">Open notebook</string>
+    <string name="audio_close_player">Close player</string>
 </resources>

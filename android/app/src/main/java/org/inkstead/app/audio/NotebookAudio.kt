@@ -177,7 +177,7 @@ class NotebookAudio(
         if (writeAlong != null && writeAlong != rec.id) stopWriteAlong()
         val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
         AudioPlayer.setSkipSilence(settings.skipSilence)
-        AudioPlayer.load(context, lib, controller.notebookId, controller.state.notebookTitle, rec, path, startMs, play, settings.defaultSpeed)
+        AudioPlayer.load(context, lib, controller.notebookId, controller.state.notebookTitle, rec, path, startMs, play, settings.defaultSpeed, controller.notebookPath)
         if (AudioPlayer.state.value?.missing == true) show(context.getString(R.string.audio_not_on_device))
     }
 
