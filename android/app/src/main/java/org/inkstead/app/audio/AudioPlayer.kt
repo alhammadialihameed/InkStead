@@ -40,6 +40,8 @@ object AudioPlayer {
         val speed: Float,
         /** The file is not on this device (yet). */
         val missing: Boolean = false,
+        /** The notebook's library path, so the library's mini player can open it (R11). */
+        val notebookPath: String = "",
     )
 
     private val _state = MutableStateFlow<State?>(null)
@@ -90,6 +92,7 @@ object AudioPlayer {
         startMs: Long?,
         play: Boolean,
         speed: Float,
+        notebookPath: String = "",
     ) {
         val p = player(context)
         this.lib = lib
@@ -97,7 +100,7 @@ object AudioPlayer {
         if (current?.recording?.id != rec.id || current.notebookId != notebookId) {
             current?.let { savePosition(force = true) }
             val missing = !File(path).isFile
-            _state.value = State(notebookId, notebookTitle, rec, false, startMs ?: 0, rec.durationMs, speed, missing)
+            _state.value = State(notebookId, notebookTitle, rec, false, startMs ?: 0, rec.durationMs, speed, missing, notebookPath)
             if (missing) {
                 p.stop()
                 p.clearMediaItems()

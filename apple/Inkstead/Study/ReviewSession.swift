@@ -126,7 +126,8 @@ final class ReviewModel {
     }
 
     func rate(_ rating: Int) async {
-        guard let card, flipped || isPractice else {
+        // Practice turns the card first too, then Wrong or Right (F4).
+        guard let card, flipped else {
             if card != nil { flip() }
             return
         }
@@ -252,7 +253,7 @@ struct ReviewSessionView: View {
         VStack(spacing: 0) {
             if let model {
                 if FocusMode.shared.isActive {
-                    HStack { LeaveFocusButton(); Spacer() }.padding(Tokens.Spacing.s3)
+                    focusBanner
                 } else {
                     topBar(model)
                 }
@@ -301,18 +302,31 @@ struct ReviewSessionView: View {
                     .accessibilityAddTraits(showsSource ? .isSelected : [])
                     .accessibilityIdentifier("study.sourceButton")
             }
-            // Focus sits in the bar with its name, as in the prototype.
-            InkButton(variant: .quiet) { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
-                .accessibilityIdentifier("study.focus")
-            InkIconButton(Text(s: "Undo"), systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
-                .keyboardShortcut("u", modifiers: [])
-                .disabled(model.done == 0 || model.isPractice)
+            // Focus sits in the bar with its name, as in the prototype; not on the iPhone, where the system's Focus
+            // does this (F3).
+            if sizeClass != .compact {
+                InkButton(variant: .quiet) { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
+                    .accessibilityIdentifier("study.focus")
+            }
+            // On the iPhone Undo is the first row of More (F5).
+            if sizeClass != .compact {
+                InkIconButton(Text(s: "Undo"), systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
+                    .keyboardShortcut("u", modifiers: [])
+                    .disabled(model.done == 0 || model.isPractice)
+                    .accessibilityIdentifier("study.undo")
+            }
             InkIconButton(Text(s: "Edit card"), systemImage: "pencil") {
                 if let card = model.card { onOpen(card.path, card.line) }
             }
                 .keyboardShortcut("e", modifiers: [])
                 .disabled(model.card == nil)
             InkMenuButton {
+                if sizeClass == .compact {
+                    InkMenuItemButton { Task { await model.undo() } } label: { SLabel("Undo", systemImage: "arrow.uturn.backward") }
+                        .disabled(model.done == 0 || model.isPractice)
+                        .accessibilityIdentifier("study.undo")
+                    Divider()
+                }
                 InkMenuItemButton { Task { await model.bury() } } label: { SLabel("Bury until tomorrow", systemImage: "moon.zzz") }
                 InkMenuItemButton { Task { await model.suspend() } } label: { SLabel("Suspend", systemImage: "pause.circle") }
                 if let card = model.card {
@@ -341,6 +355,22 @@ struct ReviewSessionView: View {
         .tint(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
+    }
+
+    /// Focus mode's one line (F3): what waits, and Leave focus at its end.
+    private var focusBanner: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Label { Text(s: "Focus · Other tabs and notifications wait until you leave focus.") } icon: { Image(systemName: "scope") }
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(2)
+            Spacer(minLength: Tokens.Spacing.s2)
+            LeaveFocusButton()
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("study.focusBanner")
     }
 
     private func source(_ model: ReviewModel) {
@@ -435,7 +465,8 @@ struct ReviewSessionView: View {
 
     @ViewBuilder
     private func buttons(_ model: ReviewModel) -> some View {
-        if !model.flipped && !model.isPractice {
+        // Practice too: Show answer first, then Wrong and Right with no intervals (F4).
+        if !model.flipped {
             InkButton(variant: .primary) { model.flip() } label: {
                 Text(s: "Show answer").padding(.horizontal, Tokens.Spacing.s6)
             }
@@ -447,7 +478,7 @@ struct ReviewSessionView: View {
                 ForEach(ratings, id: \.self) { rating in
                     RatingButton(
                         rating: rating, twoButtons: ratings.count == 2,
-                        interval: showIntervals ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
+                        interval: showIntervals && !model.isPractice ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
                     ) {
                         Task { await model.rate(rating) }
                     }

@@ -441,7 +441,7 @@
     <string name="lan_none">Geen apparaten gevonden op dit netwerk</string>
     <string name="lan_peer_connected">Verbonden</string>
     <string name="lan_peer_found">Gevonden</string>
-    <string name="transports_title">Hoe deze bibliotheek synchroniseert</string>
+    <string name="transports_title">Methode wijzigen</string>
     <string name="sync_detail_transports">Via</string>
     <string name="transports_none">Nu niets</string>
     <string name="server_reachable">Verbonden</string>

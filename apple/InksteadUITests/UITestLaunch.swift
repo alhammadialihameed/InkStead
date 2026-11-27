@@ -16,7 +16,7 @@ enum UITestLaunch {
         // `-ui.quietLogs`: no log line or signpost per frame or per measured call (Perf.quiet).
         // `-perf.noWarmEditor`: no editor built out of sight after launch (EditorWarmUp), which would move
         // the timing of what a test does in its first seconds.
-        var arguments = ["-ui.quietLogs", "-perf.noWarmEditor", "-library.reset", "-library.readyCard", "NO", "-ui.tips", tips ? "YES" : "NO",
+        var arguments = ["-ui.quietLogs", "-perf.noWarmEditor", "-library.reset", "-library.readyCard", "NO", "-phone.lastTab", "notes", "-ui.tips", tips ? "YES" : "NO",
                          "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
         if !keepCrashes {
             arguments.append("-crash.reset")

@@ -384,7 +384,8 @@ private fun PriorityRow(model: TaskPickerModel, onChange: (TaskPickerModel) -> U
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
         SmallCaps(stringResource(R.string.kb_priority))
         val choices = TaskPickerModel.priorityChoices
-        val labels = listOf(R.string.kb_none, R.string.kb_priority_high, R.string.kb_priority_medium, R.string.kb_priority_low)
+        // T1 (Ali 2026-11-27): todo.txt letters on every source (A high, B medium, C low); the file keeps its own syntax.
+        val labels = listOf(R.string.kb_none, R.string.kb_priority_a, R.string.kb_priority_b, R.string.kb_priority_c)
         val current = choices.indexOf(TaskPickerModel.priorityChoice(model.priority))
         Segmented(labels.map { stringResource(it) }, current, tagPrefix = "priority", flags = choices.map { priorityColorOf(it) }) { i ->
             val pick = choices[i]

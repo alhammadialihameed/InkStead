@@ -201,8 +201,8 @@
     <string name="cv_set_scale_width">Lijndikte meeschalen</string>
     <string name="cv_set_scribble">Wegkrassen om te wissen</string>
     <string name="cv_set_show_minimap">Whiteboard-overzicht</string>
-    <string name="cv_set_side_click">Klik op zijknop</string>
-    <string name="cv_set_side_hold">Zijknop ingedrukt</string>
+    <string name="cv_set_side_click">Stylusknop: klikken</string>
+    <string name="cv_set_side_hold">Stylusknop: ingedrukt houden</string>
     <string name="cv_set_smart_align">Slimme uitlijnhulplijnen</string>
     <string name="cv_set_snap_angles">Vastklikken op gangbare hoeken</string>
     <string name="cv_set_square">Geodriehoek</string>
@@ -366,4 +366,7 @@
     <!-- Circle to lasso (PEN-35) -->
     <string name="cv_circle_tip">Houd stil om te selecteren wat erin zit</string>
     <string name="cv_circle_tip_phone">Houd stil om te selecteren</string>
+    <string name="cv_settings_stylus">Stylus</string>
+    <string name="cv_show_palette">Kleurenpalet tonen</string>
+    <string name="cv_stylus_footer">Bij stylussen met een zijknop.</string>
 </resources>
