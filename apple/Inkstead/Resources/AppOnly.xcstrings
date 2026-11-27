@@ -788,6 +788,28 @@
         }
       }
     },
+    "Text size works on top of the size set in iOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text size works on top of the size set in iOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekstgrootte komt bovenop de grootte uit de iOS-instellingen › Toegankelijkheid. Met Minder beweging aan schuift of zoomt er niets. E-inkmodus staat onder Weergave."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُضاف حجم النص إلى الحجم المضبوط في إعدادات iOS › تسهيلات الاستخدام. مع تشغيل تقليل الحركة لا ينزلق شيء ولا يتكبّر. وضع الحبر الإلكتروني تجده في المظهر."
+          }
+        }
+      }
+    },
     "Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance." : {
       "localizations" : {
         "en" : {
