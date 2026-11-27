@@ -12,6 +12,7 @@ struct ToolTray: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.layoutDirection) private var layoutDirection
     /// The row's own width, so the scroll view hugs it.
     @State private var rowWidth: CGFloat = 0
     /// The rail's own height, so a side rail hugs its tools.
@@ -91,8 +92,8 @@ struct ToolTray: View {
     private var arrowEdge: Edge {
         switch placement {
         case .top: .top
-        case .left: .leading
-        case .right: .trailing
+        // Left and right are the screen's, in Arabic too (UI-06).
+        case .left, .right: placement.edge(in: layoutDirection)
         case .floating: .bottom
         }
     }
@@ -958,5 +959,14 @@ private struct EraserOptions: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+extension ToolbarPlacement {
+    /// The side a Left or Right rail docks to, as an edge of the layout: left and right stay physical in Arabic
+    /// (spec 09, UI-06), so in a right-to-left layout Left is the trailing edge.
+    func edge(in direction: LayoutDirection) -> Edge {
+        let left = self == .left
+        return left == (direction == .leftToRight) ? .leading : .trailing
     }
 }
