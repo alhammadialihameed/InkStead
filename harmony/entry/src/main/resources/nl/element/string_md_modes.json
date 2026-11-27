@@ -1,0 +1,132 @@
+{
+  "string": [
+    {
+      "name": "md_simple_formatting",
+      "value": "Opmaak"
+    },
+    {
+      "name": "md_simple_bold",
+      "value": "Vet"
+    },
+    {
+      "name": "md_simple_list",
+      "value": "Lijst"
+    },
+    {
+      "name": "md_simple_checklist",
+      "value": "Checklist"
+    },
+    {
+      "name": "md_simple_link",
+      "value": "Link"
+    },
+    {
+      "name": "md_simple_link_hint",
+      "value": "Link naar een notitie"
+    },
+    {
+      "name": "md_simple_more",
+      "value": "Meer"
+    },
+    {
+      "name": "md_simple_text_styles",
+      "value": "Tekststijlen"
+    },
+    {
+      "name": "md_simple_photo",
+      "value": "Foto"
+    },
+    {
+      "name": "md_simple_handwriting",
+      "value": "Handschrift"
+    },
+    {
+      "name": "md_style_title",
+      "value": "Titel"
+    },
+    {
+      "name": "md_style_heading",
+      "value": "Kop"
+    },
+    {
+      "name": "md_style_subheading",
+      "value": "Subkop"
+    },
+    {
+      "name": "md_style_body",
+      "value": "Tekst"
+    },
+    {
+      "name": "md_style_quote",
+      "value": "Citaat"
+    },
+    {
+      "name": "md_mode_title",
+      "value": "Hoe wil je schrijven?"
+    },
+    {
+      "name": "md_mode_simple",
+      "value": "Eenvoudig"
+    },
+    {
+      "name": "md_mode_advanced",
+      "value": "Geavanceerd"
+    },
+    {
+      "name": "md_mode_simple_detail",
+      "value": "Zoals een notitie-app. Opmaak met knoppen."
+    },
+    {
+      "name": "md_mode_advanced_detail",
+      "value": "Markdown met alle gereedschap: Live, Bron en Lezen, eigenschappen."
+    },
+    {
+      "name": "md_mode_every_note",
+      "value": "Voor elke notitie gebruiken"
+    },
+    {
+      "name": "md_mode_every_note_on",
+      "value": "Elke notitie opent in deze editor."
+    },
+    {
+      "name": "md_mode_every_note_off",
+      "value": "Alleen deze notitie opent in deze editor."
+    },
+    {
+      "name": "md_mode_same_file",
+      "value": "Beide bewerken hetzelfde Markdown-bestand."
+    },
+    {
+      "name": "md_mode_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "md_mode_cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "md_editor_simple",
+      "value": "Editor: Eenvoudig"
+    },
+    {
+      "name": "md_editor_advanced",
+      "value": "Editor: Geavanceerd"
+    },
+    {
+      "name": "md_settings_editor",
+      "value": "Editor"
+    },
+    {
+      "name": "md_settings_editor_for",
+      "value": "Editor voor nieuwe en geopende notities"
+    },
+    {
+      "name": "md_settings_editor_detail",
+      "value": "Eenvoudig werkt zoals een notitie-app; Geavanceerd toont Markdown met alle gereedschap. Een notitie die je los omzet via Meer › Editor houdt haar keuze."
+    },
+    {
+      "name": "md_mode_default",
+      "value": "Standaard"
+    }
+  ]
+}

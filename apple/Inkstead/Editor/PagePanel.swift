@@ -521,8 +521,22 @@ private struct PageMenuCanvasItems: View {
             Label { Text(canvas: "Open in read mode") } icon: { Image(systemName: "book.closed") }
         }
         if model.hasInkTools {
+            // f12_toggle: math for this page, typed or graphed, beside the live math switch.
+            InkMenuItemButton(MathL10n.tr("Insert math…"), systemImage: "function") {
+                done()
+                open()
+                model.canvasSheet = .math(.typed)
+            }
+            .accessibilityIdentifier("pageMenu.insertMath")
+            InkMenuItemButton(MathL10n.tr("Graph…"), systemImage: "chart.xyaxis.line") {
+                done()
+                open()
+                if let graph = model.insertGraph([]) { model.canvasSheet = .graph(graph.id, isNew: true) }
+            }
+            .accessibilityIdentifier("pageMenu.graph")
             // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook.
             InkMenuButton {
+                Text(math: "Answers after =, using values on this page")
                 InkPicker(selection: Binding(get: { model.liveMathMode }, set: { mode in open(); model.setLiveMathMode(mode) }), kind: .inline) {
                     Text(math: "Off").tag(LiveMathMode.off)
                     Text(math: "This page").tag(LiveMathMode.page)
@@ -559,6 +573,11 @@ private struct PageMenuCanvasItems: View {
 enum PageMenuRules {
     /// Delete page is dimmed on the only page (note menu T5).
     static func canDelete(pages: Int) -> Bool { pages > 1 }
+
+    /// Add page while reading, and Change paper or Delete page on a page that can't be changed (read mode or a
+    /// locked page), are dimmed, not hidden (note menu T5; the owner's beta: the menu offered what then did nothing).
+    static func canAddPage(readMode: Bool) -> Bool { !readMode }
+    static func canChangePage(readOnly: Bool) -> Bool { !readOnly }
 }
 
 /// The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), for a page

@@ -62,7 +62,7 @@ struct NotebookEditorScreen: View {
 
     private func close() {
         Perf.begin(Perf.Mark.back)
-        model?.flushSaves()
+        model?.flushSavesForClosing()
         onClose()
         Perf.endAtNextFrame(Perf.Mark.back)
     }
@@ -1004,9 +1004,11 @@ private struct EditorTitleBar: View {
                                 symbol: current.bookmarked ? "bookmark.slash" : "bookmark",
                                 kind: .action { model.toggleBookmark(current.id) }))
         }
-        page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus", kind: .action(onAddPage)))
+        page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus",
+                            enabled: PageMenuRules.canAddPage(readMode: model.readMode), kind: .action(onAddPage)))
         page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onOverview)))
-        page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext", kind: .action(onChangePaper)))
+        page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext",
+                            enabled: PageMenuRules.canChangePage(readOnly: model.isReadOnly), kind: .action(onChangePaper)))
 
         var work: [MoreRow] = []
         if model.hasAudio {
@@ -1080,7 +1082,8 @@ private struct EditorTitleBar: View {
         if let current = model.currentPage {
             // Dimmed on the only page (note menu T5).
             groups.append([MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true,
-                                   enabled: PageMenuRules.canDelete(pages: model.pages.count),
+                                   enabled: PageMenuRules.canDelete(pages: model.pages.count)
+                                       && PageMenuRules.canChangePage(readOnly: model.isReadOnly),
                                    kind: .action { model.deletePage(current.id) })])
         }
         return groups

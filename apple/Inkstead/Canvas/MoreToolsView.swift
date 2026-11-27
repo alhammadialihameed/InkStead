@@ -124,7 +124,7 @@ struct MoreToolsView: View {
     private func tile(
         icon: InkIcon, title: String, id: String, symbol: String? = nil, selected: Bool = false, action: @escaping () -> Void
     ) -> some View {
-        Button {
+        InkTapArea {
             action()
             onDone()
         } label: {
@@ -150,7 +150,6 @@ struct MoreToolsView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? .isSelected : [])

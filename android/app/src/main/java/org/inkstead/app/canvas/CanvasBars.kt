@@ -126,7 +126,16 @@ fun CanvasSelectionBar(
         (if (lockedSkipped > 0) ", " + stringResource(R.string.cv_locked_skipped, lockedSkipped) else "")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
-        if (more) MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
+        // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
+        val phoneMore = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        if (more && phoneMore) {
+            SelectionMoreSheet(onDismiss = { more = false }) {
+                MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+            }
+        } else if (more) {
+            MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        }
         CvCard(
             modifier = Modifier
                 .testTag("selectionBar")
@@ -235,6 +244,17 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
 }
 
 /** The rest of the selection's actions (flow 2, Lasso A2): two columns of rows 42 dp high. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionMoreSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    org.inkstead.app.design.InkBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("selectionMoreSheet"),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4), contentAlignment = Alignment.TopCenter) { content() }
+    }
+}
+
 @Composable
 private fun MoreActions(
     canvas: CanvasController,
@@ -247,7 +267,11 @@ private fun MoreActions(
     val ink = LocalInkColors.current
     var sub by remember { mutableStateOf<String?>(null) }
     val rows = buildList<Pair<Int, () -> Unit>> {
-        // The prototype's two columns first: Straighten lines, Insert space above, Convert to
+        // What only this selection offers comes first, so it never scrolls out of the menu: Back to handwriting for a
+        // formula read from ink (Formula T6), Edit text for a text box.
+        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
+        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        // The prototype's two columns next: Straighten lines, Insert space above, Convert to
         // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })
         add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
@@ -260,8 +284,6 @@ private fun MoreActions(
         actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
-        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
-        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
             add(R.string.cv_rotate_90 to { canvas.rotateSelection(90f) })
