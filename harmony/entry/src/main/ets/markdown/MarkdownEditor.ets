@@ -83,7 +83,7 @@ import { TaskDatePicker } from '../tasks/TaskDatePicker';
 import { formatFields, parseTaskLine, ParsedTask, rewriteTaskLine, toggleTaskLine } from '../tasks/TaskLine';
 import { blockSource, OffsetMap } from './BlockModel';
 import { blockPicture } from './BlockPictures';
-import { BUILTIN_CALLOUTS, calloutSnippet } from './Callouts';
+import { BUILTIN_CALLOUTS, calloutSnippet, calloutsShown } from './Callouts';
 import { InkBlockHost, InkBlockRequest } from './InkBlockHost';
 import { LiveBlocks, PictureJob } from './LiveBlocks';
 import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
@@ -106,7 +106,7 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
@@ -297,6 +297,11 @@ export struct MarkdownEditor {
   @State chipItems: PropChip[] = [];
   /** When the note was made (Note info), 0 when unknown. */
   @State createdMs: number = 0;
+  /** Flow 3 M7: Note info's Details show Words, Created and Modified. */
+  @State modifiedMs: number = 0;
+  /** Flow 3 M9: "/" typed at a line start opens Insert; where that "/" is, until a block replaces it. */
+  @State slashMenuShown: boolean = false;
+  private slashAt: number = -1;
   @State outlineEntries: OutlineEntry[] = [];
   @State infoStats: NoteStats = new NoteStats();
   @State pickerItems: LibraryItem[] = [];
@@ -426,9 +431,12 @@ export struct MarkdownEditor {
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
     try {
-      this.createdMs = LibraryApi.of(getContext(this)).item(this.session.path).createdMs;
+      const item = LibraryApi.of(getContext(this)).item(this.session.path);
+      this.createdMs = item.createdMs;
+      this.modifiedMs = item.modifiedMs;
     } catch (e) {
       this.createdMs = 0;
+      this.modifiedMs = 0;
     }
     this.editorMode = AppSettings.editorModes().openMode(this.notePath);
     this.mode = this.editorMode === 'simple' ? 'live' : AppSettings.viewFor(this.notePath);
@@ -829,16 +837,17 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
-      MenuItem({ content: $r('app.string.move_to_trash') })
-        .onClick(() => this.trashNote())
+      // Flow 3 M12: one AI item, "Summarize and ask", opening flow 5's sheet (it asks about the note too).
       if (aiIsOn(aiOf(appLibrary(getContext(this))))) {
-        MenuItem({ content: $r('app.string.ai_summarize') })
+        MenuItem({ content: $r('app.string.f3_ai_summarize_ask') })
           .onClick(() => this.openAi('summary'))
           .id('aiSummarize')
-        MenuItem({ content: $r('app.string.ai_ask_note') })
-          .onClick(() => this.openAi('ask'))
-          .id('aiAsk')
       }
+      // Move to Trash last, in red (the list menu element).
+      MenuItem({ content: $r('app.string.move_to_trash') })
+        .contentFontColor(this.c().danger)
+        .onClick(() => this.trashNote())
+        .id('noteTrash')
     }
   }
 
@@ -931,7 +940,8 @@ export struct MarkdownEditor {
       .constraintSize({ maxWidth: READABLE_WIDTH })
       .layoutWeight(1)
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s4))
-      .placeholder($r('app.string.note_placeholder'), {
+      .placeholder(this.editorMode === 'advanced' ? $r('app.string.f3_slash_placeholder') :
+        $r('app.string.note_placeholder'), {
         fontColor: this.c().onSurfaceMuted,
         font: { size: TypeSize.mdBody, family: ReadingFont.REGULAR }
       })
@@ -939,6 +949,12 @@ export struct MarkdownEditor {
       .selectedBackgroundColor(this.c().accentContainer)
       .copyOptions(CopyOptions.LocalDevice)
       .enableDataDetector(false)
+      .bindMenu(this.slashMenuShown, this.insertMenu(), inkMenu({
+        onDisappear: () => {
+          this.slashMenuShown = false;
+          this.slashAt = -1;
+        }
+      }))
       .onReady(() => {
         // The editor is rebuilt when the view changes; listen again on each new one.
         this.rich.onContentChanged({
@@ -1195,10 +1211,31 @@ export struct MarkdownEditor {
 
   @Builder
   calloutMenu() {
+    // Flow 3 M6: the design's six, each with the line it writes ([!tip]), then More types… for the rest.
     Menu() {
-      ForEach(BUILTIN_CALLOUTS, (t: CalloutType) => {
-        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1) })
-          .onClick(() => this.insertCallout(t.name))
+      ForEach(calloutsShown(BUILTIN_CALLOUTS, true), (t: CalloutType) => {
+        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1), labelInfo: `[!${t.name}]` })
+          .onClick(() => {
+            this.dropSlash();
+            this.insertCallout(t.name);
+          })
+          .id(`callout-${t.name}`)
+      }, (t: CalloutType) => t.name)
+      MenuItem({ content: $r('app.string.f3_more_types'), builder: (): void => this.moreCalloutsMenu() })
+        .id('calloutMore')
+    }
+  }
+
+  @Builder
+  moreCalloutsMenu() {
+    Menu() {
+      ForEach(calloutsShown(BUILTIN_CALLOUTS, false), (t: CalloutType) => {
+        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1), labelInfo: `[!${t.name}]` })
+          .onClick(() => {
+            this.dropSlash();
+            this.insertCallout(t.name);
+          })
+          .id(`callout-${t.name}`)
       }, (t: CalloutType) => t.name)
     }
   }
@@ -1209,12 +1246,18 @@ export struct MarkdownEditor {
     Menu() {
       if (InkBlockHost.canCreate()) {
         MenuItem({ content: $r('app.string.kn_insert_ink') })
-          .onClick(() => this.insertBlock('ink'))
+          .onClick(() => {
+            this.dropSlash();
+            this.insertBlock('ink');
+          })
       }
       MenuItem({ content: $r('app.string.kn_insert_callout'), builder: (): void => this.calloutMenu() })
       ForEach(INSERT_ACTIONS, (a: InsertAction) => {
         MenuItem({ content: a.label })
-          .onClick(() => this.insertBlock(a.id))
+          .onClick(() => {
+            this.dropSlash();
+            this.insertBlock(a.id);
+          })
       }, (a: InsertAction) => a.id)
     }
   }
@@ -1395,6 +1438,7 @@ export struct MarkdownEditor {
       outlineEntries: this.outlineEntries,
       stats: this.infoStats,
       createdMs: this.createdMs,
+      modifiedMs: this.modifiedMs,
       onAddProperty: (key: string, value: string) => this.addProperty(key, value),
       onAddTag: (tag: string) => this.addTag(tag),
       onEditYaml: () => {
@@ -1989,6 +2033,9 @@ export struct MarkdownEditor {
     const start = this.live.map.toText(Math.min(ds, de));
     const end = this.live.map.toText(Math.max(ds, de));
     const insert = value.replacementString.getString();
+    // Flow 3 M9: "/" at a line start (Advanced) opens Insert once it is in.
+    this.slashAt = this.editorMode === 'advanced' && insert === '/' && start === end &&
+      (start === 0 || this.session.text.charAt(start - 1) === '\n') ? start : -1;
     this.session.replace(start, end - start, insert);
     this.live.shift(start, end - start, insert.length);
     this.canUndo = this.session.canUndo();
@@ -2001,6 +2048,9 @@ export struct MarkdownEditor {
       return;
     }
     const caret = this.live.map.toText(after.end ?? this.rich.getCaretOffset());
+    if (this.slashAt >= 0) {
+      this.slashMenuShown = true;
+    }
     this.peerCaretsSoon();
     this.updateLinkQuery(caret);
     this.suggestDate(caret);
@@ -2046,6 +2096,15 @@ export struct MarkdownEditor {
   }
 
   /** One edit through the core, then the editor shows the note's text again. */
+  /** The "/" that opened Insert goes before the block comes in its place (flow 3 M9). */
+  private dropSlash(): void {
+    const at = this.slashAt;
+    this.slashAt = -1;
+    if (at >= 0 && this.session.text.charAt(at) === '/') {
+      this.applyEdit(new LineEdit(at, 1, '', at));
+    }
+  }
+
   private applyEdit(edit: LineEdit): void {
     this.session.replace(edit.start, edit.len, edit.insert);
     this.spans = markdownSpans(this.session.text);

@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "f3_ai_summarize_ask",
+      "value": "Samenvatten en vragen"
+    },
+    {
+      "name": "f3_info_modified",
+      "value": "Gewijzigd"
+    },
+    {
+      "name": "f3_slash_placeholder",
+      "value": "Begin met schrijven, of typ / voor blokken."
+    },
+    {
+      "name": "f3_more_types",
+      "value": "Meer soorten…"
+    },
+    {
+      "name": "f3_no_daily",
+      "value": "Geen notitie voor %s"
+    },
+    {
+      "name": "f3_create_daily",
+      "value": "Dagnotitie maken"
+    }
+  ]
+}
