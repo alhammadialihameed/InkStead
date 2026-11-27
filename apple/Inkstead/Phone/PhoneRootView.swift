@@ -102,6 +102,9 @@ struct PhoneRootView: View {
             SettingsView(page: settingsPage)
                 .environment(store)
                 .inkThemed()
+                // On a wide window (iPhone Duo open) a page sheet, as on iPad, not a
+                // narrow form sheet; at compact width it is the usual sheet.
+                .presentationSizing(.page)
                 .pairingRequestPrompt(store, isCovering: true)
         }
     }

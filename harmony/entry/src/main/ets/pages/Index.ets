@@ -413,7 +413,7 @@ struct Index {
       this.selectedTag = '';
       return true;
     }
-    if (!Breakpoints.usesSidebar(this.breakpoint)) {
+    if (!Breakpoints.libraryHasSidebar(this.breakpoint)) {
       // Phone (flow 1 `library-phone`): back to the Notes home, through the folders' parents.
       const back = phoneNotesBack(this.place, this.folderPath);
       if (back === undefined) {
@@ -963,7 +963,8 @@ struct Index {
         onOpenLibraries: () => {
           this.syncPage = 'libraries';
           this.showSync = true;
-        }
+        },
+        onOpenSync: () => this.openSync()
       })
     }
   }
@@ -974,7 +975,7 @@ struct Index {
 
   /** The library's first screen: All notes beside the side bar, the Notes home on a phone (flow 1 `library-phone`). */
   private libraryRoot(): string {
-    return Breakpoints.usesSidebar(this.breakpoint) ? 'allNotes' : 'notes';
+    return Breakpoints.libraryHasSidebar(this.breakpoint) ? 'allNotes' : 'notes';
   }
 
   /** The first run ended: the library opens, with the page the person picked on top. */
