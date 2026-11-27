@@ -376,4 +376,14 @@
     <string name="kb_views">Weergaven</string>
     <string name="kb_pick_a_date">Kies een datum…</string>
     <string name="kb_go_to_date">Naar een datum…</string>
+    <string name="kb_date">Datum</string>
+    <string name="kb_in_file_line">In het bestand, regel %1$d</string>
+    <string name="kb_inspector_note_notebook">De datum en herinnering van een handgeschreven taak blijven bij de pagina, op al je apparaten.</string>
+    <string name="kb_inspector_note_todo">In todo.txt, op al je apparaten.</string>
+    <string name="kb_open_page">Pagina %1$d openen</string>
+    <string name="kb_open_notebook">Notitieboek openen</string>
+    <string name="kb_open_note">Notitie openen</string>
+    <string name="kb_show_in_todo">Tonen in todo.txt</string>
+    <string name="kb_mark_done">Markeren als klaar</string>
+    <string name="kb_mark_open">Markeren als niet klaar</string>
 </resources>

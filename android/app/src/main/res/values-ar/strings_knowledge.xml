@@ -436,4 +436,14 @@
     <string name="kb_views">طرق العرض</string>
     <string name="kb_pick_a_date">اختر تاريخًا…</string>
     <string name="kb_go_to_date">الانتقال إلى تاريخ…</string>
+    <string name="kb_date">التاريخ</string>
+    <string name="kb_in_file_line">في الملف، السطر %1$d</string>
+    <string name="kb_inspector_note_notebook">يُحفظ تاريخ المهمة المكتوبة بخط اليد وتذكيرها مع صفحتها، على كل أجهزتك.</string>
+    <string name="kb_inspector_note_todo">في todo.txt، على كل أجهزتك.</string>
+    <string name="kb_open_page">فتح الصفحة %1$d</string>
+    <string name="kb_open_notebook">فتح الدفتر</string>
+    <string name="kb_open_note">فتح الملاحظة</string>
+    <string name="kb_show_in_todo">العرض في todo.txt</string>
+    <string name="kb_mark_done">وضع علامة كمنجزة</string>
+    <string name="kb_mark_open">إزالة علامة الإنجاز</string>
 </resources>

@@ -143,6 +143,8 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     var picking by remember { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
     // Flow 9, Main: "Correct" under "Read as" for a handwritten task.
     var correcting by remember { mutableStateOf<TaskItem?>(null) }
+    // T2 (Ali 2026-11-27): a tap on a task opens the inspector (side panel on tablets, sheet on phones).
+    var inspecting by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -294,7 +296,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                                 today = today,
                                 notificationsOn = notificationsOn,
                                 onToggle = { setDone(task, !task.done) },
-                                onOpen = { onOpenPath(task.path, task.line) },
+                                onOpen = { inspecting = task.id },
                                 onDate = { anchor -> picking = task to anchor },
                                 onCorrect = { correcting = task },
                             )
@@ -310,6 +312,21 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         val railAsks = TaskNewRequests.count
         val seenAsks = remember { railAsks }
         LaunchedEffect(railAsks) { if (railAsks > seenAsks) adding = true }
+        val inspected = inspecting?.let { id -> everything?.firstOrNull { it.id == id } }
+        if (inspected != null) {
+            TaskInspector(
+                repository = repository,
+                task = inspected,
+                today = today,
+                wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600,
+                onClose = { inspecting = null },
+                onToggle = { setDone(inspected, !inspected.done) },
+                onDate = { picking = inspected to null },
+                onCorrect = { correcting = inspected },
+                onOpenPath = onOpenPath,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
@@ -928,7 +945,7 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 
 /** "High priority", or null for none. */
 @Composable
-private fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(priority)) {
+internal fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(priority)) {
     TaskFilters.Band.High -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_a))
     TaskFilters.Band.Medium -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_b))
     TaskFilters.Band.Low -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_c))
@@ -937,7 +954,7 @@ private fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(prio
 
 /** "Every week", "Every 2 weeks"; a rule the picker cannot read as it is written. */
 @Composable
-private fun repeatLabel(source: String, rule: String): String {
+internal fun repeatLabel(source: String, rule: String): String {
     val kind = if (source == "todotxt") TaskPickerModel.Kind.Todo else TaskPickerModel.Kind.Markdown
     val parsed = TaskPickerModel.parseRule(kind, rule) ?: return rule.replaceFirstChar { it.titlecase() }
     return pluralStringResource(unitPlural(parsed.second), parsed.first, parsed.first)
