@@ -269,6 +269,79 @@ fun BoxScope.AudioOverlays(
         )
     }
 
+    // The player sits at the bottom of the page, above the pens (flow 5, Ali 2026-11-27 R3); its options and the
+    // recordings list open above it.
+    val playing = audio.ownPlayer(player)?.recording ?: audio.selected
+    if (live == null && playing != null && audio.panelOpen) {
+        val rec = playing
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = bottomInset),
+        ) {
+            val speech = audio.speech
+            // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
+            if (compact && audio.transcriptOpen && speech != null) {
+                org.inkstead.app.speech.TranscriptSheet(
+                    controller = audio.controller,
+                    lib = speech,
+                    recording = rec,
+                    onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
+                    onDismiss = { audio.transcriptOpen = false },
+                    show = { audio.show(it) },
+                )
+            }
+            if (audio.optionsOpen) {
+                PlaybackOptions(
+                    settings = audio.replaySettings,
+                    leadInS = audio.settings.leadInS,
+                    onMode = { audio.setMode(it) },
+                    onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
+                    onLeadIn = { audio.setLeadIn(it) },
+                    skipSilence = audio.settings.skipSilence,
+                    onSkipSilence = { audio.setSkipSilence(it) },
+                    modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
+                )
+            }
+            if (audio.listOpen) {
+                RecordingsPanel(
+                    recordings = audio.recordings,
+                    selectedId = rec.id,
+                    sizes = audio.sizes,
+                    writeAlong = audio.writeAlong,
+                    time = audio::time,
+                    onPick = { r -> audio.listOpen = false; audio.load(r, null, play = false) },
+                    onImport = { audio.onImport() },
+                    onRename = { r -> dialog = AudioDialog.Rename(r) },
+                    onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
+                    onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
+                    onDelete = { r -> dialog = AudioDialog.Delete(r) },
+                    onClose = { audio.listOpen = false },
+                )
+            }
+            PlayerCapsule(
+                rec = rec,
+                state = audio.ownPlayer(player),
+                speed = audio.ownPlayer(player)?.speed ?: audio.settings.defaultSpeed,
+                skipS = audio.settings.skipS,
+                time = audio::time,
+                optionsOpen = audio.optionsOpen,
+                compact = compact,
+                onBack = { audio.skip(back = true) },
+                onPlayPause = { audio.playPause() },
+                onForward = { audio.skip(back = false) },
+                onTitle = { audio.listOpen = !audio.listOpen; audio.optionsOpen = false },
+                onSeek = { audio.seek(it) },
+                onSpeed = { audio.cycleSpeed() },
+                onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
+                onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
+                onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
+                transcriptOpen = audio.transcriptOpen,
+                hits = findHits.filter { it.rec == rec.id }.map { it.atMs },
+            )
+        }
+    }
+
     // Under the title bar: the recording card, or the audio capsule, or its pill.
     val rec = audio.ownPlayer(player)?.recording ?: audio.selected
     Column(
@@ -299,69 +372,8 @@ fun BoxScope.AudioOverlays(
                 stopping = stopping,
                 modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).widthIn(max = 380.dp),
             )
-        } else if (l == null && rec != null) {
-            if (audio.panelOpen) {
-                PlayerCapsule(
-                    rec = rec,
-                    state = audio.ownPlayer(player),
-                    speed = audio.ownPlayer(player)?.speed ?: audio.settings.defaultSpeed,
-                    skipS = audio.settings.skipS,
-                    time = audio::time,
-                    optionsOpen = audio.optionsOpen,
-                    compact = compact,
-                    onBack = { audio.skip(back = true) },
-                    onPlayPause = { audio.playPause() },
-                    onForward = { audio.skip(back = false) },
-                    onTitle = { audio.listOpen = !audio.listOpen; audio.optionsOpen = false },
-                    onSeek = { audio.seek(it) },
-                    onSpeed = { audio.cycleSpeed() },
-                    onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
-                    onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
-                    onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
-                    transcriptOpen = audio.transcriptOpen,
-                    hits = findHits.filter { it.rec == rec.id }.map { it.atMs },
-                )
-                val speech = audio.speech
-                // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
-                if (compact && audio.transcriptOpen && speech != null) {
-                    org.inkstead.app.speech.TranscriptSheet(
-                        controller = audio.controller,
-                        lib = speech,
-                        recording = rec,
-                        onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
-                        onDismiss = { audio.transcriptOpen = false },
-                        show = { audio.show(it) },
-                    )
-                }
-                if (audio.optionsOpen) {
-                    PlaybackOptions(
-                        settings = audio.replaySettings,
-                        leadInS = audio.settings.leadInS,
-                        onMode = { audio.setMode(it) },
-                        onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
-                        onLeadIn = { audio.setLeadIn(it) },
-                        skipSilence = audio.settings.skipSilence,
-                        onSkipSilence = { audio.setSkipSilence(it) },
-                        modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
-                    )
-                }
-                if (audio.listOpen) {
-                    RecordingsPanel(
-                        recordings = audio.recordings,
-                        selectedId = rec.id,
-                        sizes = audio.sizes,
-                        writeAlong = audio.writeAlong,
-                        time = audio::time,
-                        onPick = { r -> audio.listOpen = false; audio.load(r, null, play = false) },
-                        onImport = { audio.onImport() },
-                        onRename = { r -> dialog = AudioDialog.Rename(r) },
-                        onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
-                        onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
-                        onDelete = { r -> dialog = AudioDialog.Delete(r) },
-                        onClose = { audio.listOpen = false },
-                    )
-                }
-            } else {
+        } else if (l == null && rec != null && !audio.panelOpen) {
+            run {
                 // With the player hidden, a find's spoken hits stand in for the pill (Main).
                 val saidRec = findHits.firstOrNull()?.let { audio.recordingOf(it.rec) }
                 val said = findHits.filter { it.rec == saidRec?.id }
