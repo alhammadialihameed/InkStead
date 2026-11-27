@@ -723,6 +723,98 @@
     {
       "name": "study_shape_others_stay",
       "value": "Shape %d of %d · the other covers stay on"
+    },
+    {
+      "name": "study_newcard_mode",
+      "value": "Mode"
+    },
+    {
+      "name": "study_newcard_simple",
+      "value": "Simple"
+    },
+    {
+      "name": "study_newcard_advanced",
+      "value": "Advanced"
+    },
+    {
+      "name": "study_newcard_front",
+      "value": "Front"
+    },
+    {
+      "name": "study_newcard_front_hint",
+      "value": "Question or word"
+    },
+    {
+      "name": "study_newcard_back",
+      "value": "Back"
+    },
+    {
+      "name": "study_newcard_return_hint",
+      "value": "Return moves to the back, then adds the card"
+    },
+    {
+      "name": "study_newcard_card_type",
+      "value": "Card type"
+    },
+    {
+      "name": "study_newcard_type_qa",
+      "value": "Question and answer"
+    },
+    {
+      "name": "study_newcard_type_qa_detail",
+      "value": "Front, then back"
+    },
+    {
+      "name": "study_newcard_type_both_detail",
+      "value": "Also asks the back"
+    },
+    {
+      "name": "study_newcard_type_blank",
+      "value": "Fill in the blank"
+    },
+    {
+      "name": "study_newcard_type_typed",
+      "value": "Type the answer"
+    },
+    {
+      "name": "study_newcard_type_picture",
+      "value": "Picture with covers"
+    },
+    {
+      "name": "study_newcard_type_picture_detail",
+      "value": "Tape on a page"
+    },
+    {
+      "name": "study_newcard_type_ink",
+      "value": "From handwriting"
+    },
+    {
+      "name": "study_newcard_type_ink_detail",
+      "value": "Lasso ink on a page"
+    },
+    {
+      "name": "study_newcard_not_yet",
+      "value": "Not available yet"
+    },
+    {
+      "name": "study_newcard_add_card",
+      "value": "Add card"
+    },
+    {
+      "name": "study_newcard_added_count",
+      "value": "%s added to %s"
+    },
+    {
+      "name": "study_newcard_none_yet",
+      "value": "No cards in %s yet"
+    },
+    {
+      "name": "study_newcard_in_deck",
+      "value": "%s in %s"
+    },
+    {
+      "name": "study_newcard_added_to",
+      "value": "Added to %s"
     }
   ]
 }
