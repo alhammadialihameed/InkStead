@@ -29,7 +29,9 @@ struct CrashPromptView: View {
                         InkToggle(CL.tr("Always send from now on"), isOn: $always)
                             .accessibilityIdentifier("crash.always")
                     } footer: {
-                        Text(verbatim: CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad."))
+                        Text(verbatim: DeviceName.isPad
+                            ? CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad.")
+                            : CL.tr("The report has no note content, no file names and nothing that identifies you or this iPhone."))
                     }
                     Section {
                         InkButton(CL.tr("View"), variant: .quiet) {
@@ -130,10 +132,11 @@ struct CrashReportText: View {
 struct CrashSettingsRow: View {
     var body: some View {
         NavigationLink {
-            CrashReportsSettingsView()
+            CrashReportsSettingsView().settingsDone()
         } label: {
+            // No leading icon, as the other rows of Privacy.
             HStack {
-                Label(CL.tr("Crash reports"), systemImage: "exclamationmark.bubble")
+                SettingLabel(Text(verbatim: CL.tr("Crash reports")))
                 Spacer()
                 Text(verbatim: CrashCenter.shared.setting.title)
                     .foregroundStyle(.inkMuted)
@@ -191,7 +194,7 @@ struct CrashReportsSettingsView: View {
             }
             Section {
                 if reports.isEmpty {
-                    Text(verbatim: CL.tr("No crash reports on this iPad."))
+                    Text(verbatim: DeviceName.isPad ? CL.tr("No crash reports on this iPad.") : CL.tr("No crash reports on this iPhone."))
                         .foregroundStyle(.inkMuted)
                 }
                 ForEach(reports) { report in
@@ -240,7 +243,7 @@ struct CrashReportsSettingsView: View {
             #endif
         }
         .navigationTitle(CL.tr("Crash reports"))
-        .navigationDestination(item: $viewing) { CrashReportText(text: $0) }
+        .navigationDestination(item: $viewing) { CrashReportText(text: $0).settingsDone() }
         .onAppear(perform: reload)
         .onChange(of: setting) { _, value in center.setting = value }
         .onChange(of: endpoint) { _, value in

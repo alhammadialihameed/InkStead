@@ -330,7 +330,7 @@ Settings (separate screen or window)
 1. Choose System (follows the device's light/dark setting), Light, Dark or Paper.
 2. Light and Dark use the platform's surface colors with the Inkstead accent.
 3. Paper is a warm light theme: off-white surfaces, slightly brown text, no pure white and no pure black. It's meant for long reading and writing sessions.
-4. Page color is separate from the theme. Settings › Appearance › **Pages in dark theme** offers Paper (the default: pages stay white, ink exactly as written) or Tinted.
+4. Page color is separate from the theme. Settings › Appearance › **Pages in dark theme** offers Keep light (the default: pages stay white, ink exactly as written) or Dark (Ali, 2026-11-27, A8-3; the stored values stay paper and tinted).
 5. With Tinted, the page turns dark gray, template lines get a matching lighter tone, neutral ink is shown light, colored ink is lifted to at least 5:1 against the page and highlighters are dimmed. This is display only: the stored color doesn't change, and export, print and share always use the real colors. The exact rules are in `design/dark-pages.md`.
 6. In dark theme, PDFs can be shown inverted ("Dark PDF"); images inside the PDF stay normal. Dark PDF is on by default when pages are Tinted and off with Paper, and can be changed either way.
 7. Markdown follows the theme completely.
