@@ -45,9 +45,11 @@ final class StudyNewCardUITests: XCTestCase {
         XCTAssertTrue(add.exists, "Add card not shown")
         XCTAssertFalse(add.isEnabled, "Add card works with empty sides")
         front.tap()
-        front.typeText("What does the mitochondrion make?")
+        // Return moves to the back, as the sheet says: no tap on Back, which on the iPad's form sheet can sit under
+        // the keyboard, where a tap lands outside the sheet and closes it (r7 iPad: newCard.back gone).
+        front.typeText("What does the mitochondrion make?\n")
         let back = app.textFields["newCard.back"].firstMatch
-        back.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Back not shown")
         back.typeText("ATP")
         shot("card-simple", app)
         XCTAssertTrue(add.isEnabled, "Add card stays off with two sides")
