@@ -197,7 +197,6 @@ struct AudioTimeline: View {
     var hits: [Double] = []
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         GeometryReader { geo in
@@ -237,13 +236,12 @@ struct AudioTimeline: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 guard let recording, width > 0 else { return }
-                var f = min(1, max(0, drag.location.x / width))
-                if direction == .rightToLeft { f = 1 - f }
+                // Time runs left to right in every language (UI-08; Ali, A2, 27 Nov).
+                let f = min(1, max(0, drag.location.x / width))
                 player.seek(to: UInt64(Double(recording.durationMs) * f))
             })
         }
         .environment(\.layoutDirection, .leftToRight)
-        .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
         .accessibilityElement()
         .accessibilityLabel(Text(audio: "Position"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))

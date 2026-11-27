@@ -274,7 +274,7 @@ private struct LassoMoreMenu: View {
             row(SL.tr("Make flashcard"), "rectangle.on.rectangle", id: "selection.flashcard") { model.startFlashcard() }
             row(SL.tr("Occlusion card"), "rectangle.dashed", id: "selection.occlusion") { model.startOcclusion() }
         }
-        row(CanvasL10n.tr("Move to page…"), "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
+        row(CanvasL10n.tr("Move to page…"), "doc.on.clipboard")  // neutral: no arrow that reads wrong in Arabic (A7) { model.canvasSheet = .moveToPage }
         menuRow(CanvasL10n.tr("Arrange"), "square.3.layers.3d") {
             Button(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { act { model.reorderSelection("front") } }
             Button(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { act { model.reorderSelection("forward") } }

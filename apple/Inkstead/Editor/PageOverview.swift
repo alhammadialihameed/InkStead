@@ -228,7 +228,7 @@ struct PageOverviewView: View {
             }
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: "arrow.right.doc.on.clipboard").font(.body)
+                Image(systemName: "doc.on.clipboard").font(.body)  // neutral in either direction (Ali, A7)
                 Text("Move to").font(.caption2.weight(.medium)).lineLimit(1)
             }
             .foregroundStyle(selected.isEmpty ? colors.onSurfaceDisabled : colors.onSurface)

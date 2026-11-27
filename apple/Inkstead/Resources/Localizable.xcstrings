@@ -33188,6 +33188,29 @@
           }
         }
       }
+    },
+    "Works fully after you reopen the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works fully after you reopen the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt volledig nadat je de app opnieuw opent."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل بالكامل بعد إعادة فتح التطبيق."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
