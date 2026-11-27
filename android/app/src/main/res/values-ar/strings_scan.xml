@@ -193,4 +193,6 @@
         <item quantity="many">جارٍ التعرّف على النص في %1$d صفحة</item>
         <item quantity="other">جارٍ التعرّف على النص في %1$d صفحة</item>
     </plurals>
+    <string name="scan_no_pages_detail">أضف صفحات بالكاميرا، أو ألغِ المسح.</string>
+    <string name="scan_last_deleted">حُذفت الصفحة الأخيرة</string>
 </resources>

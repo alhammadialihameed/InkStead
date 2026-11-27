@@ -53,8 +53,8 @@ class ScanFlow(
     var discardOpen by mutableStateOf(false)
     var saving by mutableStateOf(false)
 
-    /** Inkstead's camera: the flash (auto, on, off), the filter for new pages and the framing grid. */
-    var flash by mutableStateOf(Flash.Auto)
+    /** Inkstead's camera: the flash (one toggle, C6: off means no flash), the filter for new pages and the framing grid. */
+    var flash by mutableStateOf(Flash.Off)
     var cameraFilter by mutableStateOf(ScanFilter.Original)
     var grid by mutableStateOf(false)
 
@@ -92,13 +92,24 @@ class ScanFlow(
         selected = pages.indexOfFirst { it.id == keep }.coerceAtLeast(0)
     }
 
+    /** The pages and selection before the last delete, for Undo; the picture files stay until [clear]. */
+    private var beforeDelete: Pair<List<ScanPage>, Int>? = null
+
     fun delete() {
         val i = selected
         if (i !in pages.indices) return
-        File(pages[i].file).delete()
+        beforeDelete = pages to i
         val count = pages.size
         pages = ScanPages.delete(pages, i)
         selected = ScanPages.selectionAfterDelete(i, count)
+    }
+
+    /** Puts the last deleted page back where it was (the snackbar's Undo). */
+    fun undoDelete() {
+        val (before, i) = beforeDelete ?: return
+        beforeDelete = null
+        pages = before
+        selected = i
     }
 
     /** Copies picked or scanned pictures into the scan as pages. Not on the main thread. */
@@ -113,7 +124,7 @@ class ScanFlow(
     /** The bytes of all photos, for "4 pages, 2.4 MB". */
     fun photoBytes(): Long = pages.sumOf { File(it.file).length() }
 
-    enum class Flash { Auto, On, Off }
+    enum class Flash { On, Off }
 }
 
 /** Starts a scan; null where the app frame has none (previews, tests of single screens). */

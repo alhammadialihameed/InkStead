@@ -81,16 +81,21 @@ fun ScanHost(
     var flow by ActiveScan.flow
     var form by ActiveScan.form
     var toast by remember { mutableStateOf<String?>(null) }
+    // The toast's Undo (flow 10): it stays longer while it has one.
+    var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var toastSerial by remember { mutableIntStateOf(0) }
+    val undoLabel = stringResource(R.string.undo)
     val folderNow by rememberUpdatedState(currentFolder)
-    fun show(text: String) {
+    fun show(text: String, action: Pair<String, () -> Unit>? = null) {
         toast = text
+        toastAction = action
         toastSerial++
     }
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            kotlinx.coroutines.delay(Motion.toastHold.toLong())
+            kotlinx.coroutines.delay(Motion.toastHold.toLong() * if (toastAction != null) 3 else 1)
             toast = null
+            toastAction = null
         }
     }
 
@@ -340,13 +345,8 @@ fun ScanHost(
                     onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
                 )
                 ScanScreen.Review -> {
-                    val pagesText = pluralStringResource(R.plurals.scan_pages, count, count)
-                    val origin = f.origin
-                    val subtitle = if (origin is ScanOrigin.Notebook) {
-                        stringResource(R.string.scan_sub_notebook, pagesText, isolate(origin.title))
-                    } else {
-                        stringResource(R.string.scan_sub_pdf, pagesText, isolate(folderLabel(context, form.folder)))
-                    }
+                    // C8 (Ali 2026-11-27): "4 pages" only; where it goes is Save's to say, so the line never goes stale.
+                    val subtitle = pluralStringResource(R.plurals.scan_pages, count, count)
                     ScanReviewScreen(
                         flow = f,
                         subtitle = subtitle,
@@ -361,14 +361,10 @@ fun ScanHost(
                             f.retake = f.selected
                             capture(f, 1)
                         },
-                        onToast = ::show,
+                        onToast = { show(it) },
+                        onUndoToast = { text, undo -> show(text, undoLabel to { undo(); toast = null; toastAction = null }) },
+                        toastAction = toastAction,
                     )
-                    if (f.pages.isEmpty() && !f.saving) {
-                        LaunchedEffect(Unit) {
-                            f.retake = -1
-                            capture(f, 0)
-                        }
-                    }
                 }
             }
             if (f.screen == ScanScreen.Camera && toast != null) {

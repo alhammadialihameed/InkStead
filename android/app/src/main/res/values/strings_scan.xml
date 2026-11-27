@@ -165,4 +165,6 @@
         <item quantity="one">Recognizing text on %1$d page</item>
         <item quantity="other">Recognizing text on %1$d pages</item>
     </plurals>
+    <string name="scan_no_pages_detail">Add pages with the camera, or cancel the scan.</string>
+    <string name="scan_last_deleted">Last page deleted</string>
 </resources>

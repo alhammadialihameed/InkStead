@@ -157,4 +157,6 @@
         <item quantity="one">Tekst herkennen op %1$d pagina</item>
         <item quantity="other">Tekst herkennen op %1$d pagina\'s</item>
     </plurals>
+    <string name="scan_no_pages_detail">Voeg pagina\'s toe met de camera, of annuleer de scan.</string>
+    <string name="scan_last_deleted">Laatste pagina verwijderd</string>
 </resources>

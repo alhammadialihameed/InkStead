@@ -120,7 +120,6 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
     LaunchedEffect(Unit) { if (!hasCameraPermission(context)) onDenied() }
     LaunchedEffect(flow.flash) {
         capture.flashMode = when (flow.flash) {
-            ScanFlow.Flash.Auto -> ImageCapture.FLASH_MODE_AUTO
             ScanFlow.Flash.On -> ImageCapture.FLASH_MODE_ON
             ScanFlow.Flash.Off -> ImageCapture.FLASH_MODE_OFF
         }
@@ -238,7 +237,6 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
 private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onReview: () -> Unit) {
     val flashName = stringResource(
         when (flow.flash) {
-            ScanFlow.Flash.Auto -> R.string.scan_flash_auto
             ScanFlow.Flash.On -> R.string.scan_flash_on
             ScanFlow.Flash.Off -> R.string.scan_flash_off
         },
@@ -267,12 +265,10 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
             flashName,
             stringResource(R.string.scan_flash_state, flashName),
             "scanFlash",
+            on = flow.flash == ScanFlow.Flash.On,
         ) {
-            flow.flash = when (flow.flash) {
-                ScanFlow.Flash.Auto -> ScanFlow.Flash.On
-                ScanFlow.Flash.On -> ScanFlow.Flash.Off
-                ScanFlow.Flash.Off -> ScanFlow.Flash.Auto
-            }
+            // C6 (Ali 2026-11-27): one toggle, as in the design and the element.
+            flow.flash = if (flow.flash == ScanFlow.Flash.On) ScanFlow.Flash.Off else ScanFlow.Flash.On
         }
         RailButton(R.drawable.ic_filter, filterName, stringResource(R.string.scan_filter_new, filterName), "scanCameraFilter") {
             flow.cameraFilter = when (flow.cameraFilter) {

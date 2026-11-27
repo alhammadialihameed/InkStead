@@ -2,6 +2,9 @@
 
 package org.inkstead.app.scan
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -141,6 +144,9 @@ internal fun ScanReviewScreen(
     onSave: () -> Unit,
     onRetake: () -> Unit,
     onToast: (String) -> Unit,
+    /** A message with Undo, such as "Page 1 deleted". */
+    onUndoToast: (String, () -> Unit) -> Unit = { text, _ -> onToast(text) },
+    toastAction: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
     val count = flow.pages.size
@@ -175,8 +181,19 @@ internal fun ScanReviewScreen(
                         CropEditor(page, flow.selected, count, draft, onDraft = { flow.draft = it })
                     } else if (page != null) {
                         PagePreview(page, flow.selected, count)
+                    } else if (count == 0) {
+                        // The last page was deleted: say so, so Undo can still bring it back (flow 10 bug).
+                        org.inkstead.inkdesign.InkEmptyState(
+                            title = stringResource(R.string.scan_no_pages),
+                            text = stringResource(R.string.scan_no_pages_detail),
+                            primaryLabel = stringResource(R.string.scan_add_pages),
+                            onPrimary = onAddPages,
+                            quietLabel = stringResource(R.string.cancel),
+                            onQuiet = onClose,
+                            modifier = Modifier.align(Alignment.Center).background(ink.surface, RoundedCornerShape(18.dp)).testTag("scanNoPages"),
+                        )
                     }
-                    if (toast != null) ScanToast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.s4))
+                    if (toast != null) ScanToast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.s4), toastAction)
                 }
             }
         }
@@ -199,7 +216,7 @@ internal fun ScanReviewScreen(
                 },
             )
         } else if (page != null) {
-            ToolBar(flow, page, onRetake, onToast)
+            ToolBar(flow, page, onRetake, onToast, onUndoToast)
         }
     }
 }
@@ -322,19 +339,41 @@ internal fun Pill(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ScanToast(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = ScanDark.onSurface,
+internal fun ScanToast(text: String, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .widthIn(max = 520.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(ScanDark.surfaceRaised)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-            .semantics { this.contentDescription = text }
+            .padding(start = Spacing.s4, end = if (action != null) Spacing.s1 else Spacing.s4)
+            .heightIn(min = 48.dp)
             .testTag("scanToast"),
-    )
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = ScanDark.onSurface,
+            // Read when it appears (a polite live region), as a snackbar is.
+            modifier = Modifier.weight(1f, fill = false).padding(vertical = Spacing.s3).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (action != null) {
+            Text(
+                action.first,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ScanDark.accent,
+                modifier = Modifier
+                    .padding(start = Spacing.s2)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = action.second)
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight()
+                    .padding(horizontal = Spacing.s3)
+                    .testTag("scanToastAction"),
+            )
+        }
+    }
 }
 
 /**
@@ -428,7 +467,7 @@ private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Uni
 
 /** Crop, Rotate, the three filters with "Use for all pages", Retake and Delete (Review A1). */
 @Composable
-private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToast: (String) -> Unit) {
+private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToast: (String) -> Unit, onUndoToast: (String, () -> Unit) -> Unit) {
     val ink = LocalInkColors.current
     val names = mapOf(
         ScanFilter.Original to stringResource(R.string.scan_filter_original),
@@ -481,9 +520,11 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"))
                 Divider()
                 ToolButton(R.drawable.ic_camera, R.string.scan_retake, "scanRetake", onClick = onRetake)
+                val lastDeleted = stringResource(R.string.scan_last_deleted)
                 ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger) {
+                    val last = flow.pages.size == 1
                     flow.delete()
-                    onToast(deleted)
+                    onUndoToast(if (last) lastDeleted else deleted) { flow.undoDelete() }
                 }
             }
         }
