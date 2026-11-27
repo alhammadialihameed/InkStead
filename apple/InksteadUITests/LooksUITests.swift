@@ -16,7 +16,7 @@ final class LooksUITests: XCTestCase {
     }
 
     private func tile(_ app: XCUIApplication, _ kind: String, startingWith name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "library.\(kind)", name)).firstMatch
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.\(kind)", name)).firstMatch
     }
 
     private func menu(_ app: XCUIApplication, on element: XCUIElement, choose id: String) {
@@ -75,11 +75,12 @@ final class LooksUITests: XCTestCase {
         app.buttons["cover.done"].firstMatch.tap()
         menu(app, on: tile(app, "notebook", startingWith: "Sketchbook"), choose: "item.pin")
         // Decision 5: the pinned notebook leads All notes' one grid; there is no separate Pinned section.
+        // (Its label starts with its badge, "Pinned, Sketchbook…", so the name is looked for anywhere in it.)
         // Back to the top first: the grid is lazy, so after the scroll to Sketchbook the first tile in the tree is one
         // near there, not the first of All notes (batch 3d).
         for _ in 0..<6 { app.swipeDown(velocity: .fast) }
         let first = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
-        let leads = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label.hasPrefix("Sketchbook") }, object: nil)
+        let leads = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label.contains("Sketchbook") }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [leads], timeout: 10), .completed,
                        "the pinned notebook does not lead All notes: \(first.exists ? first.label : "no tile")")
         XCTAssertFalse(app.buttons["pinned.item"].firstMatch.exists, "All notes still has a Pinned section")
