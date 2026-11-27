@@ -228,4 +228,5 @@
     <string name="speech_hint_english">مناسب للمحاضرات</string>
     <string name="speech_hint_accurate">اللهجات العربية واللكنات، أبطأ</string>
     <string name="speech_download_model">تنزيل نموذج</string>
+    <string name="voice_live_header">نص مباشر · %1$s</string>
 </resources>

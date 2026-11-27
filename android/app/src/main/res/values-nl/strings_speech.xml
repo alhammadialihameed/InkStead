@@ -200,4 +200,5 @@
     <string name="speech_hint_english">goed voor colleges</string>
     <string name="speech_hint_accurate">accenten en Arabische dialecten, langzamer</string>
     <string name="speech_download_model">Een model downloaden</string>
+    <string name="voice_live_header">Live transcript · %1$s</string>
 </resources>

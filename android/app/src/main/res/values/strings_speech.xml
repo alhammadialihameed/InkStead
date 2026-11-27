@@ -200,4 +200,5 @@
     <string name="speech_hint_english">good for lectures</string>
     <string name="speech_hint_accurate">accents and Arabic dialects, slower</string>
     <string name="speech_download_model">Download a model</string>
+    <string name="voice_live_header">Live transcript · %1$s</string>
 </resources>
