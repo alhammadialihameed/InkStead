@@ -1069,7 +1069,7 @@ public enum LiveActivityTokens {
 /// Live math answer (group 5).
 public enum LiveMathAnswerTokens {
     public static func nameMark(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
-    public static func answer(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
+    public static func answer(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func pageFocus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func problemPlate(_ c: Tokens.Color) -> SwiftUI.Color { c.warningContainer }
