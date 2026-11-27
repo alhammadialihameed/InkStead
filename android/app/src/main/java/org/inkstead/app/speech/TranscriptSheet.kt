@@ -180,6 +180,13 @@ private fun ColumnScope.TranscriptBody(
     val scope = rememberCoroutineScope()
     val settings = remember { SpeechPrefs(context).load() }
     val audio = remember(recording.id, controller.notebookPath) { audioLibraryPath(controller.notebookPath, recording) }
+    // The models by id, so the subline names the model as Settings does ("English, standard"), not by its file id.
+    var models by remember { mutableStateOf<Map<String, SpeechModel>>(emptyMap()) }
+    LaunchedEffect(lib) {
+        models = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { lib.speechModels(deviceRamMb(context)) }.getOrDefault(emptyList())
+        }.associateBy { it.id }
+    }
     val revision by SpeechQueue.revision.collectAsState()
     val heldBack by SpeechQueue.heldBack.collectAsState()
     val player by AudioPlayer.state.collectAsState()
@@ -267,9 +274,10 @@ private fun ColumnScope.TranscriptBody(
             )
             val sub = when {
                 running && percent != null -> stringResource(R.string.transcript_still, percent)
+                // "On this tablet · English, standard" (flow 5).
                 t != null -> buildList {
-                    add(stringResource(R.string.transcript_on_device))
-                    if (t.model.isNotEmpty()) add(t.model)
+                    add(stringResource(if (phoneScreen()) R.string.transcript_on_phone else R.string.transcript_on_tablet))
+                    if (t.model.isNotEmpty()) add(models[t.model]?.let { tierLabel(it) } ?: t.model)
                     add(languageName(t.lang))
                 }.joinToString(" · ")
                 else -> recording.title
