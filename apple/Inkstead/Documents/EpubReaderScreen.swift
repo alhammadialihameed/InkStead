@@ -487,6 +487,7 @@ struct EpubReaderView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
@@ -497,7 +498,8 @@ struct EpubReaderView: View {
         EpubContentsPanel(model: model, tab: $contentsTab, searching: $searching) {
             withInkAnimation(Tokens.Motion.panel) { showsContents = false }
         }
-        .frame(width: 360)
+        // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
+        .frame(width: typeSize.isAccessibilitySize ? 460 : 360)
         .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
     }
     private var chrome: Color { model.pageTheme.background }
@@ -611,7 +613,8 @@ struct EpubReaderView: View {
     private var topBar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             DocBarButton(text: backTitle, id: "epub.back", action: onClose) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let line = model.chapterLine {
@@ -629,6 +632,7 @@ struct EpubReaderView: View {
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
             .accessibilityIdentifier("epub.title")
             Spacer(minLength: Tokens.Spacing.s2)
             DocBarButton(label: "Contents", id: "epub.contents", isOn: showsContents && !searching) {
@@ -683,6 +687,9 @@ struct EpubReaderView: View {
             .keyboardShortcut("d", modifiers: .command)
             moreMenu
         }
+        // A bar: it stops growing at the largest standard size, one line each, with the Large Content Viewer
+        // (UI-21 item 3; HIG: Toolbars).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(minHeight: 60)
         .background(chrome)
@@ -748,7 +755,9 @@ struct EpubReaderView: View {
         let progression = model.position?.progression ?? 0
         return VStack(spacing: Tokens.Spacing.s2) {
             GeometryReader { proxy in
-                ZStack(alignment: .leading) {
+                // Drawn and read in screen points, so the book's direction decides once: an Arabic book fills from
+                // the right, a left-to-right book from the left, in any app language (UI-08.6).
+                ZStack(alignment: model.isRightToLeft ? .trailing : .leading) {
                     Capsule().fill(ink.opacity(0.12))
                     Capsule().fill(colors.accent)
                         .frame(width: max(0, proxy.size.width * progression))
@@ -764,6 +773,7 @@ struct EpubReaderView: View {
                         }
                 )
             }
+            .environment(\.layoutDirection, .leftToRight)
             .frame(height: 20)
             .accessibilityElement()
             .accessibilityLabel(Text("Reading progress"))

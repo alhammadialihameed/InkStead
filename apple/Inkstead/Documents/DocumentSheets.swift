@@ -175,7 +175,7 @@ struct ExcerptSheet: View {
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
-                    InkButton(variant: .quiet) { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
+                    InkButton(variant: .quiet) { picking = true } label: { Label("Send to…", systemImage: ReaderIcons.moveTo) }
                         .accessibilityIdentifier("excerpt.send")
                     InkButton(variant: .quiet) { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
                         .accessibilityIdentifier("excerpt.collection")

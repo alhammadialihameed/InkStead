@@ -55,7 +55,8 @@ struct PDFReaderView: View {
     private var sidePanel: some View {
         if sidebarVisible {
             DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                .frame(width: 340)
+                // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
+                .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
             PDFPageStrip(model: model)
@@ -313,7 +314,7 @@ struct PDFReaderView: View {
                 DocumentSearchPanel(model: model) {
                     withInkAnimation(Tokens.Motion.panel) { showsSearch = false }
                 }
-                .frame(width: 380)
+                .frame(width: typeSize.isAccessibilitySize ? 480 : 380)
                 .frame(maxHeight: 560)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
@@ -345,7 +346,13 @@ struct PDFReaderView: View {
         var y = frame.minY - Tokens.Spacing.s3 - height / 2
         if y - height / 2 < Tokens.Spacing.s2 { y = frame.maxY + Tokens.Spacing.s6 + height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
+    }
+
+    /// The selection's and the loop's frames are the page's, left to right; `position` mirrors in Arabic, so the
+    /// point is mirrored back and the menu opens at the text (as the editor's tool fan does).
+    private func screenX(_ x: CGFloat, width: CGFloat) -> CGFloat {
+        direction == .rightToLeft ? width - x : x
     }
 
     /// Under the loop when there is room, else over it, kept on screen.
@@ -359,7 +366,7 @@ struct PDFReaderView: View {
         var y = frame.maxY + Tokens.Spacing.s3 + height / 2
         if y + height / 2 > size.height - Tokens.Spacing.s2 { y = frame.minY - Tokens.Spacing.s3 - height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
     }
 
     // MARK: Excerpts (Margin A3, A4)
@@ -479,7 +486,8 @@ struct PDFReaderView: View {
     private var topBar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             DocBarButton(text: backTitle, id: "pdf.back", action: close) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
                 withInkAnimation(Tokens.Motion.panel) {
@@ -504,6 +512,7 @@ struct PDFReaderView: View {
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
             .accessibilityIdentifier("pdf.title")
 
             Spacer(minLength: Tokens.Spacing.s2)
@@ -552,12 +561,17 @@ struct PDFReaderView: View {
             }
             moreMenu
         }
+        // A bar: its glyphs, title and page field stop growing at the largest standard size, one line each, and the
+        // Large Content Viewer names them (UI-21 item 3; HIG: Toolbars). At AX5 the title was squeezed to nothing.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(minHeight: 60)
         .background(colors.surface)
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pdf.titleBar")
     }
 
     /// Filled while the page is bookmarked (Read A1).
@@ -579,8 +593,9 @@ struct PDFReaderView: View {
             pageEntry = ""
             askingPage = true
         } label: {
-            (Text(verbatim: model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
-                + Text(verbatim: " / " + L10n.number(model.pageCount)).foregroundStyle(colors.onSurfaceMuted))
+            // "112 / 486" keeps its order in Arabic: only the value is isolated left to right (UI-08).
+            (Text(verbatim: "\u{2066}" + model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
+                + Text(verbatim: " / " + L10n.number(model.pageCount) + "\u{2069}").foregroundStyle(colors.onSurfaceMuted))
                 .font(.subheadline)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -592,6 +607,7 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityHint(Text("Go to page"))
+        .largeToolbarLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityIdentifier("pdf.pageNumber")
     }
 
@@ -625,7 +641,7 @@ struct PDFReaderView: View {
                           systemImage: model.isBookmarked(model.currentPage) ? "bookmark.fill" : "bookmark")
                 }
             }
-            InkMenuItemButton { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
+            InkMenuItemButton { askingPage = true } label: { Label("Go to page", systemImage: ReaderIcons.goToPage) }
             if !isCompact {
                 InkMenuItemButton {
                     if splitNote != nil { closeSplit() } else { pickingNote = true }
@@ -821,7 +837,15 @@ struct DocBarButton<Label: View>: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
+}
+
+/// Symbols the readers share where Arabic needs a choice (Ali, A7, 27 Nov).
+enum ReaderIcons {
+    /// Go to page, Send to and Move to: no left or right arrow, so the same symbol reads in both directions.
+    static let goToPage = "doc.text.magnifyingglass"
+    static let moveTo = "square.and.arrow.down.on.square"
 }

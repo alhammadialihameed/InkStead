@@ -29,13 +29,16 @@ struct RecordingCapsule: View {
                     .monospacedDigit()
                 if !compact {
                     LevelBars(levels: Array(recorder.levels.suffix(8)), color: ink.opacity(0.9), width: 2, maxHeight: 16, minHeight: 4)
+                        .environment(\.layoutDirection, .leftToRight)
                         .frame(height: 16)
                 }
             }
             .foregroundStyle(ink)
             .padding(.leading, 10)
             .padding(.trailing, 12)
-            .frame(height: 36)
+            // In the title bar: it stops growing at the largest standard size, as the bar does (UI-21 item 3).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(minHeight: 36)
             .background(Capsule().fill(recorder.isPaused ? colors.outlineStrong : colors.danger))
             .contentShape(Capsule())
             .fixedSize()
@@ -172,12 +175,16 @@ struct RecordingCard: View {
 
             HStack(spacing: 12) {
                 Text(verbatim: AudioTime.clock(recorder.elapsedMs))
-                    .font(.system(size: 26, weight: .semibold))
+                    // Title 2 (it was a fixed 26 pt), growing with the text up to the second accessibility size (UI-21).
+                    .font(.system(.title2, weight: .semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .monospacedDigit()
                     .frame(minWidth: 76, alignment: .leading)
                     .accessibilityIdentifier("audio.elapsed")
                 // The level bars in the recording red at 45 %.
                 LevelBars(levels: recorder.levels, color: colors.danger, width: 3, maxHeight: 34, minHeight: 6)
+                    // The newest level at the right in every language, as media timelines run (UI-08).
+                    .environment(\.layoutDirection, .leftToRight)
                     .opacity(0.45)
                     .frame(height: 34)
                     .opacity(recorder.isPaused ? 0.3 : 1)

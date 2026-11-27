@@ -232,6 +232,7 @@ struct ReviewSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: ReviewModel?
     @AppStorage("study.showScratch") private var showScratch = true
     @AppStorage("study.showIntervals") private var showIntervals = true
@@ -286,24 +287,40 @@ struct ReviewSessionView: View {
             InkIconButton(Text(s: "Close"), systemImage: "xmark") { dismiss() }
                 .keyboardShortcut(.cancelAction)
             VStack(alignment: .leading, spacing: 0) {
-                Text(s: "Study").font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                Text(s: "Study").font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
                 Text(request.title).font(.headline).foregroundStyle(colors.onSurface).lineLimit(1)
             }
-            Spacer()
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityShowsLargeContentViewer { Text(request.title) }
+            Spacer(minLength: 0)
             Text(SL.tr("\(min(model.done + 1, max(model.total, 1))) of \(max(model.total, 1))"))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(colors.onSurfaceMuted)
             // Source: the card's page beside it when it was made from
             // handwriting, its note otherwise.
             if sizeClass != .compact {
-                InkButton(variant: .quiet) { source(model) } label: { SLabel("Source", systemImage: "arrow.up.right.square") }
-                    .disabled(model.card == nil)
-                    .accessibilityAddTraits(showsSource ? .isSelected : [])
-                    .accessibilityIdentifier("study.sourceButton")
+                Group {
+                    if iconsOnly {
+                        InkIconButton(Text(s: "Source"), systemImage: "arrow.up.right.square") { source(model) }
+                    } else {
+                        InkButton(variant: .quiet) { source(model) } label: { SLabel("Source", systemImage: "arrow.up.right.square") }
+                    }
+                }
+                .disabled(model.card == nil)
+                .accessibilityAddTraits(showsSource ? .isSelected : [])
+                .accessibilityIdentifier("study.sourceButton")
             }
-            // Focus sits in the bar with its name, as in the prototype.
-            InkButton(variant: .quiet) { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
-                .accessibilityIdentifier("study.focus")
+            // Focus sits in the bar with its name, as in the prototype; as an icon on a phone and at the largest
+            // sizes, where the names pushed the title out of the bar.
+            Group {
+                if iconsOnly {
+                    InkIconButton(Text(s: "Focus"), systemImage: "scope") { FocusMode.shared.isActive = true }
+                } else {
+                    InkButton(variant: .quiet) { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
+                }
+            }
+            .accessibilityIdentifier("study.focus")
             InkIconButton(Text(s: "Undo"), systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
                 .keyboardShortcut("u", modifiers: [])
                 .disabled(model.done == 0 || model.isPractice)
@@ -339,9 +356,16 @@ struct ReviewSessionView: View {
         }
         .font(.body)
         .tint(colors.onSurface)
-        .padding(.horizontal, Tokens.Spacing.s6)
+        // A bar: it stops growing at the largest standard size, with the Large Content Viewer (UI-21 item 3).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, iconsOnly ? Tokens.Spacing.s3 : Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("study.topBar")
     }
+
+    /// Source and Focus without their names: on a phone and at the accessibility sizes.
+    private var iconsOnly: Bool { sizeClass == .compact || typeSize.isAccessibilitySize }
 
     private func source(_ model: ReviewModel) {
         guard let card = model.card else { return }
@@ -443,15 +467,22 @@ struct ReviewSessionView: View {
             .accessibilityIdentifier("study.flip")
         } else {
             let ratings: [Int] = model.isPractice ? [1, 3] : model.previews.map(\.rating)
-            HStack(spacing: Tokens.Spacing.s3) {
-                ForEach(ratings, id: \.self) { rating in
-                    RatingButton(
-                        rating: rating, twoButtons: ratings.count == 2,
-                        interval: showIntervals ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
-                    ) {
-                        Task { await model.rate(rating) }
+            // Four in a row, or two rows of two at the accessibility sizes, where a row of four cut the words off.
+            let rows: [[Int]] = typeSize.isAccessibilitySize && ratings.count > 2
+                ? [Array(ratings.prefix(2)), Array(ratings.dropFirst(2))] : [ratings]
+            VStack(spacing: Tokens.Spacing.s3) {
+                ForEach(rows, id: \.self) { row in
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        ForEach(row, id: \.self) { rating in
+                            RatingButton(
+                                rating: rating, twoButtons: ratings.count == 2,
+                                interval: showIntervals ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
+                            ) {
+                                Task { await model.rate(rating) }
+                            }
+                            .keyboardShortcut(KeyEquivalent(Character("\(ratings.count == 2 ? (rating == 1 ? 1 : 2) : rating)")), modifiers: [])
+                        }
                     }
-                    .keyboardShortcut(KeyEquivalent(Character("\(ratings.count == 2 ? (rating == 1 ? 1 : 2) : rating)")), modifiers: [])
                 }
             }
             // Right to left: Again sits on the right, as the layout mirrors.

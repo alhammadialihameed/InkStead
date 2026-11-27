@@ -295,7 +295,7 @@ private struct VoiceConversationView: View {
         InkMenuItemButton {
             moving = message
         } label: {
-            Label { Text(speech: "Move to note") } icon: { Image(systemName: "arrow.right.doc.on.clipboard") }
+            Label { Text(speech: "Move to note") } icon: { Image(systemName: ReaderIcons.moveTo) }
         }
         if !message.text.isEmpty {
             InkMenuItemButton {
@@ -467,6 +467,8 @@ private struct VoiceBubble: View {
                 player.seek(message.id, url: url, to: UInt64(fraction * Double(message.durationMs)))
             }
         }
+        // A media timeline: it runs left to right in every language (UI-08; Ali, A2, 27 Nov).
+        .environment(\.layoutDirection, .leftToRight)
         .frame(height: 26)
         .accessibilityHidden(true)
     }
@@ -867,6 +869,8 @@ private struct VoiceComposer: View {
             }
             .frame(height: 34)
             .clipped()
+            // The newest level at the right in every language, as media timelines run (UI-08).
+            .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
             Spacer(minLength: 0)
             InkTapArea {
