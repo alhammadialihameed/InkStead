@@ -28,8 +28,13 @@ struct PenBoxView: View {
         if asPanel {
             // The panel above the floating tray (flow 2, Pen settings A2): 620
             // wide with 22 corners, raised and outlined like the tray.
-            content
-                .frame(width: 620)
+            // At most 620 wide (half the open Duo is about 450), scrolling when the text is large.
+            ScrollView {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: 620, maxHeight: 520)
+            .fixedSize(horizontal: false, vertical: true)
                 .background(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(colors.surfaceRaised)

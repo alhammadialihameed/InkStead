@@ -33,6 +33,8 @@ struct CanvasEditorSheets: ViewModifier {
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// Which picker is open: the sheet is already nil when the picker hands back a file.
     @State private var importing: CanvasFileImport?
 
@@ -52,7 +54,8 @@ struct CanvasEditorSheets: ViewModifier {
     /// tray, which showed under it, and cut off the sheet's own last rows, so
     /// there every sheet opens as a full form sheet.
     private func detents(_ phone: Set<PresentationDetent>) -> Set<PresentationDetent> {
-        sizeClass == .compact ? phone : [.large]
+        // At the accessibility text sizes the phone's sheets open full height too (as ToolTray's do).
+        sizeClass == .compact && !typeSize.isAccessibilitySize ? phone : [.large]
     }
 
     func body(content: Content) -> some View {

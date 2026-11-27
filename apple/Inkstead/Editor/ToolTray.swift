@@ -178,7 +178,10 @@ private struct ToolOptionsContent: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        // Its slot in the tray is 60 pt and clipped: the options stop growing at the largest standard size, as the
+        // selection bar does (Phase 5 AX5 audit: eraser segments and hints truncated).
         content
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     @ViewBuilder
@@ -320,6 +323,9 @@ struct PhoneToolBar: View {
             bar(width: false, allColors: true)
             bar(width: false, allColors: false)
         }
+        // A bar: its glyphs stop growing at the largest standard size, and the Large Content Viewer names them
+        // (HIG: Toolbars; Phase 5 AX5 audit: Draw with finger grew past its circle).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay(alignment: .topLeading) {
             if fanOpen { fanArc }
@@ -538,6 +544,7 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(canvas: "Width"))
+        .largeToolbarLabel(Text(canvas: "Width"))
         .accessibilityValue(Text(verbatim: String(format: "%.1f pt", Double(width))))
         .accessibilityIdentifier("tool.width")
     }
@@ -552,6 +559,7 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -567,6 +575,7 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

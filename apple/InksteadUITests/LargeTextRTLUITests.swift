@@ -300,6 +300,14 @@ final class LargeTextRTLUITests: XCTestCase {
         let bar = element(app, "editor.titleBar")
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(name): no title bar")
         assertLaidOut(targets(bar.buttons), in: bar.frame.intersection(window(app)), "\(name) title bar")
+        // The title and its context line stay inside the 60 pt bar, one line each (Phase 5: at AX5 they wrapped
+        // over the status bar and the page).
+        for id in ["editor.title", "editor.pageNumber"] {
+            let text = app.staticTexts[id].firstMatch
+            XCTAssertTrue(text.exists, "\(name): no \(id)")
+            XCTAssertGreaterThanOrEqual(text.frame.minY, bar.frame.minY - 0.5, "\(name): \(id) above the bar: \(text.frame)")
+            XCTAssertLessThanOrEqual(text.frame.maxY, bar.frame.maxY + 0.5, "\(name): \(id) below the bar: \(text.frame)")
+        }
         let back = element(app, "editor.back"), more = element(app, "editor.more")
         XCTAssertTrue(back.exists && more.exists, "\(name): no Back or More")
         if mirrored {

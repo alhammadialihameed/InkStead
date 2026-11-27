@@ -223,7 +223,8 @@ private struct LassoMoreMenu: View {
             .padding(6)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(width: typeSize.isAccessibilitySize ? 380 : 440)
+        // Never wider than the screen: 440 ran 30 pt off each side of an iPhone SE.
+        .frame(maxWidth: typeSize.isAccessibilitySize ? 380 : 440)
         .frame(maxHeight: 360)
         .fixedSize(horizontal: false, vertical: true)
         .background(
@@ -371,7 +372,7 @@ private struct LassoMoreMenu: View {
         }
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         .contentShape(Rectangle())
     }
 
