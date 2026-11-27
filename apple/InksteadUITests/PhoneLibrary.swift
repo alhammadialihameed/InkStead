@@ -148,7 +148,13 @@ enum PhoneLibrary {
         }
         if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
         let notebook = notebooks.firstMatch
-        for _ in 0..<4 where !notebook.waitForExistence(timeout: 3) { app.swipeUp() }
+        // Until it can be tapped, not only until it exists: on the open Duo the content column's tiles are 284 pt
+        // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
+        // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
+        let grid = app.scrollViews.containing(.button, identifier: "library.notebook").firstMatch
+        for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
+            if grid.exists { grid.swipeUp() } else { app.swipeUp() }
+        }
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
         // Once the editor opens the notebook is no longer on screen, so no second tap goes out.
         let canvas = app.otherElements["editor.canvas"].firstMatch
