@@ -37,7 +37,7 @@ final class StudyNewCardUITests: XCTestCase {
         // Simple is the default: start there even when an earlier run left Advanced.
         let simple = app.buttons["Simple"].firstMatch
         XCTAssertTrue(simple.waitForExistence(timeout: 5), "Simple / Advanced not shown")
-        simple.tap()
+        tapSegment(simple, app)
 
         let front = app.textFields["newCard.front"].firstMatch
         XCTAssertTrue(front.waitForExistence(timeout: 5), "Front not shown")
@@ -95,8 +95,26 @@ final class StudyNewCardUITests: XCTestCase {
         plus.tap()
         XCTAssertTrue(app.buttons["Simple"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(isEmpty(app.textFields["newCard.front"].firstMatch), "Cancel kept the card")
-        app.buttons["Simple"].firstMatch.tap()
-        app.buttons["newCard.done"].firstMatch.tap()
+        tapSegment(app.buttons["Simple"].firstMatch, app)
+        let done = app.buttons["newCard.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "Simple did not come back (no Done)")
+        done.tap()
+    }
+
+    /// A Simple / Advanced segment, scrolled back into view first. With a side focused the sheet scrolls that field
+    /// up, and in Advanced the card types push the segments under the bar (b5b iPhone: 'Simple' at y 28.7, the sheet
+    /// starting at 62), where a tap does nothing.
+    @MainActor
+    private func tapSegment(_ segment: XCUIElement, _ app: XCUIApplication) {
+        let sheet = app.otherElements["newCard.sheet"].firstMatch
+        let scroll = sheet.scrollViews.firstMatch
+        for _ in 0..<3 where !(segment.isHittable && segment.frame.minY > sheet.frame.minY + 44) {
+            guard scroll.exists else { break }
+            // A drag inside the content scrolls it; it starts well below the sheet's top, so it doesn't close it.
+            let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            from.press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        }
+        segment.tap()
     }
 
     /// An empty field reads as nothing or as its placeholder.
@@ -109,8 +127,14 @@ final class StudyNewCardUITests: XCTestCase {
     @MainActor
     private func openStudy(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
+            // The split view can keep the sidebar hidden, even in landscape (b5b iPad: "Study not in the sidebar").
+            LibraryTestSteps.showSidebar(app)
             let study = app.buttons["sidebar.study"].firstMatch
-            for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+            // The sidebar list makes only the rows on screen: scroll the list itself, not the window.
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
+            for _ in 0..<4 where !(study.waitForExistence(timeout: 2) && study.isHittable) {
+                if list.exists { list.swipeUp() } else { app.swipeUp() }
+            }
             XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
             study.tap()
         } else {
