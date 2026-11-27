@@ -67,6 +67,7 @@ import appLockTest from './AppLock.test';
 import accessibilityTest from './Accessibility.test';
 import studyTest from './Study.test';
 import studyCardsTest from './StudyCards.test';
+import newCardTest from './NewCard.test';
 import statsMathTest from './StatsMath.test';
 import quizTest from './Quiz.test';
 import timerTest from './Timer.test';
@@ -147,6 +148,7 @@ export default function testsuite() {
   accessibilityTest();
   studyTest();
   studyCardsTest();
+  newCardTest();
   statsMathTest();
   quizTest();
   timerTest();

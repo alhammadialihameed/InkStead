@@ -27,8 +27,10 @@ import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
+import { NewCardSheet } from './NewCardSheet';
 
 class UpNext {
   card: StudyCard;
@@ -86,6 +88,10 @@ export struct StudyView {
   @State quizSetupShown: boolean = false;
   @State quizShown: boolean = false;
   @State quiz: QuizModel | undefined = undefined;
+  /** + in the title bar (#185): each new request opens the New flashcard sheet. */
+  @StorageProp('inkstead.newFlashcard') @Watch('openNewCard') newCardRequest: number = 0;
+  @State newCardShown: boolean = false;
+  @State newCard: NewCardModel | undefined = undefined;
 
   aboutToAppear(): void {
     this.reload();
@@ -168,6 +174,16 @@ export struct StudyView {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
+      .bindSheet($$this.newCardShown, this.newCardSheet(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.newCardShown = false;
+          this.newCard = undefined;
+          bumpLibrary();
+          this.reload();
+        }
+      }))
       .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
@@ -250,6 +266,33 @@ export struct StudyView {
     }
     .width('100%')
     .height('100%')
+  }
+
+  @Builder
+  newCardSheet() {
+    if (this.newCard) {
+      NewCardSheet({
+        model: this.newCard,
+        onClose: () => {
+          this.newCardShown = false;
+        }
+      })
+    }
+  }
+
+  /** Opens the New flashcard sheet with the deck files of `Flashcards/`. */
+  openNewCard(): void {
+    const ctx = getContext(this);
+    let files: string[] = [];
+    try {
+      files = LibraryApi.of(ctx).list(DECK_FOLDER, { field: 'name', ascending: true, foldersFirst: true })
+        .map((i: LibraryItem) => i.path)
+        .filter((p: string) => p.endsWith('.md'));
+    } catch (e) {
+      files = [];
+    }
+    this.newCard = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    this.newCardShown = true;
   }
 
   @Builder
