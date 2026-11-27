@@ -148,7 +148,12 @@ struct FolderScreen: View {
             // All notes says its name in the heading over the items, with the count: a large title said it twice.
             .navigationBarTitleDisplayMode(path.isEmpty ? .inline : .automatic)
             .toolbar { toolbar }
-            .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
+            .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
+                // Not while the open items cover the library: an edit there asks for a reload (Recent, the index), and
+                // All notes walks every folder, which then landed under the editor while it brought up a sheet
+                // (batch 3, iPhone: lasso, More, Math). Closing the cover reloads (its id changes, and the cover's
+                // onDismiss calls `changed()`).
+                guard !isCovered || !isLoaded else { return }
                 await load()
             }
             .onChange(of: options) { _, new in new.save(for: path) }
@@ -779,6 +784,13 @@ struct FolderScreen: View {
     /// "Library" for the top, else the folder's name, as the clash message says it.
     static func place(_ folder: String) -> String {
         folder.isEmpty ? L10n.tr("Library") : LibraryPath.lastComponent(folder)
+    }
+
+    /// The open items (the editors' full-screen cover) are over the library. A file opens in its own viewer instead.
+    private var isCovered: Bool {
+        guard let presented = store.presented else { return false }
+        if case .file = presented { return false }
+        return true
     }
 
     private func load() async {
