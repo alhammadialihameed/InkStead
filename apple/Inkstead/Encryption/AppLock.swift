@@ -68,6 +68,12 @@ final class AppLockController {
         didSet { if capture != nil { SystemAuth.cancel() } }
     }
     /// Set by the library: a locked notebook is open in a tab.
+    /// Screens showing a secret (the recovery code): the app switcher's picture is covered while any is up, even
+    /// with the app lock off.
+    var sensitiveScreens = 0 {
+        didSet { sensitiveScreens = max(0, sensitiveScreens) }
+    }
+
     var lockedNotebookOpen = false {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
@@ -143,7 +149,7 @@ final class AppLockController {
     }
 
     private func shieldIfNeeded() {
-        guard AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
+        guard sensitiveScreens > 0 || AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
         isShielded = true
         updateWindows()
     }
