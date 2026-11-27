@@ -110,6 +110,17 @@ final class PhoneToolsUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.5, 0.1))
             swipes += 1
         }
+        // On the Duo's cover the scroll stopped on page 3 (batch 4 and runs s14-s17): page 4 by the Pages panel then.
+        if !last.waitForExistence(timeout: 2) {
+            let cell = app.buttons["pages.page.4"].firstMatch
+            if !cell.exists { app.buttons["editor.pages"].firstMatch.tap() }
+            XCTAssertTrue(cell.waitForExistence(timeout: 5), "no page 4 in the Pages panel")
+            cell.tap()
+            // A phone's Pages panel is a sheet: closed again by its button where it stays open.
+            if !last.waitForExistence(timeout: 3), app.buttons["editor.pages"].firstMatch.isHittable {
+                app.buttons["editor.pages"].firstMatch.tap()
+            }
+        }
         XCTAssertTrue(last.waitForExistence(timeout: 5), "page 4 not reached")
         let more = app.buttons["tool.moreTools"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
