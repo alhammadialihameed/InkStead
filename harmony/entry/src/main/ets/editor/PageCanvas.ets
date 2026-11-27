@@ -135,7 +135,7 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkZoomWindowLook } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkLiveMathAnswerLook, InkZoomWindowLook } from 'inkdesign';
 import { ZOOM_HANDLE_VP, ZoomFrame, zoomFrameHit, ZoomWindow } from '../canvas/ZoomWindow';
 
 interface ScreenPoint {
@@ -3475,7 +3475,8 @@ export struct PageCanvas {
         ctx.lineWidth = 2 / this.viewScale;
         ctx.strokeRect(x - 5, base - size - 2, w + 10, size * 1.35);
       }
-      ctx.fillStyle = error ? colors.warning : 'rgba(47,111,196,0.8)';
+      // Ali's decision 5: the answer in ink blue (live-math-answer-answer), in the UI font (the system sans).
+      ctx.fillStyle = error ? colors.warning : InkLiveMathAnswerLook.of(colors).answer;
       ctx.fillText(l.answer, x, base);
       if (error) {
         // Errors A1: a dotted underline in the warning color.
