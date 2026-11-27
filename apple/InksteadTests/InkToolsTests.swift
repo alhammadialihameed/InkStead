@@ -420,6 +420,23 @@ final class InkToolsTests: XCTestCase {
     }
 
     /// Live math T1: turned on where the handwriting can't be read, the app
+    /// The one-time tip (the owner, 27 Nov): a sum ending in "=" written with live math off; once per device, never
+    /// with tips off.
+    func testTheLiveMathTipWaitsForASumEndingInEquals() throws {
+        XCTAssertTrue(LiveMathTip.asksForAnswer("Lab notes\n12 + 30 ="))
+        XCTAssertTrue(LiveMathTip.asksForAnswer("2 x 3 ="))
+        XCTAssertTrue(LiveMathTip.asksForAnswer("7 · 6 ="))
+        XCTAssertFalse(LiveMathTip.asksForAnswer("12 + 30 = 42"), "already answered")
+        XCTAssertFalse(LiveMathTip.asksForAnswer("Total ="), "no number")
+        XCTAssertFalse(LiveMathTip.asksForAnswer("x = 4 ="), "two equals signs")
+        XCTAssertFalse(LiveMathTip.asksForAnswer("Shopping list"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "livemath-tip-\(UUID().uuidString)"))
+        XCTAssertTrue(LiveMathTip.isDue(tipsOn: true, defaults: defaults))
+        XCTAssertFalse(LiveMathTip.isDue(tipsOn: false, defaults: defaults), "tips are off")
+        LiveMathTip.markShown(defaults: defaults)
+        XCTAssertFalse(LiveMathTip.isDue(tipsOn: true, defaults: defaults), "shown once already")
+    }
+
     /// says so; off, or with a reader, it says nothing.
     @MainActor
     func testTurningLiveMathOnWithoutAReaderSaysSo() {

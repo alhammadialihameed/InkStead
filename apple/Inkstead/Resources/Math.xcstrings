@@ -1786,6 +1786,52 @@
         }
       }
     },
+    "Turn on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanzetten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل"
+          }
+        }
+      }
+    },
+    "Turn on live math? Answers appear after = as you write." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on live math? Answers appear after = as you write."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live rekenen aanzetten? Antwoorden verschijnen na = terwijl je schrijft."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل الرياضيات الحية؟ تظهر الإجابات بعد = أثناء الكتابة."
+          }
+        }
+      }
+    },
     "Type a formula or LaTeX" : {
       "extractionState" : "manual",
       "localizations" : {

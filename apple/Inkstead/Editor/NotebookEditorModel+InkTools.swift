@@ -82,10 +82,38 @@ extension NotebookEditorModel {
         readLiveMath(after: 0, announce: false, fromSwitch: fromSwitch)
     }
 
-    /// After an edit: read the page about a second after the pen lifts.
+    /// After an edit: read the page about a second after the pen lifts. With live math off, look once for a sum
+    /// waiting for its answer, for the one-time tip.
     func scheduleLiveMath() {
-        guard liveMathMode != .off, hasInkTools else { return }
+        guard hasInkTools else { return }
+        guard liveMathMode != .off else {
+            checkForLiveMathTip()
+            return
+        }
         readLiveMath(after: 0.7, announce: true)
+    }
+
+    /// The one-time tip (the owner, 27 Nov): the first time a sum ending in "=" is written while live math is off,
+    /// a quiet toast offers to turn it on. Reads the page's text a second after the pen rests, at most every five
+    /// seconds, only until the tip has shown and never with tips off.
+    private func checkForLiveMathTip() {
+        guard LiveMathTip.isDue(tipsOn: Tips.shared.isEnabled), !isReadOnly, let page else { return }
+        let now = Date()
+        guard now.timeIntervalSince(liveMathTipCheckedAt) > 5 else { return }
+        liveMathTask?.cancel()
+        let box = UncheckedSendable(page)
+        liveMathTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self else { return }
+            self.liveMathTipCheckedAt = Date()
+            let text = await Task.detached(priority: .utility) { try? box.value.recognizePage() }.value
+            guard !Task.isCancelled, self.page === box.value, self.liveMathMode == .off,
+                  LiveMathTip.isDue(tipsOn: Tips.shared.isEnabled), let text, LiveMathTip.asksForAnswer(text) else { return }
+            LiveMathTip.markShown()
+            self.toast = EditorToast(message: MathL10n.tr("Turn on live math? Answers appear after = as you write."),
+                                     actionTitle: MathL10n.tr("Turn on"),
+                                     perform: { [weak self] in self?.setLiveMathMode(.page) })
+        }
     }
 
     private func readLiveMath(after delay: Double, announce: Bool, fromSwitch: Bool = false) {
@@ -239,5 +267,30 @@ enum LiveMathNotice {
         reading.lines
             .filter { reading.updated.contains($0.line) && ($0.showsAnswer || $0.isError) && !hidden.contains($0.line) }
             .map { MathL10n.format("Answer %@", $0.shown) }
+    }
+}
+
+/// The one-time "Turn on live math?" tip (live-math-answer.json, Off tip).
+enum LiveMathTip {
+    static let shownKey = "livemath.offTip.shown"
+
+    /// Whether the tip may still show: once per device, and not with tips off.
+    static func isDue(tipsOn: Bool, defaults: UserDefaults = .standard) -> Bool {
+        tipsOn && !defaults.bool(forKey: shownKey)
+    }
+
+    static func markShown(defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: shownKey)
+    }
+
+    /// A line of the page's text that is a sum waiting for its answer: a number, an operator and a final "=".
+    static func asksForAnswer(_ text: String) -> Bool {
+        text.split(whereSeparator: \.isNewline).contains { raw in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.hasSuffix("="), line.count > 2 else { return false }
+            let body = line.dropLast()
+            guard !body.contains("="), body.contains(where: \.isNumber) else { return false }
+            return body.contains { "+-−×x*/÷·".contains($0) }
+        }
     }
 }

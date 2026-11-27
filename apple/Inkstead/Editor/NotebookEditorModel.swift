@@ -204,6 +204,8 @@ final class NotebookEditorModel {
     var liveMath = LiveMathReading()
     @ObservationIgnored var hiddenAnswers: Set<Int> = []
     @ObservationIgnored var liveMathTask: Task<Void, Never>?
+    /// When the page was last read for the one-time live math tip (at most every five seconds).
+    @ObservationIgnored var liveMathTipCheckedAt = Date.distantPast
 
     // M7 state (NotebookEditorModel+Study.swift).
     var cardDraft: CardDraft?
