@@ -19,7 +19,7 @@
     <string name="settings">الإعدادات</string>
     <string name="back">رجوع</string>
     <string name="open_sidebar">فتح الشريط الجانبي</string>
-    <string name="quick_open">فتح سريع</string>
+    <string name="quick_open">التبديل السريع</string>
     <string name="expand">توسيع</string>
     <string name="collapse">طي</string>
     <string name="sync_status_up_to_date">محدَّث</string>
@@ -113,8 +113,8 @@
     <string name="filter_notes">الملاحظات</string>
     <string name="filter_notebooks">الدفاتر</string>
     <string name="filter_files">الملفات</string>
-    <string name="quick_switcher_placeholder">ابحث عن ملاحظة باسمها</string>
-    <string name="create_note_named">إنشاء الملاحظة %1$s</string>
+    <string name="quick_switcher_placeholder">انتقل إلى ملاحظة أو دفتر أو مجلد</string>
+    <string name="create_note_named">أنشئ الملاحظة «%1$s»</string>
 
     <!-- Markdown editor -->
     <string name="note_error">تعذّر فتح هذه الملاحظة.</string>
@@ -792,4 +792,14 @@
     <!-- The show and hide button of a password field. -->
     <string name="password_show">إظهار</string>
     <string name="password_hide">إخفاء</string>
+    <string name="search_nothing_detail">تحقق من الإملاء، أو جرّب مصدرًا آخر، أو أزل عامل تصفية.</string>
+    <string name="search_results_in_items">%1$s في %2$s</string>
+    <plurals name="search_items">
+        <item quantity="zero">لا عناصر</item>
+        <item quantity="one">عنصر واحد</item>
+        <item quantity="two">عنصرين</item>
+        <item quantity="few">%d عناصر</item>
+        <item quantity="many">%d عنصرًا</item>
+        <item quantity="other">%d عنصر</item>
+    </plurals>
 </resources>
