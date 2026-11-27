@@ -479,6 +479,22 @@ fn recognized_words_a_x_b_read_as_times() {
     assert_eq!(c[0].latex, "a \\times b");
 }
 
+/// #171: when the reader joins the a and the x ("ax b"), the best reading stays a·x·b and a × b is offered next.
+#[test]
+fn a_joined_ax_b_also_offers_a_times_b() {
+    let file = text_file(vec![word("ax", &[]), word("b", &[])]);
+    let c = candidates_from_text(&file, &s());
+    assert_eq!(c[0].latex, "ax \\cdot b");
+    assert!(c.iter().any(|c| c.latex == "a \\times b"));
+    // A lone word has nothing to multiply: no split.
+    let single = text_file(vec![word("ax", &[])]);
+    assert!(
+        candidates_from_text(&single, &s())
+            .iter()
+            .all(|c| c.latex != "a \\times")
+    );
+}
+
 /// #172: an x right between two numbers is the times sign: "2x2".
 #[test]
 fn an_x_between_two_numbers_is_times() {

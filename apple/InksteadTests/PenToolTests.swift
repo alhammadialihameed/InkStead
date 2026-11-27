@@ -93,6 +93,17 @@ final class PenToolTests: XCTestCase {
         XCTAssertEqual(Set(pens.map { InkIcon.forTool($0) }).count, pens.count)
     }
 
+    /// T8 (Ali, 27 Nov): the iPhone's fan shows the drawn tools as the iPad's tray does; only More tools is a glyph.
+    func testEveryFanToolButMoreHasADrawing() {
+        for item in PhoneLayout.fanTools(model.toolbarTools) {
+            if item == .more {
+                XCTAssertNil(TrayGlyph(item.icon), "More tools stays a glyph")
+            } else {
+                XCTAssertNotNil(TrayGlyph(item.icon), "\(item.id) has no drawing")
+            }
+        }
+    }
+
     // MARK: T3 each pen's picture
 
     /// What the renderer draws for a ballpoint and a fountain stroke is the core's outline,

@@ -17,7 +17,8 @@ import {
   AppLockRules,
   defaultAppLock,
   lockedNow,
-  NotebookAccess
+  NotebookAccess,
+  weakensAppLock
 } from './AppLockModel';
 import { EncryptionCenter } from './EncryptionCenter';
 
@@ -57,6 +58,8 @@ export class AppLockCenter {
   /** M9: every window of the app (the main one and the extra windows). */
   private static wins: window.Window[] = [];
   private static privacy: boolean = false;
+  /** How many secrets (the recovery code) are on screen now: the task view and screenshots hide the app meanwhile. */
+  private static secretsShown: number = 0;
   /** Set by Index: a tab shows a locked notebook. */
   private static lockedNotebookOpen: boolean = false;
   /** M9: the windows that show a locked notebook. */
@@ -143,6 +146,18 @@ export class AppLockCenter {
   }
 
   /** Turns the lock on after one check, so nobody locks themselves out. */
+  /**
+   * Saves `next`; a change that weakens the lock (off, later, quick capture while locked) first asks for the device's
+   * own unlock. False when that check failed or was cancelled, and nothing changed.
+   */
+  static async change(next: AppLock, reason: string): Promise<boolean> {
+    if (weakensAppLock(AppLockCenter.setting, next) && !(await AppLockCenter.check(reason))) {
+      return false;
+    }
+    AppLockCenter.save(next);
+    return true;
+  }
+
   static async turnOn(reason: string): Promise<boolean> {
     if (!AppLockCenter.available() || !(await AppLockCenter.check(reason))) {
       return false;
@@ -198,9 +213,19 @@ export class AppLockCenter {
     }
   }
 
+  /**
+   * A secret (the recovery code) is on screen, or no longer: while one is, the recent-apps snapshot and screenshots
+   * show nothing of Inkstead (security check, 27 Nov 2026).
+   */
+  static showingSecret(shown: boolean): void {
+    AppLockCenter.secretsShown = Math.max(0, AppLockCenter.secretsShown + (shown ? 1 : -1));
+    AppLockCenter.updatePrivacy();
+  }
+
   /** The task view shows nothing of Inkstead while the lock is on or a locked notebook is open. */
   private static updatePrivacy(): void {
-    const hide = AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
+    const hide = AppLockCenter.secretsShown > 0 ||
+      AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
     if (AppLockCenter.wins.length === 0 || hide === AppLockCenter.privacy) {
       return;
     }

@@ -16,7 +16,10 @@ struct GraphSheet: View {
     @State private var fields = InkGraphFields()
     @State private var base: [String: Any] = ["type": "graph"]
     @State private var loaded = false
-    @State private var showFeatures = false
+    /// On at the start (f12-graph): zeros, extrema and crossings are marked.
+    @State private var showFeatures = true
+    /// The sliders that start at a value from this page's live math (f12-graph).
+    @State private var fromPage: Set<String> = []
     @State private var traced: (point: CGPoint, series: Int)?
     @State private var gestureStart: InkGraphFields?
     @State private var settings = InkMathSettings.current
@@ -49,7 +52,8 @@ struct GraphSheet: View {
                     Button(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(MathL10n.tr("Save graph")) {
+                    // A new graph is inserted; one on the page is saved (f12-graph).
+                    Button(isNew ? MathL10n.tr("Insert graph") : MathL10n.tr("Save graph")) {
                         model.saveGraph(objectID, fields: fields)
                         saved = true
                         dismiss()
@@ -110,7 +114,7 @@ struct GraphSheet: View {
             .simultaneousGesture(zoomGesture(plot: plot))
             .onTapGesture { location in trace(at: location, plot: plot, size: size) }
             .accessibilityElement()
-            .accessibilityLabel(MathL10n.tr("Graph"))
+            .accessibilityLabel(MathL10n.format("Graph of %@", fields.series.map(\.expr).filter { !$0.isEmpty }.joined(separator: ", ")))
             .accessibilityValue(fields.series.map(\.expr).joined(separator: ", "))
         }
     }
@@ -258,6 +262,10 @@ struct GraphSheet: View {
             }
         } header: {
             Text(math: "Sliders")
+        } footer: {
+            ForEach(fromPage.sorted(), id: \.self) { name in
+                Text(verbatim: MathL10n.format("%1$@ is a name without a value here, so it gets a slider. It starts at %1$@ from this page.", name))
+            }
         }
     }
 
@@ -335,8 +343,24 @@ struct GraphSheet: View {
         let names = engine.parameters(fields.series.map(\.expr).filter { !$0.isEmpty }, settings: settings)
         var next: [String: InkGraphFields.Param] = [:]
         for name in names {
-            next[name] = fields.params[name] ?? InkGraphFields.Param(value: 1, min: -5, max: 5)
+            if let kept = fields.params[name] {
+                next[name] = kept
+            } else if let value = Self.pageValue(name, in: model.liveMath) {
+                // A name this page gives a value starts there (f12-graph: g starts at 9.86).
+                next[name] = InkGraphFields.Param(value: value, min: min(0, value * 2), max: max(0, value * 2) + (value == 0 ? 1 : 0))
+                fromPage.insert(name)
+            } else {
+                next[name] = InkGraphFields.Param(value: 1, min: -5, max: 5)
+            }
         }
+        fromPage = fromPage.intersection(names)
         if next != fields.params { fields.params = next }
+    }
+
+    /// The value live math gives `name` on this page, if it reads as a number.
+    static func pageValue(_ name: String, in reading: LiveMathReading) -> Double? {
+        guard let line = reading.lines.last(where: { $0.name == name && $0.status == "ok" }) else { return nil }
+        let text = line.answer.replacingOccurrences(of: ",", with: ".").filter { "0123456789.-".contains($0) }
+        return Double(text)
     }
 }
