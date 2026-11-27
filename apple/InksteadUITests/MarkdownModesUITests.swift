@@ -9,10 +9,16 @@ final class MarkdownModesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     /// `simpleDefault` pins the device default to Simple for this launch (a launch argument wins over what an earlier
     /// run stored), so a test starts from the editor new notes get.
     @MainActor
     private func launch(simpleDefault: Bool = true) -> XCUIApplication {
+        // The iPad in landscape, where its sidebar (with Settings) shows beside the content.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh()
         if simpleDefault {
@@ -20,7 +26,10 @@ final class MarkdownModesUITests: XCTestCase {
         }
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        // Settings is in the sidebar in the tablet shell, which can still be hidden (b5c iPad: "app did not start").
+        let settings = app.buttons["settings.open"].firstMatch
+        if !settings.waitForExistence(timeout: 10) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         return app
     }
 
@@ -31,7 +40,10 @@ final class MarkdownModesUITests: XCTestCase {
         let allNotes = app.buttons["notes.allNotes"].firstMatch
         XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
         allNotes.tap()
-        XCTAssertTrue(app.buttons["library.folder"].firstMatch.waitForExistence(timeout: 10), "library not shown")
+        // All notes lists notes only, no folders (decision 4): any tile, or the New menu of an empty library.
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@",
+            ["library.notebook", "library.note", "library.file", "library.new"])).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 10), "library not shown")
     }
 
     @MainActor
@@ -191,7 +203,10 @@ final class MarkdownModesUITests: XCTestCase {
 
     @MainActor
     private func openMarkdownSettings(_ app: XCUIApplication) {
-        if !PhoneLibrary.usesTabletShell(app) {
+        if PhoneLibrary.usesTabletShell(app) {
+            // Settings is in the sidebar, which can be hidden.
+            LibraryTestSteps.showSidebar(app)
+        } else {
             // Today has the settings button on iPhone.
             PhoneTabs.tab(app, 0).tap()
         }
