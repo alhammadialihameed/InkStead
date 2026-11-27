@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 3 (Markdown): wording from the Android design. -->
+<resources>
+    <string name="note_back">رجوع</string>
+    <string name="md_heading_level">مستوى العنوان</string>
+    <string name="md_heading_body">نص عادي</string>
+    <string name="md_heading_n">عنوان %1$d</string>
+    <string name="md_heading_hint">عنوان %1$d · %2$s في بداية السطر</string>
+    <string name="md_links_tab">الروابط</string>
+    <string name="md_links_none">لا روابط بعد</string>
+    <string name="md_links_none_line">عندما ترتبط ملاحظة أخرى بهذه، أو تربطها بزر «رابط»، تظهر في هذه القائمة.</string>
+    <plurals name="md_n_headings">
+        <item quantity="zero">%d عناوين</item>
+        <item quantity="one">%d عنوان</item>
+        <item quantity="two">%d عناوين</item>
+        <item quantity="few">%d عناوين</item>
+        <item quantity="many">%d عنوان</item>
+        <item quantity="other">%d عنوان</item>
+    </plurals>
+    <plurals name="md_n_backlinks">
+        <item quantity="zero">%d روابط واردة</item>
+        <item quantity="one">%d رابط وارد</item>
+        <item quantity="two">%d روابط واردة</item>
+        <item quantity="few">%d روابط واردة</item>
+        <item quantity="many">%d رابط وارد</item>
+        <item quantity="other">%d رابط وارد</item>
+    </plurals>
+    <plurals name="md_n_mentions">
+        <item quantity="zero">%d إشارات غير مرتبطة</item>
+        <item quantity="one">%d إشارة غير مرتبطة</item>
+        <item quantity="two">%d إشارات غير مرتبطة</item>
+        <item quantity="few">%d إشارات غير مرتبطة</item>
+        <item quantity="many">%d إشارة غير مرتبطة</item>
+        <item quantity="other">%d إشارة غير مرتبطة</item>
+    </plurals>
+    <string name="md_mode_default_badge">الافتراضي</string>
+    <string name="ai_summarize_and_ask">تلخيص وسؤال</string>
+    <string name="md_callout_more_types">أنواع أخرى…</string>
+    <string name="md_link_keys">↑↓ تنقل  ↩ ربط  # عنوان  | نص العرض</string>
+    <string name="md_placeholder_slash">ابدأ الكتابة، أو اكتب / للكتل.</string>
+    <string name="md_daily_none">لا ملاحظة ليوم %1$s</string>
+    <string name="md_daily_none_line">أنشئها من قالب الملاحظة اليومية: خطة وسجل وروابط.</string>
+    <string name="md_daily_create">إنشاء ملاحظة يومية</string>
+    <string name="md_renamed">أُعيدت التسمية.</string>
+    <string name="md_local_graph">الرسم البياني المحلي</string>
+    <plurals name="md_renamed_links">
+        <item quantity="zero">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="one">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+        <item quantity="two">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="few">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="many">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+        <item quantity="other">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+    </plurals>
+</resources>

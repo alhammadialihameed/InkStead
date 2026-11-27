@@ -61,8 +61,9 @@ private struct InkThemed: ViewModifier {
             // `.secondary` and `.tertiary` text (list footers and headers)
             // is the token's muted color: the system's gray is about 3.3:1
             // on a grouped list in light mode (UI-22). List rows reset this,
-            // so text in a row uses `.inkMuted`.
-            .foregroundStyle(.primary, colors.onSurfaceMuted, colors.onSurfaceMuted)
+            // so text in a row uses `.inkMuted`. The first level is the theme's own text color, not `.primary`: the
+            // tab bar's symbols took `.primary` as a fixed black, black on the dark glass (glass pass, iPhone dark).
+            .foregroundStyle(colors.onSurface, colors.onSurfaceMuted, colors.onSurfaceMuted)
             .preferredColorScheme(eink ? .light : settings.theme.colorScheme)
             .controlSize(eink ? .large : .regular)
             // Settings › Appearance › Text size (flow 8).

@@ -104,11 +104,12 @@ struct LiveMathLine: Equatable, Identifiable {
 
     var id: Int { line }
     var isError: Bool { status != "ok" }
-    /// What goes after the `=`: the answer, "?" or "Loop".
+    /// What goes after the `=`: the answer, "Loop", "Undefined", or "?" for a missing name or a line that can't be read.
     var shown: String {
         switch status {
         case "ok": answer
-        case "loop": "Loop"
+        case "loop": MathL10n.tr("Loop")
+        case "undefined": MathL10n.tr("Undefined")
         default: "?"
         }
     }

@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">تعذّر حفظ الملاحظة، لكن نصك ما زال هنا.</string>
     <string name="view_mode">طريقة العرض</string>
     <string name="view_source">المصدر</string>
-    <string name="view_live">معاينة مباشرة</string>
+    <string name="view_live">مباشر</string>
     <string name="view_reading">القراءة</string>
     <string name="note_info">معلومات الملاحظة</string>
     <string name="outline">المخطط</string>
@@ -144,9 +144,9 @@
     <string name="format_highlight">تمييز</string>
     <string name="format_code">شيفرة</string>
     <string name="format_link">رابط</string>
-    <string name="format_wikilink">ربط بملاحظة</string>
-    <string name="format_task">قائمة مهام</string>
-    <string name="format_bullets">قائمة نقطية</string>
+    <string name="format_wikilink">رابط</string>
+    <string name="format_task">قائمة تحقق</string>
+    <string name="format_bullets">قائمة</string>
     <string name="format_numbers">قائمة مرقّمة</string>
     <string name="format_quote">اقتباس</string>
 
@@ -508,14 +508,14 @@
     <string name="doc_continue">متابعة</string>
     <string name="doc_copied">تم النسخ</string>
     <string name="doc_copy">نسخ</string>
-    <string name="doc_export_title">تصدير PDF</string>
+    <string name="doc_export_title">تصدير بصيغة PDF</string>
     <string name="doc_export_action">تصدير</string>
     <string name="doc_export_flattened">مدمج</string>
-    <string name="doc_export_flattened_hint">يصبح الحبر والتظليل جزءًا من الصفحات. يظهر بالشكل نفسه في كل مكان.</string>
-    <string name="doc_export_layers">بطبقات</string>
-    <string name="doc_export_layers_hint">يبقى الحبر والتظليل تعليقات يمكن للتطبيقات الأخرى تعديلها.</string>
-    <string name="doc_export_original">الأصل</string>
-    <string name="doc_export_original_hint">الملف كما استوردته، من دون علاماتك.</string>
+    <string name="doc_export_flattened_hint">تصبح علاماتك جزءًا من الصفحات. يظهر بالشكل نفسه في كل تطبيق.</string>
+    <string name="doc_export_layers">مع طبقات التعليقات</string>
+    <string name="doc_export_layers_hint">تبقى العلامات قابلة للتعديل في تطبيقات PDF الأخرى.</string>
+    <string name="doc_export_original">الأصل فقط</string>
+    <string name="doc_export_original_hint">ملف PDF كما استوردته، من دون علاماتك.</string>
     <string name="doc_export_save_next">حفظ بجانب الأصل</string>
     <string name="doc_export_share">مشاركة</string>
     <string name="doc_field_on">محدد</string>

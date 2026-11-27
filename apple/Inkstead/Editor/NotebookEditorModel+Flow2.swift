@@ -284,8 +284,10 @@ extension NotebookEditorModel {
             deleteSelection()
             return
         }
+        let count = selectionCountPhrase
         deleteSelection()
-        toast = EditorToast(message: CanvasL10n.tr("Deleted. Undo brings it back."))
+        toast = EditorToast(message: CanvasL10n.format("%@ deleted", count),
+                            actionTitle: CanvasL10n.tr("Undo")) { [weak self] in self?.undo() }
     }
 }
 

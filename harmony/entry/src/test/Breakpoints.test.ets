@@ -8,6 +8,13 @@ import { drawsTrayObjects, hasTrayObject } from '../main/ets/editor/TrayObject';
 
 export default function breakpointsTest() {
   describe('Breakpoints', () => {
+    // Flow 1 (QA-HM-2): the library's side bar from md; only a phone has the Notes home.
+    it('givesTheLibraryASideBarFromMd', 0, () => {
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.SM)).assertFalse();
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.MD)).assertTrue();
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.LG)).assertTrue();
+    });
+
     it('usesSidebarOnlyFromExpandedWidth', 0, () => {
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(390))).assertFalse();
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(800))).assertFalse();
