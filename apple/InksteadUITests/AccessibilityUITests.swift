@@ -49,7 +49,9 @@ final class AccessibilityUITests: XCTestCase {
         let settings = app.buttons["settings.open"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "settings button not found")
         settings.tap()
-        XCTAssertTrue(app.buttons["settings.about"].firstMatch.waitForExistence(timeout: 5) || app.buttons["settings.theme"].firstMatch.exists)
+        // Any group row: About is the list's last row, off screen, and Theme is a level down (r6c, iPhone and iPad).
+        let group = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.group.' OR identifier == 'settings.about'")).firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5), "Settings did not open")
         // The library shows beside the settings sheet but is out of reach
         // while the sheet is up; the audit reads its text as text without an
         // element, with no element to point at.

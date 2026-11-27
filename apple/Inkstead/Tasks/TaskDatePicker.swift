@@ -101,6 +101,10 @@ struct TaskDatePicker: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Compact on an iPhone, where the picker comes as a sheet (presentationCompactAdaptation) and fills its width.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var compact: Bool { sizeClass == .compact }
 
     init(title: String, fields: TaskFieldValues, source: TaskSource, busyDays: Set<String> = [], fileLabel: String,
          preview: @escaping (TaskFieldValues) -> String?, onDone: @escaping (TaskFieldValues) -> Void, onCancel: @escaping () -> Void) {
@@ -129,7 +133,10 @@ struct TaskDatePicker: View {
             content
             ScrollView { content }
         }
-        .frame(width: typeSize.isAccessibilitySize ? 560 : 760)
+        // A popover's width on the iPad; the sheet's own width on an iPhone (r6c iPhone: Done at x 493 on a 402 pt
+        // screen, off the right edge).
+        .frame(width: compact ? nil : CGFloat(typeSize.isAccessibilitySize ? 560 : 760))
+        .frame(maxWidth: compact ? CGFloat.infinity : nil)
         .background(colors.surfaceRaised)
     }
 
@@ -140,7 +147,8 @@ struct TaskDatePicker: View {
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
-                let wide = !typeSize.isAccessibilitySize
+                // The month beside the choices in a popover; above them on an iPhone and at the accessibility sizes.
+                let wide = !typeSize.isAccessibilitySize && !compact
                 let layout = wide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s4))
@@ -339,43 +347,71 @@ struct TaskDatePicker: View {
         .contentShape(Rectangle())
     }
 
+    @ViewBuilder
     private var footer: some View {
-        HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-            if let line = preview(draft.fields) {
-                HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: fileLabel).font(.caption2).foregroundStyle(colors.onSurfaceMuted)
-                        Text(verbatim: line)
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(colors.onSurface)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("tasks.picker.line")
-                    }
+        if compact {
+            // On an iPhone the written line takes its own row, Clear and Done under it at the trailing end.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                if let line = preview(draft.fields) { lineBox(line) }
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Spacer(minLength: 0)
+                    clearButton
+                    doneButton
                 }
-                .environment(\.layoutDirection, .leftToRight)
-                .padding(Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(chipShape.fill(colors.surface))
-                .overlay(chipShape.strokeBorder(colors.outline))
-            } else {
-                Spacer(minLength: 0)
             }
-            InkTapArea {
-                draft.clear()
-                other = false
-            } label: { Text(k: "Clear") }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accent)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .accessibilityIdentifier("tasks.picker.clear")
-            InkButton(variant: .primary) { onDone(draft.fields) } label: { Text(k: "Done") }
-                .accessibilityIdentifier("tasks.picker.done")
+        } else {
+            HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
+                if let line = preview(draft.fields) {
+                    lineBox(line)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                clearButton
+                doneButton
+            }
         }
+    }
+
+    /// The line as it will be written to the file.
+    private func lineBox(_ line: String) -> some View {
+        Group {
+            HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
+                Image(systemName: "chevron.left.forwardslash.chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: fileLabel).font(.caption2).foregroundStyle(colors.onSurfaceMuted)
+                    Text(verbatim: line)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("tasks.picker.line")
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .padding(Tokens.Spacing.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(chipShape.fill(colors.surface))
+            .overlay(chipShape.strokeBorder(colors.outline))
+        }
+    }
+
+    private var clearButton: some View {
+        InkTapArea {
+            draft.clear()
+            other = false
+        } label: { Text(k: "Clear") }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.accent)
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .accessibilityIdentifier("tasks.picker.clear")
+    }
+
+    private var doneButton: some View {
+        InkButton(variant: .primary) { onDone(draft.fields) } label: { Text(k: "Done") }
+            .accessibilityIdentifier("tasks.picker.done")
     }
 }
 
