@@ -221,6 +221,8 @@ final class NoteMenuUITests: XCTestCase {
     func testThePageMenuIsASheetOnAnIPhone() throws {
         try XCTSkipIf(isPad, "the iPhone's page menu")
         let app = open()
+        // The open Duo has the iPad layout, where the page menu is a menu, not a sheet.
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         moreRow(app, "editor.overview").tap()
         let page = app.descendants(matching: .any).matching(identifier: "overview.page.1").firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5), "the overview did not open")
