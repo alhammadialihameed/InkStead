@@ -29,10 +29,15 @@ struct InkGalleryListRows: View {
                 InkListCount(Text(verbatim: "12"))
             }
             .accessibilityIdentifier("gallery.list.folder")
+            // The theme's surface behind it, as the rows above: without it the list's own row fill showed through,
+            // light under the dark theme's text (the iPad audit: "Semester 2" and its count failed contrast in dark).
+            .listRowBackground(InkListRowBackground(isSelected: false))
             InkListRow(Text("Whisper medium"), systemImage: "waveform", meta: Text("1.5 GB · speech to text")) {
                 InkListModelState(model, getLabel: Text("Get"), inUseLabel: Text("In use")) { model = .downloading(0.62) }
             }
+            .listRowBackground(InkListRowBackground(isSelected: false))
             InkListRow(Text("Undo"), systemImage: "arrow.uturn.backward") { InkListKeys(["⌘", "Z"]) }
+                .listRowBackground(InkListRowBackground(isSelected: false))
             Text("Opened \(opened)").font(.caption).accessibilityIdentifier("gallery.list.opened")
         }
         .listStyle(.plain)

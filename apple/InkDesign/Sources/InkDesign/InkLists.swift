@@ -471,6 +471,7 @@ public struct InkNotebookTile<Cover: View, MenuContent: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - kindWord: what VoiceOver says after the title ("notebook", "PDF", "folder").
@@ -506,10 +507,14 @@ public struct InkNotebookTile<Cover: View, MenuContent: View>: View {
             .accessibilityAddTraits(selection == true ? .isSelected : [])
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.subheadline.weight(.semibold)).lineLimit(2)
+                    // Two lines, one for the status; at the accessibility sizes all their lines, and the tile grows
+                    // (the iPad audit: clipped and "partially unsupported" tile titles and status).
+                    title.font(.subheadline.weight(.semibold)).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(isEnabled ? NotebookTileTokens.title(colors) : NotebookTileTokens.disabled(colors))
                     Label { status } icon: { Image(systemName: statusImage) }
-                        .font(.caption).lineLimit(1)
+                        .font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(isEnabled ? NotebookTileTokens.meta(colors) : NotebookTileTokens.disabled(colors))
                 }
                 .accessibilityHidden(true)
@@ -670,6 +675,11 @@ public struct InkColorCover: View {
                     .background(RoundedRectangle(cornerRadius: 3).fill(NotebookTileTokens.labelFill(colors)))
                     .padding(.horizontal, 18)
                     .frame(maxWidth: .infinity)
+                    // The label printed on the cover is part of the picture, as on a paper notebook: it keeps the
+                    // cover's scale, and the tile's own title (which grows) is what VoiceOver reads (the iPad audit
+                    // read it as clipped text).
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -697,12 +707,30 @@ public struct InkFolderCover: View {
     }
 }
 
+/// 3:4 as a cover; when `grows`, the tile keeps that as its least height and may be taller.
+private struct CoverShape: ViewModifier {
+    let grows: Bool
+
+    func body(content: Content) -> some View {
+        if grows {
+            // As tall as 3:4 or as the content, whichever is more.
+            ZStack {
+                Color.clear.aspectRatio(3 / 4, contentMode: .fit)
+                content
+            }
+        } else {
+            content.aspectRatio(3 / 4, contentMode: .fit)
+        }
+    }
+}
+
 /// The dashed "Write your first page" tile on a new library.
 public struct InkNewNotebookTile: View {
     private let label: Text
     private let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ label: Text, action: @escaping () -> Void) {
         self.label = label
@@ -715,11 +743,14 @@ public struct InkNewNotebookTile: View {
             VStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: "plus").font(.title2.weight(.semibold))
                 label.font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(NotebookTileTokens.add(colors))
             .padding(Tokens.Spacing.s2)
             .frame(maxWidth: .infinity)
-            .aspectRatio(3 / 4, contentMode: .fit)
+            // 3:4 like a cover; at the accessibility sizes at least that, and taller where the words need it (the
+            // iPad audit: "Write your first page" clipped).
+            .modifier(CoverShape(grows: typeSize.isAccessibilitySize))
             .overlay(shape.strokeBorder(NotebookTileTokens.addEdge(colors), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
             .contentShape(shape)
         }
