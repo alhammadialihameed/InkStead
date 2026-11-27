@@ -145,9 +145,9 @@ final class SmartNotesFlow14Tests: XCTestCase {
     // MARK: A14-2: the Views panel on the open Duo
 
     func testViewsPanelTakesTheHalfAwayFromTheWritingHand() {
-        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: nil), .trailing)
-        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .right), .trailing)
-        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .left), .leading)
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: nil), .leading)
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .right), .leading)
+        XCTAssertEqual(FoldLayout.viewsPanelHalf(hand: .left), .trailing)
     }
 
     func testViewsPanelIsOneHalfAndNeverCrossesTheHinge() {
