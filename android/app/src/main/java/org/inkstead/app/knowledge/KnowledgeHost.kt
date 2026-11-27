@@ -261,13 +261,11 @@ fun knowledgePlaceTitle(place: Place.Knowledge): String = when (place.view) {
     else -> stringResource(R.string.kb_today)
 }
 
-/** Sidebar entries: Today, todo.txt and calendar.txt (Tasks is already there). */
+/** Sidebar entries: Today (Tasks is already there). todo.txt and calendar.txt are in the Tasks Views menu (T4). */
 @Composable
 fun KnowledgeSidebarEntries(place: Place, onPlace: (Place) -> Unit) {
     listOf(
         Triple(KnowledgeRoutes.TODAY, stringResource(R.string.kb_today), R.drawable.ic_today),
-        Triple(KnowledgeRoutes.TODO, "todo.txt", R.drawable.ic_kb_checklist),
-        Triple(KnowledgeRoutes.CALENDAR, "calendar.txt", R.drawable.ic_kb_calendar),
     ).forEach { (view, label, icon) ->
         KbDrawerRow(label, icon, selected = place == Place.Knowledge(view), tag = "sidebar-$view") { onPlace(Place.Knowledge(view)) }
     }

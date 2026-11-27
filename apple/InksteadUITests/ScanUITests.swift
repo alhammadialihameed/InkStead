@@ -20,11 +20,8 @@ final class ScanUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
-        // New › Scan.
-        app.buttons["library.new"].firstMatch.tap()
-        let scan = app.buttons["new.scan"].firstMatch
-        XCTAssertTrue(scan.waitForExistence(timeout: 5), "Scan not in the New menu")
-        scan.tap()
+        // New › More › Scan document (decision 3).
+        LibraryTestSteps.newItem(app, "new.scan").tap()
 
         // Review scan: three pages, each with its edges found.
         let save = app.buttons["scan.save"].firstMatch
@@ -102,8 +99,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        app.buttons["library.new"].firstMatch.tap()
-        app.buttons["new.scan"].firstMatch.tap()
+        LibraryTestSteps.newItem(app, "new.scan").tap()
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -188,8 +184,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        app.buttons["library.new"].firstMatch.tap()
-        app.buttons["new.scan"].firstMatch.tap()
+        LibraryTestSteps.newItem(app, "new.scan").tap()
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -270,8 +265,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        app.buttons["library.new"].firstMatch.tap()
-        app.buttons["new.scan"].firstMatch.tap()
+        LibraryTestSteps.newItem(app, "new.scan").tap()
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -307,8 +301,7 @@ final class ScanUITests: XCTestCase {
         app.launch()
         let new = app.buttons["library.new"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 15), "app did not start")
-        new.tap()
-        app.buttons["new.scan"].firstMatch.tap()
+        LibraryTestSteps.newItem(app, "new.scan").tap()
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertTrue(save.label.hasPrefix("احفظ"), save.label)
@@ -333,8 +326,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        app.buttons["library.new"].firstMatch.tap()
-        app.buttons["new.scan"].firstMatch.tap()
+        LibraryTestSteps.newItem(app, "new.scan").tap()
         XCTAssertTrue(app.staticTexts["Camera access is off"].waitForExistence(timeout: 10), "camera off screen not shown")
         XCTAssertTrue(app.buttons["scan.denied.settings"].exists)
         XCTAssertTrue(app.buttons["scan.denied.import"].exists)

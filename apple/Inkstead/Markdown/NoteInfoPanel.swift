@@ -341,11 +341,8 @@ struct NoteInfoPanel: View {
             .padding(.horizontal, 2)
             .padding(.top, Tokens.Spacing.s1)
         card {
+            // Words, Created and Modified (flow 3, M7): links are counted under Linked mentions.
             row(Text("Words")) { Text(Self.wordCount(model.text), format: .number) }
-            if let tasks = Self.taskCount(in: model.text), tasks.total > 0 {
-                row(Text(k: "Tasks")) { Text("\(tasks.done) of \(tasks.total) done") }
-            }
-            row(Text("Links out")) { Text(Self.linkCount(in: model), format: .number) }
             if let created {
                 row(Text("Created")) { Text(created, format: .dateTime.day().month().year().hour().minute()) }
             }

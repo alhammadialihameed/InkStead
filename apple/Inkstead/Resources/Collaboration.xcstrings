@@ -1358,6 +1358,29 @@
         }
       }
     },
+    "Shared, not on this iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشترك، وليس على هذا الـiPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared, not on this iPhone"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedeeld, niet op deze iPhone"
+          }
+        }
+      }
+    },
     "Sharing did not work": {
       "extractionState": "manual",
       "localizations": {

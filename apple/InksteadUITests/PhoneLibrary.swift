@@ -136,6 +136,9 @@ enum PhoneLibrary {
     static func openNotebook(_ app: XCUIApplication, titled: String? = nil,
                              file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         var notebooks = app.buttons.matching(identifier: "library.notebook")
+        // All notes lists every note, newest first (decision 4): the first screen may hold only notes and files, so
+        // "All notes is shown" is any tile, and the notebook is scrolled to below.
+        let anyTile = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
         if usesTabletShell(app) {
             // The iPad layout (the open Duo) opens on All notes.
             let library = app.buttons["workspace.library"]
@@ -143,15 +146,15 @@ enum PhoneLibrary {
         } else {
             showNotes(app, file: file, line: line)
             let allNotes = app.buttons["notes.allNotes"].firstMatch
-            XCTAssertTrue(tap(allNotes, until: notebooks.firstMatch, in: app, wait: 15),
-                          "no notebook in All notes", file: file, line: line)
+            XCTAssertTrue(tap(allNotes, until: anyTile, in: app, wait: 15),
+                          "All notes did not open", file: file, line: line)
         }
         if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
         let notebook = notebooks.firstMatch
         // Until it can be tapped, not only until it exists: on the open Duo the content column's tiles are 284 pt
         // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
         // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
-        let grid = app.scrollViews.containing(.button, identifier: "library.notebook").firstMatch
+        let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
         for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
             if grid.exists { grid.swipeUp() } else { app.swipeUp() }
         }
