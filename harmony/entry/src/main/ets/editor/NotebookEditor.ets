@@ -144,7 +144,7 @@ import { Study } from '../study/StudyCore';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -771,8 +771,25 @@ export struct NotebookEditor {
       return;
     }
     const context = getContext(this);
-    if (SpeechPrefs.load(context).whenToRun !== 'manual') {
-      SpeechCenter.queue(context, library, recordingAudioPath(this.notebookPath, info.file), false, false, '');
+    const path = recordingAudioPath(this.notebookPath, info.file);
+    const when = SpeechPrefs.load(context).whenToRun;
+    if (when === 'always') {
+      SpeechCenter.queue(context, library, path, false, false, '');
+    } else if (when === 'ask') {
+      // Flow 5 R2: Ask offers it after Stop (HarmonyOS toasts carry no buttons, so a short question).
+      promptAction.showDialog(inkDialog({
+        title: $r('app.string.speech_ask_title'),
+        message: $r('app.string.speech_ask_line'),
+        buttons: [
+          { text: $r('app.string.speech_ask_not_now'), color: this.c().accent },
+          { text: $r('app.string.speech_ask_transcribe'), color: this.c().accent }
+        ]
+      })).then((r: promptAction.ShowDialogSuccessResponse) => {
+        if (r.index === 1) {
+          SpeechCenter.queue(context, library, path, false, true, '');
+        }
+      }).catch(() => {
+      });
     }
   }
 

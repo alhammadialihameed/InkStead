@@ -1,92 +1,32 @@
 {
   "string": [
     {
-      "name": "audio_options",
-      "value": "Playback options"
+      "name": "speech_when_ask",
+      "value": "Ask"
     },
     {
-      "name": "audio_hide_player",
-      "value": "Hide player"
+      "name": "speech_when_always",
+      "value": "Always"
     },
     {
-      "name": "audio_show_player",
-      "value": "Show player"
+      "name": "speech_when_never",
+      "value": "Never"
     },
     {
-      "name": "audio_show_ink",
-      "value": "Show ink while playing"
+      "name": "speech_ask_title",
+      "value": "Transcribe this recording?"
     },
     {
-      "name": "audio_hint_follow",
-      "value": "Strokes from the last 3 seconds light up."
+      "name": "speech_ask_line",
+      "value": "It's done on this device. You can always do it later from the recording's menu."
     },
     {
-      "name": "audio_hint_dim",
-      "value": "Ink you had not written yet is faint."
+      "name": "speech_ask_not_now",
+      "value": "Not now"
     },
     {
-      "name": "audio_hint_build",
-      "value": "Only ink written so far is shown, the page fills in."
-    },
-    {
-      "name": "audio_hint_off",
-      "value": "Sound only, the page stays as it is."
-    },
-    {
-      "name": "audio_skip_silence",
-      "value": "Skip silence"
-    },
-    {
-      "name": "audio_position",
-      "value": "Position"
-    },
-    {
-      "name": "audio_mark_at",
-      "value": "Marked moment %d at %s"
-    },
-    {
-      "name": "transcript_close",
-      "value": "Close transcript"
-    },
-    {
-      "name": "transcript_made",
-      "value": "On this device · %s · %s"
-    },
-    {
-      "name": "transcript_still",
-      "value": "Still transcribing, %s ready"
-    },
-    {
-      "name": "transcript_speakers",
-      "value": "Speakers"
-    },
-    {
-      "name": "transcript_tap_to_name",
-      "value": "Tap to name"
-    },
-    {
-      "name": "transcript_name_speaker",
-      "value": "Name this speaker"
-    },
-    {
-      "name": "transcript_speaker_name",
-      "value": "Speaker name"
-    },
-    {
-      "name": "transcript_suggest_teacher",
-      "value": "Teacher"
-    },
-    {
-      "name": "transcript_suggest_me",
-      "value": "Me"
-    },
-    {
-      "name": "transcript_suggest_guest",
-      "value": "Guest"
-    },
-    {
-      "name": "transcript_speaker_talks",
-      "value": "%s talks in %s of this recording."
+      "name": "speech_ask_transcribe",
+      "value": "Transcribe"
     }
   ]
 }

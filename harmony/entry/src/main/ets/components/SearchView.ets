@@ -49,9 +49,9 @@ class KindChip {
 
 const KIND_CHIPS: KindChip[] = [
   new KindChip('all', $r('app.string.filter_all'), ''),
-  new KindChip('note', $r('app.string.filter_notes'), 'kind:note'),
-  new KindChip('notebook', $r('app.string.filter_notebooks'), 'kind:notebook'),
-  new KindChip('file', $r('app.string.filter_files'), 'kind:file')
+  new KindChip('note', $r('app.string.filter_notes'), 'type:note'),
+  new KindChip('notebook', $r('app.string.filter_notebooks'), 'type:notebook'),
+  new KindChip('file', $r('app.string.filter_files'), 'type:file')
 ];
 
 /** A hit with its snippet split for highlighting. */
@@ -135,7 +135,7 @@ function sourceIcon(hit: SourceHit): string {
 
 /**
  * ORG-08 to ORG-10 and AUD-14 (design flow 5): one field with the query syntax of the core
- * (words, "phrase", OR, -word, tag:, path:, kind:, title:, in:handwriting, in:audio, in:pdf),
+ * (words, "phrase", OR, -word, tag:, path:, type: (kind: is read too), title:, in:handwriting, in:audio, in:pdf),
  * source tabs with counts, kind chips, and results grouped per item with where each hit is. A
  * hit opens where it was found. Results update as you type, after a short pause.
  */

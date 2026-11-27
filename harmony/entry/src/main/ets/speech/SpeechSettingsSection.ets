@@ -13,6 +13,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
+import { transcribeWhen } from './SpeechModel';
 import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
 import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
@@ -71,6 +72,15 @@ export struct SpeechSettingsSection {
   private timer: number = -1;
 
   aboutToAppear(): void {
+    // Flow 5 R2: the choices before it read as Ask / Always / Never now.
+    const ctx = getContext(this);
+    const when = DeviceStore.get(ctx, SpeechKeys.WHEN, 'ask');
+    if (when === 'charging') {
+      DeviceStore.put(ctx, SpeechKeys.WHILE_CHARGING, 'true');
+    }
+    if (transcribeWhen(when) !== when) {
+      DeviceStore.put(ctx, SpeechKeys.WHEN, transcribeWhen(when));
+    }
     const lib = appLibrary(getContext(this));
     if (!hasSpeech(lib)) {
       return;
@@ -108,11 +118,16 @@ export struct SpeechSettingsSection {
 
       this.groupTitle($r('app.string.speech_settings_transcription'))
       Column() {
-        this.choiceRow($r('app.string.speech_set_when'), SpeechKeys.WHEN, 'now', [
-          new Choice('now', $r('app.string.speech_when_now')),
-          new Choice('charging', $r('app.string.speech_when_charging')),
-          new Choice('manual', $r('app.string.speech_when_manual'))
+        // Flow 5 R2: Ask (default), Always (with While charging under it), Never.
+        this.choiceRow($r('app.string.speech_set_when'), SpeechKeys.WHEN, 'ask', [
+          new Choice('ask', $r('app.string.speech_when_ask')),
+          new Choice('always', $r('app.string.speech_when_always')),
+          new Choice('never', $r('app.string.speech_when_never'))
         ])
+        if (this.stored(SpeechKeys.WHEN, 'ask', this.epoch) === 'always') {
+          Divider().color(this.c().outline)
+          this.toggleRow($r('app.string.speech_when_charging'), SpeechKeys.WHILE_CHARGING, false)
+        }
         Divider().color(this.c().outline)
         this.choiceRow($r('app.string.speech_set_language'), SpeechKeys.LANGUAGE, 'auto', this.languages())
         Divider().color(this.c().outline)
