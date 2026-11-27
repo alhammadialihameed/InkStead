@@ -241,4 +241,7 @@
     <string name="transcript_copy_text">نسخ النص</string>
     <string name="transcript_export_menu">تصدير</string>
     <string name="transcript_export_formats">Markdown، نص عادي، WebVTT، SRT</string>
+    <string name="transcript_choose_recording">اختيار التسجيل</string>
+    <string name="transcript_state_ready">النص جاهز</string>
+    <string name="transcript_state_none">لا نص بعد</string>
 </resources>

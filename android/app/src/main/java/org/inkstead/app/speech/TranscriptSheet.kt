@@ -123,11 +123,14 @@ fun TranscriptSheet(
     onDismiss: () -> Unit,
     show: (String) -> Unit,
     selection: Selection? = controller.state.selection,
+    /** The notebook's recordings for the recording chip, and what picking one does (flow 5). */
+    recordings: List<Recording> = emptyList(),
+    onPick: ((Recording) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     InkBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("transcriptSheet")) {
         Column(Modifier.heightIn(max = 640.dp)) {
-            TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = false)
+            TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = false, recordings = recordings, onPick = onPick)
         }
     }
 }
@@ -143,10 +146,12 @@ fun TranscriptPanel(
     onDismiss: () -> Unit,
     show: (String) -> Unit,
     modifier: Modifier = Modifier,
+    recordings: List<Recording> = emptyList(),
+    onPick: ((Recording) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     Column(modifier.fillMaxHeight().background(ink.surface).testTag("transcriptPanel")) {
-        TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = true)
+        TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = true, recordings = recordings, onPick = onPick)
     }
 }
 
@@ -173,6 +178,8 @@ private fun ColumnScope.TranscriptBody(
     onDismiss: () -> Unit,
     show: (String) -> Unit,
     panel: Boolean,
+    recordings: List<Recording> = emptyList(),
+    onPick: ((Recording) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -342,6 +349,40 @@ private fun ColumnScope.TranscriptBody(
         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.transcript_close), onDismiss, modifier = Modifier.testTag("closeTranscript"), tint = ink.onSurface)
     }
     HorizontalDivider(color = ink.outline)
+
+    // "Recording 3" (Choose recording): the notebook's recordings with their state (flow 5).
+    if (onPick != null && recordings.size > 1) {
+        var pick by remember { mutableStateOf(false) }
+        Box(Modifier.padding(start = 16.dp, top = Spacing.s2)) {
+            org.inkstead.inkdesign.InkFilterChip(
+                recording.title,
+                false,
+                { pick = true },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = context.getString(R.string.transcript_choose_recording) + ", " + recording.title }.testTag("transcriptRecording"),
+            )
+            InkDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                recordings.forEach { r ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(r.title, maxLines = 1)
+                                Text(
+                                    recordingDay(r) + " · " + stringResource(if (r.transcript != null) R.string.transcript_state_ready else R.string.transcript_state_none),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ink.onSurfaceMuted,
+                                )
+                            }
+                        },
+                        trailingIcon = { if (r.id == recording.id) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            pick = false
+                            onPick(r)
+                        },
+                    )
+                }
+            }
+        }
+    }
 
     Status(job, t, percent, heldBack, onTranscribe = { queue(again = it) }, onStop = { j -> SpeechQueue.cancel(j) })
 
@@ -799,4 +840,13 @@ internal fun phoneScreen(): Boolean = androidx.compose.ui.platform.LocalConfigur
 private fun clipboardText(context: android.content.Context, text: String) {
     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
     clipboard.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.transcript_title), text))
+}
+
+/** "Today", or the day a recording was made ("6 Nov"). */
+@Composable
+private fun recordingDay(r: Recording): String {
+    val day = runCatching { java.time.OffsetDateTime.parse(r.started).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+        ?: return ""
+    if (day == java.time.LocalDate.now()) return stringResource(R.string.kb_today)
+    return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM")).format(day)
 }
