@@ -120,3 +120,18 @@ enum PhoneLibrary {
         return canvas
     }
 }
+
+@MainActor
+enum SidebarList {
+    /// The iPad sidebar's row `id`, scrolled into view. The system sidebar list (List(.sidebar), #778) makes only the
+    /// rows on screen, so a row below the fold is not in the tree until the list itself scrolls; `app.swipeUp()`
+    /// scrolls the content beside it (run 4: "Tasks not in the sidebar" with the demo library's folders).
+    static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let row = app.buttons[id].firstMatch
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
+        for _ in 0..<6 where !(row.exists && row.isHittable) {
+            if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp() }
+        }
+        return row
+    }
+}
