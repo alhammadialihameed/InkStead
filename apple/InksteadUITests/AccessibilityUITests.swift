@@ -119,7 +119,7 @@ final class AccessibilityUITests: XCTestCase {
         // So does the sample's title in its Recent card, on two lines.
         // The sidebar's Search row in the tablet shell; the iPhone's All notes has no search field of its own.
         let search = app.buttons["sidebar.search"].firstMatch
-        Self.allowedTruncation = (search.exists ? [search.staticTexts.firstMatch.label] : []) + ["Welcome to Inkstead"]
+        Self.allowedTruncation = Set((search.exists ? [search.staticTexts.firstMatch.label] : []) + ["Welcome to Inkstead"])
         audit(app, "library at the largest text size", types: [.dynamicType, .textClipped], into: &issues)
         // On screen, but the tall tile can still read as not hittable.
         notebook.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
