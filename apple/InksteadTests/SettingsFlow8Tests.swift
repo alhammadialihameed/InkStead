@@ -133,10 +133,20 @@ final class SettingsFlow8Tests: XCTestCase {
 
     // MARK: Lock after
 
-    func testLockAfterIsKeptAndLocksAfterThatTime() {
+    /// Turning the lock off, a longer Lock after and quick capture while locked ask for the device lock first.
+    func testWeakeningTheLockAsksFirst() {
+        let on = AppLockValue(on: true, afterMinutes: 1, quickCapture: false)
+        XCTAssertTrue(AppLockRules.weakens(from: on, to: AppLockValue(on: false, afterMinutes: 1, quickCapture: false)))
+        XCTAssertTrue(AppLockRules.weakens(from: on, to: AppLockValue(on: true, afterMinutes: 5, quickCapture: false)))
+        XCTAssertTrue(AppLockRules.weakens(from: on, to: AppLockValue(on: true, afterMinutes: 1, quickCapture: true)))
+        XCTAssertFalse(AppLockRules.weakens(from: on, to: AppLockValue(on: true, afterMinutes: 0, quickCapture: false)))
+        XCTAssertFalse(AppLockRules.weakens(from: AppLockValue(on: false, afterMinutes: 0), to: AppLockValue(on: false, afterMinutes: 15)))
+    }
+
+    func testLockAfterIsKeptAndLocksAfterThatTime() async {
         let defaults = freshDefaults()
         let lock = AppLockController(defaults: defaults)
-        lock.setAfter(.fiveMinutes)
+        await lock.setAfter(.fiveMinutes)
         XCTAssertEqual(AppLockController(defaults: defaults).value.afterMinutes, 5)
 
         let on = AppLockValue(on: true, afterMinutes: 5, quickCapture: true)

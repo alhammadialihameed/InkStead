@@ -86,20 +86,33 @@ final class AppLockController {
 
     var covers: Bool { isLocked || isShielded }
 
-    /// Turns the lock on after one check, so nobody locks themselves out.
+    /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
     func setOn(_ on: Bool) async {
         if on {
             guard SystemAuth.isAvailable, await SystemAuth.check(reason: EL.tr("Turn on the app lock")) else { return }
+            save(AppLockValue(on: true, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
+        } else {
+            await change(AppLockValue(on: false, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
         }
-        save(AppLockValue(on: on, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
     }
 
-    func setAfter(_ after: AppLockAfter) {
-        save(AppLockValue(on: value.on, afterMinutes: after.rawValue, quickCapture: value.quickCapture))
+    func setAfter(_ after: AppLockAfter) async {
+        await change(AppLockValue(on: value.on, afterMinutes: after.rawValue, quickCapture: value.quickCapture))
     }
 
-    func setQuickCapture(_ on: Bool) {
-        save(AppLockValue(on: value.on, afterMinutes: value.afterMinutes, quickCapture: on))
+    func setQuickCapture(_ on: Bool) async {
+        await change(AppLockValue(on: value.on, afterMinutes: value.afterMinutes, quickCapture: on))
+    }
+
+    /// Saves `next`, after Face ID, Touch ID or the passcode when it weakens the lock (`AppLockRules.weakens`).
+    /// Without a passcode on the device there is nothing to check, and the lock can't hold anyway.
+    @discardableResult
+    func change(_ next: AppLockValue) async -> Bool {
+        if AppLockRules.weakens(from: value, to: next), SystemAuth.isAvailable {
+            guard await SystemAuth.check(reason: EL.tr("Change the app lock")) else { return false }
+        }
+        save(next)
+        return true
     }
 
     private func save(_ next: AppLockValue) {
@@ -359,7 +372,7 @@ struct AppLockSettingsView: View {
                 Section {
                     InkPicker(EL.tr("Lock after"), selection: Binding(
                         get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
-                        set: { controller.setAfter($0) }
+                        set: { after in Task { await controller.setAfter(after) } }
                     )) {
                         ForEach(AppLockAfter.allCases) { Text(verbatim: $0.title).tag($0) }
                     }
@@ -370,7 +383,7 @@ struct AppLockSettingsView: View {
                 Section {
                     InkToggle(EL.tr("Quick capture while locked"), isOn: Binding(
                         get: { controller.value.quickCapture },
-                        set: { controller.setQuickCapture($0) }
+                        set: { on in Task { await controller.setQuickCapture(on) } }
                     ))
                     .accessibilityIdentifier("applock.quickCapture")
                 } footer: {
