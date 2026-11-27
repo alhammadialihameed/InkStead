@@ -378,4 +378,5 @@
     <string name="kb_priority_c" translatable="false">C</string>
     <string name="kb_views">Views</string>
     <string name="kb_pick_a_date">Pick a date…</string>
+    <string name="kb_go_to_date">Go to a date…</string>
 </resources>
