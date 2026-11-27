@@ -484,6 +484,29 @@
         }
       }
     },
+    "No crash reports on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد تقارير تعطّل على هذا الـ iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No crash reports on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen crashrapporten op deze iPhone."
+          }
+        }
+      }
+    },
     "Not now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -641,6 +664,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Het rapport bevat geen notities, geen bestandsnamen en niets waarmee jij of deze iPad te herkennen is."
+          }
+        }
+      }
+    },
+    "The report has no note content, no file names and nothing that identifies you or this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يحتوي التقرير على محتوى الملاحظات ولا أسماء الملفات ولا أي شيء يعرّف بك أو بهذا الـ iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The report has no note content, no file names and nothing that identifies you or this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het rapport bevat geen notities, geen bestandsnamen en niets waarmee jij of deze iPhone te herkennen is."
           }
         }
       }
