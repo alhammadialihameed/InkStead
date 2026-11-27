@@ -111,6 +111,9 @@ final class NoteMenuUITests: XCTestCase {
 
         moreRow(app, "editor.readMode").tap()
         XCTAssertTrue(moreRow(app, "editor.readMode").label.contains("Leave"), "Read mode didn't start")
+        // While reading, what would change the pages is dimmed (T5), not offered and then ignored.
+        XCTAssertFalse(app.buttons["editor.addPage"].firstMatch.isEnabled, "Add page is on in read mode")
+        XCTAssertFalse(app.buttons["editor.changePaper"].firstMatch.isEnabled, "Change paper is on in read mode")
         app.buttons["editor.readMode"].firstMatch.tap()
 
         let count = pageCount(app)
