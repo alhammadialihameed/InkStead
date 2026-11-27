@@ -54,9 +54,11 @@ final class HeldFingerSettingsUITests: XCTestCase {
         straight.tap()
         XCTAssertTrue(straight.isSelected, "Straight line is not chosen")
         // Back on the page, the row says what the highlighter does now; then put it back.
-        // Back by UIKit's own back button: the first button of any bar was another bar's on the iPad (batch 2: the row
-        // was gone after it).
-        PhoneLibrary.back(app)
+        // Back by the Highlighter page's own bar: the first button of any bar was another bar's on the iPad (batch 2),
+        // and the iPad's back button has no "BackButton" id (batch 3). Done is in that bar too, so it is left out.
+        let back = app.navigationBars["Highlighter"].buttons
+            .matching(NSPredicate(format: "identifier != 'settings.done'")).firstMatch
+        if back.waitForExistence(timeout: 3) { back.tap() } else { PhoneLibrary.back(app) }
         XCTAssertTrue(highlighter.waitForExistence(timeout: 5), "not back on the Held finger page")
         XCTAssertTrue(highlighter.label.contains("Straight line"), "the row doesn't show the choice: \(highlighter.label)")
         highlighter.tap()
