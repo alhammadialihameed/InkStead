@@ -3,6 +3,14 @@
     {
       "name": "reader_export_pdf",
       "value": "Export as PDF…"
+    },
+    {
+      "name": "reader_filter_highlights",
+      "value": "Highlights"
+    },
+    {
+      "name": "reader_filter_notes",
+      "value": "Notes"
     }
   ]
 }
