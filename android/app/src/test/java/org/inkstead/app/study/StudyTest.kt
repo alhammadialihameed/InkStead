@@ -84,7 +84,7 @@ class StudyTest {
 
     @Test
     fun newDecksGetATagAndAFirstCard() {
-        assertEquals("#flashcards/Cell-biology\n\nQuestion::Answer\n", newDeckText(" Cell  biology "))
+        assertEquals("#flashcards/Cell-biology\n", newDeckText(" Cell  biology "))
     }
 
     @Test

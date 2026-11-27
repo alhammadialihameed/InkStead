@@ -83,10 +83,19 @@ private class SearchRow(val page: Int, val snippet: AnnotatedString, val hit: Do
  * words around the match, and "3 of 27" with previous and next at the foot.
  */
 @Composable
-internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -> Unit, onHighlight: (Highlight) -> Unit, modifier: Modifier = Modifier) {
+internal fun PdfSearchPanel(
+    session: PdfSession,
+    compact: Boolean,
+    onClose: () -> Unit,
+    onHighlight: (Highlight) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Look up's "This book" and "My notes" (P5) open the panel on the words and that scope. */
+    initialQuery: String = "",
+    initialScope: SearchScope = SearchScope.Book,
+) {
     val ink = LocalInkColors.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var scope by rememberSaveable { mutableStateOf(SearchScope.Book) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var scope by rememberSaveable { mutableStateOf(initialScope) }
     var active by remember { mutableStateOf(-1) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -96,7 +105,7 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
         when (scope) {
             SearchScope.Book -> session.hits.mapNotNull { h -> h.page?.let { SearchRow(it, hitText(h.snippet), h, null) } }
             SearchScope.Chapter -> {
-                val range = session.chapterPages(session.currentPage)
+                val range = session.sectionPages(session.currentPage)
                 session.hits.mapNotNull { h -> h.page?.takeIf { it in range }?.let { SearchRow(it, hitText(h.snippet), h, null) } }
             }
             SearchScope.Notes -> if (q.isEmpty()) emptyList() else session.highlights
@@ -142,15 +151,29 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                     )
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("docSearchClose"), tint = ink.onSurface)
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(top = 10.dp, end = 8.dp),
                 ) {
-                    ScopeChip(stringResource(R.string.reader_scope_book), scope == SearchScope.Book) { scope = SearchScope.Book; active = -1 }
-                    ScopeChip(stringResource(R.string.reader_scope_chapter), scope == SearchScope.Chapter) { scope = SearchScope.Chapter; active = -1 }
-                    ScopeChip(stringResource(R.string.reader_scope_notes), scope == SearchScope.Notes) { scope = SearchScope.Notes; active = -1 }
-                    Spacer(Modifier.weight(1f))
+                    // Whole book / This section / My notes as an M3 segmented button; a PDF without sections
+                    // has "This document" / "My notes" (`f4_pdf_search`, `f4_pdf_search_lab`).
+                    val scopes = if (session.outline.isEmpty()) listOf(SearchScope.Book, SearchScope.Notes) else SearchScope.entries
+                    val names = scopes.map {
+                        stringResource(
+                            when (it) {
+                                SearchScope.Book -> if (session.outline.isEmpty()) R.string.reader_scope_document else R.string.reader_scope_book
+                                SearchScope.Chapter -> R.string.reader_scope_chapter
+                                SearchScope.Notes -> R.string.reader_scope_notes
+                            },
+                        )
+                    }
+                    org.inkstead.inkdesign.InkSegmented(
+                        options = names,
+                        selected = scopes.indexOf(scope).coerceAtLeast(0),
+                        onSelect = { scope = scopes[it]; active = -1 },
+                        modifier = Modifier.fillMaxWidth().testTag("docSearchScope"),
+                        tags = scopes.map { "docSearchScope-$it" },
+                    )
                     if (session.searching && scope != SearchScope.Notes) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                     } else if (query.isNotBlank()) {
@@ -165,11 +188,11 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
             }
             HorizontalDivider(color = ink.outline)
             if (rows.isEmpty() && query.isNotBlank() && !(session.searching && scope != SearchScope.Notes)) {
-                Text(
-                    stringResource(R.string.doc_no_matches),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.padding(Spacing.s6).align(Alignment.CenterHorizontally),
+                // `f4_pdf_search_none`.
+                org.inkstead.inkdesign.InkEmptyState(
+                    title = stringResource(R.string.reader_search_none_title, query.trim()),
+                    text = stringResource(R.string.reader_search_none_line),
+                    modifier = Modifier.testTag("docSearchNone"),
                 )
             }
             // Results grouped by chapter, with a count beside each chapter's name.
@@ -235,30 +258,12 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                         color = ink.onSurface,
                         modifier = Modifier.weight(1f).padding(start = Spacing.s2).testTag("docSearchPosition"),
                     )
-                    InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.reader_previous_result), { show(if (active <= 0) rows.size - 1 else active - 1) }, modifier = Modifier.testTag("docSearchPrevious"), tint = ink.onSurface)
-                    InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.reader_next_result), { show(if (active >= rows.size - 1) 0 else active + 1) }, modifier = Modifier.testTag("docSearchNext"), tint = ink.onSurface)
+                    InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.reader_previous_result), { show(active - 1) }, modifier = Modifier.testTag("docSearchPrevious"), enabled = active > 0, tint = ink.onSurface)
+                    InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.reader_next_result), { show(active + 1) }, modifier = Modifier.testTag("docSearchNext"), enabled = active < rows.size - 1, tint = ink.onSurface)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ScopeChip(label: String, on: Boolean, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = if (on) ink.onAccentContainer else ink.onSurface,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (on) ink.accentContainer else ink.surfaceRaised)
-            .then(if (on) Modifier else Modifier.border(1.dp, ink.outline, RoundedCornerShape(7.dp)))
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Tab; selected = on }
-            .padding(horizontal = 9.dp, vertical = 6.dp),
-    )
 }
 
 /** Search highlight: the match in bold on the highlighter's yellow, as in library search. */

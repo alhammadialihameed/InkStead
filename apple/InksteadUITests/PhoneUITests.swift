@@ -47,7 +47,7 @@ final class PhoneUITests: XCTestCase {
         attach(app, "notes-home")
         app.buttons["notes.pinned"].tap()
         XCTAssertTrue(app.buttons["pinned.item"].firstMatch.waitForExistence(timeout: 10), "Pinned is empty")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        PhoneLibrary.back(app)
 
         // A notebook: the pen button fans out the toolbar with More tools last.
         app.buttons["notes.allNotes"].tap()
@@ -96,6 +96,12 @@ final class PhoneUITests: XCTestCase {
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
         for id in ["tool.fan", "tool.penBox", "tool.width", "tool.moreTools", "editor.fingerDrawing"] {
+            // A narrow tray (the iPhone SE, the Duo's cover) drops the width first (PhoneToolBar's ViewThatFits).
+            if id == "tool.width", !app.buttons[id].firstMatch.exists {
+                let tray = app.descendants(matching: .any)["phoneTray"].firstMatch.frame
+                XCTAssertLessThan(tray.width, 420, "no width button on a tray \(tray.width) pt wide")
+                continue
+            }
             let frame = app.buttons[id].firstMatch.frame
             XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.01, "\(id) is \(frame.size)")
         }
