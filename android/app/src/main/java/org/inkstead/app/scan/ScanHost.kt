@@ -63,6 +63,7 @@ import org.inkstead.inkdesign.InkButtonStyle
  * scan's screens cover it until the pages are saved or thrown away. The system scanner runs as its
  * own activity; without one, Inkstead's camera screen stands in.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ScanHost(
     repository: InkRepository,
