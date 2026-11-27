@@ -52,6 +52,13 @@ final class ShapeToolUITests: XCTestCase {
         }
         let rectangle = app.buttons["shape.rectangle"].firstMatch
         XCTAssertTrue(rectangle.waitForExistence(timeout: 5), "the shape panel did not open")
+        // e2-shapes: the six fills, Arrows as one control, and the new shapes ringed and said to be new.
+        for fill in ["white", "yellow", "green", "pink", "blue", "orange"] {
+            XCTAssertTrue(app.buttons["shape.fill.\(fill)"].firstMatch.exists, "no \(fill) fill")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["shape.arrows"].firstMatch.exists, "no Arrows control")
+        let newShapes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shape.' AND value == 'New'"))
+        XCTAssertGreaterThan(newShapes.count, 0, "no shape is marked new")
         rectangle.tap()
         XCTAssertTrue(wait { !rectangle.exists }, "the panel stayed open")
         drag(canvas, from: CGVector(dx: 0.3, dy: 0.7), to: CGVector(dx: 0.6, dy: 0.8))

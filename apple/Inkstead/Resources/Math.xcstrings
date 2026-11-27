@@ -47,6 +47,29 @@
         }
       }
     },
+    "%1$@ is a name without a value here, so it gets a slider. It starts at %1$@ from this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is a name without a value here, so it gets a slider. It starts at %1$@ from this page."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is hier een naam zonder waarde en krijgt dus een schuifregelaar. Die begint bij %1$@ van deze pagina."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ اسم بلا قيمة هنا، فله شريط تمرير. يبدأ من قيمة %1$@ في هذه الصفحة."
+          }
+        }
+      }
+    },
     "%@ changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -498,6 +521,29 @@
         }
       }
     },
+    "Couldn't read the sum. Write it a bit larger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the sum. Write it a bit larger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De som kon niet worden gelezen. Schrijf hem iets groter."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة العملية. اكتبها بحجم أكبر قليلًا."
+          }
+        }
+      }
+    },
     "Crossing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -820,6 +866,29 @@
         }
       }
     },
+    "Graph of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph of %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafiek van %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسم بياني لـ %@"
+          }
+        }
+      }
+    },
     "Grid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -931,6 +1000,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invoegen als formule"
+          }
+        }
+      }
+    },
+    "Insert graph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert graph"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg grafiek in"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدرج الرسم البياني"
+          }
+        }
+      }
+    },
+    "Insert result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert result"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg uitkomst in"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدرج النتيجة"
           }
         }
       }
@@ -1602,6 +1717,75 @@
         }
       }
     },
+    "Solve works with one unknown; here it is %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solve works with one unknown; here it is %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oplossen werkt met één onbekende; hier is dat %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحل يعمل مع مجهول واحد؛ وهو هنا %@."
+          }
+        }
+      }
+    },
+    "Solved for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solved for %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opgelost voor %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحل لـ %@"
+          }
+        }
+      }
+    },
+    "Symbols" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbols"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رموز"
+          }
+        }
+      }
+    },
     "Tap a curve to see its coordinates. Drag to move the view and pinch to zoom." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1621,6 +1805,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tik op een kromme om de coördinaten te zien. Sleep om de weergave te verschuiven en knijp om te zoomen."
+          }
+        }
+      }
+    },
+    "The formula shows here as you type." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The formula shows here as you type."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De formule verschijnt hier terwijl je typt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تظهر الصيغة هنا أثناء الكتابة."
           }
         }
       }
@@ -1786,6 +1993,52 @@
         }
       }
     },
+    "Turn on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanzetten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل"
+          }
+        }
+      }
+    },
+    "Turn on live math? Answers appear after = as you write." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on live math? Answers appear after = as you write."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live rekenen aanzetten? Antwoorden verschijnen na = terwijl je schrijft."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل الرياضيات الحية؟ تظهر الإجابات بعد = أثناء الكتابة."
+          }
+        }
+      }
+    },
     "Type a formula or LaTeX" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1874,6 +2127,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تراجع"
+          }
+        }
+      }
+    },
+    "Unknown here: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown here: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onbekend hier: %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجهول هنا: %@"
           }
         }
       }

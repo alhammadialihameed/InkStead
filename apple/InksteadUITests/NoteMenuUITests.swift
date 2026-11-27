@@ -111,6 +111,9 @@ final class NoteMenuUITests: XCTestCase {
 
         moreRow(app, "editor.readMode").tap()
         XCTAssertTrue(moreRow(app, "editor.readMode").label.contains("Leave"), "Read mode didn't start")
+        // While reading, what would change the pages is dimmed (T5), not offered and then ignored.
+        XCTAssertFalse(app.buttons["editor.addPage"].firstMatch.isEnabled, "Add page is on in read mode")
+        XCTAssertFalse(app.buttons["editor.changePaper"].firstMatch.isEnabled, "Change paper is on in read mode")
         app.buttons["editor.readMode"].firstMatch.tap()
 
         let count = pageCount(app)
@@ -221,6 +224,8 @@ final class NoteMenuUITests: XCTestCase {
     func testThePageMenuIsASheetOnAnIPhone() throws {
         try XCTSkipIf(isPad, "the iPhone's page menu")
         let app = open()
+        // The open Duo has the iPad layout, where the page menu is a menu, not a sheet.
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         moreRow(app, "editor.overview").tap()
         let page = app.descendants(matching: .any).matching(identifier: "overview.page.1").firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5), "the overview did not open")
@@ -235,9 +240,19 @@ final class NoteMenuUITests: XCTestCase {
             XCTAssertTrue(row.exists, "\(id) is not in the sheet")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }
-        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
-        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
+        // From the sheet's title bar: the sheet is full height only (.large), and on the Duo's cover its top is 8 pt
+        // from the screen's edge, where a drag from the grabber is the system's own top-edge gesture and never reaches
+        // the sheet (batch 2: three drags, the sheet stayed). The title bar sits clear of that edge and drags the sheet,
+        // not its list. Up to three tries.
+        let bar = sheet.navigationBars.firstMatch
+        for _ in 0..<3 where sheet.exists {
+            let start = bar.exists
+                ? bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                : sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 44))
+            start.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            _ = sheet.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 3), "a swipe down did not close the sheet")
         XCTAssertTrue(page.exists, "the overview closed with the sheet")
     }
 }
