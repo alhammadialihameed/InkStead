@@ -392,7 +392,8 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                     Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
                 }
                 Text(
-                    stringResource(R.string.scan_denied_title),
+                    // Flow 10 bug: a device without a camera is not a permission problem.
+                    stringResource(if (noCamera) R.string.scan_no_camera_title else R.string.scan_denied_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ink.onSurface,
@@ -412,8 +413,14 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanOpenSettings"))
                 }
-                InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"))
-                InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
+                // Without a camera, Import is the only way on: the primary button, and Close (design).
+                InkButton(
+                    stringResource(R.string.scan_import_instead),
+                    onImport,
+                    style = if (noCamera) InkButtonStyle.Primary else InkButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"),
+                )
+                InkButton(stringResource(if (noCamera) R.string.close else R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
             }
         }
     }

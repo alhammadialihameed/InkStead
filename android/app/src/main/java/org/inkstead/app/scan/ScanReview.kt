@@ -427,13 +427,27 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
             }
             val handle = 44.dp
             val half = with(density) { handle.toPx() / 2 }
+            // Flow 10 bug (crop-handles.json): TalkBack moves a corner with actions, no dragging needed.
+            val moveWords = listOf(R.string.scan_move_up, R.string.scan_move_down, R.string.scan_move_left, R.string.scan_move_right).map { stringResource(it) }
+            val steps = listOf(0f to -0.02f, 0f to 0.02f, -0.02f to 0f, 0.02f to 0f)
             draft.corners.forEachIndexed { i, c ->
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .absoluteOffset { IntOffset((left + c.x * w - half).roundToInt(), (top + c.y * h - half).roundToInt()) }
                         .size(handle)
-                        .semantics { contentDescription = names[i]; role = Role.Button }
+                        .semantics {
+                            contentDescription = names[i]
+                            role = Role.Button
+                            customActions = moveWords.mapIndexed { k, word ->
+                                CustomAccessibilityAction(word) {
+                                    val p = current.corners[i]
+                                    val (dx, dy) = steps[k]
+                                    onDraft(current.move(i, (p.x + dx).coerceIn(0f, 1f), (p.y + dy).coerceIn(0f, 1f)))
+                                    true
+                                }
+                            }
+                        }
                         .pointerInput(i, w, h) {
                             detectDragGestures { change, delta ->
                                 change.consume()

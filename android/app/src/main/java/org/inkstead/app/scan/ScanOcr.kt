@@ -225,17 +225,31 @@ object ScanOcr {
             val plan = api.ocrPlan(path, count, openPage, textLayer)
             var (done, total) = api.ocrProgress(path, count, textLayer)
             post(path, OcrState(done, total, running = true))
+            // Flow 10 bug: one page that can't be read (a broken picture, a recognizer error) is skipped and counted;
+            // the others go on.
+            var skipped = 0
             for (page in plan) {
                 while (path in paused) Thread.sleep(PAUSE_POLL_MS)
-                val size = doc.pageSize(page)
-                val scale = (RENDER_LONG_SIDE / maxOf(size.width, size.height)).coerceIn(1f, 4f)
-                val png = doc.renderPage(page, scale)
-                val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: continue
-                val gray = ScanImages.grayPixels(bitmap)
-                api.ocrPage(path, page, "pt", size.width.toDouble(), size.height.toDouble(), bitmap.width, bitmap.height, gray, langs)
-                bitmap.recycle()
+                val read = runCatching {
+                    val size = doc.pageSize(page)
+                    val scale = (RENDER_LONG_SIDE / maxOf(size.width, size.height)).coerceIn(1f, 4f)
+                    val png = doc.renderPage(page, scale)
+                    val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size) ?: error("Page ${page + 1} has no picture")
+                    try {
+                        val gray = ScanImages.grayPixels(bitmap)
+                        api.ocrPage(path, page, "pt", size.width.toDouble(), size.height.toDouble(), bitmap.width, bitmap.height, gray, langs)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+                if (read.isFailure) {
+                    android.util.Log.w("ScanOcr", "Page ${page + 1} of a scan could not be read", read.exceptionOrNull())
+                    skipped++
+                    post(path, OcrState(done, total - skipped, running = done < total - skipped, skipped = skipped))
+                    continue
+                }
                 done++
-                post(path, OcrState(done, total, running = done < total))
+                post(path, OcrState(done, total - skipped, running = done < total - skipped, skipped = skipped))
                 val l = synchronized(listeners) { listeners.toList() }
                 main.post { l.forEach { it(path, page) } }
             }
