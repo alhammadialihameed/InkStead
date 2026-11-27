@@ -86,6 +86,7 @@ enum SettingsRestore {
             lock.setQuickCapture(true)
         case .accessibility:
             DisplaySettings.shared.setContrast(.system)
+            DisplaySettings.shared.setTransparency(.system)
             settings.setMotionChoice(.system)
             settings.setFlag(SyncedSetting.colorBlindMarks, false)
             settings.setFlag(SyncedSetting.readHandwriting, true)

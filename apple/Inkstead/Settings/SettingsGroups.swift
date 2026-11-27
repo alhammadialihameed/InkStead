@@ -964,6 +964,15 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.reduceMotion")
             .settingsRow("settings.reduceMotion")
+            // pf-apple: the glass bars and panels as solid surfaces, System / On / Off like the two above.
+            InkPicker(selection: Binding(get: { display.transparency }, set: { display.setTransparency($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                SettingLabel(Text(verbatim: L10n.tr("Reduce transparency")),
+                             detail: Text(verbatim: L10n.tr("Solid bars and panels instead of glass")), scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.reduceTransparency")
+            .settingsRow("settings.reduceTransparency")
             InkToggle(isOn: flag(SyncedSetting.colorBlindMarks)) {
                 SettingLabel(Text(verbatim: L10n.tr("Colors for color blindness")),
                              detail: Text(verbatim: L10n.tr("Highlight colors also get a shape, so they are told apart by more than hue")),

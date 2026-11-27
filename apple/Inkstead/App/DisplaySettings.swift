@@ -18,6 +18,8 @@ final class DisplaySettings {
     static let contrastKey = "a11y.increaseContrast"
     /// Increase contrast as System, On or Off (flow 8, spec 09 UI-22).
     static let contrastChoiceKey = "a11y.contrast"
+    /// Reduce transparency as System, On or Off on this device (flow 8, pf-apple).
+    static let transparencyKey = "a11y.reduceTransparency"
     /// Eye comfort's schedule from sunset to sunrise on this device (flow 8, pick-schedule).
     static let sunsetKey = "ui.eyeComfortSunset"
 
@@ -40,6 +42,9 @@ final class DisplaySettings {
     /// stronger lines (UI-22). Follows the system's Increase Contrast unless
     /// it is set On or Off here.
     private(set) var contrast: A11yChoice
+    /// Reduce transparency (flow 8): glass bars and panels show their solid token. Follows the system's Reduce
+    /// Transparency unless it is set On or Off here.
+    private(set) var transparency: A11yChoice
     /// Eye comfort's schedule runs from sunset to sunrise, estimated from
     /// the time zone (no location is asked for).
     private(set) var eyeComfortSunset: Bool
@@ -55,6 +60,7 @@ final class DisplaySettings {
         // The switch before System / On / Off: on is On, off follows the system.
         contrast = A11yChoice(rawValue: defaults.string(forKey: Self.contrastChoiceKey) ?? "")
             ?? (defaults.bool(forKey: Self.contrastKey) ? .on : .system)
+        transparency = A11yChoice(rawValue: defaults.string(forKey: Self.transparencyKey) ?? "") ?? .system
         eyeComfortSunset = defaults.bool(forKey: Self.sunsetKey)
         UIView.setAnimationsEnabled(!eink)
     }
@@ -68,6 +74,11 @@ final class DisplaySettings {
         contrast = choice
         defaults.set(choice.rawValue, forKey: Self.contrastChoiceKey)
         defaults.removeObject(forKey: Self.contrastKey)
+    }
+
+    func setTransparency(_ choice: A11yChoice) {
+        transparency = choice
+        defaults.set(choice.rawValue, forKey: Self.transparencyKey)
     }
 
     func setEyeComfortSunset(_ on: Bool) {

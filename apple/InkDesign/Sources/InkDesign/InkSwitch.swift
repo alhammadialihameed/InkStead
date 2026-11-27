@@ -127,6 +127,7 @@ struct InkSwitchRow: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     /// From the middle of the label's first line down to its baseline, so the switch stays centered on the first line
@@ -135,7 +136,7 @@ struct InkSwitchRow: View {
     @State private var onOffLabels = false
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     var body: some View {

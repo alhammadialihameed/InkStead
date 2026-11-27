@@ -193,6 +193,7 @@ enum SettingsSearch {
             entry(CL.tr("Crash reports"), .privacy, L10n.tr("diagnostics, bugs, reports, privacy, errors"), .page(.crashReports)),
             entry(L10n.tr("Text size"), .accessibility, L10n.tr("font, bigger, smaller, zoom"), .row("settings.textSize")),
             entry(L10n.tr("Increase contrast"), .accessibility, L10n.tr("dark, lines, visibility"), .row("settings.contrast")),
+            entry(L10n.tr("Reduce transparency"), .accessibility, L10n.tr("glass, blur, solid"), .row("settings.reduceTransparency")),
             entry(L10n.tr("Reduce motion"), .accessibility, L10n.tr("animation, movement"), .row("settings.reduceMotion")),
             entry(L10n.tr("Colors for color blindness"), .accessibility, L10n.tr("color blind, colour, shapes, highlight, hue"), .row("settings.colorBlind")),
             entry(AO.tr("Tap timeout"), .accessibility, AO.tr("tremor, motor, slow, gesture, fingers"), .row("settings.a11yTapTimeout")),

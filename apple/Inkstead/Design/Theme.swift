@@ -53,6 +53,9 @@ private struct InkThemed: ViewModifier {
             // The elements in InkDesign read these instead of the app's settings.
             .environment(\.inkEInk, eink)
             .environment(\.inkReduceMotion, settings.reduceMotion)
+            .environment(\.inkReduceMotionOff, settings.reduceMotionOff)
+            .environment(\.inkReduceTransparency, display.transparency == .on)
+            .environment(\.inkReduceTransparencyOff, display.transparency == .off)
             .environment(\.locale, settings.localeOverride ?? locale)
             .environment(\.layoutDirection, settings.layoutDirectionOverride ?? layoutDirection)
             .tint(colors.accent)
