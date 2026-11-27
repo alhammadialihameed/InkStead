@@ -54,6 +54,12 @@ object MlKitInkReader : HandwritingReader {
         }
     }
 
+    override fun prepare(langs: List<String>) {
+        val identifier = langs.firstNotNullOfOrNull(::identifier) ?: return
+        val model = DigitalInkRecognitionModel.builder(identifier).build()
+        Tasks.await(RemoteModelManager.getInstance().download(model, DownloadConditions.Builder().build()), DOWNLOAD_S, TimeUnit.SECONDS)
+    }
+
     override fun hasModel(langs: List<String>): Boolean {
         val identifier = langs.firstNotNullOfOrNull(::identifier) ?: return true
         val model = DigitalInkRecognitionModel.builder(identifier).build()

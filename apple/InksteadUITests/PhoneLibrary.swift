@@ -148,12 +148,60 @@ enum PhoneLibrary {
         }
         if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
         let notebook = notebooks.firstMatch
-        for _ in 0..<4 where !notebook.waitForExistence(timeout: 3) { app.swipeUp() }
+        // Until it can be tapped, not only until it exists: on the open Duo the content column's tiles are 284 pt
+        // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
+        // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
+        let grid = app.scrollViews.containing(.button, identifier: "library.notebook").firstMatch
+        for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
+            if grid.exists { grid.swipeUp() } else { app.swipeUp() }
+        }
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
         // Once the editor opens the notebook is no longer on screen, so no second tap goes out.
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(tap(notebook, until: canvas, in: app, wait: 15, keepTabs: true),
                       "canvas not shown", file: file, line: line)
         return canvas
+    }
+}
+
+@MainActor
+enum SidebarList {
+    /// The iPad sidebar's row `id`, scrolled into view. The system sidebar list (List(.sidebar), #778) makes only the
+    /// rows on screen, so a row below the fold is not in the tree until the list itself scrolls; `app.swipeUp()`
+    /// scrolls the content beside it (run 4: "Tasks not in the sidebar" with the demo library's folders).
+    static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let row = app.buttons[id].firstMatch
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
+        // Clear of the sync card pinned at the sidebar's foot too: a row scrolled under it counts as hittable, but a
+        // tap there opens Sync and devices (run 6: Study and Tasks never opened, Settings did).
+        let card = app.buttons["sidebar.sync"].firstMatch
+        func clear() -> Bool {
+            guard row.exists, row.isHittable else { return false }
+            guard card.exists, card.frame.height > 0 else { return true }
+            return row.frame.maxY <= card.frame.minY - 4
+        }
+        for _ in 0..<8 where !clear() {
+            guard list.exists else { app.swipeUp(); continue }
+            // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
+            // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
+            // landscape, so its middle is near the edge).
+            let frame = list.frame
+            let visibleMinX = max(frame.minX, 0)
+            let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = row.waitForExistence(timeout: 1)
+        }
+        // Until the list has stopped: a tap on a list that is still gliding only stops it and opens nothing (run 5:
+        // Study and Tasks were found, but their screens didn't open).
+        var last = row.exists ? row.frame : .null
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = row.exists ? row.frame : .null
+            if now == last { break }
+            last = now
+        }
+        return row
     }
 }
