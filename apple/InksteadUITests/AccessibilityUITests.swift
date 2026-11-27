@@ -44,6 +44,8 @@ final class AccessibilityUITests: XCTestCase {
         audit(app, "notebook editor", describingElementsOffScreen: false, into: &issues)
 
         app.buttons["editor.back"].firstMatch.tap()
+        // On the iPhone Settings is on each tab's first screen, not on All notes pushed over Notes (HIG: Tab bars).
+        if !PhoneLibrary.usesTabletShell(app) { PhoneTabs.tab(app, "Today").tap() }
         let settings = app.buttons["settings.open"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "settings button not found")
         settings.tap()
@@ -85,7 +87,8 @@ final class AccessibilityUITests: XCTestCase {
     func testLockScreen() throws {
         // App lock on, and no passcode on the simulator: the lock screen stays.
         // Quoted: a launch argument is read as a property list, and the setting is a JSON string.
-        let app = launch(["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#])
+        // Not on to All notes: the lock screen covers the tabs (b5c iPhone: "notes.allNotes not hittable").
+        let app = launch(["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#], toAllNotes: false)
         let unlock = app.buttons["applock.unlock"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), "lock screen not shown")
         // The checks the audit makes, by hand: the lock window sits above the
@@ -114,7 +117,9 @@ final class AccessibilityUITests: XCTestCase {
         // The search field's placeholder wraps to two lines and shows whole
         // (checked on screen); the audit still calls it clipped.
         // So does the sample's title in its Recent card, on two lines.
-        Self.allowedTruncation = [app.buttons["sidebar.search"].firstMatch.staticTexts.firstMatch.label, "Welcome to Inkstead"]
+        // The sidebar's Search row in the tablet shell; the iPhone's All notes has no search field of its own.
+        let search = app.buttons["sidebar.search"].firstMatch
+        Self.allowedTruncation = (search.exists ? [search.staticTexts.firstMatch.label] : []) + ["Welcome to Inkstead"]
         audit(app, "library at the largest text size", types: [.dynamicType, .textClipped], into: &issues)
         // On screen, but the tall tile can still read as not hittable.
         notebook.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -128,7 +133,7 @@ final class AccessibilityUITests: XCTestCase {
     // MARK: Helpers
 
     @MainActor
-    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+    private func launch(_ arguments: [String] = [], toAllNotes: Bool = true) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
@@ -139,7 +144,7 @@ final class AccessibilityUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if !PhoneLibrary.usesTabletShell(app) {
+        if toAllNotes, !PhoneLibrary.usesTabletShell(app) {
             PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }

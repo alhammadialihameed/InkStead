@@ -12,7 +12,8 @@ final class TasksUITests: XCTestCase {
 
     @MainActor
     func testFilterAndDateATask() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The iPad in landscape, its sidebar beside the content; the iPhone has the Tasks tab.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"]
         app.launchArguments += UITestLaunch.fresh()
@@ -20,8 +21,9 @@ final class TasksUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
 
-        let tasks = SidebarList.row(app, "sidebar.tasks")
-        XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar")
+        // The iPhone has no sidebar: Tasks is a tab there (b5c: "Tasks not in the sidebar" on the iPhone).
+        let tasks = PhoneLibrary.usesTabletShell(app) ? SidebarList.row(app, "sidebar.tasks") : PhoneTabs.tab(app, "Tasks")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")
         tasks.tap()
 
         // The sample's tasks have no date: No date starts folded.
