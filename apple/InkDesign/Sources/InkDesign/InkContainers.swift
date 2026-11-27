@@ -100,10 +100,11 @@ private struct InkCardButtonBody<Label: View>: View {
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let shape = RoundedRectangle(cornerRadius: InkCardMetrics.radius, style: .continuous)
         label
             .foregroundStyle(isEnabled ? CardTokens.title(colors) : CardTokens.disabled(colors))
@@ -138,6 +139,7 @@ public struct InkSectionHeader: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     /// - Parameters:
@@ -161,7 +163,7 @@ public struct InkSectionHeader: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         HStack(spacing: Tokens.Spacing.s2) {
             Button {
                 guard foldable else { return }

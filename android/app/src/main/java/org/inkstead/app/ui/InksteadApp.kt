@@ -1451,7 +1451,7 @@ private fun TabletFrame(
             )
             Scaffold(
                 topBar = {
-                    FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch) {
+                    FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch.takeIf { place != Place.Search }) {
                         // + (New flashcard) on Study (#185, decision 11A).
                         if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction()
                     }
@@ -1513,7 +1513,8 @@ private fun PhoneFrame(
                     title = if (selected == PhoneTab.Notes) placeTitle(place) else stringResource(selected.label),
                     onBack = if (selected == PhoneTab.Notes) onBack else null,
                     onQuickOpen = onQuickOpen,
-                    onSearch = onSearch,
+                    // No Search button while Search is open (`f5_search`).
+                    onSearch = onSearch.takeIf { place != Place.Search },
                     // Flow 1 (`f9_today_phone`): Settings sits on Today's top bar, not on the Notes home.
                     onSettings = if (selected == PhoneTab.Today) onOpenSettings else null,
                 ) {

@@ -40,6 +40,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     public init(selection: Binding<Value>, choices: [InkChoice<Value>], arrangement: Arrangement = .stacked) {
@@ -49,7 +50,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     }
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     public var body: some View {
@@ -220,10 +221,11 @@ private struct InkChoiceCardPressed<Label: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         label
             .scaleEffect(pressed && motion.moves ? 0.98 : 1)
             .animation(motion.movement(Tokens.Motion.crossfade), value: pressed)

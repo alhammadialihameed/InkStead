@@ -134,19 +134,19 @@ struct CanvasEditorSheets: ViewModifier {
             .onChange(of: model.canvasSheet) { _, sheet in
                 if let kind = CanvasFileImport(sheet) { importing = kind }
             }
-            .confirmationDialog(
-                model.pendingEvent?.title ?? "",
+            .inkAlert(
+                Text(verbatim: model.pendingEvent?.title ?? ""),
                 isPresented: Binding(get: { model.pendingEvent != nil }, set: { if !$0 { model.pendingEvent = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button(CanvasL10n.tr("Put on page")) {
-                    if let event = model.pendingEvent { model.putOnPage(event) }
-                    model.pendingEvent = nil
-                }
-                Button(CanvasL10n.tr("Cancel"), role: .cancel) { model.pendingEvent = nil }
-            } message: {
-                Text(canvas: "Calendar events are shown here, not saved in the notebook. Put on page makes a text box you keep.")
-            }
+                message: Text(canvas: "Calendar events are shown here, not saved in the notebook. Put on page makes a text box you keep."),
+                actions: [
+                    InkAlertAction(Text(canvas: "Cancel"), role: .cancel) { model.pendingEvent = nil },
+                    // The event is taken when the dialog is built: closing it clears `pendingEvent` first.
+                    InkAlertAction(Text(canvas: "Put on page")) { [event = model.pendingEvent] in
+                        if let event { model.putOnPage(event) }
+                        model.pendingEvent = nil
+                    },
+                ]
+            )
     }
 }
 

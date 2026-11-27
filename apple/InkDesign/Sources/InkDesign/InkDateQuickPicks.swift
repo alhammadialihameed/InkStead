@@ -15,6 +15,7 @@ public struct InkDateQuickPicks<Value: Hashable>: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     public init(selection: Binding<Value?>, picks: [InkSegment<Value>]) {
@@ -23,7 +24,7 @@ public struct InkDateQuickPicks<Value: Hashable>: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         // Picks flow onto as many lines as they need; at large sizes one per line.
         InkFlowLayout(spacing: Tokens.Spacing.s2) {
             ForEach(Array(picks.enumerated()), id: \.element.id) { index, pick in
