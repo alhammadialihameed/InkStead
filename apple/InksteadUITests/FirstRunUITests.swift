@@ -58,14 +58,14 @@ final class FirstRunUITests: XCTestCase {
         if general.waitForExistence(timeout: 5) { general.tap() }
         // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
         let again = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
-                                                     "settings.welcome", "Start the welcome tour again")).firstMatch
+                                                     "settings.welcome", "Show the welcome again")).firstMatch
         // Swipe the General list itself (two columns on an iPad); the list makes a row only when it scrolls into view.
         let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
         for _ in 0..<6 where !(again.exists && again.isHittable) {
             let list: XCUIElement = generalList.exists ? generalList : app
             list.swipeUp()
         }
-        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Start the welcome tour again")
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Show the welcome again")
         again.tap()
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5), "the welcome did not come back")
     }

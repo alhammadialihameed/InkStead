@@ -225,17 +225,25 @@ private struct AppLockCover: View {
     }
 }
 
-/// The blank screen the app switcher shows.
-private struct AppLockShield: View {
+/// The blank screen the app switcher shows (flow 8, app-switcher): the mark
+/// and the name, no titles and no pages. Also Settings › Privacy's preview.
+struct AppLockShield: View {
     @Environment(\.inkColors) private var colors
+    /// The mark, growing with the text.
+    @ScaledMetric(relativeTo: .title) private var mark: CGFloat = 72
 
     var body: some View {
         ZStack {
             colors.surface.ignoresSafeArea()
-            Image(systemName: "lock.fill")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
+            VStack(spacing: Tokens.Spacing.s3) {
+                BrandMark()
+                    .frame(height: mark)
+                Text(verbatim: "Inkstead")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "Inkstead"))
         }
     }
 }
@@ -246,6 +254,20 @@ struct AppLockScreen: View {
     let controller: AppLockController
 
     @Environment(\.inkColors) private var colors
+
+    /// "Unlock with Face ID" and its symbol; plain "Unlock" without biometry.
+    private var unlockTitle: String {
+        BiometricKey.kind == nil ? EL.tr("Unlock") : EL.tr("Unlock with \(BiometricKey.name)")
+    }
+
+    private var unlockSymbol: String {
+        switch BiometricKey.kind {
+        case .faceID: "faceid"
+        case .touchID: "touchid"
+        case .opticID: "opticid"
+        default: "lock.open"
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -261,19 +283,29 @@ struct AppLockScreen: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
-                Text(verbatim: EL.tr("Unlock with \(BiometricKey.kind == nil ? EL.tr("your passcode") : BiometricKey.name) to see your notes."))
+                Text(verbatim: EL.tr("Your notes stay hidden until you unlock."))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
                 InkButton(variant: .primary) {
                     Task { await controller.unlock() }
                 } label: {
-                    Text(verbatim: EL.tr("Unlock"))
+                    Label(unlockTitle, systemImage: unlockSymbol)
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
                 .tint(colors.accent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("applock.unlock")
+                // Flow 8: a blank note over the lock, when quick capture is allowed.
+                if controller.capturesWhileLocked {
+                    InkButton(variant: .secondary) {
+                        KnowledgeActions.shared.request = .capture(kind: "note", via: "app")
+                    } label: {
+                        Label(EL.tr("Quick note"), systemImage: "square.and.pencil")
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
+                    }
+                    .accessibilityIdentifier("applock.quickNote")
+                }
             }
             .padding(Tokens.Spacing.s8)
             .frame(maxWidth: 400)

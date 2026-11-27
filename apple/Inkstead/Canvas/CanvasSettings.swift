@@ -284,59 +284,50 @@ struct CanvasSettingsView: View {
                     .accessibilityIdentifier("settings.palm")
                 }
                 .settingsRow("settings.palm")
-                Picker(selection: $settings.doubleTapAction) {
-                    Text(canvas: "Follow system").tag("system")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Show color palette").tag("palette")
-                    Text(canvas: "Undo").tag("undo")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    SettingLabel(Text(canvas: "Double tap"), scope: .thisDevice)
+                // Apple Pencil and hover are an iPad's (flow 8: Apple Pencil rows on iPad only).
+                if DeviceName.isPad {
+                    Picker(selection: $settings.doubleTapAction) {
+                        Text(canvas: "Follow system").tag("system")
+                        Text(canvas: "Switch to eraser").tag("eraser")
+                        Text(canvas: "Switch to previous tool").tag("previous")
+                        Text(canvas: "Show color palette").tag("palette")
+                        Text(canvas: "Undo").tag("undo")
+                        Text(canvas: "Nothing").tag("nothing")
+                    } label: {
+                        SettingLabel(Text(canvas: "Double tap"), scope: .thisDevice)
+                    }
+                    .accessibilityIdentifier("settings.doubleTap")
+                    .settingsRow("settings.doubleTap")
+                    Picker(selection: $settings.squeezeAction) {
+                        Text(canvas: "Context palette").tag("palette")
+                        Text(canvas: "Switch to eraser").tag("eraser")
+                        Text(canvas: "Switch to previous tool").tag("previous")
+                        Text(canvas: "Laser pointer").tag("laser")
+                        Text(canvas: "Nothing").tag("nothing")
+                    } label: {
+                        SettingLabel(Text(canvas: "Squeeze"), detail: Text(verbatim: "Apple Pencil Pro"), scope: .thisDevice)
+                    }
+                    .accessibilityIdentifier("settings.squeeze")
+                    .settingsRow("settings.squeeze")
+                    toggle("Hover preview", $settings.hoverPreview)
                 }
-                .accessibilityIdentifier("settings.doubleTap")
-                .settingsRow("settings.doubleTap")
-                Picker(selection: $settings.squeezeAction) {
-                    Text(canvas: "Context palette").tag("palette")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Laser pointer").tag("laser")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    SettingLabel(Text(canvas: "Squeeze"), detail: Text(verbatim: "Apple Pencil Pro"), scope: .thisDevice)
-                }
-                .accessibilityIdentifier("settings.squeeze")
-                .settingsRow("settings.squeeze")
-                toggle("Hover preview", $settings.hoverPreview)
             } header: {
                 SettingsSectionHeader(Text(verbatim: L10n.tr("Pen and touch")))
             } footer: {
                 Text(canvas: "Pen gestures are kept on this device.")
             }
+            // Flow 8: Check your pen, a row that opens the test page.
             Section {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: "pencil.tip")
-                        .foregroundStyle(.tint)
-                        .frame(width: 40, height: 40)
-                        .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                        .accessibilityHidden(true)
-                    SettingLabel(Text(verbatim: L10n.tr("Test page and pressure")),
-                                 detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")
-                                     + " " + L10n.tr("Pressure now: \((PenPressure.choice ?? .standard).title)")))
-                    Spacer(minLength: Tokens.Spacing.s2)
-                    Button {
-                        push(.penTest)
-                    } label: {
-                        Text(verbatim: L10n.tr("Open test page"))
-                    }
-                    .buttonStyle(.inkBarProminent)
-                    .fixedSize()
-                    .accessibilityIdentifier("settings.penTest")
+                NavigationLink(value: SettingsRoute.page(.penTest)) {
+                    SettingLabel(Text(verbatim: L10n.tr("Check your pen")),
+                                 detail: Text(verbatim: DeviceName.isPad
+                                     ? L10n.tr("Write on a page and see pressure and tilt as you go.")
+                                     : L10n.tr("Write on a page and see speed as you go.")))
                 }
+                .accessibilityIdentifier("settings.penTest")
                 .settingsRow("settings.penTest")
-            } header: {
-                SettingsSectionHeader(Text(verbatim: L10n.tr("Check your pen")))
             }
+
             Section {
                 Picker(selection: $settings.holdToShape) {
                     ForEach(HoldToShape.allCases) { Text(verbatim: $0.title).tag($0) }
@@ -360,7 +351,7 @@ struct CanvasSettingsView: View {
                 toggle("Scale line width", $settings.scaleLineWidth)
                 toggle("Snap when rotating", $settings.snapWhenRotating)
                 toggle("Smart alignment", $settings.smartAlignment)
-                toggle("Snap to template grid", $settings.snapToGrid)
+                toggle("Snap objects to the grid", $settings.snapToGrid)
                 toggle("Snap to objects", $settings.snapToObjects)
             } header: {
                 SettingsSectionHeader(Text(canvas: "Lasso and objects"), scope: .thisDevice)
@@ -521,7 +512,7 @@ struct FingerHeldSection: View {
                 }
             }
         } header: {
-            SettingsSectionHeader(Text(canvas: "Finger held"), scope: .followsYou)
+            SettingsSectionHeader(Text(canvas: "Held finger"), scope: .followsYou)
         } footer: {
             Text(canvas: "Off while fingers draw (Draw with finger).")
         }

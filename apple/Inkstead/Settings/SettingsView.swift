@@ -247,7 +247,8 @@ struct AboutView: View {
             Section {
                 row("Version", value: AppInfo.version, identifier: "about.appVersion")
                 row("Core", value: CoreBridge.version(), identifier: "about.coreVersion")
-                row("Source code", value: "GPL-3.0", identifier: "about.source")
+                // The license by its name (flow 8, set-about); the source address is the owner's to add.
+                row("License", value: "GPL-3.0", identifier: "about.source")
                 NavigationLink {
                     LicensesView().settingsDone()
                 } label: {

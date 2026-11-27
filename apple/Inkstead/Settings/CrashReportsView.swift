@@ -109,7 +109,8 @@ struct CrashReportText: View {
     let text: String
 
     var body: some View {
-        ScrollView([.vertical, .horizontal]) {
+        // The text wraps, as the design's report block (flow 8, crash-report-view).
+        ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(verbatim: CL.tr("This is exactly what would be sent."))
                     .font(.footnote)
@@ -118,6 +119,8 @@ struct CrashReportText: View {
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("crash.reportText")
             }
             .padding()
@@ -153,6 +156,8 @@ struct CrashReportsSettingsView: View {
     @State private var endpoint = CrashCenter.shared.endpoint
     @State private var reports: [CrashSummary] = []
     @State private var viewing: String?
+    @State private var confirmsDeleteAll = false
+    @Environment(\.inkColors) private var colors
 
     private var center: CrashCenter { CrashCenter.shared }
 
@@ -164,6 +169,8 @@ struct CrashReportsSettingsView: View {
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("crash.setting")
+            } header: {
+                Text(verbatim: CL.tr("When Inkstead crashes"))
             } footer: {
                 Text(verbatim: CL.tr("A report holds the app version, device model, memory and where the crash happened. Never note content, file names or identifiers."))
             }
@@ -184,7 +191,7 @@ struct CrashReportsSettingsView: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("crash.address")
                     if !endpoint.isValid {
-                        Text(verbatim: CL.tr("That address doesn't look right.")).foregroundStyle(.red)
+                        Text(verbatim: CL.tr("That address doesn't look right.")).foregroundStyle(colors.danger)
                     }
                 }
                 if endpoint.kind == .inkstead, !CrashCore.hasBuiltInServer {
@@ -194,8 +201,14 @@ struct CrashReportsSettingsView: View {
             }
             Section {
                 if reports.isEmpty {
-                    Text(verbatim: DeviceName.isPad ? CL.tr("No crash reports on this iPad.") : CL.tr("No crash reports on this iPhone."))
-                        .foregroundStyle(.inkMuted)
+                    // Flow 8 (crash-reports-empty): a check and the words.
+                    Label {
+                        Text(verbatim: DeviceName.isPad ? CL.tr("No crash reports on this iPad.") : CL.tr("No crash reports on this iPhone."))
+                            .foregroundStyle(.inkMuted)
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                            .foregroundStyle(colors.success)
+                    }
                 }
                 ForEach(reports) { report in
                     InkTapArea(inList: true) {
@@ -219,9 +232,9 @@ struct CrashReportsSettingsView: View {
                             reload()
                         }
                     }
+                    // Asks first (flow 8, crash-delete).
                     InkButton(CL.tr("Delete all"), variant: .quietDanger, role: .destructive) {
-                        try? center.backend?.deleteAll()
-                        reload()
+                        confirmsDeleteAll = true
                     }
                     .accessibilityIdentifier("crash.deleteAll")
                 }
@@ -244,6 +257,18 @@ struct CrashReportsSettingsView: View {
         }
         .navigationTitle(CL.tr("Crash reports"))
         .navigationDestination(item: $viewing) { CrashReportText(text: $0).settingsDone() }
+        .inkAlert(
+            Text(verbatim: reports.count == 1 ? CL.tr("Delete 1 crash report?") : CL.tr("Delete \(reports.count) crash reports?")),
+            isPresented: $confirmsDeleteAll,
+            message: Text(verbatim: CL.tr("They are removed from this device. Reports already sent stay with whoever got them.")),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: CL.tr("Delete")), role: .destructive) {
+                    try? center.backend?.deleteAll()
+                    reload()
+                },
+            ]
+        )
         .onAppear(perform: reload)
         .onChange(of: setting) { _, value in center.setting = value }
         .onChange(of: endpoint) { _, value in

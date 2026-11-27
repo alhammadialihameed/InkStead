@@ -26,6 +26,8 @@ struct EncryptionSettingsView: View {
     @State private var sheet: Sheet?
     @State private var biometricsOn = false
     @State private var confirmsRemoveCode = false
+    /// The notebook or folder whose encryption is about to go.
+    @State private var removing: String?
     @State private var error: String?
 
     private var info: EncryptionInfo { store.encryption }
@@ -34,10 +36,14 @@ struct EncryptionSettingsView: View {
         List {
             if !info.isSetUp {
                 Section {
-                    Text(verbatim: EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
+                    Text(verbatim: DeviceName.isPad
+                        ? EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet.")
+                        : EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPhone, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    InkButton(EL.tr("Choose a password"), variant: .quiet) { sheet = .setUp }
+                    // Flow 8 (enc-settings-off): the page's one action, prominent.
+                    InkButton(EL.tr("Choose a password"), systemImage: "lock", variant: .primary) { sheet = .setUp }
+                        .fixedSize()
                         .accessibilityIdentifier("encryption.choose")
                 }
             } else {
@@ -114,11 +120,13 @@ struct EncryptionSettingsView: View {
                 }
                 Section {
                     Text(verbatim: notesCount)
-                    if !info.encryptedNotebooks.isEmpty {
-                        Text(verbatim: notebooksCount)
+                    // Flow 8 (enc-settings, enc-remove): each notebook and
+                    // folder, with Remove encryption behind a question.
+                    ForEach(info.encryptedNotebooks, id: \.self) { path in
+                        encryptedRow(path, folder: false)
                     }
-                    ForEach(info.encryptedFolders, id: \.self) { folder in
-                        Label(LibraryPath.lastComponent(folder), systemImage: "folder")
+                    ForEach(info.encryptedFolders, id: \.self) { path in
+                        encryptedRow(path, folder: true)
                     }
                 } header: {
                     Text(verbatim: EL.tr("Encrypted"))
@@ -153,6 +161,44 @@ struct EncryptionSettingsView: View {
                 },
             ]
         )
+        .inkAlert(
+            Text(verbatim: EL.tr("Remove encryption from “\(removing.map { LibraryPath.lastComponent($0) } ?? "")”?")),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            message: Text(verbatim: EL.tr("It is stored without encryption again: readable in Files and in backups.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: EL.tr("Remove encryption")), role: .destructive) {
+                    if let path = removing { removeEncryption(path) }
+                },
+            ]
+        )
+    }
+
+    /// A notebook or folder that is encrypted, with Remove encryption.
+    private func encryptedRow(_ path: String, folder: Bool) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Label(LibraryPath.lastComponent(path), systemImage: folder ? "folder" : "book.closed")
+            Spacer(minLength: Tokens.Spacing.s2)
+            InkButton(EL.tr("Remove encryption"), variant: .quietDanger, role: .destructive) { removing = path }
+                .fixedSize()
+                .disabled(!info.isUnlocked)
+                .accessibilityIdentifier("encryption.remove")
+        }
+    }
+
+    /// The core decrypts in place; the library follows on its next change.
+    private func removeEncryption(_ path: String) {
+        guard let backend = store.backend else { return }
+        Task {
+            do {
+                _ = try await Task.detached { try backend.decrypt(path) }.value
+                error = nil
+                store.changed()
+            } catch {
+                self.error = EncryptionFailure(error).message
+            }
+            store.refreshEncryption()
+        }
     }
 
     private var notebooksCount: String {
@@ -247,7 +293,7 @@ struct EncryptionSettingsView: View {
 extension EncryptionInfo {
     /// The value next to the settings row.
     var summary: String {
-        guard isSetUp else { return EL.tr("Off") }
+        guard isSetUp else { return EL.tr("Not set up") }
         return isUnlocked ? EL.tr("Unlocked") : EL.tr("Locked")
     }
 }

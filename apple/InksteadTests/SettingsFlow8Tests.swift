@@ -166,8 +166,36 @@ final class SettingsFlow8Tests: XCTestCase {
 
         XCTAssertTrue(SettingsSearch.hits("contrast").contains { $0.entry.title == "Increase contrast" && $0.entry.group == .accessibility })
         XCTAssertTrue(SettingsSearch.hits("palm").contains { $0.entry.target == .row("settings.palm") })
-        XCTAssertTrue(SettingsSearch.hits("tilt").contains { $0.entry.title == "Test page and pressure" })
+        XCTAssertTrue(SettingsSearch.hits("tilt").contains { $0.entry.title == "Check your pen" })
         XCTAssertTrue(SettingsSearch.hits("licenses").contains { $0.entry.group == .about })
+    }
+
+    func testSearchOffersApplePencilRowsOnlyOnIPad() {
+        let pencil: [SettingsTarget] = [.row("settings.doubleTap"), .row("settings.squeeze")]
+        let pad = SettingsSearch.entries(isPad: true).map(\.target)
+        let phone = SettingsSearch.entries(isPad: false).map(\.target)
+        for target in pencil {
+            XCTAssertTrue(pad.contains(target), "\(target) on iPad")
+            XCTAssertFalse(phone.contains(target), "\(target) not on iPhone")
+        }
+        XCTAssertEqual(pad.count - phone.count, pencil.count, "only Apple Pencil's rows differ")
+    }
+
+    func testSearchFindsTheRenamedRows() {
+        let phone = SettingsSearch.entries(isPad: false)
+        XCTAssertTrue(SettingsSearch.hits("welcome", in: phone).contains { $0.entry.title == "Show the welcome again" })
+        XCTAssertTrue(SettingsSearch.hits("books", in: phone).contains { $0.entry.title == "Theme for new books" })
+        XCTAssertTrue(SettingsSearch.hits("analytics", in: phone).contains { $0.entry.target == .row("settings.usage") })
+        XCTAssertTrue(SettingsSearch.hits("switcher", in: phone).contains { $0.entry.target == .row("settings.lockPreview") })
+    }
+
+    // MARK: What leaves this device
+
+    func testWhatLeavesThisDeviceNamesEachFeatureAndItsPage() {
+        let rows = PrivacyData.rows
+        XCTAssertEqual(rows.map(\.id), ["sync", "ai", "crash", "speech"])
+        XCTAssertEqual(rows.map(\.target), [.group(.sync), .page(.ai), .crashReports, .info])
+        XCTAssertTrue(rows.allSatisfy { !$0.title.isEmpty && !$0.detail.isEmpty })
     }
 
     func testRowTargetsAreUnique() {

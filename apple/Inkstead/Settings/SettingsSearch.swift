@@ -102,7 +102,19 @@ enum SettingsSearch {
             ?? candidates.first { c in query.contains { normalize(c).contains($0) } }
     }
 
-    static var index: [SettingsEntry] {
+    static var index: [SettingsEntry] { entries(isPad: DeviceName.isPad) }
+
+    /// The rows only an iPad's Pen page has (Apple Pencil).
+    static var padOnlyRows: Set<SettingsTarget> { [.row("settings.doubleTap"), .row("settings.squeeze")] }
+
+    /// Every entry; Apple Pencil's rows only on an iPad, where the Pen page
+    /// has them (flow 8, QA-8-5).
+    static func entries(isPad: Bool) -> [SettingsEntry] {
+        let all = allEntries
+        return isPad ? all : all.filter { !padOnlyRows.contains($0.target) }
+    }
+
+    private static var allEntries: [SettingsEntry] {
         let synPen = L10n.tr("pencil, stylus, Apple Pencil, shapes, lasso, eraser, ruler, handwriting")
         let synNotes = L10n.tr("markdown, tasks, templates, daily notes, todo, calendar, slides, formulas")
         let synAudio = L10n.tr("recording, microphone, sound, voice, transcription, speech, AI, model")
@@ -115,12 +127,11 @@ enum SettingsSearch {
             entry(L10n.tr("Language"), .general, L10n.tr("language, English, Dutch, Arabic, Nederlands, العربية, translation"), .row("settings.language")),
             entry(L10n.tr("Open at startup"), .general, L10n.tr("launch, open, start"), .row("settings.startup")),
             entry(L10n.tr("Resume where you left off"), .general, L10n.tr("restore, reopen, last page"), .row("settings.resume")),
-            entry(L10n.tr("Switch library"), .general, L10n.tr("folder, vault, location"), .row("settings.location")),
             entry(L10n.tr("Library location"), .general, L10n.tr("folder, storage, files, where"), .page(.location)),
             entry(L10n.tr("Show tips"), .general, L10n.tr("hints, help, tour, bubble"), .row("settings.tips")),
             entry(AO.tr("Show tips again"), .general, AO.tr("hints, help, again, reset, seen"), .row("settings.resetTips")),
             entry(AO.tr("Tips you have seen"), .general, AO.tr("hints, help, again, reset, seen"), .row("settings.tipsSeen")),
-            entry(L10n.tr("Start the welcome tour again"), .general, L10n.tr("onboarding, first run, start, introduction"), .row("settings.welcome")),
+            entry(L10n.tr("Show the welcome again"), .general, L10n.tr("onboarding, first run, start, introduction"), .row("settings.welcome")),
             entry(CG.tr("Add the Welcome notebook again"), .general, CG.tr("sample, example, starter, welcome, notebook"), .row("settings.welcomeNotebook")),
             entry(L10n.tr("Theme"), .appearance, synDark, .row("settings.theme")),
             entry(L10n.tr("Pages in dark theme"), .appearance, synDark, .row("settings.darkPages")),
@@ -134,7 +145,7 @@ enum SettingsSearch {
             entry(L10n.tr("Draw with finger"), .pen, L10n.tr("touch, stylus, pencil, finger"), .row("settings.finger")),
             entry(L10n.tr("Palm size"), .pen, L10n.tr("hand, rejection, resting"), .row("settings.palm")),
             entry(L10n.tr("Pressure curve"), .pen, L10n.tr("pressure, light, firm, sensitivity, curve"), .row("settings.pressure")),
-            entry(L10n.tr("Test page and pressure"), .pen, L10n.tr("pressure, tilt, test, check your pen"), .row("settings.penTest")),
+            entry(L10n.tr("Check your pen"), .pen, L10n.tr("pressure, tilt, test, check your pen"), .row("settings.penTest")),
             entry(CanvasL10n.tr("Hold to shape"), .pen),
             entry(CanvasL10n.tr("Scribble to erase"), .pen),
             entry(CanvasL10n.tr("Selection rule"), .pen),
@@ -153,7 +164,7 @@ enum SettingsSearch {
             entry(KL.tr("todo.txt and calendar.txt"), .markdown),
             entry(KL.tr("Slides"), .markdown),
             entry(KL.tr("Quick capture"), .markdown),
-            entry(L10n.tr("ePub theme"), .documents, L10n.tr("book, reading, sepia, night"), .row("settings.epubTheme")),
+            entry(L10n.tr("Theme for new books"), .documents, L10n.tr("book, reading, sepia, night"), .row("settings.epubTheme")),
             entry(L10n.tr("Scroll instead of pages"), .documents, L10n.tr("book, page turn, swipe"), .row("settings.epubScroll")),
             entry(AudioL10n.tr("Audio"), .audio, synAudio),
             entry(AudioL10n.tr("Quality"), .audio, "", .row("audio.settings.quality")),
@@ -175,10 +186,10 @@ enum SettingsSearch {
             entry(EL.tr("Lock Inkstead"), .privacy, L10n.tr("passcode, PIN, Face ID, fingerprint, password, biometrics"), .row("applock.toggle")),
             entry(L10n.tr("Allow quick capture while locked"), .privacy, L10n.tr("widget, shortcut"), .row("applock.quickCapture")),
             entry(L10n.tr("Lock after"), .privacy, L10n.tr("timeout, minutes, immediately"), .row("applock.after")),
-            entry(L10n.tr("See what others see"), .privacy, L10n.tr("lock screen, app switcher, preview"), .row("settings.lockPreview")),
+            entry(L10n.tr("Preview lock screen"), .privacy, L10n.tr("lock screen, app switcher, preview"), .row("settings.lockPreview")),
             entry(EL.tr("App lock"), .privacy, L10n.tr("passcode, PIN, Face ID, fingerprint, password, biometrics"), .page(.appLock)),
             entry(EL.tr("Encrypted notes"), .privacy, L10n.tr("password, private, secret, encrypt"), .page(.encryption)),
-            entry(L10n.tr("Usage data"), .privacy, L10n.tr("analytics, tracking, telemetry"), .row("settings.usage")),
+            entry(L10n.tr("What leaves this device"), .privacy, L10n.tr("analytics, tracking, telemetry, usage data"), .row("settings.usage")),
             entry(CL.tr("Crash reports"), .privacy, L10n.tr("diagnostics, bugs, reports, privacy, errors"), .page(.crashReports)),
             entry(L10n.tr("Text size"), .accessibility, L10n.tr("font, bigger, smaller, zoom"), .row("settings.textSize")),
             entry(L10n.tr("Increase contrast"), .accessibility, L10n.tr("dark, lines, visibility"), .row("settings.contrast")),
