@@ -114,7 +114,8 @@ struct KnowledgeSidebarBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
+            // One symbol for one meaning: Today is the calendar, as the iPhone's Today tab (#772).
+            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar")
             // Saved task views sit under Tasks (SavedTaskViewRows).
             row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
             row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")

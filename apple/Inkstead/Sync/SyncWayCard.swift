@@ -38,9 +38,11 @@ struct SyncWayCard: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: Tokens.Spacing.s2)
-                    Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(isSelected ? colors.accent : colors.outlineStrong)
+                    // iOS marks the chosen one of a list with a check, not a radio button.
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .opacity(isSelected ? 1 : 0)
                         .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
@@ -128,7 +130,7 @@ private struct CloudChip: View {
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
                 } icon: {
-                    Image(systemName: service.transport.systemImage)
+                    Image(systemName: service.transport.symbol)
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
@@ -159,18 +161,20 @@ private struct CloudChip: View {
 /// The icon of a way in its rounded square: the mark for Inkstead Sync.
 struct SyncWayIcon: View {
     let way: SyncWay
+    /// The square's size at the default text size; it grows with the text.
     var size: CGFloat = 36
 
     @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
         Group {
             switch way {
             case .inkstead:
                 BrandMark()
-                    .frame(height: size * 0.55)
+                    .frame(height: size * scale * 0.55)
             case .cloud:
-                Image(systemName: "cloud")
+                Image(systemName: SyncWay.ownCloudSymbol)
                     .foregroundStyle(colors.onAccentContainer)
             case .server:
                 Image(systemName: "server.rack")
@@ -181,7 +185,7 @@ struct SyncWayIcon: View {
             }
         }
         .font(.body)
-        .frame(width: size, height: size)
+        .frame(width: size * scale, height: size * scale)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(background))
         .accessibilityHidden(true)
     }

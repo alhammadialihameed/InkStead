@@ -125,7 +125,7 @@ struct CloudSyncSection: View {
             ForEach(CloudService.allCases) { service in
                 if active.contains(service) {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: service.transport.systemImage)
+                        Image(systemName: service.transport.symbol)
                             .font(.body)
                             .foregroundStyle(colors.accent)
                             .frame(width: 28)
@@ -159,7 +159,7 @@ struct CloudSyncSection: View {
                             Label {
                                 Text(verbatim: L10n.tr("Use your \(service.name)"))
                             } icon: {
-                                Image(systemName: service.transport.systemImage)
+                                Image(systemName: service.transport.symbol)
                             }
                             if !service.isConfigured {
                                 Text(verbatim: service.unavailableText)
@@ -180,6 +180,26 @@ struct CloudSyncSection: View {
     }
 }
 
+extension SyncTransport {
+    /// One symbol per way, wherever the app shows it: iCloud's own symbol
+    /// for iCloud only, a plain cloud for the person's own cloud (Google
+    /// Drive, OneDrive, Dropbox), the rack for a server, Wi-Fi for the
+    /// same network.
+    var symbol: String {
+        switch self {
+        case .server, .webDav: "server.rack"
+        case .lan: "wifi"
+        case .iCloud: "icloud"
+        case .googleDrive, .oneDrive, .dropbox: SyncWay.ownCloudSymbol
+        }
+    }
+}
+
+extension SyncWay {
+    /// "Your own cloud", the same in the first run and in Settings.
+    static let ownCloudSymbol = "cloud"
+}
+
 /// The active ways to sync as small icons, for the status card.
 struct TransportBadges: View {
     let transports: [SyncTransport]
@@ -191,7 +211,7 @@ struct TransportBadges: View {
         if !shown.isEmpty {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(shown, id: \.self) { transport in
-                    Image(systemName: transport.systemImage)
+                    Image(systemName: transport.symbol)
                         .font(.caption2)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }

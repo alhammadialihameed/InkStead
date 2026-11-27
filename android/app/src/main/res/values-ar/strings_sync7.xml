@@ -51,4 +51,9 @@
         <item quantity="many">%d تغييرًا تنتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
         <item quantity="other">%d تغيير ينتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
     </plurals>
+    <string name="sync_recovery_auth">عرض رمز الاسترداد</string>
+    <string name="recovery_clipboard_clears">تُمسح الحافظة بعد دقيقة واحدة.</string>
+    <string name="recovery_copied_clears">نُسخ رمز الاسترداد. تُمسح الحافظة بعد دقيقة واحدة.</string>
+    <string name="sync_revoke_asks_lock">يطلب الإلغاء بصمتك أو وجهك أو قفل الشاشة أولًا.</string>
+    <string name="sync_revoke_set_lock">عيّن قفلًا للشاشة ليطلبه Inkstead هنا.</string>
 </resources>
