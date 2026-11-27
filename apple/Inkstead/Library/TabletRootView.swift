@@ -8,6 +8,8 @@ import SwiftUI
 struct TabletRootView: View {
     @State private var store = LibraryStore()
     @State private var selection: SidebarSelection = .section(.allNotes)
+    /// Bumped when the selected place is chosen again: its stack goes back to its top, as in Files.
+    @State private var reselected = 0
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var settingsSheet: SettingsSheet?
@@ -32,6 +34,8 @@ struct TabletRootView: View {
         AppSidebar(
             selection: selection,
             onSelect: { selected in
+                // The place already shown, chosen again: back to its top (HIG: Sidebars; Files does the same).
+                if selected == selection { reselected += 1 }
                 selection = selected
                 compactColumn = .detail
             },
@@ -48,7 +52,7 @@ struct TabletRootView: View {
         DetailStack(selection: selection) { folder in
             selection = .folder(folder)
         }
-        .id(selection)
+        .id([AnyHashable(selection), AnyHashable(reselected)])
     }
 
     var body: some View {
@@ -75,7 +79,8 @@ struct TabletRootView: View {
             } else {
                 NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                     sidebar
-                        .navigationSplitViewColumnWidth(sidebarWidth)
+                        // People can drag the sidebar wider or narrower (HIG: Sidebars).
+                        .navigationSplitViewColumnWidth(min: 240, ideal: sidebarWidth, max: 420)
                 } detail: {
                     detail
                 }
@@ -96,7 +101,8 @@ struct TabletRootView: View {
         .libraryToast(store)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
-        .overlay(alignment: .top) { JoinRequestBanner().environment(store).clearOfFold() }
+        // Above the bars, not over them (HIG: Layout).
+        .safeAreaInset(edge: .top, spacing: 0) { JoinRequestBanner().environment(store).clearOfFold() }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil

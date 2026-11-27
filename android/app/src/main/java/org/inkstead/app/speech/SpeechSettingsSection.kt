@@ -98,16 +98,19 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         Note(stringResource(R.string.speech_voice_footer))
     }
     Group(stringResource(R.string.speech_settings_transcription)) {
+        // R2: Ask (a snackbar offers Transcribe), Always or Never; "While charging" belongs to Always.
         Choices(
-            R.string.speech_set_when,
+            R.string.speech_set_after_stop,
             listOf(
-                TranscribeWhen.Now.key to stringResource(R.string.speech_when_now),
-                TranscribeWhen.Charging.key to stringResource(R.string.speech_when_charging),
-                TranscribeWhen.Manual.key to stringResource(R.string.speech_when_manual),
+                AfterStop.Ask.key to stringResource(R.string.speech_after_ask),
+                AfterStop.Always.key to stringResource(R.string.speech_after_always),
+                AfterStop.Never.key to stringResource(R.string.speech_after_never),
             ),
-            s.whenToRun.key,
-        ) { set(s.copy(whenToRun = TranscribeWhen.of(it))) }
-        Toggle(R.string.speech_set_after_recording, s.afterRecording) { set(s.copy(afterRecording = it)) }
+            s.afterStop.key,
+        ) { set(s.copy(afterStop = AfterStop.of(it) ?: AfterStop.Ask)) }
+        if (s.afterStop == AfterStop.Always) {
+            Toggle(R.string.speech_set_while_charging, s.whileCharging) { set(s.copy(whileCharging = it)) }
+        }
         Choices(R.string.speech_set_language, SpeechSettings.languages.map { it to languageName(it) }, s.language) { set(s.copy(language = it)) }
         Toggle(R.string.speech_set_translate, s.translate) { set(s.copy(translate = it)) }
         Toggle(R.string.speech_set_vocabulary, s.vocabulary) { set(s.copy(vocabulary = it)) }

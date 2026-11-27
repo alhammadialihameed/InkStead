@@ -268,14 +268,31 @@ extension NotebookEditorModel {
         guard let page = currentPage, let study = library.study else { return }
         let count = tapeStrips
         do {
-            tapeMade = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
+            let made = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
+            tapeMade = made
             refreshPageCards()
             if showsTapeCard {
-                // The tape card says what was made (Tape A2).
+                // The tape card says what was made (Tape A2), and keeps Study them now.
                 withInkAnimation(Tokens.Motion.select) { tapeCardsMade = count }
-            } else {
-                toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"))
             }
+            // Undo takes the cards out of their deck again (F6).
+            toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"), actionTitle: SL.tr("Undo")) { [weak self] in
+                self?.undoTapeCards(made)
+            }
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
+    /// Undo on "4 occlusion cards saved": the block the tape made leaves its deck file.
+    func undoTapeCards(_ made: MadeCardInfo) {
+        do {
+            _ = try library.study?.removeCard(deckFile: made.deckFile, block: made.block)
+            if tapeMade == made {
+                tapeMade = nil
+                withInkAnimation(Tokens.Motion.select) { tapeCardsMade = nil }
+            }
+            refreshPageCards()
         } catch {
             errorMessage = error.userMessage
         }

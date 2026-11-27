@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "reader_export_pdf",
+      "value": "تصدير بصيغة PDF…"
+    },
+    {
+      "name": "reader_filter_highlights",
+      "value": "التظليلات"
+    },
+    {
+      "name": "reader_filter_notes",
+      "value": "الملاحظات"
+    }
+  ]
+}
