@@ -145,7 +145,7 @@ struct PressureCurveCards: View {
 
     private func card(_ c: PressureCurveChoice) -> some View {
         let selected = chosen == c
-        return Button {
+        return InkTapArea {
             PenPressure.set(c)
             chosen = c
         } label: {
@@ -162,12 +162,11 @@ struct PressureCurveCards: View {
             .padding(Tokens.Spacing.s3)
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .fill(selected ? colors.accentContainer.opacity(0.5) : colors.surface))
+                .fill(selected ? colors.accentContainer : colors.surface))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: c.detail))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

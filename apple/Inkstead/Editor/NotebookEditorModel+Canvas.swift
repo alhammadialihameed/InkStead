@@ -1565,7 +1565,7 @@ extension NotebookEditorModel {
             beginEditing(text, cell: nil)
         } else if let table = objects.last(where: { $0.kind == .table }) {
             let layout = TableLayout(table)
-            if let cell = layout.cell(at: point), let key = layout.cellKey(row: cell.row, column: cell.column) {
+            if let cell = layout.nearestCell(to: point), let key = layout.cellKey(row: cell.row, column: cell.column) {
                 beginEditing(table, cell: key)
             }
         } else {
@@ -1600,6 +1600,19 @@ extension NotebookEditorModel {
         case .table: addTable(at: point)
         case .image:
             canvasSheet = .photosAt(x: point.x, y: point.y)
+        case .crop:
+            if let image = selectedObject(of: .image) { canvasSheet = .crop(image.id) }
+        case .altText:
+            if let image = selectedObject(of: .image) { canvasSheet = .altText(image.id) }
+        case .addLink: canvasSheet = .link
+        case .editText:
+            if let text = selectedObject(of: .text) { beginEditing(text, cell: nil) }
+        case .addRow:
+            if let table = selectedObject(of: .table) { tableActionAtEnd(table, op: "insertRow") }
+        case .addColumn:
+            if let table = selectedObject(of: .table) { tableActionAtEnd(table, op: "insertCol") }
+        case .check:
+            if let box = selectedObject(of: .checkbox) { toggleCheckbox(box) }
         }
     }
 

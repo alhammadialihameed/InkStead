@@ -149,7 +149,7 @@ enum CanvasRenderer {
         }
     }
 
-    static func cgColor(_ hex: String?, opacity: Double = 1, fallback: CGColor = UIColor.black.cgColor) -> CGColor {
+    static func cgColor(_ hex: String?, opacity: Double = 1, fallback: CGColor = UIColor.black.cgColor) -> CGColor { // ink-content: a stroke color the file cannot name is drawn black ink
         guard let hex, let color = InkColor(hex: hex) else { return fallback }
         return CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha * opacity)
     }
@@ -515,7 +515,7 @@ enum CanvasRenderer {
 
     /// A light blue area with a link mark in its corner (PAG-12); gray when the target is gone.
     static func drawLinkArea(_ rect: CGRect, missing: Bool, in ctx: CGContext) {
-        let color = missing ? UIColor.systemGray : UIColor(red: 0.25, green: 0.65, blue: 0.88, alpha: 1)
+        let color = missing ? UIColor.systemGray : UIColor(red: 0.25, green: 0.65, blue: 0.88, alpha: 1) // ink-content: the link area and its badge are drawn on the page, as the page prints them
         ctx.addPath(CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil))
         ctx.setFillColor(color.withAlphaComponent(0.12).cgColor)
         ctx.fillPath()
@@ -523,9 +523,9 @@ enum CanvasRenderer {
     }
 
     static func drawLinkBadge(at corner: CGPoint, missing: Bool, in ctx: CGContext) {
-        let color = missing ? UIColor.systemGray : UIColor(red: 0.12, green: 0.37, blue: 0.75, alpha: 1)
+        let color = missing ? UIColor.systemGray : UIColor(red: 0.12, green: 0.37, blue: 0.75, alpha: 1) // ink-content: the link area and its badge are drawn on the page, as the page prints them
         let badge = CGRect(x: corner.x - 7, y: corner.y - 7, width: 14, height: 14)
-        ctx.setFillColor(UIColor.white.cgColor)
+        ctx.setFillColor(UIColor.white.cgColor) // ink-content: the link area and its badge are drawn on the page, as the page prints them
         ctx.fillEllipse(in: badge)
         ctx.setStrokeColor(color.cgColor)
         ctx.setLineWidth(1.2)
@@ -543,21 +543,21 @@ enum CanvasRenderer {
     private static func drawLinkCard(_ object: InkObject, in ctx: CGContext) {
         let rect = object.rect
         ctx.addPath(CGPath(roundedRect: rect, cornerWidth: 10, cornerHeight: 10, transform: nil))
-        ctx.setFillColor(UIColor(white: 0.97, alpha: 1).cgColor)
+        ctx.setFillColor(UIColor(white: 0.97, alpha: 1).cgColor) // ink-content: link cards and frames are drawn on the page, as the page prints them
         ctx.fillPath()
         ctx.addPath(CGPath(roundedRect: rect, cornerWidth: 10, cornerHeight: 10, transform: nil))
-        ctx.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor)
+        ctx.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor) // ink-content: link cards and frames are drawn on the page, as the page prints them
         ctx.setLineWidth(1)
         ctx.strokePath()
         let title = object.string("title") ?? object.string("url") ?? ""
         let url = object.string("url") ?? ""
         UIGraphicsPushContext(ctx)
         NSAttributedString(string: title, attributes: [
-            .font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: UIColor(white: 0.1, alpha: 1),
+            .font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: UIColor(white: 0.1, alpha: 1), // ink-content: link cards and frames are drawn on the page, as the page prints them
         ]).draw(with: CGRect(x: rect.minX + 12, y: rect.minY + 10, width: rect.width - 24, height: 20),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         NSAttributedString(string: url, attributes: [
-            .font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor(white: 0.42, alpha: 1),
+            .font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor(white: 0.42, alpha: 1), // ink-content: link cards and frames are drawn on the page, as the page prints them
         ]).draw(with: CGRect(x: rect.minX + 12, y: rect.minY + 32, width: rect.width - 24, height: 18),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         UIGraphicsPopContext()
@@ -566,7 +566,7 @@ enum CanvasRenderer {
     private static func drawFrame(_ object: InkObject, in ctx: CGContext) {
         let rect = object.rect
         ctx.addRect(rect)
-        ctx.setStrokeColor(UIColor(white: 0.55, alpha: 1).cgColor)
+        ctx.setStrokeColor(UIColor(white: 0.55, alpha: 1).cgColor) // ink-content: link cards and frames are drawn on the page, as the page prints them
         ctx.setLineWidth(1)
         ctx.setLineDash(phase: 0, lengths: [6, 4])
         ctx.strokePath()
@@ -575,7 +575,7 @@ enum CanvasRenderer {
         guard !name.isEmpty else { return }
         UIGraphicsPushContext(ctx)
         NSAttributedString(string: name, attributes: [
-            .font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: UIColor(white: 0.35, alpha: 1),
+            .font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: UIColor(white: 0.35, alpha: 1), // ink-content: link cards and frames are drawn on the page, as the page prints them
         ]).draw(at: CGPoint(x: rect.minX, y: rect.minY - 20))
         UIGraphicsPopContext()
     }
@@ -631,7 +631,7 @@ enum CanvasRenderer {
         ])
         let size = text.size()
         let box = CGRect(x: mid.x - size.width / 2 - 4, y: mid.y - size.height / 2 - 2, width: size.width + 8, height: size.height + 4)
-        ctx.setFillColor(UIColor.white.cgColor)
+        ctx.setFillColor(UIColor.white.cgColor) // ink-content: a connector label sits on white on the page, as it prints
         ctx.addPath(CGPath(roundedRect: box, cornerWidth: 4, cornerHeight: 4, transform: nil))
         ctx.fillPath()
         UIGraphicsPushContext(ctx)
@@ -705,23 +705,23 @@ enum CanvasRenderer {
     /// An object type from a newer version: a gray box that says so (PAG-19).
     static func drawUnknown(_ rect: CGRect, in ctx: CGContext) {
         let box = rect.width > 0 && rect.height > 0 ? rect : CGRect(x: rect.minX, y: rect.minY, width: 160, height: 60)
-        ctx.setFillColor(UIColor(white: 0.9, alpha: 1).cgColor)
+        ctx.setFillColor(UIColor(white: 0.9, alpha: 1).cgColor) // ink-content: placeholder boxes are drawn on the page, as the page prints them
         ctx.fill(box)
         UIGraphicsPushContext(ctx)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         NSAttributedString(string: CanvasL10n.tr("Update the app to see this"), attributes: [
-            .font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor(white: 0.4, alpha: 1), .paragraphStyle: paragraph,
+            .font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor(white: 0.4, alpha: 1), .paragraphStyle: paragraph, // ink-content: placeholder boxes are drawn on the page, as the page prints them
         ]).draw(with: box.insetBy(dx: 6, dy: max(4, box.height / 2 - 8)), options: [.usesLineFragmentOrigin], context: nil)
         UIGraphicsPopContext()
     }
 
     /// A gray box with a loading mark, for assets that haven't synced yet (PAG-17).
     static func drawLoading(_ rect: CGRect, in ctx: CGContext) {
-        ctx.setFillColor(UIColor(white: 0.88, alpha: 1).cgColor)
+        ctx.setFillColor(UIColor(white: 0.88, alpha: 1).cgColor) // ink-content: placeholder boxes are drawn on the page, as the page prints them
         ctx.fill(rect)
         let r = min(10, min(rect.width, rect.height) / 4)
-        ctx.setStrokeColor(UIColor(white: 0.6, alpha: 1).cgColor)
+        ctx.setStrokeColor(UIColor(white: 0.6, alpha: 1).cgColor) // ink-content: placeholder boxes are drawn on the page, as the page prints them
         ctx.setLineWidth(2)
         ctx.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: r, startAngle: 0, endAngle: .pi * 1.5, clockwise: false)
         ctx.strokePath()
@@ -750,7 +750,7 @@ enum CanvasRenderer {
         for text in art.texts {
             let weight: UIFont.Weight = text.weight >= 700 ? .bold : (text.weight >= 600 ? .semibold : (text.weight >= 500 ? .medium : .regular))
             let font = UIFont.systemFont(ofSize: CGFloat(text.size), weight: weight)
-            let string = NSAttributedString(string: text.text, attributes: [.font: font, .foregroundColor: UIColor(white: 0.18, alpha: 1)])
+            let string = NSAttributedString(string: text.text, attributes: [.font: font, .foregroundColor: UIColor(white: 0.18, alpha: 1)]) // ink-content: page text is drawn in dark ink, as it prints
             let size = string.size()
             var x = CGFloat(text.x)
             switch text.align {
@@ -883,14 +883,14 @@ enum TextBoxLayout {
             case .strike:
                 text.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
             case .highlight:
-                text.addAttribute(.backgroundColor, value: UIColor(red: 1, green: 0.88, blue: 0.3, alpha: 0.5), range: range)
+                text.addAttribute(.backgroundColor, value: UIColor(red: 1, green: 0.88, blue: 0.3, alpha: 0.5), range: range) // ink-content: Markdown text on the page: highlight, links and done tasks as they print
             case .inlineCode, .codeBlock:
                 text.addAttribute(.font, value: UIFont.monospacedSystemFont(ofSize: baseFont.pointSize * 0.92, weight: .regular), range: range)
             case .link, .url, .wikilink:
-                text.addAttribute(.foregroundColor, value: UIColor(red: 0.12, green: 0.37, blue: 0.75, alpha: 1), range: range)
+                text.addAttribute(.foregroundColor, value: UIColor(red: 0.12, green: 0.37, blue: 0.75, alpha: 1), range: range) // ink-content: Markdown text on the page: highlight, links and done tasks as they print
                 text.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
             case .taskDone:
-                text.addAttribute(.foregroundColor, value: UIColor(white: 0.5, alpha: 1), range: range)
+                text.addAttribute(.foregroundColor, value: UIColor(white: 0.5, alpha: 1), range: range) // ink-content: Markdown text on the page: highlight, links and done tasks as they print
             case .syntax:
                 hide.append(range)
             default:
@@ -1107,6 +1107,25 @@ struct TableLayout {
             }
         }
         return nil
+    }
+
+    /// The cell under a point, or the nearest one when the point is on a border or just outside the table: a tap
+    /// that hits the table (with its slop) always opens a cell. Small cells on an iPhone made taps on a line do
+    /// nothing (the owner's beta, #173).
+    func nearestCell(to point: CGPoint) -> (row: Int, column: Int)? {
+        if let cell = cell(at: point) { return cell }
+        var best: (row: Int, column: Int)?
+        var bestDistance = CGFloat.infinity
+        for r in rows.indices {
+            for c in columns.indices {
+                let rect = cellRect(row: r, column: c)
+                let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+                let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+                let distance = dx * dx + dy * dy
+                if distance < bestDistance { bestDistance = distance; best = (r, c) }
+            }
+        }
+        return best
     }
 
     func cellKey(row: Int, column: Int) -> String? {

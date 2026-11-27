@@ -52,52 +52,6 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "apple/Inkstead/Canvas/CanvasEditorSheets.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Canvas/CanvasOverlays.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Canvas/CanvasRenderer.swift": {
-      "fixed-color": 21
-    },
-    "apple/Inkstead/Canvas/CanvasSettings.swift": {
-      "raw-control": 17
-    },
-    "apple/Inkstead/Canvas/CanvasSheets.swift": {
-      "fixed-color": 2,
-      "raw-control": 42
-    },
-    "apple/Inkstead/Canvas/LassoBar.swift": {
-      "raw-control": 17
-    },
-    "apple/Inkstead/Canvas/LayersPanel.swift": {
-      "raw-control": 15,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Canvas/MoreToolsView.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Canvas/OutlinePanel.swift": {
-      "raw-control": 18
-    },
-    "apple/Inkstead/Canvas/PressureCurve.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Canvas/ShapePanel.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Canvas/TextBoxEditor.swift": {
-      "fixed-color": 2
-    },
-    "apple/Inkstead/Canvas/ToolOptions.swift": {
-      "raw-control": 17
-    },
-    "apple/Inkstead/Canvas/ZoomWindow.swift": {
-      "fixed-color": 2,
-      "raw-control": 1
-    },
     "apple/Inkstead/Collaboration/JoinInviteView.swift": {
       "raw-control": 13
     },

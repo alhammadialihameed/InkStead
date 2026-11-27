@@ -20,10 +20,7 @@ final class TasksUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
 
-        let tasks = app.buttons["sidebar.tasks"].firstMatch
-        for _ in 0..<4 where !(tasks.exists && tasks.isHittable) {
-            app.swipeUp()
-        }
+        let tasks = SidebarList.row(app, "sidebar.tasks")
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar")
         tasks.tap()
 
