@@ -48,7 +48,9 @@ struct PhoneRootView: View {
             }
             Tab("Study", systemImage: LibrarySection.study.systemImage, value: PhoneTab.study) {
                 NavigationStack {
+                    // Settings in the same place on every tab (HIG: Tab bars).
                     StudyScreen()
+                        .toolbar { settingsItem }
                 }
                 .libraryToast(store)
             }
@@ -66,9 +68,16 @@ struct PhoneRootView: View {
                                         KLabel("calendar.txt", systemImage: "calendar")
                                     }
                                 } label: {
-                                    Image(systemName: "ellipsis.circle")
+                                    // iOS 26 draws the bar's own circle around it (HIG: Toolbars).
+                                    if #available(iOS 26, *) {
+                                        Image(systemName: "ellipsis")
+                                    } else {
+                                        Image(systemName: "ellipsis.circle")
+                                    }
                                 }
+                                .accessibilityLabel(Text("More"))
                             }
+                            settingsItem
                         }
                 }
                 .libraryToast(store)
@@ -270,9 +279,6 @@ struct NotesHomeView: View {
                 }
             }
             Section {
-                row(.search)
-            }
-            Section {
                 row(.recent)
                 // M9: pinned notes, notebooks, files and folders.
                 row(.pinned)
@@ -321,11 +327,18 @@ struct NotesHomeView: View {
         .background(colors.surface)
         .navigationTitle(Text("Notes"))
         .toolbar {
+            // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`).
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: LibraryRoute.section(.search)) {
+                    Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                }
+                .accessibilityIdentifier("notes.search")
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button {
                     store.showsQuickSwitcher = true
                 } label: {
-                    Label("Quick switcher", systemImage: "arrow.up.forward.square")
+                    Label("Quick switcher", systemImage: "rectangle.stack")
                 }
                 .accessibilityIdentifier("library.quickSwitcher")
             }

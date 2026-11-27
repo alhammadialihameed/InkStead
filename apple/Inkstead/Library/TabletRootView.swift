@@ -79,7 +79,8 @@ struct TabletRootView: View {
             } else {
                 NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                     sidebar
-                        .navigationSplitViewColumnWidth(sidebarWidth)
+                        // People can drag the sidebar wider or narrower (HIG: Sidebars).
+                        .navigationSplitViewColumnWidth(min: 240, ideal: sidebarWidth, max: 420)
                 } detail: {
                     detail
                 }
@@ -100,7 +101,8 @@ struct TabletRootView: View {
         .libraryToast(store)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
-        .overlay(alignment: .top) { JoinRequestBanner().environment(store).clearOfFold() }
+        // Above the bars, not over them (HIG: Layout).
+        .safeAreaInset(edge: .top, spacing: 0) { JoinRequestBanner().environment(store).clearOfFold() }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil
