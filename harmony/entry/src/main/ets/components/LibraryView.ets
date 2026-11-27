@@ -55,13 +55,32 @@ import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
-import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import {
   InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, InkToolbarButton
 } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
 const RECENT_STRIP = 4;
+
+/** One row of a phone action sheet (flow 1 `item-menu-phone`, `new-menu-phone`). */
+class SheetAction {
+  id: string;
+  label: Resource;
+  hint: Resource | undefined;
+  icon: string;
+  danger: boolean;
+  act: () => void;
+
+  constructor(id: string, label: Resource, icon: string, act: () => void, hint?: Resource, danger: boolean = false) {
+    this.id = id;
+    this.label = label;
+    this.hint = hint;
+    this.icon = icon;
+    this.danger = danger;
+    this.act = act;
+  }
+}
 
 /**
  * Back closes what the library has open over it first (HDS: system back works on every page, and a sheet or a dialog
@@ -116,7 +135,7 @@ export struct LibraryView {
   /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
-  @StorageProp('inkstead.phone') phone: boolean = false;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   /** The grid's measured width, for its columns (flow 1). */
   @State gridWidth: number = 0;
@@ -161,6 +180,10 @@ export struct LibraryView {
   @State moveHere: string = NO_MOVE_TARGET;
   @State emptyNewMenuShown: boolean = false;
   @State exportMenuShown: boolean = false;
+  /** Phone: the item menu and New as sheets from the bottom (flow 1 `item-menu-phone`, `new-menu-phone`). */
+  @State itemSheetShown: boolean = false;
+  @State sheetItem: LibraryItem | null = null;
+  @State newSheetShown: boolean = false;
   /** A drop on a side bar folder moved the selection: Select ends (flow 1 `drag-move`). */
   @StorageProp('inkstead.libraryDropped') @Watch('onDropped') libraryDropped: number = 0;
   /** Flow 1 `folder-lost`: the picked folder could not be opened; the banner stays until it is closed. */
@@ -467,7 +490,11 @@ export struct LibraryView {
                 secondaryLabel: $r('app.string.import'),
                 tertiaryLabel: $r('app.string.lib4_move_here'),
                 onPrimary: () => {
-                  this.emptyNewMenuShown = true;
+                  if (this.onPhone()) {
+                    this.newSheetShown = true;
+                  } else {
+                    this.emptyNewMenuShown = true;
+                  }
                 },
                 onSecondary: () => this.openImport(),
                 onTertiary: () => this.startMoveHere()
@@ -496,7 +523,18 @@ export struct LibraryView {
       }
       .width('100%')
       .height('100%')
-
+      .bindSheet($$this.itemSheetShown, this.itemSheet(), inkSheet({
+        height: SheetSize.FIT_CONTENT,
+        onDisappear: () => {
+          this.itemSheetShown = false;
+        }
+      }))
+      .bindSheet($$this.newSheetShown, this.newSheet(), inkSheet({
+        height: SheetSize.FIT_CONTENT,
+        onDisappear: () => {
+          this.newSheetShown = false;
+        }
+      }))
 
       if (this.promptMode.length > 0 && this.promptMode !== 'moveFolder') {
         NamePrompt({
@@ -670,24 +708,29 @@ export struct LibraryView {
   toolbarRow() {
     Row({ space: Spacing.s1 }) {
       Blank()
-      InkToolbarButton({
-        icon: this.grid ? IconPaths.listView : IconPaths.grid,
-        label: this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'),
-        controlId: 'viewToggle',
-        onTap: () => this.toggleView()
-      })
+      // The Notes home is a list of places: no Grid / List there.
+      if (!(this.home && this.folderPath.length === 0)) {
+        InkToolbarButton({
+          icon: this.grid ? IconPaths.listView : IconPaths.grid,
+          label: this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'),
+          controlId: 'viewToggle',
+          onTap: () => this.toggleView()
+        })
+      }
       InkToolbarButton({
         icon: IconPaths.importFile,
         label: $r('app.string.import'),
         controlId: 'importButton',
         onTap: () => this.openImport()
       })
+      // Phone: New as a sheet from the bottom (flow 1 `new-menu-phone`).
       InkToolbarButton({
         icon: IconPaths.plus,
         label: $r('app.string.new_item'),
         controlId: 'newButton',
-        hasMenu: true,
-        menu: (): void => this.newMenu()
+        onTap: () => {
+          this.newSheetShown = true;
+        }
       })
     }
     .width('100%')
@@ -1020,6 +1063,11 @@ export struct LibraryView {
     } catch (e) {
       this.fail('trashItem', e);
     }
+  }
+
+  /** A phone: menus as sheets from the bottom, the phone's words (Breakpoints, not the window's columns). */
+  private onPhone(): boolean {
+    return Breakpoints.isPhone(this.breakpoint);
   }
 
   private lastPart(path: string): string {
@@ -1506,13 +1554,263 @@ export struct LibraryView {
   /** ··· (48 vp) beside the title: the item menu without a long press (flow 1 tile). */
   @Builder
   moreButton(item: LibraryItem) {
-    InkToolbarButton({
-      icon: IconPaths.more,
-      label: $r('app.string.lib4_more_for', shownNameText(getContext(this), item)),
-      controlId: `more-${item.path}`,
-      hasMenu: true,
-      menu: (): void => this.itemMenu(item)
+    if (this.onPhone()) {
+      // Phone: an action sheet from the bottom, within thumb reach (flow 1 `item-menu-phone`).
+      InkToolbarButton({
+        icon: IconPaths.more,
+        label: $r('app.string.lib4_more_for', shownNameText(getContext(this), item)),
+        controlId: `more-${item.path}`,
+        onTap: () => {
+          this.sheetItem = item;
+          this.itemSheetShown = true;
+        }
+      })
+    } else {
+      InkToolbarButton({
+        icon: IconPaths.more,
+        label: $r('app.string.lib4_more_for', shownNameText(getContext(this), item)),
+        controlId: `more-${item.path}`,
+        hasMenu: true,
+        menu: (): void => this.itemMenu(item)
+      })
+    }
+  }
+
+  /** The item sheet: the item's cover, name and meta on top, then the item menu's groups, then Cancel. */
+  @Builder
+  itemSheet() {
+    Column({ space: Spacing.s4 }) {
+      if (this.sheetItem !== null) {
+        Row({ space: Spacing.s3 }) {
+          ItemGlyph({ item: this.sheetItem, fallback: this.c().onSurfaceMuted })
+          Column({ space: 2 }) {
+            Text(shownName(this.sheetItem))
+              .fontSize(TypeSize.headline)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+            this.metaText(this.sheetItem)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .id('itemSheetHead')
+        ForEach(this.itemActions(this.sheetItem), (group: SheetAction[], g: number) => {
+          this.sheetGroup(group, () => {
+            this.itemSheetShown = false;
+          })
+        }, (group: SheetAction[], g: number) => `${g}|${group.map((a: SheetAction) => a.id).join(',')}`)
+      }
+      this.sheetCancel(() => {
+        this.itemSheetShown = false;
+      })
+    }
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s4, Spacing.s6))
+    .id('itemSheet')
+  }
+
+  /** New on a phone: Notebook, Note and Whiteboard as large tiles, then the rest in the menu's order, then Cancel. */
+  @Builder
+  newSheet() {
+    Column({ space: Spacing.s4 }) {
+      Row({ space: Spacing.s3 }) {
+        ForEach(this.newActions()[0], (a: SheetAction) => {
+          Column({ space: Spacing.s1 }) {
+            InkIcon({ path: a.icon, color: this.c().accent, iconSize: 28 })
+            Text(a.label)
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+              .maxLines(2)
+              .textAlign(TextAlign.Center)
+          }
+          .layoutWeight(1)
+          .constraintSize({ minHeight: 96 })
+          .justifyContent(FlexAlign.Center)
+          .padding(Spacing.s2)
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surface)
+          .onClick(() => {
+            this.newSheetShown = false;
+            a.act();
+          })
+          .accessibilityGroup(true)
+          .accessibilityText(a.label)
+          .id(a.id)
+        }, (a: SheetAction) => a.id)
+      }
+      .width('100%')
+      ForEach(this.newActions().slice(1), (group: SheetAction[], g: number) => {
+        this.sheetGroup(group, () => {
+          this.newSheetShown = false;
+        })
+      }, (group: SheetAction[], g: number) => `${g}|${group.map((a: SheetAction) => a.id).join(',')}`)
+      this.sheetCancel(() => {
+        this.newSheetShown = false;
+      })
+    }
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s4, Spacing.s6))
+    .id('newSheet')
+  }
+
+  @Builder
+  sheetGroup(group: SheetAction[], close: () => void) {
+    Column() {
+      ForEach(group, (a: SheetAction, i: number) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: a.icon, iconSize: 22, color: a.danger ? this.c().danger : this.c().onSurface })
+          Column({ space: 2 }) {
+            Text(a.label)
+              .fontSize(TypeSize.body)
+              .fontColor(a.danger ? this.c().danger : this.c().onSurface)
+            if (a.hint !== undefined) {
+              Text(a.hint)
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget + Spacing.s1 })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+        .border(i < group.length - 1 ? { width: { bottom: 1 }, color: this.c().outline } : { width: 0 })
+        .onClick(() => {
+          close();
+          a.act();
+        })
+        .accessibilityGroup(true)
+        .id(a.id)
+      }, (a: SheetAction) => a.id)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surface)
+    .clip(true)
+  }
+
+  @Builder
+  sheetCancel(close: () => void) {
+    InkButton({
+      label: $r('app.string.cancel'),
+      variant: InkButtonVariant.SECONDARY,
+      fill: true,
+      controlId: 'sheetCancel',
+      onTap: () => close()
     })
+  }
+
+  /** The item menu's entries in its groups: open; looks, rename, move; share, export, lock; Move to Trash. */
+  private itemActions(item: LibraryItem): SheetAction[][] {
+    const open: SheetAction[] = [new SheetAction('openItem', $r('app.string.open'), IconPaths.reading,
+      () => this.onOpenItem(item))];
+    const organize: SheetAction[] = [];
+    if (this.looksAvailable) {
+      organize.push(new SheetAction('pinItem', looksMenuFor(item).pinLabel === 'unpin' ? $r('app.string.looks_unpin') :
+        $r('app.string.looks_pin'), IconPaths.pin, () => this.togglePin(item)));
+      if (looksMenuFor(item).colorAndSymbol) {
+        organize.push(new SheetAction('colorSymbolItem', $r('app.string.looks_color_symbol_menu'), IconPaths.palette,
+          () => {
+            this.colorSheetItem = item;
+          }));
+      }
+      if (looksMenuFor(item).cover) {
+        organize.push(new SheetAction('coverItem', $r('app.string.looks_cover_menu'), IconPaths.notebook, () => {
+          this.coverSheetItem = item;
+        }));
+      }
+    }
+    if (item.titleHidden !== true) {
+      organize.push(new SheetAction('renameItem', $r('app.string.rename'), IconPaths.rename,
+        () => this.startPrompt('rename', item.path, item.name)));
+    }
+    organize.push(new SheetAction('moveItem', $r('app.string.move_to_ellipsis'), IconPaths.move,
+      () => this.startMove(item)));
+    const share: SheetAction[] = [];
+    if (this.canShareItem(item)) {
+      share.push(new SheetAction('shareItem', $r('app.string.collab_share_item_menu'), IconPaths.link,
+        () => this.confirmShareItem(item)));
+    }
+    if (this.exchanges()) {
+      exportFormatsOf(item.kind).forEach((format: ExportFormat) => {
+        share.push(new SheetAction(`export-${format}`, exportLabel(format), IconPaths.arrowUp,
+          () => this.exportItem(item.path, format)));
+      });
+    }
+    if (this.encryptionAvailable && this.encryptionAction(item) === 'encrypt') {
+      share.push(new SheetAction('encryptItem', $r('app.string.enc_encrypt_menu'), IconPaths.lock,
+        () => this.startEncrypt(item)));
+    } else if (this.encryptionAvailable && this.encryptionAction(item) === 'decrypt') {
+      share.push(new SheetAction('decryptItem', $r('app.string.enc_remove_menu'), IconPaths.lockOpen,
+        () => this.startDecrypt(item)));
+    }
+    if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'lock') {
+      share.push(new SheetAction('lockNotebook', $r('app.string.applock_lock_notebook'), IconPaths.lock,
+        () => this.startLock(item)));
+    } else if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'removeLock') {
+      share.push(new SheetAction('removeLock', $r('app.string.applock_remove_lock'), IconPaths.lockOpen,
+        () => this.startRemoveLock(item)));
+    }
+    const trash: SheetAction[] = [new SheetAction('trashItem', $r('app.string.move_to_trash'), IconPaths.trash,
+      () => this.moveToTrash(item), undefined, true)];
+    return [open, organize, share, trash].filter((g: SheetAction[]) => g.length > 0);
+  }
+
+  /** New's entries: the three kinds; capture; folder, template and import; then the extras under More. */
+  private newActions(): SheetAction[][] {
+    const kinds: SheetAction[] = [
+      new SheetAction('new-notebook', $r('app.string.notebook'), IconPaths.notebook, () => this.newNotebook(),
+        $r('app.string.notebook_hint')),
+      new SheetAction('new-note', $r('app.string.markdown_note'), IconPaths.note, () => this.newNote(),
+        $r('app.string.markdown_note_hint')),
+      new SheetAction('new-whiteboard', $r('app.string.whiteboard'), IconPaths.pages, () => this.newWhiteboard(),
+        $r('app.string.whiteboard_hint'))
+    ];
+    const capture: SheetAction[] = [];
+    if (hasSpeech(this.api().raw())) {
+      capture.push(new SheetAction('new-recording', $r('app.string.lib4_recording'), IconPaths.mic, () => {
+        AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', true);
+        this.onPlace('voiceNotes');
+      }, $r('app.string.lib4_recording_hint')));
+    }
+    if (canIUse('SystemCapability.AI.Component.DocScan')) {
+      capture.push(new SheetAction('newScan', $r('app.string.lib4_scan_document'), IconPaths.scan, () => {
+        AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
+        AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
+      }, $r('app.string.lib4_scan_document_hint')));
+    }
+    const organize: SheetAction[] = [
+      new SheetAction('new-folder', $r('app.string.folder'), IconPaths.folderPlus,
+        () => this.startPrompt('newFolder', '', this.newFolderName())),
+      new SheetAction('new-template', $r('app.string.kn_new_from_template'), IconPaths.duplicate, () => {
+        this.knowledgeAction = 'template';
+      }, $r('app.string.kn_new_from_template_hint')),
+      new SheetAction('new-import', $r('app.string.lib4_import_ellipsis'), IconPaths.importFile,
+        () => this.openImport())
+    ];
+    const more: SheetAction[] = [
+      new SheetAction('new-planner', $r('app.string.planner'), IconPaths.today, () => {
+        this.plannerOpen = true;
+      }, $r('app.string.planner_hint')),
+      new SheetAction('new-web', $r('app.string.web_import'), IconPaths.link, () => {
+        this.webImportFull = false;
+        this.webPromptOpen = true;
+      }, $r('app.string.web_import_hint')),
+      new SheetAction('new-web-full', $r('app.string.web_import_full'), IconPaths.link, () => {
+        this.webImportFull = true;
+        this.webPromptOpen = true;
+      }, $r('app.string.web_import_full_hint')),
+      new SheetAction('new-checklist', $r('app.string.kn_new_checklist'), IconPaths.check, () => {
+        this.knowledgeAction = 'checklist';
+      }, $r('app.string.kn_new_checklist_hint')),
+      new SheetAction('new-base', $r('app.string.kn_new_base'), IconPaths.grid, () => {
+        this.knowledgeAction = 'base';
+      }, $r('app.string.kn_new_base_hint'))
+    ];
+    return [kinds, capture, organize, more].filter((g: SheetAction[]) => g.length > 0);
   }
 
   @Builder
@@ -1542,7 +1840,7 @@ export struct LibraryView {
       InkBanner({
         kind: InkBannerKind.SUCCESS,
         title: $r('app.string.ready_title'),
-        message: this.phone ? $r('app.string.ready_place_phone') : $r('app.string.ready_place_tablet'),
+        message: this.onPhone() ? $r('app.string.ready_place_phone') : $r('app.string.ready_place_tablet'),
         actionLabel: $r('app.string.lib4_got_it'),
         closable: false,
         controlId: 'libraryReady',
