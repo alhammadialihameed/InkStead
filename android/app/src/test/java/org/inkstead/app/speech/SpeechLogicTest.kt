@@ -163,4 +163,17 @@ class SpeechLogicTest {
         assertEquals(-1f, out[2], 0f)
         assertEquals(-1f / 32768f, out[3], 1e-6f)
     }
+
+    @Test
+    fun afterStopAsksByDefaultAndChargingBelongsToAlways() {
+        // R2: Ask is the default and transcribes nothing by itself; Never leaves it; Always may wait for the charger.
+        assertEquals(AfterStop.Ask, SpeechSettings().afterStop)
+        assertFalse(SpeechSettings().afterRecording)
+        assertEquals(TranscribeWhen.Now, SpeechSettings().whenToRun)
+        assertTrue(SpeechSettings(afterStop = AfterStop.Always).afterRecording)
+        assertEquals(TranscribeWhen.Charging, SpeechSettings(afterStop = AfterStop.Always, whileCharging = true).whenToRun)
+        assertEquals(TranscribeWhen.Now, SpeechSettings(afterStop = AfterStop.Ask, whileCharging = true).whenToRun)
+        assertEquals(TranscribeWhen.Manual, SpeechSettings(afterStop = AfterStop.Never).whenToRun)
+        assertNull(AfterStop.of("later"))
+    }
 }

@@ -181,4 +181,9 @@
     <string name="speech_math_model">Wiskundemodel</string>
     <string name="speech_math_none">Er staat nog geen wiskundemodel in de modellijst.</string>
     <string name="speech_math_footer">Leest een omcirkelde formule als LaTeX op dit apparaat, met breuken en wortels. Zonder model leest Wiskunde het handschrift eerst als tekst.</string>
+    <string name="speech_set_after_stop">Na een opname</string>
+    <string name="speech_after_ask">Vragen</string>
+    <string name="speech_after_always">Altijd</string>
+    <string name="speech_after_never">Nooit</string>
+    <string name="speech_set_while_charging">Alleen tijdens het opladen</string>
 </resources>

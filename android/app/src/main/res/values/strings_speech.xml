@@ -181,4 +181,9 @@
     <string name="speech_math_model">Math model</string>
     <string name="speech_math_none">No math model is in the model list yet.</string>
     <string name="speech_math_footer">Reads a lassoed formula as LaTeX on this device, fractions and roots included. Without it, Math reads the handwriting as text first.</string>
+    <string name="speech_set_after_stop">After a recording</string>
+    <string name="speech_after_ask">Ask</string>
+    <string name="speech_after_always">Always</string>
+    <string name="speech_after_never">Never</string>
+    <string name="speech_set_while_charging">Only while charging</string>
 </resources>

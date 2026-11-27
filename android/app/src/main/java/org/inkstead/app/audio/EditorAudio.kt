@@ -62,10 +62,10 @@ object PendingPlayback {
 
 /**
  * The audio of the notebook in [controller], or null when the core has no audio (the stub).
- * [show] puts a short message on screen.
+ * [show] puts a short message on screen, with an optional action.
  */
 @Composable
-fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit): NotebookAudio? {
+fun rememberNotebookAudio(controller: EditorController, show: (String, Pair<String, () -> Unit>?) -> Unit): NotebookAudio? {
     val context = LocalContext.current
     val audio = remember(controller) {
         val support = AudioBridge.support ?: return@remember null
@@ -305,7 +305,7 @@ fun BoxScope.AudioOverlays(
                         recording = rec,
                         onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
                         onDismiss = { audio.transcriptOpen = false },
-                        show = audio.show,
+                        show = { audio.show(it) },
                     )
                 }
                 if (audio.optionsOpen) {

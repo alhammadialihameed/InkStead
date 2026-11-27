@@ -209,4 +209,9 @@
     <string name="speech_math_model">نموذج الرياضيات</string>
     <string name="speech_math_none">لا يوجد نموذج رياضيات في قائمة النماذج بعد.</string>
     <string name="speech_math_footer">يقرأ الصيغة المحددة بالحبل بصيغة LaTeX على هذا الجهاز، بما فيها الكسور والجذور. بدونه تقرأ «رياضيات» الخط كنص أولًا.</string>
+    <string name="speech_set_after_stop">بعد التسجيل</string>
+    <string name="speech_after_ask">اسأل</string>
+    <string name="speech_after_always">دائمًا</string>
+    <string name="speech_after_never">أبدًا</string>
+    <string name="speech_set_while_charging">أثناء الشحن فقط</string>
 </resources>
