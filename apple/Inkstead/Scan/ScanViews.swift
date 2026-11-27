@@ -190,14 +190,13 @@ struct ScanReviewView: View {
             } else {
                 // The last page deleted (B2): the review stays, with Undo in the toast and a way to go on.
                 InkEmptyState(
-                    Text(scan: "No pages yet"),
-                    message: Text(scan: ScanCamera.isAvailable ? "Add pages with the camera, or cancel the scan." : "Cancel the scan, or undo the delete.")
-                ) {
-                    if ScanCamera.isAvailable {
-                        InkButton(variant: .primary, action: session.addPages) { Text(scan: "Add pages") }
-                            .accessibilityIdentifier("scan.empty.add")
-                    }
-                }
+                    systemImage: "doc.viewfinder",
+                    title: Text(scan: "No pages yet"),
+                    message: Text(scan: ScanCamera.isAvailable ? "Add pages with the camera, or cancel the scan." : "Cancel the scan, or undo the delete."),
+                    primary: ScanCamera.isAvailable
+                        ? .init(label: Text(scan: "Add pages"), identifier: "scan.empty.add", perform: session.addPages)
+                        : nil
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(colors.surface)
             }
