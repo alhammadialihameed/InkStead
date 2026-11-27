@@ -102,6 +102,14 @@ final class DrawingUITests: XCTestCase {
         addPage.tap()
         let grid = app.buttons["template.grid"].firstMatch
         XCTAssertTrue(grid.waitForExistence(timeout: 5), "paper picker not shown")
+        // e2-addpage: one Cancel, in words, in the header; Where as one control.
+        XCTAssertEqual(app.buttons["template.close"].firstMatch.label, "Cancel")
+        let place = app.descendants(matching: .any)["template.where"].firstMatch
+        XCTAssertTrue(place.exists, "no Where control")
+        if !isPad, app.windows.firstMatch.frame.width < 700 {
+            // On a phone the options go under the papers, one column (e2-phone-addpage).
+            XCTAssertGreaterThan(place.frame.minY, grid.frame.minY, "the options sit beside the papers on a phone")
+        }
         grid.tap()
         app.buttons["template.confirm"].firstMatch.tap()
 
@@ -122,6 +130,9 @@ final class DrawingUITests: XCTestCase {
             )
         }
         deleteThePage()
+        // The toast names the page it deleted ("Page 49 deleted").
+        let said = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Page [0-9]+ deleted")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 3), "the toast doesn't name the page")
         let undo = app.buttons["editor.toast.action"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 3), "the toast has no Undo")
         XCTAssertEqual(undo.label, "Undo")
@@ -131,6 +142,30 @@ final class DrawingUITests: XCTestCase {
             .completed, "Undo did not bring the page back")
         // Leave the notebook as it was: delete the page the test added.
         deleteThePage()
+    }
+
+    /// e2-panel-pages: the Pages panel has Add page and Overview side by side at its foot and no grid or
+    /// list switch (Ali, 2026-11-26); Overview opens the page overview. iPad.
+    @MainActor
+    func testThePagesPanelHasAddPageAndOverviewAtItsFoot() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("the Pages panel beside the page is on iPad") }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        notebook.tap()
+        let pages = app.buttons["editor.pages"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 10), "no Pages in the title bar")
+        if !app.buttons["pages.add"].exists { pages.tap() }
+        let add = app.buttons["pages.add"].firstMatch, overview = app.buttons["pages.overview"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add page at the foot")
+        XCTAssertTrue(overview.exists, "no Overview at the foot")
+        XCTAssertEqual(add.frame.midY, overview.frame.midY, accuracy: 2, "Add page and Overview are not side by side")
+        XCTAssertFalse(app.buttons["pages.layout"].exists, "the grid or list switch is still there")
+        overview.tap()
+        XCTAssertTrue(app.buttons["overview.select"].firstMatch.waitForExistence(timeout: 5), "Overview didn't open the page overview")
     }
 
     /// PAG-08, #278: More › Page overview shows every page; Select picks pages for the bar at the

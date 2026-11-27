@@ -498,7 +498,8 @@ struct NotebookEditorView: View {
                 } else if model.isReadOnly {
                     ReadModeBar(model: model)
                 } else if isCompact {
-                    PhoneToolBar(model: model)
+                    // The selection bar takes the tray's place while something is selected (e2-phone-lasso).
+                    if model.selection.isEmpty { PhoneToolBar(model: model) }
                 } else if placement == .floating {
                     ToolTray(model: model)
                         .tipAnchor(InkTip.penSettings.anchorID)

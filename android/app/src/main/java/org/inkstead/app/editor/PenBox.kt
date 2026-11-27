@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -108,6 +109,9 @@ class PenBoxActions(
     /** The watercolor brush's wetness, 0 (dry) to 1 (wet) (PEN-34, flow 12 "Watercolor: the brush"). */
     val watercolorWetness: Float = 0.5f,
     val onWatercolorWetness: ((Float) -> Unit)? = null,
+    /** The watercolor's paper texture (flow 12, `f12_m12_watercolor_the_brush`); null hides the switch. */
+    val watercolorTexture: Boolean = true,
+    val onWatercolorTexture: ((Boolean) -> Unit)? = null,
 )
 
 /** Width in pt, whole or with one decimal. */
@@ -147,7 +151,8 @@ fun PenBox(
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            // At the largest text the watercolor box (wetness, paper texture) is taller than a phone: it scrolls.
+            modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // One pen box for every pen; with the highlighter in hand it says what the highlighter does
@@ -346,6 +351,14 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
     if (pen == PenTool.Highlighter && onFill != null) HighlighterFill(state, actions, onFill)
     val onWet = actions.onWatercolorWetness
     if (pen == PenTool.Watercolor && onWet != null) WatercolorWetness(actions.watercolorWetness, onWet)
+    if (pen == PenTool.Watercolor) actions.onWatercolorTexture?.let { onTexture ->
+        org.inkstead.inkdesign.InkSwitchRow(
+            title = stringResource(R.string.cv_watercolor_texture),
+            checked = actions.watercolorTexture,
+            onCheckedChange = onTexture,
+            modifier = Modifier.testTag("watercolorTexture"),
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         val palette = PenDefaults.paletteFor(pen)
         palette.forEach { c ->
@@ -366,9 +379,14 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
 @Composable
 private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("highlighterMode")) {
-        Chip(stringResource(R.string.fill_mode_stroke), !state.highlighterFill) { onFill(false) }
-        Chip(stringResource(R.string.fill_mode_fill), state.highlighterFill) { onFill(true) }
+    // Stroke | Fill within lines as a Material 3 segmented button (`f12_fill`).
+    Box(Modifier.testTag("highlighterMode")) {
+        org.inkstead.inkdesign.InkSegmented(
+            options = listOf(stringResource(R.string.fill_mode_stroke), stringResource(R.string.fill_mode_fill)),
+            selected = if (state.highlighterFill) 1 else 0,
+            onSelect = { onFill(it == 1) },
+            tags = listOf("highlighterStroke", "highlighterFill"),
+        )
     }
     if (state.highlighterFill) {
         val onGap = actions.onFillGapMm
@@ -395,17 +413,19 @@ private fun WatercolorWetness(wetness: Float, onWetness: (Float) -> Unit) {
     val steps = org.inkstead.app.ink.Watercolor.WETNESS_STEPS
     val on = org.inkstead.app.ink.Watercolor.wetnessStep(wetness, steps)
     val names = listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet)
-    // The chips go to the next line where they don't fit beside the name (a phone at large text).
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    // Dry · Medium · Wet as a Material 3 segmented button under its name (`f12_m12_watercolor_the_brush`).
+    androidx.compose.foundation.layout.Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.testTag("watercolorWetness"),
     ) {
-        Text(
-            stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface,
-            modifier = Modifier.align(Alignment.CenterVertically).padding(end = Spacing.s2),
+        Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+        org.inkstead.inkdesign.InkSegmented(
+            options = names.map { stringResource(it) },
+            selected = on,
+            onSelect = { onWetness(steps[it]) },
+            modifier = Modifier.fillMaxWidth(),
+            tags = listOf("wetness-0", "wetness-1", "wetness-2"),
         )
-        steps.forEachIndexed { i, w -> Box(Modifier.align(Alignment.CenterVertically)) { Chip(stringResource(names[i]), i == on) { onWetness(w) } } }
     }
 }
 
