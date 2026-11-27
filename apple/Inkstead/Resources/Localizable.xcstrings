@@ -33234,6 +33234,98 @@
           }
         }
       }
+    },
+    "“%@” is deleted for good. This can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is deleted for good. This can't be undone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُحذف «%@» نهائيًا. لا يمكن التراجع عن ذلك."
+          }
+        }
+      }
+    },
+    "Everything in the trash is deleted for good: %lld items. This can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything in the trash is deleted for good: %lld items. This can't be undone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles in de prullenmand wordt definitief verwijderd: %lld onderdelen. Dit kan niet ongedaan worden gemaakt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحذف كل ما في سلة المهملات نهائيًا: %lld عناصر. لا يمكن التراجع عن ذلك."
+          }
+        }
+      }
+    },
+    "Restored “%@” to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored “%@” to %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” teruggezet naar %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُعيد «%@» إلى %@"
+          }
+        }
+      }
+    },
+    "Deleted “%@” for good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted “%@” for good"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” definitief verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذف «%@» نهائيًا"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

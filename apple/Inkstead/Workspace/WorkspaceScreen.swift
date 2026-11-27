@@ -395,7 +395,8 @@ private struct WorkspaceTabStrip: View {
                     }
                 }
                 .padding(.leading, Tokens.Spacing.s3)
-                .frame(minHeight: 36)
+                .padding(.trailing, isActive ? 0 : Tokens.Spacing.s3)
+                .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("workspace.tab")
@@ -416,15 +417,18 @@ private struct WorkspaceTabStrip: View {
                     Button(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
                 }
             }
-            Button { onClose(tab.id) } label: {
-                Image(systemName: "xmark")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: 28, height: 36)
-                    .contentShape(Rectangle())
+            // Close on the open tab only, as Safari's tabs (ws-tabs); the others close from their menu or VoiceOver.
+            if isActive {
+                Button { onClose(tab.id) } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
+                .accessibilityIdentifier("workspace.tab.close")
             }
-            .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
-            .accessibilityIdentifier("workspace.tab.close")
         }
         .padding(.trailing, Tokens.Spacing.s1)
         .buttonStyle(.plain)

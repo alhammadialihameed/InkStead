@@ -254,7 +254,8 @@ struct VersionDeviceText: View {
 
     var body: some View {
         if version.thisDevice {
-            Text(history: "This device")
+            // The device by its kind, as the design names it.
+            Text(history: UIDevice.current.userInterfaceIdiom == .phone ? "This iPhone" : "This iPad")
         } else if version.deviceName.isEmpty {
             Text(history: "Another device")
         } else {
@@ -314,7 +315,8 @@ private struct VersionPreview: View {
     let onRename: (String) -> Void
 
     @Environment(\.inkColors) private var colors
-    @AppStorage("history.showsChanges") private var showsChanges = true
+    // Off at first (version-history): the plain version, Show changes turns the marks on.
+    @AppStorage("history.showsChanges") private var showsChanges = false
     @State private var plain: VersionContent?
     @State private var changes: VersionContent?
     @State private var confirmsRestore = false
@@ -395,7 +397,7 @@ private struct VersionPreview: View {
                     .fixedSize()
                     .accessibilityIdentifier("history.showChanges")
                 InkMenuButton {
-                    InkMenuItemButton(Text(history: "Name version"), systemImage: "tag") {
+                    InkMenuItemButton(Text(history: "Name version…"), systemImage: "tag") {
                         nameText = version.name ?? ""
                         naming = true
                     }
