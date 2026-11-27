@@ -53,11 +53,16 @@ final class PhoneUITests: XCTestCase {
         // Tapped again if the tap came while Back was still sliding the home in (run 4, the Duo's cover).
         let allNotes = app.buttons["notes.allNotes"].firstMatch
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        for _ in 0..<3 where !notebook.exists {
+        let allNotesBar = app.navigationBars["All notes"].firstMatch
+        for _ in 0..<3 where !allNotesBar.exists {
             if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
-            _ = notebook.waitForExistence(timeout: 5)
+            _ = allNotesBar.waitForExistence(timeout: 5)
         }
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "All notes did not open")
+        XCTAssertTrue(allNotesBar.exists, "All notes did not open")
+        // On the Duo's cover the tiles are 251 pt tall and the notebooks come after the folders, below the fold, where
+        // the grid hasn't made them yet (run 5c): up until one shows.
+        for _ in 0..<6 where !notebook.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(notebook.exists, "no notebook in All notes")
         notebook.tap()
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")

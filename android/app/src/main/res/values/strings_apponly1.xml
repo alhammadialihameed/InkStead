@@ -57,4 +57,5 @@
     <string name="untitled_notebook">Untitled notebook</string>
     <string name="first_notebook_saved_as">Saved as %1$s. Rename it any time.</string>
     <string name="reduce_motion_off">Off</string>
+    <string name="tips_seen_live_math">Turn on live math</string>
 </resources>
