@@ -79,7 +79,7 @@ export function copySecret(value: string, done: ResourceStr): void {
   try {
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
     const props = data.getProperty();
-    props.shareOption = pasteboard.ShareOption.LocalDevice;
+    props.shareOption = pasteboard.ShareOption.LOCALDEVICE;
     data.setProperty(props);
     const board = pasteboard.getSystemPasteboard();
     board.setData(data).then(() => {
