@@ -44,10 +44,31 @@ final class PhoneGateUITests: XCTestCase {
     /// A tool from the fan the pen button opens (the pens, the eraser, the lasso).
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
-        app.buttons["tool.fan"].tap()
-        let tool = app.buttons[id].firstMatch
-        XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
-        tool.tap()
+        let fan = app.buttons["tool.fan"].firstMatch
+        // The pen button names the tool in hand: the pick is checked by it, and tried once more. On the Duo's cover a
+        // tap on the lasso's place left the highlighter in hand (batch 2); if that happens again the fan's frames
+        // and a picture are kept, to tell the app's hit areas from the test.
+        for attempt in 0..<2 {
+            fan.tap()
+            let tool = app.buttons[id].firstMatch
+            XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
+            let name = tool.label
+            let frames = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.'")).allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.height > 0 }
+                .map { "\($0.identifier) \($0.frame.integral)" }
+            tool.tap()
+            _ = tool.waitForNonExistence(timeout: 2)
+            if fan.label.hasPrefix(name) { return }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "fan-pick-\(id)-\(attempt)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let note = XCTAttachment(string: "asked \(id) (\(name)), in hand \(fan.label); fan: \(frames.joined(separator: ", "))")
+            note.name = "fan-frames-\(id)-\(attempt)"
+            note.lifetime = .keepAlways
+            add(note)
+        }
+        XCTFail("\(id) is not in hand after two picks: \(fan.label)")
     }
 
     /// A tool or an insert from More tools on the tray (laser, text, tape, table…).
@@ -76,6 +97,34 @@ final class PhoneGateUITests: XCTestCase {
         let value = canvas.value as? String ?? ""
         if let count = Int(value.split(separator: " ").first ?? "") { return count }
         return value.isEmpty ? -1 : 0
+    }
+
+    // MARK: Ruler T1
+
+    /// Ruler T1 on a phone (the owner's beta, #168): with the ruler out, a finger stroke drawn just above its edge
+    /// is kept as one ruled line and its length shows.
+    @MainActor
+    func testAStrokeAlongTheRulerIsARuledLineOnAPhone() {
+        let (app, canvas) = open()
+        // The iPhone's page: the open Duo has the iPad editor, checked by RulerUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
+        let more = app.buttons["tool.moreTools"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
+        more.tap()
+        let tile = MoreToolsPanel.tile(app, "aid.ruler")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "no Ruler in More tools")
+        tile.tap()
+        let ruler = app.descendants(matching: .any)["editor.ruler"].firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5), "the ruler did not show")
+        let before = strokes(canvas)
+        let edge = ruler.frame, page = canvas.frame
+        let from = max(edge.minX, page.minX) + 40, to = min(edge.maxX, page.maxX) - 40
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: from, dy: edge.minY - 6))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: to, dy: edge.minY - 4)))
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "no stroke kept: \(strokes(canvas))")
+        let length = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' cm' OR label ENDSWITH ' in'")).firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5), "the ruled line's length did not show")
     }
 
     // MARK: Pen T9
@@ -168,6 +217,20 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testConvertToShapesInTheLassoMenuOnAPhone() {
         let (app, canvas) = open()
+        // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
+        // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
+        // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
+        // The pen button names the tool in hand ("Highlighter"); isSelected on the fan's item read true for the
+        // ballpoint while the highlighter was in hand (run 5c on the cover), so the label decides.
+        let fan = app.buttons["tool.fan"].firstMatch
+        if !fan.label.hasPrefix("Ballpoint") {
+            fan.tap()
+            let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+            XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
+            ballpoint.tap()
+            XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
+        }
+        XCTAssertTrue(fan.label.hasPrefix("Ballpoint"), "the ballpoint is not in hand: \(fan.label)")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
@@ -332,7 +395,7 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.325, dy: 0.515), to: CGVector(dx: 0.34, dy: 0.50))
         drag(canvas, from: CGVector(dx: 0.34, dy: 0.50), to: CGVector(dx: 0.34, dy: 0.56))
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed · 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")

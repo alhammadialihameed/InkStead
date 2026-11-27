@@ -1109,6 +1109,25 @@ struct TableLayout {
         return nil
     }
 
+    /// The cell under a point, or the nearest one when the point is on a border or just outside the table: a tap
+    /// that hits the table (with its slop) always opens a cell. Small cells on an iPhone made taps on a line do
+    /// nothing (the owner's beta, #173).
+    func nearestCell(to point: CGPoint) -> (row: Int, column: Int)? {
+        if let cell = cell(at: point) { return cell }
+        var best: (row: Int, column: Int)?
+        var bestDistance = CGFloat.infinity
+        for r in rows.indices {
+            for c in columns.indices {
+                let rect = cellRect(row: r, column: c)
+                let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+                let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+                let distance = dx * dx + dy * dy
+                if distance < bestDistance { bestDistance = distance; best = (r, c) }
+            }
+        }
+        return best
+    }
+
     func cellKey(row: Int, column: Int) -> String? {
         guard rows.indices.contains(row), columns.indices.contains(column) else { return nil }
         return "\(rows[row].id):\(columns[column].id)"

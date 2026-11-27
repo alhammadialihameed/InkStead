@@ -1352,6 +1352,7 @@ export struct NotebookEditor {
                 onSelectionAction: (action: string) => this.selectionAction(action),
                 onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
                 onAudioLongPress: (x: number, y: number): boolean => this.onAudioLongPress(x, y),
+                onLiveMathTip: () => this.offerTip('liveMathOff'),
                 onInsertImageAt: (x: number, y: number) => this.insertImage([x, y]),
                 replayActive: this.audioPlaying && this.selectedRec.length > 0 && this.replay.mode !== 'off',
                 replayRec: this.selectedRec,
@@ -4850,13 +4851,21 @@ export struct NotebookEditor {
   @Builder
   tipBubble() {
     InkTip({
-      title: this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'),
-      text: this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'),
-      gotIt: $r('app.string.tip_got_it'),
+      title: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_title') :
+        this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'),
+      text: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_line') :
+        this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'),
+      // The live math Off tip's main action turns it on for this page (owner, 27 Nov 2026).
+      gotIt: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_turn_on') : $r('app.string.tip_got_it'),
       turnOff: $r('app.string.tip_turn_off'),
       closeLabel: $r('app.string.tip_dismiss'),
       controlId: 'tip-' + this.tip,
-      onGotIt: () => this.dismissTip(),
+      onGotIt: () => {
+        if (this.tip === 'liveMathOff') {
+          this.setLiveMathMode('page');
+        }
+        this.dismissTip();
+      },
       onClose: () => this.dismissTip(),
       onTurnOff: () => {
         DeviceSettings.tips.setOn(false);

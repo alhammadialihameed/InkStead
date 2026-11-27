@@ -403,10 +403,16 @@ struct PhoneToolBar: View {
     /// The pen in hand with its ink: tap opens the fan; hold and slide picks a tool.
     private var penButton: some View {
         ZStack(alignment: .bottomTrailing) {
-            InkIconView(icon: currentIcon, size: 24)
-                .foregroundStyle(colors.onAccent)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().fill(colors.accent))
+            // The drawn pen, as on the iPad's tray (Ali, 27 Nov: drawn pens on the iPhone too); a tool without a
+            // drawing, and e-ink, keep the glyph.
+            if !DisplaySettings.shared.eink, let glyph = TrayGlyph(currentIcon) {
+                PhoneToolDrawing(glyph: glyph, ink: inkColor(model.tool.pen), selected: true)
+            } else {
+                InkIconView(icon: currentIcon, size: 24)
+                    .foregroundStyle(colors.onAccent)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .background(Circle().fill(colors.accent))
+            }
             if model.tool.pen != nil {
                 Circle()
                     .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
@@ -515,21 +521,38 @@ struct PhoneToolBar: View {
         item.editorTool == nil ? model.toolIsOffBar : model.tool == item.editorTool
     }
 
+    /// A pen's ink for its drawing, the accent for a tool without ink.
+    private func inkColor(_ pen: InkTool?) -> Color {
+        guard let pen, let hex = model.styles[pen]?.color else { return colors.accent }
+        return InkColor(hex: hex)?.color ?? colors.accent
+    }
+
     private func fanItem(_ item: ToolbarTool) -> some View {
         let isMore = item.editorTool == nil
-        let isActive = isActive(item)
+        let isActive = self.isActive(item)
         let isHovered = hovered == item.accessibilityID
+        let icon = isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon
         return InkTapArea {
             pick(item)
         } label: {
-            InkIconView(icon: isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon, size: 22)
-                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: Self.item, height: Self.item)
-                .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(Circle().strokeBorder(isHovered ? colors.accent : colors.outlineStrong, lineWidth: isHovered ? 2 : 1))
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                .scaleEffect(isHovered ? 1.12 : 1)
-                .contentShape(Circle())
+            Group {
+                // Drawn pens and tools, as on the iPad (Ali, 27 Nov); only More tools is a glyph.
+                if !isMore, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+                    TrayObject(glyph: glyph, color: inkColor(item.editorTool?.pen))
+                        .frame(width: 16, height: 47)
+                        .offset(y: 9)
+                } else {
+                    InkIconView(icon: icon, size: 22)
+                        .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
+                }
+            }
+            .frame(width: Self.item, height: Self.item)
+            .clipShape(Circle())
+            .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(isHovered || isActive ? colors.accent : colors.outlineStrong, lineWidth: isHovered || isActive ? 2 : 1))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .scaleEffect(isHovered ? 1.12 : 1)
+            .contentShape(Circle())
         }
         .accessibilityLabel(item.title)
         .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
@@ -981,5 +1004,25 @@ private struct EraserOptions: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The pen in hand on the iPhone's bar: its drawing standing in a 44 pt circle with the accent ring (tool-tray,
+/// iPhone: drawn pens as on the iPad).
+struct PhoneToolDrawing: View {
+    let glyph: TrayGlyph
+    let ink: Color
+    var selected = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        TrayObject(glyph: glyph, color: ink)
+            .frame(width: 16, height: 47)
+            .offset(y: 9)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .clipShape(Circle())
+            .background(Circle().fill(colors.surfaceRaised))
+            .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2 : 1))
     }
 }

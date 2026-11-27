@@ -232,35 +232,29 @@ struct StrokeReplayBar: View {
                           label: replay.playing ? Text("Pause") : Text("Play"), id: "replay.play") {
                     model.toggleStrokeReplayPlaying()
                 }
-                if !compact {
-                    Text(verbatim: clock(replay.time))
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
+                // Both times on the phone too (e2-phone-replay, QA-2-32).
+                Text(verbatim: clock(replay.time))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(colors.onSurfaceMuted)
                 // The times stand beside it, so the slider's own label and value stay hidden (VoiceOver still reads them).
                 InkSlider(Text("Timeline"), value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }),
                           in: 0...max(replay.timeline.total, 0.01),
                           valueText: Text(verbatim: "\(clock(replay.time)) / \(clock(replay.timeline.total))"), labelHidden: true)
                     .accessibilityIdentifier("replay.timeline")
                     .frame(minWidth: 120)
-                if !compact {
-                    Text(verbatim: clock(replay.timeline.total))
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(colors.onSurfaceMuted)
+                Text(verbatim: clock(replay.timeline.total))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(colors.onSurfaceMuted)
+                if compact {
+                    speedButton(replay)
+                } else {
+                    // The iPad has room for every speed at once (e2-replay).
+                    InkSegmentedControl(Text("Speed"), selection: Binding(get: { replay.speed }, set: { model.setStrokeReplaySpeed($0) }),
+                                        segments: [1.0, 2, 4, 8].map { InkSegment($0, Text(verbatim: "\(Int($0))×")) })
+                        .fixedSize()
+                        .accessibilityIdentifier("replay.speeds")
                 }
-                InkTapArea {
-                    model.cycleStrokeReplaySpeed()
-                } label: {
-                    Text(verbatim: "\(Int(replay.speed))×")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(colors.onSurface)
-                        .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text("Speed"))
-                .accessibilityValue(Text(verbatim: "\(Int(replay.speed))×"))
-                .accessibilityIdentifier("replay.speed")
-                barButton("xmark", label: Text("Close"), id: "replay.close") { model.stopStrokeReplay() }
+                barButton("xmark", label: Text("Stop replay"), id: "replay.close") { model.stopStrokeReplay() }
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(maxWidth: compact ? .infinity : 640)
@@ -269,6 +263,22 @@ struct StrokeReplayBar: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("replay.bar")
         }
+    }
+
+    /// One button that goes 1×, 2×, 4×, 8×: "Speed 2 times, tap to change" (e2-phone-replay).
+    private func speedButton(_ replay: StrokeReplayState) -> some View {
+        InkTapArea {
+            model.cycleStrokeReplaySpeed()
+        } label: {
+            Text(verbatim: "\(Int(replay.speed))×")
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(colors.onSurface)
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Speed \(Int(replay.speed)) times, tap to change"))
+        .accessibilityValue(Text(verbatim: "\(Int(replay.speed))×"))
+        .accessibilityIdentifier("replay.speed")
     }
 
     private func barButton(_ symbol: String, label: Text, id: String, action: @escaping () -> Void) -> some View {

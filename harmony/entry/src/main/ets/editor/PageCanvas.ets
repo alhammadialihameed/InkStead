@@ -94,6 +94,7 @@ import {
   tickLabel
 } from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { hasOpenSum } from '../common/TextUtil';
 import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
 import { WetDraw, WetLayer } from '../canvas/WetLayer';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -277,6 +278,9 @@ export struct PageCanvas {
   @Prop @Watch('onRevision') revision: number = 0;
   /** The id of the text box being edited (drawn by the editor overlay instead). */
   @Prop @Watch('onRevision') editingId: string = '';
+  /** The live math Off tip is due: a sum ending in "=" was written while live math is off. */
+  onLiveMathTip: () => void = () => {
+  };
   onToast: (message: ResourceStr) => void = () => {
   };
   onStateChanged: () => void = () => {
@@ -458,6 +462,7 @@ export struct PageCanvas {
   @State private chipX: number = 0;
   @State private chipY: number = 0;
   @State private liveMath: LiveMathPage = noLiveMath();
+  private offTipTimer: number = -1;
   /** The page whose live math could not be read, told once (until a read works again). */
   private liveReadWarned: string = '';
   /** A tape strip opened or closed: its screen reader element says Covered or Revealed. */
@@ -3395,6 +3400,7 @@ export struct PageCanvas {
   /** Reads the page's live math again about a second after the pen lifts (AUD-21). */
   private scheduleLiveMath(): void {
     if (!this.liveMath.on) {
+      this.scheduleOffTip();
       return;
     }
     if (this.liveTimer >= 0) {
@@ -3403,6 +3409,44 @@ export struct PageCanvas {
     this.liveTimer = setTimeout(() => {
       this.liveTimer = -1;
       this.refreshLiveMath(true);
+    }, LIVE_MATH_DELAY_MS);
+  }
+
+  /**
+   * The live math Off tip (live-math-answer "Off tip", owner 27 Nov 2026): with live math off, the first sum ending
+   * in "=" offers to turn it on, once per device and not with tips off. The page is read only while the tip can
+   * still show.
+   */
+  private scheduleOffTip(): void {
+    if (!DeviceSettings.tips.canShow('liveMathOff')) {
+      return;
+    }
+    if (this.offTipTimer >= 0) {
+      clearTimeout(this.offTipTimer);
+    }
+    this.offTipTimer = setTimeout(() => {
+      this.offTipTimer = -1;
+      const page = this.controller?.page;
+      if (page === undefined || this.liveMath.on || !DeviceSettings.tips.canShow('liveMathOff')) {
+        return;
+      }
+      readPageForSearch(page).then((ok: boolean) => {
+        if (!ok || this.controller?.page !== page || this.liveMath.on) {
+          return;
+        }
+        let text = '';
+        try {
+          const stored = page.recognizedText(true);
+          text = stored === null ? '' : stored.text;
+        } catch (e) {
+          text = '';
+        }
+        if (hasOpenSum(text)) {
+          this.onLiveMathTip();
+        }
+      }).catch(() => {
+        // No tip this time.
+      });
     }, LIVE_MATH_DELAY_MS);
   }
 

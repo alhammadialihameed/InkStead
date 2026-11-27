@@ -11,9 +11,17 @@ final class HeldFingerSettingsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     @MainActor
     func testHeldFingerIsAPageWithAChoiceListPerTool() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Settings from the iPad library")
+        // Landscape: Settings is the gear on the sidebar's sync card, and in portrait the sidebar is hidden (run of
+        // batch 2: "no Settings in the library"), as AppOnlyScreensUITests does.
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
@@ -46,8 +54,12 @@ final class HeldFingerSettingsUITests: XCTestCase {
         straight.tap()
         XCTAssertTrue(straight.isSelected, "Straight line is not chosen")
         // Back on the page, the row says what the highlighter does now; then put it back.
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(highlighter.waitForExistence(timeout: 5))
+        // Back by the Highlighter page's own bar: the first button of any bar was another bar's on the iPad (batch 2),
+        // and the iPad's back button has no "BackButton" id (batch 3). Done is in that bar too, so it is left out.
+        let back = app.navigationBars["Highlighter"].buttons
+            .matching(NSPredicate(format: "identifier != 'settings.done'")).firstMatch
+        if back.waitForExistence(timeout: 3) { back.tap() } else { PhoneLibrary.back(app) }
+        XCTAssertTrue(highlighter.waitForExistence(timeout: 5), "not back on the Held finger page")
         XCTAssertTrue(highlighter.label.contains("Straight line"), "the row doesn't show the choice: \(highlighter.label)")
         highlighter.tap()
         app.buttons["settings.fingerHeld.highlighter.fill"].firstMatch.tap()
