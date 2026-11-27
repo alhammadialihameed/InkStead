@@ -114,7 +114,7 @@ import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/P
 import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
 import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
-import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { jStr, jStrs, parseJson } from '../canvas/CanvasObjects';
 import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
 import {
   AnswerBox,
@@ -1046,6 +1046,12 @@ export struct PageCanvas {
         .onClick(() => this.onSelectionAction('occlusion'))
         .id('selectionOcclusion')
       if (hasNativeMath()) {
+        // Formula T6: a formula read from handwriting goes back to its strokes, which stayed on the page.
+        if (this.formulaHasInk()) {
+          MenuItem({ content: $r('app.string.math_back_to_handwriting') })
+            .onClick(() => this.onSelectionAction('backToInk'))
+            .id('selectionBackToInk')
+        }
         MenuItem({ content: $r('app.string.math_math') })
           .onClick(() => this.onSelectionAction('math'))
       }
@@ -2784,6 +2790,21 @@ export struct PageCanvas {
     }
     const n = Math.max(1, corners.length / 2);
     this.label(ctx, `${shownAngle(pose.angleDeg)}°`, mx / n, my / n);
+  }
+
+  /** One formula selected whose strokes are still on the page (Formula T6). */
+  private formulaHasInk(): boolean {
+    const c = this.controller;
+    const sel = this.input?.selection;
+    if (c === undefined || sel === undefined || sel.strokes.length > 0 || sel.objects.length !== 1) {
+      return false;
+    }
+    const o = c.canvas.objectById(sel.objects[0]);
+    if (o === undefined) {
+      return false;
+    }
+    const json = parseJson(o.json);
+    return jStr(json, 'type', '') === 'math' && c.strokesById(jStrs(json, 'fromStrokes')).length > 0;
   }
 
   /**

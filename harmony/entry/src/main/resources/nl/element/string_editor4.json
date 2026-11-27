@@ -39,6 +39,10 @@
     {
       "name": "canvas_hold_menu",
       "value": "Menu voor dit object"
+    },
+    {
+      "name": "math_back_to_handwriting",
+      "value": "Terug naar handschrift"
     }
   ]
 }

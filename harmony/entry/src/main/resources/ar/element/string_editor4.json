@@ -39,6 +39,10 @@
     {
       "name": "canvas_hold_menu",
       "value": "قائمة هذا العنصر"
+    },
+    {
+      "name": "math_back_to_handwriting",
+      "value": "رجوع إلى الكتابة اليدوية"
     }
   ]
 }
