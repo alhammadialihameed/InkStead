@@ -174,9 +174,12 @@ final class MarkdownModesUITests: XCTestCase {
         chooseEditor(app, "Advanced")
         XCTAssertFalse(isSimple(app), "Advanced did not show its formatting bar")
         // Advanced has the views: Source shows the file as it is, front matter and all.
-        if PhoneLibrary.usesTabletShell(app) {
-            let views = element(app, "markdown.mode")
-            XCTAssertTrue(views.waitForExistence(timeout: 5), "no views in Advanced")
+        // In the bar in a regular width; in More in a compact one: the iPhone, and the open Duo, whose editors take
+        // their compact form beside the hinge (r7 Duo open: "no views in Advanced").
+        let views = element(app, "markdown.mode")
+        let inBar = views.waitForExistence(timeout: 3)
+        if UIDevice.current.userInterfaceIdiom == .pad { XCTAssertTrue(inBar, "no views in Advanced on the iPad") }
+        if inBar {
             views.buttons["Source"].firstMatch.tap()
         } else {
             app.buttons["markdown.more"].firstMatch.tap()
