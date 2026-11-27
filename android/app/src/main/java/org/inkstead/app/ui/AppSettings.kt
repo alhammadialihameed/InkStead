@@ -165,6 +165,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_TEXT_SCALE_SYNCED, textScale.toString()) { v -> v.toIntOrNull()?.let(::applyTextScale) }
         applySyncedChoice(read, KEY_TAP_TIMEOUT_SYNCED, tapTimeout.ms.toString()) { v -> v.toIntOrNull()?.let { applyTapTimeout(TapTimeout.fromMs(it)) } }
         applySyncedChoice(read, KEY_REDUCE_MOTION_SYNCED, reduceMotion.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReduceMotion) }
+        applySyncedChoice(read, KEY_REDUCE_MOTION_OFF, reduceMotionOff.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReduceMotionOff) }
         applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
         applySyncedChoice(read, KEY_ANNOUNCE_TOOL, announceToolChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceTool) }
         applySyncedChoice(read, KEY_ANNOUNCE_REMOTE, announceRemoteChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceRemote) }
@@ -369,6 +370,31 @@ class AppSettings(private val prefs: SharedPreferences?) {
         writeSynced(KEY_REDUCE_MOTION_SYNCED, on.toString())
     }
 
+    /**
+     * Reduce motion "Off" (flow 8, synced `a11y.reduceMotionOff`, as on the iPad): animations stay even when the
+     * system's "Remove animations" is on. With [reduceMotion] this makes Motion System / On / Off.
+     */
+    var reduceMotionOff: Boolean by mutableStateOf(read(KEY_REDUCE_MOTION_OFF) == "true")
+        private set
+
+    /** 0 System, 1 On (reduce), 2 Off (always animate). */
+    val motionChoice: Int get() = when {
+        reduceMotion -> 1
+        reduceMotionOff -> 2
+        else -> 0
+    }
+
+    fun updateMotion(choice: Int) {
+        updateReduceMotion(choice == 1)
+        applyReduceMotionOff(choice == 2)
+        writeSynced(KEY_REDUCE_MOTION_OFF, (choice == 2).toString())
+    }
+
+    private fun applyReduceMotionOff(on: Boolean) {
+        reduceMotionOff = on
+        write(KEY_REDUCE_MOTION_OFF, on.toString())
+    }
+
     private fun applyReduceMotion(on: Boolean) {
         reduceMotion = on
         write(KEY_REDUCE_MOTION, on.toString())
@@ -466,7 +492,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Sync -> updateSyncStopAlert(true)
             SettingsGroup.Accessibility -> {
                 updateContrast(false)
-                updateReduceMotion(false)
+                updateMotion(0)
                 updateAnnounceToolChanges(true)
                 updateAnnounceRemoteChanges(true)
             }
@@ -567,6 +593,9 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
         /** true or false, as on the iPad. */
         const val KEY_REDUCE_MOTION_SYNCED = "a11y.reduceMotion"
+
+        /** true when Motion is "Off": animate even when the system removes animations (synced, the same key here). */
+        const val KEY_REDUCE_MOTION_OFF = "a11y.reduceMotionOff"
         const val KEY_STREAK_SYNCED = "study.showStreak"
 
         /** true or false, as on the iPad (docs/spec UI-20 `a11y.announceToolChanges`); the same key on this device. */

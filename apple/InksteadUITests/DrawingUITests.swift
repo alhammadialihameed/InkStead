@@ -305,22 +305,37 @@ final class DrawingUITests: XCTestCase {
         let row = app.buttons["editor.replay"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "no Replay strokes in More")
         row.tap()
-        let speed = app.buttons["replay.speed"].firstMatch
-        XCTAssertTrue(speed.waitForExistence(timeout: 5), "the replay bar did not open")
-        for id in ["replay.play", "replay.speed", "replay.close"] {
+        let close = app.buttons["replay.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the replay bar did not open")
+        XCTAssertEqual(close.label, "Stop replay")
+        for id in ["replay.play", "replay.close"] {
             let frame = app.buttons[id].firstMatch.frame
             XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.01, "\(id) is \(frame.size)")
         }
         XCTAssertFalse(app.buttons["tool.ballpoint"].exists, "the tray is still there")
-        XCTAssertEqual(speed.value as? String, "1×")
-        speed.tap()
-        XCTAssertEqual(speed.value as? String, "2×")
+        // The title bar says what is going on (e2-replay).
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.label.hasPrefix("Replaying page"), "the title bar doesn't say it is replaying")
+        if isPad {
+            // Every speed at once on the iPad (e2-replay).
+            let speeds = app.descendants(matching: .any)["replay.speeds"].firstMatch
+            XCTAssertTrue(speeds.exists, "no speeds on the iPad")
+            speeds.buttons["2×"].firstMatch.tap()
+            XCTAssertTrue(speeds.buttons["2×"].firstMatch.isSelected, "2× is not chosen")
+        } else {
+            let speed = app.buttons["replay.speed"].firstMatch
+            XCTAssertGreaterThanOrEqual(min(speed.frame.width, speed.frame.height), 44 - 0.01, "the speed is \(speed.frame.size)")
+            XCTAssertEqual(speed.value as? String, "1×")
+            speed.tap()
+            XCTAssertEqual(speed.value as? String, "2×")
+        }
         let play = app.buttons["replay.play"]
         let before = play.label
         play.tap()
         XCTAssertNotEqual(play.label, before, "Play/Pause did not switch")
-        app.buttons["replay.close"].tap()
-        XCTAssertFalse(speed.waitForExistence(timeout: 2), "Close did not end the replay")
+        XCTAssertTrue(app.staticTexts["Replay paused"].firstMatch.waitForExistence(timeout: 2) || before == "Play",
+                      "the title bar doesn't say the replay is paused")
+        close.tap()
+        XCTAssertFalse(close.waitForExistence(timeout: 2), "Stop replay did not end the replay")
     }
 
     /// #278, `e2-more`: More › Open side by side (iPad) opens the chooser for what goes beside the notebook.

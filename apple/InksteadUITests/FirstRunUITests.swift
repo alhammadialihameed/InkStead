@@ -8,6 +8,11 @@ import XCTest
 /// last step is "Choose how to sync"; a dimmed way can't be picked, and the
 /// button names the choice and opens what it needs.
 final class FirstRunUITests: XCTestCase {
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -74,7 +79,9 @@ final class FirstRunUITests: XCTestCase {
     /// No pen switches to the finger, and the hand is in Settings afterwards.
     @MainActor
     func testHandStepKeepsTheHandAndTheStripDraws() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
@@ -115,7 +122,13 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let pen = app.buttons["settings.group.pen"].firstMatch
-        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        // The groups list makes only the rows on screen; on a short window (the open Duo) Pen and handwriting can
+        // be below the fold (run 5c), so the list itself is dragged up until it shows.
+        let groups = app.collectionViews.containing(.button, identifier: "settings.group.general").firstMatch
+        for _ in 0..<5 where !(pen.waitForExistence(timeout: 1) && pen.isHittable) {
+            if groups.exists { groups.swipeUp(velocity: .slow) } else { break }
+        }
+        XCTAssertTrue(pen.waitForExistence(timeout: 5), "no Pen and handwriting in Settings")
         pen.tap()
         let card = app.buttons["settings.hand.left"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the Writing hand cards are missing")
@@ -127,7 +140,9 @@ final class FirstRunUITests: XCTestCase {
     /// Sync and devices with "Use same Wi-Fi only".
     @MainActor
     func testChooseHowToSyncOpensWhatTheWayNeeds() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
