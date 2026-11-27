@@ -27,9 +27,16 @@ struct ToolbarCustomizeView: View {
             // position would do nothing here.
             if sizeClass == .compact {
                 Section {
-                    Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
-                        .foregroundStyle(.inkMuted)
-                        .accessibilityIdentifier("toolbar.phoneNote")
+                    // On an iPad this is a narrow window (Slide Over, Split View), not a phone.
+                    Group {
+                        if DeviceName.isPad {
+                            Text(display: "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
+                        } else {
+                            Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
+                        }
+                    }
+                    .foregroundStyle(.inkMuted)
+                    .accessibilityIdentifier("toolbar.phoneNote")
                 } header: {
                     Text(display: "Position")
                 }

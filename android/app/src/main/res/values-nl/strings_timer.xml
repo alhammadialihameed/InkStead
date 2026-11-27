@@ -42,4 +42,5 @@
         <item quantity="one">%1$d min in %2$d blok</item>
         <item quantity="other">%1$d min in %2$d blokken</item>
     </plurals>
+    <string name="focus_banner">Andere tabbladen en meldingen wachten tot je de focus verlaat.</string>
 </resources>
