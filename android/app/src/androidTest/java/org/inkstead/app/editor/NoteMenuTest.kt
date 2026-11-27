@@ -164,6 +164,11 @@ class NoteMenuTest {
         assertTrue("Bookmark didn't mark the page on screen", pages()[current].bookmarked)
         more("moreReadMode")
         waitFor("readModePill")
+        // Read mode keeps the title bar with "Read only" (Ali 2026-11-26, A5); Edit writes again.
+        waitFor("readOnlyChip")
+        assertTrue("the title bar went in read mode", exists("notebookTitle"))
+        compose.onNodeWithTag("readModeEdit").performClick()
+        compose.waitUntil(5_000) { !exists("readModePill") }
     }
 
     /** T2: holding a page shows Lock page and Live math (Live math needs the native core). */

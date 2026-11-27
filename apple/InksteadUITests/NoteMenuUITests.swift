@@ -27,8 +27,9 @@ final class NoteMenuUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh() + arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if !isPad {
-            PhoneTabs.tab(app, "Notes").tap()
+        if !PhoneLibrary.usesTabletShell(app) {
+            // At the largest text sizes on a short screen (the Duo's cover) All notes is below the fold.
+            PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         if fresh {
@@ -228,6 +229,9 @@ final class NoteMenuUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the page menu is not a sheet")
         for id in ["pageMenu.duplicate", "pageMenu.bookmark", "pageMenu.delete"] {
             let row = app.buttons[id].firstMatch
+            // On a short screen (the Duo's cover, 678 pt) the lower rows are under the sheet's first height, and a
+            // List row off screen is not in the tree: the sheet is dragged up until it shows.
+            for _ in 0..<3 where !row.exists { sheet.swipeUp(velocity: .slow) }
             XCTAssertTrue(row.exists, "\(id) is not in the sheet")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }

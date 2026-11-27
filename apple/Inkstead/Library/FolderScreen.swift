@@ -407,22 +407,28 @@ struct FolderScreen: View {
                     )
                 } else {
                     // Flow 1 `folder-empty`: the line, "New in this folder" (New's menu) and Import.
-                    InkDesign.InkEmptyState(
-                        Text("This folder is empty."),
-                        message: Text("Add a notebook, bring files in, or move things here from your library.")
-                    ) {
-                        InkMenuButton {
-                            newMenuItems
-                        } label: {
-                            Label("New in this folder", systemImage: "plus")
+                    // The app's empty state for the picture, title and line (its own type hides InkDesign's), with
+                    // New's menu as the first action, which a plain button can't be.
+                    VStack(spacing: Tokens.Spacing.s4) {
+                        InkEmptyState(
+                            systemImage: "folder",
+                            title: Text("This folder is empty."),
+                            message: Text("Add a notebook, bring files in, or move things here from your library.")
+                        )
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            InkMenuButton {
+                                newMenuItems
+                            } label: {
+                                Label("New in this folder", systemImage: "plus")
+                            }
+                            .menuStyle(.button)
+                            .buttonStyle(InkButtonStyle(.primary))
+                            .accessibilityIdentifier("empty.new")
+                            InkButton("Import", variant: .secondary) { store.openImport(into: path) }
+                                .accessibilityIdentifier("empty.import")
                         }
-                        .menuStyle(.button)
-                        .buttonStyle(InkButtonStyle(.primary))
-                        .accessibilityIdentifier("empty.new")
-                        InkButton("Import", variant: .secondary) { store.openImport(into: path) }
-                            .accessibilityIdentifier("empty.import")
                     }
-                    .frame(minHeight: 360)
+                    .frame(maxWidth: .infinity, minHeight: 360)
                 }
             }
         }
@@ -610,20 +616,15 @@ struct FolderScreen: View {
     }
 
     /// Grid or list: a two-part control where there is room (flow 1,
-    /// Library A1), one button on a narrow screen.
+    /// Library A1), one button on a narrow screen. In the iOS 26 glass bar it is one button everywhere: the bar draws
+    /// its items vibrant, so the control's track and thumb came out white in dark mode (run 2, the open Duo), and the
+    /// system's apps put the view choice behind one bar button there too (HIG: Toolbars).
     @ViewBuilder
     private var layoutControl: some View {
-        if sizeClass == .compact {
-            InkMenuItemButton {
-                options.layout = options.layout == .grid ? .list : .grid
-            } label: {
-                if options.layout == .grid {
-                    Label("Show as list", systemImage: "list.bullet")
-                } else {
-                    Label("Show as grid", systemImage: "square.grid.2x2")
-                }
-            }
-            .accessibilityIdentifier("library.layout")
+        if #available(iOS 26, *) {
+            layoutButton
+        } else if sizeClass == .compact {
+            layoutButton
         } else {
             InkSegmentedControl(Text("Layout"), selection: $options.layout, segments: [
                 InkSegment(FolderViewOptions.Layout.grid, Text("Grid"), systemImage: "square.grid.2x2"),
@@ -632,6 +633,20 @@ struct FolderScreen: View {
             .fixedSize()
             .accessibilityIdentifier("library.layout")
         }
+    }
+
+    /// The one button: it shows the other layout.
+    private var layoutButton: some View {
+        InkMenuItemButton {
+            options.layout = options.layout == .grid ? .list : .grid
+        } label: {
+            if options.layout == .grid {
+                Label("Show as list", systemImage: "list.bullet")
+            } else {
+                Label("Show as grid", systemImage: "square.grid.2x2")
+            }
+        }
+        .accessibilityIdentifier("library.layout")
     }
 
     /// The item menu (flow 1 `item-menu`): the item's name on top, then the groups Open | Pin, look, Rename, Move |

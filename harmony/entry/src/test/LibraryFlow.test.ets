@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { ItemKind, LibraryItem } from 'libinkstead_ohos.so';
-import { freeName, moveAllowed, NO_MOVE_TARGET, pinnedFirst } from '../main/ets/components/ItemSource';
+import { freeName, LibraryDrag, moveAllowed, NO_MOVE_TARGET, parentOf, pinnedFirst } from '../main/ets/components/ItemSource';
 import { IMPORT_APPS, ImportApp, importsIntoOwnFolder, ImportProgress } from '../main/ets/core/ImportFlow';
 import { ImportJob, ImportRunner, showsInterrupted } from '../main/ets/core/ImportRunner';
 import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../main/ets/common/Destinations';
@@ -54,13 +54,16 @@ export default function libraryFlowTest() {
 
     // Flow 1 `move`: the folder it is in now ("It's here now") and the item's own folders can't be chosen.
     it('movesOnlyIntoAnotherFolder', 0, () => {
-      expect(moveAllowed('Biology', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed('', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed('Physics', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Lab', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Lab/Week 3', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Labs', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed(NO_MOVE_TARGET, 'Physics/Lab', 'Physics')).assertFalse();
+      expect(moveAllowed('Biology', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed('', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed('Physics', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Lab', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Lab/Week 3', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Labs', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed(NO_MOVE_TARGET, ['Physics/Lab'], 'Physics')).assertFalse();
+      // Select: several items at once; none of them, nor their folders, can take the others.
+      expect(moveAllowed('Biology', ['Physics/Lab', 'Physics/Exam'], 'Physics')).assertTrue();
+      expect(moveAllowed('Physics/Exam/Week 1', ['Physics/Lab', 'Physics/Exam'], 'Physics')).assertFalse();
     });
 
     // Flow 1 `import-options`: "They go into a new folder, “Imported from Goodnotes”."
@@ -93,6 +96,16 @@ export default function libraryFlowTest() {
       expect((phoneNotesBack('allNotes', '') as string[]).join('|')).assertEqual('notes|');
       expect((phoneNotesBack('recent', '') as string[]).join('|')).assertEqual('notes|');
       expect(phoneNotesBack('notes', '') === undefined).assertTrue();
+    });
+
+    // Flow 1 `drag-move`: a drop on a folder moves what can go there; the rest stays.
+    it('dropsOnlyWhatAFolderCanTake', 0, () => {
+      expect(parentOf('Physics/Lab')).assertEqual('Physics');
+      expect(parentOf('Physics')).assertEqual('');
+      LibraryDrag.paths = ['Physics/Lab', 'Biology', 'Notes/Week 1'];
+      expect(LibraryDrag.movableInto('Biology').join(',')).assertEqual('Physics/Lab,Notes/Week 1');
+      expect(LibraryDrag.movableInto('Physics').join(',')).assertEqual('Biology,Notes/Week 1');
+      LibraryDrag.paths = [];
     });
 
     it('leavesAnUnpinnedFolderAsItIs', 0, () => {

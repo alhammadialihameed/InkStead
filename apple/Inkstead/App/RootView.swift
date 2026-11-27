@@ -3,19 +3,26 @@
 import SwiftUI
 import UIKit
 
-/// Picks the shell for the device: the sidebar layout on iPad (and on a Mac
-/// running the iPad app), the tab bar on iPhone.
+/// Picks the shell for the window: the sidebar layout on an iPad window of regular width (and on a Mac running
+/// the iPad app) and on the open iPhone Duo; the tab bar on iPhone, on the Duo's cover, and on an iPad window of
+/// compact width (Slide Over, a third of Split View) (FoldLayout; HIG: Layout).
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// M9: which window this is; the shell waits until it is known.
     @State private var window: InksteadWindow?
+    /// The window's full width, safe areas included; the shell waits until it is known.
+    @State private var windowWidth: CGFloat = 0
+    /// The window's own size class: compact for an iPad in Slide Over or a third of Split View.
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        let idiom = UIDevice.current.userInterfaceIdiom
         Group {
-            if let window {
+            if let window, windowWidth > 0 {
                 Group {
-                    if UIDevice.current.userInterfaceIdiom == .pad {
+                    if FoldLayout.usesTabletShell(idiom: idiom, windowWidth: windowWidth, sizeClass: sizeClass) {
                         TabletRootView()
+                            .environment(\.foldOffset, FoldLayout.foldOffset(idiom: idiom, windowWidth: windowWidth))
                     } else {
                         PhoneRootView()
                     }
@@ -24,6 +31,11 @@ struct RootView: View {
             } else {
                 Color.clear
             }
+        }
+        .background {
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         }
         .background(WindowSceneReader { scene in
             if window == nil { window = InksteadWindows.attach(scene) }

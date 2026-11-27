@@ -33,16 +33,16 @@ enum SettingsGroup: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .general: "slider.horizontal.3"
-        case .appearance: "sun.max"
+        case .appearance: "circle.lefthalf.filled"
         case .pen: "pencil"
         case .toolbar: "capsule"
         case .gestures: "hand.raised"
         case .markdown: "doc.text"
         case .documents: "doc.richtext"
         case .audio: "mic"
-        case .study: "rectangle.on.rectangle"
+        case .study: "graduationcap"
         case .sync: "arrow.triangle.2.circlepath"
-        case .backup: "icloud.and.arrow.up"
+        case .backup: "archivebox"
         case .privacy: "lock"
         case .accessibility: "accessibility"
         case .about: "info.circle"
@@ -74,6 +74,13 @@ extension SettingsPage {
     }
 }
 
+/// The device the app runs on, for the words and the symbols that name it.
+enum DeviceName {
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// "ipad" or "iphone".
+    static var symbol: String { isPad ? "ipad" : "iphone" }
+}
+
 /// Where a setting lives: in the library's synced settings, so it follows
 /// you to your other devices, or on this device only (UI-03).
 enum SettingScope {
@@ -82,14 +89,15 @@ enum SettingScope {
     var title: String {
         switch self {
         case .followsYou: L10n.tr("Follows you")
-        case .thisDevice: UIDevice.current.userInterfaceIdiom == .pad ? L10n.tr("This iPad only") : L10n.tr("This iPhone only")
+        case .thisDevice: DeviceName.isPad ? L10n.tr("This iPad only") : L10n.tr("This iPhone only")
         }
     }
 
     var symbol: String {
         switch self {
-        case .followsYou: "arrow.triangle.2.circlepath"
-        case .thisDevice: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        // Not the sync arrows: those name the Sync group, and read as "syncing now".
+        case .followsYou: "person.wave.2"
+        case .thisDevice: DeviceName.symbol
         }
     }
 
@@ -155,7 +163,7 @@ struct SettingLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             title
-                .font(.subheadline.weight(.medium))
+                .font(.body)
                 .foregroundStyle(isEnabled ? colors.onSurface : colors.onSurfaceDisabled)
             if detail != nil || scope != nil {
                 ViewThatFits(in: .horizontal) {
@@ -240,87 +248,53 @@ extension EnvironmentValues {
 
 // MARK: - The list of groups
 
-/// The leading column of the sheet: its title, the search field, and the
-/// groups, or the search results while there is a query (flow 8).
+/// The groups of the sheet as a system list, or the search results while
+/// there is a query (flow 8). On a phone it is the first page of the stack
+/// (inset grouped, a group opens on top); beside the open group it is the
+/// split view's sidebar, where the open group is the list's selection.
 struct SettingsSidebar: View {
-    @Binding var query: String
-    /// The open group, marked in the list; nil on a phone, where a group
-    /// opens on top of the list.
-    let selection: SettingsGroup?
-    let select: (SettingsGroup) -> Void
+    let query: String
+    /// The open group, the sidebar's selection; nil on a phone, where a
+    /// group opens on top of the list.
+    let selection: Binding<SettingsGroup?>?
     let open: (SettingsEntry) -> Void
 
-    @Environment(\.inkColors) private var colors
-    /// The icon's tile, growing with the text.
-    @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 28
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text("Settings")
-                .font(.title2.bold())
-                .foregroundStyle(colors.onSurface)
-                .padding(.horizontal, 6)
-                .accessibilityAddTraits(.isHeader)
-            searchField
-            ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
-                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        ForEach(SettingsGroup.allCases) { group in
-                            groupRow(group)
-                        }
-                    } else {
-                        SettingsSearchResults(query: query) { entry in
-                            open(entry)
+        if let selection {
+            List(selection: selection) { rows(split: true) }
+                .listStyle(.sidebar)
+        } else {
+            List { rows(split: false) }
+                .listStyle(.insetGrouped)
+        }
+    }
+
+    @ViewBuilder private func rows(split: Bool) -> some View {
+        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            Section {
+                ForEach(SettingsGroup.allCases) { group in
+                    Group {
+                        if split {
+                            NavigationLink(value: group) { label(group) }
+                        } else {
+                            NavigationLink(value: SettingsRoute.group(group)) { label(group) }
                         }
                     }
+                    .accessibilityIdentifier(group.identifier)
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            SettingsSearchResults(query: query, open: open)
         }
-        .padding(EdgeInsets(top: 26, leading: 14, bottom: 14, trailing: 14))
     }
 
-    /// The Search field element: its own clear button, and Cancel while it has the focus.
-    private var searchField: some View {
-        InkSearchField(Text("Search settings"), text: $query, cancelLabel: Text("Cancel"))
-            .accessibilityIdentifier("settings.search")
-    }
-
-    private func groupRow(_ group: SettingsGroup) -> some View {
-        let on = selection == group
-        return InkTapArea {
-            select(group)
-        } label: {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: group.symbol)
-                    .font(.subheadline)
-                    .frame(width: iconBox, height: iconBox)
-                    .foregroundStyle(on ? colors.accent : colors.onSurfaceMuted)
-                    .background(on ? colors.accentContainer : .clear, in: RoundedRectangle(cornerRadius: 8))
-                Text(verbatim: group.title)
-                    .font(.subheadline.weight(on ? .semibold : .regular))
-                    .foregroundStyle(on ? colors.accent : colors.onSurface)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if selection == nil {
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .background {
-                if on {
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m)
-                        .fill(colors.surfaceRaised)
-                        .shadow(color: .black.opacity(0.08), radius: 1, y: 1)
-                }
-            }
-            .contentShape(Rectangle())
+    private func label(_ group: SettingsGroup) -> some View {
+        Label {
+            Text(verbatim: group.title)
+        } icon: {
+            Image(systemName: group.symbol)
         }
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(group.identifier)
+        .font(.body)
     }
 }
 
@@ -377,6 +351,9 @@ private struct GroupSections: View {
     @Environment(\.selectSettingsGroup) private var select
     @Environment(\.pushSettingsPage) private var push
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The icon column of the tips seen, growing with the text.
+    @ScaledMetric(relativeTo: .body) private var tipIcon: CGFloat = 28
     @AppStorage("study.showScratch") private var showScratch = true
     @AppStorage("study.showIntervals") private var showIntervals = true
     @AppStorage("epub.scroll") private var epubScroll = false
@@ -420,23 +397,6 @@ private struct GroupSections: View {
         Binding(get: { settings.flag(key) }, set: { settings.setFlag(key, $0) })
     }
 
-    /// A menu button on the trailing side of a row, as in the prototype.
-    private func menuValue(_ text: String) -> some View {
-        HStack(spacing: 6) {
-            Text(verbatim: text)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 36)
-        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(colors.outline) }
-    }
-
     // MARK: General
 
     @ViewBuilder private var general: some View {
@@ -450,20 +410,12 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.language")
             .settingsRow("settings.language")
-            HStack {
+            InkPicker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) })) {
+                ForEach(StartupChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
                 SettingLabel("Open at startup", scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s3)
-                InkMenuButton {
-                    InkPicker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) }), kind: .inline) {
-                        ForEach(StartupChoice.allCases) { Text(verbatim: $0.title).tag($0) }
-                    } label: { EmptyView() }
-                } label: {
-                    menuValue(settings.startup.title)
-                }
-                .accessibilityLabel(Text("Open at startup"))
-                .accessibilityValue(Text(verbatim: settings.startup.title))
-                .accessibilityIdentifier("settings.startup")
             }
+            .accessibilityIdentifier("settings.startup")
             .settingsRow("settings.startup")
             InkToggle(isOn: flag(SyncedSetting.resume)) {
                 SettingLabel("Resume where you left off", detail: "Same page as when you left the notebook", scope: .followsYou)
@@ -474,12 +426,8 @@ private struct GroupSections: View {
             SettingsSectionHeader("Language and startup")
         }
         Section {
+            // No leading icon: the rows of the groups' pages have none.
             HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: "folder")
-                    .foregroundStyle(colors.accent)
-                    .frame(width: 40, height: 40)
-                    .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                    .accessibilityHidden(true)
                 SettingLabel(
                     Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : "Inkstead"),
                     detail: Text(verbatim: libraryLine),
@@ -562,7 +510,8 @@ private struct GroupSections: View {
             .settingsRow("settings.welcomeNotebook")
             InkTapArea(inList: true, action: openSystemSettings) {
                 HStack {
-                    SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")
+                    // The system app is "Settings" on iPhone and iPad alike.
+                    SettingLabel("Open Settings", detail: "Permissions for the microphone, camera and photos")
                     Spacer()
                     Image(systemName: "arrow.up.forward")
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -585,7 +534,7 @@ private struct GroupSections: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: row.tip.systemImage)
                             .foregroundStyle(colors.accent)
-                            .frame(width: 28)
+                            .frame(width: tipIcon)
                             .accessibilityHidden(true)
                         Text(verbatim: row.title)
                             .foregroundStyle(colors.onSurface)
@@ -623,15 +572,29 @@ private struct GroupSections: View {
             SettingsSectionHeader("Theme", scope: .followsYou)
         }
         Section {
-            HStack {
-                SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s3)
-                // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
-                InkSegmentedControl(Text("Pages in dark theme"), selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) }), segments: [
-                    InkSegment(false, Text("Keep light")), InkSegment(true, Text("Dark")),
-                ])
-                .fixedSize()
-                .accessibilityIdentifier("settings.darkPages")
+            let darkPages = Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })
+            // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // The segments no longer fit beside the name: a menu picker.
+                    InkPicker(selection: darkPages) {
+                        Text("Keep light").tag(false)
+                        Text("Dark").tag(true)
+                    } label: {
+                        SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
+                    }
+                    .accessibilityIdentifier("settings.darkPages")
+                } else {
+                    HStack {
+                        SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        InkSegmentedControl(Text("Pages in dark theme"), selection: darkPages, segments: [
+                            InkSegment(false, Text("Keep light")), InkSegment(true, Text("Dark")),
+                        ])
+                        .fixedSize()
+                        .accessibilityIdentifier("settings.darkPages")
+                    }
+                }
             }
             .settingsRow("settings.darkPages")
         } header: {
@@ -656,20 +619,35 @@ private struct GroupSections: View {
         let value = settings.eyeComfort
         let mode: ComfortMode = !value.on ? .off : (value.scheduled ? .scheduled : .on)
         Section {
-            HStack {
-                SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s3)
-                InkSegmentedControl(Text(display: "Eye comfort"), selection: Binding(get: { mode }, set: { next in
-                    var v = settings.eyeComfort
-                    v.on = next != .off
-                    if next != .off { v.scheduled = next == .scheduled }
-                    settings.setEyeComfort(v)
-                }), segments: [
-                    InkSegment(ComfortMode.off, Text(verbatim: DL.tr("Off"))), InkSegment(ComfortMode.on, Text(verbatim: DL.tr("On"))),
-                    InkSegment(ComfortMode.scheduled, Text("Scheduled")),
-                ])
-                .fixedSize()
-                .accessibilityIdentifier("settings.eyeComfort")
+            let comfort = Binding(get: { mode }, set: { (next: ComfortMode) in
+                var v = settings.eyeComfort
+                v.on = next != .off
+                if next != .off { v.scheduled = next == .scheduled }
+                settings.setEyeComfort(v)
+            })
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Off | On | Scheduled no longer fits beside the name: a menu picker.
+                    InkPicker(selection: comfort) {
+                        Text(verbatim: DL.tr("Off")).tag(ComfortMode.off)
+                        Text(verbatim: DL.tr("On")).tag(ComfortMode.on)
+                        Text("Scheduled").tag(ComfortMode.scheduled)
+                    } label: {
+                        SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
+                    }
+                    .accessibilityIdentifier("settings.eyeComfort")
+                } else {
+                    HStack {
+                        SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        InkSegmentedControl(Text(display: "Eye comfort"), selection: comfort, segments: [
+                            InkSegment(ComfortMode.off, Text(verbatim: DL.tr("Off"))), InkSegment(ComfortMode.on, Text(verbatim: DL.tr("On"))),
+                            InkSegment(ComfortMode.scheduled, Text("Scheduled")),
+                        ])
+                        .fixedSize()
+                        .accessibilityIdentifier("settings.eyeComfort")
+                    }
+                }
             }
             .settingsRow("settings.eyeComfort")
             NavigationLink(value: SettingsRoute.page(.eyeComfort)) {
@@ -728,7 +706,7 @@ private struct GroupSections: View {
         }
         Section {
             NavigationLink {
-                KeyboardShortcutsView()
+                KeyboardShortcutsView().settingsDone()
             } label: {
                 HStack {
                     SettingLabel("Keyboard shortcuts", detail: "Hold the Command key on a keyboard to see them in any screen")
@@ -746,40 +724,24 @@ private struct GroupSections: View {
 
     /// Settings › Gestures and keyboard › Tap timeout: Short, Normal or Long.
     private func tapTimeoutRow(identifier: String) -> some View {
-        HStack {
+        InkPicker(selection: Binding(get: { settings.tapTimeout }, set: { settings.setTapTimeout($0) })) {
+            ForEach(TapTimeout.allCases) { Text(verbatim: $0.title).tag($0) }
+        } label: {
             SettingLabel(Text(verbatim: AO.tr("Tap timeout")), detail: Text(verbatim: AO.tr("How long a two- or three-finger tap may take")),
                          scope: .followsYou)
-            Spacer(minLength: Tokens.Spacing.s3)
-            InkMenuButton {
-                InkPicker(selection: Binding(get: { settings.tapTimeout }, set: { settings.setTapTimeout($0) }), kind: .inline) {
-                    ForEach(TapTimeout.allCases) { Text(verbatim: $0.title).tag($0) }
-                } label: { EmptyView() }
-            } label: {
-                menuValue(settings.tapTimeout.title)
-            }
-            .accessibilityLabel(Text(verbatim: AO.tr("Tap timeout")))
-            .accessibilityValue(Text(verbatim: settings.tapTimeout.title))
-            .accessibilityIdentifier(identifier)
         }
+        .accessibilityIdentifier(identifier)
         .settingsRow(identifier)
     }
 
     private func gestureRow(_ title: LocalizedStringKey, key: String, action: String, identifier: String) -> some View {
-        HStack {
+        InkPicker(selection: flag(key)) {
+            Text(verbatim: action).tag(true)
+            Text("Nothing").tag(false)
+        } label: {
             SettingLabel(title, scope: .followsYou)
-            Spacer(minLength: Tokens.Spacing.s3)
-            InkMenuButton {
-                InkPicker(selection: flag(key), kind: .inline) {
-                    Text(verbatim: action).tag(true)
-                    Text("Nothing").tag(false)
-                } label: { EmptyView() }
-            } label: {
-                menuValue(settings.flag(key) ? action : L10n.tr("Nothing"))
-            }
-            .accessibilityLabel(Text(title))
-            .accessibilityValue(Text(verbatim: settings.flag(key) ? action : L10n.tr("Nothing")))
-            .accessibilityIdentifier(identifier)
         }
+        .accessibilityIdentifier(identifier)
         .settingsRow(identifier)
     }
 
@@ -818,7 +780,7 @@ private struct GroupSections: View {
         AudioSettingsSections()
         Section {
             NavigationLink {
-                SpeechSettingsView()
+                SpeechSettingsView().settingsDone()
             } label: {
                 SettingLabel(Text(speech: "Speech"), detail: Text("Transcripts, made on this device"), scope: .thisDevice)
             }
@@ -841,7 +803,6 @@ private struct GroupSections: View {
             if let newPerDay {
                 InkStepper(Text("New cards per day"), value: Binding(get: { newPerDay }, set: { setNewPerDay($0) }), in: 0...999, step: 5,
                            hint: SettingScope.followsYou.hint(Text("For decks that use the default preset"), colors))
-                    .font(.subheadline.weight(.medium))
                 .accessibilityIdentifier("settings.newPerDay")
                 .settingsRow("settings.newPerDay")
             }
@@ -970,11 +931,16 @@ private struct GroupSections: View {
         }
     }
 
-    /// "Face ID, with your iPad passcode as fallback".
+    /// "Face ID, with your iPad passcode as fallback", naming this device.
     private var lockLine: String {
-        guard SystemAuth.isAvailable else { return EL.tr("Set a passcode for this iPad in Settings to use the app lock.") }
-        guard BiometricKey.kind != nil else { return L10n.tr("With your iPad passcode") }
-        return L10n.tr("\(BiometricKey.name), with your iPad passcode as fallback")
+        let pad = DeviceName.isPad
+        guard SystemAuth.isAvailable else {
+            return pad ? EL.tr("Set a passcode for this iPad in Settings to use the app lock.")
+                : EL.tr("Set a passcode for this iPhone in Settings to use the app lock.")
+        }
+        guard BiometricKey.kind != nil else { return pad ? L10n.tr("With your iPad passcode") : L10n.tr("With your iPhone passcode") }
+        return pad ? L10n.tr("\(BiometricKey.name), with your iPad passcode as fallback")
+            : L10n.tr("\(BiometricKey.name), with your iPhone passcode as fallback")
     }
 
     // MARK: Accessibility
@@ -987,27 +953,21 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.contrast")
             .settingsRow("settings.contrast")
-            HStack {
+            InkPicker(selection: flag(SyncedSetting.reduceMotion)) {
+                Text("Follows the system").tag(false)
+                Text("On").tag(true)
+            } label: {
                 SettingLabel("Reduce motion", scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s3)
-                InkMenuButton {
-                    InkPicker(selection: flag(SyncedSetting.reduceMotion), kind: .inline) {
-                        Text("Follows the system").tag(false)
-                        Text("On").tag(true)
-                    } label: { EmptyView() }
-                } label: {
-                    menuValue(settings.reduceMotion ? L10n.tr("On") : L10n.tr("Follows the system"))
-                }
-                .accessibilityLabel(Text("Reduce motion"))
-                .accessibilityValue(Text(settings.reduceMotion ? "On" : "Follows the system"))
-                .accessibilityIdentifier("settings.reduceMotion")
             }
+            .accessibilityIdentifier("settings.reduceMotion")
             .settingsRow("settings.reduceMotion")
             tapTimeoutRow(identifier: "settings.a11yTapTimeout")
         } header: {
             SettingsSectionHeader("Seeing and moving")
         } footer: {
-            Text(verbatim: AO.tr("Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."))
+            Text(verbatim: DeviceName.isPad
+                ? AO.tr("Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance.")
+                : AO.tr("Text size works on top of the size set in iOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."))
         }
         Section {
             InkToggle(isOn: flag(SyncedSetting.announceToolChanges)) {

@@ -158,36 +158,101 @@ final class VisionTextReader: TextRecognizerAdapter, @unchecked Sendable {
         guard let image = Self.grayImage(width: Int(width), height: Int(height), pixels: pixels) else {
             return RecognizerOutput(words: [], error: "could not read the picture")
         }
+        let supported = Set(languages())
+        let wanted = langs.filter { supported.contains($0) }
+        let read: [ScanTextLine]
+        do {
+            read = try Self.readLines(image, langs: wanted, printed: printed)
+        } catch {
+            return RecognizerOutput(words: [], error: error.localizedDescription)
+        }
+        let w = Double(width), h = Double(height)
+        var words: [RecognizerWord] = []
+        for (line, found) in read.enumerated() {
+            // `box` is in the picture's own space, top-left origin, 0…1.
+            let box = found.box
+            let rect = Rect(
+                x: Float(box.minX * w), y: Float(box.minY * h),
+                width: Float(box.width * w), height: Float(box.height * h)
+            )
+            words.append(RecognizerWord(
+                text: found.text, alt: found.alternatives, conf: found.confidence, rect: rect, line: UInt32(line)
+            ))
+        }
+        return RecognizerOutput(words: words, error: nil)
+    }
+
+    /// One line Vision read, its box in the picture's own space (top-left origin, 0…1).
+    struct ScanTextLine {
+        var text: String
+        var alternatives: [String]
+        var confidence: Double
+        var box: CGRect
+    }
+
+    /// Vision reads upright lines only. A printed page that reads (almost) nothing upright is read turned a quarter
+    /// either way too, and the read with the most confident text wins: a page photographed or scanned sideways is
+    /// found in search (flow 10). Handwriting and math are read upright only: they come from strokes, which are drawn
+    /// upright, and must not pay for two more reads.
+    static func readLines(_ image: CGImage, langs: [String], printed: Bool) throws -> [ScanTextLine] {
+        let upright = try read(image, orientation: .up, langs: langs)
+        guard printed, letters(upright) < sidewaysBelow else { return upright }
+        var best = upright
+        for orientation in [CGImagePropertyOrientation.right, .left] {
+            let turned = try read(image, orientation: orientation, langs: langs)
+            if score(turned) > score(best) { best = turned }
+        }
+        return best
+    }
+
+    /// Fewer letters than this upright, and a printed page is read sideways too.
+    static let sidewaysBelow = 12
+
+    private static func letters(_ lines: [ScanTextLine]) -> Int {
+        lines.reduce(0) { $0 + $1.text.filter(\.isLetter).count }
+    }
+
+    private static func score(_ lines: [ScanTextLine]) -> Double {
+        lines.reduce(0) { $0 + Double($1.text.filter(\.isLetter).count) * $1.confidence }
+    }
+
+    private static func read(_ image: CGImage, orientation: CGImagePropertyOrientation, langs: [String]) throws -> [ScanTextLine] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         // The search queue reads at utility priority: Vision may then take longer and use less.
         let qos = Thread.current.qualityOfService
         request.preferBackgroundProcessing = qos == .utility || qos == .background
-        let supported = Set(languages())
-        let wanted = langs.filter { supported.contains($0) }
-        if !wanted.isEmpty { request.recognitionLanguages = wanted }
-        do {
-            try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        } catch {
-            return RecognizerOutput(words: [], error: error.localizedDescription)
-        }
-        let w = Double(width), h = Double(height)
-        var words: [RecognizerWord] = []
-        for (line, observation) in (request.results ?? []).enumerated() {
+        if !langs.isEmpty { request.recognitionLanguages = langs }
+        try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([request])
+        return (request.results ?? []).compactMap { observation in
             let candidates = observation.topCandidates(3)
-            guard let best = candidates.first else { continue }
-            let box = observation.boundingBox
-            let rect = Rect(
-                x: Float(box.minX * w), y: Float((1 - box.maxY) * h),
-                width: Float(box.width * w), height: Float(box.height * h)
+            guard let best = candidates.first else { return nil }
+            return ScanTextLine(
+                text: best.string, alternatives: candidates.dropFirst().map(\.string), confidence: Double(best.confidence),
+                box: pictureBox(observation.boundingBox, orientation: orientation)
             )
-            words.append(RecognizerWord(
-                text: best.string, alt: candidates.dropFirst().map(\.string), conf: Double(best.confidence),
-                rect: rect, line: UInt32(line)
-            ))
         }
-        return RecognizerOutput(words: words, error: nil)
+    }
+
+    /// A Vision box (bottom-left origin, 0…1, in the picture as turned by `orientation`) in the picture's own space
+    /// (top-left origin, 0…1). `.right`: the picture is shown turned a quarter clockwise; `.left`: anticlockwise.
+    static func pictureBox(_ box: CGRect, orientation: CGImagePropertyOrientation) -> CGRect {
+        // In the turned picture, top-left origin.
+        let turned = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+        func back(_ p: CGPoint) -> CGPoint {
+            switch orientation {
+            // Shown turned clockwise: a picture point (u, v) shows at (1 - v, u).
+            case .right: CGPoint(x: p.y, y: 1 - p.x)
+            // Shown turned anticlockwise: (u, v) shows at (v, 1 - u).
+            case .left: CGPoint(x: 1 - p.y, y: p.x)
+            default: p
+            }
+        }
+        let corners = [CGPoint(x: turned.minX, y: turned.minY), CGPoint(x: turned.maxX, y: turned.minY),
+                       CGPoint(x: turned.minX, y: turned.maxY), CGPoint(x: turned.maxX, y: turned.maxY)].map(back)
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
     }
 
     func recognizeInk(traces: [RecognizerTrace], langs: [String], context: String?) -> RecognizerOutput {

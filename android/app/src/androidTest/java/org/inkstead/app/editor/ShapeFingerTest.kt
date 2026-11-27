@@ -56,12 +56,24 @@ class ShapeFingerTest {
 
     private fun pickRectangle() {
         // Shapes is in the tray on a phone and in the title bar's insert group on a tablet (e2-write).
-        val button = if (compose.onAllNodesWithTag("tool-Shapes").fetchSemanticsNodes().isNotEmpty()) "tool-Shapes" else "insertShapes"
+        // The docked phone toolbar has no Shapes: Insert › Shape (A6).
+        if (compose.onAllNodesWithTag("tool-Shapes").fetchSemanticsNodes().isEmpty() && compose.onAllNodesWithTag("insertShapes").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("insert").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("insertShape").fetchSemanticsNodes().isNotEmpty() }
+        }
+        val button = when {
+            compose.onAllNodesWithTag("tool-Shapes").fetchSemanticsNodes().isNotEmpty() -> "tool-Shapes"
+            compose.onAllNodesWithTag("insertShapes").fetchSemanticsNodes().isNotEmpty() -> "insertShapes"
+            else -> "insertShape"
+        }
         compose.onNodeWithTag(button).performClick()
         compose.onNodeWithTag("shapePanel").assertExists()
         compose.onNodeWithContentDescription("Rectangle").performClick()
-        // Tapping the tool again closes the panel, so the page is free for the pen and the finger.
-        compose.onNodeWithTag(button).performClick()
+        // Tapping the tool again closes the panel, so the page is free for the pen and the finger; from Insert, Back does.
+        if (button == "insertShape") {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitForIdle()
+        } else compose.onNodeWithTag(button).performClick()
         compose.onNodeWithTag("shapePanel").assertDoesNotExist()
         compose.runOnUiThread { assertEquals(EditorTool.Shapes, controller.state.tool) }
     }

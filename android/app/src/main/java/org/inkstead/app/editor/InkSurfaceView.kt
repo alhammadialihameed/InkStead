@@ -267,6 +267,9 @@ class InkSurfaceView(
     /** A long press on an empty spot (#194): the screen shows its menu there (page coordinates). */
     var onLongPressMenu: ((Float, Float) -> Unit)? = null
 
+    /** A long press selected an object at (x, y): the screen shows that object's own menu (flow 2, decision 9). */
+    var onObjectMenu: ((Float, Float) -> Unit)? = null
+
     /** Whether a tap at a page point would act on something (#193); the touch model reads it. */
     var hasTapTarget: ((Float, Float) -> Boolean)? = null
 
@@ -2386,7 +2389,10 @@ class InkSurfaceView(
      * the screen shows its menu (#194).
      */
     private fun longPressed(c: EditorController, x: Float, y: Float) {
-        val acted = onFingerLongPress?.invoke(x, y) == true || canvasController?.unlockAt(x, y) == true || c.selectObjectAt(x, y)
+        val other = onFingerLongPress?.invoke(x, y) == true || canvasController?.unlockAt(x, y) == true
+        val selected = !other && c.selectObjectAt(x, y)
+        if (selected) onObjectMenu?.invoke(x, y)
+        val acted = other || selected
         val menu = onLongPressMenu
         if (acted) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

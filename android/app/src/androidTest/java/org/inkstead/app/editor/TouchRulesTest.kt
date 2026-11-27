@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -282,6 +283,45 @@ class TouchRulesTest {
         touches.drag(spot, spot, steps = 1, stepMs = 10, rest = false)
         compose.onNodeWithTag("textBoxEditor").assertExists()
         assertEquals(ink, strokes())
+    }
+
+    /**
+     * Flow 2, decision 9 (Ali 2026-11-26): holding an object opens its own menu at the spot, Delete last. A text box
+     * offers Edit text, Copy and Duplicate; Duplicate and Delete act on it.
+     */
+    @Test
+    fun aLongPressOnATextBoxOpensItsOwnMenu() {
+        val spot = touches.at(0.2f, 0.7f)
+        touches.press(spot, 900)
+        compose.onNodeWithTag("longPress-text").performClick()
+        compose.onNodeWithTag("textBoxField").performTextInput("Hello")
+        compose.onNodeWithTag("textDone").performClick()
+        compose.waitForIdle()
+        val texts = objects(ObjectKind.Text)
+        val insets = { androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true }
+        for (attempt in 1..30) {
+            var shown = true
+            compose.runOnUiThread { shown = insets() }
+            if (!shown) break
+            SystemClock.sleep(100)
+        }
+        SystemClock.sleep(400)
+
+        touches.press(spot, 900)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("objectMenu-editText").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("objectMenu-copy").assertExists()
+        // Not the empty spot's menu.
+        compose.onNodeWithTag("longPress-text").assertDoesNotExist()
+        compose.onNodeWithTag("objectMenu-duplicate").performClick()
+        compose.waitUntil(5_000) { objects(ObjectKind.Text) == texts + 1 }
+        // The copy is selected; with a selection a long press isn't one, so let it go first.
+        compose.runOnUiThread { controller.clearSelection() }
+        compose.waitForIdle()
+
+        touches.press(spot, 900)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("objectMenu-delete").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("objectMenu-delete").performClick()
+        compose.waitUntil(5_000) { objects(ObjectKind.Text) == texts }
     }
 
     /** The bar switch below stores Draw with finger; back to Automatic for the tests after this one. */

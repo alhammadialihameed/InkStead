@@ -31,7 +31,8 @@ struct PhoneRootView: View {
     var body: some View {
         // The toast sits inside each tab, so it stays above the tab bar.
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "sun.max", value: PhoneTab.today) {
+            // The design's Today icon is the calendar (chrome.js TABS).
+            Tab("Today", systemImage: "calendar", value: PhoneTab.today) {
                 NavigationStack {
                     TodayView()
                         .toolbar { settingsItem }
@@ -89,6 +90,13 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
+        // The system tab bar, as a tab bar (not a sidebar), on every iPhone. On the Duo's cover the system puts it
+        // in a column down the trailing edge, as it does the Dock and Safari's toolbar there; that stays (Ali,
+        // 2026-11-26, design/elements/tab-bar.json, iPhone Duo).
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
+        // iOS 26: the glass tab bar shrinks to the chosen tab while a list scrolls down (tab-bar.json, iPhone tab bar).
+        .modifier(TabBarMinimizes())
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
         .onChange(of: tab) { _, new in PhoneTab.remember(new) }
@@ -124,6 +132,9 @@ struct PhoneRootView: View {
             SettingsView(page: settingsPage)
                 .environment(store)
                 .inkThemed()
+                // On a wide window (iPhone Duo open) a page sheet, as on iPad, not a
+                // narrow form sheet; at compact width it is the usual sheet.
+                .presentationSizing(.page)
                 .pairingRequestPrompt(store, isCovering: true)
         }
     }
@@ -253,8 +264,8 @@ enum TodayItems {
     }
 }
 
-/// The phone's first Notes screen: the sidebar places that are not tabs,
-/// the top-level folders and the tags.
+/// The phone's first Notes screen: the sidebar places that are not tabs (Recent, Pinned, All notes, Tags), the
+/// top-level folders, and Trash with the library switcher at the end.
 struct NotesHomeView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -275,6 +286,7 @@ struct NotesHomeView: View {
                     Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
                 }
                 .accessibilityIdentifier("notes.allNotes")
+                row(.tags)
             }
             Section {
                 if folders.isEmpty {
@@ -304,9 +316,11 @@ struct NotesHomeView: View {
             } header: {
                 Text("Folders")
             }
+            // Decision 2 (2026-11-26): Trash and My library as one small group at the end; My library is the
+            // library switcher's menu (decision 10), as the iPad sidebar's top row.
             Section {
-                row(.tags)
                 row(.trash)
+                SidebarCollabBlock()
             }
         }
         .scrollContentBackground(.hidden)
@@ -348,4 +362,15 @@ struct NotesHomeView: View {
 #Preview {
     PhoneRootView()
         .inkThemed()
+}
+
+/// The system's minimize on scroll, where there is one (iOS 26).
+private struct TabBarMinimizes: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
+    }
 }

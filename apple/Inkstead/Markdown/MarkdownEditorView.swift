@@ -117,6 +117,8 @@ struct MarkdownEditorView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.layoutDirection) private var layoutDirection
@@ -408,8 +410,9 @@ struct MarkdownEditorView: View {
                     }
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
-                .frame(maxWidth: 768)
-                .frame(maxWidth: .infinity)
+                // The open Duo: the text in the trailing half, never across the hinge (docs/design-system/folds.md).
+                .frame(maxWidth: FoldLayout.halfWidth(fold: foldOffset, margin: Tokens.Spacing.s3).map { min($0, 768) } ?? 768)
+                .frame(maxWidth: .infinity, alignment: foldOffset == nil ? .center : .trailing)
                 // Flow 9, Notify A4: opened from a reminder, at the task; the
                 // note moves down under the bar.
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -421,6 +424,7 @@ struct MarkdownEditorView: View {
                         }
                         .padding(.top, Tokens.Spacing.s2)
                         .padding(.horizontal, Tokens.Spacing.s4)
+                        .inFoldHalf()
                         .transition(.inkSlide(.top))
                     }
                 }
@@ -441,6 +445,8 @@ struct MarkdownEditorView: View {
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
+                    // The open Duo: the formatting bar in the trailing half, off the hinge (folds.md, step 3).
+                    .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
     }
@@ -660,6 +666,8 @@ private struct MarkdownTitleBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
+            // Back, Outline and the title; on the open Duo they end before the hinge.
+            HStack(spacing: Tokens.Spacing.s1) {
             TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
                 Image(systemName: "chevron.backward")
             }
@@ -684,6 +692,9 @@ private struct MarkdownTitleBar: View {
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
             .accessibilityIdentifier("markdown.title")
+            }
+            .beforeFold()
+            .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
 

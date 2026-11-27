@@ -97,6 +97,12 @@ final class AppOnlyScreensUITests: XCTestCase {
 
         func open(_ id: String) {
             let group = app.buttons[id].firstMatch
+            // The groups are a List on the iPad (the split view's sidebar): rows past the bottom, About last, are
+            // only made once scrolled to. Swipe the list itself, not the page beside it.
+            for _ in 0..<4 where !group.waitForExistence(timeout: 2) {
+                let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+                if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp() }
+            }
             XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) missing")
             group.tap()
             sleep(1)
@@ -179,8 +185,8 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
 
         func drag(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
-                .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+            EditorPage.point(canvas, x0, y0)
+                .press(forDuration: 0.1, thenDragTo: EditorPage.point(canvas, x1, y1))
         }
         // A question and an answer in "handwriting".
         drag(0.3, 0.2, 0.55, 0.22)
@@ -191,7 +197,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         let lassoCards = app.buttons["editor.lassoCards"].firstMatch
         XCTAssertTrue(lassoCards.waitForExistence(timeout: 5), "Lasso picks cards not in the title bar")
         lassoCards.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.21)).tap()
+        EditorPage.point(canvas, 0.42, 0.21).tap()
         let quick = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Quick mode")).firstMatch
         XCTAssertTrue(quick.waitForExistence(timeout: 5), "no Quick mode switch in the card panel")
         if !quick.isHittable { app.swipeUp() }
@@ -204,7 +210,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(quickDone.waitForExistence(timeout: 5), "quick mode is not over the page")
         XCTAssertEqual(app.staticTexts["quick.line"].firstMatch.label, "Now lasso its answer")
         // The answer: a card is made at once and shows under Made here.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.33)).tap()
+        EditorPage.point(canvas, 0.40, 0.33).tap()
         let made = app.staticTexts["Made here"].firstMatch
         XCTAssertTrue(made.waitForExistence(timeout: 8), "the card did not show under Made here")
         XCTAssertEqual(app.staticTexts["quick.count"].firstMatch.label, "1 card")

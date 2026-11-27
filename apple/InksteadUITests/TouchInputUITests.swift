@@ -26,8 +26,8 @@ final class TouchInputUITests: XCTestCase {
         let top = canvas.frame.minY
         // The finger rests a moment, as a hand does, and then drags up; not so
         // far that the next page becomes the one being edited (#198).
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let start = EditorPage.point(canvas, 0.5, 0.55)
+        let end = EditorPage.point(canvas, 0.5, 0.4)
         start.press(forDuration: 0.3, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.1)
 
         XCTAssertFalse(app.staticTexts["Straight line"].exists, "a finger on its own showed the held finger's chip")
@@ -98,7 +98,8 @@ final class TouchInputUITests: XCTestCase {
         let (app, canvas) = try openNotebook()
         let top = canvas.frame.minY
         let strokesBefore = strokes(canvas)
-        // Low on the page, under the welcome text: empty paper.
+        // Low on the page, under the welcome text: empty paper. A spot of the page itself, so the page's own
+        // coordinate, not EditorPage.point (which maps onto the visible part).
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.62)).press(forDuration: 0.8)
         let textBox = app.menuItems["Text box"].firstMatch
         XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
@@ -121,6 +122,7 @@ final class TouchInputUITests: XCTestCase {
     @MainActor
     func testATableIsEditedWithAFingerAlone() throws {
         let (app, canvas) = try openNotebook()
+        // A spot of the page itself (empty paper under the welcome text): the page's own coordinate.
         let spot = CGVector(dx: 0.3, dy: 0.62)
         canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
@@ -144,6 +146,30 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertTrue(deleteRow.waitForExistence(timeout: 5), "the table bar went away after adding a column")
         deleteRow.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "deleting a row closed the cell")
+    }
+
+    /// Turning Draw with finger on says how to scroll now, and its Turn off turns it off again (e2-finger).
+    @MainActor
+    func testTurningFingerDrawingOnSaysHowToScroll() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let toggle = app.buttons["editor.fingerDrawing"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 30), "no Draw with finger in the bar")
+        if toggle.isSelected { toggle.tap() }
+        XCTAssertTrue(wait { !toggle.isSelected }, "the switch did not turn off")
+        toggle.tap()
+        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Finger drawing on")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 5), "no toast after turning finger drawing on")
+        let off = app.buttons["editor.toast.action"].firstMatch
+        XCTAssertEqual(off.label, "Turn off")
+        off.tap()
+        XCTAssertTrue(wait { !toggle.isSelected }, "Turn off didn't turn finger drawing off")
     }
 
     /// The Draw with finger switch in the bar applies at once: a one-finger
@@ -170,8 +196,8 @@ final class TouchInputUITests: XCTestCase {
         let before = strokes(canvas)
         let top = canvas.frame.minY
         let drag = { (canvas: XCUIElement) in
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.65))
-                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+            EditorPage.point(canvas, 0.3, 0.65)
+                .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, 0.5))
         }
         drag(canvas)
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "a finger did not draw: \(strokes(canvas))")
@@ -190,8 +216,8 @@ final class TouchInputUITests: XCTestCase {
     func testAScrollThatPausesNeverBecomesAShape() throws {
         let (app, canvas) = try openNotebook()
         let before = strokes(canvas)
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let start = EditorPage.point(canvas, 0.5, 0.7)
+        let end = EditorPage.point(canvas, 0.5, 0.5)
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
         XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
@@ -204,8 +230,8 @@ final class TouchInputUITests: XCTestCase {
         let (app, canvas) = try openNotebook()
         let number = app.staticTexts["editor.pageNumber"].firstMatch
         XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        let start = EditorPage.point(canvas, 0.5, 0.7)
+        let end = EditorPage.point(canvas, 0.5, 0.1)
         // A slow drag that comes to rest, then a flick that glides on.
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 800, thenHoldForDuration: 0.2)
         start.press(forDuration: 0.05, thenDragTo: end)
@@ -221,8 +247,8 @@ final class TouchInputUITests: XCTestCase {
         try chooseInNotebookSettings(app, ["notebookSettings.pageFlow.horizontal"])
         let number = app.staticTexts["editor.pageNumber"].firstMatch
         XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
-        let right = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
-        let left = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let right = EditorPage.point(canvas, 0.8, 0.5)
+        let left = EditorPage.point(canvas, 0.2, 0.5)
         // One finger to the left: the next page; to the right: back.
         right.press(forDuration: 0.05, thenDragTo: left)
         XCTAssertTrue(wait { number.label.hasPrefix("Page 2") }, "the swipe did not turn the page: \(number.label)")
@@ -239,8 +265,8 @@ final class TouchInputUITests: XCTestCase {
         try chooseInNotebookSettings(app, ["notebookSettings.direction.rtl", "notebookSettings.pageFlow.horizontal"])
         let number = app.staticTexts["editor.pageNumber"].firstMatch
         XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
-        let right = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
-        let left = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let right = EditorPage.point(canvas, 0.8, 0.5)
+        let left = EditorPage.point(canvas, 0.2, 0.5)
         right.press(forDuration: 0.05, thenDragTo: left)
         XCTAssertTrue(wait { number.label.hasPrefix("Page 1") }, "nothing comes before page 1: \(number.label)")
         left.press(forDuration: 0.05, thenDragTo: right)

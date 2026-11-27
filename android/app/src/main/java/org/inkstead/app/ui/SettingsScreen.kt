@@ -468,7 +468,8 @@ private fun GroupContent(
                 }
             }
             // M10: a held finger gives the pen a second behavior (PEN-31, flow 12 settings A1).
-            Column(mark(SettingsTarget.FingerHeld)) { FingerHeldSection() }
+            // Its own page, from a row (Ali 2026-11-26, A11).
+            Column(mark(SettingsTarget.FingerHeld)) { HeldFingerRow() }
             SettingsSectionHeader(stringResource(R.string.settings_check_pen))
             var testing by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.PenTest)) {
@@ -538,6 +539,8 @@ private fun GroupContent(
         }
         // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
         SettingsGroup.Markdown -> {
+            // #184: Simple or Advanced for new and opened notes.
+            org.inkstead.app.markdown.MarkdownEditorSettings(settings.editorModes)
             Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
             RestoreDefaultsLink(group, onRestore)
         }

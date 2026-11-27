@@ -37,7 +37,7 @@ final class LooksUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let phone = !PhoneLibrary.usesTabletShell(app)
 
         // A color and a symbol for School: a top-level folder, in the iPad sidebar or on the iPhone's Notes home
         // (All notes lists notes only, decision 4).
@@ -73,7 +73,7 @@ final class LooksUITests: XCTestCase {
 
         // Pinned lists both: a row on the iPhone's Notes home, a sidebar place on an iPad.
         if phone {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            PhoneLibrary.back(app)
             let pinnedRow = app.buttons["notes.pinned"].firstMatch
             XCTAssertTrue(pinnedRow.waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
             pinnedRow.tap()

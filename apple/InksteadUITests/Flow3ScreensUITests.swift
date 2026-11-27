@@ -118,7 +118,12 @@ final class Flow3ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["base.column.filter"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         app.buttons["base.column.filter"].firstMatch.tap()
-        let value = app.buttons["base.filter.value.Physics 2"].firstMatch
+        // By its id, or by its exact label: in a nested menu on an iPhone-sized system (the open Duo, iOS 27) the
+        // item shows but its id is not exposed (r1c). The table's chips read "Course: Physics 2", so the label alone
+        // is the menu's item.
+        let value = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR (label == %@ AND elementType != %d)",
+            "base.filter.value.Physics 2", "Physics 2", XCUIElement.ElementType.staticText.rawValue)).firstMatch
         XCTAssertTrue(value.waitForExistence(timeout: 5), "filter values not shown")
         sleep(1)
         value.tap()

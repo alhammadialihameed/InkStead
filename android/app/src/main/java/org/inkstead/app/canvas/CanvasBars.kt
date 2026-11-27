@@ -150,6 +150,9 @@ fun CanvasSelectionBar(
                         )
                 }
                 val actionButtons: @Composable () -> Unit = {
+                    // `f12_lasso`: Math leads the bar for handwriting; a formula or a graph is edited from the bar.
+                    actions.onMath?.let { LabeledAction(R.drawable.ic_sigma, R.string.math_math, tag = "selectionMath", onClick = it) }
+                    actions.editMath?.let { (label, edit) -> LabeledAction(R.drawable.ic_sigma, label, tag = "selectionEditMath", onClick = edit) }
                     LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
                     LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
                     LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
@@ -198,6 +201,10 @@ fun CanvasSelectionBar(
         }
     }
 }
+
+/** "14 strokes …" when the selection was strokes alone, "3 items …" when it held objects too. */
+fun selectionCount(context: Context, count: Int, strokes: Boolean, strokesRes: Int, itemsRes: Int): String =
+    context.resources.getQuantityString(if (strokes) strokesRes else itemsRes, count, count)
 
 /** An icon over its name, 58 dp wide at least, as in the prototype. */
 @Composable
@@ -248,7 +255,6 @@ private fun MoreActions(
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
-        actions.editMath?.let { (label, edit) -> add(label to edit) }
         actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
@@ -259,7 +265,6 @@ private fun MoreActions(
         add(R.string.cv_group to { canvas.group() })
         add(R.string.cv_ungroup to { canvas.ungroup() })
         add(R.string.cv_lock to { canvas.setLocked(true) })
-        actions.onMath?.let { add(R.string.math_math to it) }
         add(R.string.cv_reflow to { canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) })
         add(R.string.cv_restyle to { canvas.startRestyle() })
         if (canvas.canRestoreOriginal) add(R.string.cv_restore_original to { canvas.restoreOriginal() })
@@ -413,7 +418,7 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
                 Text(stringResource(R.string.cv_fill), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 CvSwatch(null, state.shapeFill == null, stringResource(R.string.cv_no_fill)) { canvas.setShapeFill(null) }
                 for (c in FILL_COLORS) {
-                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, c) { canvas.setShapeFill(c) }
+                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setShapeFill(c) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -533,7 +538,8 @@ fun TapeBar(canvas: CanvasController, state: CanvasState) {
     CvCard(modifier = Modifier.testTag("tapeBar")) {
         Column(Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, c) { canvas.setPrefs(p.copy(tapeColor = c)) }
+                // TalkBack hears the color's name, not its code.
+                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setPrefs(p.copy(tapeColor = c)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 for (pattern in PenDefaults.tapePatterns) {
@@ -556,16 +562,26 @@ fun tapePatternLabel(pattern: String): Int = when (pattern) {
 
 /** Read mode (PAG-20): a single way back, out of the way of the page. */
 @Composable
-fun ReadModePill(onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ReadModeBar(onEdit: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    // `e2_read` (Ali 2026-11-26, A5): what read mode means, and Edit to write again. The tag stays for the tests.
     CvCard(modifier = modifier.testTag("readModePill"), radius = 999.dp) {
-        InkButton(stringResource(R.string.cv_exit_read_mode), onExit, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_cv_read))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s1, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_cv_read), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.read_mode_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f, fill = false))
+            InkButton(stringResource(R.string.read_mode_edit), onEdit, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readModeEdit"))
+        }
     }
 }
 
 /** The text for a canvas notice, or null when it needs none. */
-fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = when (notice) {
-    CanvasNotice.Copied -> context.getString(R.string.cv_notice_copied)
+fun noticeText(context: Context, notice: CanvasNotice, count: Int, strokes: Boolean = false): String = when (notice) {
+    // Flow 2: what was copied, cut or duplicated, counted (`e2_lasso_*`).
+    CanvasNotice.Copied -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_copied, R.plurals.cv_n_items_copied) else context.getString(R.string.cv_notice_copied)
     CanvasNotice.Pasted -> context.getString(R.string.cv_notice_pasted)
     CanvasNotice.Erased -> context.resources.getQuantityString(R.plurals.cv_notice_erased, count, count)
     CanvasNotice.NothingToErase -> context.getString(R.string.cv_notice_nothing_to_erase)
@@ -582,8 +598,8 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.Scribbled -> context.getString(R.string.cv_notice_scribbled)
     CanvasNotice.ShapesConverted -> context.resources.getQuantityString(R.plurals.cv_notice_shapes_converted, count, count)
     CanvasNotice.NoShape -> context.getString(R.string.cv_notice_no_shape)
-    CanvasNotice.Cut -> context.getString(R.string.cv_notice_cut)
-    CanvasNotice.Duplicated -> context.getString(R.string.cv_notice_duplicated)
+    CanvasNotice.Cut -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_cut, R.plurals.cv_n_items_cut) else context.getString(R.string.cv_notice_cut)
+    CanvasNotice.Duplicated -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_duplicated, R.plurals.cv_n_items_duplicated) else context.getString(R.string.cv_notice_duplicated)
     CanvasNotice.Straightened -> context.getString(R.string.cv_notice_straightened)
     CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)
