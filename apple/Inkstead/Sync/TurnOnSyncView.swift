@@ -194,6 +194,9 @@ struct RecoveryCodeView: View {
         .task {
             if case .reveal = mode, code == nil { await reveal() }
         }
+        // Not in the app switcher's picture while the code is on screen, with or without the app lock.
+        .onAppear { AppLockController.shared.sensitiveScreens += 1 }
+        .onDisappear { AppLockController.shared.sensitiveScreens -= 1 }
         .task(id: code) {
             guard let code else { return }
             fileURL = RecoveryCodeFile.write(code)
@@ -216,7 +219,7 @@ struct RecoveryCodeView: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text("Your recovery code")
                     .font(.title2.weight(.semibold))
-                Text("If you lose every device, this code is the only way back to your notes. Nobody else can open them, not even whoever runs the server.")
+                Text("If you lose every device, this code is the only way back to your notes. Anyone with this code and your server address can read your notes, so keep it private, away from this device.")
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
@@ -405,6 +408,14 @@ struct RecoveryCodeView: View {
     private func reveal() async {
         failed = false
         failure = nil
+        // SYN-08: only after Face ID, Touch ID or the passcode. A device without a passcode can't check who is
+        // holding it, so the code waits until one is set.
+        guard DeviceOwner.canConfirm else {
+            failure = UIDevice.current.userInterfaceIdiom == .pad ? L10n.tr("Set a passcode for this iPad in Settings to see the recovery code.")
+                : L10n.tr("Set a passcode for this iPhone in Settings to see the recovery code.")
+            failed = true
+            return
+        }
         guard await DeviceOwner.confirm(reason: L10n.tr("Show the recovery code")) else {
             failed = true
             return

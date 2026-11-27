@@ -243,7 +243,7 @@ struct CloudSyncSetupView: View {
                     )
                     SyncSetupPoint(
                         systemImage: "arrow.uturn.backward", title: "Easy to leave",
-                        detail: Text("Disconnect and the folder can simply be deleted.")
+                        detail: Text("Disconnect any time. Delete the folder only once no device syncs through it.")
                     )
                 }
                 .padding(.vertical, Tokens.Spacing.s2)
