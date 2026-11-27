@@ -43,6 +43,9 @@ public struct InkStepper: View {
                 hint.font(.footnote).foregroundStyle(isEnabled ? StepperTokens.hint(colors) : StepperTokens.labelDisabled(colors))
             }
         }
+        // Wrapped, never cut off: in a list row the height was capped and the label and hint ended in "…" at large
+        // text (iPad audit: 'New cards a day').
+        .fixedSize(horizontal: false, vertical: true)
         let control = HStack(spacing: Tokens.Spacing.s3) {
             (valueText ?? Text(value, format: .number))
                 .monospacedDigit()

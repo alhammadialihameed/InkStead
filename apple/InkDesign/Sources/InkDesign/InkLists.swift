@@ -673,6 +673,11 @@ public struct InkColorCover: View {
                     .background(RoundedRectangle(cornerRadius: 3).fill(NotebookTileTokens.labelFill(colors)))
                     .padding(.horizontal, 18)
                     .frame(maxWidth: .infinity)
+                    // The label printed on the cover is part of the picture, as on a paper notebook: it keeps the
+                    // cover's scale, and the tile's own title (which grows) is what VoiceOver reads (the iPad audit
+                    // read it as clipped text).
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .accessibilityHidden(true)
             }
         }
     }
