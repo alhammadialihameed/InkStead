@@ -171,15 +171,17 @@ final class PhoneGateUITests: XCTestCase {
         // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
         // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
         // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
-        app.buttons["tool.fan"].tap()
-        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
-        XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
-        if ballpoint.isSelected {
-            app.buttons["tool.fan"].tap()
-        } else {
+        // The pen button names the tool in hand ("Highlighter"); isSelected on the fan's item read true for the
+        // ballpoint while the highlighter was in hand (run 5c on the cover), so the label decides.
+        let fan = app.buttons["tool.fan"].firstMatch
+        if !fan.label.hasPrefix("Ballpoint") {
+            fan.tap()
+            let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+            XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
             ballpoint.tap()
+            XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
         }
-        XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
+        XCTAssertTrue(fan.label.hasPrefix("Ballpoint"), "the ballpoint is not in hand: \(fan.label)")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")

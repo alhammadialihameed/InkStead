@@ -239,9 +239,14 @@ final class NoteMenuUITests: XCTestCase {
         }
         // From the sheet's top edge (its grabber): once the sheet is full height, a drag lower down scrolls its list
         // instead (run 4, the Duo's cover).
-        let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 6))
-        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
+        // Dragged up to full height above, one swipe down lands on its middle height first (run 5c on the cover):
+        // down again until it closes, at most three times.
+        for _ in 0..<3 where sheet.exists {
+            let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 6))
+            top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            _ = sheet.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 3), "a swipe down did not close the sheet")
         XCTAssertTrue(page.exists, "the overview closed with the sheet")
     }
 }
