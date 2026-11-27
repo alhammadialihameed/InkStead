@@ -27,6 +27,7 @@ struct TrashScreen: View {
                                     InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
+                                    .accessibilityIdentifier("trash.restore")
                                     .tint(colors.accent)
                                 }
                                 .swipeActions(edge: .trailing) {
@@ -38,6 +39,7 @@ struct TrashScreen: View {
                                     InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
+                                    .accessibilityIdentifier("trash.restore")
                                     InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
