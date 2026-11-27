@@ -17,7 +17,6 @@ struct PagePanel: View {
     @State private var tab: PanelTab = .pages
     @State private var showsDeleted = false
     /// Pages as a list instead of the grid (flow 2, Pages A1); kept on this device.
-    @AppStorage("editor.pages.list") private var asList = false
 
     @Environment(\.inkColors) private var colors
 
@@ -44,31 +43,23 @@ struct PagePanel: View {
 
             switch tab {
             case .pages:
-                pagesLine
-                if asList { pagesList } else { pagesGrid }
+                // Ali, 2026-11-26 (decision 10): the grid only, without a grid or list switch.
+                pagesGrid
             case .bookmarks: bookmarksList
             case .outline: CanvasOutlinePanel(model: model)
             case .layers: LayersPanel(model: model)
             }
 
-            if tab == .pages || tab == .bookmarks {
-            InkTapArea(action: onAddPage) {
-                Label("Add page", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                            .fill(colors.surfaceRaised)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                            .strokeBorder(colors.outline, lineWidth: 1)
-                    )
-            }
-            .accessibilityIdentifier("pages.add")
-            .padding(Tokens.Spacing.s3 + 2)
-            .overlay(alignment: .top) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
+            if tab == .pages {
+                // Add page and Overview side by side at the foot (e2-panel-pages).
+                HStack(spacing: Tokens.Spacing.s2) {
+                    footButton("Add page", systemImage: "plus", id: "pages.add", action: onAddPage)
+                    if let onOverview {
+                        footButton("Overview", systemImage: "square.grid.2x2", id: "pages.overview", action: onOverview)
+                    }
+                }
+                .padding(Tokens.Spacing.s3 + 2)
+                .overlay(alignment: .top) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
             }
         }
         .background(colors.surface)
@@ -115,42 +106,22 @@ struct PagePanel: View {
     /// The pages under the outline's headings; empty without headings.
     private var groups: [PageGroup] { PageGrouping.groups(pages: model.pages, outline: model.pageGroupHeadings) }
 
-    /// "48 pages, grouped by your headings" (or "48 pages"), and the grid or
-    /// list switch at its end.
-    private var pagesLine: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Text(verbatim: groups.isEmpty
-                 ? L10n.tr("\(model.pages.count) pages")
-                 : L10n.tr("\(model.pages.count) pages, grouped by your headings"))
-                .font(.caption)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("pages.line")
-            InkTapArea {
-                withInkAnimation(Tokens.Motion.select) { asList.toggle() }
-            } label: {
-                Image(systemName: asList ? "square.grid.2x2" : "list.bullet")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(asList ? Text("Show as grid") : Text("Show as list"))
-            .accessibilityIdentifier("pages.layout")
-            if let onOverview {
-                InkTapArea(action: onOverview) {
-                    Image(systemName: "rectangle.expand.vertical")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text("Page overview"))
-                .accessibilityIdentifier("pages.overview")
-            }
+    private func footButton(_ title: LocalizedStringKey, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                        .fill(colors.surfaceRaised)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                        .strokeBorder(colors.outline, lineWidth: 1)
+                )
         }
-        .padding(.horizontal, Tokens.Spacing.s3 + 2)
-        .padding(.bottom, Tokens.Spacing.s2)
+        .accessibilityIdentifier(id)
     }
 
     /// A heading in the hand's face with its first page ("p. 47").
@@ -220,58 +191,6 @@ struct PagePanel: View {
         }
     }
 
-    /// The pages as rows: a small thumbnail, the page and its heading or paper.
-    private var pagesList: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
-                        let current = model.currentPage?.id == page.id
-                        InkTapArea {
-                            model.go(toPage: page.id)
-                        } label: {
-                            HStack(spacing: Tokens.Spacing.s3) {
-                                PageThumbnail(model: model, page: page)
-                                    .frame(width: 36)
-                                    .overlay(RoundedRectangle(cornerRadius: 4)
-                                        .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2 : 1))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Page \(index + 1)")
-                                        .font(.subheadline.weight(current ? .semibold : .regular))
-                                        .foregroundStyle(current ? colors.accent : colors.onSurface)
-                                    Text(verbatim: PageGrouping.heading(for: page.id, in: groups) ?? PaperTemplate.title(page.template))
-                                        .font(.caption)
-                                        .foregroundStyle(colors.onSurfaceMuted)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                if page.bookmarked {
-                                    Image(systemName: "bookmark.fill")
-                                        .foregroundStyle(Tokens.Ink.inkRed)
-                                        .accessibilityLabel("Bookmarked")
-                                }
-                            }
-                            .padding(.horizontal, Tokens.Spacing.s2)
-                            .padding(.vertical, Tokens.Spacing.s1)
-                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                                .fill(current ? colors.surfaceRaised : Color.clear))
-                            .contentShape(Rectangle())
-                        }
-                        .accessibilityAddTraits(current ? .isSelected : [])
-                        .accessibilityIdentifier("pages.row.\(index + 1)")
-                        .id(page.id)
-                    }
-                }
-                .padding(.horizontal, Tokens.Spacing.s3 + 2)
-                .padding(.bottom, Tokens.Spacing.s3)
-                deletedRow
-            }
-            .onAppear {
-                if let id = model.currentPage?.id { proxy.scrollTo(id, anchor: .center) }
-            }
-        }
-    }
-
     @ViewBuilder
     private var bookmarksList: some View {
         if model.bookmarkedPages.isEmpty {
@@ -283,7 +202,16 @@ struct PagePanel: View {
             .frame(maxHeight: .infinity)
         } else {
             ScrollView {
-                VStack(spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    // "3 bookmarks" over the list (e2-panel-bookmarks).
+                    Text(verbatim: L10n.tr("\(model.bookmarkedPages.count) bookmarks"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .textCase(.uppercase)
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .padding(.bottom, Tokens.Spacing.s1)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("pages.bookmarks.count")
                     ForEach(model.bookmarkedPages) { page in
                         InkTapArea {
                             model.go(toPage: page.id)
@@ -304,9 +232,6 @@ struct PagePanel: View {
                                         .foregroundStyle(colors.onSurface)
                                 }
                                 Spacer()
-                                Text(PaperTemplate.title(page.template))
-                                    .font(.caption)
-                                    .foregroundStyle(colors.onSurfaceMuted)
                             }
                             .padding(.horizontal, Tokens.Spacing.s3)
                             .frame(minHeight: Tokens.Size.hitTarget)
@@ -316,6 +241,12 @@ struct PagePanel: View {
                             )
                         }
                     }
+                    Text("Tap the ribbon at the top right of a page to bookmark it. Hold the ribbon to name it or change its color.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .padding(.top, Tokens.Spacing.s3)
                 }
                 .padding(.horizontal, Tokens.Spacing.s3 + 2)
             }
@@ -573,7 +504,9 @@ private struct PageMenuCanvasItems: View {
             model.togglePageLock()
         }
         .accessibilityIdentifier("editor.lockPage")
-        InkMenuItemButton(CanvasL10n.format("Linked from (%lld)", isOpen ? model.linkedFrom.count : 0), systemImage: "link") {
+        // The count only when it is known: the open page's (e2-page-menu shows it as a badge).
+        InkMenuItemButton(isOpen && !model.linkedFrom.isEmpty ? CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count)
+                                                               : CanvasL10n.tr("Linked from"), systemImage: "link") {
             done()
             open()
             model.canvasSheet = .linkedFrom
@@ -651,6 +584,8 @@ struct PageMenuItems: View {
         if number < model.pages.count {
             InkMenuItemButton("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
         }
+        // Three groups (e2-page-menu): the page itself, then what it is, then Delete.
+        Divider()
         InkMenuItemButton(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
             done()
             model.toggleBookmark(page.id)

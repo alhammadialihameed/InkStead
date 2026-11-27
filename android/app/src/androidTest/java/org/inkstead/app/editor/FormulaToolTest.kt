@@ -113,11 +113,8 @@ class FormulaToolTest {
         compose.runOnUiThread { strokes = controller.scene.strokes().takeLast(4).map { it.id } }
         compose.tapTool("Lasso")
         touches.drag(touches.at(0.27f, 0.32f), touches.at(0.50f, 0.44f), tool = MotionEvent.TOOL_TYPE_STYLUS)
-        compose.onNodeWithTag("selectionMore").performClick()
-        // The More menu scrolls on a tablet; on a phone it is short enough not to.
-        val mathItem = compose.onNodeWithText(context.getString(R.string.math_math))
-        runCatching { mathItem.performScrollTo() }
-        mathItem.performClick()
+        // Math leads the lasso bar for handwriting (`f12_lasso`).
+        compose.onNodeWithTag("selectionMath").performClick()
         compose.onNodeWithTag("mathSheet").assertExists()
         // T1, T3: the handwriting it reads is in the sheet.
         compose.onNodeWithTag("mathHandwriting").assertExists()
