@@ -288,6 +288,9 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertTrue(new.waitForExistence(timeout: 10), "no New in the library")
         new.tap()
         let scan = app.buttons["new.scan"].firstMatch
+        // Under New › More once the New menu is the decided one (#771); at the top before that.
+        let more = app.buttons["new.more"].firstMatch
+        if !scan.waitForExistence(timeout: 3), more.exists { more.tap() }
         XCTAssertTrue(scan.waitForExistence(timeout: 5), "Scan not in the New menu")
         scan.tap()
 
