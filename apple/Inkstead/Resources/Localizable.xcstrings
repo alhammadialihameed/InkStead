@@ -33326,6 +33326,98 @@
           }
         }
       }
+    },
+    "If you lose every device, this code is the only way back to your notes. Anyone with this code and your server address can read your notes, so keep it private, away from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا فقدت كل أجهزتك، فهذا الرمز هو الطريق الوحيد للعودة إلى ملاحظاتك. يستطيع أي شخص لديه هذا الرمز وعنوان خادمك قراءة ملاحظاتك، فاحفظه في مكان خاص بعيدًا عن هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you lose every device, this code is the only way back to your notes. Anyone with this code and your server address can read your notes, so keep it private, away from this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je al je apparaten kwijtraakt, is deze code de enige weg terug naar je notities. Iedereen met deze code en je serveradres kan je notities lezen, dus bewaar hem privé en niet op dit apparaat."
+          }
+        }
+      }
+    },
+    "Disconnect any time. Delete the folder only once no device syncs through it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افصل في أي وقت. لا تحذف المجلد إلا عندما لا يعود أي جهاز يزامن من خلاله."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect any time. Delete the folder only once no device syncs through it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontkoppel wanneer je wilt. Verwijder de map pas als geen enkel apparaat er nog via synchroniseert."
+          }
+        }
+      }
+    },
+    "Set a passcode for this iPad in Settings to see the recovery code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيّن رمز دخول لهذا الـiPad في الإعدادات لرؤية رمز الاسترداد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a passcode for this iPad in Settings to see the recovery code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel in Instellingen een toegangscode in voor deze iPad om de herstelcode te zien."
+          }
+        }
+      }
+    },
+    "Set a passcode for this iPhone in Settings to see the recovery code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيّن رمز دخول لهذا الـiPhone في الإعدادات لرؤية رمز الاسترداد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a passcode for this iPhone in Settings to see the recovery code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel in Instellingen een toegangscode in voor deze iPhone om de herstelcode te zien."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
