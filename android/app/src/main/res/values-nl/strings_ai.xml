@@ -209,4 +209,20 @@
     <string name="ai_continue_in_ask">Verder in Vragen</string>
     <string name="ai_answer_on_page_tablet">Antwoord als plakbriefje op de pagina gezet.</string>
     <string name="ai_answer_on_page_phone">Antwoord op de pagina gezet.</string>
+    <string name="ai_views">Weergaven</string>
+    <string name="ai_views_making">%1$s wordt gemaakt…</string>
+    <string name="ai_views_meta">Gemaakt met %1$s · %2$s</string>
+    <string name="ai_views_stale">De notities zijn veranderd sinds deze weergave is gemaakt.</string>
+    <string name="ai_views_update">Bijwerken</string>
+    <string name="ai_views_add">Weergave toevoegen</string>
+    <string name="ai_views_add_a_view">Een weergave toevoegen</string>
+    <string name="ai_views_empty">Nog geen weergaven van deze notitie. Voeg er een toe om haar te zien als kernpunten, actiepunten, een Cornell-blad of een mindmap.</string>
+    <string name="ai_views_yours">Jouw weergaven</string>
+    <string name="ai_views_new">Nieuwe weergave…</string>
+    <string name="ai_views_new_title">Nieuwe weergave</string>
+    <string name="ai_views_name">Naam</string>
+    <string name="ai_views_what">Wat moet deze weergave laten zien?</string>
+    <string name="ai_views_template_note">Bewaard in je bibliotheek als een klein sjabloon, zodat het op elk apparaat en in elke notitie werkt.</string>
+    <string name="ai_views_save">Weergave bewaren</string>
+    <string name="ai_views_has">In deze notitie</string>
 </resources>

@@ -112,6 +112,13 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore) {
         ask = state
     }
 
+    /** Whether Note views show (AUD-22, AUD-23: AI on, its switch on, an engine chosen). */
+    val showsNoteViews: Boolean
+        get() = service?.let { s ->
+            AiSwitchEvents.version
+            runCatching { s.aiState.shows(AiSwitch.NoteViews) && s.engineConfig(null).engine != EngineKind.Off }.getOrDefault(false)
+        } == true
+
     /** Whether Ask about a selection shows (AUD-22: AI on, its switch on, an engine chosen). */
     val asksAboutSelections: Boolean
         get() = service?.let { s ->

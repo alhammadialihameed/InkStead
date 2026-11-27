@@ -209,4 +209,20 @@
     <string name="ai_continue_in_ask">Continue in Ask</string>
     <string name="ai_answer_on_page_tablet">Answer put on the page as a sticky note.</string>
     <string name="ai_answer_on_page_phone">Answer put on the page.</string>
+    <string name="ai_views">Views</string>
+    <string name="ai_views_making">Making %1$s…</string>
+    <string name="ai_views_meta">Made with %1$s · %2$s</string>
+    <string name="ai_views_stale">The notes changed since this view was made.</string>
+    <string name="ai_views_update">Update</string>
+    <string name="ai_views_add">Add view</string>
+    <string name="ai_views_add_a_view">Add a view</string>
+    <string name="ai_views_empty">No views of this note yet. Add one to see it as key points, action items, a Cornell sheet or a mind map.</string>
+    <string name="ai_views_yours">Your views</string>
+    <string name="ai_views_new">New view…</string>
+    <string name="ai_views_new_title">New view</string>
+    <string name="ai_views_name">Name</string>
+    <string name="ai_views_what">What should this view show?</string>
+    <string name="ai_views_template_note">Saved in your library as a small template, so it works on every device and in every note.</string>
+    <string name="ai_views_save">Save view</string>
+    <string name="ai_views_has">In this note</string>
 </resources>

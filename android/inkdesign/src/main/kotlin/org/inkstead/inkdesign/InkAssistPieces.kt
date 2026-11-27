@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -766,7 +768,8 @@ fun InkNoteViewsPanel(
     selected: Int,
     onSelect: (Int) -> Unit,
     meta: String,
-    copy: InkAssistAction,
+    /** Copy to notes, a text button in the footer; null leaves it out (an out-of-date view, or before the core has it). */
+    copy: InkAssistAction?,
     close: InkAssistAction,
     modifier: Modifier = Modifier,
     stale: String? = null,
@@ -781,14 +784,24 @@ fun InkNoteViewsPanel(
                 Text(title, style = MaterialTheme.typography.titleMedium, color = NoteViewsPanelTokens.title(ink), modifier = Modifier.weight(1f))
                 InkIconButton(InkIcon.Close, close.label, close.onClick)
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(tabs) { i, t -> InkViewTab(t, i == selected, { onSelect(i) }) }
-                if (add != null) item { InkIconButton(InkIcon.Plus, add.label, add.onClick) }
+            // The tabs scroll; Add view stays beside them (`m12add`, `f14_note_views_key_points`).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    itemsIndexed(tabs) { i, t -> InkViewTab(t, i == selected, { onSelect(i) }) }
+                }
+                if (add != null) InkIconButton(InkIcon.Plus, add.label, add.onClick)
             }
             if (stale != null) InkViewStaleNotice(stale, update)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
-            Text(meta, style = MaterialTheme.typography.labelSmall, color = NoteViewsPanelTokens.meta(ink))
-            InkPrimaryAction(copy.label, copy.onClick, NoteViewsPanelTokens.primary(ink), NoteViewsPanelTokens.primaryLabel(ink), NoteViewsPanelTokens.chosen(ink), NoteViewsPanelTokens.disabled(ink), enabled = copy.enabled)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                content = content,
+            )
+            // One footer row: where it was made, then Copy to notes as a text button.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(meta, style = MaterialTheme.typography.labelSmall, color = NoteViewsPanelTokens.meta(ink), modifier = Modifier.weight(1f))
+                if (copy != null) InkTextActionButton(copy.label, copy.onClick, NoteViewsPanelTokens.action(ink), NoteViewsPanelTokens.disabled(ink))
+            }
         }
     }
 }
@@ -803,7 +816,8 @@ fun InkViewTab(label: String, selected: Boolean, onOpen: () -> Unit, modifier: M
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(labelColor = NoteViewsPanelTokens.tab(ink), selectedContainerColor = NoteViewsPanelTokens.tabSelected(ink), selectedLabelColor = NoteViewsPanelTokens.tabSelectedLabel(ink)),
         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
-        modifier = modifier.heightIn(min = 48.dp),
+        // Read as "Key points, tab, selected" (note-views-panel.json), not as a checkbox.
+        modifier = modifier.heightIn(min = 48.dp).semantics { role = Role.Tab; this.selected = selected },
     )
 }
 

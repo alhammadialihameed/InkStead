@@ -209,4 +209,20 @@
     <string name="ai_continue_in_ask">تابع في السؤال</string>
     <string name="ai_answer_on_page_tablet">وُضعت الإجابة على الصفحة كملاحظة لاصقة.</string>
     <string name="ai_answer_on_page_phone">وُضعت الإجابة على الصفحة.</string>
+    <string name="ai_views">العروض</string>
+    <string name="ai_views_making">جارٍ إنشاء %1$s…</string>
+    <string name="ai_views_meta">أُنشئ باستخدام %1$s · %2$s</string>
+    <string name="ai_views_stale">تغيّرت الملاحظات منذ إنشاء هذا العرض.</string>
+    <string name="ai_views_update">تحديث</string>
+    <string name="ai_views_add">إضافة عرض</string>
+    <string name="ai_views_add_a_view">أضف عرضًا</string>
+    <string name="ai_views_empty">لا عروض لهذه الملاحظة بعد. أضف عرضًا لتراها كنقاط رئيسية أو مهام أو ورقة كورنيل أو خريطة ذهنية.</string>
+    <string name="ai_views_yours">عروضك</string>
+    <string name="ai_views_new">عرض جديد…</string>
+    <string name="ai_views_new_title">عرض جديد</string>
+    <string name="ai_views_name">الاسم</string>
+    <string name="ai_views_what">ماذا يجب أن يعرض هذا العرض؟</string>
+    <string name="ai_views_template_note">يُحفظ في مكتبتك كقالب صغير، فيعمل على كل جهاز وفي كل ملاحظة.</string>
+    <string name="ai_views_save">حفظ العرض</string>
+    <string name="ai_views_has">في هذه الملاحظة</string>
 </resources>

@@ -278,6 +278,11 @@ fun NotebookEditorScreen(
     var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val askScope = rememberCoroutineScope()
+    // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
+    var viewsOpen by remember { mutableStateOf(false) }
+    val noteViews = remember(aiSheets, controller.notebookPath) {
+        aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
+    }
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
@@ -934,6 +939,12 @@ fun NotebookEditorScreen(
                 },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
+                // Flow 14: "Views" in the title bar while note views are on (labelled on a tablet).
+                viewsButton = if (noteViews != null && aiSheets.showsNoteViews) {
+                    { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
+                } else {
+                    null
+                },
                 // Flow 5: the transcript opens from the title bar, beside the microphone.
                 transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
                     {
@@ -1580,6 +1591,10 @@ fun NotebookEditorScreen(
                         modifier = Modifier.width(420.dp),
                     )
                 }
+                if (!compact && !reading && viewsOpen && noteViews != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
                 cards?.draft?.takeIf { !it.quick }?.let {
                     if (!compact) {
@@ -1729,6 +1744,9 @@ fun NotebookEditorScreen(
             )
         }
         val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        if (askOnPhone && viewsOpen && noteViews != null) {
+            org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = true, onClose = { viewsOpen = false })
+        }
         selectionAsk?.let { ask ->
             org.inkstead.app.ai.AskSelectionCard(
                 ask,
@@ -1814,6 +1832,8 @@ private fun TitleBar(
     recordingHere: Boolean = false,
     /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
     transcriptButton: (@Composable () -> Unit)? = null,
+    /** "Views" (flow 14): the note's views; null while AI or note views are off. */
+    viewsButton: (@Composable () -> Unit)? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1896,6 +1916,7 @@ private fun TitleBar(
             BarDivider()
             micButton()
         }
+        viewsButton?.invoke()
         }
         if (!compact) {
             BarDivider()
