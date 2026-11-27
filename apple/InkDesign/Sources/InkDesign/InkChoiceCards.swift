@@ -180,7 +180,9 @@ struct InkChoiceCardBody<Value: Hashable>: View {
         badge
             .font(.caption2.weight(.semibold))
             .foregroundStyle(ChoiceCardTokens.badgeLabel(colors))
-            .fixedSize(horizontal: false, vertical: true)
+            // One word, whole at every size, as the New label: given exactly its own width it could still be cut
+            // short by rounding (the iPad audit kept "Recommended" as partly unscaled).
+            .fixedSize()
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 2)
             .background(Capsule().fill(ChoiceCardTokens.badgeFill(colors)))

@@ -209,7 +209,7 @@ struct InkBesideOrBelow: Layout {
                 height = max(height, y + d.height)
             }
             return Placement(size: CGSize(width: besideWidth, height: height), origins: origins,
-                             proposals: ideal.map { ProposedViewSize(width: $0.width, height: $0.height) })
+                             proposals: ideal.map { ProposedViewSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) })
         }
         let proposal = ProposedViewSize(width: width, height: nil)
         var y: CGFloat = 0
