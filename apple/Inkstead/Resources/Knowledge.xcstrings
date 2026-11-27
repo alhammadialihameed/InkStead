@@ -1847,6 +1847,29 @@
         }
       }
     },
+    "Calendar file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agendabestand"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف التقويم"
+          }
+        }
+      }
+    },
     "Callout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8941,6 +8964,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "العنوان"
+          }
+        }
+      }
+    },
+    "To-do list file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To-do list file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takenlijstbestand"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف قائمة المهام"
           }
         }
       }
