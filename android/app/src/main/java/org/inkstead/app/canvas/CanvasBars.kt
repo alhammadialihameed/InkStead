@@ -247,7 +247,11 @@ private fun MoreActions(
     val ink = LocalInkColors.current
     var sub by remember { mutableStateOf<String?>(null) }
     val rows = buildList<Pair<Int, () -> Unit>> {
-        // The prototype's two columns first: Straighten lines, Insert space above, Convert to
+        // What only this selection offers comes first, so it never scrolls out of the menu: Back to handwriting for a
+        // formula read from ink (Formula T6), Edit text for a text box.
+        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
+        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        // The prototype's two columns next: Straighten lines, Insert space above, Convert to
         // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })
         add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
@@ -260,8 +264,6 @@ private fun MoreActions(
         actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
-        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
-        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
             add(R.string.cv_rotate_90 to { canvas.rotateSelection(90f) })

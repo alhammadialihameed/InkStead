@@ -1186,6 +1186,8 @@ class EditorController(
         background.execute {
             val on = runCatching { inkTools.liveMathMode(notebook, id) != org.inkstead.app.inktools.LiveMathMode.Off }.getOrDefault(false)
             if (on && recognize && runCatching { handle.canRecognize }.getOrDefault(false)) {
+                // The recognizer's model first: a read during its download got nothing (beta "werkt niet").
+                org.inkstead.app.recognize.HandwritingModel.ensure()
                 runCatching { handle.save(); handle.recognizePage() }
             }
             val result = runCatching { inkTools.liveMath(handle, settings) }.getOrDefault(org.inkstead.app.inktools.LiveMathPage())

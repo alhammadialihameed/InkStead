@@ -559,6 +559,11 @@ private struct PageMenuCanvasItems: View {
 enum PageMenuRules {
     /// Delete page is dimmed on the only page (note menu T5).
     static func canDelete(pages: Int) -> Bool { pages > 1 }
+
+    /// Add page while reading, and Change paper or Delete page on a page that can't be changed (read mode or a
+    /// locked page), are dimmed, not hidden (note menu T5; the owner's beta: the menu offered what then did nothing).
+    static func canAddPage(readMode: Bool) -> Bool { !readMode }
+    static func canChangePage(readOnly: Bool) -> Bool { !readOnly }
 }
 
 /// The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), for a page

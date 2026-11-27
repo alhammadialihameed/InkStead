@@ -278,6 +278,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowSlotViews: [String: PageSlotView] = [:]
     let flowPageNumber = UILabel()
     var flowNumberHide: DispatchWorkItem?
+    /// The view size the page number was last placed for.
+    var flowNumberPlacement: CGSize = .zero
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false
@@ -1217,7 +1219,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
 
     // Laser (PEN-23): points with their time, on this device only.
-    private var laserPoints: [(point: CGPoint, time: CFTimeInterval)] = []
+    private var laserPoints: [(point: CGPoint, time: CFTimeInterval, touch: Int)] = []
+    /// Counts laser touches, so two touches within the fade aren't joined by a line (the owner's beta, #170).
+    private var laserTouch = 0
     private var laserLink: CADisplayLink?
 
     // Hover (PEN-06).
@@ -2768,6 +2772,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             gesture = .text
         case .laser:
             gesture = .laser
+            laserTouch += 1
             startLaser()
             addLaserPoint(startPoint)
         case .space:
@@ -3026,6 +3031,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Tape, hotspots, events and the editor's links and checkboxes.
     private func handleTap(at point: CGPoint) -> Bool {
         guard let delegate else { return false }
+        // Tape first: a strip lies over everything under it, live math answers included, so a tap on it reveals or
+        // covers it rather than opening what it hides (the owner's beta, #169).
+        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
+            toggleTape(tape)
+            return true
+        }
         if let answer = liveMathLayer.answer(at: point) {
             // Live math: the answer card or the error card (AUD-21).
             delegate.canvasLiveMathTapped(answer.line, rect: answer.rect)
@@ -3039,11 +3051,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if let event = events.first(where: { $0.rect.contains(point) }) {
             delegate.canvasEventTapped(event)
-            return true
-        }
-        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
-        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
-            toggleTape(tape)
             return true
         }
         return delegate.canvasTap(at: point, hit: hit)
@@ -3472,7 +3479,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func addLaserPoint(_ point: CGPoint) {
-        laserPoints.append((point, CACurrentMediaTime()))
+        laserPoints.append((point, CACurrentMediaTime(), laserTouch))
     }
 
     @objc private func laserTick() {
@@ -3490,7 +3497,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         let width = 4 / max(zoom, 0.1)
         let showDot = down || now - (laserPoints.last?.time ?? 0) < fade
-        let paths = LaserLook.paths(points: laserPoints.map(\.point), trail: settings.laserTrail, dot: showDot, width: width)
+        let paths = LaserLook.paths(points: laserPoints.map(\.point), touches: laserPoints.map(\.touch),
+                                    trail: settings.laserTrail, dot: showDot, width: width)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         laserLayer.lineWidth = width
@@ -4373,9 +4381,19 @@ enum LaserLook {
     /// The trail through `points` (empty when the trail is off or too short)
     /// and the dot at the last point, `width` thick.
     static func paths(points: [CGPoint], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
+        paths(points: points, touches: Array(repeating: 0, count: points.count), trail: trail, dot: dot, width: width)
+    }
+
+    /// The same, with each point's touch: one line per touch, so a second touch within the fade starts its own
+    /// trail instead of a line jumping from where the first one ended (#170).
+    static func paths(points: [CGPoint], touches: [Int], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
         let line = CGMutablePath()
         if trail, points.count > 1 {
-            line.addLines(between: points)
+            var start = 0
+            for index in 1...points.count where index == points.count || touches[index] != touches[start] {
+                if index - start > 1 { line.addLines(between: Array(points[start..<index])) }
+                start = index
+            }
         }
         guard dot, let last = points.last else { return (line, nil) }
         let r = width * 1.5
