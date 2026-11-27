@@ -1580,7 +1580,11 @@ fun NotebookEditorScreen(
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
                         if (audio != null && !reading) {
                             FollowPage({ cv?.transform }) { t ->
-                                AudioOverlays(audio, surface, t, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
+                                AudioOverlays(
+                                    audio, surface, t, compact, state.selection,
+                                    findHits = if (findOpen) find.spokenShown else emptyList(),
+                                    bottomInset = if (placement == ToolbarPlacement.Floating) 18.dp + 86.dp + Spacing.s3 else Spacing.s4,
+                                )
                             }
                         }
                         // Flow 6, Make A2: quick mode is a pill over the page with the cards made here.

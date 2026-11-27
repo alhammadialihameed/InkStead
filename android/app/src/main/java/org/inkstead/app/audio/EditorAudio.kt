@@ -156,6 +156,8 @@ fun BoxScope.AudioOverlays(
     selection: org.inkstead.app.ink.Selection? = null,
     /** Where the find bar's words were said (flow 5, Ink and audio); empty when find is closed. */
     findHits: List<org.inkstead.app.search.SpokenMatch> = emptyList(),
+    /** How far above the bottom the phone recording bar sits: clear of the pens. */
+    bottomInset: androidx.compose.ui.unit.Dp = Spacing.s4,
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -245,6 +247,28 @@ fun BoxScope.AudioOverlays(
         }
     }
 
+    // The recording on a phone (R1): a bar above the pens while this notebook records.
+    val here = live?.takeIf { it.notebookId == audio.controller.notebookId }
+    if (compact && here != null) {
+        PhoneRecordingBar(
+            live = here,
+            time = audio::time,
+            onMark = { AudioRecorder.mark()?.let { at -> audio.show(context.getString(R.string.audio_marked, audio.time(at))) } },
+            onNameMark = {
+                val at = AudioRecorder.mark()
+                if (at != null) dialog = AudioDialog.NameMark(at)
+            },
+            onPause = { AudioRecorder.togglePause() },
+            onStop = { AudioRecorder.stop() },
+            stopping = stopping,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4)
+                .padding(bottom = bottomInset),
+        )
+    }
+
     // Under the title bar: the recording card, or the audio capsule, or its pill.
     val rec = audio.ownPlayer(player)?.recording ?: audio.selected
     Column(
@@ -253,7 +277,8 @@ fun BoxScope.AudioOverlays(
         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = Spacing.s4).padding(top = 8.dp),
     ) {
         val l = live
-        if (l != null && audio.recCardOpen) {
+        // Phones get the recording bar at the bottom instead (R1); tablets keep the card under the capsule.
+        if (l != null && audio.recCardOpen && !compact) {
             RecordingCard(
                 live = l,
                 route = AudioRecorder.route,

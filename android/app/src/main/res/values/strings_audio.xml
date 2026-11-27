@@ -141,4 +141,5 @@
     <string name="audio_delete_this">Delete this recording?</string>
     <string name="audio_delete_body">%1$s goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.</string>
     <string name="audio_transcribing_now">Transcribing on this device, nothing leaves it.</string>
+    <string name="audio_mark_moment">Mark moment</string>
 </resources>

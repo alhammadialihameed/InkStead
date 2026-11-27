@@ -145,4 +145,5 @@
     <string name="audio_delete_this">حذف هذا التسجيل؟</string>
     <string name="audio_delete_body">ينتقل %1$s إلى سلة المهملات لمدة 30 يومًا. من دون الطوابع الزمنية لن يُشغّل النقر على الحبر أي شيء.</string>
     <string name="audio_transcribing_now">يُفرَّغ على هذا الجهاز، ولا يغادره شيء.</string>
+    <string name="audio_mark_moment">تمييز اللحظة</string>
 </resources>
