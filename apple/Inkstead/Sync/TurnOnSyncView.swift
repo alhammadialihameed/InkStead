@@ -99,6 +99,8 @@ struct TurnOnSyncView: View {
         .navigationTitle(Text("Turn on sync"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if server.isEmpty { focus = .server } }
+        // A server that can't be reached says so here, over the Settings sheet.
+        .storeErrorAlert(store)
     }
 
     private func connect() {
@@ -131,8 +133,8 @@ struct RecoveryCodeView: View {
     @State private var code: String?
     @State private var copied = false
     @State private var failed = false
-    /// The device has no passcode, so nobody can be checked and the code stays hidden (SYN-08).
-    @State private var needsPasscode = false
+    /// Why the code could not be read, when the core said.
+    @State private var failure: String?
 
     init(mode: Mode, onSaved: (() -> Void)? = nil) {
         self.mode = mode
@@ -159,10 +161,8 @@ struct RecoveryCodeView: View {
                     ContentUnavailableView {
                         Label("The code can't be shown", systemImage: "lock")
                     } description: {
-                        if needsPasscode {
-                            Text(verbatim: UIDevice.current.userInterfaceIdiom == .pad
-                                ? L10n.tr("Set a passcode for this iPad in Settings to see the recovery code.")
-                                : L10n.tr("Set a passcode for this iPhone in Settings to see the recovery code."))
+                        if let failure {
+                            Text(verbatim: failure)
                         } else {
                             Text("Confirm with Face ID, Touch ID or your passcode to see it.")
                         }
@@ -260,11 +260,13 @@ struct RecoveryCodeView: View {
 
     private func reveal() async {
         failed = false
-        needsPasscode = false
+        failure = nil
         // SYN-08: only after Face ID, Touch ID or the passcode. A device without a passcode can't check who is
         // holding it, so the code waits until one is set.
         guard DeviceOwner.canConfirm else {
-            needsPasscode = true
+            failure = UIDevice.current.userInterfaceIdiom == .pad
+                ? L10n.tr("Set a passcode for this iPad in Settings to see the recovery code.")
+                : L10n.tr("Set a passcode for this iPhone in Settings to see the recovery code.")
             failed = true
             return
         }
@@ -276,8 +278,9 @@ struct RecoveryCodeView: View {
         do {
             code = try await Task.detached(priority: .userInitiated) { try backend.recoveryCode() }.value
         } catch {
+            // Shown in place of the code, where the person is looking.
+            failure = error.userMessage
             failed = true
-            store.errorMessage = error.userMessage
         }
     }
 }
