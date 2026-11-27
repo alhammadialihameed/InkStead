@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -672,11 +673,18 @@ fun InkAskCard(
     sources: List<InkSource> = emptyList(),
     primary: InkAssistAction? = null,
     secondary: InkAssistAction? = null,
+    /** Close in the header (both states, `f14_ask_about_the_selection`). */
+    close: InkAssistAction? = null,
+    /** While [streaming]: Stop ends the answer and nothing is kept (ask-card.json). */
+    stop: InkAssistAction? = null,
 ) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(20.dp), color = AskCardTokens.card(ink), border = BorderStroke(1.dp, AskCardTokens.edge(ink)), shadowElevation = 6.dp, modifier = modifier.widthIn(max = 420.dp).semantics { paneTitle = title }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = AskCardTokens.title(ink))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = AskCardTokens.title(ink), modifier = Modifier.weight(1f).semantics { heading() })
+                if (close != null) InkIconButton(painterResource(InkIcon.Close.res), close.label, close.onClick, tint = AskCardTokens.action(ink))
+            }
             if (answer != null) {
                 Text(
                     buildAnnotatedString {
@@ -689,7 +697,9 @@ fun InkAskCard(
                 )
                 if (sources.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { sources.forEach { InkSourceChip(it, AskCardTokens.source(ink), AskCardTokens.highlight(ink)) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (primary != null) {
+                    if (streaming && stop != null) {
+                        TextButton(onClick = stop.onClick, colors = ButtonDefaults.textButtonColors(contentColor = AskCardTokens.action(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(stop.label) }
+                    } else if (primary != null) {
                         Button(onClick = primary.onClick, enabled = primary.enabled && !streaming, colors = ButtonDefaults.buttonColors(containerColor = AskCardTokens.primary(ink), contentColor = AskCardTokens.primaryLabel(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(primary.label) }
                     }
                     if (secondary != null) {
@@ -697,14 +707,17 @@ fun InkAskCard(
                     }
                 }
             } else {
-                suggestions.forEach { s ->
-                    SuggestionChip(
-                        onClick = s.onClick,
-                        label = { Text(s.label) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(labelColor = AskCardTokens.chipLabel(ink)),
-                        border = SuggestionChipDefaults.suggestionChipBorder(enabled = true, borderColor = AskCardTokens.chipEdge(ink)),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+                // One row that wraps, then stacks at large text (ask-card.json).
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.forEach { s ->
+                        SuggestionChip(
+                            onClick = s.onClick,
+                            label = { Text(s.label) },
+                            colors = SuggestionChipDefaults.suggestionChipColors(labelColor = AskCardTokens.chipLabel(ink)),
+                            border = SuggestionChipDefaults.suggestionChipBorder(enabled = true, borderColor = AskCardTokens.chipEdge(ink)),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextField(

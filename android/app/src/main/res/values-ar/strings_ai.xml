@@ -199,4 +199,14 @@
     <string name="ai_turn_on">تشغيل</string>
     <string name="ai_not_now">ليس الآن</string>
     <string name="ai_turn_on_features">تشغيل ميزات الذكاء الاصطناعي</string>
+    <string name="ai_ask_sel_title">اسأل عن التحديد</string>
+    <string name="ai_ask_sel_field">اسأل عن هذا…</string>
+    <string name="ai_ask_sel_explain">اشرح</string>
+    <string name="ai_ask_sel_check">تحقق من حلّي</string>
+    <string name="ai_ask_sel_reads">يقرأ: %1$s · على %2$s</string>
+    <string name="ai_ask_sel_reads_external">يقرأ: %1$s · يُرسل إلى محركك بعد موافقتك</string>
+    <string name="ai_ask_sel_nothing">لم يُعثر على نص</string>
+    <string name="ai_continue_in_ask">تابع في السؤال</string>
+    <string name="ai_answer_on_page_tablet">وُضعت الإجابة على الصفحة كملاحظة لاصقة.</string>
+    <string name="ai_answer_on_page_phone">وُضعت الإجابة على الصفحة.</string>
 </resources>

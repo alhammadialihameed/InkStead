@@ -274,6 +274,10 @@ fun NotebookEditorScreen(
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
     // Flow 14 (S1): "Turn on AI features" in More while AI is off, also after the library card's Not now.
     val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(controller.libraryHandle)
+    // Flow 14: Ask about the selection, and where its answer goes on the page (right of the selection).
+    var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
+    var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    val askScope = rememberCoroutineScope()
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
@@ -1327,6 +1331,23 @@ fun NotebookEditorScreen(
                                                             context.getString(R.string.undo) to { controller.undo(); Unit },
                                                         )
                                                     },
+                                                    // Ask leads the bar while AI and "Ask about a selection" are on (S2, S6).
+                                                    onAsk = if (aiSheets.asksAboutSelections) {
+                                                        {
+                                                            // The page handle on the main thread; the reading off it.
+                                                            val handle = controller.pageHandle
+                                                            askScope.launch {
+                                                                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    if (sel.ids.isEmpty()) null else runCatching { handle.readStrokes(sel.ids) }.getOrNull()
+                                                                }.orEmpty()
+                                                                askAnswerAt = (sel.bounds.right + 12f) to sel.bounds.y
+                                                                selectionAsk = aiSheets.askAboutSelection(controller.notebookPath, text)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    askOn = selectionAsk != null,
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
                                                     },
@@ -1705,6 +1726,34 @@ fun NotebookEditorScreen(
                     guarded { controller.pageRestored(version.part.pageId) }
                 },
                 onClose = { showsHistory = false },
+            )
+        }
+        val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        selectionAsk?.let { ask ->
+            org.inkstead.app.ai.AskSelectionCard(
+                ask,
+                onClose = {
+                    ask.stop()
+                    selectionAsk = null
+                },
+                // Put on page (S4): a blue sticky note with the answer beside the selection, with Undo.
+                onPutOnPage = { text ->
+                    val (x, y) = askAnswerAt ?: (72f to 72f)
+                    val note = cv?.canvas?.addAnswerNote(x, y, text)
+                    selectionAsk = null
+                    if (note != null) {
+                        show(
+                            context.getString(if (askOnPhone) R.string.ai_answer_on_page_phone else R.string.ai_answer_on_page_tablet),
+                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                        )
+                    } else {
+                        show(context.getString(R.string.toast_edit_failed))
+                    }
+                },
+                onContinue = {
+                    selectionAsk = null
+                    aiSheets.continueAsk(ask)
+                },
             )
         }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->

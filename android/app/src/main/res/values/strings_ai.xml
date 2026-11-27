@@ -199,4 +199,14 @@
     <string name="ai_turn_on">Turn on</string>
     <string name="ai_not_now">Not now</string>
     <string name="ai_turn_on_features">Turn on AI features</string>
+    <string name="ai_ask_sel_title">Ask about the selection</string>
+    <string name="ai_ask_sel_field">Ask about this…</string>
+    <string name="ai_ask_sel_explain">Explain</string>
+    <string name="ai_ask_sel_check">Check my working</string>
+    <string name="ai_ask_sel_reads">Reads: %1$s · on %2$s</string>
+    <string name="ai_ask_sel_reads_external">Reads: %1$s · goes to your engine after you agree</string>
+    <string name="ai_ask_sel_nothing">no text found</string>
+    <string name="ai_continue_in_ask">Continue in Ask</string>
+    <string name="ai_answer_on_page_tablet">Answer put on the page as a sticky note.</string>
+    <string name="ai_answer_on_page_phone">Answer put on the page.</string>
 </resources>

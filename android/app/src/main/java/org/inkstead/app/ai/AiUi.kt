@@ -102,6 +102,22 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore) {
     fun ask(notePath: String?, folder: String, scope: AskScope? = null) {
         service?.let { ask = AskState(it, notePath, folder, keys, scope) }
     }
+
+    /** "Ask about the selection" (AUD-24): a chat that reads [text], the selection's recognized text and maths. */
+    fun askAboutSelection(notePath: String, text: String): AskState? =
+        service?.let { AskState(it, notePath, AiLogic.parent(notePath), keys, AskScope.Note, AskSelection(notePath, text)) }
+
+    /** "Continue in Ask": the Ask sheet carries on the selection's chat (`f14_ask_the_answer`). */
+    fun continueAsk(state: AskState) {
+        ask = state
+    }
+
+    /** Whether Ask about a selection shows (AUD-22: AI on, its switch on, an engine chosen). */
+    val asksAboutSelections: Boolean
+        get() = service?.let { s ->
+            AiSwitchEvents.version
+            runCatching { s.aiState.shows(AiSwitch.AskSelection) && s.engineConfig(AiFeature.Ask).engine != EngineKind.Off }.getOrDefault(false)
+        } == true
 }
 
 @Composable
