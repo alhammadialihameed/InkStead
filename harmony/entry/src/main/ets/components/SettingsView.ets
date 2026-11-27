@@ -126,6 +126,8 @@ function tipTitle(id: TipId): Resource {
       return $r('app.string.tips_seen_lasso');
     case 'writeHint':
       return $r('app.string.tips_seen_write');
+    case 'liveMathOff':
+      return $r('app.string.tips_seen_live_math');
     default:
       return $r('app.string.tips_seen_base');
   }
