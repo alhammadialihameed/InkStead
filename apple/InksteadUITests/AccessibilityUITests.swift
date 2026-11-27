@@ -230,6 +230,10 @@ final class AccessibilityUITests: XCTestCase {
         if type == .dynamicType, element.label == "Inkstead" { return true }
         // The kind on a sample tile's cover grows, but not all the way.
         if type == .dynamicType, element.label == "Sample" { return true }
+        // The editor's title bar is 60 pt: its page line and title stop growing at the largest standard size, as a
+        // system bar's do (HIG: Toolbars, Large Content Viewer), and the Large Content Viewer shows them whole; the
+        // audit reads that cap as partial support (r7). Only these two, by id; the test checks they stay in the bar.
+        if type == .dynamicType, element.id == "editor.pageNumber" || element.id == "editor.title" { return true }
         return element.id.hasPrefix("UIStatusBar") || element.type == .key || element.type == .keyboard
     }
 }
