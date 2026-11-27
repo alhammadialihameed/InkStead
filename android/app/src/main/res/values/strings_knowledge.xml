@@ -379,4 +379,14 @@
     <string name="kb_views">Views</string>
     <string name="kb_pick_a_date">Pick a date…</string>
     <string name="kb_go_to_date">Go to a date…</string>
+    <string name="kb_date">Date</string>
+    <string name="kb_in_file_line">In the file, line %1$d</string>
+    <string name="kb_inspector_note_notebook">A handwritten task\'s date and reminder are kept with its page, on all your devices.</string>
+    <string name="kb_inspector_note_todo">In todo.txt, on all your devices.</string>
+    <string name="kb_open_page">Open page %1$d</string>
+    <string name="kb_open_notebook">Open notebook</string>
+    <string name="kb_open_note">Open note</string>
+    <string name="kb_show_in_todo">Show in todo.txt</string>
+    <string name="kb_mark_done">Mark as done</string>
+    <string name="kb_mark_open">Mark as not done</string>
 </resources>
