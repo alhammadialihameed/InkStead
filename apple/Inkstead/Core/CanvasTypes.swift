@@ -147,7 +147,7 @@ enum InkShapeKind: String, CaseIterable, Identifiable {
         case .speechBubble: CanvasL10n.tr("Speech bubble")
         case .cylinder: CanvasL10n.tr("Cylinder")
         case .cube: CanvasL10n.tr("Cube")
-        case .axes: CanvasL10n.tr("Coordinate axes")
+        case .axes: CanvasL10n.tr("Axes")
         case .polyline: CanvasL10n.tr("Polyline")
         case .polygon: CanvasL10n.tr("Closed polyline")
         case .curve: CanvasL10n.tr("Curve")

@@ -28,8 +28,8 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         textColor = UIColor(cgColor: CanvasRenderer.cgColor(style["color"] as? String ?? "#1A1A1AFF"))
         self.text = text
         isScrollEnabled = false
-        backgroundColor = UIColor.white.withAlphaComponent(0.94)
-        layer.borderColor = UIColor.systemTeal.cgColor
+        backgroundColor = UIColor.white.withAlphaComponent(0.94) // ink-content: the text box being typed sits on white paper, as on the page
+        layer.borderColor = UIColor.systemTeal.cgColor // ink-content: the edge of the box being typed on the page, as the canvas marks it
         layer.borderWidth = 1
         let padding = isCell ? 4 : TextBoxLayout.padding(object)
         textContainerInset = UIEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)

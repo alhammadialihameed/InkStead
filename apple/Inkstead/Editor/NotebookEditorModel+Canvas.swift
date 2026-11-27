@@ -1600,6 +1600,19 @@ extension NotebookEditorModel {
         case .table: addTable(at: point)
         case .image:
             canvasSheet = .photosAt(x: point.x, y: point.y)
+        case .crop:
+            if let image = selectedObject(of: .image) { canvasSheet = .crop(image.id) }
+        case .altText:
+            if let image = selectedObject(of: .image) { canvasSheet = .altText(image.id) }
+        case .addLink: canvasSheet = .link
+        case .editText:
+            if let text = selectedObject(of: .text) { beginEditing(text, cell: nil) }
+        case .addRow:
+            if let table = selectedObject(of: .table) { tableActionAtEnd(table, op: "insertRow") }
+        case .addColumn:
+            if let table = selectedObject(of: .table) { tableActionAtEnd(table, op: "insertCol") }
+        case .check:
+            if let box = selectedObject(of: .checkbox) { toggleCheckbox(box) }
         }
     }
 

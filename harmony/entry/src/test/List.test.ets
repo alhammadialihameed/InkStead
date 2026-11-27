@@ -19,6 +19,7 @@ import glideTest from './Glide.test';
 import listMirrorTest from './ListMirror.test';
 import catalogFontsTest from './CatalogFonts.test';
 import wetInkTest from './WetInk.test';
+import editorModeTest from './EditorMode.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -197,6 +198,7 @@ export default function testsuite() {
   waitingIntentsTest();
   foldTest();
   libraryFlowTest();
+  editorModeTest();
   holdMenuTest();
   liveMathTipTest();
 }
