@@ -13,17 +13,17 @@ struct LookUpTerm: Identifiable {
     let text: String
 }
 
-/// The reader Look up was asked from. The reader's call site builds the card from the words alone, so the selection
-/// bar leaves its model here just before.
+/// The reader Look up was asked from (PDF or ePub). The reader's call site builds the card from the words alone, so the
+/// selection bar leaves its model here just before.
 @MainActor
 enum LookUpSource {
-    static weak var reader: PDFReaderModel?
+    static weak var reader: (any ReaderSelectionHost)?
 }
 
 /// The Look up card for a word or phrase.
 struct LookUpView: View {
     let term: String
-    private let model: PDFReaderModel?
+    private let model: (any ReaderSelectionHost)?
 
     @State private var bookCount: Int?
     /// Whether the system dictionary knows the words (Define shows only then).
@@ -34,7 +34,7 @@ struct LookUpView: View {
     @Environment(\.openURL) private var openURL
 
     @MainActor
-    init(term: String, model: PDFReaderModel? = nil) {
+    init(term: String, model: (any ReaderSelectionHost)? = nil) {
         self.term = term
         self.model = model ?? LookUpSource.reader
     }
@@ -54,7 +54,7 @@ struct LookUpView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pdf.lookUp")
+        .accessibilityIdentifier("\(model?.selectionIDPrefix ?? "pdf").lookUp")
         .presentationDetents([.medium, .large])
         .inkThemed()
         .sheet(isPresented: $showsDefinition) {

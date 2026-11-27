@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Observation
+import os
 import SwiftUI
 import UIKit
 
@@ -26,12 +27,24 @@ final class EpubReaderModel: EpubNavigatorEvents {
     private(set) var bookmarks: [DocumentBookmark] = []
     /// "Your outline" (flow 4, Nav A1), by chapter href.
     var ownOutline: [DocOwnOutlineEntry] = []
-    private(set) var failure: String?
+    private(set) var failure: EpubOpenFailure?
     var activeHighlight: DocHighlight?
     var searchQuery = ""
     private(set) var searchHits: [DocSearchHit] = []
-    var toast: String?
+    var toast: String? {
+        didSet { if toast != oldValue { toastSeconds = nil } }
+    }
+    /// How long the toast stays: 3 s for Copy; nil is the usual hold.
+    var toastSeconds: Double?
     var errorMessage: String?
+    /// The words selected on the page; the selection bar shows while there are some.
+    var selection: EpubSelection?
+    /// Where the highlight editor and Look up point: the words, or the highlight tapped (the page's space).
+    var anchorFrame: CGRect?
+    /// Clip to note: the words waiting for Send to… to pick a note.
+    var clipping: EpubSelection?
+    /// Bumped by "Search the book": the reader opens the search panel.
+    var searchRequest = 0
 
     /// DOC-08: 50 % to 300 % in 10 % steps; per book, with a default for all books.
     var fontScale: Double { didSet { remember(); applyTypography() } }
@@ -219,8 +232,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
         navigator?.show(highlights)
     }
 
-    func publicationFailed(_ message: String) {
-        failure = message
+    func publicationFailed(_ reason: EpubOpenFailure) {
+        failure = reason
     }
 
     func locationChanged(_ position: EpubPosition, page: Int?, chapter: String?) {
@@ -236,20 +249,16 @@ final class EpubReaderModel: EpubNavigatorEvents {
         if Date().timeIntervalSince(lastSave) > 300 { saveNow() }
     }
 
-    func highlightRequested(quote: String, cfi: String, color: String?, withNote: Bool) {
-        do {
-            let made = try backend.addHighlight(
-                page: nil, rects: [], cfi: cfi, quote: quote, color: color ?? HighlightPalette.defaultHex, note: ""
-            )
-            reloadHighlights()
-            if withNote { activeHighlight = made }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+    func selectionChanged(_ selection: EpubSelection?) {
+        guard self.selection != selection else { return }
+        self.selection = selection
+        if selection != nil { footnote = nil }
     }
 
-    func highlightTapped(id: String) {
-        activeHighlight = highlights.first { $0.id == id }
+    func highlightTapped(id: String, frame: CGRect?) {
+        guard let highlight = highlights.first(where: { $0.id == id }) else { return }
+        anchorFrame = frame
+        activeHighlight = highlight
     }
 
     func positionsCounted(_ chapters: [EpubChapterPositions]) {
@@ -266,6 +275,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
     }
 
     func middleTapped() {
+        // A tap with words selected takes the selection away; the bars stay as they are.
+        if selection != nil { return }
         if footnote != nil {
             footnote = nil
             return
@@ -401,7 +412,8 @@ struct EpubFootnote: Identifiable, Equatable {
     var href: String
 }
 
-/// Opens an EPUB from the library.
+/// Opens an EPUB from the library. While it opens, and when it can't, the title bar names the book (flow 4: the
+/// opening card, epub-drm).
 struct EpubReaderScreen: View {
     let path: String
     let library: LibraryBackend
@@ -409,57 +421,100 @@ struct EpubReaderScreen: View {
     let onClose: () -> Void
 
     @State private var model: EpubReaderModel?
-    @State private var failure: String?
+    @State private var failed = false
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
 
-    private var backTitle: Text { origin.map { Text(verbatim: $0) } ?? Text("Back") }
+    /// A4-4: Back names where it goes: the folder, or Library from the root.
+    private var backTitle: Text { origin.map { Text(verbatim: $0) } ?? Text("Library") }
+    private var bookName: String { LibraryPath.stem(path) }
 
     var body: some View {
         Group {
             if let model {
                 EpubReaderView(model: model, backTitle: backTitle, onClose: close)
-            } else if let failure {
-                ContentUnavailableView {
-                    Label("This book can't be opened", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: failure)
-                } actions: {
-                    InkButton(variant: .secondary, action: onClose) { backTitle }
-                }
-                .background(colors.surface)
             } else {
-                ProgressView()
+                NavigationStack {
+                    Group {
+                        if failed {
+                            EpubFailureCard(book: bookName, reason: .damaged, onClose: onClose)
+                        } else {
+                            opening
+                        }
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(colors.surface)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(true)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            DocBarButton(text: backTitle, id: "epub.back", action: onClose) {
+                                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
+                            }
+                        }
+                        ToolbarItem(placement: .principal) {
+                            Text(verbatim: bookName)
+                                .font(.headline)
+                                .foregroundStyle(colors.onSurface)
+                                .lineLimit(1)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("epub.state.title")
+                        }
+                    }
+                }
             }
         }
-        .task {
-            guard model == nil, failure == nil else { return }
-            let library = library
-            let path = path
-            let result: Result<(DocumentBackend, URL), Error> = await Task.detached(priority: .userInitiated) {
-                do {
-                    guard let documents = library.documents else { throw DocumentError.unsupported }
-                    let backend = try documents.openDocument(path)
-                    guard let url = library.fileURL(for: path) else { throw StubError.notFound(path) }
-                    return .success((backend, url))
-                } catch {
-                    return .failure(error)
-                }
-            }.value
-            switch result {
-            case .success(let (backend, url)):
-                let settings = AppSettings.shared
-                model = EpubReaderModel(
-                    library: library, backend: backend, fileURL: url,
-                    appDark: (settings.theme.colorScheme ?? scheme) == .dark, darkPages: settings.darkPages
-                )
-            case .failure(let error):
-                failure = error.localizedDescription
+        .task { await open() }
+    }
+
+    /// "Opening A Short History of Timekeeping" over a quiet spinner.
+    private var opening: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            Text("Opening \(bookName)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .multilineTextAlignment(.center)
+            ProgressView()
+                .tint(colors.accent)
+        }
+        .padding(Tokens.Spacing.s4)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .padding(Tokens.Spacing.s6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("epub.opening")
+    }
+
+    private func open() async {
+        guard model == nil, !failed else { return }
+        let library = library
+        let path = path
+        let result: Result<(DocumentBackend, URL), Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                guard let documents = library.documents else { throw DocumentError.unsupported }
+                let backend = try documents.openDocument(path)
+                guard let url = library.fileURL(for: path) else { throw StubError.notFound(path) }
+                return .success((backend, url))
+            } catch {
+                return .failure(error)
             }
+        }.value
+        switch result {
+        case .success(let (backend, url)):
+            let settings = AppSettings.shared
+            model = EpubReaderModel(
+                library: library, backend: backend, fileURL: url,
+                appDark: (settings.theme.colorScheme ?? scheme) == .dark, darkPages: settings.darkPages
+            )
+        case .failure(let error):
+            // The error names the core's types; it goes to the log, never on screen.
+            Self.log.error("ePub did not open: \(error.localizedDescription, privacy: .private)")
+            failed = true
         }
     }
+
+    private static let log = Logger(subsystem: "org.inkstead.app", category: "documents")
 
     private func close() {
         model?.closeNow()
@@ -467,9 +522,67 @@ struct EpubReaderScreen: View {
     }
 }
 
-/// The EPUB reader (flow 4, ePub A1 to A3): the title bar, the book, and the
-/// progress and time left at the bottom. The middle of the page hides the
-/// bars for calm reading, with the book and chapter in a running head.
+/// A book that can't be opened, by name, with why in plain words and what to do instead (epub-drm). A damaged file
+/// gets the same card with "The file is damaged".
+struct EpubFailureCard: View {
+    let book: String
+    let reason: EpubOpenFailure
+    let onClose: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    private var identifier: String {
+        switch reason {
+        case .drm: "epub.drm"
+        case .damaged: "epub.damaged"
+        case .noReader: "epub.unavailable"
+        }
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text("\("“\(book)”") can't be opened")
+            } icon: {
+                Image(systemName: reason == .drm ? "lock" : "exclamationmark.triangle")
+            }
+            .accessibilityIdentifier(identifier)
+        } description: {
+            VStack(spacing: Tokens.Spacing.s2) {
+                switch reason {
+                case .drm:
+                    Text("It is protected with DRM by the store it came from. Inkstead can only open ePub files without DRM.")
+                    Text("Read it in the store's app, or import a copy without DRM.")
+                case .damaged:
+                    Text("The file is damaged: Inkstead couldn't read it.")
+                    Text("If you have the file somewhere else, import it again.")
+                case .noReader:
+                    Text("This build of Inkstead has no ePub reader")
+                }
+            }
+        } actions: {
+            // iPhone: full width (the design's stacked button).
+            InkButton("Close", action: onClose)
+                .frame(maxWidth: 360)
+                .accessibilityIdentifier("epub.state.close")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(colors.surface)
+    }
+}
+
+/// A flashcard on its way from the words, with the chapter it names as its source.
+struct EpubCardPick: Identifiable {
+    let id = UUID()
+    let draft: FlashcardDraft
+    let href: String?
+}
+
+/// The EPUB reader (flow 4, ePub A1 to A3): the system title bar (Liquid Glass on iOS 26) with the book over the
+/// chapter, the book, and the progress and time left at the bottom. From 560 pt wide the tools are in the title bar
+/// (A4-1, the open Duo too); below it in the "Reader tools" bottom bar. The middle of the page hides the bars for
+/// calm reading, with the book and chapter in a running head. Selected words get the selection bar (the system edit
+/// menu stays off); the highlight editor, Look up and Text and display pop over on iPad and are sheets on iPhone.
 struct EpubReaderView: View {
     @Bindable var model: EpubReaderModel
     let backTitle: Text
@@ -477,9 +590,14 @@ struct EpubReaderView: View {
 
     @State private var showsContents = false
     @State private var showsTypography = false
+    @State private var showsSearch = false
     @State private var contentsTab: EpubSidebarTab = .contents
-    @State private var searching = false
     @State private var showsHint = false
+    @State private var lookUp: LookUpTerm?
+    @State private var flashcard: EpubCardPick?
+    /// The reader's own width: the layout follows the space it has, not the size class (A4-1).
+    @State private var width: CGFloat = 0
+    @State private var bookSize: CGSize = .zero
     /// A left hand gets the contents panel on the other side (flow 11).
     @State private var hand = WritingHandSetting.shared
     @Environment(\.layoutDirection) private var direction
@@ -487,14 +605,19 @@ struct EpubReaderView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// On the open iPhone Duo: where the hinge is. Nothing of the reader's own sits on it.
+    @Environment(\.foldOffset) private var foldOffset
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
-    private var isCompact: Bool { sizeClass == .compact }
+    /// A4-1: the iPhone layout below 560 pt (iPhone, Slide Over, a third of Split View, the folded Duo).
+    private var isNarrow: Bool { width > 0 ? width < 560 : sizeClass == .compact }
     private var panelTrails: Bool { HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft) }
+    private var barsHidden: Bool { model.chromeHidden }
 
     private var contentsPanel: some View {
-        EpubContentsPanel(model: model, tab: $contentsTab, searching: $searching) {
+        EpubContentsPanel(model: model, tab: $contentsTab, onSearch: openSearch) {
             withInkAnimation(Tokens.Motion.panel) { showsContents = false }
         }
         .frame(width: 360)
@@ -503,72 +626,58 @@ struct EpubReaderView: View {
     private var chrome: Color { model.pageTheme.background }
     private var ink: Color { model.pageTheme.text }
     private var muted: Color { model.pageTheme.text.opacity(0.62) }
+    private var pageIsDark: Bool { model.pageTheme == .dark || model.pageTheme == .black }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.chromeHidden {
-                runningHead
-                    .transition(.inkFade)
-            } else {
-                topBar
-                    .transition(.inkSlide(.top))
-            }
-            HStack(spacing: 0) {
-                if showsContents && !isCompact && !panelTrails {
-                    contentsPanel
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                }
-                ZStack(alignment: .bottom) {
-                    if let failure = model.failure {
-                        ContentUnavailableView {
-                            Label("This book can't be opened", systemImage: "book.closed")
-                        } description: {
-                            Text(verbatim: failure)
-                        }
-                    } else {
-                        EpubNavigatorRepresentable(model: model)
-                            .ignoresSafeArea(edges: .bottom)
-                            .accessibilityIdentifier("epub.book")
+        NavigationStack {
+            readerBody
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarBackButtonHidden(true)
+                .toolbar { titleBarItems }
+                .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
+                // The bars take the page's light or dark, so a sepia or black page has a bar to match (ePub A1).
+                .toolbarColorScheme(pageIsDark ? .dark : .light, for: .navigationBar, .bottomBar)
+                .modifier(EpubBarFill(color: chrome))
+                .statusBarHidden(barsHidden)
+                // Search in its own panel from the trailing edge (the side-panel element; a sheet on iPhone).
+                .inspector(isPresented: $showsSearch) {
+                    EpubSearchPanel(model: model) {
+                        if isNarrow { showsSearch = false }
+                    } onClose: {
+                        withInkAnimation(Tokens.Motion.panel) { showsSearch = false }
                     }
-                    VStack(spacing: Tokens.Spacing.s3) {
-                        if let footnote = model.footnote {
-                            EpubFootnoteCard(model: model, footnote: footnote)
-                                .transition(.inkSlide(.bottom))
-                        }
-                        if let toast = model.toast {
-                            ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
-                        }
-                        if showsHint, model.chromeHidden, model.footnote == nil {
-                            Text("Tap the middle of the page for controls")
-                                .font(.footnote)
-                                .foregroundStyle(ink.opacity(0.8))
-                                .padding(.horizontal, Tokens.Spacing.s4)
-                                .padding(.vertical, Tokens.Spacing.s2)
-                                .background(Capsule().fill(chrome))
-                                .overlay(Capsule().strokeBorder(ink.opacity(0.15), lineWidth: 1))
-                                .transition(.inkFade)
-                        }
-                    }
-                    .padding(.bottom, Tokens.Spacing.s3)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .inkAnimation(Tokens.Motion.bar, value: model.footnote)
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 440)
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
                 }
-                if showsContents && !isCompact && panelTrails {
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                    contentsPanel
-                }
-            }
-            progressBar
         }
-        .background(chrome)
-        .sheet(isPresented: Binding(get: { showsContents && isCompact }, set: { showsContents = $0 })) {
-            EpubContentsPanel(model: model, tab: $contentsTab, searching: $searching) { showsContents = false }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .sheet(isPresented: Binding(get: { showsContents && isNarrow }, set: { showsContents = $0 })) {
+            EpubContentsPanel(model: model, tab: $contentsTab, onSearch: openSearch) { showsContents = false }
                 .presentationDetents([.medium, .large])
                 .inkThemed()
         }
-        .sheet(item: $model.activeHighlight) { highlight in
-            EpubHighlightSheet(model: model, highlight: highlight)
-                .inkThemed()
+        // Clip to note: Send to… with the notes opened lately first and New note… in the book's folder.
+        .sheet(item: $model.clipping) { clip in
+            NavigationStack {
+                NotePicker(library: model.library, title: "Send to…", newNoteFolder: LibraryPath.parent(model.path)) { path in
+                    model.clipping = nil
+                    model.clip(clip, toNote: path)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        InkBarButton("Cancel") { model.clipping = nil }
+                    }
+                }
+            }
+            .inkThemed()
+        }
+        .sheet(item: $flashcard) { pick in
+            FlashcardSheet(draft: pick.draft, source: model.sourceLine(href: pick.href)) { front, back in
+                model.addFlashcard(front: front, back: back, href: pick.href)
+            }
+            .inkThemed()
         }
         .inkAlert(
             Text("Something went wrong"),
@@ -588,11 +697,16 @@ struct EpubReaderView: View {
             model.pullRemoteChanges()
         }
         .onChange(of: model.middleTaps) { _, _ in
-            guard !showsTypography, !showsContents else { return }
+            guard !showsTypography, !showsContents, model.selection == nil else { return }
             withInkAnimation(Tokens.Motion.bar) {
                 model.chromeHidden.toggle()
                 showsHint = model.chromeHidden
             }
+        }
+        // Search the book (Look up, the selection's More) opens the search panel with the words.
+        .onChange(of: model.searchRequest) { _, _ in
+            showsContents = false
+            withInkAnimation(Tokens.Motion.panel) { showsSearch = true }
         }
         .task(id: showsHint) {
             guard showsHint else { return }
@@ -601,123 +715,322 @@ struct EpubReaderView: View {
         }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            model.toast = nil
+            if let seconds = model.toastSeconds { try? await Task.sleep(for: .seconds(seconds)) } else { await InkMotion.toastHold() }
+            guard !Task.isCancelled else { return }
+            withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
     }
 
     private var appDark: Bool { (AppSettings.shared.theme.colorScheme ?? scheme) == .dark }
 
-    private var topBar: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
-            DocBarButton(text: backTitle, id: "epub.back", action: onClose) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+    private var readerBody: some View {
+        VStack(spacing: 0) {
+            if barsHidden {
+                runningHead
+                    .transition(.inkFade)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                if let line = model.chapterLine {
-                    Text(verbatim: line)
-                        .font(.caption)
-                        .foregroundStyle(muted)
-                        .lineLimit(1)
+            HStack(spacing: 0) {
+                if showsContents && !isNarrow && !panelTrails {
+                    contentsPanel
+                    Rectangle().fill(colors.outline).frame(width: 1)
                 }
-                Text(verbatim: model.title)
-                    .font(.system(.headline, design: .serif))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-            }
-            .padding(.leading, Tokens.Spacing.s1)
-            .layoutPriority(1)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("epub.title")
-            Spacer(minLength: Tokens.Spacing.s2)
-            DocBarButton(label: "Contents", id: "epub.contents", isOn: showsContents && !searching) {
-                withInkAnimation(Tokens.Motion.panel) {
-                    if showsContents && !searching {
-                        showsContents = false
-                    } else {
-                        contentsTab = .contents
-                        searching = false
-                        showsContents = true
-                    }
+                book
+                if showsContents && !isNarrow && panelTrails {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    contentsPanel
                 }
-            } content: {
-                Image(systemName: "list.bullet")
             }
-            DocBarButton(label: "Search in this book", id: "epub.search", isOn: showsContents && searching) {
-                withInkAnimation(Tokens.Motion.panel) {
-                    contentsTab = .contents
-                    searching = true
-                    showsContents = true
-                }
-            } content: {
-                Image(systemName: "magnifyingglass")
-            }
-            .keyboardShortcut("f", modifiers: .command)
-            DocBarButton(label: "Text and display", id: "epub.typography", isOn: showsTypography) {
-                showsTypography = true
-            } content: {
-                VStack(spacing: -3) {
-                    Text(verbatim: "A").font(.system(size: 17, weight: .semibold, design: .serif))
-                    Text(verbatim: "a").font(.system(size: 12, weight: .semibold, design: .serif))
-                }
-                .accessibilityHidden(true)
-            }
-            .popover(isPresented: $showsTypography, arrowEdge: .top) {
-                // The panel reports its own height, so the popover hugs it
-                // and only scrolls when the window is too short for it.
-                EpubTypographyPanel(model: model)
-                    .frame(minWidth: 340, idealWidth: 380)
-                    .presentationCompactAdaptation(.sheet)
-                    .inkThemed()
-            }
-            DocBarButton(
-                text: model.currentBookmark == nil ? Text("Bookmark this page") : Text("Remove bookmark"), id: "epub.bookmark"
-            ) {
-                model.toggleBookmark()
-            } content: {
-                Image(systemName: model.currentBookmark == nil ? "bookmark" : "bookmark.fill")
-                    .foregroundStyle(model.currentBookmark == nil ? ink : colors.accent)
-            }
-            .accessibilityAddTraits(model.currentBookmark == nil ? [] : .isSelected)
-            .keyboardShortcut("d", modifiers: .command)
-            moreMenu
+            progressBar
         }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 60)
         .background(chrome)
-        .foregroundStyle(ink)
+    }
+
+    // MARK: The book
+
+    /// Where a popover from the words points: the words or the highlight, else the upper middle of the page.
+    private var popoverAnchor: CGRect {
+        if let frame = model.anchorFrame, frame.width > 0 || frame.height > 0 { return frame }
+        return CGRect(x: bookSize.width / 2 - 1, y: bookSize.height / 3, width: 2, height: 2)
+    }
+
+    private var book: some View {
+        ZStack(alignment: .bottom) {
+            if let failure = model.failure {
+                EpubFailureCard(book: model.title, reason: failure, onClose: onClose)
+            } else {
+                EpubNavigatorRepresentable(model: model)
+                    .ignoresSafeArea(edges: .bottom)
+                    .accessibilityAction(named: barsHidden ? Text("Show controls") : Text("Hide controls")) {
+                        withInkAnimation(Tokens.Motion.bar) { model.chromeHidden.toggle() }
+                    }
+                    .accessibilityIdentifier("epub.book")
+            }
+            if let selection = model.selection, model.failure == nil {
+                GeometryReader { proxy in
+                    let barWidth = min(720, proxy.size.width - 2 * Tokens.Spacing.s4)
+                    SelectionMenu(
+                        model: model,
+                        onLookUp: { text in
+                            model.anchorFrame = model.selection?.frame
+                            lookUp = LookUpTerm(text: text)
+                        },
+                        onFlashcard: { text, _ in
+                            flashcard = EpubCardPick(draft: FlashcardDraft(back: text, page: 0), href: model.selection?.href)
+                        }
+                    )
+                    .frame(width: barWidth)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .position(EpubPlace.barCenter(
+                        selection: selection.frame, in: proxy.size, barWidth: barWidth,
+                        barHeight: typeSize.isAccessibilitySize ? 200 : 128, narrow: isNarrow
+                    ))
+                }
+                .transition(.inkFade)
+            }
+            bottomBars
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { bookSize = $0 }
+        .inkAnimation(Tokens.Motion.select, value: model.selection == nil)
+        // The highlight editor and Look up pop from the words on iPad; on iPhone they are sheets (popover and
+        // look-up-card elements).
+        .popover(item: $model.activeHighlight, attachmentAnchor: .rect(.rect(popoverAnchor))) { highlight in
+            EpubHighlightSheet(model: model, highlight: highlight)
+                .frame(idealWidth: 380, idealHeight: 560)
+                .presentationCompactAdaptation(.sheet)
+                .inkThemed()
+        }
+        .popover(item: $lookUp, attachmentAnchor: .rect(.rect(popoverAnchor))) { term in
+            LookUpView(term: term.text, model: model)
+                .frame(idealWidth: 400, idealHeight: 520)
+                .presentationCompactAdaptation(.sheet)
+        }
+    }
+
+    /// The footnote card, the toast and the hint over the bottom of the page; on the open Duo in the half after the
+    /// hinge.
+    private var bottomBars: some View {
+        VStack(spacing: Tokens.Spacing.s3) {
+            if let footnote = model.footnote {
+                EpubFootnoteCard(model: model, footnote: footnote)
+                    .transition(.inkSlide(.bottom))
+            }
+            if let toast = model.toast {
+                ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
+                    .transition(.inkSlide(.bottom))
+            }
+            if showsHint, barsHidden, model.footnote == nil {
+                Text("Tap the middle of the page for controls")
+                    .font(.footnote)
+                    .foregroundStyle(ink.opacity(0.8))
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                    .background(Capsule().fill(chrome))
+                    .overlay(Capsule().strokeBorder(ink.opacity(0.15), lineWidth: 1))
+                    .transition(.inkFade)
+            }
+        }
+        .padding(.bottom, Tokens.Spacing.s3)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .inFoldHalf()
+        .inkAnimation(Tokens.Motion.bar, value: model.footnote)
+    }
+
+    // MARK: Title bar (the toolbar element: native, Liquid Glass on iOS 26)
+
+    @ToolbarContentBuilder
+    private var titleBarItems: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            backButton
+            // The open Duo: the title ends before the hinge instead of sitting on it in the middle.
+            if foldOffset != nil {
+                titleView.beforeFold()
+            }
+        }
+        if foldOffset == nil {
+            ToolbarItem(placement: .principal) {
+                titleView
+            }
+        }
+        if !isNarrow {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                contentsButton
+                searchButton
+                typographyButton
+                bookmarkButton
+                moreMenu
+            }
+        } else {
+            // The iPhone's "Reader tools" bar (epub-phone).
+            ToolbarItemGroup(placement: .bottomBar) {
+                contentsButton
+                Spacer()
+                searchButton
+                Spacer()
+                typographyButton
+                Spacer()
+                bookmarkButton
+                Spacer()
+                moreMenu
+            }
+        }
+    }
+
+    /// The bar's buttons on the page's light or dark (ePub A1).
+    private var barColors: Tokens.Color {
+        pageIsDark == appDark ? colors : Tokens.Theme.current(pageIsDark ? .dark : .light).colors
+    }
+
+    /// Back names where it goes: the folder, or Library from the root (A4-4).
+    private var backButton: some View {
+        DocBarButton(text: backTitle, id: "epub.back", action: onClose) {
+            Image(systemName: "chevron.backward").font(.body.weight(.semibold))
+        }
         .environment(\.inkColors, barColors)
     }
 
-    /// The bar's buttons on the page's own colors, so a sepia or dark page
-    /// has a bar to match (ePub A1).
-    private var barColors: Tokens.Color {
-        model.pageTheme == .light || model.pageTheme == .auto ? colors : Tokens.Theme.current(model.pageTheme == .sepia ? .light : .dark).colors
+    /// The book (the context line) over the chapter (the title), as the toolbar element has them. The title wraps at
+    /// large text sizes; it never shrinks.
+    private var titleView: some View {
+        VStack(alignment: foldOffset == nil ? .center : .leading, spacing: 0) {
+            if let line = model.chapterLine {
+                Text(verbatim: model.title)
+                    .font(.caption)
+                    .foregroundStyle(barColors.onSurfaceMuted)
+                    .lineLimit(1)
+                Text(verbatim: line)
+                    .font(.headline)
+                    .foregroundStyle(barColors.onSurface)
+                    .lineLimit(2)
+                    .multilineTextAlignment(foldOffset == nil ? .center : .leading)
+            } else {
+                Text(verbatim: model.title)
+                    .font(.headline)
+                    .foregroundStyle(barColors.onSurface)
+                    .lineLimit(2)
+                    .multilineTextAlignment(foldOffset == nil ? .center : .leading)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("epub.title")
     }
 
+    private var contentsButton: some View {
+        DocBarButton(label: "Contents", id: "epub.contents", isOn: showsContents) {
+            withInkAnimation(Tokens.Motion.panel) {
+                if showsContents {
+                    showsContents = false
+                } else {
+                    contentsTab = .contents
+                    showsContents = true
+                }
+            }
+        } content: {
+            Image(systemName: "list.bullet")
+        }
+        .environment(\.inkColors, barColors)
+    }
+
+    private var searchButton: some View {
+        DocBarButton(label: "Search in this book", id: "epub.search", isOn: showsSearch) {
+            withInkAnimation(Tokens.Motion.panel) { showsSearch.toggle() }
+        } content: {
+            Image(systemName: "magnifyingglass")
+        }
+        .keyboardShortcut("f", modifiers: .command)
+        .environment(\.inkColors, barColors)
+    }
+
+    /// Aa: Text and display, a popover on iPad and a sheet with detents on iPhone (epub-reader-settings element).
+    private var typographyButton: some View {
+        DocBarButton(label: "Text and display", id: "epub.typography", isOn: showsTypography) {
+            showsTypography = true
+        } content: {
+            Image(systemName: "textformat.size")
+        }
+        .environment(\.inkColors, barColors)
+        .popover(isPresented: $showsTypography, arrowEdge: isNarrow ? .bottom : .top) {
+            // The panel reports its own height, so the popover hugs it and only scrolls when the window is too
+            // short for it.
+            EpubTypographyPanel(model: model)
+                .frame(minWidth: 340, idealWidth: 380)
+                .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
+                .inkThemed()
+        }
+    }
+
+    private var bookmarkButton: some View {
+        let on = model.currentBookmark != nil
+        return DocBarButton(text: on ? Text("Remove bookmark") : Text("Bookmark this page"), id: "epub.bookmark") {
+            model.toggleBookmark()
+        } content: {
+            Image(systemName: on ? "bookmark.fill" : "bookmark")
+                .foregroundStyle(on ? barColors.accent : barColors.onSurface)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .keyboardShortcut("d", modifiers: .command)
+        .environment(\.inkColors, barColors)
+    }
+
+    /// Opens `Book.epub.md` in place of the reader, when it exists (P7: it opens to read).
+    private var openNotesFile: (() -> Void)? {
+        guard let store, let entry = try? store.backend?.item(model.path + ".md") else { return nil }
+        return {
+            onClose()
+            store.open(entry, from: model.title)
+        }
+    }
+
+    /// More, in the design's order (epub-more): Highlights and notes, Search in book, Text and display, then Open
+    /// annotations. On iPhone the same system menu (A4-2) with the iPad-only line under it.
     private var moreMenu: some View {
         InkMenuButton {
-            InkToggle(isOn: $model.scroll, kind: .menuItem) {
-                Label("Scroll instead of pages", systemImage: "scroll")
+            InkMenuItemButton { openContents(.highlights) } label: {
+                Label("Highlights and notes", systemImage: "highlighter")
             }
-            if let store, let entry = try? store.backend?.item(model.path + ".md") {
+            .accessibilityIdentifier("epub.more.highlights")
+            InkMenuItemButton { openSearch() } label: {
+                Label("Search in book", systemImage: "magnifyingglass")
+            }
+            .accessibilityIdentifier("epub.more.search")
+            InkMenuItemButton { showsTypography = true } label: {
+                Label("Text and display", systemImage: "textformat.size")
+            }
+            .accessibilityIdentifier("epub.more.display")
+            if let openNotesFile {
                 Divider()
-                InkMenuItemButton {
-                    onClose()
-                    store.open(entry, from: model.title)
-                } label: {
+                InkMenuItemButton(action: openNotesFile) {
                     Label("Open annotations", systemImage: "doc.text")
+                }
+                .accessibilityIdentifier("epub.more.annotations")
+            }
+            if isNarrow {
+                Section {
+                    Text("Ink notes beside the text are on iPad.")
                 }
             }
         } label: {
             InkIconView(icon: .more, size: 20)
-                .foregroundStyle(ink)
+                .foregroundStyle(barColors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("More"))
         .accessibilityIdentifier("epub.more")
+    }
+
+    private func openContents(_ tab: EpubSidebarTab) {
+        showsSearch = false
+        withInkAnimation(Tokens.Motion.panel) {
+            contentsTab = tab
+            showsContents = true
+        }
+    }
+
+    private func openSearch() {
+        showsContents = false
+        withInkAnimation(Tokens.Motion.panel) { showsSearch = true }
     }
 
     /// The book on the leading side and the chapter on the trailing side (ePub A2).
@@ -805,6 +1118,22 @@ struct EpubReaderView: View {
     }
 }
 
+/// The system's bar fill before iOS 26, in the page's color; from iOS 26 the title bar has none (Liquid Glass,
+/// PLATFORM-G).
+private struct EpubBarFill: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .toolbarBackground(color, for: .navigationBar, .bottomBar)
+                .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
+        }
+    }
+}
+
 /// A footnote over the page with "Go to notes" and "Copy" (ePub A2).
 private struct EpubFootnoteCard: View {
     @Bindable var model: EpubReaderModel
@@ -844,6 +1173,7 @@ private struct EpubFootnoteCard: View {
                     UIPasteboard.general.string = footnote.text
                     model.footnote = nil
                     model.toast = L10n.tr("Copied")
+                    model.toastSeconds = ReaderToast.copySeconds
                 }
                 Spacer(minLength: 0)
             }
@@ -894,15 +1224,14 @@ enum EpubSidebarTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// The book with its cover, how far along the reader is, the chapters with
-/// the time each takes, the highlights, and search (DOC-08, DOC-09).
+/// The book with its cover, how far along the reader is, the chapters with the time each takes, the highlights and
+/// the bookmarks (DOC-08, DOC-09). Search has its own panel; the row under the tabs opens it.
 struct EpubContentsPanel: View {
     @Bindable var model: EpubReaderModel
     @Binding var tab: EpubSidebarTab
-    @Binding var searching: Bool
+    let onSearch: () -> Void
     let onClose: () -> Void
 
-    @FocusState private var searchFocused: Bool
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -915,7 +1244,7 @@ struct EpubContentsPanel: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
                             .padding(.horizontal, Tokens.Spacing.s3)
-                            .frame(minHeight: 42)
+                            .frame(minHeight: Tokens.Size.hitTarget)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(tab == item ? colors.accent : .clear).frame(height: 2)
                             }
@@ -929,12 +1258,8 @@ struct EpubContentsPanel: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1).padding(.horizontal, Tokens.Spacing.s4) }
             if tab == .contents {
-                searchField
-                if model.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-                    chapters
-                } else {
-                    results
-                }
+                searchRow
+                chapters
             } else if tab == .highlights {
                 notes
             } else {
@@ -942,8 +1267,6 @@ struct EpubContentsPanel: View {
             }
         }
         .background(colors.surface)
-        .onAppear { if searching { searchFocused = true } }
-        .onChange(of: searching) { _, on in if on { searchFocused = true } }
     }
 
     private var header: some View {
@@ -1002,15 +1325,25 @@ struct EpubContentsPanel: View {
         return line
     }
 
-    /// The Search field element, with the focus when the search opens.
-    private var searchField: some View {
-        InkSearchField(Text("Search in this book"), text: $model.searchQuery, cancelLabel: Text("Cancel"), focus: $searchFocused,
-                       fieldIdentifier: "epub.search.field")
-            .submitLabel(.search)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onChange(of: model.searchQuery) { _, _ in model.search() }
-            .padding(Tokens.Spacing.s4)
+    /// "Search in this book": opens the search panel (epub-contents' search link).
+    private var searchRow: some View {
+        InkTapArea(action: onSearch) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+                Text("Search in this book")
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .background(Capsule().fill(colors.surfaceSunken))
+            .contentShape(Capsule())
+        }
+        .accessibilityIdentifier("epub.contents.search")
+        .padding(Tokens.Spacing.s4)
     }
 
     private var chapters: some View {
@@ -1089,43 +1422,6 @@ struct EpubContentsPanel: View {
         return (EpubReaderModel.duration(minutes: total), false)
     }
 
-    private var results: some View {
-        List {
-            // DOC-08: results grouped by chapter.
-            let groups = Dictionary(grouping: model.searchHits) { model.chapterTitle(for: $0.href) ?? ($0.href ?? "") }
-            ForEach(groups.keys.sorted { a, b in
-                (groups[a]?.first?.index ?? 0) < (groups[b]?.first?.index ?? 0)
-            }, id: \.self) { chapter in
-                Section {
-                    ForEach(groups[chapter] ?? []) { hit in
-                        InkTapArea(inList: true) {
-                            if let href = hit.href { model.navigator?.go(toHref: href) }
-                            onClose()
-                        } label: {
-                            DocSnippetText(snippet: DocumentSearchPanel.context(hit.snippet), highlight: colors.accent)
-                                .font(.subheadline)
-                                .foregroundStyle(colors.onSurface)
-                                .lineLimit(3)
-                                .wholeRowTappable()
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text(verbatim: chapter)
-                        Spacer()
-                        Text(verbatim: "\(groups[chapter]?.count ?? 0)").monospacedDigit()
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(.vertical, Tokens.Spacing.s1)
-                    .background(colors.surface.padding(.horizontal, -Tokens.Spacing.s6))
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-    }
-
     private var bookmarkList: some View {
         List(model.bookmarks) { bookmark in
             InkTapArea(inList: true) {
@@ -1152,7 +1448,7 @@ struct EpubContentsPanel: View {
         .scrollContentBackground(.hidden)
         .overlay {
             if model.bookmarks.isEmpty {
-                Text("No bookmarks yet. Tap the bookmark at the top to keep a page.")
+                Text("Tap the bookmark in the bar to keep your place")
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
@@ -1161,8 +1457,9 @@ struct EpubContentsPanel: View {
         }
     }
 
+    /// Every highlight and note in book order, with its color, chapter and page (epub-highlights); a row turns to it.
     private var notes: some View {
-        List(model.highlights) { highlight in
+        List(model.highlightsInBookOrder) { highlight in
             InkTapArea(inList: true) {
                 model.navigator?.go(toHighlight: highlight)
                 onClose()
@@ -1171,6 +1468,7 @@ struct EpubContentsPanel: View {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(HighlightPalette.entry(for: highlight.color)?.color ?? .yellow)
                         .frame(width: 4)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                         Text(verbatim: highlight.quote)
                             .font(.system(.subheadline, design: .serif).italic())
@@ -1181,6 +1479,12 @@ struct EpubContentsPanel: View {
                                 .font(.system(.subheadline, design: .serif))
                                 .foregroundStyle(colors.onSurface)
                                 .lineLimit(3)
+                        }
+                        if let place = model.placeLine(for: highlight) {
+                            Text(verbatim: place)
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
                 }
@@ -1198,25 +1502,139 @@ struct EpubContentsPanel: View {
                 ContentUnavailableView {
                     Label("No notes yet", systemImage: "highlighter")
                 } description: {
-                    Text("Select text and choose Highlight or Add note.")
+                    Text("Select text, then tap a color or Add note.")
                 }
             }
         }
     }
 }
 
+/// Search in a book (epub-search): its own panel from the trailing edge on iPad and a sheet on iPhone, the results
+/// grouped by chapter under "4 RESULTS IN 3 CHAPTERS"; a row turns to the words.
+struct EpubSearchPanel: View {
+    @Bindable var model: EpubReaderModel
+    /// A row was picked: on iPhone the sheet goes.
+    let onPicked: () -> Void
+    let onClose: () -> Void
+
+    @FocusState private var focused: Bool
+    @Environment(\.inkColors) private var colors
+
+    private var query: String { model.searchQuery.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkSearchField(Text("Search in this book"), text: $model.searchQuery, cancelLabel: Text("Cancel"), focus: $focused,
+                               fieldIdentifier: "epub.search.field")
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .onChange(of: model.searchQuery) { _, _ in model.search() }
+                InkTapArea(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Close"))
+                .accessibilityIdentifier("epub.search.close")
+            }
+            .padding(Tokens.Spacing.s4)
+            if !query.isEmpty {
+                if model.searchHits.isEmpty {
+                    Text("No results for “\(query)”")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .multilineTextAlignment(.center)
+                        .padding(Tokens.Spacing.s6)
+                    Spacer(minLength: 0)
+                } else {
+                    results
+                }
+            } else {
+                Spacer(minLength: 0)
+            }
+        }
+        .background(colors.surface)
+        .accessibilityIdentifier("epub.searchPanel")
+        .onAppear { if query.isEmpty { focused = true } }
+    }
+
+    /// The hits of one chapter.
+    private struct ChapterHits: Identifiable {
+        let chapter: String
+        let hits: [DocSearchHit]
+        var id: String { chapter }
+    }
+
+    private var groups: [ChapterHits] {
+        let grouped = Dictionary(grouping: model.searchHits) { model.chapterTitle(for: $0.href) ?? ($0.href ?? "") }
+        return grouped.keys
+            .sorted { (grouped[$0]?.first?.index ?? 0) < (grouped[$1]?.first?.index ?? 0) }
+            .map { ChapterHits(chapter: $0, hits: grouped[$0] ?? []) }
+    }
+
+    private var results: some View {
+        let groups = self.groups
+        return List {
+            Section {
+                EmptyView()
+            } header: {
+                Text("\(model.searchHits.count) results in \(groups.count) chapters")
+                    .textCase(.uppercase)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("epub.search.count")
+            }
+            // DOC-08: results grouped by chapter.
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.hits) { hit in
+                        InkTapArea(inList: true) {
+                            if let href = hit.href { model.navigator?.go(toHref: href) }
+                            onPicked()
+                        } label: {
+                            DocSnippetText(snippet: DocumentSearchPanel.context(hit.snippet), highlight: colors.accent)
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onSurface)
+                                .lineLimit(3)
+                                .wholeRowTappable()
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text(verbatim: group.chapter)
+                        Spacer()
+                        Text(verbatim: L10n.number(group.hits.count)).monospacedDigit()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.vertical, Tokens.Spacing.s1)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+    }
+}
+
 // MARK: - Text and display (ePub A1)
 
-/// The "Aa" panel: text size, font, spacing, margins, alignment, columns and
-/// theme (DOC-08).
+/// The "Aa" panel (epub-reader-settings element): text size on a slider, font, line spacing and margins as S, M and
+/// L, justify, hyphenation, columns and scrolling, then the page color with Match app last (DOC-08). Changes apply
+/// live behind the panel.
 struct EpubTypographyPanel: View {
     @Bindable var model: EpubReaderModel
 
     @Environment(\.inkColors) private var colors
     /// The content's height, so the popover can size to it.
     @State private var contentHeight: CGFloat = 0
-    /// The narrowest font or theme card; it grows with the text size, so
-    /// large text gets fewer, wider cards rather than cut names.
+    /// The slider's value while the finger is on it; the book reflows once it lifts.
+    @State private var size: Double = 1
+    /// The narrowest font or page color card; it grows with the text size, so large text gets fewer, wider cards
+    /// rather than cut names.
     @ScaledMetric(relativeTo: .caption) private var cardMinWidth: CGFloat = 62
 
     var body: some View {
@@ -1228,13 +1646,15 @@ struct EpubTypographyPanel: View {
                     .accessibilityAddTraits(.isHeader)
                 section("Text size") {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        sizeButton(smaller: true)
-                        Text(verbatim: "\(Int((model.fontScale * 100).rounded())) %")
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(colors.onSurface)
-                            .frame(maxWidth: .infinity)
-                        sizeButton(smaller: false)
+                        sizeLetter(small: true)
+                        InkSlider(
+                            Text("Text size"), value: $size, in: EpubTextSize.range, step: EpubTextSize.step,
+                            valueText: Text(verbatim: EpubTextSize.percent(size)),
+                            onValueEnd: { model.fontScale = EpubTextSize.clamped($0) },
+                            labelHidden: true
+                        )
+                        .accessibilityIdentifier("epub.size")
+                        sizeLetter(small: false)
                     }
                 }
                 section("Font") {
@@ -1244,17 +1664,17 @@ struct EpubTypographyPanel: View {
                         }
                     }
                 }
-                section("Line spacing") {
+                row("Line spacing") {
                     InkSegmentedControl(Text("Line spacing"), selection: $model.layout.spacing, segments: [
-                        InkSegment(EpubLayout.Spacing.tight, Text("Tight")), InkSegment(EpubLayout.Spacing.normal, Text("Normal")),
-                        InkSegment(EpubLayout.Spacing.loose, Text("Loose")),
+                        sizeSegment(EpubLayout.Spacing.tight, .small), sizeSegment(EpubLayout.Spacing.normal, .medium),
+                        sizeSegment(EpubLayout.Spacing.loose, .large),
                     ])
                     .accessibilityIdentifier("epub.spacing")
                 }
-                section("Margins") {
+                row("Margins") {
                     InkSegmentedControl(Text("Margins"), selection: $model.layout.margins, segments: [
-                        InkSegment(EpubLayout.Margins.narrow, Text("Narrow")), InkSegment(EpubLayout.Margins.normal, Text("Normal")),
-                        InkSegment(EpubLayout.Margins.wide, Text("Wide")),
+                        sizeSegment(EpubLayout.Margins.narrow, .small), sizeSegment(EpubLayout.Margins.normal, .medium),
+                        sizeSegment(EpubLayout.Margins.wide, .large),
                     ])
                     .accessibilityIdentifier("epub.margins")
                 }
@@ -1274,13 +1694,15 @@ struct EpubTypographyPanel: View {
                 }
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurface)
-                section("Theme") {
+                section("Page color") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinWidth), spacing: Tokens.Spacing.s2)],
                               alignment: .leading, spacing: Tokens.Spacing.s2) {
-                        ForEach([EpubTheme.light, .sepia, .dark, .black, .auto]) { theme in
+                        ForEach(EpubTheme.pageColorOrder) { theme in
                             themeCard(theme)
                         }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("Page color"))
                 }
             }
             .padding(.horizontal, Tokens.Spacing.s4)
@@ -1291,6 +1713,8 @@ struct EpubTypographyPanel: View {
         .frame(idealHeight: contentHeight > 0 ? contentHeight : 640)
         .background(colors.surfaceRaised)
         .accessibilityIdentifier("epub.typographyPanel")
+        .onAppear { size = model.fontScale }
+        .onChange(of: model.fontScale) { _, scale in size = scale }
     }
 
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
@@ -1305,19 +1729,44 @@ struct EpubTypographyPanel: View {
         }
     }
 
-    private func sizeButton(smaller: Bool) -> some View {
+    /// A name with its control on one line; the control goes under the name when they don't fit.
+    private func row<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        let control = content()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Text(title).font(.subheadline).foregroundStyle(colors.onSurface)
+                Spacer(minLength: Tokens.Spacing.s2)
+                control.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(title).font(.subheadline).foregroundStyle(colors.onSurface)
+                control
+            }
+        }
+    }
+
+    /// "S", "M" or "L", read out as Small, Medium or Large.
+    private func sizeSegment<Value: Hashable>(_ value: Value, _ size: EpubTextSize.Step) -> InkSegment<Value> {
+        switch size {
+        case .small: InkSegment(value, Text("S").accessibilityLabel(Text("Small")))
+        case .medium: InkSegment(value, Text("M").accessibilityLabel(Text("Medium")))
+        case .large: InkSegment(value, Text("L").accessibilityLabel(Text("Large")))
+        }
+    }
+
+    /// The small and the large "A" either side of the slider; each steps the size by 10 %.
+    private func sizeLetter(small: Bool) -> some View {
         InkTapArea {
-            let step = smaller ? -0.1 : 0.1
-            model.fontScale = min(3, max(0.5, ((model.fontScale + step) * 10).rounded() / 10))
+            model.fontScale = EpubTextSize.clamped(model.fontScale + (small ? -EpubTextSize.step : EpubTextSize.step))
         } label: {
             Text(verbatim: "A")
-                .font(.system(size: smaller ? 14 : 22, weight: .semibold, design: .serif))
+                .font(.system(size: small ? 14 : 22, weight: .semibold, design: .serif))
                 .foregroundStyle(colors.onSurface)
-                .frame(width: 64, height: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
         }
-        .accessibilityLabel(smaller ? Text("Smaller text") : Text("Larger text"))
-        .accessibilityIdentifier(smaller ? "epub.size.smaller" : "epub.size.larger")
+        .accessibilityLabel(small ? Text("Smaller text") : Text("Larger text"))
+        .accessibilityIdentifier(small ? "epub.size.smaller" : "epub.size.larger")
     }
 
     private func fontCard(_ font: EpubLayout.Font) -> some View {
@@ -1333,7 +1782,7 @@ struct EpubTypographyPanel: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
@@ -1357,21 +1806,19 @@ struct EpubTypographyPanel: View {
         }
     }
 
+    /// A page color by its name; Match app shows the light and the dark page side by side.
     private func themeCard(_ theme: EpubTheme) -> some View {
         let selected = model.theme == theme
-        let shown = theme.resolved(appDark: model.appDark, darkPages: model.darkPages)
         return InkTapArea { model.theme = theme } label: {
             VStack(spacing: Tokens.Spacing.s1) {
-                Text(verbatim: "Aa")
-                    .font(.system(.title3, design: .serif))
-                    .foregroundStyle(shown.text)
+                swatch(theme)
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(shown.background))
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m))
                     .overlay(
                         RoundedRectangle(cornerRadius: Tokens.Radius.m)
                             .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1)
                     )
-                // "Like the app" takes two lines rather than being cut.
+                // "Match app" takes two lines rather than being cut.
                 Text(theme.title)
                     .font(.caption)
                     .foregroundStyle(colors.onSurface)
@@ -1381,8 +1828,51 @@ struct EpubTypographyPanel: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
+        .accessibilityLabel(Text(theme.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("epub.theme.\(theme.rawValue)")
+    }
+
+    @ViewBuilder
+    private func swatch(_ theme: EpubTheme) -> some View {
+        if theme == .auto {
+            HStack(spacing: 0) {
+                Text(verbatim: "A")
+                    .foregroundStyle(EpubTheme.light.text)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(EpubTheme.light.background)
+                Text(verbatim: "a")
+                    .foregroundStyle(EpubTheme.dark.text)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(EpubTheme.dark.background)
+            }
+            .font(.system(.title3, design: .serif))
+        } else {
+            Text(verbatim: "Aa")
+                .font(.system(.title3, design: .serif))
+                .foregroundStyle(theme.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.background)
+        }
+    }
+}
+
+/// The text size of a book (DOC-08): 50 % to 300 % in 10 % steps.
+enum EpubTextSize {
+    static let range: ClosedRange<Double> = 0.5...3
+    static let step = 0.1
+
+    /// The three sizes line spacing and margins offer.
+    enum Step { case small, medium, large }
+
+    /// On the range, rounded to a step.
+    static func clamped(_ scale: Double) -> Double {
+        min(range.upperBound, max(range.lowerBound, (scale / step).rounded() * step))
+    }
+
+    /// "110 %".
+    static func percent(_ scale: Double) -> String {
+        DocumentUnits.percentLabel(clamped(scale))
     }
 }
 
@@ -1399,9 +1889,12 @@ extension EpubLayout.Font {
 }
 
 extension EpubTheme {
+    /// The page colors in the design's order: Light, Sepia, Dark, Black, then Match app.
+    static let pageColorOrder: [EpubTheme] = [.light, .sepia, .dark, .black, .auto]
+
     var title: LocalizedStringKey {
         switch self {
-        case .auto: "Like the app"
+        case .auto: "Match app"
         case .light: "Light"
         case .sepia: "Sepia"
         case .dark: "Dark"
@@ -1414,12 +1907,15 @@ extension EpubTheme {
     var text: Color { Color(hex: UInt32(textHex)) } // ink-content: the reader theme's text color
 }
 
-/// Color and note of an EPUB highlight (DOC-09).
+/// The highlight editor in a book (epub-highlight): the same editor as on a PDF. The style first (Highlight or
+/// Underline), the five colors as named rows (highlight-colors element), the note, and Delete, Copy, Flashcard and Done
+/// pinned at the bottom. A popover from the highlight on iPad, a sheet with detents on iPhone.
 struct EpubHighlightSheet: View {
     @Bindable var model: EpubReaderModel
     let highlight: DocHighlight
 
     @State private var note: String
+    @State private var flashcard: EpubCardPick?
     @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
@@ -1437,61 +1933,113 @@ struct EpubHighlightSheet: View {
     }
 
     private var current: DocHighlight { model.highlights.first { $0.id == highlight.id } ?? highlight }
+    private var href: String? { EpubPlace.locatorInfo(current.cfi).href }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(verbatim: current.quote)
-                        .font(.system(.body, design: .serif))
-                        .lineLimit(4)
+                if !current.quote.isEmpty {
+                    Section {
+                        Text(verbatim: current.quote)
+                            .font(.system(.body, design: .serif))
+                            .foregroundStyle(colors.onSurface)
+                            .lineLimit(4)
+                    } footer: {
+                        Text(verbatim: model.sourceLine(href: href))
+                    }
                 }
-                // Right after the quote: on screen at the sheet's first height.
+                // Mark A2: the same words as a highlight or an underline. Strikethrough comes with its own page
+                // decoration.
+                if current.kind == .highlight || current.kind == .underline {
+                    Section {
+                        InkSegmentedControl(Text(verbatim: CG.tr("Mark as")), selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) }), segments: [
+                            InkSegment(DocMarkKind.highlight, Text(verbatim: CG.tr("Highlight"))),
+                            InkSegment(DocMarkKind.underline, Text(verbatim: CG.tr("Underline"))),
+                        ])
+                        .accessibilityIdentifier("epub.highlight.kind")
+                    }
+                }
+                Section("Color") {
+                    let entries = HighlightPalette.all
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        InkHighlightColorRow(
+                            InkHighlightColor(entry.title, color: entry.color),
+                            style: HighlightEditorRules.swatchStyle(for: current.kind),
+                            isSelected: HighlightPalette.matches(current.color, entry),
+                            position: Text("\(index + 1) of \(entries.count)")
+                        ) {
+                            model.update(current, color: entry.hex)
+                        }
+                        .accessibilityIdentifier("epub.highlight.color.\(entry.name.lowercased())")
+                    }
+                }
                 Section {
                     InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
                         .accessibilityIdentifier("epub.highlight.note")
-                }
-                Section("Color") {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        ForEach(HighlightPalette.all) { entry in
-                            let selected = InkColor.normalized(current.color) == entry.hex
-                            InkTapArea(inList: true) { model.update(current, color: entry.hex) } label: {
-                                Circle()
-                                    .fill(entry.color)
-                                    .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
-                                    .padding(3)
-                                    .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
-                            }
-                            .accessibilityLabel(Text(verbatim: entry.title))
-                        }
-                    }
-                }
-                Section {
-                    InkButton(variant: .quiet) {
-                        UIPasteboard.general.string = current.quote
-                        model.toast = L10n.tr("Copied")
-                    } label: {
-                        Label("Copy", systemImage: "doc.on.doc")
-                    }
-                    InkButton(variant: .quietDanger, role: .destructive) {
-                        model.delete(current)
-                        dismiss()
-                    } label: {
-                        Label("Delete highlight", systemImage: "trash")
-                    }
+                } header: {
+                    Text("Note · shows as an icon in the margin")
                 }
             }
-            .navigationTitle("Highlight")
+            .navigationTitle("Edit highlight")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    InkBarButton("Done") {
-                        if note != loadedNote { model.update(current, note: note) }
-                        dismiss()
-                    }
-                }
-            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .accessibilityIdentifier("epub.highlightEditor")
+        .sheet(item: $flashcard) { pick in
+            FlashcardSheet(draft: pick.draft, source: model.sourceLine(href: pick.href)) { front, back in
+                model.addFlashcard(front: front, back: back, href: pick.href)
+            }
+            .inkThemed()
+        }
+    }
+
+    /// Delete (a trash icon in danger, named for VoiceOver), Copy, Flashcard, then Done.
+    private var actions: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            InkButton(variant: .quietDanger, role: .destructive) {
+                model.delete(current)
+                dismiss()
+            } label: {
+                Image(systemName: "trash")
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("Delete highlight"))
+            .accessibilityIdentifier("epub.highlight.delete")
+            if !current.quote.isEmpty {
+                InkButton(variant: .secondary) { copy() } label: { Text("Copy") }
+                    .accessibilityIdentifier("epub.highlight.copy")
+                InkButton(variant: .secondary) {
+                    flashcard = EpubCardPick(draft: FlashcardDraft(back: current.quote, page: 0), href: href)
+                } label: {
+                    Text("Flashcard")
+                }
+                .accessibilityIdentifier("epub.highlight.flashcard")
+            }
+            Spacer(minLength: 0)
+            InkButton(variant: .primary) { save() } label: { Text("Done") }
+                .accessibilityIdentifier("epub.highlight.done")
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(colors.surface)
+        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+    }
+
+    /// The words with a link back to the chapter, as Copy in the selection bar does.
+    private func copy() {
+        UIPasteboard.general.items = [[
+            "public.utf8-plain-text": current.quote,
+            "net.daringfireball.markdown": EpubPlace.quoteBlock(current.quote, link: model.sourceLink(href: href)),
+        ]]
+        model.showCopiedToast(href: href)
+    }
+
+    private func save() {
+        if note != loadedNote {
+            model.update(current, note: note)
+            model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        }
+        dismiss()
     }
 }

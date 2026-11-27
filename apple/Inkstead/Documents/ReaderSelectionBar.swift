@@ -3,15 +3,43 @@
 import SwiftUI
 import UIKit
 
-// The bar over selected words on a PDF (flow 4, Mark A1; the pdf-selection-menu element): the five highlight colors,
-// then Copy, Add note, Look up, Clip to note, Flashcard and More, in place of the system edit menu. More holds
-// Underline, Search the book and Share (P4); Strikethrough is a style in the highlight editor. One row when it fits,
-// else the colors over a 3 × 2 grid (iPad below 720 pt, iPhone, accessibility sizes). The bar stays solid on the
-// raised surface (decision 1 B).
+// The bar over selected words on a PDF or in an ePub (flow 4, Mark A1; the pdf-selection-menu element): the five
+// highlight colors, then Copy, Add note, Look up, Clip to note, Flashcard and More, in place of the system edit menu.
+// More holds Underline, Search the book and Share (P4); Strikethrough is a style in the highlight editor. One row when
+// it fits, else the colors over a 3 × 2 grid (iPad below 720 pt, iPhone, accessibility sizes). The bar stays solid on
+// the raised surface (decision 1 B).
+
+/// A reader with selected words: the PDF reader and the ePub reader. The selection bar and the Look up card ask it.
+@MainActor
+protocol ReaderSelectionHost: AnyObject {
+    /// "pdf" or "epub": how the bar's accessibility identifiers start.
+    var selectionIDPrefix: String { get }
+    /// The selected words, or nil when nothing is selected.
+    var selectedWords: String? { get }
+    /// Q-DOC-6: whether text may leave the document (Copy, Look up, Flashcard, Share).
+    var allowsCopying: Bool { get }
+    /// What Share in More hands over: the words and where they are from; nil leaves Share out.
+    var selectionShareText: String? { get }
+    /// The page or place a flashcard from the selection names.
+    var selectionFlashcardPage: Int { get }
+    /// The document to search (the Look up card counts the words in it).
+    var backend: DocumentBackend { get }
+
+    func selectionHighlight(color: String)
+    func selectionCopy()
+    func selectionNote()
+    func selectionUnderline()
+    func selectionClip()
+    func selectionCancel()
+    /// "Search the book": the search panel with these words.
+    func searchBook(_ text: String)
+    /// Highlights and notes that hold the words ("My notes" on the Look up card).
+    func notesMatching(_ text: String) -> [DocHighlight]
+}
 
 /// Over a text selection: the highlight colors, then the actions and More.
-struct SelectionMenu: View {
-    @Bindable var model: PDFReaderModel
+struct SelectionMenu<Host: ReaderSelectionHost>: View {
+    let model: Host
     let onLookUp: (String) -> Void
     let onFlashcard: (String, Int) -> Void
 
@@ -35,7 +63,7 @@ struct SelectionMenu: View {
         .overlay(shape.strokeBorder(colors.outline, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Selection"))
-        .accessibilityIdentifier("pdf.selectionBar")
+        .accessibilityIdentifier("\(model.selectionIDPrefix).selectionBar")
     }
 
     // MARK: Layouts
@@ -73,7 +101,7 @@ struct SelectionMenu: View {
 
     private func dots(spread: Bool) -> some View {
         ForEach(HighlightPalette.all) { entry in
-            InkTapArea { model.highlightSelection(color: entry.hex) } label: {
+            InkTapArea { model.selectionHighlight(color: entry.hex) } label: {
                 Circle()
                     .fill(entry.color)
                     .frame(width: 26, height: 26)
@@ -84,37 +112,37 @@ struct SelectionMenu: View {
             }
             .accessibilityLabel(Text("\(entry.title) highlight"))
             .accessibilityShowsLargeContentViewer { Text("\(entry.title) highlight") }
-            .accessibilityIdentifier("pdf.highlight.\(entry.name.lowercased())")
+            .accessibilityIdentifier("\(model.selectionIDPrefix).highlight.\(entry.name.lowercased())")
         }
     }
 
     private func actionButton(_ item: SelectionAction, fills: Bool) -> some View {
         InkTapArea { run(item) } label: { label(item.title, fills: fills) }
             .disabled(item.needsCopying && !model.allowsCopying)
-            .accessibilityIdentifier(item.id)
+            .accessibilityIdentifier(item.identifier(model.selectionIDPrefix))
     }
 
     /// More: Underline, Search the book and Share (P4).
     private func moreButton(fills: Bool) -> some View {
         InkMenuButton {
-            InkMenuItemButton { model.underlineSelection() } label: {
+            InkMenuItemButton { model.selectionUnderline() } label: {
                 Label("Underline", systemImage: "underline")
             }
-            .accessibilityIdentifier("pdf.mark.underline")
+            .accessibilityIdentifier("\(model.selectionIDPrefix).mark.underline")
             InkMenuItemButton { searchBook() } label: {
                 Label("Search the book", systemImage: "magnifyingglass")
             }
-            .accessibilityIdentifier("pdf.selection.searchBook")
-            if model.allowsCopying, let selection = model.textSelection {
-                ShareLink(item: model.shareText(for: selection)) {
+            .accessibilityIdentifier("\(model.selectionIDPrefix).selection.searchBook")
+            if model.allowsCopying, let text = model.selectionShareText {
+                ShareLink(item: text) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
-                .accessibilityIdentifier("pdf.selection.share")
+                .accessibilityIdentifier("\(model.selectionIDPrefix).selection.share")
             }
         } label: {
             label("More", fills: fills)
         }
-        .accessibilityIdentifier("pdf.selection.more")
+        .accessibilityIdentifier("\(model.selectionIDPrefix).selection.more")
     }
 
     private func label(_ title: LocalizedStringKey, fills: Bool) -> some View {
@@ -133,38 +161,53 @@ struct SelectionMenu: View {
     private func run(_ item: SelectionAction) {
         switch item {
         case .copy:
-            model.copySelection()
+            model.selectionCopy()
         case .note:
-            model.noteOnSelection()
+            model.selectionNote()
         case .lookUp:
-            guard let text = model.textSelection?.text else { return }
+            guard let text = model.selectedWords else { return }
             // B1's call site makes the term from the words only; the card finds its reader here.
             LookUpSource.reader = model
             onLookUp(text)
         case .clip:
-            clip()
+            model.selectionClip()
         case .flashcard:
-            guard let selection = model.textSelection else { return }
-            onFlashcard(selection.text, selection.firstPage ?? model.currentPage)
-            cancel()
+            guard let text = model.selectedWords else { return }
+            onFlashcard(text, model.selectionFlashcardPage)
+            model.selectionCancel()
         }
     }
 
     private func searchBook() {
-        guard let text = model.textSelection?.text else { return }
+        guard let text = model.selectedWords else { return }
         model.searchBook(text)
     }
+}
 
-    private func clip() {
-        guard let part = model.textSelection?.parts.first else { return }
-        model.tool = .select
-        model.excerptArea = ExcerptArea(page: part.page, rect: InkGeometry.union(part.rects).insetBy(dx: -4, dy: -4))
-        cancel()
+// MARK: - The PDF reader as a selection host
+
+extension PDFReaderModel: ReaderSelectionHost {
+    var selectionIDPrefix: String { "pdf" }
+    var selectedWords: String? { textSelection?.text }
+    var selectionShareText: String? { textSelection.map { shareText(for: $0) } }
+    var selectionFlashcardPage: Int { textSelection?.firstPage ?? currentPage }
+
+    func selectionHighlight(color: String) { highlightSelection(color: color) }
+    func selectionCopy() { copySelection() }
+    func selectionNote() { noteOnSelection() }
+    func selectionUnderline() { underlineSelection() }
+
+    /// Clip to note: the words' area as an excerpt, which asks where it goes.
+    func selectionClip() {
+        guard let part = textSelection?.parts.first else { return }
+        tool = .select
+        excerptArea = ExcerptArea(page: part.page, rect: InkGeometry.union(part.rects).insetBy(dx: -4, dy: -4))
+        selectionCancel()
     }
 
-    private func cancel() {
-        model.textSelection = nil
-        model.display?.clearTextSelection()
+    func selectionCancel() {
+        textSelection = nil
+        display?.clearTextSelection()
     }
 }
 
@@ -172,14 +215,17 @@ struct SelectionMenu: View {
 enum SelectionAction: String, CaseIterable, Identifiable {
     case copy, note, lookUp, clip, flashcard
 
-    /// The accessibility identifier the UI tests use.
-    var id: String {
+    /// The accessibility identifier the UI tests use, in the PDF reader.
+    var id: String { identifier("pdf") }
+
+    /// The accessibility identifier in a reader: "pdf.selection.copy", "epub.selection.copy".
+    func identifier(_ prefix: String) -> String {
         switch self {
-        case .copy: "pdf.selection.copy"
-        case .note: "pdf.selection.note"
-        case .lookUp: "pdf.selection.lookUp"
-        case .clip: "pdf.selection.clip"
-        case .flashcard: "pdf.selection.flashcard"
+        case .copy: "\(prefix).selection.copy"
+        case .note: "\(prefix).selection.note"
+        case .lookUp: "\(prefix).selection.lookUp"
+        case .clip: "\(prefix).selection.clip"
+        case .flashcard: "\(prefix).selection.flashcard"
         }
     }
 
