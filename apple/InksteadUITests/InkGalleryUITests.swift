@@ -169,8 +169,9 @@ final class InkGalleryUITests: XCTestCase {
             XCTAssertTrue(picker.waitForExistence(timeout: 10), batch.joined(separator: ", "))
             for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
                 picker.buttons[theme].tap()
-                // Read before the audit: the handler asks nothing of the app beyond the issue's own element.
-                let hasMonth = app.descendants(matching: .any)["gallery.calendar.month"].firstMatch.exists
+                // Known from the batch, not asked of the app: a query over the whole tree after every theme faulted in
+                // every element each time, and the app crashed (SIGSEGV) in such a hierarchy snapshot on iPad.
+                let hasMonth = batch.contains("Calendar")
                 try app.performAccessibilityAudit { issue in
                     // The segmented theme picker is the gallery's own tool, not an element under test.
                     if issue.element?.elementType == .segmentedControl { return true }
