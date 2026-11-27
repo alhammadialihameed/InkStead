@@ -201,4 +201,12 @@
     <string name="speech_hint_accurate">accents and Arabic dialects, slower</string>
     <string name="speech_download_model">Download a model</string>
     <string name="voice_live_header">Live transcript · %1$s</string>
+    <string name="transcript_on_tablet">On this tablet</string>
+    <string name="transcript_on_phone">On this phone</string>
+    <string name="transcript_no_speech_title">No speech found in this recording</string>
+    <string name="transcript_no_speech_body">It may be silent or too quiet. Try again with another language or a more accurate model.</string>
+    <string name="transcript_change_model">Change language or model</string>
+    <string name="transcript_none_title">No transcript yet</string>
+    <string name="voice_waiting_body_tablet">Download one model once. After that every recording is transcribed on this tablet, also offline.</string>
+    <string name="voice_waiting_body_phone">Download one model once. After that every recording is transcribed on this phone, also offline.</string>
 </resources>

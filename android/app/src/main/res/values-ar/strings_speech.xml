@@ -229,4 +229,12 @@
     <string name="speech_hint_accurate">اللهجات العربية واللكنات، أبطأ</string>
     <string name="speech_download_model">تنزيل نموذج</string>
     <string name="voice_live_header">نص مباشر · %1$s</string>
+    <string name="transcript_on_tablet">على هذا الجهاز اللوحي</string>
+    <string name="transcript_on_phone">على هذا الهاتف</string>
+    <string name="transcript_no_speech_title">لم يُعثر على كلام في هذا التسجيل</string>
+    <string name="transcript_no_speech_body">ربما يكون صامتًا أو منخفضًا جدًا. حاول مرة أخرى بلغة أخرى أو بنموذج أدق.</string>
+    <string name="transcript_change_model">تغيير اللغة أو النموذج</string>
+    <string name="transcript_none_title">لا نص بعد</string>
+    <string name="voice_waiting_body_tablet">نزّل نموذجًا واحدًا مرة واحدة. بعد ذلك يُفرَّغ كل تسجيل على هذا الجهاز اللوحي، حتى دون اتصال.</string>
+    <string name="voice_waiting_body_phone">نزّل نموذجًا واحدًا مرة واحدة. بعد ذلك يُفرَّغ كل تسجيل على هذا الهاتف، حتى دون اتصال.</string>
 </resources>

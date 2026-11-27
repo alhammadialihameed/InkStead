@@ -615,13 +615,18 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+                // Flow 5: "Still transcribing, 62% ready" with where it is made.
                 Text(
-                    stringResource(if (job.state == SpeechJobState.Paused) R.string.transcript_paused else R.string.transcript_transcribing_here),
+                    when {
+                        job.state == SpeechJobState.Paused -> stringResource(R.string.transcript_paused)
+                        percent != null -> stringResource(R.string.transcript_still, percent)
+                        else -> stringResource(R.string.transcript_transcribing_here)
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = ink.onAccentContainer,
                     modifier = Modifier.weight(1f),
                 )
-                if (percent != null) Text("$percent%", style = MaterialTheme.typography.labelMedium, color = ink.onAccentContainer)
+                Text(stringResource(if (phoneScreen()) R.string.transcript_on_phone else R.string.transcript_on_tablet), style = MaterialTheme.typography.labelMedium, color = ink.onAccentContainer)
             }
             val f = (percent ?: 0) / 100f
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(ink.accentContainer)) {
@@ -636,7 +641,15 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
             InkButton(stringResource(R.string.transcript_stop), { onStop(job) }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(top = 2.dp))
         }
         job?.state == SpeechJobState.WaitingModel -> WaitingForModel(card)
-        job?.state == SpeechJobState.NoSpeech -> Text(stringResource(R.string.transcript_no_speech), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = 18.dp, vertical = Spacing.s3))
+        job?.state == SpeechJobState.NoSpeech -> org.inkstead.inkdesign.InkEmptyState(
+            title = stringResource(R.string.transcript_no_speech_title),
+            text = stringResource(R.string.transcript_no_speech_body),
+            primaryLabel = stringResource(R.string.voice_transcribe_again),
+            onPrimary = { onTranscribe(true) },
+            quietLabel = stringResource(R.string.transcript_change_model),
+            onQuiet = { SettingsRequests.open() },
+            modifier = Modifier.testTag("transcriptNoSpeech"),
+        )
         job != null && job.state == SpeechJobState.Failed -> Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2)) {
             Text(
                 job.message.let { m -> if (m.isEmpty()) stringResource(R.string.speech_failed) else stringResource(R.string.speech_failed_reason, SpeechErrors.clean(m)) },
@@ -645,9 +658,18 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
             )
             InkButton(stringResource(R.string.voice_transcribe_again), { onTranscribe(true) }, style = InkButtonStyle.Quiet)
         }
-        transcript == null -> Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2)) {
-            Text(stringResource(R.string.transcript_none), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-            InkButton(stringResource(R.string.transcript_transcribe), { onTranscribe(false) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("transcribe"))
+        transcript == null -> Column(Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.transcript_none_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = Spacing.s4),
+            )
+            Text(stringResource(R.string.transcript_none), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(horizontal = 18.dp)) {
+                InkButton(stringResource(R.string.transcript_transcribe), { onTranscribe(false) }, modifier = Modifier.testTag("transcribe"))
+                InkButton(stringResource(R.string.transcript_change_model), { SettingsRequests.open() }, style = InkButtonStyle.Secondary)
+            }
         }
         transcript != null && transcript.filtered > 0 -> Text(
             pluralStringResource(R.plurals.transcript_filtered, transcript.filtered, transcript.filtered),
@@ -672,7 +694,7 @@ fun WaitingForModel(modifier: Modifier = Modifier) {
         Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp).padding(top = 1.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.voice_waiting_title), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
-            Text(stringResource(R.string.voice_waiting_body), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
+            Text(stringResource(if (phoneScreen()) R.string.voice_waiting_body_phone else R.string.voice_waiting_body_tablet), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
             // Flow 5: "Download a model" opens the first-model sheet; without the speech core, Settings.
             val repository = org.inkstead.app.editor.LocalInkRepository.current
             val lib = remember(repository) { repository?.let { r -> runCatching { SpeechBridge.support?.library(r.library) }.getOrNull() } }
@@ -682,6 +704,7 @@ fun WaitingForModel(modifier: Modifier = Modifier) {
                 { if (lib != null) choose = true else SettingsRequests.open() },
                 modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).testTag("transcriptOpenSettings"),
             )
+            InkButton(stringResource(R.string.speech_open_settings), { SettingsRequests.open() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 40.dp))
             if (choose && lib != null) FirstModelSheet(lib, onDismiss = { choose = false })
         }
     }
@@ -740,3 +763,7 @@ private fun formatLabel(f: TranscriptFormat): String = stringResource(
         TranscriptFormat.Srt -> R.string.transcript_format_srt
     },
 )
+
+/** The window is a phone's (the words say "this phone" there, "this tablet" otherwise). */
+@Composable
+internal fun phoneScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600

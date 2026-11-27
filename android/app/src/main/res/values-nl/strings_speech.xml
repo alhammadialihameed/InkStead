@@ -201,4 +201,12 @@
     <string name="speech_hint_accurate">accenten en Arabische dialecten, langzamer</string>
     <string name="speech_download_model">Een model downloaden</string>
     <string name="voice_live_header">Live transcript · %1$s</string>
+    <string name="transcript_on_tablet">Op deze tablet</string>
+    <string name="transcript_on_phone">Op deze telefoon</string>
+    <string name="transcript_no_speech_title">Geen spraak gevonden in deze opname</string>
+    <string name="transcript_no_speech_body">Ze is misschien stil of te zacht. Probeer het opnieuw met een andere taal of een nauwkeuriger model.</string>
+    <string name="transcript_change_model">Taal of model wijzigen</string>
+    <string name="transcript_none_title">Nog geen transcript</string>
+    <string name="voice_waiting_body_tablet">Download één keer een model. Daarna wordt elke opname op deze tablet uitgeschreven, ook offline.</string>
+    <string name="voice_waiting_body_phone">Download één keer een model. Daarna wordt elke opname op deze telefoon uitgeschreven, ook offline.</string>
 </resources>
