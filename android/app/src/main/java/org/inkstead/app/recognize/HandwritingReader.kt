@@ -29,6 +29,33 @@ interface HandwritingReader {
      * queue of search waits for an unmetered network otherwise. May block briefly.
      */
     fun hasModel(langs: List<String>): Boolean = true
+
+    /** Gets the model for [langs] ready (downloads it when it is missing). Blocking; throws when it can't. */
+    fun prepare(langs: List<String>) {}
+}
+
+/**
+ * The recognizer's model, made ready once per run of the app before live math reads a page (Ali's beta "live rekenen
+ * werkt niet", 2026-11-27): a read that starts while the model still downloads gets nothing, and nothing asked again.
+ * Every read waits here; the first one downloads, the others wait for it. One try: offline, it does not loop.
+ */
+object HandwritingModel {
+    @Volatile
+    var ready = false
+        private set
+    private var tried = false
+
+    fun ensure() {
+        if (ready) return
+        synchronized(this) {
+            if (ready || tried) return
+            tried = true
+            val reader = HandwritingReaders.platform ?: return
+            val langs = HandwritingReaders.preferredLanguages()
+            if (!reader.hasModel(langs)) runCatching { reader.prepare(langs) }
+            ready = reader.hasModel(langs)
+        }
+    }
 }
 
 /**

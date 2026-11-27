@@ -158,12 +158,13 @@ struct InkChipBody<Label: View>: View {
     @Environment(\.isFocused) private var isFocused
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
         let enabled = enabledOverride ?? isEnabled
         let look = InkChipLook.of(selected: selected, enabled: enabled, colors)
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         let shape = Capsule()
         HStack(spacing: Tokens.Spacing.s1) {
             if let check = look.check {

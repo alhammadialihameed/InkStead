@@ -84,6 +84,14 @@ export function snippetRuns(snippet: string): SnippetRun[] {
   return runs;
 }
 
+/**
+ * A written sum waiting for its answer: a line with a digit that ends in "=" ("12 × 4 =", "x = 3 + 4 ="). The live math
+ * Off tip (owner, 27 Nov 2026) offers live math the first time one is written while it is off.
+ */
+export function hasOpenSum(text: string): boolean {
+  return text.split('\n').some((line: string) => /[0-9]/.test(line) && /[=＝]\s*$/.test(line.trim()));
+}
+
 /** Wraps a name in first-strong isolates so it does not reorder the text around it (UI-08). */
 export function isolate(name: string): string {
   return `⁨${name}⁩`;

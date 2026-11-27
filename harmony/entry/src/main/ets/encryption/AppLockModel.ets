@@ -156,3 +156,14 @@ export function lockedNow(rules: AppLockRules, lock: AppLock, started: boolean, 
   }
   return leftAtMs !== null && rules.locksOnReturn(lock, leftAtMs, nowMs);
 }
+
+/**
+ * Whether going from `from` to `to` makes the app lock weaker: turning it off, locking later, or allowing quick
+ * capture while locked. Such a change asks for the device's own unlock first (security check, 27 Nov 2026).
+ */
+export function weakensAppLock(from: AppLock, to: AppLock): boolean {
+  if (!from.on) {
+    return false;
+  }
+  return !to.on || to.afterMinutes > from.afterMinutes || (to.quickCapture && !from.quickCapture);
+}
