@@ -174,4 +174,10 @@
         <item quantity="one">%d page couldn\'t be read and was skipped.</item>
         <item quantity="other">%d pages couldn\'t be read and were skipped.</item>
     </plurals>
+    <string name="scan_lang_automatic">Automatic (%1$s)</string>
+    <string name="scan_start_title">Scan pages with the camera</string>
+    <string name="scan_start_point1">Take each page, then fix its crop by hand.</string>
+    <string name="scan_start_point2">The pictures stay on this device until you save the scan.</string>
+    <string name="scan_start_point3">Inkstead asks for the camera next; you can change it later in Settings.</string>
+    <string name="scan_start_continue">Continue</string>
 </resources>

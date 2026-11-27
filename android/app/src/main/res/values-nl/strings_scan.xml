@@ -166,4 +166,10 @@
         <item quantity="one">%d pagina kon niet worden gelezen en is overgeslagen.</item>
         <item quantity="other">%d pagina\'s konden niet worden gelezen en zijn overgeslagen.</item>
     </plurals>
+    <string name="scan_lang_automatic">Automatisch (%1$s)</string>
+    <string name="scan_start_title">Pagina\'s scannen met de camera</string>
+    <string name="scan_start_point1">Maak een foto van elke pagina en zet daarna zelf de bijsnijding goed.</string>
+    <string name="scan_start_point2">De foto\'s blijven op dit apparaat tot je de scan bewaart.</string>
+    <string name="scan_start_point3">Inkstead vraagt hierna om de camera; je kunt dat later wijzigen in Instellingen.</string>
+    <string name="scan_start_continue">Doorgaan</string>
 </resources>

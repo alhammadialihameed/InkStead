@@ -17,6 +17,9 @@ enum class ScanScreen {
     /** Waiting for the system scanner's result. */
     Scanner,
 
+    /** "Start a scan" (C2): only before Inkstead's own camera first asks for the camera. */
+    Start,
+
     /** Inkstead's own camera (Capture A4). */
     Camera,
 

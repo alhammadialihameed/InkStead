@@ -425,3 +425,56 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
         }
     }
 }
+
+/** Whether "Start a scan" was shown on this device (C2): it comes once, before the first camera request. */
+internal object ScanStart {
+    private const val KEY = "scan.startShown"
+
+    fun shown(context: android.content.Context): Boolean =
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun markShown(context: android.content.Context) {
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
+    }
+}
+
+/**
+ * "Start a scan" (flow 10, Ali 2026-11-27 C2): what the camera is for, before the system asks for it. Only on the own
+ * camera; the system scanner needs no permission. Its first point says crops are fixed by hand until the core finds
+ * edges (C3).
+ */
+@Composable
+internal fun ScanStartScreen(onContinue: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+    val ink = LocalInkColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart"),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(Spacing.s6),
+        ) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(ink.accentContainer), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.accent, modifier = Modifier.size(28.dp))
+            }
+            Text(
+                stringResource(R.string.scan_start_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            listOf(R.string.scan_start_point1, R.string.scan_start_point2, R.string.scan_start_point3).forEachIndexed { i, point ->
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth()) {
+                    Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ink.accent)
+                    Text(stringResource(point), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                }
+            }
+            InkButton(stringResource(R.string.scan_start_continue), onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartContinue"))
+            InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Quiet, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanStartImport"))
+            InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanStartClose"))
+        }
+    }
+}

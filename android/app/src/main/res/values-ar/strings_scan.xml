@@ -206,4 +206,10 @@
         <item quantity="many">تعذّرت قراءة %d صفحةً فتُخطّيت.</item>
         <item quantity="other">تعذّرت قراءة %d صفحة فتُخطّيت.</item>
     </plurals>
+    <string name="scan_lang_automatic">تلقائي (%1$s)</string>
+    <string name="scan_start_title">مسح الصفحات بالكاميرا</string>
+    <string name="scan_start_point1">التقط كل صفحة، ثم اضبط قصّها بيدك.</string>
+    <string name="scan_start_point2">تبقى الصور على هذا الجهاز حتى تحفظ المسح.</string>
+    <string name="scan_start_point3">سيطلب Inkstead الكاميرا بعد ذلك، ويمكنك تغيير ذلك لاحقًا في الإعدادات.</string>
+    <string name="scan_start_continue">متابعة</string>
 </resources>

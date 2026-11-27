@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -111,6 +112,8 @@ fun ScanHost(
         when {
             !hasCamera(context) -> f.screen = ScanScreen.Denied
             context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> f.screen = ScanScreen.Camera
+            // C2 (Ali 2026-11-27): say what the camera is for once, before the system asks.
+            !ScanStart.shown(context) -> f.screen = ScanScreen.Start
             else -> askPermission()
         }
     }
@@ -338,6 +341,14 @@ fun ScanHost(
                     onDenied = { f.screen = ScanScreen.Denied },
                     onToast = ::show,
                 )
+                ScanScreen.Start -> ScanStartScreen(
+                    onContinue = {
+                        ScanStart.markShown(context)
+                        permission.launch(Manifest.permission.CAMERA)
+                    },
+                    onImport = { picker.launch(arrayOf("image/*", "application/pdf")) },
+                    onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
+                )
                 ScanScreen.Denied -> ScanDeniedScreen(
                     noCamera = !hasCamera(context),
                     onGranted = { f.screen = ScanScreen.Camera },
@@ -394,7 +405,31 @@ fun ScanHost(
                     },
                 )
             }
-            if (f.discardOpen) {
+            // C7 (Ali 2026-11-27): a sheet on phones with Discard first, a dialog on tablets.
+            if (f.discardOpen && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
+                org.inkstead.app.design.InkBottomSheet(onDismissRequest = { f.discardOpen = false }, modifier = Modifier.testTag("scanDiscardDialog")) {
+                    androidx.compose.foundation.layout.Column(
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(org.inkstead.app.design.InkTokens.Spacing.s3),
+                        modifier = Modifier.padding(horizontal = org.inkstead.app.design.InkTokens.Spacing.s6).padding(bottom = org.inkstead.app.design.InkTokens.Spacing.s6),
+                    ) {
+                        Text(
+                            pluralStringResource(R.plurals.scan_discard_title, count, count),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                            color = org.inkstead.app.design.LocalInkColors.current.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.scan_discard_body),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = org.inkstead.app.design.LocalInkColors.current.onSurfaceMuted,
+                        )
+                        InkButton(stringResource(R.string.scan_discard), {
+                            f.discardOpen = false
+                            end()
+                        }, style = InkButtonStyle.Danger, modifier = Modifier.fillMaxWidth().testTag("scanDiscardConfirm"))
+                        InkButton(stringResource(R.string.scan_keep), { f.discardOpen = false }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            } else if (f.discardOpen) {
                 InkAlertDialog(
                     onDismissRequest = { f.discardOpen = false },
                     modifier = Modifier.testTag("scanDiscardDialog"),

@@ -170,7 +170,6 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                 Text(stringResource(R.string.scan_bar_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
                 Text(stringResource(R.string.scan_bar_sub), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
             }
-            Text(ocrLanguageNames(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
             InkButton(stringResource(R.string.scan_not_now), {
                     dismissed += path
                     offer = false
