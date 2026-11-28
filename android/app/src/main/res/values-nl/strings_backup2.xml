@@ -23,4 +23,7 @@
     <string name="join_webdav_button">Verder met WebDAV of Nextcloud</string>
     <string name="join_webdav_body">Log in op dezelfde server waarmee je andere apparaat synchroniseert. De bibliotheek komt over zodra dat apparaat het goedkeurt.</string>
     <string name="join_webdav_confirm">Via deze server aansluiten</string>
+    <!-- #877: plain http:// only on the person's own network; "Edit address" puts the address back to fix. -->
+    <string name="wd_use_https">Gebruik een https://-adres. Gewoon http:// werkt alleen voor een server in je eigen netwerk.</string>
+    <string name="wd_edit_address">Adres aanpassen</string>
 </resources>

@@ -386,4 +386,6 @@
     <string name="kb_show_in_todo">Tonen in todo.txt</string>
     <string name="kb_mark_done">Markeren als klaar</string>
     <string name="kb_mark_open">Markeren als niet klaar</string>
+    <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
+    <string name="assistant_functions_description">Notities maken, zoeken en openen, en een opname starten</string>
 </resources>

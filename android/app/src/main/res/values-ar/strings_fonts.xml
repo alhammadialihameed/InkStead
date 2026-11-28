@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- UI-27 More fonts (f2-m12, f3-m12, f8-m12): the font menu, the catalog and the fonts in this library; wording as on Apple (#865). -->
+<resources>
+    <string name="fonts_font">الخط</string>
+    <string name="fonts_more_ellipsis">خطوط أخرى…</string>
+    <string name="fonts_more">خطوط أخرى</string>
+    <string name="fonts_needs_connection">يحتاج إلى اتصال</string>
+    <string name="fonts_needs_wifi">يحتاج إلى Wi-Fi</string>
+    <string name="fonts_search">ابحث في %1$s من الخطوط المفتوحة</string>
+    <string name="fonts_group_all">الكل</string>
+    <string name="fonts_group_serif">مذيّل</string>
+    <string name="fonts_group_sans">بلا تذييل</string>
+    <string name="fonts_group_mono">أحادي</string>
+    <string name="fonts_group_arabic">عربي</string>
+    <string name="fonts_group_cjk">الصينية واليابانية والكورية</string>
+    <string name="fonts_group_handwriting">خط اليد</string>
+    <string name="fonts_group_display">عناوين</string>
+    <string name="fonts_catalog_footer">خطوط مفتوحة من فهرس Inkstead الخاص. الخط الذي تستخدمه ينتقل مع المكتبة.</string>
+    <string name="fonts_download_failed">تعذّر تنزيل الخط.</string>
+    <string name="fonts_downloaded">تم التنزيل</string>
+    <string name="fonts_download">تنزيل</string>
+    <string name="fonts_none_yet">لا توجد خطوط من الفهرس بعد.</string>
+    <string name="fonts_remove">إزالة</string>
+    <string name="fonts_in_library">الخطوط في هذه المكتبة</string>
+    <string name="fonts_in_library_footer">يبقى الخط المستخدم في ملاحظة هنا، لتعرض الأجهزة الأخرى وملفات PDF المصدّرة الخط نفسه.</string>
+    <string name="fonts_catalog_count">%1$s من الخطوط المفتوحة من فهرس Inkstead الخاص</string>
+    <string name="fonts_mobile_data">التنزيل عبر بيانات الجوال</string>
+    <string name="fonts_catalog">فهرس الخطوط</string>
+    <string name="fonts_not_used">غير مستخدم</string>
+    <string name="fonts_clear">مسح</string>
+    <string name="fonts_ok">حسنًا</string>
+    <string name="fonts_went_wrong">حدث خطأ ما</string>
+    <plurals name="fonts_used_in">
+        <item quantity="zero">غير مستخدم</item>
+        <item quantity="one">مستخدم في ملاحظة واحدة</item>
+        <item quantity="two">مستخدم في ملاحظتين</item>
+        <item quantity="few">مستخدم في %d ملاحظات</item>
+        <item quantity="many">مستخدم في %d ملاحظة</item>
+        <item quantity="other">مستخدم في %d ملاحظة</item>
+    </plurals>
+</resources>

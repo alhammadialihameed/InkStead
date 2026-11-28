@@ -19,6 +19,7 @@ import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.InsecureTransportException
 import org.inkstead.app.library.CloudAuthRequest
 import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
@@ -51,10 +52,15 @@ import org.inkstead.core.InkNote
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.JoinPending
+import org.inkstead.core.InksteadException
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.fontName as ffiFontName
+import org.inkstead.core.setSecretStore as ffiSetSecretStore
+import org.inkstead.core.SecretRead as FfiSecretRead
+import org.inkstead.core.SecretStore as FfiSecretStore
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.imageEmbedAt as ffiImageEmbedAt
@@ -167,12 +173,17 @@ object NativeCore : InkCore {
         appDataDir: String,
         deviceName: String,
         platform: String,
-    ): PendingJoin = NativeJoin(ffiStartJoinFromWebdav(url, user, password, targetDir, appDataDir, deviceName, platform))
+    ): PendingJoin = NativeJoin(insecureMapped { ffiStartJoinFromWebdav(url, user, password, targetDir, appDataDir, deviceName, platform) })
 
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
 
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
+
+    override fun fontName(name: String): String = ffiFontName(name)
+
+    override fun setSecretStore(store: org.inkstead.app.sync.DeviceSecretStore?) =
+        ffiSetSecretStore(store?.let(::CoreSecretStore))
 
     override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }
 
@@ -194,11 +205,23 @@ private class NativeJoin(private val join: JoinPending) : PendingJoin {
 }
 
 internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
-    override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { f ->
-        org.inkstead.app.ink.KeptFont(
-            f.id, f.name, f.size.toLong(), f.files.map { org.inkstead.app.ink.KeptFontFile(it.style, it.path) }, f.used,
-        )
-    }
+    override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { it.toApp() }
+
+    // UI-27: More fonts and the fonts in this library.
+    override fun fontCatalog(query: String, group: String): List<org.inkstead.app.ink.CatalogFont> =
+        lib.fontCatalog(query, group).map { f ->
+            org.inkstead.app.ink.CatalogFont(f.id, f.name, f.group, f.license, f.scripts, f.size.toLong(), f.kept)
+        }
+
+    override fun refreshFontManifest(): Long = lib.refreshFontManifest(null).toLong()
+
+    override fun downloadFont(id: String): org.inkstead.app.ink.KeptFont = lib.downloadFont(id, null).toApp()
+
+    override fun removeFont(id: String) = lib.removeFont(id)
+
+    override fun fontsOverMobileData(): Boolean = lib.fontsOverMobileData()
+
+    override fun setFontsOverMobileData(on: Boolean) = lib.setFontsOverMobileData(on)
 
     override fun listNotebooks(): List<NotebookInfo> =
         lib.listNotebooks().filter { it.kind == NotebookKind.INK }.map { NotebookInfo(it.id, it.title, it.modifiedMs) }
@@ -296,7 +319,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
         )
     }
 
-    override fun syncStatus(): SyncStatus = lib.syncStatus().toApp()
+    // ADR 0002: the keys gone from the Keystore (offer the recovery code) or not readable yet.
+    override fun syncStatus(): SyncStatus = lib.syncStatus().toApp().copy(
+        secretsMissing = lib.syncSecretsMissing(),
+        secretsUnavailable = lib.syncSecretsUnavailable(),
+    )
 
     override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus =
         lib.enableSync(serverUrl, deviceName, platform).toApp()
@@ -367,11 +394,38 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun disableCloudSync(provider: CloudProvider) = lib.disableCloudSync(provider.toFfi())
 
     override fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus =
-        lib.enableWebdavSync(url, user, password, deviceName, platform).toApp()
+        insecureMapped { lib.enableWebdavSync(url, user, password, deviceName, platform) }.toApp()
 
     override fun webDavSyncAccount(): Pair<String, String>? = lib.webdavSyncAccount()?.let { it.url to it.user }
 
+    override fun webDavNeedsHttps(): Boolean = lib.webdavNeedsHttps()
+
     override fun disableWebDavSync() = lib.disableCloudSync(FfiCloudProvider.WEB_DAV)
+}
+
+private fun org.inkstead.core.KeptFont.toApp() = org.inkstead.app.ink.KeptFont(
+    id, name, size.toLong(), files.map { org.inkstead.app.ink.KeptFontFile(it.style, it.path) }, used, notes.toInt(),
+)
+
+/** The core's plain-http refusal (#877) as the app's [InsecureTransportException]; the rest as they are. */
+internal inline fun <T> insecureMapped(block: () -> T): T =
+    try {
+        block()
+    } catch (e: InksteadException.InsecureTransport) {
+        throw InsecureTransportException(e.detail)
+    }
+
+/** The core's SecretStore on the app's Keystore store (ADR 0002). */
+private class CoreSecretStore(private val store: org.inkstead.app.sync.DeviceSecretStore) : FfiSecretStore {
+    override fun get(name: String): FfiSecretRead = when (val read = store.get(name)) {
+        is org.inkstead.app.sync.SecretRead.Found -> FfiSecretRead.Found(read.value)
+        org.inkstead.app.sync.SecretRead.NotFound -> FfiSecretRead.NotFound
+        org.inkstead.app.sync.SecretRead.Unavailable -> FfiSecretRead.Unavailable
+    }
+
+    override fun set(name: String, value: ByteArray): Boolean = store.set(name, value)
+
+    override fun remove(name: String) = store.remove(name)
 }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {
