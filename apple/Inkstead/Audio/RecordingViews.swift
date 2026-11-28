@@ -167,7 +167,8 @@ struct RecordingCard: View {
                 timelineLabel: Text(verbatim: "\(AudioTime.clock(0)) · \(AudioL10n.tr("Timeline so far")) · \(AudioTime.clock(recorder.elapsedMs))"),
                 recorded: 1,
                 marks: RecordingCopy.marks(recorder),
-                live: Text(verbatim: RecordingCopy.body(recorder))
+                live: Text(verbatim: RecordingCopy.body(recorder)),
+                timeIdentifier: "audio.elapsed"
             ) {
                 buttons
             }
