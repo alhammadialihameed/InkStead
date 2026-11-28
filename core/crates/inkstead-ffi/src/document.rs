@@ -683,6 +683,40 @@ pub struct WebRefresh {
     pub unplaced_highlights: u32,
     /// "N paragraphs differ": changed + added + removed.
     pub paragraphs_differ: u32,
+    /// What changed per paragraph, in the note's order, for the "The page
+    /// changed" sheet ("− old / + new"); at most 100, the counts are complete.
+    pub changes: Vec<ParagraphChange>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ParagraphChangeKind {
+    Changed,
+    Added,
+    Removed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ParagraphChange {
+    pub kind: ParagraphChangeKind,
+    /// The note's paragraph before (changed, removed).
+    pub old: Option<String>,
+    /// The page's paragraph now, highlights carried over (changed, added).
+    pub new: Option<String>,
+}
+
+impl From<doc::webmerge::ParagraphChange> for ParagraphChange {
+    fn from(c: doc::webmerge::ParagraphChange) -> Self {
+        use doc::webmerge::ParagraphChangeKind as K;
+        ParagraphChange {
+            kind: match c.kind {
+                K::Changed => ParagraphChangeKind::Changed,
+                K::Added => ParagraphChangeKind::Added,
+                K::Removed => ParagraphChangeKind::Removed,
+            },
+            old: c.old,
+            new: c.new,
+        }
+    }
 }
 
 impl From<doc::webmerge::WebRefresh> for WebRefresh {
@@ -695,6 +729,7 @@ impl From<doc::webmerge::WebRefresh> for WebRefresh {
             kept: r.kept,
             removed: r.removed,
             unplaced_highlights: r.unplaced_highlights,
+            changes: r.changes.into_iter().map(Into::into).collect(),
         }
     }
 }
