@@ -15,7 +15,7 @@ extension Error {
             switch error {
             case .Io(let detail), .Format(let detail), .NewerVersion(let detail),
                  .NotFound(let detail), .InvalidArgument(let detail), .SecretsMissing(let detail),
-                 .SecretsUnavailable(let detail):
+                 .SecretsUnavailable(let detail), .InsecureTransport(let detail):
                 return detail
             case .Locked, .WrongPassword, .WeakPassword:
                 return EncryptionFailure(error).message
