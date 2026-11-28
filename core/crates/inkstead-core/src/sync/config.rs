@@ -543,6 +543,43 @@ mod secret_store_tests {
     }
 
     #[test]
+    fn sync_turned_off_can_be_turned_on_again_with_new_keys() {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = crate::library::OpenOptions {
+            app_data_dir: Some(tmp.path().join("app")),
+            ..Default::default()
+        };
+        let lib =
+            crate::library::Library::open_shared(tmp.path().join("library"), options).unwrap();
+        let dir = lib.data_dir().unwrap();
+
+        lib.enable_sync("", "iPad", "ipados").unwrap();
+        let first = lib.sync_engine().expect("sync did not start").config();
+        lib.disable_sync().unwrap();
+        assert!(lib.sync_engine().is_none());
+        assert!(
+            !SyncConfig::path(&dir).exists(),
+            "turning sync off left the config"
+        );
+
+        lib.enable_sync("", "iPad", "ipados").unwrap();
+        let second = lib
+            .sync_engine()
+            .expect("sync did not start again")
+            .config();
+        assert_ne!(
+            second.device_seed, first.device_seed,
+            "the old keys came back"
+        );
+        assert_ne!(second.shared.identity_seed, first.shared.identity_seed);
+        assert_ne!(second.shared.recovery_secret, first.shared.recovery_secret);
+        let saved = SyncConfig::load(&dir).unwrap().unwrap();
+        assert_eq!(saved.device_seed, second.device_seed);
+        assert!(!lib.sync_secrets_missing() && !lib.sync_secrets_unavailable());
+        lib.disable_sync().unwrap();
+    }
+
+    #[test]
     fn sync_set_up_but_not_running_is_never_set_up_again() {
         let tmp = tempfile::tempdir().unwrap();
         let options = crate::library::OpenOptions {
