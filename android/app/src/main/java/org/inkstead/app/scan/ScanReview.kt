@@ -567,6 +567,6 @@ internal fun ToolButton(icon: Int, label: Int, tag: String, pressed: Boolean = f
             .testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

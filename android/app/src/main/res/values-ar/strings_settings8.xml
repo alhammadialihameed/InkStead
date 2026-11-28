@@ -64,7 +64,7 @@
     <string name="shortcut_link">رابط</string>
     <string name="shortcut_wikilink">رابط ويكي</string>
     <string name="shortcut_reading">عرض القراءة</string>
-    <string name="privacy_lock_footer">يحمي القفل التطبيق لا ملفاتك. للدفاتر التي يجب أن تبقى غير مقروءة، استخدم دفترًا مقفلًا.</string>
+    <string name="privacy_lock_footer">يشمل القفل التطبيق كله ومحتوى أدواته وشاشة التطبيقات الأخيرة. تبقى الملفات مقروءة في التطبيقات الأخرى؛ شفّر الملاحظات لذلك. لا يمكن تشغيل القفل دون قفل للشاشة.</string>
     <string name="privacy_preview">معاينة</string>
     <string name="privacy_see_what">شاهد ما يراه الآخرون</string>
     <string name="privacy_see_what_detail">تظهر الشاشة الفارغة نفسها في مبدّل التطبيقات</string>
@@ -123,4 +123,15 @@
     <string name="settings_pressure_footer">يغيّر الخطوط الجديدة فقط، ويعرضها كل جهاز كما كتبتها.</string>
     <string name="settings_pressure_now">الضغط الآن: %1$s</string>
     <string name="syn_pressure">ضغط، خفيف، قوي، حساسية، منحنى</string>
+    <string name="applock_toggle_detail">البصمة أو الوجه، مع قفل الشاشة احتياطيًا</string>
+    <string name="privacy_what_leaves">ما يغادر هذا الجهاز</string>
+    <string name="privacy_leaves_intro">لا يحتوي Inkstead على تحليلات ولا تتبّع. هذا كل ما قد يغادر هذا الجهاز، ومتى.</string>
+    <string name="privacy_leaves_sync_title">المزامنة</string>
+    <string name="privacy_leaves_sync">أجزاء مشفّرة، إلى الطريقة التي اخترتها فقط</string>
+    <string name="privacy_leaves_ai_title">الذكاء الاصطناعي</string>
+    <string name="privacy_leaves_ai">بمفتاحك الخاص: النص الذي تسأل عنه فقط</string>
+    <string name="privacy_leaves_crash_title">تقارير الأعطال</string>
+    <string name="privacy_leaves_crash">فقط عندما ترسل واحدًا</string>
+    <string name="privacy_leaves_speech_title">الكلام</string>
+    <string name="privacy_leaves_speech">أبدًا: تُنشأ النصوص على هذا الجهاز</string>
 </resources>
