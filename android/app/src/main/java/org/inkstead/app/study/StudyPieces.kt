@@ -322,6 +322,8 @@ fun StudySegments(
                     .then(if (fill) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 34.dp)
                     .then(if (on) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                    // Phase 5 (M3 sizes, 5.5): the accent edge carries the choice.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                     .clip(shape)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = if (fill) 6.dp else 12.dp)

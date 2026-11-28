@@ -123,6 +123,8 @@ fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) ink.surfaceRaised else ink.surfaceSunken)
+                    // Phase 5 (M3 sizes, 5.5): the chosen segment has the accent edge, not only the raised fill (1.2:1).
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), RoundedCornerShape(10.dp)) else Modifier)
                     .clickable { onSelect(i) }
                     .semantics { role = Role.Tab; this.selected = on }
                     .padding(vertical = 8.dp),
