@@ -369,4 +369,6 @@
     <string name="cv_settings_stylus">Stylus</string>
     <string name="cv_show_palette">Show color palette</string>
     <string name="cv_stylus_footer">On styluses with a side button.</string>
+    <!-- PEN-35: as on the iPad. -->
+    <string name="cv_set_circle_select">Circle to select</string>
 </resources>

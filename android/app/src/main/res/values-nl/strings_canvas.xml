@@ -369,4 +369,6 @@
     <string name="cv_settings_stylus">Stylus</string>
     <string name="cv_show_palette">Kleurenpalet tonen</string>
     <string name="cv_stylus_footer">Bij stylussen met een zijknop.</string>
+    <!-- PEN-35: as on the iPad. -->
+    <string name="cv_set_circle_select">Omcirkel om te selecteren</string>
 </resources>
