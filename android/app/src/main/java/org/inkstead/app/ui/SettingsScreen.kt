@@ -349,24 +349,14 @@ private fun GroupContent(
                 SettingsSectionHeader(stringResource(R.string.settings_library))
                 Card(mark(SettingsTarget.Location)) {
                     val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("settingsLocation"),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_folder),
-                            contentDescription = null,
-                            tint = ink.accent,
-                            modifier = Modifier.size(40.dp).background(ink.accentContainer, MaterialTheme.shapes.medium).padding(10.dp),
-                        )
-                        SettingTitle(
-                            location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
-                            Modifier.weight(1f).padding(horizontal = Spacing.s3),
-                            detail = stringResource(R.string.location_title),
-                            scope = SettingScope.ThisDevice,
-                        )
-                        RowButton(stringResource(R.string.settings_switch_library), links.location, "settingsSwitchLibrary")
-                    }
+                    // Flow 8: a navigation row, "Library location" with where it is (rows, not buttons).
+                    SettingsLinkRow(
+                        stringResource(R.string.location_title),
+                        links.location,
+                        "settingsLocation",
+                        detail = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                        scope = SettingScope.ThisDevice,
+                    )
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_tips))
@@ -496,18 +486,13 @@ private fun GroupContent(
             SettingsSectionHeader(stringResource(R.string.settings_check_pen))
             var testing by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.PenTest)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-                ) {
-                    val curveName = stringResource(pressureCurveTitle(PenPressure.choice(settings.pressureCurve) ?: PressureCurveChoice.Default))
-                    SettingTitle(
-                        stringResource(R.string.settings_pen_test),
-                        Modifier.weight(1f).padding(end = Spacing.s3),
-                        detail = stringResource(R.string.settings_pen_test_detail) + " " + stringResource(R.string.settings_pressure_now, curveName),
-                    )
-                    RowButton(stringResource(R.string.settings_pen_test_open), { testing = true }, "settingsPenTest")
-                }
+                val curveName = stringResource(pressureCurveTitle(PenPressure.choice(settings.pressureCurve) ?: PressureCurveChoice.Default))
+                SettingsLinkRow(
+                    stringResource(R.string.settings_pen_test),
+                    { testing = true },
+                    "settingsPenTest",
+                    detail = stringResource(R.string.settings_pen_test_detail) + " " + stringResource(R.string.settings_pressure_now, curveName),
+                )
             }
             if (testing) PenTestDialog { testing = false }
             Column(mark(SettingsTarget.Pen)) { org.inkstead.app.canvas.CanvasSettingsSection() }
@@ -856,18 +841,12 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
     SettingsSectionHeader(stringResource(R.string.privacy_preview))
     var preview by remember { mutableStateOf(false) }
     Card(mark(SettingsTarget.LockPreview)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-        ) {
-            Icon(painterResource(R.drawable.ic_eye), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
-            SettingTitle(
-                stringResource(R.string.privacy_see_what),
-                Modifier.weight(1f).padding(horizontal = Spacing.s3),
-                detail = stringResource(R.string.privacy_see_what_detail),
-            )
-            RowButton(stringResource(R.string.privacy_preview_button), { preview = true }, "settingsLockPreview")
-        }
+        SettingsLinkRow(
+            stringResource(R.string.privacy_see_what),
+            { preview = true },
+            "settingsLockPreview",
+            detail = stringResource(R.string.privacy_see_what_detail),
+        )
     }
     if (preview) LockPreview { preview = false }
     SettingsSectionHeader(stringResource(R.string.privacy_collects))
