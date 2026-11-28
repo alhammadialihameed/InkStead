@@ -70,6 +70,7 @@
     <string name="sync_add_cloud_step1_body">بالحساب نفسه الموجود على هذا الجهاز.</string>
     <string name="sync_add_cloud_step2">افتح Inkstead هناك واضغط ”الانضمام إلى مكتبة من جهاز آخر“</string>
     <string name="sync_add_cloud_step2_body">في الإعدادات › المزامنة والأجهزة. ثم اضغط انضمام بجانب %1$s.</string>
+    <string name="sync_add_cloud_step2_body_webdav">في الإعدادات › المزامنة والأجهزة. ثم اضغط ”المتابعة عبر WebDAV أو Nextcloud“.</string>
     <string name="sync_add_cloud_step3">اضغط إضافة هنا عندما يُطلب ذلك</string>
     <string name="sync_add_cloud_step3_body">يعرض هذا الجهاز اسم الجهاز الآخر مع ستة أرقام. تحقّق من أن الشاشتين تعرضان الأرقام نفسها.</string>
     <string name="sync_add_cloud_same_wifi">شبكة Wi-Fi نفسها؟ امسح رمزًا بدلًا من ذلك</string>

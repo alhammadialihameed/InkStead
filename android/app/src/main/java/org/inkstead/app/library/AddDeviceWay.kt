@@ -9,16 +9,19 @@ package org.inkstead.app.library
  * As on the iPad and HarmonyOS (design/sync.md, Through your own cloud). Pure: tested on the JVM.
  */
 object AddDeviceWay {
-    /** The clouds in the order Add a device names them when several are on; the ones the join page offers. */
-    val CLOUD_ORDER: List<CloudProvider> = listOf(CloudProvider.GoogleDrive, CloudProvider.OneDrive, CloudProvider.Dropbox)
+    /**
+     * The clouds in the order Add a device names them when several are on: the ones the join page offers (its
+     * providers, then "Continue with WebDAV or Nextcloud").
+     */
+    val CLOUD_ORDER: List<Transport> = listOf(Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox, Transport.WebDav)
 
     /** Null for the code (a server, the same Wi-Fi, or nothing), else the cloud a device joins through. */
-    fun cloud(transports: List<Transport>): CloudProvider? {
+    fun cloud(transports: List<Transport>): Transport? {
         if (Transport.Server in transports || Transport.Lan in transports) return null
-        return CLOUD_ORDER.firstOrNull { TransportText.transportOf(it) in transports }
+        return CLOUD_ORDER.firstOrNull { it in transports }
     }
 
-    fun cloud(status: SyncStatus): CloudProvider? = cloud(TransportText.active(status))
+    fun cloud(status: SyncStatus): Transport? = cloud(TransportText.active(status))
 
     /** Whether this device is the only one so far ("Only this phone so far…"); not while the list is empty. */
     fun onlyThisDevice(devices: List<DeviceInfo>): Boolean = devices.size == 1 && devices[0].thisDevice

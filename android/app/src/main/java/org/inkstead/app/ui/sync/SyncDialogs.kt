@@ -375,16 +375,22 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
  * asks from "Join a library from another device"; this one says yes.
  */
 @Composable
-private fun CloudSteps(provider: org.inkstead.app.library.CloudProvider) {
+private fun CloudSteps(cloud: org.inkstead.app.library.Transport) {
     val ink = LocalInkColors.current
-    val name = "\u2068" + org.inkstead.app.library.TransportText.providerName(provider) + "\u2069"
+    val provider = org.inkstead.app.library.TransportText.providerOf(cloud)
+    val webDav = provider == null
+    val name = "\u2068" + (if (provider != null) org.inkstead.app.library.TransportText.providerName(provider) else stringResource(R.string.sync_webdav_title)) + "\u2069"
     Column(Modifier.testTag("addThroughCloud")) {
         Text(stringResource(R.string.sync_add_cloud_title, name), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
         Spacer(Modifier.height(Spacing.s1))
         Text(stringResource(R.string.sync_add_cloud_line, name), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         Spacer(Modifier.height(Spacing.s4))
         Step(1, stringResource(R.string.sync_add_cloud_step1, name), stringResource(R.string.sync_add_cloud_step1_body))
-        Step(2, stringResource(R.string.sync_add_cloud_step2), stringResource(R.string.sync_add_cloud_step2_body, name))
+        Step(
+            2,
+            stringResource(R.string.sync_add_cloud_step2),
+            if (webDav) stringResource(R.string.sync_add_cloud_step2_body_webdav) else stringResource(R.string.sync_add_cloud_step2_body, name),
+        )
         Step(3, stringResource(R.string.sync_add_cloud_step3), stringResource(R.string.sync_add_cloud_step3_body))
     }
 }

@@ -14,9 +14,12 @@ class AddDeviceWayTest {
 
     @Test
     fun aCloudAloneAddsThroughThatCloud() {
-        assertEquals(CloudProvider.GoogleDrive, AddDeviceWay.cloud(listOf(Transport.GoogleDrive)))
-        assertEquals(CloudProvider.OneDrive, AddDeviceWay.cloud(listOf(Transport.Dropbox, Transport.OneDrive)))
-        assertEquals(CloudProvider.Dropbox, AddDeviceWay.cloud(listOf(Transport.Dropbox)))
+        assertEquals(Transport.GoogleDrive, AddDeviceWay.cloud(listOf(Transport.GoogleDrive)))
+        assertEquals(Transport.OneDrive, AddDeviceWay.cloud(listOf(Transport.Dropbox, Transport.OneDrive)))
+        assertEquals(Transport.Dropbox, AddDeviceWay.cloud(listOf(Transport.Dropbox)))
+        // The join page has "Continue with WebDAV or Nextcloud" too.
+        assertEquals(Transport.WebDav, AddDeviceWay.cloud(listOf(Transport.WebDav)))
+        assertEquals(Transport.Dropbox, AddDeviceWay.cloud(listOf(Transport.WebDav, Transport.Dropbox)))
     }
 
     @Test
@@ -25,15 +28,14 @@ class AddDeviceWayTest {
         assertNull(AddDeviceWay.cloud(listOf(Transport.Lan)))
         assertNull(AddDeviceWay.cloud(listOf(Transport.GoogleDrive, Transport.Lan)))
         assertNull(AddDeviceWay.cloud(emptyList()))
-        // The join page offers no WebDAV: such a library keeps the code.
-        assertNull(AddDeviceWay.cloud(listOf(Transport.WebDav)))
+        assertNull(AddDeviceWay.cloud(listOf(Transport.ICloud)))
     }
 
     @Test
     fun syncOffShowsTheCode() {
         assertNull(AddDeviceWay.cloud(SyncStatus.Off.copy(transports = listOf(Transport.GoogleDrive))))
         val on = SyncStatus.Off.copy(state = SyncState.Online, transports = listOf(Transport.OneDrive))
-        assertEquals(CloudProvider.OneDrive, AddDeviceWay.cloud(on))
+        assertEquals(Transport.OneDrive, AddDeviceWay.cloud(on))
     }
 
     @Test
