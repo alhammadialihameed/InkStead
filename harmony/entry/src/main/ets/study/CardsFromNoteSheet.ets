@@ -635,10 +635,9 @@ export struct CardsFromNoteSheet {
   }
 
   private w(): CardsWords {
-    if (this.words === undefined) {
-      this.words = new ResourceCardsWords(getContext(this));
-    }
-    return this.words;
+    const words = this.words ?? new ResourceCardsWords(getContext(this));
+    this.words = words;
+    return words;
   }
 
   /** Make cards: unread handwriting first, then the engine (after the consent dialog when it is external). */
