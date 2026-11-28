@@ -57,7 +57,7 @@ import { AudioPrefs } from '../audio/AudioPrefs';
 import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
-import { boxOf, FoldState } from '../common/Folds';
+import { boxOf, clearOfCrease, FoldState } from '../common/Folds';
 import { FoldRect } from 'inkdesign';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { panelAtEnd, popoverSide, PopoverSide, TipId, WritingHand } from '../common/Onboarding';
@@ -413,6 +413,8 @@ export struct NotebookEditor {
   @State viewW: number = 400;
   /** The page area in window vp, and the width of a centered tray: where the folds are measured from. */
   @State pageBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  /** The title bar's box, to keep it clear of a crease. */
+  @State titleBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
   @State centeredTrayW: number = 0;
   @State centeredTrayTop: number = 0;
   @State centeredTrayH: number = 0;
@@ -1652,8 +1654,9 @@ export struct NotebookEditor {
             this.overviewSheet = false;
           }
         }))
-        // Flow 5 R1 (Ali 2026-11-27): on a phone, the recording bar above the home bar.
-        if (this.recording && this.breakpoint === Breakpoints.SM) {
+        // Flow 5 R1 (Ali 2026-11-27): on a phone, the recording bar above the home bar; also when a
+        // crease narrows the title bar (half-folded), kept wholly in one half.
+        if (this.recording && this.compactBar()) {
           Column() {
             RecordingCapsule({
               phoneBar: true,
@@ -1669,6 +1672,8 @@ export struct NotebookEditor {
             })
           }
           .width('100%')
+          .constraintSize({ maxWidth: clearOfCrease(this.foldsJson, this.viewW)[1] })
+          .offset({ x: clearOfCrease(this.foldsJson, this.viewW)[0] })
           .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
           .transition(InkMotion.slide(TransitionEdge.BOTTOM))
         }
@@ -2552,31 +2557,57 @@ export struct NotebookEditor {
       // e2-phone-write: a phone's bar is Back, Pages, the title, Undo, Redo and More; the rest is in More.
       this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
 
-      Column() {
-        Text(folderOf(this.notebookPath).length > 0 ?
-          $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
-          $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
-          .fontSize(TypeSize.caption)
-          .fontColor(InkToolbarLook.of(this.c()).context)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .id('pageCounter')
-        Text(this.title)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontFamily(ReadingFont.family(FontWeights.headline, false))
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      // Half-folded (a crease across the bar): the title ends before the crease and the rest waits
+      // past it, so nothing sits across the crease.
+      if (this.titleRoom() > 0) {
+        Column() {
+          Text(folderOf(this.notebookPath).length > 0 ?
+            $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
+            $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
+            .fontSize(TypeSize.caption)
+            .fontColor(InkToolbarLook.of(this.c()).context)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('pageCounter')
+          Text(this.title)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontFamily(ReadingFont.family(FontWeights.headline, false))
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width(this.titleRoom())
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
+        Blank().layoutWeight(1)
+      } else {
+        Column() {
+          Text(folderOf(this.notebookPath).length > 0 ?
+            $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
+            $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
+            .fontSize(TypeSize.caption)
+            .fontColor(InkToolbarLook.of(this.c()).context)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('pageCounter')
+          Text(this.title)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontFamily(ReadingFont.family(FontWeights.headline, false))
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
-      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
+      if (this.canvasTools && !this.compactBar()) {
         this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
       }
-      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
+      if (this.canvasTools && !this.compactBar()) {
         // Draw with finger, at once and on this device only (#203, as on the iPad); a narrow bar keeps it
         // in the menu and in Settings.
         this.barButton(CanvasIcons.fingerDraw, $r('app.string.settings_draw_finger'), 'fingerDrawing',
@@ -2585,7 +2616,7 @@ export struct NotebookEditor {
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
       }
-      if (this.cards !== undefined && this.breakpoint !== Breakpoints.SM && !this.readMode) {
+      if (this.cards !== undefined && !this.compactBar() && !this.readMode) {
         this.lassoPicksButton()
         if (this.canvasTools) {
           this.tapePill()
@@ -2595,7 +2626,7 @@ export struct NotebookEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
       // What goes onto the page on a sunken track (flow 2, Writing): text box, shapes and image
       // with the canvas, then the microphone. The bookmark and Add page are in More.
-      if (((this.canvasTools && !this.readMode) || this.hasAudio()) && this.breakpoint !== Breakpoints.SM) {
+      if (((this.canvasTools && !this.readMode) || this.hasAudio()) && !this.compactBar()) {
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
         // 38 vp buttons 10 vp apart: each gets a full 48 vp target without overlapping the next.
         Row({ space: 10 }) {
@@ -2620,7 +2651,7 @@ export struct NotebookEditor {
         .backgroundColor(this.c().surfaceSunken)
         // Flow 5 R1, R3 (Ali 2026-11-27): on tablets one capsule in the title bar, for recording (its
         // card opens under it) and for playback while the player is tucked away; phones have the bar.
-        if (this.recording && this.breakpoint !== Breakpoints.SM) {
+        if (this.recording && !this.compactBar()) {
           RecordingCapsule({
             elapsedMs: this.recordingElapsed,
             level: this.recordingLevel,
@@ -2649,7 +2680,7 @@ export struct NotebookEditor {
         }
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
-      if (this.canvasTools && !this.readMode && this.breakpoint !== Breakpoints.SM) {
+      if (this.canvasTools && !this.readMode && !this.compactBar()) {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.canvas_insert'),
@@ -2659,17 +2690,17 @@ export struct NotebookEditor {
         })
       }
       // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
-      if (this.viewsShown && this.notebookPath.length > 0 && this.breakpoint !== Breakpoints.SM) {
+      if (this.viewsShown && this.notebookPath.length > 0 && !this.compactBar()) {
         this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
           this.controller?.saveNow();
           this.viewsOpen = true;
         })
       }
       // Notebook info, then More (flow 2, Writing).
-      if (this.breakpoint !== Breakpoints.SM && this.library !== undefined) {
+      if (!this.compactBar() && this.library !== undefined) {
         this.barButton(IconPaths.search, $r('app.string.r2_find'), 'findButton', () => this.toggleFind())
       }
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (!this.compactBar()) {
         this.barButton(IconPaths.info, $r('app.string.notebook_info'), 'notebookInfo', () => {
           this.infoSheet = true;
         })
@@ -2712,6 +2743,9 @@ export struct NotebookEditor {
     .width('100%')
     .height(Size.toolbarHeight)
     .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .onAreaChange((_old: Area, area: Area) => {
+      this.titleBox = boxOf(area);
+    })
     .backgroundColor(InkToolbarLook.of(this.c()).bar)
     .border({ width: { bottom: 1 }, color: InkToolbarLook.of(this.c()).edge })
   }
@@ -2836,6 +2870,8 @@ export struct NotebookEditor {
    */
   private moreGroups(): MoreRow[][] {
     const phone = this.breakpoint === Breakpoints.SM;
+    // The bar's narrow form (a phone, or a crease across it): what left the bar is here.
+    const narrowBar = this.compactBar();
     const page: MoreRow[] = [];
     if (this.library !== undefined) {
       page.push({ id: 'moreFind', label: $r('app.string.more_find'), icon: IconPaths.search, danger: false,
@@ -2855,7 +2891,7 @@ export struct NotebookEditor {
     }
 
     const work: MoreRow[] = [];
-    if (phone && this.canvasTools && !this.readMode) {
+    if (narrowBar && this.canvasTools && !this.readMode) {
       // The phone's bar has no Insert (e2-phone-write): what goes onto the page is here.
       work.push({ id: 'moreText', label: $r('app.string.tool_text'), icon: IconPaths.text, danger: false,
         shortcut: '', action: () => this.pickTool('text') });
@@ -2869,7 +2905,7 @@ export struct NotebookEditor {
       work.push({ id: 'moreSticky', label: $r('app.string.m12_insert_sticky'), icon: IconPaths.note, danger: false,
         shortcut: '', action: () => this.insertStickyNote() });
     }
-    if (phone && this.hasAudio()) {
+    if (narrowBar && this.hasAudio()) {
       // HDS sizes: the phone's bar has no room for these, so More holds them.
       if (!this.recording) {
         work.push({ id: 'moreRecord', label: $r('app.string.audio_record'), icon: IconPaths.mic, danger: false,
@@ -2878,7 +2914,7 @@ export struct NotebookEditor {
       work.push({ id: 'moreRecordings', label: $r('app.string.audio_panel_title'), icon: IconPaths.waveform,
         danger: false, shortcut: '', action: () => this.toggleAudioPanel() });
     }
-    if (phone && this.viewsShown && this.notebookPath.length > 0) {
+    if (narrowBar && this.viewsShown && this.notebookPath.length > 0) {
       work.push({ id: 'moreViews', label: $r('app.string.ai_views'), icon: IconPaths.sparkle, danger: false,
         shortcut: '', action: () => {
           this.controller?.saveNow();
@@ -4095,6 +4131,29 @@ export struct NotebookEditor {
         }
       })
     }
+  }
+
+  /** The title bar's narrow form: a phone, or a crease across the bar (half-folded). */
+  private compactBar(): boolean {
+    return this.breakpoint === Breakpoints.SM || FoldState.parse(this.foldsJson).splits(this.titleBox);
+  }
+
+  /**
+   * Half-folded with a crease across the title bar: the width the title may take so it ends before
+   * the crease (Back and Pages come first); 0 without a crease, and the title takes what is left.
+   */
+  private titleRoom(): number {
+    const state = FoldState.parse(this.foldsJson);
+    if (!state.splits(this.titleBox)) {
+      return 0;
+    }
+    const before = 2 * Size.hitTarget + 2 * Spacing.s1 + Spacing.s2 + Spacing.s2 + Spacing.s2;
+    for (const f of state.folds) {
+      if (f.left > this.titleBox.left && f.right < this.titleBox.right) {
+        return Math.max(48, f.left - this.titleBox.left - before);
+      }
+    }
+    return 0;
   }
 
   /** Whether a fold splits the page area: the tray then takes its phone form. */
