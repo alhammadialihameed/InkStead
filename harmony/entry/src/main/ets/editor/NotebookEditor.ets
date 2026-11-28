@@ -2537,7 +2537,10 @@ export struct NotebookEditor {
   titleBar() {
     Row({ space: Spacing.s1 }) {
       this.barButton(IconPaths.back, $r('app.string.back'), 'editorBack', () => this.close())
-      this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
+      // HDS sizes: a phone's bar keeps Back, the title, Undo, Redo, Insert and More; the rest is in More.
+      if (this.breakpoint !== Breakpoints.SM) {
+        this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
+      }
 
       Column() {
         Text(folderOf(this.notebookPath).length > 0 ?
@@ -2560,7 +2563,7 @@ export struct NotebookEditor {
       .layoutWeight(1)
       .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
-      if (this.canvasTools) {
+      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
         this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
       }
       if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
@@ -2582,7 +2585,7 @@ export struct NotebookEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
       // What goes onto the page on a sunken track (flow 2, Writing): text box, shapes and image
       // with the canvas, then the microphone. The bookmark and Add page are in More.
-      if ((this.canvasTools && !this.readMode) || this.hasAudio()) {
+      if (((this.canvasTools && !this.readMode) || this.hasAudio()) && this.breakpoint !== Breakpoints.SM) {
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
         // 38 vp buttons 10 vp apart: each gets a full 48 vp target without overlapping the next.
         Row({ space: 10 }) {
@@ -2646,7 +2649,7 @@ export struct NotebookEditor {
         })
       }
       // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
-      if (this.viewsShown && this.notebookPath.length > 0) {
+      if (this.viewsShown && this.notebookPath.length > 0 && this.breakpoint !== Breakpoints.SM) {
         this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
           this.controller?.saveNow();
           this.viewsOpen = true;
@@ -2842,6 +2845,22 @@ export struct NotebookEditor {
     }
 
     const work: MoreRow[] = [];
+    if (phone && this.hasAudio()) {
+      // HDS sizes: the phone's bar has no room for these, so More holds them.
+      if (!this.recording) {
+        work.push({ id: 'moreRecord', label: $r('app.string.audio_record'), icon: IconPaths.mic, danger: false,
+          shortcut: '', action: () => this.onMicPress() });
+      }
+      work.push({ id: 'moreRecordings', label: $r('app.string.audio_panel_title'), icon: IconPaths.waveform,
+        danger: false, shortcut: '', action: () => this.toggleAudioPanel() });
+    }
+    if (phone && this.viewsShown && this.notebookPath.length > 0) {
+      work.push({ id: 'moreViews', label: $r('app.string.ai_views'), icon: IconPaths.sparkle, danger: false,
+        shortcut: '', action: () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
+        } });
+    }
     // Between Recordings and Read mode, as `e2-more` has it.
     work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
       shortcut: '', action: () => this.startReplay() });
