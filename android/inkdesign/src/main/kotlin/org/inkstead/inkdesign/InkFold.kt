@@ -26,9 +26,10 @@ import kotlin.math.roundToInt
  *
  *  1. The app frame provides [LocalFolds]: the hinges that separate or hide part of the window, in window pixels
  *     (Android: currentWindowAdaptiveInfo().windowPosture.hingeList, isSeparating or isOccluding).
- *  2. A bar that runs across the window watches for a fold ([rememberFoldWatch]) and, while one splits it, takes
- *     its compact form, so each half holds a phone-width bar.
- *  3. A floating bar moves clear of the fold ([clearOfFold]) to the nearer side it fits on.
+ *  2. A bar that runs across the window watches for a fold from top to bottom ([rememberFoldWatch]) and, while one
+ *     splits it, takes its compact form, so each half holds a phone-width bar.
+ *  3. A floating bar moves clear of the fold ([clearOfFold]): sideways to the nearer half it fits in (book), or
+ *     down into the bottom half (tabletop: content on top, controls on the bottom).
  *
  * A hinge can be a line (0 px wide on the emulated Pixel Fold): an element reaching over the line is across it.
  */
@@ -42,6 +43,24 @@ fun crossesFold(box: Rect, fold: Rect): Boolean =
 
 /** The first fold that [box] reaches over, or null. */
 fun foldAcross(box: Rect, folds: List<Rect>): Rect? = folds.firstOrNull { crossesFold(box, it) }
+
+/** A hinge from top to bottom (book posture); one from side to side is tabletop. A 0-px line counts by its length. */
+fun isVerticalFold(fold: Rect): Boolean = fold.height >= fold.width
+
+/**
+ * Tabletop (a horizontal hinge): how far to move a span starting at [y], [height] high, to be clear of [fold] within
+ * [min]..[max]. Controls go below the hinge, into the half that lies on the table, when they fit there; else above;
+ * 0 when they fit on neither (M3: content on top, controls on the bottom).
+ */
+fun shiftBelowFold(y: Float, height: Float, fold: Rect, min: Float, max: Float): Float {
+    val down = fold.bottom - y
+    val up = fold.top - (y + height)
+    return when {
+        y + height + down <= max -> down
+        y + up >= min -> up
+        else -> 0f
+    }
+}
 
 /**
  * How far to move a span starting at [x] and [width] wide, so it no longer reaches over [fold] and stays within
@@ -73,15 +92,21 @@ fun Modifier.clearOfFold(): Modifier = composed {
             val placeable = measurable.measure(constraints)
             layout(placeable.width, placeable.height) {
                 var dx = 0f
+                var dy = 0f
                 coordinates?.let { c ->
                     val at = c.positionInWindow()
                     val box = Rect(at.x, at.y, at.x + placeable.width, at.y + placeable.height)
                     foldAcross(box, folds)?.let { fold ->
                         val area = c.findRootCoordinates().boundsInWindow()
-                        dx = shiftClearOfFold(box.left, box.width, fold, area.left, area.right)
+                        // Book: sideways into one half. Tabletop: down into the bottom half (above when it fits only there).
+                        if (isVerticalFold(fold)) {
+                            dx = shiftClearOfFold(box.left, box.width, fold, area.left, area.right)
+                        } else {
+                            dy = shiftBelowFold(box.top, box.height, fold, area.top, area.bottom)
+                        }
                     }
                 }
-                placeable.place(dx.roundToInt(), 0)
+                placeable.place(dx.roundToInt(), dy.roundToInt())
             }
         }
     }
@@ -104,7 +129,8 @@ class FoldWatch internal constructor() {
 fun rememberFoldWatch(): FoldWatch {
     val folds = LocalFolds.current
     val watch = remember { FoldWatch() }
-    watch.modifier = Modifier.onGloballyPositioned { watch.split = foldAcross(it.boundsInWindow(), folds) != null }
+    // Only a hinge from top to bottom splits a bar that runs across the window; a tabletop hinge leaves it whole.
+    watch.modifier = Modifier.onGloballyPositioned { watch.split = foldAcross(it.boundsInWindow(), folds.filter(::isVerticalFold)) != null }
     SideEffect { if (folds.isEmpty()) watch.split = false }
     return watch
 }

@@ -35,6 +35,21 @@ enum class WidthClass {
     }
 }
 
+/**
+ * The width class of this window (Phase 5, M3 sizes): from Material's window size class, so split screen and freeform
+ * windows count, not the display. For a choice the whole window makes (a sheet or a dialog, the phone's More sheet);
+ * layout inside a pane measures the width it is given instead.
+ */
+@androidx.compose.runtime.Composable
+fun currentWidthClass(): WidthClass {
+    val size = androidx.compose.material3.adaptive.currentWindowAdaptiveInfo().windowSizeClass
+    return when {
+        size.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) -> WidthClass.Expanded
+        size.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) -> WidthClass.Medium
+        else -> WidthClass.Compact
+    }
+}
+
 /** The rules a phone's editors follow (M9), kept here so the tests can check them. */
 object PhoneLayout {
     /** The floating tray shows at most this many tools on a phone; More tools is always there. */

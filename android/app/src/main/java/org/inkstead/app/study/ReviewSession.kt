@@ -417,7 +417,7 @@ fun ReviewSession(
     val speech = rememberCardSpeech()
     // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
     var sourceOpen by remember { mutableStateOf(false) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val wide = (org.inkstead.app.ui.currentWidthClass() == org.inkstead.app.ui.WidthClass.Expanded)
 
     LaunchedEffect(model) {
         model.start()
@@ -465,7 +465,7 @@ fun ReviewSession(
             onSource = if (wide && CardSource.parse(model.card?.source) != null) ({ sourceOpen = !sourceOpen }) else null,
             showScratch = showScratch,
             showIntervals = showIntervals,
-            compact = LocalConfiguration.current.screenWidthDp < 600,
+            compact = org.inkstead.app.ui.currentWidthClass().isCompact,
             onClose = onClose,
             onOpen = ::open,
             onScratch = {

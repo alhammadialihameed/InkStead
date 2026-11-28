@@ -44,4 +44,24 @@ class FoldTest {
     fun aBarWiderThanEitherHalfStays() {
         assertEquals(0f, shiftClearOfFold(500f, 1200f, line, 0f, 2076f), 0.01f)
     }
+
+    // Tabletop: a horizontal hinge that is a line, y = 1100 in a 2200 px tall window.
+    private val table = Rect(0f, 1100f, 2076f, 1100f)
+
+    @Test
+    fun aHingeIsVerticalOrTabletopByItsLength() {
+        assertTrue(isVerticalFold(line))
+        assertTrue(isVerticalFold(wide))
+        assertFalse(isVerticalFold(table))
+    }
+
+    @Test
+    fun onATableControlsGoBelowTheHinge() {
+        // A 200 px tall tray at 1000 reaches over 1100: it moves 100 px down to start at the hinge.
+        assertEquals(100f, shiftBelowFold(1000f, 200f, table, 0f, 2200f), 0.01f)
+        // Near the bottom edge it does not fit below, so it goes up to end at the hinge.
+        assertEquals(-200f, shiftBelowFold(1000f, 300f, Rect(0f, 1100f, 2076f, 1100f), 0f, 1350f), 0.01f)
+        // Taller than either half: it stays.
+        assertEquals(0f, shiftBelowFold(500f, 1500f, table, 0f, 2200f), 0.01f)
+    }
 }

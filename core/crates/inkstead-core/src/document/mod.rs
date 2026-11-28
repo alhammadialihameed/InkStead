@@ -15,6 +15,7 @@
 pub mod office;
 mod versions;
 pub mod web;
+pub mod webmerge;
 pub mod webnote;
 
 use std::collections::{BTreeMap, HashMap};
