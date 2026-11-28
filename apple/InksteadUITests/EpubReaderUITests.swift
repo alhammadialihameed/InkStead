@@ -117,18 +117,18 @@ final class EpubReaderUITests: XCTestCase {
         try openBook(app)
         let more = app.buttons["epub.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no More")
-        // Read before the tap: while its menu is open the button is not in the tree (r25 Duo cover).
-        let moreFrame = more.frame
         more.tap()
         let highlights = app.buttons["epub.more.highlights"].firstMatch
         XCTAssertTrue(highlights.waitForExistence(timeout: 3), "no Highlights and notes in More")
         XCTAssertTrue(app.buttons["epub.more.search"].exists, "no Search in book in More")
         XCTAssertTrue(app.buttons["epub.more.display"].exists, "no Text and display in More")
-        // The design's order, counted from the More button: a menu opening upward from the iPhone's bottom bar is
-        // turned round by the system so the first item is nearest the finger (r21 iPhone: Highlights below Search).
+        // The design's order, Highlights, Search, Display, whichever way the menu runs: from the top where it opens
+        // down, from the button where the system turns an upward menu round (r21 iPhone: turned; r26 Duo cover: not).
         let search = app.buttons["epub.more.search"].firstMatch
-        XCTAssertLessThan(abs(highlights.frame.midY - moreFrame.midY), abs(search.frame.midY - moreFrame.midY),
-                          "More is not in the design's order")
+        let display = app.buttons["epub.more.display"].firstMatch
+        let ys = [highlights.frame.midY, search.frame.midY, display.frame.midY]
+        XCTAssertTrue((ys[0] < ys[1] && ys[1] < ys[2]) || (ys[0] > ys[1] && ys[1] > ys[2]),
+                      "More is not in the design's order: \(ys)")
         XCTAssertFalse(app.switches["Scroll instead of pages"].exists, "Scroll instead of pages is still in More")
         app.buttons["epub.more.search"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["epub.searchPanel"].firstMatch.waitForExistence(timeout: 5), "no search panel")
