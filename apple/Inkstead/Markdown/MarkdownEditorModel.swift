@@ -39,6 +39,8 @@ final class MarkdownEditorModel {
     var selection = NSRange(location: 0, length: 0)
     /// Others see where this cursor is (SYN-26); only while the note shows.
     @ObservationIgnored var reportsCursor = false
+    /// Called once at the next edit, then cleared: the views' Copy to notes toast goes then (AUD-23).
+    @ObservationIgnored var onNextEdit: (() -> Void)?
     /// Bumped when the text changed from outside the text view (undo, the
     /// formatting bar, the link picker); the view then syncs from `text`.
     private(set) var externalRevision = 0
@@ -157,6 +159,7 @@ final class MarkdownEditorModel {
 
     /// A change the user typed in the text view. `newText` is the view's text afterwards.
     func userEdited(range: NSRange, replacement: String, newText: String) {
+        firedNextEdit()
         do {
             try note.replace(start: range.location, length: range.length, with: replacement)
         } catch {
@@ -170,7 +173,14 @@ final class MarkdownEditorModel {
 
     /// Applies an edit made by the app (formatting bar, list continuation,
     /// link picker) and moves the selection.
+    private func firedNextEdit() {
+        guard let next = onNextEdit else { return }
+        onNextEdit = nil
+        next()
+    }
+
     func apply(_ edit: MarkdownFormatting.Edit) {
+        firedNextEdit()
         let ns = text as NSString
         guard edit.range.location >= 0, edit.range.location + edit.range.length <= ns.length else { return }
         do {

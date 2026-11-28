@@ -298,6 +298,15 @@ struct NotebookEditorView: View {
                 let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
                 views.noteTitle = model.title
                 views.notebookID = model.notebookID
+                // Flow 14: the page in view for Copy to notes, its number, its undo, and opening a source.
+                let editor = model
+                views.currentPageID = { [weak editor] in editor?.currentPage?.id }
+                views.pageNumber = { [weak editor] id in editor?.pages.firstIndex(where: { $0.id == id }).map { $0 + 1 } }
+                views.onCopied = { [weak editor, weak views] copy in
+                    editor?.viewCopied(copy) { views?.copyEdited() }
+                }
+                views.onUndoCopy = { [weak editor] copy in editor?.undoViewCopy(copy) }
+                views.onOpenSource = { path, pageID in openViewSource(path: path, pageID: pageID) }
                 viewsModel = views
             }
         }
@@ -655,6 +664,18 @@ struct NotebookEditorView: View {
         aiSheet = ask
             ? .ask(AIAskModel(service: service, notePath: path, folderPath: LibraryPath.parent(path)))
             : .summary(AISummaryModel(service: service, path: path))
+    }
+
+    /// A view's source: a page of this notebook beside the views, anything else opened as usual.
+    private func openViewSource(path: String, pageID: String?) {
+        // A recording or picture inside a notebook: the notebook, at its page.
+        let file = path.range(of: ".ink/").map { String(path[..<$0.lowerBound]) + ".ink" } ?? path
+        if file == model.notebookPath {
+            if let pageID { model.go(toPage: pageID) }
+        } else if let store {
+            model.flushSaves()
+            store.open(path: file, pageID: pageID)
+        }
     }
 
     private func openSource(_ passage: AIPassage) {

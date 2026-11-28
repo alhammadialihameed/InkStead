@@ -149,6 +149,9 @@ struct MarkdownEditorView: View {
     @State private var aiSheet: AISheet?
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the text on iPad.
     @State private var sidePanel: NoteSidePanelItem?
+    /// AUD-23: the note's views.
+    @State private var showsViews = false
+    @State private var viewsModel: NoteViewsModel?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
     /// DOC-16: "Refresh from the web" on a note saved from a web page, and what changed there.
@@ -190,7 +193,9 @@ struct MarkdownEditorView: View {
                 exchange: exchange,
                 onEditorMode: { showsEditorMode = true },
                 onListen: openListen,
-                onCardsFromNote: openCardsFromNote
+                onCardsFromNote: openCardsFromNote,
+                viewsOpen: showsViews,
+                onViews: toggleViews
             )
             if let annotatedPDF {
                 InkBanner(
@@ -223,6 +228,28 @@ struct MarkdownEditorView: View {
                 onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
             )
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        // Note info, or the note's views (AUD-23): one inspector beside the text, as the notebook has the views.
+        .inspector(isPresented: Binding(get: { showsInfo || (showsViews && !isCompact && viewsModel != nil) },
+                                        set: { if !$0 { showsInfo = false; showsViews = false } })) {
+            if showsViews, !isCompact, let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+            } else {
+                NoteInfoPanel(
+                    model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
+                    onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
+                )
+                    .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+            }
+        }
+        // On iPhone the views are a sheet, as for a notebook.
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
+            }
         }
         .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
             NavigationStack {
@@ -625,6 +652,36 @@ struct MarkdownEditorView: View {
         }
     }
 
+    /// AUD-23: the note's views beside the text (iPad) or as a sheet (iPhone). Copy to notes appends the view as a
+    /// callout, one undo step in the note; the toast's Undo is the note's own and goes at the next edit.
+    private func toggleViews() {
+        if showsViews {
+            showsViews = false
+            return
+        }
+        guard let service = aiService else { return }
+        model.saveNow()
+        if viewsModel == nil || viewsModel?.path != model.path {
+            let views = NoteViewsModel(service: service, library: model.library, path: model.path)
+            views.onNoteCopied = { [weak model, weak views] in
+                model?.followOtherWindow()
+                model?.onNextEdit = { views?.copyEdited() }
+            }
+            views.onUndoNoteCopy = { [weak model] in
+                model?.onNextEdit = nil
+                model?.undo()
+            }
+            views.onOpenSource = { path, _ in
+                guard path != model.path else { return }
+                model.saveNow()
+                onOpenNote(path, nil, nil)
+            }
+            viewsModel = views
+        }
+        showsInfo = false
+        withInkAnimation(Tokens.Motion.panel) { showsViews = true }
+    }
+
     private func openAI(ask: Bool) {
         guard let service = aiService else { return }
         model.saveNow()
@@ -807,9 +864,13 @@ private struct MarkdownTitleBar: View {
     /// AUD-26 and LRN-16: the side panel.
     let onListen: () -> Void
     let onCardsFromNote: () -> Void
+    /// AUD-23: the note's views (provisional, not on a board: as the notebook has them).
+    let viewsOpen: Bool
+    let onViews: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var aiState = AIState()
 
     /// The views as a menu on a phone and at the accessibility text sizes,
     /// where the track would push the title out of the bar.
@@ -881,6 +942,12 @@ private struct MarkdownTitleBar: View {
                 // Flow 3: the blocks to insert sit beside the view switch.
                 if model.mode != .reading {
                     InsertBlockMenu(model: model, onTemplate: onTemplate)
+                }
+            }
+            // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+            if aiService != nil, AIEntryRules.showsViews(aiState) {
+                TitleBarButton(label: Text(verbatim: AIL10n.tr("Views")), id: "markdown.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack")
                 }
             }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
@@ -961,6 +1028,7 @@ private struct MarkdownTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .readsAIState(aiService, into: $aiState)
     }
 
     private var barDivider: some View {
