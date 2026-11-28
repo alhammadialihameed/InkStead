@@ -153,7 +153,8 @@ fun ToolTray(
             verticalAlignment = Alignment.Bottom,
             // The 48 dp slots carry the gap the 34 dp pens had (M3 sizes, 4.2).
             horizontalArrangement = Arrangement.spacedBy(0.dp),
-            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
+            // A phone keeps 8 dp at the ends so the 48 dp pen slots and Draw with finger all fit (M3 sizes, 4.2).
+            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 20.dp),
         ) {
             trayTools(tools, state.tool).forEach { tool ->
                 val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
