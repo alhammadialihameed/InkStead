@@ -25,7 +25,7 @@ import { DeviceStore } from './DeviceStore';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { NoteProperty, BaseResult, BaseRow, BaseView } from 'libinkstead_ohos.so';
-import { inkContextMenu, inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { ReadingFont } from '../design/ReadingFont';
 import { plural } from '../study/StudyText';
@@ -1402,7 +1402,7 @@ export struct BasesView {
       try {
         Knowledge.of(getContext(this)).setNoteProperty(row.path, propertyOfColumn(col), next);
         bumpLibrary();
-        promptAction.showToast({
+        inkToast({
           message: this.str($r('app.string.f3_status_set'), row.cells.length > 0 ? row.cells[0] : '', next),
           duration: Motion.toastHold
         });
@@ -1728,7 +1728,7 @@ export struct BasesView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'base change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

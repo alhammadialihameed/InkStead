@@ -1464,7 +1464,7 @@ final class ThumbnailCache {
 
     /// Renders the thumbnail in the background and calls `done` on the main thread.
     func load(
-        _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor,
+        _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor, rtl: Bool = false,
         svg: @escaping () -> String?, pictures: ((String) -> CGImage?)? = nil, done: @escaping (UIImage) -> Void
     ) {
         let key = key(page)
@@ -1489,7 +1489,8 @@ final class ThumbnailCache {
                 ctx.saveGState()
                 ctx.scaleBy(x: scale, y: scale)
                 ctx.concatenate(InkPageTurn(rotation: page.rotation, size: page.size).toView)
-                PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor)
+                // The margin on the side the notebook starts from, as on the page (Arabic audit).
+                PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor, rtl: rtl)
                 ctx.restoreGState()
                 if let text, let svg = SVGImage(text) {
                     // A scanned page shows its scan, not a blank page.

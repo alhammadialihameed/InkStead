@@ -975,6 +975,10 @@
     {
       "name": "whiteboard_hint",
       "value": "Een eindeloos vlak voor schema’s en ideeën"
+    },
+    {
+      "name": "phone_pen_hold",
+      "value": "%s, vasthouden voor gereedschap"
     }
   ]
 }

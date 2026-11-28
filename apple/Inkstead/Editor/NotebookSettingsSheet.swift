@@ -87,7 +87,8 @@ struct NotebookSettingsSheet: View {
             }
             if let defaults {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    TemplatePreview(name: defaults.template, pageSize: defaults.pointSize, paperColor: defaults.color)
+                    TemplatePreview(name: defaults.template, pageSize: defaults.pointSize, paperColor: defaults.color,
+                                    rtl: model.isRightToLeft)
                         .frame(width: 34, height: 46)
                     Text(verbatim: defaults.summary)
                         .font(.subheadline)

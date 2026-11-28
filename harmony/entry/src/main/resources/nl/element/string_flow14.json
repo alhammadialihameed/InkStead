@@ -139,6 +139,70 @@
     {
       "name": "ai_views_has",
       "value": "In deze notitie"
+    },
+    {
+      "name": "ai_features_what",
+      "value": "Wat het doet"
+    },
+    {
+      "name": "ai_features_what_footer",
+      "value": "Zet er een uit en die verdwijnt uit menu’s en panelen."
+    },
+    {
+      "name": "ai_feature_summaries",
+      "value": "Samenvattingen"
+    },
+    {
+      "name": "ai_feature_summaries_hint",
+      "value": "Kort, kernpunten, uitgebreid, actiepunten"
+    },
+    {
+      "name": "ai_feature_ask",
+      "value": "Vragen over je notities"
+    },
+    {
+      "name": "ai_feature_ask_hint",
+      "value": "Antwoorden met hun bronnen"
+    },
+    {
+      "name": "ai_feature_views",
+      "value": "Notitieweergaven"
+    },
+    {
+      "name": "ai_feature_views_hint",
+      "value": "Kernpunten, Cornell, mindmap en je eigen"
+    },
+    {
+      "name": "ai_feature_ask_selection",
+      "value": "Vragen over een selectie"
+    },
+    {
+      "name": "ai_feature_ask_selection_hint",
+      "value": "Vanuit de lasso en geselecteerde tekst"
+    },
+    {
+      "name": "ai_feature_ask_recording",
+      "value": "Vragen tijdens een opname"
+    },
+    {
+      "name": "ai_feature_ask_recording_hint",
+      "value": "Heeft het live-transcript nodig"
+    },
+    {
+      "name": "ai_feature_listen",
+      "value": "Luisteren als gesprek"
+    },
+    {
+      "name": "ai_feature_listen_hint",
+      "value": "Twee stemmen bespreken een notitie"
+    },
+    {
+      "name": "ai_feature_cards",
+      "value": "Kaarten en quizvragen"
+    },
+    {
+      "name": "ai_feature_cards_hint",
+      "value": "Altijd een concept dat je eerst doorloopt"
     }
   ]
 }

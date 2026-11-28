@@ -13,6 +13,8 @@ struct AISettingsView: View {
     @State private var excludeFolders = ""
     @State private var errorMessage: String?
     @State private var loaded = false
+    @State private var aiState = AIState()
+    @State private var asksRemoveModels = false
 
     private var service: AIService? { libraryAI(store?.backend) }
     private var externalAllowed: Bool { !AIManaged.externalDisabled }
@@ -22,15 +24,21 @@ struct AISettingsView: View {
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
                     .foregroundStyle(.inkMuted)
-            } else {
-                engineSection
-                consentSection
-                summarySection
-                askSection
-                privacySection
-                logSection
+            } else if let service {
+                // AUD-22: one switch first; the engine and the rest only while it is on.
+                AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
+                if aiState.enabled {
+                    engineSection
+                    consentSection
+                    summarySection
+                    askSection
+                    privacySection
+                    logSection
+                }
             }
         }
+        .readsAIState(service, into: $aiState)
+        .modifier(RemoveModelsAlert(service: service, isPresented: $asksRemoveModels, onError: { errorMessage = $0 }))
         .navigationTitle(Text(ai: "AI"))
         .navigationBarTitleDisplayMode(.inline)
         .inkAlert(
@@ -511,5 +519,21 @@ struct AILogView: View {
             if !e.isComplete { parts.append(AIL10n.format("Error %@", e.status)) }
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// AUD-22 step 4 on the settings screen: "Also remove the downloaded models?" after turning AI off.
+private struct RemoveModelsAlert: ViewModifier {
+    let service: AIService?
+    @Binding var isPresented: Bool
+    let onError: (String) -> Void
+
+    func body(content: Content) -> some View {
+        if let service {
+            let alert = AIFeaturesSection.removeModelsAlert(service, onError: onError)
+            content.inkAlert(alert.title, isPresented: $isPresented, message: alert.message, actions: alert.actions)
+        } else {
+            content
+        }
     }
 }

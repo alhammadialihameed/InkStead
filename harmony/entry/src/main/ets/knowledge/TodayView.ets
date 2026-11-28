@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -28,7 +29,8 @@ import { InkCheckbox, InkToolbarButton, InkWeekStrip } from 'inkdesign';
 @Component
 export struct TodayView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   onOpenItem: (item: LibraryItem) => void = () => {
   };
@@ -275,7 +277,7 @@ export struct TodayView {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'daily note failed: %{public}s', errorText(e));
       try {
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       } catch (err) {
         // Nothing more to do.
       }
@@ -291,7 +293,7 @@ export struct TodayView {
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'photo capture failed: %{public}s', errorText(e));
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     });
   }
 

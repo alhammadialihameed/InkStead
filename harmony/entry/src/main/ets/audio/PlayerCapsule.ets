@@ -240,6 +240,8 @@ export struct PlayerCapsule {
         .position({ x: Math.max(0, this.waveWidth * this.fraction(this.positionMs) - 1), y: 8 })
         .hitTestBehavior(HitTestMode.None)
     }
+    // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+    .direction(Direction.Ltr)
     .layoutWeight(1)
     .height(36)
     .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
@@ -294,7 +296,8 @@ export struct PlayerCapsule {
       this.switchRow($r('app.string.audio_follow_page'), this.replay.followPage, 'capsuleFollowPage',
         (on: boolean) => this.onFollowPage(on))
     }
-    .width(360)
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
     .alignItems(HorizontalAlign.Start)
     .padding(16)
     .borderRadius(18)

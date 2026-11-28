@@ -970,7 +970,7 @@ export struct InkAskCard {
             .fontSize(TypeSize.footnote)
             .fontColor(this.look().source)
             .decoration({ type: TextDecorationType.Underline })
-            .responseRegion({ x: 0, y: -12, width: '100%', height: 44 })
+            .responseRegion({ x: 0, y: -14, width: '100%', height: 48 })
             .onClick(() => this.onSource())
         }
         if (this.streaming && InkAskCard.isSet(this.stopLabel)) {
