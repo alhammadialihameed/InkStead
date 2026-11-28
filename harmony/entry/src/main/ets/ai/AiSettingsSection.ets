@@ -13,7 +13,9 @@ import {
   AiLogEntry,
   AiScope,
   AiSettings,
-  AiSummaryFormat
+  AiSummaryFormat,
+  AiSwitch,
+  AiSwitchValue
 } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -82,6 +84,30 @@ const LOG_DAYS: Opt[] = [
  * the AI log. The values sync through the library; the key stays on this device. Hidden when this
  * build of the core has no AI.
  */
+/** A feature's switch under "What it does": the switch, its title and its line. */
+class FeatureRow {
+  feature: AiSwitch;
+  title: Resource;
+  hint: Resource;
+
+  constructor(feature: AiSwitch, title: Resource, hint: Resource) {
+    this.feature = feature;
+    this.title = title;
+    this.hint = hint;
+  }
+}
+
+/** In AI_SWITCHES order, without Writing Tools (iPad and iPhone only); the same words as on Android. */
+const FEATURE_ROWS: FeatureRow[] = [
+  new FeatureRow('summaries', $r('app.string.ai_feature_summaries'), $r('app.string.ai_feature_summaries_hint')),
+  new FeatureRow('ask', $r('app.string.ai_feature_ask'), $r('app.string.ai_feature_ask_hint')),
+  new FeatureRow('noteViews', $r('app.string.ai_feature_views'), $r('app.string.ai_feature_views_hint')),
+  new FeatureRow('askSelection', $r('app.string.ai_feature_ask_selection'), $r('app.string.ai_feature_ask_selection_hint')),
+  new FeatureRow('askRecording', $r('app.string.ai_feature_ask_recording'), $r('app.string.ai_feature_ask_recording_hint')),
+  new FeatureRow('listen', $r('app.string.ai_feature_listen'), $r('app.string.ai_feature_listen_hint')),
+  new FeatureRow('generateCards', $r('app.string.ai_feature_cards'), $r('app.string.ai_feature_cards_hint'))
+];
+
 @Component
 export struct AiSettingsSection {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -111,6 +137,8 @@ export struct AiSettingsSection {
   /** AUD-22: AI features on, and whether an administrator turned them off. */
   @State aiEnabled: boolean = false;
   @State managedOff: boolean = false;
+  /** AUD-22: each feature's own switch, under "What it does". */
+  @State features: AiSwitchValue[] = [];
   private ai: AiAssistant | undefined = undefined;
 
   aboutToAppear(): void {
@@ -123,6 +151,7 @@ export struct AiSettingsSection {
       const state = ai.aiState();
       this.aiEnabled = state.enabled;
       this.managedOff = state.managedOff;
+      this.features = state.features;
       this.config = ai.engineConfig(null);
       const s = ai.settings();
       this.consent = s.consent;
@@ -172,6 +201,34 @@ export struct AiSettingsSection {
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
           .id('aiFeatures')
+        }
+        // AUD-22: one switch per feature (synced), on by default under AI features; off takes it out of
+        // menus and panels. Writing Tools are iPad and iPhone only.
+        if (this.aiEnabled && !this.managedOff) {
+          Column() {
+            this.groupTitle($r('app.string.ai_features_what'))
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          Column() {
+            ForEach(FEATURE_ROWS, (row: FeatureRow, i: number) => {
+              if (i > 0) {
+                Divider().color(this.c().outline)
+              }
+              InkSwitchRow({
+                title: row.title,
+                hint: row.hint,
+                isOn: this.featureOn(row.feature),
+                controlId: `aiFeature-${row.feature}`,
+                onToggle: (on: boolean) => this.setFeature(row.feature, on)
+              })
+            }, (row: FeatureRow) => row.feature)
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('aiFeatureSwitches')
+          this.footer($r('app.string.ai_features_what_footer'))
         }
         if (this.aiEnabled) {
         Column() {
@@ -565,6 +622,26 @@ export struct AiSettingsSection {
 
   // Actions
 
+  private featureOn(feature: AiSwitch): boolean {
+    const v = this.features.find((x: AiSwitchValue) => x.feature === feature);
+    return v === undefined ? true : v.on;
+  }
+
+  /** One feature on or off (synced); its entry points follow at once. */
+  private setFeature(feature: AiSwitch, on: boolean): void {
+    const ai = this.ai;
+    if (ai === undefined) {
+      return;
+    }
+    try {
+      ai.setFeatureSwitch(feature, on);
+      this.features = ai.aiState().features;
+      AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+    } catch (e) {
+      // Left as it was.
+    }
+  }
+
   /** AI features on or off; off stops what this device is generating (the core). */
   private setAiEnabled(on: boolean): void {
     const ai = this.ai;
@@ -574,6 +651,7 @@ export struct AiSettingsSection {
     try {
       ai.setAiEnabled(on);
       this.aiEnabled = ai.aiState().enabled;
+      this.features = ai.aiState().features;
       AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
     } catch (e) {
       this.aiEnabled = !on;
