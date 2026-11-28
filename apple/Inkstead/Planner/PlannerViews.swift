@@ -15,15 +15,19 @@ final class CanvasLibraryActions {
 
 /// "Whiteboard" and "Planner" in the library's New menu.
 struct NewCanvasItems: View {
+    /// Which items: New shows Whiteboard among the first kinds and Planner under More (flow 1, decision 3).
+    enum Show { case whiteboard, planner, both }
+
     let parent: String
     let origin: String
+    var show: Show = .both
 
     @Environment(LibraryStore.self) private var store
 
     private var backend: CanvasLibraryBackend? { store.backend as? CanvasLibraryBackend }
 
     var body: some View {
-        if let backend {
+        if let backend, show != .planner {
             InkMenuItemButton {
                 do {
                     let entry = try backend.createWhiteboard(in: parent, title: CanvasL10n.tr("Whiteboard"))
@@ -36,6 +40,8 @@ struct NewCanvasItems: View {
                 Label { Text(canvas: "Whiteboard") } icon: { Image(systemName: "square.dashed") }
             }
             .accessibilityIdentifier("new.whiteboard")
+        }
+        if backend != nil, show != .whiteboard {
             InkMenuItemButton {
                 CanvasLibraryActions.shared.plannerParent = parent
                 CanvasLibraryActions.shared.plannerOrigin = origin

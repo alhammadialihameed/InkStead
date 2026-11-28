@@ -341,8 +341,12 @@ final class PhoneGateUITests: XCTestCase {
         if !math.waitForExistence(timeout: 3) { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
         XCTAssertTrue(math.waitForExistence(timeout: 5), "no Math in the selection's More")
         math.tap()
-        let field = app.textFields["math.formula"].firstMatch.exists ? app.textFields["math.formula"].firstMatch
-            : app.textViews["math.formula"].firstMatch
+        // Whatever kind of field it is: the choice between a text field and a text view was made right after the
+        // tap, while the sheet was still coming up, and then waited 10 s for the wrong kind (batch 3: the sheet was
+        // open with a "math.formula" TextField).
+        let field = app.descendants(matching: .any).matching(identifier: "math.formula")
+            .matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue]))
+            .firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the math sheet did not open")
         _ = wait { !(field.value as? String ?? "").isEmpty }
         let value = field.value as? String ?? ""

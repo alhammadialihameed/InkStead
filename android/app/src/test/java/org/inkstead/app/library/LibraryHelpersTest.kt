@@ -70,11 +70,24 @@ class LibraryHelpersTest {
     @Test
     fun kindChipsWriteQuerySyntax() {
         val q = SearchSyntax.toggleKind("cells", "note")
-        assertEquals("cells kind:note ", q)
+        assertEquals("cells type:note ", q)
         assertEquals("note", SearchSyntax.kindOf(q))
-        assertEquals("cells kind:file ", SearchSyntax.toggleKind(q, "file"))
+        assertEquals("cells type:file ", SearchSyntax.toggleKind(q, "file"))
         assertEquals("cells", SearchSyntax.toggleKind(q, "note"))
         assertEquals("tag:#a/b", SearchSyntax.tagQuery("a/b"))
+        // `kind:` typed by hand is still read, and a chip replaces it with `type:`.
+        assertEquals("file", SearchSyntax.kindOf("cells kind:file"))
+        assertEquals("cells type:note ", SearchSyntax.toggleKind("cells kind:file", "note"))
+        // Folder and Tag write `path:` and `tag:#`, quoted when the folder has a space (R8).
+        val f = SearchSyntax.withFolder("cells", "Lab reports")
+        assertEquals("cells path:\"Lab reports\" ", f)
+        assertEquals("Lab reports", SearchSyntax.folderOf(f))
+        assertEquals("cells path:Biology ", SearchSyntax.withFolder(f, "Biology"))
+        assertEquals("cells", SearchSyntax.withFolder(f, null))
+        val t = SearchSyntax.withTag("cells", "exam")
+        assertEquals("cells tag:#exam ", t)
+        assertEquals("exam", SearchSyntax.tagOf(t))
+        assertEquals("cells", SearchSyntax.withoutFilters("cells type:note path:Biology tag:#exam"))
     }
 
     @Test

@@ -34,6 +34,8 @@ protocol InkCanvasDelegate: AnyObject {
     /// A scroll is heading for page `id`, which becomes live when it rests:
     /// the delegate may read it ahead.
     func canvasPrefetchFlowPage(_ id: String)
+    /// The page in view changed while the flow scrolls (the corner chip shows it): the title bar names the same page.
+    func canvasFlowVisiblePage(_ id: String)
     /// A picture of a page in the flow, `size` in pt; `done` on the main thread.
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void)
     /// A double tap on a whiteboard: show everything on it (PAG-13).
@@ -142,6 +144,7 @@ extension InkCanvasDelegate {
     var canvasFlowRightToLeft: Bool { false }
     func canvasOpenFlowPage(_ id: String) {}
     func canvasPrefetchFlowPage(_ id: String) {}
+    func canvasFlowVisiblePage(_ id: String) {}
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {}
 
     func canvasWetStroke(style: InkStyle) -> WetInkStroke {
@@ -315,6 +318,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// The app moved the view to a place on the live page (Find, a link,
     /// following): it stays live until the person scrolls.
     var flowKeepsLive = false
+    /// The page in view the delegate last heard of, so it hears of each change once, not per frame.
+    var flowVisiblePageID: String?
     /// The page the page view shows now.
     var livePageID: String?
     /// The last picture of the page that was live, until the core's picture
