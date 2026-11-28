@@ -5,8 +5,8 @@ import SwiftUI
 import UIKit
 
 // The pieces of the PDF reader that float over or sit beside the pages
-// (flow 4): the page strip, the pen tray, the selection menu, the page
-// scrubber and the way back after a jump.
+// (flow 4): the page strip, the pen tray, the page scrubber and the way
+// back after a jump. The selection bar is in ReaderSelectionBar.swift.
 
 // MARK: - Page strip (Read A1)
 
@@ -91,7 +91,9 @@ struct PDFPageStrip: View {
 
 // MARK: - Pen tray (Read A1)
 
-/// The pens standing in a tray at the bottom, then the active pen's colors.
+/// The pens standing in a tray at the bottom, then the active pen's colors (flow 4 `tray`): the pens, the Excerpt
+/// pen, the Eraser and the lasso, then the quick colors and More colors. Regular glass on iOS 26 (PLATFORM-G); on a
+/// narrow screen the colors wrap to a second row.
 struct PDFPenTray: View {
     @Bindable var model: PDFReaderModel
 
@@ -99,61 +101,82 @@ struct PDFPenTray: View {
     @Environment(\.colorScheme) private var scheme
 
     private var pen: InkTool { model.tool.penTool ?? model.lastPen }
-    /// The row's own width, so the tray hugs it and scrolls when the pane is narrower.
-    @State private var rowWidth: CGFloat = 0
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let shape = RoundedRectangle(cornerRadius: PenTrayLayout.radius, style: .continuous)
+        ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
-                ForEach(InkTool.allCases) { tool in
-                    trayButton(glyph: glyph(for: tool), label: Text(tool.name), id: "pdf.tool.\(tool.rawValue)",
-                               color: inkColor(model.style(for: tool).color), isOn: model.tool == .pen(tool)) {
-                        model.tool = model.tool == .pen(tool) ? .select : .pen(tool)
-                    }
-                }
-                trayButton(glyph: .eraser, label: Text("Eraser"), id: "pdf.tool.eraser", color: colors.accent, isOn: model.tool == .eraser) {
-                    model.tool = model.tool == .eraser ? .select : .eraser
-                }
-                trayButton(glyph: .lasso, label: Text("Lasso"), id: "pdf.tool.lasso", color: colors.accent, isOn: model.tool == .lasso) {
-                    model.tool = model.tool == .lasso ? .select : .lasso
-                }
-                trayButton(glyph: .excerpt, label: Text("Excerpt pen"), id: "pdf.tool.excerpt", color: colors.accent, isOn: model.tool == .excerpt) {
-                    model.tool = model.tool == .excerpt ? .select : .excerpt
-                }
-                Rectangle()
-                    .fill(colors.outline)
-                    .frame(width: 1, height: 44)
-                    .padding(.bottom, Tokens.Spacing.s2)
-                HStack(spacing: Tokens.Spacing.s1) {
-                    let style = model.style(for: pen)
-                    ForEach(InkPalette.quickColors(for: pen)) { entry in
-                        ColorSwatch(entry: entry, isSelected: InkColor.normalized(style.color) == entry.hex) {
-                            model.setColor(entry.hex, for: pen)
-                            if model.tool.penTool == nil { model.tool = .pen(pen) }
-                        }
-                    }
-                    colorWheel(style: style)
-                }
-                .frame(height: 60)
+                tools(spacing: Tokens.Spacing.s3)
+                divider
+                swatches
             }
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.bottom, Tokens.Spacing.s2)
-            .frame(height: 86, alignment: .bottom)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+            .padding(.horizontal, PenTrayLayout.padding)
+            .fixedSize()
+            // Narrow (iPhone): the tools, then the colors under them.
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
+                Rectangle().fill(colors.outline).frame(height: 1).accessibilityHidden(true)
+                swatches
+            }
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .fixedSize()
+            // Narrower still: the two rows scroll sideways.
+            ScrollView(.horizontal, showsIndicators: false) {
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
+                    swatches
+                }
+                .padding(.horizontal, Tokens.Spacing.s3)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 10)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .padding(.bottom, Tokens.Spacing.s2)
+        .clipShape(shape)
+        .modifier(PenTrayGlass(shape: shape))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Tools"))
         .accessibilityIdentifier("pdf.penTray")
+    }
+
+    @ViewBuilder
+    private func tools(spacing: CGFloat) -> some View {
+        ForEach(InkTool.allCases) { tool in
+            trayButton(glyph: glyph(for: tool), label: Text(tool.name), id: "pdf.tool.\(tool.rawValue)",
+                       color: inkColor(model.style(for: tool).color), isOn: model.tool == .pen(tool)) {
+                model.tool = model.tool == .pen(tool) ? .select : .pen(tool)
+            }
+        }
+        trayButton(glyph: .excerpt, label: Text("Excerpt pen"), id: "pdf.tool.excerpt", color: colors.accent, isOn: model.tool == .excerpt) {
+            model.tool = model.tool == .excerpt ? .select : .excerpt
+        }
+        trayButton(glyph: .eraser, label: Text("Eraser"), id: "pdf.tool.eraser", color: colors.accent, isOn: model.tool == .eraser) {
+            model.tool = model.tool == .eraser ? .select : .eraser
+        }
+        trayButton(glyph: .lasso, label: Text("Lasso"), id: "pdf.tool.lasso", color: colors.accent, isOn: model.tool == .lasso) {
+            model.tool = model.tool == .lasso ? .select : .lasso
+        }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(colors.outline)
+            .frame(width: 1, height: 44)
+            .padding(.bottom, Tokens.Spacing.s2)
+            .accessibilityHidden(true)
+    }
+
+    private var swatches: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            let style = model.style(for: pen)
+            ForEach(InkPalette.quickColors(for: pen)) { entry in
+                ColorSwatch(entry: entry, isSelected: InkColor.normalized(style.color) == entry.hex) {
+                    model.setColor(entry.hex, for: pen)
+                    if model.tool.penTool == nil { model.tool = .pen(pen) }
+                }
+            }
+            colorWheel(style: style)
+        }
+        .frame(height: 60)
     }
 
     private func glyph(for tool: InkTool) -> TrayGlyph {
@@ -231,127 +254,42 @@ struct PDFPenTray: View {
     }
 }
 
-// MARK: - Selection menu (Mark A1)
+/// The pen tray's measures in the design (PLATFORM-G: regular glass, radius 34, 20 pt inside).
+enum PenTrayLayout {
+    static let radius: CGFloat = 34
+    static let padding: CGFloat = 20
+}
 
-/// Over a text selection: the highlight colors, then Copy, Add note, Look up,
-/// Clip to note, Flashcard and More.
-struct SelectionMenu: View {
-    @Bindable var model: PDFReaderModel
-    let onLookUp: (String) -> Void
-    let onFlashcard: (String, Int) -> Void
+/// Regular glass on iOS 26; the solid raised fill with its edge under Reduce Transparency, Increase Contrast, e-ink
+/// and before iOS 26.
+private struct PenTrayGlass: ViewModifier {
+    /// The tray's own rounded rectangle. Not a generic Shape: strokeBorder needs an InsettableShape, and the generic
+    /// version crashed the type checker ("failed to produce diagnostic", r20).
+    let shape: RoundedRectangle
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.inkEInk) private var eink
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Tokens.Spacing.s1) {
-                ForEach(HighlightPalette.all) { entry in
-                    InkTapArea { model.highlightSelection(color: entry.hex) } label: {
-                        Circle()
-                            .fill(entry.color)
-                            .frame(width: 26, height: 26)
-                            .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                            .contentShape(Circle())
-                    }
-                    .accessibilityLabel(Text("\(entry.title) highlight"))
-                    .accessibilityIdentifier("pdf.highlight.\(entry.name.lowercased())")
-                }
-                // Mark A1: a line under or through the words instead.
-                Rectangle()
-                    .fill(colors.outline)
-                    .frame(width: 1, height: 28)
-                    .padding(.horizontal, 4)
-                    .accessibilityHidden(true)
-                markButton(.underline, symbol: "underline", title: CG.tr("Underline"))
-                markButton(.strikethrough, symbol: "strikethrough", title: CG.tr("Strikethrough"))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Tokens.Spacing.s1)
-            .padding(.bottom, Tokens.Spacing.s1)
-            .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+    private var solid: Bool { reduceTransparency || eink || contrast == .increased }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 0)], spacing: 0) {
-                action("Copy", symbol: "doc.on.doc", id: "pdf.selection.copy") { model.copySelection() }
-                    .disabled(!model.allowsCopying)
-                action("Add note", symbol: "note.text", id: "pdf.selection.note") { model.noteOnSelection() }
-                action("Look up", symbol: "book", id: "pdf.selection.lookUp") {
-                    guard let text = model.textSelection?.text else { return }
-                    onLookUp(text)
-                }
-                .disabled(!model.allowsCopying)
-                action("Clip to note", symbol: "scissors", id: "pdf.selection.clip") { clip() }
-                action("Flashcard", symbol: "rectangle.on.rectangle", id: "pdf.selection.flashcard") {
-                    guard let selection = model.textSelection else { return }
-                    onFlashcard(selection.text, selection.firstPage ?? model.currentPage)
-                    cancel()
-                }
-                .disabled(!model.allowsCopying)
-                InkMenuButton {
-                    InkMenuItemButton(action: cancel) { Label("Cancel selection", systemImage: "xmark") }
-                } label: {
-                    label("More", symbol: "ellipsis")
-                }
-                .accessibilityIdentifier("pdf.selection.more")
-            }
-            .padding(.top, Tokens.Spacing.s1)
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !solid {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background { raisedFill }
+                .overlay { edge }
         }
-        .padding(Tokens.Spacing.s2)
-        .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
-        )
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Selection"))
-        .accessibilityIdentifier("pdf.selectionBar")
     }
 
-    private func markButton(_ kind: DocMarkKind, symbol: String, title: String) -> some View {
-        InkTapArea { model.markSelection(kind) } label: {
-            Image(systemName: symbol)
-                .font(.body.weight(.medium))
-                .foregroundStyle(colors.onSurface)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityIdentifier("pdf.mark.\(kind.rawValue)")
+    private var raisedFill: some View {
+        shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 18, y: 10)
     }
 
-    private func action(_ title: LocalizedStringKey, symbol: String, id: String, run: @escaping () -> Void) -> some View {
-        InkTapArea(action: run) { label(title, symbol: symbol) }
-            .accessibilityIdentifier(id)
-    }
-
-    private func label(_ title: LocalizedStringKey, symbol: String) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol)
-                .font(.body)
-                .frame(height: 22)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.caption.weight(.medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundStyle(colors.onSurface)
-        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 8)
-        .contentShape(Rectangle())
-    }
-
-    private func clip() {
-        guard let part = model.textSelection?.parts.first else { return }
-        model.tool = .select
-        model.excerptArea = ExcerptArea(page: part.page, rect: InkGeometry.union(part.rects).insetBy(dx: -4, dy: -4))
-        cancel()
-    }
-
-    private func cancel() {
-        model.textSelection = nil
-        model.display?.clearTextSelection()
+    private var edge: some View {
+        shape.strokeBorder(colors.outline, lineWidth: contrast == .increased ? 2 : 1)
     }
 }
 
@@ -403,8 +341,11 @@ struct PageScrubber: View {
     @Bindable var model: PDFReaderModel
 
     @State private var dragPage: Int?
+    /// The page number beside the handle at rest, until 2 s after the page last changed (flow 4 `scrub`).
+    @State private var showsNumber = true
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
@@ -424,17 +365,33 @@ struct PageScrubber: View {
                         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.14), radius: 12, y: 4))
                         .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
                         .fixedSize()
-                        .position(x: rtl ? 40 + bubbleWidth / 2 : proxy.size.width - 40 - bubbleWidth / 2, y: y)
+                        .position(x: rtl ? ScrubberLayout.handleWidth + bubbleWidth / 2 : proxy.size.width - ScrubberLayout.handleWidth - bubbleWidth / 2, y: y)
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bubbleWidth = $0 }
+                } else if showsNumber {
+                    // At rest: "112" beside the handle.
+                    Text(verbatim: model.pageLabel(page))
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(1)
+                        .padding(.horizontal, Tokens.Spacing.s2)
+                        .padding(.vertical, Tokens.Spacing.s1)
+                        .background(Capsule().fill(colors.surfaceRaised))
+                        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                        .fixedSize()
+                        .position(x: rtl ? ScrubberLayout.handleWidth + numberWidth / 2 : proxy.size.width - ScrubberLayout.handleWidth - numberWidth / 2, y: y)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { numberWidth = $0 }
+                        .transition(.inkFade)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
                 }
                 Capsule()
                     .fill(colors.surfaceRaised)
                     .overlay(Capsule().strokeBorder(dragPage == nil ? colors.outline : colors.accent, lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.10), radius: 4, y: 1)
                     .frame(width: 10, height: handleHeight)
-                    .frame(width: 32, height: handleHeight + 16)
+                    .frame(width: ScrubberLayout.handleWidth, height: ScrubberLayout.handleHeight)
                     .contentShape(Rectangle())
-                    .position(x: rtl ? 16 : proxy.size.width - 16, y: y)
+                    .position(x: rtl ? ScrubberLayout.handleWidth / 2 : proxy.size.width - ScrubberLayout.handleWidth / 2, y: y)
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
@@ -459,11 +416,18 @@ struct PageScrubber: View {
                     .accessibilityIdentifier("pdf.scrubber")
             }
         }
-        .frame(width: dragPage == nil ? 36 : 420)
+        .frame(width: dragPage == nil ? (showsNumber ? ScrubberLayout.restWidth : ScrubberLayout.handleWidth) : 420)
         .environment(\.layoutDirection, .leftToRight)
+        .task(id: model.currentPage) {
+            showsNumber = true
+            try? await Task.sleep(for: .seconds(ScrubberLayout.numberHold))
+            guard !Task.isCancelled else { return }
+            if reduceMotion { showsNumber = false } else { withInkExit(Tokens.Motion.toast) { showsNumber = false } }
+        }
     }
 
     @State private var bubbleWidth: CGFloat = 0
+    @State private var numberWidth: CGFloat = 0
     /// The handle sits on the trailing edge, which is the left one right to left.
     private var rtl: Bool { direction == .rightToLeft }
     private let inset: CGFloat = 12
@@ -477,23 +441,17 @@ struct PageScrubber: View {
     }
 }
 
-// MARK: - Look up and flashcards
-
-struct LookUpTerm: Identifiable {
-    let id = UUID()
-    let text: String
+/// The scrubber's handle: 44 pt wide and 60 tall to touch (HIG), the page number beside it at rest.
+enum ScrubberLayout {
+    static let handleWidth: CGFloat = 44
+    static let handleHeight: CGFloat = 60
+    /// Room for the handle and a page number of up to four digits.
+    static let restWidth: CGFloat = 110
+    /// Seconds the number stays after the page changed.
+    static let numberHold: Double = 2
 }
 
-/// The system dictionary for a word or phrase.
-struct LookUpView: UIViewControllerRepresentable {
-    let term: String
-
-    func makeUIViewController(context: Context) -> UIReferenceLibraryViewController {
-        UIReferenceLibraryViewController(term: String(term.prefix(200)))
-    }
-
-    func updateUIViewController(_ controller: UIReferenceLibraryViewController, context: Context) {}
-}
+// MARK: - Flashcards (Look up is in LookUpCard.swift)
 
 struct FlashcardDraft: Identifiable {
     let id = UUID()

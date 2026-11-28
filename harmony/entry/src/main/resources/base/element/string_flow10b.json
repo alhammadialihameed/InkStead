@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sc_corner_nudge_hint",
+      "value": "Tap, then move it with Up, Down, Left and Right."
+    },
+    {
+      "name": "sc_corner_up",
+      "value": "Move up"
+    },
+    {
+      "name": "sc_corner_down",
+      "value": "Move down"
+    },
+    {
+      "name": "sc_corner_left",
+      "value": "Move left"
+    },
+    {
+      "name": "sc_corner_right",
+      "value": "Move right"
+    }
+  ]
+}

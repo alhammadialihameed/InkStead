@@ -307,6 +307,7 @@ export struct InkWeekStrip {
           .height(InkTheme.hitTarget(this.mode()))
           .backgroundColor(d.ymd === this.day ? this.look().chosenFill : '#00000000')
           .accessibilityText(this.spoken(d))
+          .accessibilitySelected(d.ymd === this.day)
           .onClick(() => this.onOpen(d.ymd))
           Circle({ width: 4, height: 4 })
             .fill(this.look().dot)

@@ -243,6 +243,54 @@
     {
       "name": "t9_handwritten",
       "value": "Handgeschreven, getoond als de herkende tekst: de lijst kan de inkt hier niet van de pagina knippen."
+    },
+    {
+      "name": "t9_views",
+      "value": "Weergaven"
+    },
+    {
+      "name": "t9_in_an_hour",
+      "value": "Over een uur"
+    },
+    {
+      "name": "t9_pick_date",
+      "value": "Kies een datum…"
+    },
+    {
+      "name": "t9_reminder_moved",
+      "value": "Herinnering verplaatst"
+    },
+    {
+      "name": "t9_week_n",
+      "value": "Week %d"
+    },
+    {
+      "name": "t9_go_to_date",
+      "value": "Naar een datum…"
+    },
+    {
+      "name": "t9_date",
+      "value": "Datum"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "Bewaard in %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "Pagina %d openen"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "Tonen in todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "Markeren als klaar"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "Markeren als niet klaar"
     }
   ]
 }

@@ -118,6 +118,7 @@ import {
   InkButton,
   InkButtonVariant,
   InkFormatBar,
+  InkSelection,
   InkFormatSeparator,
   InkFormatTool,
   InkToolbarButton,
@@ -787,6 +788,10 @@ export struct MarkdownEditor {
       onTap: () => this.setMode(mode)
     })
       .shadow(inkPanelShadow(this.mode !== mode, 3))
+      // Selected = fill + accent edge: the raised shadow alone did not reach 3:1 (harmony-contrast.md).
+      .backgroundColor(InkSelection.fill(this.c(), this.mode === mode))
+      .border(InkSelection.edge(this.c(), this.mode === mode))
+      .borderRadius(Radius.m)
       .accessibilitySelected(this.mode === mode)
   }
 
@@ -1350,6 +1355,7 @@ export struct MarkdownEditor {
         .padding(edges(10, 10, 0, 0))
         .borderRadius(10)
         .backgroundColor(index === 0 ? this.c().accentContainer : Color.Transparent)
+        .border(InkSelection.edge(this.c(), index === 0))
         .onClick(() => this.pickLink(item.name))
       }, (item: LibraryItem) => item.path)
       if (this.pickerQuery.trim().length > 0 &&

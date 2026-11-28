@@ -305,7 +305,7 @@ export struct FolderPicker {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + 4 })
     .padding(edges(Spacing.s6 + depth * Spacing.s4, Spacing.s6, Spacing.s1, Spacing.s1))
-    .backgroundColor(path === this.selected ? this.c().accentContainer : Color.Transparent)
+    .backgroundColor(path === this.selected ? this.c().accentContainer : Color.Transparent) // selected-edge: the check icon marks it
     .attributeModifier(new InkRadioRow(path === this.selected))
     .enabled(this.allowed(path))
     .onClick(() => this.onSelect(path))

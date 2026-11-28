@@ -14,8 +14,9 @@ export const SKIP_MS = 15000;
 export const DEFAULT_LEAD_IN_S = 2;
 /** Default recording quality: AAC-LC 64 kbit/s, mono, 48 kHz (AUD-01). */
 export const DEFAULT_BITRATE = 64000;
-/** The replay mode labels, in Follow / Dim future / Build up / Off order. */
-export const REPLAY_MODES: ReplayMode[] = ['follow', 'dimfuture', 'buildup', 'off'];
+
+/** Flow 5 R4 (Ali, 26 Nov 2026): Follow (the spec default) first, then Build up, Dim future, Off. */
+export const REPLAY_MODES: ReplayMode[] = ['follow', 'buildup', 'dimfuture', 'off'];
 
 /** Two zero-padded digits. */
 function pad(n: number): string {

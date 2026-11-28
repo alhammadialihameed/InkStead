@@ -243,6 +243,54 @@
     {
       "name": "t9_handwritten",
       "value": "Handwritten, shown as its recognized text: the list cannot cut the ink from the page here."
+    },
+    {
+      "name": "t9_views",
+      "value": "Views"
+    },
+    {
+      "name": "t9_in_an_hour",
+      "value": "In an hour"
+    },
+    {
+      "name": "t9_pick_date",
+      "value": "Pick a date…"
+    },
+    {
+      "name": "t9_reminder_moved",
+      "value": "Reminder moved"
+    },
+    {
+      "name": "t9_week_n",
+      "value": "Week %d"
+    },
+    {
+      "name": "t9_go_to_date",
+      "value": "Go to a date…"
+    },
+    {
+      "name": "t9_date",
+      "value": "Date"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "Kept in %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "Open page %d"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "Show in todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "Mark as done"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "Mark as not done"
     }
   ]
 }

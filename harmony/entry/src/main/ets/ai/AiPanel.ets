@@ -10,7 +10,8 @@ import {
   AiPart,
   AiPassage,
   AiPlan,
-  AiSummaryFormat
+  AiSummaryFormat,
+  AiTurn
 } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
 import { InkIcon } from '../components/InkIcon';
@@ -20,7 +21,14 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkSegment,
+  InkSegmentedControl,
+  InkTextField
+} from 'inkdesign';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -103,6 +111,8 @@ export struct AiPanel {
   private ai: AiAssistant | undefined = undefined;
   private plan: AiPlan | undefined = undefined;
   private chat: AiChat | undefined = undefined;
+  /** Continue in Ask (flow 14 S4): the chat the Ask card began, carried on here. */
+  startChat: AiChat | undefined = undefined;
   private nextId: number = 1;
   private off: boolean = true;
 
@@ -120,7 +130,16 @@ export struct AiPanel {
       this.off = config.engine === 'off';
       this.external = isExternal(config.engine);
       this.engineLabel = config.name.length > 0 ? config.name : config.engine;
-      this.chat = ai.newChat();
+      this.chat = this.startChat ?? ai.newChat();
+      if (this.startChat !== undefined) {
+        // The questions and answers so far, as if asked here.
+        this.entries = this.startChat.turns().map((t: AiTurn) => {
+          const e = new AskEntry(this.nextId++, t.question);
+          e.outcome = t.outcome;
+          e.external = t.outcome.engine.external;
+          return e;
+        });
+      }
     } catch (e) {
       this.fail(e as Object);
     }
@@ -157,7 +176,11 @@ export struct AiPanel {
       }
       .width('100%')
 
-      this.engineChip()
+      // Flow 5 R13 (Ali, 26 Nov 2026): the engine shows only when a key or server is set up (the work leaves the
+      // device); on-device answers need no chip.
+      if (this.external) {
+        this.engineChip()
+      }
 
       if (this.ai === undefined || this.off) {
         this.banner($r('app.string.ai_is_off'), false)
@@ -218,31 +241,18 @@ export struct AiPanel {
 
   @Builder
   segments(choices: AiChoice[], current: string, enabled: boolean, onPick: (id: string) => void) {
-    Row({ space: 2 }) {
-      ForEach(choices, (choice: AiChoice) => {
-        Text(choice.label)
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(current === choice.id ? this.c().onAccentContainer : this.c().onSurface)
-          .textAlign(TextAlign.Center)
-          .maxLines(1)
-          .layoutWeight(1)
-          .height(Size.hitTarget - 8)
-          .borderRadius(Radius.m)
-          .backgroundColor(current === choice.id ? this.c().accentContainer : Color.Transparent)
-          .opacity(enabled ? 1 : 0.5)
-          .onClick(() => {
-            if (enabled) {
-              onPick(choice.id);
-            }
-          })
-          .id(`ai-${choice.id}`)
-      }, (choice: AiChoice) => choice.id)
-    }
-    .width('100%')
-    .padding(2)
-    .borderRadius(Radius.m + 2)
-    .backgroundColor(this.c().surfaceSunken)
+    // InkSegmentedControl: the accent pill reads on the track (harmony-contrast.md, 1c).
+    InkSegmentedControl({
+      segments: choices.map((choice: AiChoice): InkSegment => new InkSegment(choice.label)),
+      selected: Math.max(0, choices.findIndex((choice: AiChoice) => choice.id === current)),
+      available: enabled,
+      onSelect: (index: number) => {
+        // `available` blocks taps while off; `enabled` here would be the value at creation.
+        if (index >= 0 && index < choices.length) {
+          onPick(choices[index].id);
+        }
+      }
+    })
   }
 
   @Builder
@@ -347,10 +357,16 @@ export struct AiPanel {
 
   @Builder
   askBody() {
-    this.segments(this.path.length === 0 ? SCOPES.slice(1) : SCOPES, this.scope, this.stage !== 'running',
-      (id: string) => {
+    // One control per list: the control keeps the onSelect it was made with.
+    if (this.path.length === 0) {
+      this.segments(SCOPES.slice(1), this.scope, this.stage !== 'running', (id: string) => {
         this.scope = id;
       })
+    } else {
+      this.segments(SCOPES, this.scope, this.stage !== 'running', (id: string) => {
+        this.scope = id;
+      })
+    }
     this.noticeRows()
     if (this.entries.length === 0) {
       Text($r('app.string.ai_ask_intro'))
@@ -599,7 +615,8 @@ export struct AiPanel {
     Row({ space: Spacing.s2 }) {
       this.secondaryButton($r('app.string.ai_cancel'), true, 'aiConsentCancel', () => this.decline())
       Blank()
-      this.secondaryButton($r('app.string.ai_do_locally'), false, 'aiConsentLocal', () => this.decline())
+      // Flow 5 R12 (Ali, 26 Nov 2026): no "Do it locally" until the core can run this one locally on request; it
+      // did the same as Cancel.
       this.primaryButton($r('app.string.ai_send'), this.left.length < this.passages.length || this.passages.length === 0,
         'aiConsentSend', () => this.send())
     }

@@ -63,11 +63,14 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
-  inkPanelShadow,
   InkSearchField,
+  InkSegment,
+  InkSegmentedControl,
+  InkSelection,
   InkSlider,
   InkSwitch,
-  InkToolbarButton
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 function readAppVersion(): string {
@@ -508,7 +511,7 @@ export struct SettingsView {
       .width(28)
       .height(28)
       .borderRadius(8)
-      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent)
+      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent) // selected-edge: the icon tile; its row has the edge
       Text(group.title)
         .fontSize(TypeSize.subhead)
         .fontWeight(this.isOpen(group.id) ? FontWeights.headline : FontWeights.body)
@@ -525,6 +528,7 @@ export struct SettingsView {
     .padding({ left: 10, right: 10 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.isOpen(group.id)))
     .shadow(inkPanelShadow(!this.isOpen(group.id), 2))
     .accessibilityGroup(true)
     .accessibilitySelected(this.isOpen(group.id))
@@ -1703,7 +1707,7 @@ export struct SettingsView {
     .layoutWeight(1)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outline })
+    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.pressureCurve === c ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1731,7 +1735,7 @@ export struct SettingsView {
     .justifyContent(FlexAlign.Center)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outline })
+    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.hand === value ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1975,26 +1979,18 @@ export struct SettingsView {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      Row({ space: 2 }) {
-        ForEach(choices, (choice: Choice) => {
-          Text(choice.label)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.selectedIn(key, choice.id) ? this.c().onAccentContainer : this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(Size.hitTarget - 8)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
-            .accessibilitySelected(this.selectedIn(key, choice.id))
-            .onClick(() => this.choose(key, choice.id))
-            .id(`${key}-${choice.id}`)
-        }, (choice: Choice) => choice.id)
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      // The element's segmented control (InkSegmentedControl): the selected pill passes 3:1 on
+      // the track, where the old accentContainer fill was 1.15:1 (harmony-contrast.md).
+      InkSegmentedControl({
+        segments: choices.map((choice: Choice): InkSegment => new InkSegment(choice.label)),
+        selected: this.indexIn(key, choices),
+        onSelect: (index: number) => {
+          if (index >= 0 && index < choices.length) {
+            this.choose(key, choices[index].id);
+          }
+        }
+      })
+      .id(`${key}-segments`)
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -2017,6 +2013,11 @@ export struct SettingsView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
     .onClick(() => this.choose('language', choice.id))
     .id(`language-${choice.id}`)
+  }
+
+  private indexIn(key: string, choices: Choice[]): number {
+    const index = choices.findIndex((choice: Choice) => this.selectedIn(key, choice.id));
+    return index < 0 ? 0 : index;
   }
 
   private selectedIn(key: string, id: string): boolean {

@@ -13,12 +13,12 @@ import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
-import { addDays, isoOfMs, langOf, longDateLabel, monthOf } from './Dates';
+import { addDays, firstDayFor, isoOfMs, langOf, longDateLabel, monthOf, startOfWeek } from './Dates';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { emptyTaskFilter } from './KnowledgeTypes';
 import { MonthCalendar } from './MonthCalendar';
-import { InkCheckbox, InkToolbarButton } from 'inkdesign';
+import { InkCheckbox, InkToolbarButton, InkWeekStrip } from 'inkdesign';
 
 /**
  * Today (MD-12 and the agenda of LRN-14): the day's daily note, created from the daily template on
@@ -41,13 +41,14 @@ export struct TodayView {
   @State agenda: AgendaItem[] = [];
   @State due: TaskItem[] = [];
   @State showCalendar: boolean = false;
+  /** Days with a daily note in the week the strip shows (it can span two months). */
+  @State weekMarked: string[] = [];
   private today: string = '';
 
   aboutToAppear(): void {
     this.today = isoOfMs(Date.now());
     this.date = this.today;
     this.month = monthOf(this.today);
-    this.showCalendar = Breakpoints.usesSidebar(this.breakpoint);
     this.reload();
   }
 
@@ -55,6 +56,10 @@ export struct TodayView {
     const k = Knowledge.of(getContext(this));
     try {
       this.marked = k.dailyNoteDates(this.month);
+      const first = startOfWeek(this.date, firstDayFor(AppSettings.languageTag()));
+      const months = [monthOf(first), monthOf(addDays(first, 6))];
+      this.weekMarked = months[0] === months[1] ? k.dailyNoteDates(months[0]) :
+        k.dailyNoteDates(months[0]).concat(k.dailyNoteDates(months[1]));
       this.agenda = k.agenda(this.date, this.date);
       this.due = k.tasks(emptyTaskFilter()).filter((t: TaskItem) => {
         const d = t.due ?? t.scheduled ?? '';
@@ -68,14 +73,25 @@ export struct TodayView {
   build() {
     Scroll() {
       Column({ space: Spacing.s4 }) {
+        // T9 (Ali 2026-11-27): this week as a strip at the top; a day opens it here.
+        InkWeekStrip({
+          day: this.date,
+          marked: this.weekMarked,
+          onOpen: (d: string) => this.goTo(d)
+        })
+          .id('todayWeek')
         this.dayHeader()
+        // The month behind "Go to a date…" (T9).
         if (this.showCalendar) {
           MonthCalendar({
             month: this.month,
             selected: this.date,
             today: this.today,
             marked: this.marked,
-            onPick: (d: string) => this.goTo(d),
+            onPick: (d: string) => {
+              this.showCalendar = false;
+              this.goTo(d);
+            },
             onMonth: (m: string) => {
               this.month = m;
               this.reload();
@@ -137,7 +153,7 @@ export struct TodayView {
       }
       .layoutWeight(1)
       this.roundButton(KIcons.next, $r('app.string.kn_next_day'), () => this.goTo(addDays(this.date, 1)))
-      this.roundButton(KIcons.calendar, $r('app.string.kn_month_calendar'), () => {
+      this.roundButton(KIcons.calendar, $r('app.string.t9_go_to_date'), () => {
         this.showCalendar = !this.showCalendar;
       })
       this.roundButton(IconPaths.image, $r('app.string.kn_capture_photo'), () => this.capturePhoto())

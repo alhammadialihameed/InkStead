@@ -87,6 +87,30 @@ export function aiIsOn(ai: AiAssistant | undefined): boolean {
   }
 }
 
+/** Whether Ask shows in the lasso bar (flow 14 S2): AI on, "Ask about a selection" on, and an engine for Ask. */
+export function askSelectionShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'askSelection') && ai.engineConfig('ask').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Whether the Views button shows (flow 14 S6): AI on, Note views on, and an engine. */
+export function noteViewsShow(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'noteViews') && ai.engineConfig('summarize').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
 export function engineOf(ai: AiAssistant, feature: AiFeature | null): AiEngineConfig {
   return ai.engineConfig(feature);
 }
