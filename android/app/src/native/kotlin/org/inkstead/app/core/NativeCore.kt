@@ -197,11 +197,23 @@ private class NativeJoin(private val join: JoinPending) : PendingJoin {
 }
 
 internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
-    override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { f ->
-        org.inkstead.app.ink.KeptFont(
-            f.id, f.name, f.size.toLong(), f.files.map { org.inkstead.app.ink.KeptFontFile(it.style, it.path) }, f.used,
-        )
-    }
+    override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { it.toApp() }
+
+    // UI-27: More fonts and the fonts in this library.
+    override fun fontCatalog(query: String, group: String): List<org.inkstead.app.ink.CatalogFont> =
+        lib.fontCatalog(query, group).map { f ->
+            org.inkstead.app.ink.CatalogFont(f.id, f.name, f.group, f.license, f.scripts, f.size.toLong(), f.kept)
+        }
+
+    override fun refreshFontManifest(): Long = lib.refreshFontManifest(null).toLong()
+
+    override fun downloadFont(id: String): org.inkstead.app.ink.KeptFont = lib.downloadFont(id, null).toApp()
+
+    override fun removeFont(id: String) = lib.removeFont(id)
+
+    override fun fontsOverMobileData(): Boolean = lib.fontsOverMobileData()
+
+    override fun setFontsOverMobileData(on: Boolean) = lib.setFontsOverMobileData(on)
 
     override fun listNotebooks(): List<NotebookInfo> =
         lib.listNotebooks().filter { it.kind == NotebookKind.INK }.map { NotebookInfo(it.id, it.title, it.modifiedMs) }
@@ -376,6 +388,10 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun disableWebDavSync() = lib.disableCloudSync(FfiCloudProvider.WEB_DAV)
 }
+
+private fun org.inkstead.core.KeptFont.toApp() = org.inkstead.app.ink.KeptFont(
+    id, name, size.toLong(), files.map { org.inkstead.app.ink.KeptFontFile(it.style, it.path) }, used, notes.toInt(),
+)
 
 private class NativeNote(private val note: InkNote) : NoteHandle {
     override fun path(): String = note.path()

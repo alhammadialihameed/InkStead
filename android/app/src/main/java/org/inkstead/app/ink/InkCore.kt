@@ -152,6 +152,26 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** The fonts the library keeps from the catalog (UI-27); none with the stub. */
     fun keptFonts(): List<KeptFont> = emptyList()
 
+    /**
+     * "More fonts" (UI-27): the catalog's families matching [query] in [group] (all when empty).
+     * Empty until a font list is kept, and with the stub.
+     */
+    fun fontCatalog(query: String, group: String): List<CatalogFont> = emptyList()
+
+    /** Fetches the signed font list from Inkstead's mirror (blocking, off the main thread); returns its version. */
+    fun refreshFontManifest(): Long = throw UnsupportedOperationException("More fonts is not in this build.")
+
+    /** Downloads a family once into the library (blocking, off the main thread). */
+    fun downloadFont(id: String): KeptFont = throw UnsupportedOperationException("More fonts is not in this build.")
+
+    /** Removes one kept family ("Remove"); the core refuses one a note uses. */
+    fun removeFont(id: String) = Unit
+
+    /** "Download over mobile data", synced per library; off by default. */
+    fun fontsOverMobileData(): Boolean = false
+
+    fun setFontsOverMobileData(on: Boolean) = Unit
+
     /** A notebook in the library root. */
     fun createNotebook(title: String): NotebookInfo
 
