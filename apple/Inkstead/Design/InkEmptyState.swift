@@ -15,9 +15,20 @@ struct InkEmptyState: View {
     var secondary: Action?
 
     struct Action {
-        let title: LocalizedStringKey
+        let label: Text
         let identifier: String
         let perform: () -> Void
+
+        init(title: LocalizedStringKey, identifier: String, perform: @escaping () -> Void) {
+            self.init(label: Text(title), identifier: identifier, perform: perform)
+        }
+
+        /// For a label in a string table of its own, such as `Text(scan:)`.
+        init(label: Text, identifier: String, perform: @escaping () -> Void) {
+            self.label = label
+            self.identifier = identifier
+            self.perform = perform
+        }
     }
 
     /// For text in a string table of its own, such as `Text(search:)`.
@@ -72,7 +83,7 @@ struct InkEmptyState: View {
     private var actions: some View {
         if let primary {
             Button(action: primary.perform) {
-                Text(primary.title).frame(minHeight: Tokens.Size.hitTarget - 12)
+                primary.label.frame(minHeight: Tokens.Size.hitTarget - 12)
             }
             .buttonStyle(.inkPrimary)
             .buttonBorderShape(.capsule)
@@ -80,7 +91,7 @@ struct InkEmptyState: View {
         }
         if let secondary {
             Button(action: secondary.perform) {
-                Text(secondary.title).frame(minHeight: Tokens.Size.hitTarget)
+                secondary.label.frame(minHeight: Tokens.Size.hitTarget)
             }
             .buttonStyle(.borderless)
             .foregroundStyle(colors.accent)

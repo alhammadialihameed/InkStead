@@ -122,4 +122,24 @@ enum LibraryTestSteps {
         "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
         "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page as PDF",
     ]
+
+    /// Opens a file of the library (a PDF, an ePub) whose name contains `name`, from All notes; false when it isn't
+    /// listed. Only file tiles: a note can carry the same word ("Excerpts - Mechanics", r16 iPad). On an iPhone the
+    /// app starts on the Notes home, which lists places, not items (r16 iPhone: "the PDF is not in the library").
+    @discardableResult
+    static func openFile(_ app: XCUIApplication, named name: String, timeout: TimeInterval = 20) -> Bool {
+        showAllNotes(app)
+        let kinds = ["library.notebook", "library.note", "library.file"]
+        _ = app.buttons.matching(NSPredicate(format: "identifier IN %@", kinds)).firstMatch.waitForExistence(timeout: timeout)
+        let tile = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.file", name)).firstMatch
+        // All notes is a lazy grid, newest first: the file can be below the screen, and not in the tree until then.
+        let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", kinds)).firstMatch
+        for _ in 0..<8 where !(tile.waitForExistence(timeout: 2) && tile.isHittable) {
+            if grid.exists { grid.swipeUp() } else { app.swipeUp() }
+        }
+        guard tile.exists, tile.isHittable else { return false }
+        tile.tap()
+        return true
+    }
+
 }
