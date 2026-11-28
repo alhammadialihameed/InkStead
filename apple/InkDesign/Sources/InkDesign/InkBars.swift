@@ -244,6 +244,7 @@ public struct InkEditBarItem: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.inkEInk) private var eink
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ label: Text, systemImage: String, isOpen: Bool = false, action: @escaping () -> Void) {
         self.label = label
@@ -259,7 +260,9 @@ public struct InkEditBarItem: View {
             VStack(spacing: 2) {
                 Image(systemName: systemImage).font(.body)
                 // Labels grow and wrap to two lines; the item widens (edit-bar.json large_text).
-                label.font(.caption2).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                // At the accessibility sizes all its lines (the iPad audit: "partially unsupported" at two).
+                label.font(.caption2).lineLimit(typeSize.isAccessibilitySize ? nil : 2).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(color)
             .padding(.horizontal, Tokens.Spacing.s2)

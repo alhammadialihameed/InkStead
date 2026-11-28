@@ -2,6 +2,11 @@
 
 package org.inkstead.app.tasks
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,6 +158,15 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
     val failure = stringResource(R.string.kb_action_failed)
+    // T3 (Ali 2026-11-27): the ink on top, as written, so the reading can be checked against it.
+    val heightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.roundToPx() }
+    val darkInk = if (ink.surface.luminance() < 0.5f) ink.onSurface.toArgb() else null
+    var crop by remember(task.id) { mutableStateOf<TaskInk.Crop?>(null) }
+    if (task.source == "notebook") {
+        LaunchedEffect(task.id, darkInk) {
+            crop = withContext(Dispatchers.IO) { runCatching { TaskInk.crop(repository, task, repository.revision, heightPx, false, darkInk) }.getOrNull() }
+        }
+    }
     LaunchedEffect(task.id) {
         val found = withContext(Dispatchers.IO) { runCatching { TaskCorrection.words(repository.library, task) }.getOrDefault(emptyList()) }
         typed.clear()
@@ -161,10 +175,16 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
     }
     InkAlertDialog(
         onDismissRequest = { if (!saving) onDone(false) },
-        title = { Text(stringResource(R.string.kb_correct)) },
+        title = { Text(stringResource(R.string.kb_correct_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                Text(stringResource(R.string.kb_correct_hint), style = MaterialTheme.typography.bodyMedium)
+                crop?.bitmap?.let { bitmap ->
+                    androidx.compose.foundation.Image(
+                        bitmap.asImageBitmap(),
+                        contentDescription = stringResource(R.string.kb_correct_ink),
+                        modifier = Modifier.heightIn(max = 48.dp).testTag("taskCorrectInk"),
+                    )
+                }
                 val list = words
                 when {
                     list == null -> CircularProgressIndicator(color = ink.accent)
@@ -178,9 +198,17 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
                         list.indices.forEach { i ->
                             InkTextField(typed.getOrElse(i) { "" }, { if (i < typed.size) typed[i] = it }, if (list.size == 1) stringResource(R.string.kb_correct_read_as) else stringResource(R.string.kb_correct_word, i + 1), modifier = Modifier.fillMaxWidth().testTag("taskCorrectField$i"), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = if (i == list.size - 1) ImeAction.Done else ImeAction.Next))
                         }
+                        // "Was read as “…”." and the design's hint under the fields.
+                        Text(
+                            stringResource(R.string.kb_correct_was, list.joinToString(" ") { it.text }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.testTag("taskCorrectWas"),
+                        )
                         Text(stringResource(R.string.kb_correct_empty), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                 }
+                Text(stringResource(R.string.kb_correct_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 failed?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.danger) }
             }
         },

@@ -369,7 +369,7 @@ internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit)
             .testTag(tag),
     ) {
         androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

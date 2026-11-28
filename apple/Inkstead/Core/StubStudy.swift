@@ -34,6 +34,7 @@ extension StubLibraryBackend: StudyBackend {
     func writesSrComments() -> Bool { false }
 
     func makeInkCard(_ card: NewInkCardInfo) throws -> MadeCardInfo { throw needsCore() }
+    func removeCard(deckFile: String, block: String) throws -> Bool { false }
     func defaultDeckFile(notebook: String) throws -> String { "Flashcards/Cards.md" }
     func updateInkCard(deckFile: String, block: String) throws { throw needsCore() }
     func pageCardMarks(notebook: String, page: String) throws -> [PageCardMarkEntry] { [] }
