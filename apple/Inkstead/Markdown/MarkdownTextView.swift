@@ -362,6 +362,15 @@ struct MarkdownTextView: UIViewRepresentable {
 
         // MARK: UITextViewDelegate
 
+        /// The system's menu keeps Look Up and Translate (with Replace: the text is the person's own); its web
+        /// search is ours, which asks first (UI-28).
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            let selected = ((textView.text ?? "") as NSString).substring(with: range)
+            return SelectionEditMenu.menu(suggestedActions, selected: selected) { [weak model] text in
+                model?.selectionToolCall = SelectionToolCall(tool: .searchWeb, text: text, replace: nil)
+            }
+        }
+
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard !isSyncing else { return true }
             // Keep the model's text equal to the view's before computing helpers.

@@ -13,6 +13,8 @@ final class MarkdownEditorModel {
     let library: LibraryBackend
     private(set) var note: NoteBackend
     private(set) var path: String
+    /// "Search the web" from the text's menu (UI-28): the editor asks first.
+    var selectionToolCall: SelectionToolCall?
     private(set) var title: String
     private(set) var text: String
     private(set) var spans: [MarkdownSpan] = []

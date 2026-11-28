@@ -86,6 +86,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String)
     func canvasTextEditingEnded(_ id: String, cell: String?)
     func canvasTableAction(_ op: String, id: String, cell: String)
+    /// "Search the web" from a text box's menu (UI-28); the editor asks first.
+    func canvasSearchWeb(_ text: String)
     func canvasEventTapped(_ event: PlannerEventChip)
 
     // M5 (AUD-02). While the audio panel is open, a finger taps stamped ink
@@ -137,6 +139,7 @@ protocol InkCanvasDelegate: AnyObject {
 }
 
 extension InkCanvasDelegate {
+    func canvasSearchWeb(_ text: String) {}
     func canvasDoubleTap(at point: CGPoint) -> Bool { false }
     func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
     var canvasFlowPages: [InkPageInfo] { [] }
@@ -4174,6 +4177,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             editor.onTableAction = { [weak self] op in
                 self?.delegate?.canvasTableAction(op, id: id, cell: cell)
             }
+        }
+        editor.onSearchWeb = { [weak self] text in
+            self?.delegate?.canvasSearchWeb(text)
         }
         addSubview(editor)
         textEditor = editor

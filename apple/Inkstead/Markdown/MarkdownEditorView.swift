@@ -300,6 +300,8 @@ struct MarkdownEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
+        // UI-28: Search the web from the text's menu asks first; Look Up and Translate are the system's own.
+        .selectionTools($model.selectionToolCall)
         .sheet(isPresented: $showsHistory) {
             VersionHistorySheet(library: model.library, path: model.path) { version in
                 model.takeRestoredText()

@@ -215,6 +215,8 @@ struct NotebookEditorView: View {
         .sheet(item: $sharedFile) { file in
             ShareSheet(items: file.items)
         }
+        // UI-28: Look up, Translate and Search the web from the lasso or a text box.
+        .selectionTools($model.selectionToolCall)
         .sheet(isPresented: $showsNotebookSettings) {
             NotebookSettingsSheet(model: model)
                 .inkThemed()

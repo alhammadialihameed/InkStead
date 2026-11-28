@@ -287,6 +287,8 @@ final class NotebookEditorModel {
     var showsZoomWindow = false
     var canvasSheet: CanvasSheet?
     var showsMoreTools = false
+    /// Look up, Translate or Search the web asked from a selection (UI-28).
+    var selectionToolCall: SelectionToolCall?
     var showsSqueezePalette = false
     var squeezePoint: CGPoint?
     var measurement: InkMeasurement?
