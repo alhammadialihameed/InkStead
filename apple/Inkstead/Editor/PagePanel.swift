@@ -147,12 +147,17 @@ struct PagePanel: View {
     }
 
     private var pagesGrid: some View {
-        ScrollViewReader { proxy in
+        // With `-perf.pageSplits` the open page and the page numbers are worked out once here, for every cell.
+        let currentID = PerfSplits.pageSplits ? model.currentPage?.id : nil
+        let numbers: [String: Int] = PerfSplits.pageSplits
+            ? Dictionary(model.pages.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { first, _ in first })
+            : [:]
+        return ScrollViewReader { proxy in
             ScrollView {
                 if groups.isEmpty {
                     LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                         ForEach(model.pages) { page in
-                            PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                            PageCell(model: model, page: page, onChangePaper: onChangePaper, currentID: currentID, givenNumber: numbers[page.id])
                                 .id(page.id)
                         }
                     }
@@ -164,7 +169,7 @@ struct PagePanel: View {
                             if group.heading != nil { groupHeader(group) }
                             LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                                 ForEach(group.pages) { page in
-                                    PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                    PageCell(model: model, page: page, onChangePaper: onChangePaper, currentID: currentID, givenNumber: numbers[page.id])
                                         .id(page.id)
                                 }
                             }
@@ -275,7 +280,8 @@ struct PageStrip: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: Tokens.Spacing.s3) {
                     ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
-                        StripCell(model: model, page: page, number: index + 1, onChangePaper: onChangePaper)
+                        StripCell(model: model, page: page, number: index + 1, onChangePaper: onChangePaper,
+                                  currentID: PerfSplits.pageSplits ? model.currentPage?.id : nil)
                             .id(page.id)
                     }
                     InkTapArea(action: onAddPage) {
@@ -311,10 +317,13 @@ private struct StripCell: View {
     let page: InkPageInfo
     let number: Int
     let onChangePaper: (String) -> Void
+    /// With `-perf.pageSplits`: the open page, from the strip, so a page change runs again only the two cells it
+    /// changes, not every cell (each read the model's open page itself).
+    var currentID: String? = nil
 
     @Environment(\.inkColors) private var colors
 
-    private var isCurrent: Bool { model.currentPage?.id == page.id }
+    private var isCurrent: Bool { PerfSplits.pageSplits ? currentID == page.id : model.currentPage?.id == page.id }
 
     var body: some View {
         // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the
@@ -382,13 +391,20 @@ private struct PageCell: View {
     let model: NotebookEditorModel
     let page: InkPageInfo
     let onChangePaper: (String) -> Void
+    /// With `-perf.pageSplits`: the open page and this page's number, from the panel. Each cell read the model's open
+    /// page, so every cell ran again at a page change, and each looked its number up in all pages (N × N).
+    var currentID: String? = nil
+    var givenNumber: Int? = nil
 
     @State private var isTargeted = false
 
     @Environment(\.inkColors) private var colors
 
-    private var isCurrent: Bool { model.currentPage?.id == page.id }
-    private var number: Int { (model.pages.firstIndex { $0.id == page.id } ?? page.index) + 1 }
+    private var isCurrent: Bool { PerfSplits.pageSplits ? currentID == page.id : model.currentPage?.id == page.id }
+    private var number: Int {
+        if PerfSplits.pageSplits, let givenNumber { return givenNumber }
+        return (model.pages.firstIndex { $0.id == page.id } ?? page.index) + 1
+    }
 
     var body: some View {
         // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the

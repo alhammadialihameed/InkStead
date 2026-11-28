@@ -94,6 +94,12 @@ That is all. Say where the files are; they are read with `xcrun xctrace export` 
 - **#180 and #181, late frames.** Animation Hitches lists every late frame. The budget is none longer than one frame
   (8.3 ms at 120 Hz) while scrolling and zooming. On the simulator, a page change at the end of a scroll still leaves
   one frame of about 34 ms.
+  To compare, trace step b twice on the same build: once as is, once with the launch argument `-perf.pageSplits`
+  (Xcode: the scheme's Arguments, or `xcrun devicectl device process launch … -perf.pageSplits`). It turns on three
+  splits of the frame in which a page becomes live, which stay off until these numbers show they help:
+  - the page strip's cells get the open page from the strip;
+  - the page panel's cells get the open page and their numbers from the panel, instead of each reading them;
+  - the reading position and presence are written after that frame.
 - **#183, Back and opening a notebook.** `open notebook took` and `back took` in the log; the budgets are 200 ms and
   100 ms. On the simulator they take 35 and 32 ms, and the worst frame while a notebook opens is 67 to 90 ms.
 - **#182, writing.** The ink latency in the log (`ink latency p50`), per 2 s; the budget is a median of one frame.

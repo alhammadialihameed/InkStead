@@ -36,3 +36,10 @@ enum EditorBodies {
         #endif
     }
 }
+
+/// Splits of the frame in which a page becomes live (#180: 51 to 53 ms on the simulator, budgets.md), off unless the
+/// app is started with `-perf.pageSplits`, so a device trace can measure the same build with and without them. Not to
+/// be turned on for everyone without those numbers.
+enum PerfSplits {
+    static let pageSplits = ProcessInfo.processInfo.arguments.contains("-perf.pageSplits")
+}

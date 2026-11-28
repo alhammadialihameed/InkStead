@@ -1266,12 +1266,21 @@ private struct EditorPageHooks: ViewModifier {
         let _ = EditorBodies.ran(.pageHooks)
         content
             .onChange(of: model.currentPage?.id, initial: true) { _, id in
-                if let pane {
-                    pane.onPage(id)
-                } else {
-                    store?.notePosition(pageID: id)
+                let note = {
+                    if let pane {
+                        pane.onPage(id)
+                    } else {
+                        store?.notePosition(pageID: id)
+                    }
+                    model.reportPresence()
                 }
-                model.reportPresence()
+                // With `-perf.pageSplits`: the reading position (the workspace's or the library's) and presence are
+                // written after the frame in which the page becomes live, not in it (#180).
+                if PerfSplits.pageSplits {
+                    DispatchQueue.main.async(execute: note)
+                } else {
+                    note()
+                }
             }
             .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
                 model.showAuthors(store?.showAuthors ?? false)
