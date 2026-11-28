@@ -122,8 +122,12 @@ export default function fontChoicesTest() {
       const rows = menuOptions(builtIn, keptRows);
       expect(rows.length).assertEqual(5);
       expect(rows[3].builtIn).assertFalse();
-      // Older style names mean the same fonts; a font not kept here marks System.
-      expect(normalizedFont('mono')).assertEqual('monospace');
+      // Older style names go through the core's fontName (here a stand-in for its one alias); no name is
+      // System, and caveat ticks Handwriting; a font not kept here marks System.
+      const coreName = (n: string): string => n === 'mono' ? 'monospace' : n;
+      expect(normalizedFont('mono', coreName)).assertEqual('monospace');
+      expect(normalizedFont('', coreName)).assertEqual('system');
+      expect(normalizedFont('fraunces', coreName)).assertEqual('fraunces');
       expect(normalizedFont('caveat')).assertEqual('handwriting');
       expect(optionFor(rows, 'caveat')?.id ?? '').assertEqual('handwriting');
       expect(optionFor(rows, 'fraunces')?.id ?? '').assertEqual('fraunces');
@@ -144,6 +148,9 @@ export default function fontChoicesTest() {
       // The note's font is its `font` property, without quotes; none without it.
       const props: NoteProperty[] = [{ key: 'tags', value: '["lab"]' }, { key: 'font', value: '"caveat"' }];
       expect(noteFontOf(props)).assertEqual('caveat');
+      // An old `mono` in a note reads as `monospace` through the core's fontName (a stand-in here).
+      const old: NoteProperty[] = [{ key: 'font', value: 'mono' }];
+      expect(noteFontOf(old, (n: string): string => n === 'mono' ? 'monospace' : n)).assertEqual('monospace');
       const plain: NoteProperty[] = [{ key: 'Font', value: ' fraunces ' }];
       expect(noteFontOf(plain)).assertEqual('fraunces');
       expect(noteFontOf([])).assertEqual('');

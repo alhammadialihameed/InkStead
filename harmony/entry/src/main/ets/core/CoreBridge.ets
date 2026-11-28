@@ -56,6 +56,18 @@ export function isNativeCore(): boolean {
   return inkstead !== undefined && typeof inkstead.coreVersion === 'function';
 }
 
+/**
+ * UI-27: the name to use for a font a note or text box names; the core turns an older built-in
+ * name into today's (`mono` → `monospace`). Without the native core (or on an older one) the name
+ * stays as it is.
+ */
+export function fontNameOf(name: string): string {
+  if (isNativeCore() && typeof inkstead.fontName === 'function') {
+    return inkstead.fontName(name);
+  }
+  return name;
+}
+
 export function coreVersion(): CoreVersion {
   try {
     if (isNativeCore()) {

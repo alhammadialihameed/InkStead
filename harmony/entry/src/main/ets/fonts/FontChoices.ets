@@ -2,6 +2,7 @@
 
 import { CatalogFont, KeptFont, NoteProperty } from 'libinkstead_ohos.so';
 import { formatSize } from '../common/Format';
+import { fontNameOf } from '../core/CoreBridge';
 
 // More fonts (UI-27), the pure parts: the font menu's choices (f2-m12 "Text box: font", f3-m12 "Markdown: font"),
 // the catalog's groups, search and previews (f3-m12 "More fonts"), whether a font may download now, and the
@@ -33,18 +34,17 @@ export class FontOption {
   }
 }
 
-/** The names older text boxes use for the same fonts (`mono`, `caveat`) as the menu's. */
-export function normalizedFont(id: string): string {
-  switch (id) {
-    case '':
-      return FONT_SYSTEM;
-    case 'mono':
-      return FONT_MONOSPACE;
-    case 'caveat':
-      return FONT_HANDWRITING;
-    default:
-      return id;
+/**
+ * The menu's name for the font a style or note names. The core's `fontName` turns older built-in names
+ * into today's (`mono` → `monospace`); `namer` is it, or a stand-in in tests. Two rules are the menu's own:
+ * no name is System, and `caveat`, which HarmonyOS draws in the same family as Handwriting, ticks that row.
+ */
+export function normalizedFont(id: string, namer: (name: string) => string = fontNameOf): string {
+  if (id.length === 0) {
+    return FONT_SYSTEM;
   }
+  const name = namer(id);
+  return name === 'caveat' ? FONT_HANDWRITING : name;
 }
 
 /** The family a built-in font draws in; '' for a name that is not built in. */
@@ -110,10 +110,14 @@ export function noteFontFamily(font: string, registered: (id: string) => boolean
   return registered(id) ? id : reading;
 }
 
-/** A Markdown note's `font` property, without quotes; '' when it has none. */
-export function noteFontOf(props: NoteProperty[]): string {
+/**
+ * A Markdown note's `font` property, without quotes and through the core's `fontName` (an old `mono` reads as
+ * `monospace`); '' when it has none. `namer` is the core's, or a stand-in in tests.
+ */
+export function noteFontOf(props: NoteProperty[], namer: (name: string) => string = fontNameOf): string {
   const p = props.find((x: NoteProperty) => x.key.trim().toLowerCase() === 'font');
-  return p !== undefined ? p.value.trim().replace(/^["']|["']$/g, '').trim() : '';
+  const font = p !== undefined ? p.value.trim().replace(/^["']|["']$/g, '').trim() : '';
+  return font.length > 0 ? namer(font) : '';
 }
 
 // The catalog (f3-m12 "More fonts")
