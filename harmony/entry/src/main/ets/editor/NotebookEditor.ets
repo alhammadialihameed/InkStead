@@ -2404,7 +2404,9 @@ export struct NotebookEditor {
             })
             this.insertButton(IconPaths.image, $r('app.string.canvas_insert_image'), 'insertImage', () => this.insertImage())
           }
-          if (this.hasAudio()) {
+          // Flow 5 R5 (Ali, 26 Nov 2026): the microphone stays in the insert group, hidden while this notebook records
+          // (the recording card or bar has the controls then).
+          if (this.hasAudio() && !this.recording) {
             this.insertButton(IconPaths.mic, $r('app.string.audio_record'), 'audioRecord', () => {
               this.onMicPress();
             })

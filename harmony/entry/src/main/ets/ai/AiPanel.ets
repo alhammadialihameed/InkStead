@@ -157,7 +157,11 @@ export struct AiPanel {
       }
       .width('100%')
 
-      this.engineChip()
+      // Flow 5 R13 (Ali, 26 Nov 2026): the engine shows only when a key or server is set up (the work leaves the
+      // device); on-device answers need no chip.
+      if (this.external) {
+        this.engineChip()
+      }
 
       if (this.ai === undefined || this.off) {
         this.banner($r('app.string.ai_is_off'), false)
