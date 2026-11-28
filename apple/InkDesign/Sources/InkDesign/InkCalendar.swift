@@ -69,6 +69,17 @@ struct InkMonthCalendarView: UIViewRepresentable {
         }
     }
 
+    /// The month's height for the width it is offered, asked of UIKit each time: with a fixed intrinsic height the
+    /// day numbers were cut off at large text sizes (iPad audit).
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UICalendarView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fitting = uiView.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+        )
+        return CGSize(width: width, height: fitting.height)
+    }
+
     @MainActor
     final class Coordinator: NSObject, UICalendarSelectionSingleDateDelegate, UICalendarViewDelegate {
         var set: (DateComponents?) -> Void = { _ in }
