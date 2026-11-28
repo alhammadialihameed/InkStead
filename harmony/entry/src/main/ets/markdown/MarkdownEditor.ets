@@ -107,7 +107,13 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import {
+  ComfortTintLayer,
+  inkCover,
+  inkMenu,
+  inkSheet,
+  inkToast
+} from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
@@ -255,7 +261,8 @@ function headingLevelOf(line: string): number {
 export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -2139,7 +2146,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(this.session.text);
     this.refresh(false);
     this.applyStyledText(Math.min(caret, this.session.text.length));
-    promptAction.showToast({
+    inkToast({
       message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
       duration: Motion.toastHold
     });
@@ -2981,7 +2988,7 @@ export struct MarkdownEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
 import {
@@ -738,7 +739,7 @@ export struct AiPanel {
     if (this.mode === 'ask' && this.entries.length > 0) {
       this.entries = this.entries.slice(0, this.entries.length - 1);
     }
-    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
+    inkToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
   }
 
   private finish(o: AiOutcome, external: boolean): void {
@@ -819,7 +820,7 @@ export struct AiPanel {
       const notFound = getContext(this).resourceManager.getStringByNameSync('ai_not_in_notes');
       this.savedAs = chat.save(this.entries[0].question.substring(0, 60), notFound);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -830,7 +831,7 @@ export struct AiPanel {
     }
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, o.text);
     pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: $r('app.string.ai_copied'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_copied'), duration: Motion.toastHold });
     }).catch(() => {
     });
   }
@@ -855,7 +856,7 @@ export struct AiPanel {
         this.onClose();
       }
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -868,7 +869,7 @@ export struct AiPanel {
       const title = getContext(this).resourceManager.getStringByNameSync('ai_summary_of', stem(this.path));
       this.savedAs = plan.summaryNote(this.path, title);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 

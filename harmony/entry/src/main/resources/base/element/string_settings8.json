@@ -351,6 +351,18 @@
     {
       "name": "shortcuts_today",
       "value": "Today"
+    },
+    {
+      "name": "assistant_section",
+      "value": "System assistant"
+    },
+    {
+      "name": "assistant_show",
+      "value": "Show notes to the system assistant"
+    },
+    {
+      "name": "assistant_show_hint",
+      "value": "Celia and shortcuts find notes by their title and first line, on this device. Encrypted notes and locked notebooks never show."
     }
   ]
 }

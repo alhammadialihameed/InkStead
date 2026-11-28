@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
@@ -179,7 +180,7 @@ export struct KnowledgeNewItem {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'create failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

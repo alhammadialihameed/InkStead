@@ -351,6 +351,18 @@
     {
       "name": "shortcuts_today",
       "value": "Vandaag"
+    },
+    {
+      "name": "assistant_section",
+      "value": "Systeemassistent"
+    },
+    {
+      "name": "assistant_show",
+      "value": "Notities tonen aan de systeemassistent"
+    },
+    {
+      "name": "assistant_show_hint",
+      "value": "Celia en snelkoppelingen vinden notities op hun titel en eerste regel, op dit apparaat. Versleutelde notities en vergrendelde notitieboeken nooit."
     }
   ]
 }

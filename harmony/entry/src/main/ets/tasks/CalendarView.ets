@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
@@ -423,7 +424,7 @@ export struct CalendarView {
       Knowledge.of(getContext(this)).calendarGenerateYear(this.path, year);
       bumpLibrary();
       this.reload();
-      promptAction.showToast({ message: $r('app.string.kn_year_generated', year), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_year_generated', year), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -432,7 +433,7 @@ export struct CalendarView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'calendar.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

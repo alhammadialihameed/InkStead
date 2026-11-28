@@ -554,6 +554,10 @@ Devices:
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
   and every transition on a HarmonyOS tablet (none seen running yet)
+- [ ] Assistants on devices (ORG-20): Siri and Shortcuts on an iPhone and iPad, Gemini with App Functions and
+  App Actions on an Android 16 phone, Celia with Intents Kit on a HarmonyOS device, each in English, Dutch and
+  Arabic: new note, new notebook, open a note, find notes, start a recording; locked and encrypted notes are never
+  offered or named
 - [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
   scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
 - [ ] Sticky notes, videos and rotating pages on devices (PAG-26/27/28, #388 #392 #401): TalkBack reads a sticky
