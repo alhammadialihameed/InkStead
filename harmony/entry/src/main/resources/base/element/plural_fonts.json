@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "fonts_used_in_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Used in %d note"
+        },
+        {
+          "quantity": "other",
+          "value": "Used in %d notes"
+        }
+      ]
+    }
+  ]
+}

@@ -143,6 +143,62 @@
     {
       "name": "pair_works_once_words",
       "value": "Works once, for the next 5 minutes · waiting for the words…"
+    },
+    {
+      "name": "sync_add_cloud_title",
+      "value": "Add a device through %s"
+    },
+    {
+      "name": "sync_add_cloud_line",
+      "value": "Your notes reach your other devices through %s. A device joins from there, and you say yes here."
+    },
+    {
+      "name": "sync_add_cloud_step1",
+      "value": "Sign in to %s on the other device"
+    },
+    {
+      "name": "sync_add_cloud_step1_body",
+      "value": "With the same account as on this one."
+    },
+    {
+      "name": "sync_add_cloud_step2",
+      "value": "Open Inkstead there and tap “Join through your own cloud”"
+    },
+    {
+      "name": "sync_add_cloud_step2_body",
+      "value": "In Settings › Sync and devices, then choose %s."
+    },
+    {
+      "name": "sync_add_cloud_step3",
+      "value": "Tap Add here when it asks"
+    },
+    {
+      "name": "sync_add_cloud_step3_body",
+      "value": "This device shows the other one's name with six digits. Check that both screens show the same digits."
+    },
+    {
+      "name": "sync_add_cloud_same_wifi",
+      "value": "Same Wi-Fi? Scan a code instead"
+    },
+    {
+      "name": "sync_waiting_for_you",
+      "value": "Waiting for you"
+    },
+    {
+      "name": "sync_wants_to_join",
+      "value": "%s wants to join"
+    },
+    {
+      "name": "sync_only_this_phone",
+      "value": "Only this phone so far. Add a device to sync with your tablet or computer."
+    },
+    {
+      "name": "sync_only_this_tablet",
+      "value": "Only this tablet so far. Add a device to sync with your phone or computer."
+    },
+    {
+      "name": "sync_only_this_computer",
+      "value": "Only this computer so far. Add a device to sync with your tablet or phone."
     }
   ]
 }

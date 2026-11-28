@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "web_notes_saved",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d web page saved as a note."
+        },
+        {
+          "quantity": "other",
+          "value": "%d web pages saved as notes."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed_on",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%1$d paragraph differs from what you saved on %2$s."
+        },
+        {
+          "quantity": "other",
+          "value": "%1$d paragraphs differ from what you saved on %2$s."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d paragraph differs from what you saved."
+        },
+        {
+          "quantity": "other",
+          "value": "%d paragraphs differ from what you saved."
+        }
+      ]
+    }
+  ]
+}

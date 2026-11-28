@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from './SheetStyle';
 import { componentSnapshot, curves, promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { common } from '@kit.AbilityKit';
@@ -234,7 +235,7 @@ export class InkPen {
   static toast(message: ResourceStr): void {
     InkPen.whenLifted(() => {
       try {
-        promptAction.showToast({ message: message, duration: Motion.toastHold });
+        inkToast({ message: message, duration: Motion.toastHold });
       } catch (e) {
         // No window to show it in (the editor closed meanwhile).
       }

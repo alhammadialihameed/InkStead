@@ -198,13 +198,16 @@ public struct InkRecordingCard<Buttons: View>: View {
     let marks: [Double]
     let live: Text?
     let tentative: Text?
+    /// The time label's identifier: a stable hook for UI tests.
+    let timeIdentifier: String?
     let buttons: Buttons
 
     @Environment(\.inkColors) private var colors
 
     public init(time: Text, timelineLabel: Text, recorded: Double, marks: [Double] = [], live: Text? = nil,
-                tentative: Text? = nil, @ViewBuilder buttons: () -> Buttons) {
+                tentative: Text? = nil, timeIdentifier: String? = nil, @ViewBuilder buttons: () -> Buttons) {
         self.time = time
+        self.timeIdentifier = timeIdentifier
         self.timelineLabel = timelineLabel
         self.recorded = recorded
         self.marks = marks
@@ -217,6 +220,7 @@ public struct InkRecordingCard<Buttons: View>: View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             time.font(.largeTitle.weight(.semibold).monospacedDigit()).foregroundStyle(RecordingBarTokens.title(colors))
+                .accessibilityIdentifier(timeIdentifier ?? "")
             timelineLabel.font(.caption).foregroundStyle(RecordingBarTokens.label(colors))
             InkTimeline(share: recorded, marks: marks)
                 .padding(.top, Tokens.Spacing.s3)

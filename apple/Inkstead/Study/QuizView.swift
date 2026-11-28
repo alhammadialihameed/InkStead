@@ -336,7 +336,7 @@ struct QuizRunView: View {
                            ink: UIColor(colors.onSurface), line: UIColor(colors.outline))
                     .frame(height: 200)
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong))
                     .disabled(model.checked != nil)
                 if model.checked != nil && !model.typed.isEmpty {
                     Text(SL.tr("Read as: \(model.typed)")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
@@ -363,7 +363,7 @@ struct QuizRunView: View {
                 .padding(Tokens.Spacing.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background((state ?? colors.surfaceRaised).opacity(state == nil ? 1 : 0.15), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(state ?? (model.chosen == index ? colors.accent : colors.outline)))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(state ?? (model.chosen == index ? colors.accent : colors.outlineStrong)))
         }
         .accessibilityIdentifier("quiz.option.\(index)")
     }
@@ -401,7 +401,7 @@ struct QuizRunView: View {
                 .padding(Tokens.Spacing.s3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(paired ? colors.accentContainer : colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(wrong ? StudyColors.of(colors).again : (selected ? colors.accent : colors.outline), lineWidth: selected ? 2 : 1))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(wrong ? StudyColors.of(colors).again : (selected ? colors.accent : colors.outlineStrong), lineWidth: selected ? 2 : 1))
         }
     }
 

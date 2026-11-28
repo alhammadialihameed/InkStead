@@ -6,7 +6,7 @@ import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
 import { CrashReportSummary } from 'libinkstead_ohos.so';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { CrashCenter } from './CrashCenter';
@@ -59,7 +59,7 @@ async function sendAll(context: common.UIAbilityContext): Promise<void> {
       $r('app.string.crash_no_server') : $r('app.string.crash_send_failed');
   }
   try {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     // No window to show it in.
   }

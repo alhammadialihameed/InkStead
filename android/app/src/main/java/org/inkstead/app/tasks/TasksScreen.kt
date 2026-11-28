@@ -318,7 +318,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 repository = repository,
                 task = inspected,
                 today = today,
-                wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600,
+                wide = !org.inkstead.app.ui.currentWidthClass().isCompact,
                 onClose = { inspecting = null },
                 onToggle = { setDone(inspected, !inspected.done) },
                 onDate = { picking = inspected to null },

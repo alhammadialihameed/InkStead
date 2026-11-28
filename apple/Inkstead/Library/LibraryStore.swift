@@ -429,7 +429,7 @@ final class LibraryStore {
                 if !hinted, ContinuousClock.now - started >= IndexingHint.delay, self.isIndexing {
                     hinted = true
                     if IndexingHint.claim() {
-                        self.toast = LibraryToast(message: L10n.tr("Indexing runs here. You can use the library now."))
+                        self.toast = LibraryToast(message: L10n.tr("Indexing. You can use the library now; search fills in as it goes."))
                     }
                 }
             }

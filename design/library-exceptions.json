@@ -85,11 +85,11 @@
     },
     "apple/Inkstead/Math/GraphSheet.swift": {
       "fixed-color": 1,
-      "raw-control": 10,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "apple/Inkstead/Math/MathSheet.swift": {
-      "raw-control": 10
+      "raw-control": 1
     },
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4

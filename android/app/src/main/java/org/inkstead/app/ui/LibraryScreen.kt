@@ -813,6 +813,8 @@ private fun LayoutSwitch(layout: FolderLayout, onLayout: (FolderLayout) -> Unit)
                 modifier = Modifier
                     .size(width = 44.dp, height = 38.dp)
                     .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(9.dp))
+                    // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen layout.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), RoundedCornerShape(9.dp)) else Modifier)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onLayout(option) })
                     .testTag("layout-${option.name}"),
             ) {

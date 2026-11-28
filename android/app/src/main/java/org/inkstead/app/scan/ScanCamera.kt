@@ -446,7 +446,7 @@ internal object ScanStart {
 @Composable
 internal fun ScanStartScreen(onContinue: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
-    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart")) {
         // The design's bar: Not now and the title Scan.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s3)) {

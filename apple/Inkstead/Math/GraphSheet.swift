@@ -49,11 +49,11 @@ struct GraphSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     // A new graph is inserted; one on the page is saved (f12-graph).
-                    Button(isNew ? MathL10n.tr("Insert graph") : MathL10n.tr("Save graph")) {
+                    InkBarButton(isNew ? MathL10n.tr("Insert graph") : MathL10n.tr("Save graph")) {
                         model.saveGraph(objectID, fields: fields)
                         saved = true
                         dismiss()
@@ -107,7 +107,7 @@ struct GraphSheet: View {
             .environment(\.layoutDirection, .leftToRight)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the graph preview's frame, a picture
             )
             .contentShape(Rectangle())
             .gesture(panGesture(plot: plot, size: size))
@@ -207,6 +207,8 @@ struct GraphSheet: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .onSubmit(syncParameters)
+                            // The expression is math, left to right; the row and its message follow the language.
+                            .environment(\.layoutDirection, .leftToRight)
                     }
                     if let error = curveError(index) {
                         Text(verbatim: error)
@@ -214,13 +216,12 @@ struct GraphSheet: View {
                             .foregroundStyle(colors.danger)
                     }
                 }
-                .environment(\.layoutDirection, .leftToRight)
             }
             .onDelete { offsets in
                 fields.series.remove(atOffsets: offsets)
                 syncParameters()
             }
-            Button(MathL10n.tr("Add function"), systemImage: "plus") {
+            InkMenuItemButton(MathL10n.tr("Add function"), systemImage: "plus") {
                 let palette = ["#1F6FEB", "#D1453B", "#1E8E3E", "#8A3FFC", "#E37400", "#00687A"]
                 fields.series.append(.init(expr: "", color: palette[fields.series.count % palette.count], style: "solid"))
             }
@@ -246,16 +247,21 @@ struct GraphSheet: View {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                         Text(verbatim: "\(name) = \(engine.formatNumber(param.value, settings: settings))")
                             .font(.body.monospacedDigit())
-                        Slider(value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
+                        // The name and value stand above it; the range's ends below, as the system slider's labels were.
+                        InkSlider(Text(verbatim: name), value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
                             fields.params[name]?.value = value
                             traced = nil
-                        }), in: param.min...max(param.max, param.min + 1e-9)) {
-                            Text(verbatim: name)
-                        } minimumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.min, settings: settings)).font(.caption)
-                        } maximumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.max, settings: settings)).font(.caption)
+                        }), in: param.min...max(param.max, param.min + 1e-9),
+                                  valueText: Text(verbatim: engine.formatNumber(fields.params[name]?.value ?? param.value, settings: settings)),
+                                  labelHidden: true)
+                        HStack {
+                            Text(verbatim: engine.formatNumber(param.min, settings: settings))
+                            Spacer()
+                            Text(verbatim: engine.formatNumber(param.max, settings: settings))
                         }
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityHidden(true)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
@@ -271,10 +277,10 @@ struct GraphSheet: View {
 
     private var viewSection: some View {
         Section {
-            Toggle(MathL10n.tr("Grid"), isOn: $fields.grid)
-            Toggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
-            Toggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
-            Button(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise") {
+            InkToggle(MathL10n.tr("Grid"), isOn: $fields.grid)
+            InkToggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
+            InkToggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
+            InkMenuItemButton(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise") {
                 fields.xmin = -10
                 fields.xmax = 10
                 fields.ymin = nil
@@ -294,7 +300,7 @@ struct GraphSheet: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             ForEach(features, id: \.self) { feature in
-                Button {
+                InkMenuItemButton {
                     traced = (point: CGPoint(x: feature.x, y: feature.y), series: feature.series)
                 } label: {
                     HStack {

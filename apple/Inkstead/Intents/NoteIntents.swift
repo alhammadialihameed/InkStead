@@ -3,8 +3,8 @@
 import AppIntents
 import Foundation
 
-// ORG-20: New note, Add to a note, Open a note, Find notes, Start a
-// recording and Add a task, for Siri, Shortcuts and automations. The work is
+// ORG-20: New note, New notebook, Add to a note, Open a note, Find notes,
+// Start a recording and Add a task, for Siri, Shortcuts and automations. The work is
 // done by the core through `AssistantLibrary`; Open a note and Start a
 // recording open the app (which asks to unlock when app lock is on).
 
@@ -53,6 +53,22 @@ struct NewNoteIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let path = try AssistantLibrary.require().assistantNewNote(text: text ?? "", lock: AssistantLock.now)
+        return .result(value: path)
+    }
+}
+
+struct NewNotebookIntent: AppIntent {
+    static let title = LocalizedStringResource("New notebook", table: "Knowledge")
+
+    @Parameter(title: LocalizedStringResource("Title", table: "Knowledge"))
+    var name: String?
+
+    /// Makes the notebook in the library's top folder and opens it when the app is in front (or next
+    /// time it is); returns its path for Shortcuts.
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let path = try AssistantLibrary.require().assistantNewNotebook(title: name ?? "", lock: AssistantLock.now)
+        AssistantRequests.post(.open(path))
         return .result(value: path)
     }
 }
@@ -176,4 +192,15 @@ enum AssistantRequests {
         defer { pending = nil }
         return pending
     }
+
+    /// What the app's frame takes. Nothing while the app only hosts the unit
+    /// tests: they post and take the request themselves, and the running
+    /// app took it first (AssistantTests failed on both devices).
+    @MainActor
+    static func takeForApp() -> AssistantRequest? {
+        guard !hostsUnitTests else { return nil }
+        return take()
+    }
+
+    private static let hostsUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 }

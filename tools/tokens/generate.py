@@ -800,9 +800,86 @@ def scale_name(name: str) -> str:
 # ---------------------------------------------------------------- driver
 
 
+# Kotlin that builds the theme colors by hand (Increase contrast, `withMoreContrast()` in InkDesign) must pass every
+# theme color by name: a new token missing there stops the Android app compiling, as answer-ink did (db7b1eaf, fixed
+# in #916). Checked whenever the tokens are generated or checked, so the token change itself names the place.
+KOTLIN_SOURCES = Path("android")
+KOTLIN_COLORS_CALL = "InkTokens.Colors("
+
+
+def kotlin_named_args(text: str, start: int) -> tuple[set[str], bool]:
+    """The named arguments of the call whose "(" is at text[start], and whether it has positional ones."""
+    depth, i, arg, args = 0, start, [], []
+    while i < len(text):
+        ch = text[i]
+        if text.startswith("//", i):
+            i = text.find("\n", i)
+            if i < 0:
+                break
+            continue
+        if ch in "([{":
+            depth += 1
+            if depth == 1:
+                i += 1
+                continue
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append("".join(arg))
+                break
+        elif ch == "," and depth == 1:
+            args.append("".join(arg))
+            arg = []
+            i += 1
+            continue
+        arg.append(ch)
+        i += 1
+    named, positional = set(), False
+    for a in (a.strip() for a in args):
+        if not a:
+            continue
+        m = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)", a)
+        if m:
+            named.add(m.group(1))
+        else:
+            positional = True
+    return named, positional
+
+
+def hand_color_maps(root: Path, color_names: list[str]) -> list[str]:
+    """Every hand-built InkTokens.Colors in the Android sources that leaves out (or names a gone) theme color."""
+    want = {camel(n) for n in color_names}
+    problems = []
+    base = root / KOTLIN_SOURCES
+    if not base.is_dir():
+        return problems
+    for path in sorted(base.rglob("*.kt")):
+        rel = path.relative_to(root)
+        if rel == KOTLIN_OUT or "build" in rel.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        at = text.find(KOTLIN_COLORS_CALL)
+        while at >= 0:
+            named, positional = kotlin_named_args(text, at + len(KOTLIN_COLORS_CALL) - 1)
+            line = text.count("\n", 0, at) + 1
+            if positional:
+                problems.append(f"{rel}:{line}: pass the theme colors by name")
+            else:
+                missing, gone = sorted(want - named), sorted(named - want)
+                if missing:
+                    problems.append(f"{rel}:{line}: InkTokens.Colors without {', '.join(missing)}")
+                if gone:
+                    problems.append(f"{rel}:{line}: InkTokens.Colors names colors that are no longer tokens: {', '.join(gone)}")
+            at = text.find(KOTLIN_COLORS_CALL, at + 1)
+    return problems
+
+
 def generate(root: Path = ROOT) -> dict[Path, str]:
     """Return the content of every generated file, keyed by path relative to root."""
     model = load_model(root)
+    problems = hand_color_maps(root, [n for n, _ in model.themes[THEMES[0]]])
+    if problems:
+        raise TokenError("theme colors built by hand must pass every color token:\n  " + "\n  ".join(problems))
     arkts_text = arkts(model)
     return {SWIFT_OUT: swift(model), KOTLIN_OUT: kotlin(model), ARKTS_OUT: arkts_text,
             ARKTS_FORWARD: arkts_forward(arkts_text)}

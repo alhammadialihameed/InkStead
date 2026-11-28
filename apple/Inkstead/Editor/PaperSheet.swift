@@ -180,7 +180,7 @@ struct TemplatePickerSheet: View {
                     paper.template = name
                 } label: {
                     VStack(spacing: Tokens.Spacing.s2) {
-                        TemplatePreview(name: name, pageSize: paper.pointSize, paperColor: paper.color)
+                        TemplatePreview(name: name, pageSize: paper.pointSize, paperColor: paper.color, rtl: model.isRightToLeft)
                             .frame(width: 104, height: min(138, previewSize.height))
                             .frame(height: 138)
                             .padding(3)
@@ -273,7 +273,7 @@ struct TemplatePickerSheet: View {
         } label: {
             Circle()
                 .fill(Color(uiColor: PaperColors.uiColor(hex)))
-                .overlay(Circle().strokeBorder(selected ? Color.clear : colors.outline, lineWidth: 1))
+                .overlay(Circle().strokeBorder(selected ? Color.clear : colors.outlineStrong, lineWidth: 1))
                 .frame(width: 30, height: 30)
                 .padding(4)
                 .overlay(Circle().strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 2))
@@ -353,7 +353,7 @@ struct FlowChips: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 34)
                     .background(Capsule().fill(on ? colors.onSurface : colors.surfaceRaised))
-                    .overlay(Capsule().strokeBorder(on ? Color.clear : colors.outline, lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(on ? Color.clear : colors.outlineStrong, lineWidth: 1))
                     .contentShape(Capsule())
             }
             .accessibilityAddTraits(on ? .isSelected : [])
