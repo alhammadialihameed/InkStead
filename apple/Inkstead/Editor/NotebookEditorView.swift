@@ -919,6 +919,19 @@ private struct EditorTitleBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.titleBar")
         .readsAIState(aiService, into: $aiState)
+        // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
+        .onChange(of: wantsLiveTranscript, initial: true) { _, wanted in
+            recorder.updateLiveTranscript(wanted, speech: model.speechLibrary)
+        }
+    }
+
+    private var wantsLiveTranscript: Bool {
+        RecordingController.wantsLiveTranscript(
+            recording: recorder.isRecording(in: model.notebookID),
+            askShown: askRecordingAllowed != nil,
+            liveSetting: SpeechSettings.shared.liveTranscript,
+            voiceNoteRecording: VoiceNoteRecorder.shared.isRecording
+        )
     }
 
     private var recorder: RecordingController { .shared }

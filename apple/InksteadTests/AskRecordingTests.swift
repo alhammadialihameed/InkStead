@@ -79,5 +79,25 @@ final class AskRecordingTests: XCTestCase {
         XCTAssertEqual(PendingRecordingQuestions.load(id)?.questions, [q], "not kept in memory")
         XCTAssertEqual(PendingRecordingQuestions.load(id)?.inMemoryOnly, true)
     }
+
+    /// A notebook recording feeds the live transcript only while Ask can be shown and the setting is on, and never
+    /// while a voice note holds the core's one live transcript.
+    func testANotebookRecordingFeedsTheLiveTranscriptOnlyWhenAskCanUseIt() {
+        let wants = RecordingController.wantsLiveTranscript
+        XCTAssertTrue(wants(true, true, true, false))
+        XCTAssertFalse(wants(false, true, true, false), "fed without a recording")
+        XCTAssertFalse(wants(true, false, true, false), "fed while Ask is not shown (AI or its switch off)")
+        XCTAssertFalse(wants(true, true, false, false), "fed with Settings › Speech › Live transcript off")
+        XCTAssertFalse(wants(true, true, true, true), "fed while a voice note records")
+    }
+
+    @MainActor
+    func testNothingIsFedWithoutARecordingRunning() {
+        let controller = RecordingController()
+        controller.updateLiveTranscript(true, speech: StubLibraryBackend())
+        XCTAssertFalse(controller.feedsLiveTranscript, "the live transcript started with no recording")
+        controller.updateLiveTranscript(false, speech: nil)
+        XCTAssertFalse(controller.feedsLiveTranscript)
+    }
 }
 
