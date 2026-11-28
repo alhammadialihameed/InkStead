@@ -132,7 +132,9 @@ enum TestWindow {
     @MainActor
     static func narrow(_ scene: UIWindowScene, width: CGFloat) {
         let sizeClass: UIUserInterfaceSizeClass = FoldLayout.iPadSizeClass(width: width) == .compact ? .compact : .regular
-        if scene.traitOverrides.horizontalSizeClass != sizeClass {
+        // Reading an override that was never set throws (iOS 18: "no override"), so ask first.
+        let overrides = scene.traitOverrides
+        if !overrides.contains(UITraitHorizontalSizeClass.self) || overrides.horizontalSizeClass != sizeClass {
             scene.traitOverrides.horizontalSizeClass = sizeClass
         }
         let screen = scene.coordinateSpace.bounds
