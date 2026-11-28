@@ -10,7 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { toolIcon, toolLabel } from '../editor/PenState';
 import { InkIcon } from './InkIcon';
 import { inkSheet, inkTimePicker } from '../design/SheetStyle';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkSegment, InkSegmentedControl, InkSlider, InkSwitch } from 'inkdesign';
 
 const POSITIONS: string[] = ['top', 'left', 'right', 'floating'];
 
@@ -192,25 +192,13 @@ export struct DisplaySettingsSection {
           .padding({ left: Spacing.s4, right: Spacing.s4 })
           .id('toolbarPhoneNote')
       } else {
-      Row({ space: 2 }) {
-        ForEach(POSITIONS, (p: string) => {
-          Text(positionLabel(p))
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.layout().position === p ? this.c().onAccentContainer : this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(Size.hitTarget - 8)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.layout().position === p ? this.c().accentContainer : Color.Transparent)
-            .id(`position-${p}`)
-            .onClick(() => DisplaySettings.setPosition(p))
-        }, (p: string) => p)
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      // InkSegmentedControl: the accent pill reads on the track (harmony-contrast.md, 1c).
+      InkSegmentedControl({
+        segments: POSITIONS.map((p: string): InkSegment => new InkSegment(positionLabel(p))),
+        selected: Math.max(0, POSITIONS.indexOf(this.layout().position)),
+        onSelect: (index: number) => DisplaySettings.setPosition(POSITIONS[index])
+      })
+      .id('toolbarPosition')
       .margin({ left: Spacing.s4, right: Spacing.s4 })
       }
 

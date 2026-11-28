@@ -18,7 +18,13 @@ import {
 } from './BackupModel';
 import { NextcloudSignIn } from './NextcloudSignIn';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSegment,
+  InkSegmentedControl,
+  InkTextField
+} from 'inkdesign';
 
 /** Opens a page in the system browser. */
 export function openInBrowser(context: common.UIAbilityContext, url: string): Promise<void> {
@@ -77,14 +83,16 @@ export struct WebDavSignIn {
 
   build() {
     Column({ space: Spacing.s3 }) {
-      Row({ space: 2 }) {
-        this.modeTab('nextcloud', 'Nextcloud')
-        this.modeTab('webdav', $r('app.string.wd_other'))
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      InkSegmentedControl({
+        segments: [new InkSegment('Nextcloud'), new InkSegment($r('app.string.wd_other'))],
+        selected: this.mode === 'webdav' ? 1 : 0,
+        available: !this.busy && this.phase !== 'browser' && this.phase !== 'starting',
+        onSelect: (index: number) => {
+          this.mode = index === 1 ? 'webdav' : 'nextcloud';
+          this.flowError = '';
+        }
+      })
+      .id(`${this.idPrefix}Mode`)
 
       if (this.mode === 'nextcloud') {
         this.nextcloudContent()
@@ -101,25 +109,6 @@ export struct WebDavSignIn {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  modeTab(key: string, label: ResourceStr) {
-    Text(label)
-      .fontSize(TypeSize.subhead)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.mode === key ? this.c().onAccentContainer : this.c().onSurface)
-      .textAlign(TextAlign.Center)
-      .layoutWeight(1)
-      .height(Size.hitTarget - 8)
-      .borderRadius(Radius.m)
-      .backgroundColor(this.mode === key ? this.c().accentContainer : Color.Transparent)
-      .enabled(!this.busy && this.phase !== 'browser' && this.phase !== 'starting')
-      .onClick(() => {
-        this.mode = key;
-        this.flowError = '';
-      })
-      .id(`${this.idPrefix}Mode-${key}`)
   }
 
   @Builder
