@@ -35,7 +35,7 @@ struct AudioGlassSurface<S: InsettableShape>: ViewModifier {
     private func filled(_ content: Content) -> some View {
         content
             .background(shape.fill(colors.surfaceRaised))
-            .overlay(shape.strokeBorder(colors.outline))
+            .overlay(shape.strokeBorder(colors.outlineStrong))
     }
 }
 
@@ -116,6 +116,8 @@ struct AudioPlayerBar: View {
                 if let recording { player.isPlaying ? player.pause() : model.play(recording, from: nil) }
             }
             .accessibilityIdentifier("audio.play")
+            // The bar's controls stop growing at AX2: a long press shows their names large (Large Content Viewer).
+            .largeToolbarLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
             round(icon: "goforward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Forward %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.forward") {
                 player.skip(by: AudioSettings.shared.skipSeconds)
             }
@@ -151,6 +153,7 @@ struct AudioPlayerBar: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Recordings"))
+        .largeToolbarLabel(Text(audio: "Recordings"))
         .accessibilityValue(Text(verbatim: recording?.title ?? ""))
         .accessibilityIdentifier("audio.recordings")
         .popover(isPresented: $showsList) {
@@ -189,6 +192,7 @@ struct AudioPlayerBar: View {
             }
         }
         .accessibilityLabel(Text(audio: "Playback speed"))
+        .largeToolbarLabel(Text(audio: "Playback speed"))
         .accessibilityValue(Text(verbatim: AudioSettings.speedLabel(player.rate)))
         .accessibilityIdentifier("audio.speed")
     }
@@ -203,6 +207,7 @@ struct AudioPlayerBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Playback options"))
+        .largeToolbarLabel(Text(audio: "Playback options"))
         .accessibilityIdentifier("audio.options")
     }
 
@@ -215,6 +220,7 @@ struct AudioPlayerBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Hide player"))
+        .largeToolbarLabel(Text(audio: "Hide player"))
         .accessibilityIdentifier("audio.hide")
     }
 
@@ -228,6 +234,7 @@ struct AudioPlayerBar: View {
         }
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
+        .largeToolbarLabel(Text(verbatim: label))
     }
 }
 
@@ -676,7 +683,7 @@ struct RecordingsList: View {
                         Text(verbatim: recording.title)
                             .font(.subheadline.weight(current ? .semibold : .regular))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Text(verbatim: RecordingRowMeta.text(
                             date: recording.startDate, durationMs: recording.durationMs, imported: recording.isImport,
                             local: local, isPad: isPad
@@ -782,7 +789,7 @@ struct StrokeAudioMenu: View {
             Text(verbatim: AudioL10n.format("Written at %@ · %@", AudioTime.clock(menu.hit.atMs), menu.recordingTitle))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
                 .padding(.bottom, 8)
@@ -803,7 +810,7 @@ struct StrokeAudioMenu: View {
         .padding(6)
         .frame(width: 280)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outlineStrong))
         .shadow(color: .black.opacity(0.16), radius: 22, y: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.menu")

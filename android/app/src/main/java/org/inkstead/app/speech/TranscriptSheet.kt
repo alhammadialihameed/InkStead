@@ -150,10 +150,13 @@ fun TranscriptPanel(
     modifier: Modifier = Modifier,
     recordings: List<Recording> = emptyList(),
     onPick: ((Recording) -> Unit)? = null,
+    /** Flow 5 R3: the player, in the panel's foot while the panel lies over the page. */
+    foot: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     Column(modifier.fillMaxHeight().background(ink.surface).testTag("transcriptPanel")) {
         TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = true, recordings = recordings, onPick = onPick)
+        foot?.invoke()
     }
 }
 

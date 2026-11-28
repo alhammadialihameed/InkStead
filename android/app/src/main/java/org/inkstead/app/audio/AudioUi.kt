@@ -238,7 +238,7 @@ fun RecordingCard(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier.size(34.dp), tint = ink.onSurfaceMuted)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier, tint = ink.onSurfaceMuted)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -871,6 +871,8 @@ fun PlaybackOptions(
                         shape = RoundedCornerShape(8.dp),
                         color = if (on) ink.accentContainer else ink.surfaceSunken,
                         contentColor = if (on) ink.onAccentContainer else ink.onSurface,
+                        // Phase 5 (M3 sizes, 5.7): the accent edge carries the choice.
+                        border = if (on) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.TagChipTokens.selectedEdge(ink)) else null,
                         modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 50.dp).testTag("leadIn-$s"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
@@ -961,8 +963,8 @@ fun RecordingsPanel(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.size(36.dp).testTag("importAudio"), tint = ink.onSurface)
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.size(36.dp), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.testTag("importAudio"), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier, tint = ink.onSurface)
             }
             HorizontalDivider(color = ink.outline)
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(10.dp)) {
@@ -1005,6 +1007,8 @@ private fun RecordingRow(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) ink.surfaceRaised else Color.Transparent,
         shadowElevation = if (selected) 2.dp else 0.dp,
+        // Phase 5 (M3 sizes, 5.6): the chosen recording has the list's accent edge (raised on raised is 1.0:1).
+        border = if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink)) else null,
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).testTag("recording-${rec.id}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp)) {

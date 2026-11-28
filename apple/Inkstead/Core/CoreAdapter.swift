@@ -903,6 +903,11 @@ extension CoreLibraryBackend: AssistantBackend {
             path: path, text: text, appLocked: appLocked, capturesWhileLocked: capturesWhileLocked)
     }
 
+    func assistantNewNotebook(title: String, lock: AssistantLock) throws -> String {
+        if lock.appLocked { throw AssistantFailure.locked }
+        return try createNotebook(in: "", title: AssistantLibrary.notebookTitle(title)).path
+    }
+
     func assistantAddTask(_ text: String, due: String?, lock: AssistantLock) throws {
         _ = try library.assistantAddTask(
             text: text, due: due, appLocked: lock.appLocked, capturesWhileLocked: lock.capturesWhileLocked)

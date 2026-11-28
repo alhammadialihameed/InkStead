@@ -47,6 +47,29 @@
         }
       }
     },
+    "Make a notebook in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a notebook in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een notitieboek in ${applicationName}"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ دفترًا في ${applicationName}"
+          }
+        }
+      }
+    },
     "New ${applicationName} note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -66,6 +89,52 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ملاحظة جديدة في ${applicationName}"
+          }
+        }
+      }
+    },
+    "New notebook in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New notebook in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw notitieboek in ${applicationName}"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر جديد في ${applicationName}"
+          }
+        }
+      }
+    },
+    "Open a note in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a note in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een notitie in ${applicationName}"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح ملاحظة في ${applicationName}"
           }
         }
       }

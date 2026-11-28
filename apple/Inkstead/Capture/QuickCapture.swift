@@ -26,6 +26,20 @@ struct InksteadShortcuts: AppShortcutsProvider {
             shortTitle: LocalizedStringResource("Find notes", table: "Knowledge"),
             systemImageName: "magnifyingglass"
         )
+        // Siri asks which note, and finds it with the note query (titles only, never a locked or
+        // encrypted one).
+        AppShortcut(
+            intent: OpenNoteIntent(),
+            phrases: ["Open a note in \(.applicationName)"],
+            shortTitle: LocalizedStringResource("Open a note", table: "Knowledge"),
+            systemImageName: "doc.text"
+        )
+        AppShortcut(
+            intent: NewNotebookIntent(),
+            phrases: ["New notebook in \(.applicationName)", "Make a notebook in \(.applicationName)"],
+            shortTitle: LocalizedStringResource("New notebook", table: "Knowledge"),
+            systemImageName: "book.closed"
+        )
         AppShortcut(
             intent: AddTaskIntent(),
             phrases: ["Add a task in \(.applicationName)"],
