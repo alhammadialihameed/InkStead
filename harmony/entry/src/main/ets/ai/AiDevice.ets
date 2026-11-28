@@ -111,6 +111,21 @@ export function noteViewsShow(ai: AiAssistant | undefined): boolean {
   }
 }
 
+/**
+ * Whether Study's Make cards offers "Make cards from a note" (LRN-16): AI on, "Cards and quiz questions" on, an engine
+ * for cards, and a core that makes them. Otherwise Make cards is the plain button (the lasso).
+ */
+export function cardsFromNoteShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined || typeof ai.prepareCards !== 'function') {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'generateCards') && ai.engineConfig('quiz').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
 export function engineOf(ai: AiAssistant, feature: AiFeature | null): AiEngineConfig {
   return ai.engineConfig(feature);
 }
