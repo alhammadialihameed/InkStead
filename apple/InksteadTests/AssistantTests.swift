@@ -61,6 +61,61 @@ final class AssistantNotebookTests: XCTestCase {
     }
 }
 
+/// ORG-20: the intents themselves run, as Siri and Shortcuts run them, against the stub library.
+final class AssistantIntentTests: XCTestCase {
+    private var previous: AssistantBackend?
+
+    @MainActor
+    override func setUp() {
+        previous = AssistantLibrary.current
+        AssistantLibrary.current = StubLibraryBackend.shared
+        _ = AssistantRequests.take()
+    }
+
+    @MainActor
+    override func tearDown() {
+        AssistantLibrary.current = previous
+        _ = AssistantRequests.take()
+    }
+
+    @MainActor
+    func testNewNotebookIntentMakesAndOpensTheNotebook() async throws {
+        var intent = NewNotebookIntent()
+        intent.name = "From Siri"
+        _ = try await intent.perform()
+        guard case .open(let path) = AssistantRequests.take() else {
+            return XCTFail("New notebook did not ask the app to open the notebook")
+        }
+        let entry = try StubLibraryBackend.shared.item(path)
+        XCTAssertEqual(entry.kind, .notebook)
+        XCTAssertEqual(entry.name, "From Siri")
+    }
+
+    @MainActor
+    func testNewNoteIntentWritesTheText() async throws {
+        let before = Set(try StubLibraryBackend.shared.listFolder("", sort: SortSpec()).map(\.path))
+        var intent = NewNoteIntent()
+        intent.text = "Said to Siri."
+        _ = try await intent.perform()
+        let made = try StubLibraryBackend.shared.listFolder("", sort: SortSpec()).map(\.path).filter { !before.contains($0) }
+        XCTAssertEqual(made.count, 1)
+        XCTAssertEqual(try StubLibraryBackend.shared.openNote(made[0]).text(), "Said to Siri.")
+    }
+
+    @MainActor
+    func testAnIntentWithoutALibrarySaysSo() async {
+        AssistantLibrary.current = nil
+        var intent = NewNotebookIntent()
+        intent.name = "Nowhere"
+        do {
+            _ = try await intent.perform()
+            XCTFail("New notebook ran without a library")
+        } catch {
+            XCTAssertEqual(error as? AssistantFailure, .noLibrary)
+        }
+    }
+}
+
 /// ORG-20: the App Shortcuts Siri offers; the system takes at most ten.
 final class AppShortcutsTests: XCTestCase {
     func testThereAreAtMostTenShortcuts() {
