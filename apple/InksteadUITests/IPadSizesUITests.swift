@@ -32,7 +32,7 @@ final class IPadSizesUITests: XCTestCase {
     @MainActor
     func testTheTrayMovesToolsIntoMoreTools() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad windows")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
         let width: CGFloat = 700
         let app = XCUIApplication()
         app.launchArguments += ["-ui.windowWidth", "\(Int(width))", "-tray.narrowMode", "more"] + UITestLaunch.fresh()
@@ -40,8 +40,9 @@ final class IPadSizesUITests: XCTestCase {
         app.launch()
         PhoneLibrary.openNotebook(app)
 
-        let screen = app.windows.firstMatch.frame
-        let left = screen.midX - width / 2, right = screen.midX + width / 2
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(window.width, width, accuracy: 0.5, "the window is not \(Int(width)) pt wide")
+        let left = window.minX, right = window.maxX
         let tray = app.otherElements["toolTray"].firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 10), "no tray")
         let more = tray.buttons["tool.more"].firstMatch
