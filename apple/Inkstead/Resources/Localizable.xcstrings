@@ -31338,6 +31338,29 @@
         }
       }
     },
+    "Edit address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit address"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres aanpassen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل العنوان"
+          }
+        }
+      }
+    },
     "Use WebDAV or Nextcloud" : {
       "extractionState" : "manual",
       "localizations" : {

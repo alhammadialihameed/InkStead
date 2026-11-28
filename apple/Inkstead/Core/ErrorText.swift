@@ -27,4 +27,14 @@ extension Error {
         #endif
         return localizedDescription
     }
+
+    /// The core refused a plain http:// address outside the person's own
+    /// network (#877). Decided on the error kind, never on its text.
+    var needsHttps: Bool {
+        #if canImport(InksteadCore)
+        if let error = self as? InksteadError, case .InsecureTransport = error { return true }
+        #endif
+        if let error = self as? StubError, case .insecureTransport = error { return true }
+        return false
+    }
 }
