@@ -50,7 +50,10 @@ final class IPadSizesUITests: XCTestCase {
         let parts = [bar.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editor.'")),
                      app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.'"))]
         for query in parts {
-            for button in query.allElementsBoundByIndex where button.exists && button.isHittable {
+            // On screen by frame, not isHittable: XCUITest's hit test looks at the full screen, so in the narrowed
+            // window it said "not hittable" for buttons plainly there (C4: 2 of 10). Off-screen ones (a closed panel)
+            // have frames that miss the window's rows and are left out.
+            for button in query.allElementsBoundByIndex where button.exists && onScreen(button.frame, in: window) {
                 let frame = button.frame
                 let name = button.identifier
                 XCTAssertGreaterThanOrEqual(frame.minX, left - 0.5, "\(name) starts left of the \(Int(width)) pt window")
@@ -65,8 +68,15 @@ final class IPadSizesUITests: XCTestCase {
         // What doesn't fit goes into More, which opens (HIG: Toolbars).
         let more = app.buttons["editor.more"].firstMatch
         XCTAssertTrue(more.exists, "no More in the title bar")
-        more.tap()
+        // By its middle, for the same hit-test reason.
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.descendants(matching: .any)["editor.moreMenu"].firstMatch.waitForExistence(timeout: 5), "More did not open")
+    }
+
+    /// A frame that is shown: not empty, and level with the window (its top and bottom inside the window's).
+    private func onScreen(_ frame: CGRect, in window: CGRect) -> Bool {
+        !frame.isEmpty && frame.minY >= window.minY - 0.5 && frame.maxY <= window.maxY + 0.5
+            && frame.maxX > window.minX - 200 && frame.minX < window.maxX + 200
     }
 
     @MainActor
