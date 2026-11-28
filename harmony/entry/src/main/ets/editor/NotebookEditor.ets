@@ -448,6 +448,8 @@ export struct NotebookEditor {
   @State audioRev: number = 0;
   /** Flow 5: the audio capsule under the title bar, or its pill when hidden. */
   @State playerShown: boolean = true;
+  /** A lasso selection with its bar is showing: the player tucks into its pill at the top (flow 5 R3). */
+  @State selectionShown: boolean = false;
   /** Flow 5: the transcript beside the page. */
   @State transcriptOpen: boolean = false;
   /** Skip silence in the player's options (flow 5, Main). */
@@ -1189,10 +1191,10 @@ export struct NotebookEditor {
     AudioPrefs.set('audio.skipSilence', on ? 1 : 0);
   }
 
-  /** The audio capsule under the title bar, or the pill that shows it again (flow 5). */
+  /** The audio capsule above the pen tray, or the pill that shows it again (flow 5 R3). */
   @Builder
   playerOverlay() {
-    if (this.playerShown) {
+    if (this.playerShown && !this.selectionShown) {
       PlayerCapsule({
         title: this.selectedTitle(),
         playing: this.audioPlaying,
@@ -1478,10 +1480,12 @@ export struct NotebookEditor {
               }
               .width('100%')
               .alignItems(HorizontalAlign.Center)
-              .padding({ left: Spacing.s4, right: Spacing.s4, bottom: 8 })
-              .position({ x: 0, y: '100%' })
-              .markAnchor({ x: 0, y: '100%' })
-              .offset({ y: -PLAYER_ABOVE_TRAY })
+              // While the lasso bar shows above the tray, the player waits as its pill at the top.
+              .padding({ left: Spacing.s4, right: Spacing.s4, top: this.selectionShown ? 8 : 0,
+                bottom: this.selectionShown ? 0 : 8 })
+              .position({ x: 0, y: this.selectionShown ? 0 : '100%' })
+              .markAnchor({ x: 0, y: this.selectionShown ? 0 : '100%' })
+              .offset({ y: this.selectionShown ? 0 : -PLAYER_ABOVE_TRAY })
               .zIndex(3)
             }
 
@@ -5073,6 +5077,7 @@ export struct NotebookEditor {
     if (c === undefined) {
       return;
     }
+    this.selectionShown = this.handle.input?.hasSelection() ?? false;
     // Only lists the controller replaced: a stroke changes none, and a new list builds the Pages panel again.
     if (this.pagesMirror.changed(c.pages)) {
       this.pages = c.pages.slice();
