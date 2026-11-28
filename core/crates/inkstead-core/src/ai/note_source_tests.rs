@@ -518,3 +518,129 @@ fn a_note_view_and_an_older_view_have_no_page_changes() {
     assert!(a.views_of(&path).unwrap()[0].page_versions.is_empty());
     assert!(a.view_changes(&view).unwrap().is_empty());
 }
+
+// Recordings and pictures as sources.
+
+fn lab_with_text(lib: &Library) -> (String, crate::ids::NotebookId) {
+    let (book, id) = notebook(lib);
+    write_page_text(lib, &book, 0, "Osmosis moves water across membranes");
+    (book, id)
+}
+
+#[test]
+fn a_notebook_recording_is_a_source_and_its_transcript_feeds_the_view() {
+    let (_d, lib, a, _) = setup();
+    let (book, id) = lab_with_text(&lib);
+    let src = tempfile::tempdir().unwrap();
+    let aac = src.path().join("talk.aac");
+    std::fs::write(&aac, include_bytes!("../../tests/fixtures/tone.aac")).unwrap();
+    let rec = lib.import_recording(&id, &aac, "Lab talk").unwrap();
+    let audio = format!("{book}/audio/{}", rec.file);
+    let before = make(&a, &book, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    // No transcript yet: the recording is listed, the view is unchanged.
+    assert!(!a.views_of(&book).unwrap()[0].out_of_date);
+    let abs = crate::paths::fs_path(lib.root(), &audio);
+    let (vtt, _) = crate::speech::sidecar::paths_for(&abs);
+    std::fs::write(
+        &vtt,
+        "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nThe pendulum swings slowly back and forth.\n",
+    )
+    .unwrap();
+
+    let list = a.note_sources(&book).unwrap();
+    let r = list
+        .iter()
+        .find(|s| s.kind == NoteSourceKind::Recording)
+        .unwrap();
+    assert_eq!(r.kind.as_str(), "recording");
+    assert_eq!(r.id, format!("recording:{audio}"));
+    assert_eq!(r.title, "Lab talk");
+    assert_eq!(r.path, audio);
+    // The transcript changes what the view reads.
+    assert!(a.views_of(&book).unwrap()[0].out_of_date);
+
+    let plan = a
+        .prepare_view(&book, &ViewSpec::BuiltIn(ViewKind::KeyPoints))
+        .unwrap();
+    let t = plan.items.iter().find(|i| i.path == audio).unwrap();
+    assert_eq!(t.label, "Lab talk, 0:01");
+    let view = make(&a, &book, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    assert_eq!(view, before);
+    let text = read(&lib, &view);
+    assert!(text.contains(&format!("[[{audio}#t=1|")), "{text}");
+}
+
+#[test]
+fn a_picture_on_a_page_is_a_source_with_its_alt_text() {
+    let (_d, lib, a, _) = setup();
+    let (book, id) = lab_with_text(&lib);
+    let page = {
+        let b = lib.open_notebook_shared(&id).unwrap();
+        let b = super::lock(&b);
+        let page = b.pages()[0].id.clone();
+        let editor = b.open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        ed.add_object(r#"{"type":"image","src":"assets/cell.png","x":100,"y":200,"w":120,"h":80,"alt":"Mitochondria make the cell's ATP"}"#)
+            .unwrap();
+        ed.save().unwrap();
+        page.as_str().to_owned()
+    };
+    let list = a.note_sources(&book).unwrap();
+    let p = list
+        .iter()
+        .find(|s| s.kind == NoteSourceKind::Picture)
+        .unwrap();
+    assert_eq!(p.kind.as_str(), "picture");
+    assert_eq!(p.path, format!("{book}/assets/cell.png"));
+    assert_eq!(p.page_id.as_deref(), Some(page.as_str()));
+    assert_eq!(p.title, "cell.png");
+
+    let plan = a
+        .prepare_view(&book, &ViewSpec::BuiltIn(ViewKind::KeyPoints))
+        .unwrap();
+    let item = plan
+        .items
+        .iter()
+        .find(|i| i.text.contains("Mitochondria"))
+        .unwrap();
+    assert_eq!(item.path, book);
+    assert!(
+        matches!(&item.anchor, super::sources::Anchor::Page { page_id, .. } if *page_id == page)
+    );
+}
+
+#[test]
+fn a_picture_in_a_note_is_a_source() {
+    let (_d, lib, a, path) = setup();
+    let before = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    std::fs::create_dir_all(crate::paths::fs_path(lib.root(), "Biology/_media")).unwrap();
+    std::fs::write(
+        crate::paths::fs_path(lib.root(), "Biology/_media/cell.png"),
+        b"\x89PNG\r\n\x1a\nfake",
+    )
+    .unwrap();
+    let note = lib.open_note(&path).unwrap();
+    note.set_text(&format!(
+        "{NOTE}\n![A cell with its nucleus and mitochondria](_media/cell.png)\n"
+    ));
+    note.save().unwrap();
+    let list = a.note_sources(&path).unwrap();
+    let p = list
+        .iter()
+        .find(|s| s.kind == NoteSourceKind::Picture)
+        .unwrap();
+    assert_eq!(p.path, "Biology/_media/cell.png");
+    assert_eq!(p.page_id, None);
+    let plan = a
+        .prepare_view(&path, &ViewSpec::BuiltIn(ViewKind::KeyPoints))
+        .unwrap();
+    let pic: Vec<_> = plan
+        .items
+        .iter()
+        .filter(|i| i.kind == super::sources::SourceKind::Ocr)
+        .collect();
+    assert_eq!(pic.len(), 1);
+    assert!(pic[0].text.contains("nucleus and mitochondria"));
+    let again = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    assert_eq!(again, before);
+}

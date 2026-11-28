@@ -632,10 +632,20 @@ impl Assistant {
     /// them keeps the version it always had.
     pub fn note_version(&self, path: &str) -> Result<String, AiError> {
         let (item, segs) = self.sources_of(path)?;
+        let media = self
+            .lib
+            .item(&item.path)
+            .map(|i| self.media_of(&i))
+            .unwrap_or_default();
         let web = self.web_source_texts(&item.path);
         Ok(version_of(
             segs.iter()
                 .map(|s| s.text.as_str())
+                .chain(
+                    media
+                        .iter()
+                        .flat_map(|m| m.segments.iter().map(|s| s.text.as_str())),
+                )
                 .chain(web.iter().map(|w| w.text.as_str())),
         ))
     }
@@ -670,11 +680,42 @@ impl Assistant {
         Ok(plan)
     }
 
-    /// The passages of the note's web sources, numbered after the note's
-    /// own, with the page's title as their label.
+    /// The passages of the note's recordings, pictures and web sources,
+    /// numbered after the note's own; a web page has its title as label.
     fn add_web_items(&self, plan: &mut Plan, note: &str) {
         let mut n = u32::try_from(plan.items.len()).unwrap_or(u32::MAX);
         let mut added = false;
+        // Recordings and pictures first, in the note's own order.
+        let media = self
+            .lib
+            .item(note)
+            .map(|i| self.media_of(&i))
+            .unwrap_or_default();
+        for m in media {
+            for p in passages(&m.path, &m.segments, PASSAGE_TOKENS) {
+                n = n.saturating_add(1);
+                let label = match &p.anchor {
+                    Anchor::Time { ms, .. } => format!(
+                        "{}, {}",
+                        m.title,
+                        super::live::clock(u64::try_from(*ms).unwrap_or(0))
+                    ),
+                    _ => super::plan::label_of(&p.path, &p.anchor),
+                };
+                plan.items.push(PlanItem {
+                    id: p.id,
+                    n,
+                    path: p.path,
+                    kind: p.kind,
+                    anchor: p.anchor,
+                    label,
+                    text: p.text,
+                    tokens: p.tokens,
+                    included: true,
+                });
+                added = true;
+            }
+        }
         for web in self.web_source_texts(note) {
             for p in passages(&web.path, &markdown_segments(&web.text), PASSAGE_TOKENS) {
                 n = n.saturating_add(1);

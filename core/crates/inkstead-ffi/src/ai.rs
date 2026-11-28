@@ -1707,12 +1707,14 @@ impl From<ai::SavedView> for AiSavedView {
 /// A source of a note's views (flow 14, S5).
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AiNoteSource {
-    /// `note`, `pdf`, `page:<page id>` or `web:<file name>`.
+    /// `note`, `pdf`, `page:<page id>`, `recording:<audio path>`,
+    /// `picture:<picture path>` or `web:<file name>`.
     pub id: String,
-    /// `note`, `page`, `pdf` or `web`.
+    /// `note`, `page`, `pdf`, `recording`, `picture` or `web`.
     pub kind: String,
     pub title: String,
-    /// The note, the notebook, or the web source's file.
+    /// The note, the notebook, the recording's or picture's file, or the
+    /// web source's file.
     pub path: String,
     pub page_id: Option<String>,
     pub url: Option<String>,
@@ -1865,8 +1867,8 @@ impl AiAssistant {
     /// `Dispatchers.IO`), as for `saveWebNote`.
     ///
     /// Consent: only on the person's own request, when they typed or pasted
-    /// the address under "Add a web page" in the note's sources and chose
-    /// "Save as note" (DOC-16 step 1). Never on the app's own initiative.
+    /// the address under "Add a web page" in the note's sources and tapped
+    /// Add (DOC-16 step 1). Never on the app's own initiative.
     pub fn add_web_source(&self, path: String, url: String) -> Result<AiNoteSource, AiError> {
         Ok(self
             .inner

@@ -3113,11 +3113,11 @@ export interface AiViewCopy {
 
 /** Flow 14 (S5): a source of a note's views. */
 export interface AiNoteSource {
-  /** `note`, `pdf`, `page:<page id>` or `web:<file name>`. */
+  /** `note`, `pdf`, `page:<page id>`, `recording:<audio path>`, `picture:<picture path>` or `web:<file name>`. */
   id: string;
-  kind: 'note' | 'page' | 'pdf' | 'web';
+  kind: 'note' | 'page' | 'pdf' | 'recording' | 'picture' | 'web';
   title: string;
-  /** The note, the notebook, or the web source's file. */
+  /** The note, the notebook, the recording's or picture's file, or the web source's file. */
   path: string;
   pageId?: string;
   url?: string;
@@ -3255,7 +3255,7 @@ export interface AiAssistant {
   /**
    * "Add a web page" to the note's views: its readable text, kept in `<Note>.views/Sources/`, on a worker thread.
    * Consent: only on the person's own request, when they typed or pasted the address under "Add a web page"
-   * and chose "Save as note" (DOC-16 step 1); never on the app's own initiative.
+   * and tapped Add (DOC-16 step 1); never on the app's own initiative.
    * Rejects with `no-readable-part` or `network: …`.
    */
   addWebSource(path: string, url: string): Promise<AiNoteSource>;

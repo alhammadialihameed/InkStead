@@ -57,6 +57,7 @@ pub mod plan;
 pub mod sources;
 pub mod summary;
 pub mod switches;
+pub mod view_media;
 pub mod view_pages;
 pub mod views;
 

@@ -147,7 +147,9 @@ impl Assistant {
         };
         let id = NotebookId::parse(id).map_err(|e| AiError::Invalid(e.to_string()))?;
         let pages = lock(&self.lib.open_notebook_shared(&id)?).pages();
-        let (_, segs) = self.sources_of(&item.path)?;
+        let (_, mut segs) = self.sources_of(&item.path)?;
+        // Text read from pictures on a page counts for that page too.
+        segs.extend(self.media_of(&item).into_iter().flat_map(|m| m.segments));
         Ok(pages
             .iter()
             .map(|page| {

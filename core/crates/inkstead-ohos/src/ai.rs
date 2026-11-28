@@ -1387,9 +1387,10 @@ pub struct AiViewCopy {
 /// A source of a note's views (flow 14, S5).
 #[napi(object)]
 pub struct AiNoteSource {
-    /// `note`, `pdf`, `page:<page id>` or `web:<file name>`.
+    /// `note`, `pdf`, `page:<page id>`, `recording:<audio path>`,
+    /// `picture:<picture path>` or `web:<file name>`.
     pub id: String,
-    /// `note`, `page`, `pdf` or `web`.
+    /// `note`, `page`, `pdf`, `recording`, `picture` or `web`.
     pub kind: String,
     pub title: String,
     pub path: String,
@@ -1545,8 +1546,8 @@ impl AiAssistant {
     /// `network: …` when it could not be fetched.
     ///
     /// Consent: only on the person's own request, when they typed or pasted
-    /// the address under "Add a web page" in the note's sources and chose
-    /// "Save as note" (DOC-16 step 1). Never on the app's own initiative.
+    /// the address under "Add a web page" in the note's sources and tapped
+    /// Add (DOC-16 step 1). Never on the app's own initiative.
     #[napi(ts_return_type = "Promise<AiNoteSource>")]
     pub fn add_web_source(&self, path: String, url: String) -> AsyncTask<AiWebSourceTask> {
         AsyncTask::new(AiWebSourceTask {

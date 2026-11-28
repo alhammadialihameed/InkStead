@@ -21,6 +21,7 @@ use super::model::AiError;
 use super::plan::PlanItem;
 use super::sources::Anchor;
 use super::switches::AiSwitch;
+use super::view_media::MediaKind;
 use super::views::{body_of, properties, property, views_folder};
 use super::{Assistant, lock};
 use crate::document::webnote::{
@@ -42,6 +43,11 @@ pub enum NoteSourceKind {
     Page,
     /// A PDF, picture or other file the note is.
     Pdf,
+    /// A recording of a notebook: its transcript.
+    Recording,
+    /// A picture on a page or in a note: the text read from it, or its
+    /// alt text.
+    Picture,
     /// A web page added to the views.
     Web,
 }
@@ -52,6 +58,8 @@ impl NoteSourceKind {
             NoteSourceKind::Note => "note",
             NoteSourceKind::Page => "page",
             NoteSourceKind::Pdf => "pdf",
+            NoteSourceKind::Recording => "recording",
+            NoteSourceKind::Picture => "picture",
             NoteSourceKind::Web => "web",
         }
     }
@@ -60,13 +68,15 @@ impl NoteSourceKind {
 /// One source in the Views panel's list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoteSource {
-    /// `note`, `pdf`, `page:<page id>` or `web:<file name>`.
+    /// `note`, `pdf`, `page:<page id>`, `recording:<audio path>`,
+    /// `picture:<picture path>` or `web:<file name>`.
     pub id: String,
     pub kind: NoteSourceKind,
     /// The note's name, "Page 3" (the apps write their own from `page_id`)
     /// or the web page's title.
     pub title: String,
-    /// The item path: the note, the notebook, or the web source's file.
+    /// The item path: the note, the notebook, the recording's or picture's
+    /// file, or the web source's file.
     pub path: String,
     pub page_id: Option<String>,
     /// A web source's address.
@@ -309,6 +319,18 @@ impl Assistant {
                 return Err(AiError::Invalid("only a note has sources".into()));
             }
         }
+        out.extend(self.media_of(&item).into_iter().map(|m| NoteSource {
+            id: m.id,
+            kind: match m.kind {
+                MediaKind::Recording => NoteSourceKind::Recording,
+                MediaKind::Picture => NoteSourceKind::Picture,
+            },
+            title: m.title,
+            path: m.file,
+            page_id: m.page_id,
+            url: None,
+            added_ms: item.created_ms,
+        }));
         out.extend(self.web_sources(&item.path).into_iter().map(|(s, _)| s));
         Ok(out)
     }
@@ -321,12 +343,13 @@ impl Assistant {
     ///
     /// Consent: call it only on the person's own request, when they typed
     /// or pasted the address under "Add a web page" in the note's sources
-    /// and chose "Save as note" there (DOC-16 step 1, the same choice as for
-    /// a shared link). That choice is the consent: never call it on your
-    /// own (no prefetching, no refresh in the background). Only what an
-    /// anonymous visitor sees is fetched, with no cookies, and only public
-    /// addresses: every redirect is checked too, and names that resolve to
-    /// a local address are refused ([`HttpFetcher`](crate::document::webnote::HttpFetcher)).
+    /// and tapped Add (DOC-16 step 1). That Add is the consent: the page is
+    /// kept as text only, so no "Save as PDF" choice is shown there. Never
+    /// call it on your own (no prefetching, no refresh in the background).
+    /// Only what an anonymous visitor sees is fetched, with no cookies, and
+    /// only public addresses: every redirect is checked too, and names
+    /// that resolve to a local address are refused
+    /// ([`HttpFetcher`](crate::document::webnote::HttpFetcher)).
     ///
     /// Blocking, up to 30 seconds: never call it on the main thread.
     pub fn add_web_source(
