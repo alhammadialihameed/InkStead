@@ -82,6 +82,13 @@ enum CatalogFonts {
         return added
     }
 
+    /// The PostScript name of a kept family's regular face, to draw its name in; nil before it is registered.
+    static func postScriptName(id: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return registered[id].flatMap { $0["regular"] ?? $0.values.first }
+    }
+
     static func isRegistered(_ id: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }

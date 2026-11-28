@@ -287,6 +287,8 @@ final class NotebookEditorModel {
     var showsZoomWindow = false
     var canvasSheet: CanvasSheet?
     var showsMoreTools = false
+    /// The font menu for a text box (UI-27).
+    var fontPicking: FontPicking?
     var showsSqueezePalette = false
     var squeezePoint: CGPoint?
     var measurement: InkMeasurement?
