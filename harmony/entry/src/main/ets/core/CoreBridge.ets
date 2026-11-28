@@ -248,6 +248,25 @@ function ensureDir(path: string): void {
   }
 }
 
+/** Whether this device's keystore is registered with the core (once per process). */
+let keystoreRegistered: boolean = false;
+
+/**
+ * The device keys folder, made when missing, with this device's keystore registered first (ADR 0002): the core
+ * keeps the sync keys and the cloud accounts sealed by a HUKS key, never in plain files, and moves the ones an
+ * earlier version wrote. Every library open, join and restore passes through here before the core sees the folder.
+ */
+function keysReady(keys: string): void {
+  ensureDir(keys);
+  if (!keystoreRegistered && isNativeCore() && typeof inkstead.useDeviceKeystore === 'function') {
+    try {
+      keystoreRegistered = inkstead.useDeviceKeystore(keys);
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'core: useDeviceKeystore failed: %{public}s', JSON.stringify(e));
+    }
+  }
+}
+
 /** The device id for the core, created once per install. '' when the core cannot make one. */
 function deviceIdForOpen(): string {
   const known = DeviceSettings.deviceId();
@@ -303,10 +322,10 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
       let lib: InkLibrary;
       const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
       if (dirs.cloudFolder && hasNativeCloudFolder()) {
-        ensureDir(dirs.keys);
+        keysReady(dirs.keys);
         lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
       } else if (deviceId.length > 0) {
-        ensureDir(dirs.keys);
+        keysReady(dirs.keys);
         lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
       } else {
         lib = inkstead.openLibrary(dirs.library);
@@ -422,7 +441,7 @@ export function switchInkLibrary(context: common.Context, path: string, folderUr
     const device = deviceLibraryDirs(context);
     const dir = path.length > 0 ? path : device.library;
     ensureDir(dir);
-    ensureDir(device.keys);
+    keysReady(device.keys);
     const deviceId = deviceIdForOpen();
     const lib: InkLibrary = inFolder ?
       inkstead.openLibraryInCloudFolder(dir, device.keys, deviceId.length > 0 ? deviceId : null) :
@@ -492,7 +511,7 @@ export async function startInkJoin(context: common.Context, offer: string, serve
     const dir = newLibraryDir(context);
     ensureDir(dir);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const server: string | null = serverUrl.trim().length > 0 ? serverUrl.trim() : null;
     const pending: JoinPending = await inkstead.startJoin(offer.trim(), server, dir, keys, deviceName, platform);
     return new PendingJoin(pending, dir, true);
@@ -540,7 +559,7 @@ export async function startInkJoinFromCloud(context: common.Context, provider: C
     const dir = newLibraryDir(context);
     ensureDir(dir);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const pending: JoinPending = await inkstead.startJoinFromCloud(provider, clientId, redirectUrl, dir, keys,
       deviceName, platform);
     return new PendingJoin(pending, dir, true);
@@ -578,7 +597,7 @@ export async function startInkJoinFromWebdav(context: common.Context, url: strin
     const dir = newLibraryDir(context);
     ensureDir(dir);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const pending: JoinPending = await inkstead.startJoinFromWebdav(url.trim(), user.trim(), password, dir, keys,
       deviceName, platform);
     return new PendingJoin(pending, dir, true);
@@ -655,7 +674,7 @@ export async function restoreInkFolderBackup(context: common.Context, folder: st
     ensureDir(dir);
     await inkstead.restoreFolderBackup(folder, name, backupPassword ?? '', dir);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
     return adopt(context, lib, dir, true);
   }
@@ -716,7 +735,7 @@ export async function recoverInkLibrary(context: common.Context, recoveryCode: s
     const dir = newLibraryDir(context);
     ensureDir(dir);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const lib: InkLibrary = await inkstead.recoverLibrary(recoveryCode.trim(), serverUrl.trim(), dir, keys,
       deviceName, platform);
     return adopt(context, lib, dir, true);
@@ -743,7 +762,7 @@ export async function restoreInkBackup(context: common.Context, url: string, use
       await inkstead.restoreWebdavBackup(url, user, password, name, dir);
     }
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
     return adopt(context, lib, dir, true);
   }
@@ -907,7 +926,7 @@ export function switchLibrary(context: common.Context, path: string): InkLibrary
   } else {
     ensureDir(path);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     // null keeps the device id the library already has.
     lib = inkstead.openLibraryWith(path, keys, null);
   }
@@ -958,7 +977,7 @@ export async function startCollabJoin(context: common.Context, link: string, per
   if (hasNativeCollab()) {
     const dir = newSharedLibraryDir(context);
     const keys = libraryDirs(context).keys;
-    ensureDir(keys);
+    keysReady(keys);
     const join: InviteJoin = await inkstead.startInviteJoin(link.trim(), dir, keys, personName, deviceName,
       platform);
     return new CollabJoin(join, dir, true);

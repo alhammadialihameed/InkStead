@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ChangeKind, DeviceInfo, Handoff, LibraryChange, PairingRequest, SyncStatus, TextEdit } from 'libinkstead_ohos.so';
+import {
+  ChangeKind, DeviceInfo, Handoff, InkLibrary, LibraryChange, PairingRequest, SyncStatus, TextEdit
+} from 'libinkstead_ohos.so';
 import { transportsFrom } from './LanModel';
 
 // Plain logic around the sync API, kept apart from the UI so it can be unit tested: normalizing
@@ -44,6 +46,10 @@ export class SyncView {
   lastChangeDevice: string = '';
   /** When that change arrived, Unix ms; 0 when never. */
   lastChangeMs: number = 0;
+  /** ADR 0002: set up to sync, but this device's keys are gone from the keystore; Sync offers the recovery code. */
+  secretsMissing: boolean = false;
+  /** ADR 0002: set up to sync, but the keys cannot be read until the device is unlocked; sync starts on return. */
+  secretsUnavailable: boolean = false;
 
   static unavailable(): SyncView {
     const v = new SyncView();
@@ -78,6 +84,13 @@ export class SyncView {
   isOn(): boolean {
     return this.state !== 'off' && this.state !== 'unavailable';
   }
+}
+
+/** The keystore's two states (ADR 0002), which the status does not carry, from the core; neither from an older one. */
+export function withKeys(v: SyncView, lib: InkLibrary): SyncView {
+  v.secretsMissing = typeof lib.syncSecretsMissing === 'function' && lib.syncSecretsMissing();
+  v.secretsUnavailable = typeof lib.syncSecretsUnavailable === 'function' && lib.syncSecretsUnavailable();
+  return v;
 }
 
 /**

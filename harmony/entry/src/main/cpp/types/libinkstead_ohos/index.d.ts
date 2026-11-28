@@ -121,6 +121,11 @@ export function fontName(name: string): string;
 
 /** #877: whether a thrown error's message is the plain-http refusal; offer "Edit address" on this, not on the sentence. */
 export function isInsecureTransportError(message: string): boolean;
+/**
+ * ADR 0002: registers this device's keystore (items sealed by a HUKS key, in `keysDir`/secrets) before any library
+ * opens; only the first call registers. False where there is no HUKS.
+ */
+export function useDeviceKeystore(keysDir: string): boolean;
 
 export interface InkLibrary {
   /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
@@ -343,6 +348,10 @@ export interface InkLibrary {
   webdavSyncAccount?(): WebDavAccount | null;
   /** #877: WebDAV sync stopped on a plain-http address outside the person's own network; offer "Edit address". */
   webdavNeedsHttps?(): boolean;
+  /** ADR 0002: set up to sync, but this device's keys are gone from the keystore; offer the recovery code. */
+  syncSecretsMissing?(): boolean;
+  /** ADR 0002: set up to sync, but the keys cannot be read until the device is unlocked; sync starts at `resume`. */
+  syncSecretsUnavailable?(): boolean;
 
   // M8: per-file encryption (SYN-23). The calls that run scrypt or rewrite the log return
   // Promises. Errors start with `locked:` while locked, or read `wrong password` or `the

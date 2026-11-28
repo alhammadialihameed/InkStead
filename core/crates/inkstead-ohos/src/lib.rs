@@ -51,6 +51,7 @@ mod paper;
 mod planner;
 mod recognize;
 mod search;
+mod secrets;
 mod selection;
 mod shapes;
 mod slides;
