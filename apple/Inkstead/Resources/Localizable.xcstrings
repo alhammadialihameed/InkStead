@@ -33645,6 +33645,259 @@
         }
       }
     },
+    "Your notes stay on this iPhone either way. Sync copies them to your other devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes stay on this iPhone either way. Sync copies them to your other devices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities blijven hoe dan ook op deze iPhone. Synchroniseren kopieert ze naar je andere apparaten."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى ملاحظاتك على هذا الآيفون في الحالتين. المزامنة تنسخها إلى أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "Your notes stay on this iPad either way. Sync copies them to your other devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes stay on this iPad either way. Sync copies them to your other devices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities blijven hoe dan ook op deze iPad. Synchroniseren kopieert ze naar je andere apparaten."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى ملاحظاتك على هذا الآيباد في الحالتين. المزامنة تنسخها إلى أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "You can move the library later in Settings › General › Library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can move the library later in Settings › General › Library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt de bibliotheek later verplaatsen in Instellingen › Algemeen › Bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك نقل المكتبة لاحقًا من الإعدادات › عام › المكتبة."
+          }
+        }
+      }
+    },
+    "Right hand is used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right hand is used."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De rechterhand wordt gebruikt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُستخدم اليد اليمنى."
+          }
+        }
+      }
+    },
+    "Try it below with your finger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try it below with your finger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probeer het hieronder met je vinger."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جرّبه أدناه بإصبعك."
+          }
+        }
+      }
+    },
+    "Touch the strip with your Apple Pencil." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch the strip with your Apple Pencil."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raak de strook aan met je Apple Pencil."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المس الشريط بقلم Apple Pencil."
+          }
+        }
+      }
+    },
+    "Indexing. You can use the library now; search fills in as it goes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indexing. You can use the library now; search fills in as it goes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezig met indexeren. Je kunt de bibliotheek nu al gebruiken; zoeken vult zich gaandeweg aan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الفهرسة. يمكنك استخدام المكتبة الآن؛ يكتمل البحث تدريجيًا."
+          }
+        }
+      }
+    },
+    "“%@” is deleted for good. This can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is deleted for good. This can't be undone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُحذف «%@» نهائيًا. لا يمكن التراجع عن ذلك."
+          }
+        }
+      }
+    },
+    "Everything in the trash is deleted for good: %lld items. This can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything in the trash is deleted for good: %lld items. This can't be undone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles in de prullenmand wordt definitief verwijderd: %lld onderdelen. Dit kan niet ongedaan worden gemaakt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحذف كل ما في سلة المهملات نهائيًا: %lld عناصر. لا يمكن التراجع عن ذلك."
+          }
+        }
+      }
+    },
+    "Restored “%@” to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored “%@” to %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” teruggezet naar %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُعيد «%@» إلى %@"
+          }
+        }
+      }
+    },
+    "Deleted “%@” for good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted “%@” for good"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” definitief verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذف «%@» نهائيًا"
+          }
+        }
+      }
+    },
     "Tap again for its panel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37206,6 +37459,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aanzetten"
+          }
+        }
+      }
+    },
+    "Works fully after you reopen the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works fully after you reopen the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt volledig nadat je de app opnieuw opent."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل بالكامل بعد إعادة فتح التطبيق."
           }
         }
       }

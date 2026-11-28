@@ -275,6 +275,61 @@ final class LargeTextRTLUITests: XCTestCase {
         assertLaidOut(targets(rows), in: window(app), "page menu", scrolls: .vertically)
     }
 
+    /// Page order follows the notebook, not the app's language (UI-08.6): in Arabic a right-to-left notebook has
+    /// page 1 on the right of page 2 in the overview, and a left-to-right one keeps page 1 on the left.
+    @MainActor
+    func testTheOverviewKeepsTheNotebooksPageOrderInArabic() throws {
+        // The sample notebook made under Arabic is written right to left (E4, by hand): page 1 on the right. Set to
+        // left to right in Notebook settings, page 1 is on the left while the app stays in Arabic.
+        let app = openNotebook([], language: "ar")
+        try checkOverviewOrder(app, pageOneOnTheLeft: false, "a right-to-left notebook")
+        openMenuRow(app, "editor.more.settings")
+        let ltr = element(app, "notebookSettings.direction.ltr")
+        XCTAssertTrue(ltr.waitForExistence(timeout: 5), "no writing direction in Notebook settings")
+        var tries = 0
+        while !ltr.isHittable, tries < 6 {
+            app.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        ltr.tap()
+        let close = element(app, "notebookSettings.close")
+        if close.waitForExistence(timeout: 3) { close.tap() }
+        try checkOverviewOrder(app, pageOneOnTheLeft: true, "a left-to-right notebook")
+    }
+
+    /// Opens the page overview from More, checks pages 1 and 2 in a row, and closes it again.
+    @MainActor
+    private func checkOverviewOrder(_ app: XCUIApplication, pageOneOnTheLeft: Bool, _ name: String) throws {
+        openMenuRow(app, "editor.overview")
+        let first = element(app, "overview.page.1"), second = element(app, "overview.page.2")
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists, "\(name): the overview did not open")
+        XCTAssertLessThan(abs(first.frame.midY - second.frame.midY), 4, "\(name): pages 1 and 2 are not in one row")
+        if pageOneOnTheLeft {
+            XCTAssertLessThan(first.frame.midX, second.frame.midX, "\(name): page 1 is not on the left")
+        } else {
+            XCTAssertGreaterThan(first.frame.midX, second.frame.midX, "\(name): page 1 is not on the right")
+        }
+        // The overview's Done; else back to the page by tapping the page that is open.
+        let done = app.buttons.matching(NSPredicate(format: "identifier == %@", "overview.done")).firstMatch
+        if done.exists, done.isHittable { done.tap() } else { first.tap() }
+        XCTAssertTrue(element(app, "editor.canvas").waitForExistence(timeout: 5), "\(name): the overview did not close")
+    }
+
+    /// A row of the editor's More menu, scrolled into view.
+    @MainActor
+    private func openMenuRow(_ app: XCUIApplication, _ id: String) {
+        element(app, "editor.more").tap()
+        let row = app.buttons[id].firstMatch
+        let menu = element(app, "editor.moreMenu")
+        var tries = 0
+        while !row.isHittable, tries < 8, menu.exists {
+            menu.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        XCTAssertTrue(row.isHittable, "no \(id) in More")
+        row.tap()
+    }
+
     // MARK: The title bar, its More menu, the tool options
 
     /// The title bar doesn't grow at the largest sizes (HIG Typography: bars keep their height
@@ -300,6 +355,14 @@ final class LargeTextRTLUITests: XCTestCase {
         let bar = element(app, "editor.titleBar")
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(name): no title bar")
         assertLaidOut(targets(bar.buttons), in: bar.frame.intersection(window(app)), "\(name) title bar")
+        // The title and its context line stay inside the 60 pt bar, one line each (Phase 5: at AX5 they wrapped
+        // over the status bar and the page).
+        for id in ["editor.title", "editor.pageNumber"] {
+            let text = app.staticTexts[id].firstMatch
+            XCTAssertTrue(text.exists, "\(name): no \(id)")
+            XCTAssertGreaterThanOrEqual(text.frame.minY, bar.frame.minY - 0.5, "\(name): \(id) above the bar: \(text.frame)")
+            XCTAssertLessThanOrEqual(text.frame.maxY, bar.frame.maxY + 0.5, "\(name): \(id) below the bar: \(text.frame)")
+        }
         let back = element(app, "editor.back"), more = element(app, "editor.more")
         XCTAssertTrue(back.exists && more.exists, "\(name): no Back or More")
         if mirrored {

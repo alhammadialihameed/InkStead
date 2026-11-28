@@ -22,7 +22,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu, inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { Breakpoints } from '../common/Breakpoints';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkPlayButton, InkTextField, InkToolbarButton } from 'inkdesign';
@@ -77,7 +77,8 @@ export struct VoiceNotesView {
   @State editing: string = '';
   @State editText: string = '';
   @State waveVersion: number = 0;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   /** Flow 5 R15 (Ali 2026-11-27): on a phone, a message's player, text and actions in one sheet. */
   @State sheetOpen: boolean = false;
   @State sheetMsg: VoiceMessage | null = null;
@@ -1068,7 +1069,7 @@ export struct VoiceNotesView {
   }
 
   private toast(message: ResourceStr): void {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   }
 
   private c(): ThemeColors {

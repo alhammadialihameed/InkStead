@@ -546,11 +546,12 @@ struct NotebookEditorView: View {
             // M9: the toolbar docked at the top or on a side.
             if !model.isReadOnly, model.strokeReplay == nil, placement != .floating {
                 ToolTray(model: model, placement: placement)
-                    .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
+                    // Left and right are the screen's, in Arabic too (UI-06).
+                    .padding(placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
                     .frame(
                         maxWidth: .infinity, maxHeight: .infinity,
-                        alignment: placement == .top ? .top : placement == .left ? .leading : .trailing
+                        alignment: placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing
                     )
             }
             if model.isPlanner {
@@ -563,9 +564,14 @@ struct NotebookEditorView: View {
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { model.showsSqueezePalette = false }
-                SqueezePalette(model: model)
-                    .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
-                    .transition(.inkPop())
+                // The squeeze point is the screen's; `position` mirrors in Arabic, so the point is mirrored back
+                // and the palette opens at the pen (as the tool fan does).
+                GeometryReader { geo in
+                    let point = model.squeezePoint ?? CGPoint(x: 200, y: 200)
+                    SqueezePalette(model: model)
+                        .position(direction == .rightToLeft ? CGPoint(x: geo.size.width - point.x, y: point.y) : point)
+                }
+                .transition(.inkPop())
             }
 
             VStack(spacing: Tokens.Spacing.s3) {
@@ -769,6 +775,7 @@ private struct EditorTitleBar: View {
     let onAskRecording: (AIService) -> Void
     // M9
     let onLockNow: (() -> Void)?
+    @Environment(\.layoutDirection) private var titleDirection
     // Flow 2: Share and Find in notebook.
     let onShare: () -> Void
     let onFind: () -> Void
@@ -808,10 +815,15 @@ private struct EditorTitleBar: View {
             // Back, Pages and the title; on the open Duo they end before the hinge.
             HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
+                // language (HandLayout); the drawn icon has its bar on the left.
                 InkIconView(icon: .sidebar, size: 20)
+                    .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
+                                                            rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: model.contextLine)

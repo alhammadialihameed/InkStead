@@ -184,6 +184,12 @@ private struct LibraryChrome: ViewModifier {
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
             }
+            // Flow 11: what the first run left to say, once the library is there.
+            .onChange(of: FirstRun.shared.pendingToast, initial: true) { _, message in
+                guard let message else { return }
+                FirstRun.shared.pendingToast = nil
+                store.toast = LibraryToast(message: message)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     takeSharedPages()

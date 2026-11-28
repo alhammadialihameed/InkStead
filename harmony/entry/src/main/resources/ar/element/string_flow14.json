@@ -139,6 +139,70 @@
     {
       "name": "ai_views_has",
       "value": "في هذه الملاحظة"
+    },
+    {
+      "name": "ai_features_what",
+      "value": "ما الذي تفعله"
+    },
+    {
+      "name": "ai_features_what_footer",
+      "value": "أوقف إحداها فتختفي من القوائم واللوحات."
+    },
+    {
+      "name": "ai_feature_summaries",
+      "value": "الملخصات"
+    },
+    {
+      "name": "ai_feature_summaries_hint",
+      "value": "قصير، نقاط رئيسية، مفصل، مهام"
+    },
+    {
+      "name": "ai_feature_ask",
+      "value": "اسأل عن ملاحظاتك"
+    },
+    {
+      "name": "ai_feature_ask_hint",
+      "value": "إجابات مع مصادرها"
+    },
+    {
+      "name": "ai_feature_views",
+      "value": "عروض الملاحظات"
+    },
+    {
+      "name": "ai_feature_views_hint",
+      "value": "نقاط رئيسية، كورنيل، خريطة ذهنية وعروضك الخاصة"
+    },
+    {
+      "name": "ai_feature_ask_selection",
+      "value": "اسأل عن تحديد"
+    },
+    {
+      "name": "ai_feature_ask_selection_hint",
+      "value": "من الحبل والنص المحدد"
+    },
+    {
+      "name": "ai_feature_ask_recording",
+      "value": "اسأل أثناء التسجيل"
+    },
+    {
+      "name": "ai_feature_ask_recording_hint",
+      "value": "يحتاج إلى النص المباشر"
+    },
+    {
+      "name": "ai_feature_listen",
+      "value": "استمع كمحادثة"
+    },
+    {
+      "name": "ai_feature_listen_hint",
+      "value": "صوتان يتحدثان عن الملاحظة"
+    },
+    {
+      "name": "ai_feature_cards",
+      "value": "بطاقات وأسئلة اختبار"
+    },
+    {
+      "name": "ai_feature_cards_hint",
+      "value": "دائمًا مسودة تراجعها أولًا"
     }
   ]
 }
