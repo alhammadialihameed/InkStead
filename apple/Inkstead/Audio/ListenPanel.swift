@@ -120,7 +120,11 @@ final class ListenModel: Identifiable {
             return
         }
         if script.isEmpty { await load() }
-        guard !script.isEmpty else { return }
+        guard !script.isEmpty else {
+            // An empty notebook or unread handwriting: say so, rather than a Play that does nothing (M12d).
+            if failure == nil { failure = AudioL10n.tr("Nothing to read in this note yet.") }
+            return
+        }
         start(at: index)
     }
 

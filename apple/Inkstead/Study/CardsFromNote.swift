@@ -93,6 +93,8 @@ final class CardsFromNoteModel: Identifiable {
     var asksPrivate = false
     @ObservationIgnored private var pendingPlan: AIPlanBackend?
     @ObservationIgnored private var cancel: AICancelToken?
+    /// Every note, newest first, read once: what the empty search shows after the recents.
+    @ObservationIgnored private var everyNote: [LibraryEntry]?
 
     init(service: AIService, library: LibraryBackend, decks: [(file: String, name: String)]) {
         self.service = service
@@ -104,11 +106,17 @@ final class CardsFromNoteModel: Identifiable {
     var deckName: String { decks.first { $0.file == deckFile }?.name ?? OnlyMade.deckName(deckFile) }
     var keptCount: Int { drafts.filter(\.keep).count }
 
-    /// The notes for the search: what was opened lately first, then everything that matches.
+    /// The notes for the search: what was opened lately first, then everything that matches. With no search, the
+    /// recents are followed by the other notes, newest first: in a library where nothing was opened yet the recents
+    /// are empty (M12d: "no notes to pick").
     var notes: [LibraryEntry] {
-        let found = (try? library.quickSwitch(query, limit: 60)) ?? []
-        return found.filter(CardDraftText.canMakeCards)
+        let found = ((try? library.quickSwitch(query, limit: Self.limit)) ?? []).filter(CardDraftText.canMakeCards)
+        guard query.trimmingCharacters(in: .whitespaces).isEmpty, found.count < Self.limit else { return found }
+        if everyNote == nil { everyNote = AllNotes.newestFirst(library).filter(CardDraftText.canMakeCards) }
+        return AllNotes.recentsFirst(found, then: everyNote ?? [], limit: Self.limit)
     }
+
+    static let limit = 60
 
     /// "Make cards": reads unread handwriting first, then asks the engine.
     func make() async {
