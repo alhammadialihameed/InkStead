@@ -3,7 +3,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
-import { AppKeys, Breakpoints } from '../common/Breakpoints';
+import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -63,8 +63,8 @@ export default class WindowAbility extends UIAbility {
     windowStage.getMainWindow().then((win: window.Window) => {
       this.win = win;
       // HDS sizes: this window's own breakpoint, from its own width (not the main window's).
-      this.storeBreakpoint(win.getWindowProperties().windowRect.width);
-      win.on('windowSizeChange', (size: window.Size) => this.storeBreakpoint(size.width));
+      this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
+      win.on('windowSizeChange', (size: window.Size) => this.storeBreakpoint(size.width, windowDensity(win)));
       // The app lock's privacy mode covers this window too (UI-26).
       AppLockCenter.setWindow(win);
     }).catch((err: BusinessError) => {
@@ -78,8 +78,7 @@ export default class WindowAbility extends UIAbility {
   }
 
   /** Window sizes arrive in px; breakpoints are in vp. */
-  private storeBreakpoint(widthPx: number): void {
-    const density = display.getDefaultDisplaySync().densityPixels;
+  private storeBreakpoint(widthPx: number, density: number): void {
     this.storage.setOrCreate<string>(AppKeys.BREAKPOINT, Breakpoints.fromWidth(widthPx / density));
   }
 

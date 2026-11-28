@@ -7,7 +7,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
-import { AppKeys, Breakpoints } from '../common/Breakpoints';
+import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
 import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
@@ -134,10 +134,10 @@ export default class EntryAbility extends UIAbility {
     windowStage.getMainWindow().then((win: window.Window) => {
       // M9: the task view hides the window while the app lock is on (UI-26).
       AppLockCenter.setWindow(win);
-      this.storeBreakpoint(win.getWindowProperties().windowRect.width);
+      this.storeBreakpoint(win.getWindowProperties().windowRect.width, windowDensity(win));
       this.storeFolds(win);
       win.on('windowSizeChange', (size: window.Size) => {
-        this.storeBreakpoint(size.width);
+        this.storeBreakpoint(size.width, windowDensity(win));
         this.storeFolds(win);
       });
       // A foldable opened, half folded or closed: the creases change without the window's size.
@@ -189,8 +189,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   /** Window sizes arrive in px; breakpoints are in vp. */
-  private storeBreakpoint(widthPx: number): void {
-    const density = display.getDefaultDisplaySync().densityPixels;
+  private storeBreakpoint(widthPx: number, density: number): void {
     const bp = Breakpoints.fromWidth(widthPx / density);
     // The app-wide key stays for code outside the UI (it follows the main window); the screens read
     // their own window's (HDS sizes: a second window or a split screen has its own size).
