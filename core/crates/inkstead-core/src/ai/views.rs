@@ -327,10 +327,9 @@ fn valid_view_name(name: &str) -> bool {
         && !n.chars().any(char::is_control)
 }
 
-/// The text of a view with its source numbers as links to the spot,
-/// `[[Biology#Cells|1]]`. Inside code blocks (the mind map) numbers are
-/// dropped, since they would break the diagram.
-pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
+/// Rewrites every source number `[n]` of a model's answer with `f(n, in_code)`: `Some` puts the
+/// text in its place, `None` drops it. Wiki links `[[…]]` and Markdown links `[…](…)` are left.
+fn map_refs(text: &str, f: &mut dyn FnMut(u32, bool) -> Option<String>) -> String {
     let mut out = String::new();
     let mut fence = false;
     for line in text.split_inclusive('\n') {
@@ -348,8 +347,8 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
             let wiki = rest[..start].ends_with('[') || after[digits..].starts_with("](");
             if closes && !wiki {
                 let n: u32 = after[..digits].parse().unwrap_or(0);
-                if !fence && let Some(src) = sources.iter().find(|s| s.n == n) {
-                    out.push_str(&format!("[[{}|{n}]]", src.anchor.link(&src.path)));
+                if let Some(t) = f(n, fence) {
+                    out.push_str(&t);
                 }
                 rest = &after[digits + 1..];
             } else {
@@ -362,8 +361,57 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
     out
 }
 
-/// The Markdown of a view file. The `sources` property is the legend of
-/// the numbers the view cites, `[{"n":1,"title":"Cells","path":"Biology/Cells.md"}]`,
+/// The text of a view with its source numbers as links to the spot,
+/// `[[Biology#Cells|1]]`. Inside code blocks (the mind map) numbers are
+/// dropped, since they would break the diagram.
+pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
+    map_refs(text, &mut |n, fence| {
+        if fence {
+            return None;
+        }
+        sources
+            .iter()
+            .find(|s| s.n == n)
+            .map(|src| format!("[[{}|{n}]]", src.anchor.link(&src.path)))
+    })
+}
+
+/// A view's own numbering (flow 14, f14-views): the sources it cites become 1, 2, 3… in the
+/// order the text first cites them, with no gaps, and the numbers in the text follow. Numbers
+/// inside code blocks and numbers that cite nothing stay as they are (and [`link_refs`] drops
+/// them).
+pub fn renumber_refs(text: &str, sources: &[PlanItem]) -> (String, Vec<PlanItem>) {
+    let mut order: Vec<u32> = Vec::new();
+    map_refs(text, &mut |n, fence| {
+        if !fence && !order.contains(&n) && sources.iter().any(|s| s.n == n) {
+            order.push(n);
+        }
+        None
+    });
+    let new_of = |n: u32| {
+        order
+            .iter()
+            .position(|m| *m == n)
+            .map(|i| u32::try_from(i + 1).unwrap_or(u32::MAX))
+    };
+    let text = map_refs(text, &mut |n, fence| {
+        let to = if fence { None } else { new_of(n) };
+        Some(format!("[{}]", to.unwrap_or(n)))
+    });
+    let renumbered = order
+        .iter()
+        .filter_map(|old| sources.iter().find(|s| s.n == *old))
+        .map(|s| {
+            let mut s = s.clone();
+            s.n = new_of(s.n).unwrap_or(s.n);
+            s
+        })
+        .collect();
+    (text, renumbered)
+}
+
+/// The Markdown of a view file, numbered by [`renumber_refs`]. The `sources` property is the
+/// legend of the numbers the view cites, `[{"n":1,"title":"Cells","path":"Biology/Cells.md"}]`,
 /// written only when it cites something; views made before it have none
 /// and still load (their legend comes from the links). `pages` is the
 /// version of each page of a notebook, for "Page N changed".
@@ -374,8 +422,9 @@ pub fn view_markdown(
     pages: &[PageVersion],
     made: &str,
 ) -> String {
-    let body = link_refs(outcome.text.trim(), &outcome.sources);
-    let legend: Vec<ViewSource> = outcome.sources.iter().map(ViewSource::of).collect();
+    let (text, cited) = renumber_refs(outcome.text.trim(), &outcome.sources);
+    let body = link_refs(&text, &cited);
+    let legend: Vec<ViewSource> = cited.iter().map(ViewSource::of).collect();
     let sources = if legend.is_empty() {
         String::new()
     } else {

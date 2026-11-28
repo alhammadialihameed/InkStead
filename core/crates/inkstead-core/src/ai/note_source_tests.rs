@@ -258,9 +258,12 @@ fn a_view_keeps_its_legend_and_the_numbers_per_line() {
     let (_d, lib, a, path) = setup();
     let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     let text = read(&lib, &view);
-    // The legend lists the numbers the view cites, which need not start at 1: here the
-    // note's title section has no text of its own to cite.
-    assert!(text.contains("\nengine: test\nsources: [{\"n\":"), "{text}");
+    // The legend is the view's own numbering: 1, 2, 3… in order of first use, even though
+    // the note's title section (passage 1 of the plan) has nothing to cite.
+    assert!(
+        text.contains("\nengine: test\nsources: [{\"n\":1,"),
+        "{text}"
+    );
 
     let s = a.view_sources(&view).unwrap();
     assert!(!s.legend.is_empty());
@@ -278,11 +281,60 @@ fn a_view_keeps_its_legend_and_the_numbers_per_line() {
             cited.push(*n);
         }
     }
-    // Exactly the cited numbers, in order, each once.
+    // Exactly the cited numbers, 1 to the last with no gaps, each once.
     cited.sort_unstable();
     cited.dedup();
     let legend: Vec<u32> = s.legend.iter().map(|x| x.n).collect();
     assert_eq!(legend, cited);
+    assert_eq!(
+        legend,
+        (1..=u32::try_from(legend.len()).unwrap()).collect::<Vec<_>>()
+    );
+}
+
+fn item(n: u32, heading: &str) -> super::plan::PlanItem {
+    super::plan::PlanItem {
+        id: format!("p{n}"),
+        n,
+        path: "Biology/Cells.md".into(),
+        kind: super::sources::SourceKind::Note,
+        anchor: super::sources::Anchor::Line {
+            line: n,
+            heading: Some(heading.into()),
+        },
+        label: format!("Cells › {heading}"),
+        text: String::new(),
+        tokens: 1,
+        included: true,
+    }
+}
+
+#[test]
+fn a_view_numbers_its_sources_in_order_of_first_use() {
+    let sources = [item(2, "Nucleus"), item(3, "Energy"), item(5, "Cycle")];
+    let (text, cited) = super::views::renumber_refs(
+        "- Energy [3] and more [3]\n- Nucleus [2]\n```mermaid\n  a [5]\n```\n- Gone [9], cycle [5]",
+        &sources,
+    );
+    assert_eq!(
+        text,
+        "- Energy [1] and more [1]\n- Nucleus [2]\n```mermaid\n  a [5]\n```\n- Gone [9], cycle [3]"
+    );
+    let got: Vec<(u32, &str)> = cited.iter().map(|s| (s.n, s.label.as_str())).collect();
+    assert_eq!(
+        got,
+        vec![
+            (1, "Cells › Energy"),
+            (2, "Cells › Nucleus"),
+            (3, "Cells › Cycle")
+        ]
+    );
+    // The links follow the new numbers; numbers in code and that cite nothing go.
+    let linked = super::views::link_refs(&text, &cited);
+    assert_eq!(
+        linked,
+        "- Energy [[Biology/Cells#Energy|1]] and more [[Biology/Cells#Energy|1]]\n- Nucleus [[Biology/Cells#Nucleus|2]]\n```mermaid\n  a \n```\n- Gone , cycle [[Biology/Cells#Cycle|3]]"
+    );
 }
 
 #[test]

@@ -1601,7 +1601,9 @@ impl AiAssistant {
             .collect())
     }
 
-    /// The legend of a view and the numbers each of its lines cites.
+    /// The legend of a view and the numbers each of its lines cites. The legend is numbered
+    /// 1, 2, 3… in the order the view first cites its sources, with no gaps; the numbers in
+    /// the view's text are the same. Older views keep the numbers their links have.
     #[napi]
     pub fn view_sources(&self, view_path: String) -> Result<AiViewSources> {
         let s = ai_result(self.inner.view_sources(&view_path))?;

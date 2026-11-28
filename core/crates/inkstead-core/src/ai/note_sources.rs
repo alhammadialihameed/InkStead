@@ -434,8 +434,11 @@ impl Assistant {
     }
 
     /// The legend of the view at `view_path` and the numbers each of its
-    /// lines cites. A view made before the legend was saved gets one from
-    /// its links.
+    /// lines cites. A view numbers the sources it cites 1, 2, 3… in the
+    /// order its text first cites them, with no gaps, and the numbers in
+    /// its text are the same (f14-views: "1 · Pendulum lab, p. 2"). A view
+    /// made before the legend was saved gets one from its links, with the
+    /// numbers its links have.
     pub fn view_sources(&self, view_path: &str) -> Result<ViewSources, AiError> {
         let rel = paths::normalize(view_path)?;
         let text = self.lib.open_note(&rel)?.text();

@@ -1881,7 +1881,9 @@ impl AiAssistant {
         Ok(self.inner.remove_source(&path, &id)?)
     }
 
-    /// The legend of a view and the numbers each of its lines cites.
+    /// The legend of a view and the numbers each of its lines cites. The legend is numbered
+    /// 1, 2, 3… in the order the view first cites its sources, with no gaps; the numbers in
+    /// the view's text are the same. Older views keep the numbers their links have.
     pub fn view_sources(&self, view_path: String) -> Result<AiViewSources, AiError> {
         Ok(self.inner.view_sources(&view_path)?.into())
     }
