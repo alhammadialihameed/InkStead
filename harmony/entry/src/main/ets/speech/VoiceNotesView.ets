@@ -267,6 +267,7 @@ export struct VoiceNotesView {
           }
             .height(34)
             .padding(edges(10, 12, 0, 0))
+            .responseRegion([{ x: 0, y: -7, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
             .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outlineStrong })

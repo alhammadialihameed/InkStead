@@ -145,6 +145,7 @@ export struct KnowledgeNewItem {
       .borderRadius(Radius.full)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
       .onClick(action)
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
   }
 
   private newChecklist(name: string): void {

@@ -1186,6 +1186,7 @@ export struct NotebookEditor {
       }
       .height(36)
       .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(14) })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outlineStrong })
@@ -1793,6 +1794,7 @@ export struct NotebookEditor {
       .fontColor(this.findScope === scope ? this.c().onAccent : this.c().onSurface)
       .constraintSize({ minHeight: 36 })
       .padding({ left: 10, right: 10 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(10)
       .backgroundColor(this.findScope === scope ? this.c().accent : Color.Transparent)
       .accessibilityRole(AccessibilityRoleType.RADIO)
@@ -3099,6 +3101,7 @@ export struct NotebookEditor {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
       .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })

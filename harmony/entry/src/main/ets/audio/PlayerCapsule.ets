@@ -242,6 +242,7 @@ export struct PlayerCapsule {
     }
     .layoutWeight(1)
     .height(36)
+    .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
     .onAreaChange((oldArea: Area, newArea: Area) => {
       this.waveWidth = newArea.width as number;
     })

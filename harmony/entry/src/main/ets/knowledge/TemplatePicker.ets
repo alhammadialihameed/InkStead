@@ -228,6 +228,7 @@ export struct TemplatePicker {
       .fontSize(TypeSize.subhead)
       .fontColor(this.category === value ? this.c().onAccentContainer : this.c().onSurface)
       .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
+.responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(8)
       .backgroundColor(this.category === value ? this.c().accentContainer : this.c().surfaceRaised)
       .border(InkSelection.controlEdge(this.c(), this.category === value))

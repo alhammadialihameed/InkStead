@@ -378,6 +378,7 @@ export struct WorkspaceView {
         }
         .width(Size.hitTarget - 12)
         .height(Size.hitTarget - 12)
+        .responseRegion({ x: -6, y: -6, width: Size.hitTarget, height: Size.hitTarget })
         .align(Alignment.Center)
         .accessibilityText($r('app.string.tabs_resize_window'))
         .id('pipResize')

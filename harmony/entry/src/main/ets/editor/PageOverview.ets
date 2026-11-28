@@ -833,7 +833,7 @@ export struct PaperSheet {
                 .fontColor(this.c().onSurface)
             }
             .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-            .constraintSize({ minHeight: 44 })
+            .constraintSize({ minHeight: Size.hitTarget })
             .margin({ start: LengthMetrics.vp(Spacing.s2) })
             .borderRadius(Radius.full)
             .border({ width: 1, color: this.c().outline, radius: Radius.full })
@@ -1069,6 +1069,7 @@ export struct PaperSheet {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
       .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })

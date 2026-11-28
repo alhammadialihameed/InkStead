@@ -640,7 +640,7 @@ export struct TasksView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      .height(36)
+      .height(Size.hitTarget)
       .accessibilityGroup(true)
       .accessibilityDescription(this.folded.indexOf(g.id) >= 0 ? $r('app.string.kn_folded') : $r('app.string.kn_unfolded'))
       .onClick(() => {
@@ -654,6 +654,7 @@ export struct TasksView {
           .fontWeight(FontWeights.title)
           .fontColor(this.c().accent)
           .height(36)
+          .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
           .onClick(() => this.moveToToday(g.tasks))
           .id('moveToToday')
       }
