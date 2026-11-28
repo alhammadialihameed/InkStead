@@ -7,7 +7,7 @@ import XCTest
 /// from launch to the end of the path, on an iPad (landscape) and on an iPhone (the open iPhone Duo takes the iPad
 /// path, `PhoneLibrary.usesTabletShell`). Flows walked elsewhere are listed in the Phase 4 e2e table: 3 Markdown
 /// Simple, 6 Flashcards Simple and 11 First run have their tests in MarkdownModesUITests, StudyNewCardUITests and
-/// FirstRunUITests.
+/// FirstRunUITests; 5 Recording and 14 Smart notes in Flow5E2EUITests and Flow14E2EUITests, with their branches.
 ///
 /// The simulator has no Apple Pencil (finger drawing is forced with `-pen.fingerDrawing always`), no document camera
 /// (`-scan.samples`), a microphone that records silence, no Face ID or passcode, and no AI engine: where a step needs
@@ -107,64 +107,6 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertTrue(kind.buttons["Highlight"].isSelected, "the mark is not a highlight")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(kind.waitForNonExistence(timeout: 5), "the mark's menu stayed open")
-    }
-
-    // MARK: Flow 5, Recording and transcript
-
-    /// A notebook → Record → write while it records → Stop → the player → the transcript beside the page.
-    /// The words of a transcript are not checked: the simulator's microphone records silence, and the speech model
-    /// is a download.
-    @MainActor
-    func testFlow5RecordThenOpenTheTranscript() throws {
-        // The system's microphone alert is in the simulator's language: Allow is its last button.
-        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            let buttons = alert.buttons
-            guard buttons.count > 0 else { return false }
-            buttons.element(boundBy: buttons.count - 1).tap()
-            return true
-        }
-        // The first-recording notice has its own test.
-        let app = launch(["-pen.fingerDrawing", "always", "-audio.noticeShown", "YES"])
-        let canvas = PhoneLibrary.openNotebook(app)
-
-        // On a phone Record is in More (M9).
-        if !isPad { app.buttons["editor.more"].firstMatch.tap() }
-        let record = app.buttons["editor.record"].firstMatch
-        XCTAssertTrue(record.waitForExistence(timeout: 5), "no Record")
-        record.tap()
-        let capsule = app.buttons["audio.capsule"].firstMatch
-        if !capsule.waitForExistence(timeout: 3) {
-            // The permission alert is handled on the next interaction.
-            app.swipeUp(velocity: .slow)
-        }
-        XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start (microphone permission?)")
-
-        EditorPage.point(app, canvas, 0.3, 0.3).press(forDuration: 0.1, thenDragTo: EditorPage.point(app, canvas, 0.6, 0.32))
-        // A recording of a moment, not of nothing: the elapsed time passes one second.
-        let elapsed = app.descendants(matching: .any)["audio.elapsed"].firstMatch
-        _ = wait(timeout: 3) { (elapsed.label + (elapsed.value as? String ?? "")).contains("0:01") }
-
-        capsule.tap()
-        let stop = app.buttons["audio.stop"].firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5), "recording card not shown")
-        stop.tap()
-        let show = app.buttons["audio.showPlayer"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 10), "no player after stopping")
-        XCTAssertFalse(capsule.exists, "still recording after Stop")
-        show.tap()
-        XCTAssertTrue(app.buttons["audio.play"].firstMatch.waitForExistence(timeout: 5), "the player did not open")
-
-        // The transcript: in the title bar on an iPad, in More on a phone.
-        var transcript = app.buttons["editor.transcript"].firstMatch
-        if !transcript.waitForExistence(timeout: 3) {
-            app.buttons["editor.more"].firstMatch.tap()
-            transcript = app.buttons["editor.more.transcript"].firstMatch
-        }
-        guard transcript.waitForExistence(timeout: 5) else {
-            throw XCTSkip("this build has no speech library, so there is no transcript to open")
-        }
-        transcript.tap()
-        XCTAssertTrue(app.buttons["transcript.close"].firstMatch.waitForExistence(timeout: 5), "the transcript did not open")
     }
 
     // MARK: Flow 7, Sync
@@ -376,42 +318,6 @@ final class Phase4FlowsE2EUITests: XCTestCase {
 
         showAllNotes(app)
         XCTAssertTrue(same.waitForExistence(timeout: 10), "\(name) is not back in All notes")
-    }
-
-    // MARK: Flow 14, Smart notes (Ask)
-
-    /// Settings › Audio and AI › AI → an engine on this device → Ask about your notes → a question → an answer.
-    /// The simulator has no on-device model (a download) and no server or API key here, so the test stops at the
-    /// engine list when no engine can be chosen. The library card and Views panel are in SmartNotesUITests
-    /// (apple/p4-smart-notes).
-    @MainActor
-    func testFlow14AskAboutYourNotes() throws {
-        let app = launch()
-        openSettingsGroup(app, "settings.group.audio")
-        let ai = app.buttons["settings.ai"].firstMatch
-        scrollTo(ai, in: app, anchor: "settings.")
-        XCTAssertTrue(ai.exists, "no AI in Audio and AI")
-        ai.tap()
-        let local = app.descendants(matching: .any)["ai.engine.local"].firstMatch
-        XCTAssertTrue(local.waitForExistence(timeout: 5), "the AI page lists no engines")
-        guard local.isEnabled else {
-            throw XCTSkip("no on-device model on the simulator; Ask needs a downloaded model, a server or an API key")
-        }
-        local.tap()
-        app.buttons["settings.done"].firstMatch.tap()
-
-        showAllNotes(app)
-        let ask = app.buttons["library.ask"].firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 10), "no Ask about your notes with AI on")
-        ask.tap()
-        let field = app.descendants(matching: .any)["ai.ask.field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the Ask sheet did not open")
-        field.tap()
-        app.typeText("What is in the welcome notebook?\n")
-        // While it answers there is Stop; the answer is there when Stop has gone.
-        let stop = app.buttons["Stop"].firstMatch
-        _ = stop.waitForExistence(timeout: 10)
-        XCTAssertTrue(stop.waitForNonExistence(timeout: 120), "no answer in two minutes")
     }
 
     // MARK: Steps
