@@ -38,6 +38,7 @@ import {
   taskTextOf,
   toggleBand,
   topFolderOf,
+  priorityLetter,
   viewFilters
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
@@ -754,10 +755,19 @@ export struct TasksView {
         })
         Row() {
           if (t.priority > 0) {
-            InkIcon({ path: KIcons.flag, color: this.priorityColor(t.priority), iconSize: 14 })
+            // Flow 9 T1: the priority as its letter, in the band's colour (the letter, not the colour, says it).
+            Text(priorityLetter(t.priority))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.priorityColor(t.priority))
+              .textAlign(TextAlign.Center)
+              .width(18)
+              .height(18)
+              .borderRadius(Radius.s)
+              .border({ width: 1, color: this.priorityColor(t.priority) })
           }
         }
-        .width(18)
+        .width(22)
         .accessibilityText(t.priority > 0 ? this.priorityText(t.priority) : '')
       }
       .padding(edges(0, Spacing.s3, 0, 0))
