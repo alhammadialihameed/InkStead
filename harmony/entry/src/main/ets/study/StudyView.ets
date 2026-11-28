@@ -28,6 +28,7 @@ import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
+import { deckFilesOf } from './CardDecks';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
@@ -402,32 +403,7 @@ export struct StudyView {
 
   /** The deck files cards can go into, with the shelf decks' names by file in `names`. */
   private deckFiles(names: Map<string, string>): string[] {
-    const ctx = getContext(this);
-    let files: string[] = [];
-    try {
-      files = LibraryApi.of(ctx).list(DECK_FOLDER, { field: 'name', ascending: true, foldersFirst: true })
-        .map((i: LibraryItem) => i.path)
-        .filter((p: string) => p.endsWith('.md'));
-    } catch (e) {
-      files = [];
-    }
-    // F8 (Ali 2026-11-26): the shelf decks first, each by the note that holds its cards (any tagged
-    // note), then Flashcards/.
-    const shelf: string[] = [];
-    try {
-      const study = Study.of(ctx);
-      const now = Date.now();
-      for (const d of shelfOf(study.overview(now))) {
-        const cards = study.practice(d.deck, 1, now);
-        if (cards.length > 0 && shelf.indexOf(cards[0].path) < 0) {
-          shelf.push(cards[0].path);
-          names.set(cards[0].path, d.name);
-        }
-      }
-    } catch (e) {
-      // Flashcards/ only.
-    }
-    return shelf.concat(files.filter((f: string) => shelf.indexOf(f) < 0));
+    return deckFilesOf(getContext(this), names);
   }
 
   @Builder

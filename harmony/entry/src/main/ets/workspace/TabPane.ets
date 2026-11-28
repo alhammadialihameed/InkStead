@@ -36,6 +36,9 @@ export struct TabPane {
   };
   onOpenTag: (tag: string) => void = () => {
   };
+  /** Study now from a notebook's Make cards from this note: the library's Study place. */
+  onOpenStudy: () => void = () => {
+  };
   /** The note was renamed or moved: its tab follows. */
   onRenamed: (path: string) => void = () => {
   };
@@ -66,6 +69,7 @@ export struct TabPane {
           notebookPath: this.path,
           initialPageId: this.page,
           onClose: () => this.onClose(),
+          onOpenStudy: () => this.onOpenStudy(),
           onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
         })
       } else if (this.item.kind === 'note') {

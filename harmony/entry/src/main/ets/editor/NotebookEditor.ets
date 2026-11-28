@@ -65,7 +65,7 @@ import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
-import { aiIsOn, aiOf, askSelectionShows, noteViewsShow } from '../ai/AiDevice';
+import { aiIsOn, aiOf, askSelectionShows, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
 import { NoteViewsPanel } from '../ai/NoteViews';
 import { AskSelectionCard } from '../ai/AskSelection';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
@@ -148,6 +148,8 @@ import { ReviewModel, StudyRequest } from '../study/ReviewModel';
 import { ReviewSession } from '../study/ReviewSession';
 import { OcclusionEditor } from '../study/OcclusionEditor';
 import { Study } from '../study/StudyCore';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
@@ -188,6 +190,8 @@ const CHECKBOX_SIZE_PT = 18;
 const MY_STICKERS = 'my-stickers';
 /** The audio panel's width in vp, on the right side of the editor. */
 const AUDIO_PANEL_WIDTH = 360;
+/** Cards from this note beside the page (f6-m12): room for a card's question and its line. */
+const CARDS_PANEL_WIDTH = 400;
 /** The transcript beside the page (flow 5). */
 const TRANSCRIPT_PANEL_WIDTH = 420;
 /** Bars on the capsule's waveform, and the finer levels Skip silence reads. */
@@ -238,6 +242,9 @@ export struct NotebookEditor {
   /** Page to open first ("Continue where you left off"), '' for the first page. */
   @Prop initialPageId: string = '';
   onClose: () => void = () => {
+  };
+  /** Study now after Make cards from this note (LRN-16, Apple #873): the editor's tab gives way to Study. */
+  onOpenStudy: () => void = () => {
   };
   /**
    * Opens another library item from a link (PAG-12): a notebook at a page, a note or a document. Without it
@@ -422,6 +429,11 @@ export struct NotebookEditor {
 
   // Audio (M5, AUD-01 to AUD-06)
   @State audioPanelOpen: boolean = false;
+  /** LRN-16 (f6-m12 "Cards from this note", Apple #873): beside the page from md up, a sheet on a phone. */
+  @State cardsNoteOpen: boolean = false;
+  private cardsNoteDecks: string[] = [];
+  private cardsNoteNames: Map<string, string> = new Map<string, string>();
+  private cardsNoteDeck: string = '';
   @State recordings: RecordingInfo[] = [];
   @State selectedRec: string = '';
   @State audioPlaying: boolean = false;
@@ -1633,6 +1645,18 @@ export struct NotebookEditor {
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
 
+          // LRN-16 (Apple #873): Cards from this note beside the page from md up; a phone gets it as a sheet.
+          if (this.cardsNoteOpen && this.breakpoint !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.cardsNoteBody()
+            }
+            .width(CARDS_PANEL_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
           if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
             this.breakpoint !== Breakpoints.SM) {
             Column() {
@@ -1808,6 +1832,16 @@ export struct NotebookEditor {
         // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
         if (this.breakpoint === Breakpoints.SM && this.audioPanelOpen) {
           this.toggleAudioPanel();
+        }
+      }
+    }))
+    .bindSheet(this.cardsNoteOpen && this.breakpoint === Breakpoints.SM, this.cardsNoteBody(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone drops the drafts; a fold to md keeps the panel beside the page.
+        if (this.breakpoint === Breakpoints.SM) {
+          this.cardsNoteOpen = false;
         }
       }
     }))
@@ -2921,6 +2955,11 @@ export struct NotebookEditor {
           this.controller?.saveNow();
           this.viewsOpen = true;
         } });
+    }
+    // LRN-16 (f6-m12, Apple #873): drafts from this notebook, beside the page; behind AI and its card switch.
+    if (this.notebookPath.length > 0 && cardsFromNoteShows(aiOf(this.library))) {
+      work.push({ id: 'moreCardsFromNote', label: $r('app.string.study_cards_from_this_note'), icon: IconPaths.study,
+        danger: false, shortcut: '', action: () => this.openCardsFromNote() });
     }
     // Between Recordings and Read mode, as `e2-more` has it.
     work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
@@ -4860,6 +4899,44 @@ export struct NotebookEditor {
     }
     if (keep !== 'audio' && this.audioPanelOpen) {
       this.audioPanelOpen = false;
+    }
+    if (keep !== 'cardsNote' && this.cardsNoteOpen) {
+      this.cardsNoteOpen = false;
+    }
+  }
+
+  /** Make cards from this note: the decks as Study lists them, the one named like the notebook's folder first. */
+  private openCardsFromNote(): void {
+    this.controller?.saveNow();
+    const names = new Map<string, string>();
+    this.cardsNoteDecks = deckFilesOf(getContext(this), names);
+    this.cardsNoteNames = names;
+    this.cardsNoteDeck = deckForFolder(folderOfPath(this.notebookPath), this.cardsNoteDecks, names);
+    this.cardsNoteOpen = true;
+    this.onePanel('cardsNote');
+  }
+
+  /** LRN-16: the drafts of this notebook's cards; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsNoteBody() {
+    if (this.cardsNoteOpen) {
+      Column() {
+        CardsFromNoteSheet({
+          phone: this.breakpoint === Breakpoints.SM,
+          decks: this.cardsNoteDecks,
+          deckNames: this.cardsNoteNames,
+          firstDeck: this.cardsNoteDeck,
+          fixedNote: this.notebookPath,
+          onStudy: (deckFile: string, deckName: string) => {
+            this.cardsNoteOpen = false;
+            this.onOpenStudy();
+          },
+          onClose: () => {
+            this.cardsNoteOpen = false;
+          }
+        })
+      }
+      .id('cardsFromThisNote')
     }
   }
 
