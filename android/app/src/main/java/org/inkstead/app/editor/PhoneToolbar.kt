@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -137,6 +138,13 @@ fun PhoneDockedToolbar(
     val current = state.styles.getValue(pen).color
     // "toolTray" as the floating tray: the place the tools are, for the tests and the audits; "phoneToolbar" its form.
     Box(modifier.testTag("toolTray")) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Every control keeps its 48 dp (M3 sizes): where the width is short (a small phone, large text), the quick colors
+    // leave from the end (3, 2, 1); More colors has them all. The 411 dp reference phone keeps three.
+    // The pen, More colors, the width and More tools at 48 dp, two separators, Draw with finger with its separator,
+    // the 10 dp ends, and 2 dp so pixel rounding never takes a control under 48 dp.
+    val fixed = 10.dp * 2 + 48.dp * 4 + 1.dp * 2 + (if (fingerDrawing != null) 48.dp + 1.dp else 0.dp) + 2.dp
+    val quick = ((maxWidth - fixed) / 48.dp).toInt().coerceIn(0, 3)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -145,14 +153,14 @@ fun PhoneDockedToolbar(
             .background(ink.surfaceRaised)
             .navigationBarsPadding()
             .heightIn(min = 64.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("phoneToolbar"),
     ) {
         PenFanButton(state, onTool, onOpenPenBox, onRuler, onMoreTools)
         Separator()
         // The 48 dp swatches carry their own gap (M3 sizes, 4.1).
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.selectableGroup()) {
-            PenDefaults.trayColors(pen).take(3).forEach { c ->
+            PenDefaults.trayColors(pen).take(quick).forEach { c ->
                 ColorSwatch(color = c, selected = state.tool.pen != null && c.equals(current, ignoreCase = true), onClick = { onColor(c) })
             }
             MoreColorsButton(onClick = onOpenPenBox)
@@ -166,6 +174,7 @@ fun PhoneDockedToolbar(
             Separator()
             BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
         }
+    }
     }
     }
 }

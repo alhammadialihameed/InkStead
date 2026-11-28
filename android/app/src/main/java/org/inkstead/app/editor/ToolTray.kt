@@ -192,7 +192,7 @@ fun ToolTray(
                 }
             }
         }
-        val ends = Modifier.padding(horizontal = if (compact) 8.dp else 20.dp)
+        val ends = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp)
         if (TrayNarrowMode.current == TrayNarrowMode.More && moreTools != null) {
             // Phase 5 (M3 sizes): every control keeps 48 dp; the last tools that don't fit move into More tools.
             TrayFitRow(rowTools, onOverflow, ends, toolButton, tail)
