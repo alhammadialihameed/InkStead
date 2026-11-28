@@ -29,7 +29,9 @@ import {
   NoteVersion,
   HandwritingHeading,
   PagePaper,
-  StrokeView
+  StrokeView,
+  AiChat,
+  RecognizedWord
 } from 'libinkstead_ohos.so';
 import { paperColorName, plainPaper, withHandwriting } from './Paper';
 import { HistoryPanel } from '../history/HistoryPanel';
@@ -62,7 +64,9 @@ import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
-import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { aiIsOn, aiOf, askSelectionShows, noteViewsShow } from '../ai/AiDevice';
+import { NoteViewsPanel } from '../ai/NoteViews';
+import { AskSelectionCard } from '../ai/AskSelection';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
@@ -164,6 +168,7 @@ import {
   InkTagChip,
   InkTheme,
   InkTip,
+  InkStickyPaper,
   InkToastView,
   InkToolbarButton,
   InkToolbarLook
@@ -376,6 +381,14 @@ export struct NotebookEditor {
   private mathAt: number[] = [];
   /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
   @State aiSheet: boolean = false;
+  /** Flow 14 S2-S4: Ask in the lasso bar, its card, and the chat Continue in Ask carries on. */
+  @State askShown: boolean = false;
+  @State askOpen: boolean = false;
+  @State viewsShown: boolean = false;
+  @State viewsOpen: boolean = false;
+  private askText: string = '';
+  private askChat: AiChat | undefined = undefined;
+  @StorageProp('inkstead.aiSwitched') @Watch('readAsk') aiSwitched: number = 0;
   @State aiMode: string = 'summary';
   @State backlinks: LinkRef[] = [];
   /** layer, outline, outlineAdd or sticker: the name prompt that is open. */
@@ -466,6 +479,7 @@ export struct NotebookEditor {
   aboutToAppear(): void {
     const context = getContext(this);
     this.library = appLibrary(context);
+    this.readAsk();
     MathPrefs.load(context);
     // Settings › Pen and canvas and › Audio, speech and AI, kept on this tablet.
     CanvasPrefs.load(context);
@@ -1368,6 +1382,7 @@ export struct NotebookEditor {
                 onOpenObject: (o: CanvasObject, view: Rect, cell: string) => this.openObject(o, view, cell),
                 onFollowLink: (target: string) => this.followLink(target),
                 onSelectionAction: (action: string) => this.selectionAction(action),
+                askShown: this.askShown,
                 onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
                 onAudioLongPress: (x: number, y: number): boolean => this.onAudioLongPress(x, y),
                 onLiveMathTip: () => this.offerTip('liveMathOff'),
@@ -1718,6 +1733,20 @@ export struct NotebookEditor {
       dragBar: true,
       onDisappear: () => {
         this.aiSheet = false;
+      }
+    }))
+    .bindSheet($$this.viewsOpen, this.viewsContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.viewsOpen = false;
+      }
+    }))
+    .bindSheet($$this.askOpen, this.askContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        this.askOpen = false;
       }
     }))
   }
@@ -2320,6 +2349,7 @@ export struct NotebookEditor {
     Scroll() {
       AiPanel({
         mode: this.aiMode,
+        startChat: this.askChat,
         path: this.notebookPath,
         folder: parentOf(this.notebookPath),
         canInsert: false,
@@ -2340,8 +2370,97 @@ export struct NotebookEditor {
 
   private openAi(mode: string): void {
     this.controller?.saveNow();
+    this.askChat = undefined;
     this.aiMode = mode;
     this.aiSheet = true;
+  }
+
+  /** The Ask card about the lasso's selection (flow 14 S3, S4). */
+  @Builder
+  askContent() {
+    Column() {
+      AskSelectionCard({
+        path: this.notebookPath,
+        text: this.askText,
+        onPut: (answer: string) => this.putAnswer(answer),
+        onContinue: (chat: AiChat) => {
+          this.askOpen = false;
+          this.controller?.saveNow();
+          this.askChat = chat;
+          this.aiMode = 'ask';
+          this.aiSheet = true;
+        },
+        onClose: () => {
+          this.askOpen = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(Spacing.s2)
+  }
+
+  private readAsk(): void {
+    this.askShown = askSelectionShows(aiOf(this.library));
+    this.viewsShown = noteViewsShow(aiOf(this.library));
+  }
+
+  /** Note views (flow 14 S5, S6): the note's views as tabs, in a sheet. */
+  @Builder
+  viewsContent() {
+    Column() {
+      NoteViewsPanel({
+        path: this.notebookPath,
+        onClose: () => {
+          this.viewsOpen = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  /** Ask on the lasso: the words read in the selection's strokes, in reading order. */
+  private openAsk(): void {
+    const ids = new Set<string>(this.handle.input?.selection.strokes ?? []);
+    let text = '';
+    try {
+      const read = this.controller?.page?.recognizedText(true);
+      if (read !== undefined && read !== null) {
+        let line = -1;
+        read.words.filter((w: RecognizedWord) => w.strokes.some((id: string) => ids.has(id)))
+          .forEach((w: RecognizedWord) => {
+            text += text.length === 0 ? w.text : (w.line !== line ? '\n' : ' ') + w.text;
+            line = w.line;
+          });
+      }
+    } catch (e) {
+      // Nothing read yet: the card asks about the selection without its words.
+    }
+    this.askText = text;
+    this.askOpen = true;
+  }
+
+  /** Put on page (S4): the answer on an open blue sticky note beside the selection; Undo takes it off. */
+  private putAnswer(answer: string): void {
+    this.askOpen = false;
+    const c = this.controller;
+    if (c === undefined || answer.trim().length === 0) {
+      return;
+    }
+    const size = this.currentPageSize();
+    const box = this.handle.input?.box;
+    let x = box !== undefined ? box.x + box.width + 12 : this.placeFor(STICKY_SIDE, STICKY_SIDE)[0];
+    let y = box !== undefined ? box.y : this.placeFor(STICKY_SIDE, STICKY_SIDE)[1];
+    if (!this.isBoard) {
+      if (x + STICKY_SIDE > size[0]) {
+        // No room on the right: under the selection, or where the view is.
+        x = box !== undefined ? Math.max(0, Math.min(size[0] - STICKY_SIDE, box.x)) : x;
+        y = box !== undefined ? box.y + box.height + 12 : y;
+      }
+      y = Math.max(0, Math.min(size[1] - STICKY_SIDE, y));
+    }
+    c.canvas.addObject(StickyNote.newJson(x, y, InkStickyPaper.colors[2], false, answer.trim()));
+    this.toast($r('app.string.ask_put_done'));
   }
 
   // Title bar: back, sidebar, context line and title; undo, redo, bookmark, insert, add page, more.
@@ -2435,6 +2554,13 @@ export struct NotebookEditor {
           controlId: 'editorInsert',
           hasMenu: true,
           menu: (): void => this.insertMenu()
+        })
+      }
+      // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
+      if (this.viewsShown && this.notebookPath.length > 0) {
+        this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
         })
       }
       // Notebook info, then More (flow 2, Writing).
@@ -4221,6 +4347,9 @@ export struct NotebookEditor {
       return;
     }
     switch (action) {
+      case 'ask':
+        this.openAsk();
+        break;
       case 'sticker':
         this.startPrompt('sticker', '');
         break;

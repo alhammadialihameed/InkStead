@@ -67,11 +67,23 @@ export class StickyNote {
   }
 
   /** The JSON of a new note with its top left corner at (x, y); the core fills in the rest. */
-  static newJson(x: number, y: number, color: string, folded: boolean): string {
+  static newJson(x: number, y: number, color: string, folded: boolean, md: string = ''): string {
+    const children: Object[] = [];
+    if (md.length > 0) {
+      // A note with text (Put on page from the Ask card): a text child, in the note's own coordinates.
+      const text: Record<string, Object> = {
+        'type': 'text', 'x': STICKY_PADDING, 'y': STICKY_PADDING, 'w': STICKY_SIDE - 2 * STICKY_PADDING, 'md': md
+      };
+      children.push(text);
+    }
     const body: Record<string, Object> = {
       'type': 'sticky', 'x': x, 'y': y, 'w': STICKY_SIDE, 'h': STICKY_SIDE, 'rot': 0, 'folded': folded,
-      'children': [] as Object[]
+      'children': children
     };
+    if (md.length > 0) {
+      // The stub keeps a note's text in `md`.
+      body['md'] = md;
+    }
     if (InkStickyPaper.colors.indexOf(color) >= 0) {
       body['color'] = color;
     }

@@ -10,7 +10,8 @@ import {
   AiPart,
   AiPassage,
   AiPlan,
-  AiSummaryFormat
+  AiSummaryFormat,
+  AiTurn
 } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
 import { InkIcon } from '../components/InkIcon';
@@ -110,6 +111,8 @@ export struct AiPanel {
   private ai: AiAssistant | undefined = undefined;
   private plan: AiPlan | undefined = undefined;
   private chat: AiChat | undefined = undefined;
+  /** Continue in Ask (flow 14 S4): the chat the Ask card began, carried on here. */
+  startChat: AiChat | undefined = undefined;
   private nextId: number = 1;
   private off: boolean = true;
 
@@ -127,7 +130,16 @@ export struct AiPanel {
       this.off = config.engine === 'off';
       this.external = isExternal(config.engine);
       this.engineLabel = config.name.length > 0 ? config.name : config.engine;
-      this.chat = ai.newChat();
+      this.chat = this.startChat ?? ai.newChat();
+      if (this.startChat !== undefined) {
+        // The questions and answers so far, as if asked here.
+        this.entries = this.startChat.turns().map((t: AiTurn) => {
+          const e = new AskEntry(this.nextId++, t.question);
+          e.outcome = t.outcome;
+          e.external = t.outcome.engine.external;
+          return e;
+        });
+      }
     } catch (e) {
       this.fail(e as Object);
     }

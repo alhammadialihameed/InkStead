@@ -315,6 +315,8 @@ export struct PageCanvas {
   onInsertImageAt: (x: number, y: number) => void = () => {
   };
   /** AUD-03: the dry layer replays these while a recording plays. */
+  /** Flow 14 S2: Ask first in the lasso bar (AI on, Ask about a selection on, an engine). */
+  @Prop askShown: boolean = false;
   @Prop replayActive: boolean = false;
   @Prop replayRec: string = '';
   @Prop replayMs: number = 0;
@@ -888,6 +890,10 @@ export struct PageCanvas {
 
   @Builder
   selectionActions() {
+    // Flow 14 S2 (Ali 2026-11-27): Ask first, with no "New" badge (the card and the More row introduce it).
+    if (this.askShown) {
+      this.barAction(IconPaths.sparkle, $r('app.string.ai_ask'), 'selectionAsk', () => this.onSelectionAction('ask'))
+    }
     // Each action says what it did, in the prototype's words (flow 2, Lasso).
     this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => {
       this.input?.cutSelection();
