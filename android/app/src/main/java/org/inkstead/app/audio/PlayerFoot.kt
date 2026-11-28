@@ -23,7 +23,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 @Composable
 fun AudioPlayerFoot(audio: NotebookAudio, modifier: Modifier = Modifier) {
     val live by AudioRecorder.live.collectAsState()
-    val player by AudioPlayer.state.collectAsState()
+    // The timeline needs every position, as the player at the bottom of the page reads it (Phase 5 late frames).
+    val player by PlayerReaders.state(1)
     if (live != null || !audio.panelOpen) return
     val own = audio.ownPlayer(player)
     val rec = own?.recording ?: audio.selected ?: return
