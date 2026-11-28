@@ -6,6 +6,12 @@ import XCTest
 /// Flow 14, note views: the Sources rows as the design groups them, a view's lines with their source numbers, which
 /// page changed, the address "Add a web page" fetches, and the trash item Undo of Remove brings back.
 final class NoteViewSourcesTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     private func source(_ id: String, _ kind: AINoteSource.Kind, _ title: String, path: String = "Lab.ink",
                         page: String? = nil, url: String? = nil) -> AINoteSource {
         AINoteSource(id: id, kind: kind, title: title, path: path, pageId: page, url: url, addedMs: 0)

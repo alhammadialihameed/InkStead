@@ -203,7 +203,12 @@ final class NoteSourcesModel: Identifiable {
     /// The person's own Add: the only place the page is fetched, once, off the main thread.
     @MainActor
     func add() async {
-        guard let url = NoteViewSourceText.address(address), !adding else { return }
+        guard !adding else { return }
+        // Add stays enabled, so its label keeps full contrast (M12d, WCAG 1.4.3): without an address it says why.
+        guard let url = NoteViewSourceText.address(address) else {
+            errorMessage = AIL10n.tr("Type the page's address, such as example.org/article.")
+            return
+        }
         adding = true
         errorMessage = nil
         let service = service, path = path
@@ -302,7 +307,7 @@ struct NoteSourcesSheet: View {
                         }
                         Spacer(minLength: 0)
                         InkButton(Text(ai: "Add"), variant: .secondary) { Task { await model.add() } }
-                            .disabled(!model.canAdd)
+                            .disabled(model.adding)
                             .accessibilityIdentifier("views.sources.add")
                     }
                     .listRowBackground(colors.surface)

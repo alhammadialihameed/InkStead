@@ -8,6 +8,12 @@ import XCTest
 /// stops".
 @MainActor
 final class SyncFlow7Tests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     // MARK: Choose how to sync
 
     func testWithoutAProviderTheChoiceStartsOnTheSameWiFi() {

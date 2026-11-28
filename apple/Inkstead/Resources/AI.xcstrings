@@ -756,6 +756,29 @@
         }
       }
     },
+    "Type the page's address, such as example.org/article." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب عنوان الصفحة، مثل example.org/article."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the page's address, such as example.org/article."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ het adres van de pagina, bijvoorbeeld example.org/artikel."
+          }
+        }
+      }
+    },
     "Add view" : {
       "extractionState" : "manual",
       "localizations" : {
