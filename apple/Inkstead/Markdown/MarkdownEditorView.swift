@@ -162,6 +162,9 @@ struct MarkdownEditorView: View {
 
     private var isCompact: Bool { sizeClass == .compact }
 
+    /// P7: `Mechanics.pdf.md`, the notes kept next to a PDF, opens to read, with a way back to the PDF.
+    @State private var annotatedPDF: String?
+
     var body: some View {
         VStack(spacing: 0) {
             MarkdownTitleBar(
@@ -182,6 +185,18 @@ struct MarkdownEditorView: View {
                 exchange: exchange,
                 onEditorMode: { showsEditorMode = true }
             )
+            if let annotatedPDF {
+                InkBanner(
+                    .quiet,
+                    title: "Notes on \(LibraryPath.lastComponent(annotatedPDF))",
+                    message: "Kept next to the PDF. They change with your highlights and ink there.",
+                    actionLabel: Text("Open the PDF"),
+                    action: { openAnnotatedPDF(annotatedPDF) }
+                )
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .accessibilityIdentifier("markdown.annotations")
+            }
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
                     OutlinePanel(model: model) { range in reveal(range) }
@@ -313,6 +328,14 @@ struct MarkdownEditorView: View {
             model.startPresence()
         }
         .onAppear {
+            // P7: the annotations file of a PDF opens in reading mode.
+            if model.path.lowercased().hasSuffix(".pdf.md") {
+                let pdf = String(model.path.dropLast(3))
+                if (try? model.library.item(pdf)) != nil {
+                    annotatedPDF = pdf
+                    if model.mode != .reading { model.setMode(.reading) }
+                }
+            }
             if graphFollows {
                 graphFollows = false
                 infoTab = .graph
@@ -576,6 +599,13 @@ struct MarkdownEditorView: View {
     private func close() {
         model.saveNow()
         onBack()
+    }
+
+    /// "Open the PDF": the reader in place of the notes, on the page it was last on.
+    private func openAnnotatedPDF(_ pdf: String) {
+        let folder = LibraryPath.parent(pdf)
+        close()
+        store.open(path: pdf, from: folder.isEmpty ? nil : LibraryPath.lastComponent(folder))
     }
 
     /// Renames the note and says how many links followed (flow 3, M11), with Undo. The core

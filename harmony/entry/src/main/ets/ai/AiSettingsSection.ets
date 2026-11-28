@@ -23,7 +23,7 @@ import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFo
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
-import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkSwitchRow, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 class Opt {
   id: string;
@@ -108,6 +108,9 @@ export struct AiSettingsSection {
   @State adapters: AiAdapterInfo[] = [];
   /** A local answer model is loaded, so "Local model" works. */
   @State localReady: boolean = false;
+  /** AUD-22: AI features on, and whether an administrator turned them off. */
+  @State aiEnabled: boolean = false;
+  @State managedOff: boolean = false;
   private ai: AiAssistant | undefined = undefined;
 
   aboutToAppear(): void {
@@ -117,6 +120,9 @@ export struct AiSettingsSection {
       return;
     }
     try {
+      const state = ai.aiState();
+      this.aiEnabled = state.enabled;
+      this.managedOff = state.managedOff;
       this.config = ai.engineConfig(null);
       const s = ai.settings();
       this.consent = s.consent;
@@ -150,6 +156,24 @@ export struct AiSettingsSection {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .id('speechAi')
+        // Flow 14 / AUD-22: the AI features switch first (off by default); off hides every AI entry point. Hidden
+        // when an administrator turned AI off.
+        if (!this.managedOff) {
+          Column() {
+            InkSwitchRow({
+              title: $r('app.string.ai_features'),
+              hint: $r('app.string.ai_features_hint'),
+              isOn: this.aiEnabled,
+              controlId: 'aiFeaturesSwitch',
+              onToggle: (on: boolean) => this.setAiEnabled(on)
+            })
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('aiFeatures')
+        }
+        if (this.aiEnabled) {
         Column() {
           this.choices($r('app.string.ai_language_model'), ENGINES, this.config.engine, (id: string) => this.pickEngine(id))
           this.footer(this.engineHint())
@@ -310,6 +334,7 @@ export struct AiSettingsSection {
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
+        }
         }
       }
       .width('100%')
@@ -523,7 +548,7 @@ export struct AiSettingsSection {
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(Size.hitTarget - 8)
               .borderRadius(Radius.full)
-              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outline })
+              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outlineStrong })
               .backgroundColor(current === o.id ? this.c().accentContainer : Color.Transparent)
               .onClick(() => onPick(o.id))
               .id(`aiOpt-${o.id}`)
@@ -539,6 +564,21 @@ export struct AiSettingsSection {
   }
 
   // Actions
+
+  /** AI features on or off; off stops what this device is generating (the core). */
+  private setAiEnabled(on: boolean): void {
+    const ai = this.ai;
+    if (ai === undefined) {
+      return;
+    }
+    try {
+      ai.setAiEnabled(on);
+      this.aiEnabled = ai.aiState().enabled;
+      AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+    } catch (e) {
+      this.aiEnabled = !on;
+    }
+  }
 
   private engineHint(): Resource {
     switch (this.config.engine) {

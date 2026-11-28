@@ -25,7 +25,8 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { freeName, ItemSource, itemKey, LibraryDrag, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
-import { libraryFolderUnreachable } from '../core/CoreBridge';
+import { appLibrary, libraryFolderUnreachable } from '../core/CoreBridge';
+import { aiOf } from '../ai/AiDevice';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
@@ -180,6 +181,9 @@ export struct LibraryView {
   @State moveHere: string = NO_MOVE_TARGET;
   @State emptyNewMenuShown: boolean = false;
   @State exportMenuShown: boolean = false;
+  /** Flow 14 S1: the "Turn on AI features" card. */
+  @State aiCard: boolean = false;
+  @StorageProp('inkstead.aiSwitched') @Watch('readAiCard') aiSwitched: number = 0;
   /** Phone: the item menu and New as sheets from the bottom (flow 1 `item-menu-phone`, `new-menu-phone`). */
   @State itemSheetShown: boolean = false;
   @State sheetItem: LibraryItem | null = null;
@@ -231,6 +235,7 @@ export struct LibraryView {
   private readonly closeTop: () => boolean = () => this.closeOverlay();
 
   aboutToAppear(): void {
+    this.readAiCard();
     LibraryOverlays.closer = this.closeTop;
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
@@ -443,6 +448,8 @@ export struct LibraryView {
         }
         if (this.showsReadyCard()) {
           this.readyBanner()
+        } else if (this.aiCard && this.folderPath.length === 0 && !this.selecting) {
+          this.aiCardBanner()
         }
         if (this.home && !this.selecting && this.folderPath.length === 0 && (this.itemCount > 0 || this.mounts.length > 0)) {
           NotesHome({
@@ -1834,6 +1841,58 @@ export struct LibraryView {
    * Flow 1 `ready` (decided 26 Nov 2026): a success banner on top says where the library lives, with Got it. The
    * sample notebook's actions are in its own item menu (Open, Move to Trash).
    */
+  /**
+   * Flow 14 S1 (Ali, 27 Nov 2026): the library card that introduces AI features while they are off: "Turn on AI
+   * features for note views, summaries and questions. They run on this tablet." with Turn on / Not now (the core
+   * keeps it closed after Not now).
+   */
+  @Builder
+  aiCardBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.QUIET,
+        title: $r('app.string.ai_turn_on_row'),
+        message: this.onPhone() ? $r('app.string.ai_card_phone') : $r('app.string.ai_card_tablet'),
+        actionLabel: $r('app.string.ai_turn_on'),
+        closable: true,
+        closeLabel: $r('app.string.ai_not_now'),
+        controlId: 'aiCard',
+        onAction: () => {
+          const ai = aiOf(appLibrary(getContext(this)));
+          try {
+            ai?.setAiEnabled(true);
+            this.toast($r('app.string.ai_turned_on'));
+          } catch (e) {
+            this.fail('aiOn', e);
+          }
+          this.aiCard = false;
+          AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+        },
+        onClose: () => {
+          try {
+            aiOf(appLibrary(getContext(this)))?.closeAiCard();
+          } catch (e) {
+            // Shown again next time.
+          }
+          this.aiCard = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  /** The AI card shows while AI is off and the core still offers it (not managed off, not closed). */
+  private readAiCard(): void {
+    try {
+      const ai = aiOf(appLibrary(getContext(this)));
+      const state = ai?.aiState();
+      this.aiCard = state !== undefined && !state.enabled && !state.managedOff && state.showCard;
+    } catch (e) {
+      this.aiCard = false;
+    }
+  }
+
   @Builder
   readyBanner() {
     Column() {
@@ -1958,7 +2017,7 @@ export struct LibraryView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface)
+    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface) // selected-edge: the check circle marks it
     .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityDescription($r('app.string.a11y_item_actions'))

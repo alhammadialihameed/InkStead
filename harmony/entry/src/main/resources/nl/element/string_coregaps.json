@@ -58,7 +58,7 @@
     },
     {
       "name": "cg_correct_hint",
-      "value": "Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef."
+      "value": "Alleen de lezing verandert; de inkt blijft zoals je hem schreef. Zoeken en herinneringen gebruiken de lezing."
     },
     {
       "name": "cg_correct_unknown",
@@ -235,6 +235,18 @@
     {
       "name": "reader_mark_highlight",
       "value": "Markering"
+    },
+    {
+      "name": "cg_correct_title",
+      "value": "De lezing verbeteren"
+    },
+    {
+      "name": "cg_correct_ink",
+      "value": "Je handschrift"
+    },
+    {
+      "name": "cg_correct_was",
+      "value": "Werd gelezen als ‘%s’."
     }
   ]
 }

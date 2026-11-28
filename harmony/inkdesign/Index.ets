@@ -12,6 +12,7 @@ export { FoldRect, InkFold } from './src/main/ets/InkFold';
 
 // Group 1, Controls.
 export { InkSwitch, InkSwitchLook, InkSwitchRow } from './src/main/ets/controls/InkSwitch';
+export { InkSelection } from './src/main/ets/controls/InkSelection';
 export { InkButton, InkButtonLook, InkButtonVariant } from './src/main/ets/controls/InkButton';
 export { InkCheckbox, InkCheckboxLook, InkCheckboxRow } from './src/main/ets/controls/InkCheckbox';
 export { InkSegment, InkSegmentedControl, InkSegmentedLook } from './src/main/ets/controls/InkSegmentedControl';

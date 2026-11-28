@@ -8,7 +8,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasPrefs } from './CanvasPrefs';
 import { ToolSettings } from './ToolSettings';
-import { InkSwitch } from 'inkdesign';
+import { InkSelection, InkSwitch } from 'inkdesign';
 
 /** One choice of a setting with a menu. */
 export class PrefOption {
@@ -199,6 +199,9 @@ export struct PenSettingsSection {
           .height(Size.hitTarget - 8)
           .borderRadius(Radius.m)
           .backgroundColor(this.unit() === o.id ? this.c().accentContainer : this.c().surfaceSunken)
+          .border(InkSelection.controlEdge(this.c(), this.unit() === o.id))
+          .responseRegion([{ x: 0, y: -4, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+          .accessibilitySelected(this.unit() === o.id)
           .onClick(() => {
             CanvasPrefs.set('inches', o.id === 'in');
             this.rev++;

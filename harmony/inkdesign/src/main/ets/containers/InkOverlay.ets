@@ -184,6 +184,12 @@ export class InkOverlay {
     return options;
   }
 
+  static datePicker(options: DatePickerDialogOptions): DatePickerDialogOptions {
+    options.backgroundColor = InkOverlay.now('dialog').container;
+    options.backgroundBlurStyle = BlurStyle.NONE;
+    return options;
+  }
+
   /** bindPopup's popupColor for a Popover; its 1 vp edge is drawn by the builder (popoverEdge). */
   static popupColor(): string {
     return InkOverlay.now('popover').container;

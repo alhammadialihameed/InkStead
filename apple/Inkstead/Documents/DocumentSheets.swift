@@ -5,12 +5,15 @@ import UIKit
 
 // MARK: - Highlight
 
-/// Tapping a highlight: color, note, copy, delete (DOC-03).
+/// The highlight editor (flow 4 `hlEditor`, DOC-03): a popover from the words on iPad, a sheet on iPhone. The style
+/// first (Highlight, Underline, Strike), then the five colors as named rows (highlight-colors element), the note
+/// (it shows as an icon in the margin), and Delete, Copy, Flashcard and Done pinned at the bottom.
 struct HighlightEditorSheet: View {
     @Bindable var model: PDFReaderModel
     let highlight: DocHighlight
 
     @State private var note: String
+    @State private var flashcard: FlashcardDraft?
     @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
@@ -31,6 +34,8 @@ struct HighlightEditorSheet: View {
         model.highlights.first { $0.id == highlight.id } ?? highlight
     }
 
+    private var page: Int { current.page ?? model.currentPage }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,29 +46,7 @@ struct HighlightEditorSheet: View {
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(4)
                     } footer: {
-                        Text("Page \((current.page ?? 0) + 1)")
-                    }
-                }
-                // The note comes right after the quote, so it is on screen at
-                // the sheet's first (medium) height on iPhone and iPad.
-                Section {
-                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
-                        .accessibilityIdentifier("pdf.highlight.note")
-                }
-                Section("Color") {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        ForEach(HighlightPalette.all) { entry in
-                            let selected = InkColor.normalized(current.color) == entry.hex
-                            InkTapArea(inList: true) { model.update(current, color: entry.hex) } label: {
-                                Circle()
-                                    .fill(entry.color)
-                                    .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
-                                    .padding(3)
-                                    .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
-                            }
-                            .accessibilityLabel(Text(verbatim: entry.title))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
+                        Text("Page \(page + 1)")
                     }
                 }
                 // Mark A2: the same words as a highlight, an underline or struck through.
@@ -77,32 +60,81 @@ struct HighlightEditorSheet: View {
                         .accessibilityIdentifier("pdf.highlight.kind")
                     }
                 }
-                Section {
-                    if model.allowsCopying, !current.quote.isEmpty {
-                        InkButton(variant: .quiet) {
-                            UIPasteboard.general.string = current.quote
-                            model.toast = L10n.tr("Copied with a link to p. \((current.page ?? 0) + 1)")
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
+                Section("Color") {
+                    let entries = HighlightPalette.all
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        InkHighlightColorRow(
+                            InkHighlightColor(entry.title, color: entry.color),
+                            style: HighlightEditorRules.swatchStyle(for: current.kind),
+                            isSelected: HighlightPalette.matches(current.color, entry),
+                            position: Text("\(index + 1) of \(entries.count)")
+                        ) {
+                            model.update(current, color: entry.hex)
                         }
-                    }
-                    InkButton(variant: .quietDanger, role: .destructive) {
-                        model.delete(current)
-                        dismiss()
-                    } label: {
-                        Label("Delete highlight", systemImage: "trash")
+                        .disabled(!HighlightEditorRules.takesColor(current.kind))
+                        .accessibilityIdentifier("pdf.highlight.color.\(entry.name.lowercased())")
                     }
                 }
+                Section {
+                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
+                        .accessibilityIdentifier("pdf.highlight.note")
+                } header: {
+                    Text("Note · shows as an icon in the margin")
+                }
             }
-            .navigationTitle("Highlight")
+            .navigationTitle("Edit highlight")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    InkBarButton("Done") { save() }
-                }
-            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .sheet(item: $flashcard) { draft in
+            FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
+                model.addFlashcard(front: front, back: back, page: draft.page)
+            }
+            .inkThemed()
+        }
+    }
+
+    /// Delete (a trash icon in danger, named for VoiceOver), Copy, Flashcard, then Done.
+    private var actions: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            InkButton(variant: .quietDanger, role: .destructive) {
+                model.delete(current)
+                dismiss()
+            } label: {
+                Image(systemName: "trash")
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("Delete highlight"))
+            .accessibilityIdentifier("pdf.highlight.delete")
+            if model.allowsCopying, !current.quote.isEmpty {
+                InkButton(variant: .secondary) { copy() } label: { Text("Copy") }
+                    .accessibilityIdentifier("pdf.highlight.copy")
+                InkButton(variant: .secondary) {
+                    flashcard = FlashcardDraft(back: current.quote, page: page)
+                } label: {
+                    Text("Flashcard")
+                }
+                .accessibilityIdentifier("pdf.highlight.flashcard")
+            }
+            Spacer(minLength: 0)
+            InkButton(variant: .primary) { save() } label: { Text("Done") }
+                .accessibilityIdentifier("pdf.highlight.done")
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(colors.surface)
+        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+    }
+
+    /// The words with a link back to the page, as Copy in the selection bar does.
+    private func copy() {
+        let quote = current.quote.split(separator: "\n").map { "> " + $0 }.joined(separator: "\n")
+        UIPasteboard.general.items = [[
+            "public.utf8-plain-text": current.quote,
+            "net.daringfireball.markdown": "\(quote)\n> \(model.sourceLink(page: page))",
+        ]]
+        model.showCopiedToast(page: page)
     }
 
     private func save() {
@@ -111,6 +143,19 @@ struct HighlightEditorSheet: View {
             model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
         }
         dismiss()
+    }
+}
+
+/// What the editor offers for each kind of mark.
+enum HighlightEditorRules {
+    /// A highlight's colors are fills; an underline's and a strikethrough's are lines.
+    static func swatchStyle(for kind: DocMarkKind) -> InkHighlightStyle {
+        kind == .underline || kind == .strikethrough ? .line : .fill
+    }
+
+    /// A strikethrough is always red (Mark A1); every other mark takes one of the five colors.
+    static func takesColor(_ kind: DocMarkKind) -> Bool {
+        kind != .strikethrough
     }
 }
 
@@ -222,28 +267,56 @@ struct ExcerptSheet: View {
     }
 }
 
-/// Picks a Markdown note from the library, with search.
+/// Picks a Markdown note from the library, with search (flow 4 pdf-send): the notes opened lately first, New note…
+/// (made in `newNoteFolder`) and, where the reader can show a note beside the pages, "Open side by side".
 struct NotePicker: View {
     let library: LibraryBackend
     var title: LocalizedStringKey = "Send to…"
+    /// Where New note… makes the note; nil leaves New note… out.
+    var newNoteFolder: String?
+    /// The "Open side by side" switch; nil where there is no side by side (iPhone).
+    var openBeside: Binding<Bool>?
     let onPick: (String) -> Void
 
     @State private var query = ""
     @State private var notes: [LibraryEntry] = []
     @Environment(\.inkColors) private var colors
+    /// Absent in previews.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
 
     var body: some View {
-        List(notes) { entry in
-            InkTapArea(inList: true) { onPick(entry.path) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: entry.name)
-                        .foregroundStyle(colors.onSurface)
-                    if !entry.parent.isEmpty {
-                        Text(verbatim: entry.parent)
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
+        List {
+            if query.isEmpty, newNoteFolder != nil || openBeside != nil {
+                Section {
+                    if let newNoteFolder {
+                        InkTapArea(inList: true) { newNote(in: newNoteFolder) } label: {
+                            Label("New note…", systemImage: "square.and.pencil")
+                                .foregroundStyle(colors.accent)
+                        }
+                        .accessibilityIdentifier("notePicker.newNote")
+                    }
+                    if let openBeside {
+                        InkToggle(isOn: openBeside) { Text("Open side by side") }
+                            .accessibilityIdentifier("notePicker.openBeside")
                     }
                 }
+            }
+            Section {
+                ForEach(notes) { entry in
+                    InkTapArea(inList: true) { onPick(entry.path) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: entry.name)
+                                .foregroundStyle(colors.onSurface)
+                            if !entry.parent.isEmpty {
+                                Text(verbatim: entry.parent)
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                if query.isEmpty, !notes.isEmpty { Text("Recent") }
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Find a note"))
@@ -267,6 +340,12 @@ struct NotePicker: View {
                 return Array(all.prefix(50))
             }.value
         }
+    }
+
+    /// New note…: an untitled note in the folder, picked at once.
+    private func newNote(in folder: String) {
+        let entry = store?.createNote(in: folder) ?? (try? library.createNote(in: folder, title: L10n.tr("Untitled")))
+        if let entry { onPick(entry.path) }
     }
 }
 

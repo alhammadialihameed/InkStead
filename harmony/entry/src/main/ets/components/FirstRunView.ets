@@ -498,7 +498,7 @@ export struct FirstRunView {
     .constraintSize({ minHeight: Size.hitTarget })
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
-    .backgroundColor(this.place === value ? this.c().accentContainer : this.c().surfaceRaised)
+    .backgroundColor(this.place === value ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: the check icon marks it
     .onClick(() => {
       this.place = value;
     })
