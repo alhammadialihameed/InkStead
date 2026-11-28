@@ -61,7 +61,7 @@ pub enum Error {
     SecretsMissing,
 
     /// The platform's keystore cannot be read yet (before the first unlock): sync waits and tries again.
-    #[error("sync keys not readable yet: unlock the device")]
+    #[error("Sync keys aren't readable yet. Unlock this device.")]
     SecretsUnavailable,
 }
 

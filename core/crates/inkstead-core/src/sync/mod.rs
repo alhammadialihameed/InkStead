@@ -399,6 +399,12 @@ impl Library {
         self.sync_engine().is_none() && self.secrets_state() == SecretsState::Missing
     }
 
+    /// This library is set up to sync but this device's keys cannot be read yet (the device was not unlocked since
+    /// it started): sync starts at the next `resume`. Known from the open, without asking the keystore.
+    pub fn sync_secrets_unavailable(&self) -> bool {
+        self.sync_engine().is_none() && self.secrets_state() == SecretsState::Unavailable
+    }
+
     /// Starts sync when the keys could not be read at the open (the device was still locked) and can be now. The apps
     /// call it when they come back to the foreground, after `resume`.
     pub fn retry_sync_if_unavailable(self: &Arc<Self>) -> Result<()> {
@@ -455,6 +461,12 @@ impl Library {
                 message: Some(Error::SecretsMissing.to_string()),
                 ..transport::status_off()
             },
+            // Waiting for the first unlock, not off: sync starts at the next resume.
+            None if self.sync_secrets_unavailable() => SyncStatus {
+                state: SyncState::Offline,
+                message: Some(Error::SecretsUnavailable.to_string()),
+                ..transport::status_off()
+            },
             None => transport::status_off(),
         }
     }
@@ -477,14 +489,17 @@ impl Library {
         if let Some(engine) = self.sync_engine() {
             return Ok(engine.status());
         }
-        // Set up already, but the keys cannot be read (gone, or the device is still locked): new keys here would
-        // orphan the library on the server and the other devices (ADR 0002). The way back is the recovery code, or
-        // turning sync off first.
-        if SyncConfig::path(&dir).exists()
-            && let Err(e @ (Error::SecretsMissing | Error::SecretsUnavailable)) =
-                SyncConfig::load(&dir)
-        {
-            return Err(e);
+        // Set up already but not running (the keys are gone, the device is still locked, or the engine did not
+        // start): new keys here would orphan the library on the server and the other devices (ADR 0002). The way
+        // back is the recovery code, or turning sync off first.
+        if SyncConfig::path(&dir).exists() {
+            return Err(match SyncConfig::load(&dir) {
+                Err(e @ (Error::SecretsMissing | Error::SecretsUnavailable)) => e,
+                _ => Error::InvalidArgument(
+                    "sync is already set up for this library on this device: turn it off first"
+                        .into(),
+                ),
+            });
         }
         // An empty address (or "lan") means no server: the library syncs
         // over the local network and cloud folders only.
