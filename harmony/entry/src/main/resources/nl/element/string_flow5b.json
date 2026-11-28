@@ -35,6 +35,26 @@
     {
       "name": "search_filter_tag",
       "value": "Tag"
+    },
+    {
+      "name": "search_filters",
+      "value": "Filters"
+    },
+    {
+      "name": "search_filters_count",
+      "value": "Filters (%s)"
+    },
+    {
+      "name": "search_filter_kind",
+      "value": "Soort"
+    },
+    {
+      "name": "search_clear_all",
+      "value": "Alles wissen"
+    },
+    {
+      "name": "search_show_results",
+      "value": "%s resultaten tonen"
     }
   ]
 }

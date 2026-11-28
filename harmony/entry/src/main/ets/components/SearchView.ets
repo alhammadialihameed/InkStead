@@ -6,6 +6,9 @@ import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
 import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
 import { clearHitInk, hitInkOf, HitInkShape, HitInkView } from '../search/HitInk';
 import { LibraryApi } from '../core/LibraryApi';
+import { AppSettings } from '../common/AppSettings';
+import { Breakpoints } from '../common/Breakpoints';
+import { inkSheet } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -28,7 +31,10 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
+import {
+  InkButton, InkButtonVariant, InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField,
+  InkSettingsGroup, InkSettingsRow, InkSettingsRowKind
+} from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -159,6 +165,9 @@ export struct SearchView {
   @State folderPick: string = '';
   @State tagNames: string[] = [];
   @State tagPick: string = '';
+  /** Flow 5 R9: on a phone the filters are one Filters sheet, with Clear all and Show N results. */
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @State filtersSheet: boolean = false;
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];
   @State rows: GroupRow[] = [];
@@ -190,6 +199,109 @@ export struct SearchView {
       this.folderPaths = [];
       this.tagNames = [];
     }
+  }
+
+  private activeFilters(): number {
+    return (this.kind !== 'all' ? 1 : 0) + (this.folderPick.length > 0 ? 1 : 0) + (this.tagPick.length > 0 ? 1 : 0);
+  }
+
+  /** R9: Kind, Folder and Tag in one sheet; each choice applies at once, Show N results closes it. */
+  @Builder
+  filtersSheetContent() {
+    Column({ space: Spacing.s4 }) {
+      Scroll() {
+        Column({ space: Spacing.s3 }) {
+          InkSettingsGroup({ header: $r('app.string.search_filter_kind'), rows: (): void => this.kindRows() })
+          if (this.folderPaths.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_folder'), rows: (): void => this.folderRows() })
+          }
+          if (this.tagNames.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_tag'), rows: (): void => this.tagRows() })
+          }
+        }
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      Row({ space: Spacing.s3 }) {
+        InkButton({
+          label: $r('app.string.search_clear_all'),
+          variant: InkButtonVariant.QUIET,
+          available: this.activeFilters() > 0,
+          controlId: 'searchFiltersClear',
+          onTap: () => {
+            this.kind = 'all';
+            this.folderPick = '';
+            this.tagPick = '';
+            this.runSearch();
+          }
+        })
+        Blank()
+        InkButton({
+          label: $r('app.string.search_show_results', this.hits.length.toLocaleString(AppSettings.localeTag())),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'searchFiltersShow',
+          onTap: () => {
+            this.filtersSheet = false;
+          }
+        })
+      }
+      .width('100%')
+    }
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s6))
+    .height('100%')
+    .id('searchFiltersSheet')
+  }
+
+  @Builder
+  kindRows() {
+    ForEach(KIND_CHIPS, (chip: KindChip, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: chip.label,
+        on: this.kind === chip.id,
+        group: 'searchKind',
+        divider: i < KIND_CHIPS.length - 1,
+        controlId: `filterKind-${chip.id}`,
+        onTap: () => {
+          this.kind = chip.id;
+          this.runSearch();
+        }
+      })
+    }, (chip: KindChip) => `${chip.id}|${this.kind === chip.id}`)
+  }
+
+  @Builder
+  folderRows() {
+    ForEach(this.folderPaths, (f: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: f,
+        on: this.folderPick === f,
+        group: 'searchFolder',
+        divider: i < this.folderPaths.length - 1,
+        onTap: () => {
+          this.folderPick = this.folderPick === f ? '' : f;
+          this.runSearch();
+        }
+      })
+    }, (f: string) => `${f}|${this.folderPick === f}`)
+  }
+
+  @Builder
+  tagRows() {
+    ForEach(this.tagNames, (t: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: `#${t}`,
+        on: this.tagPick === t,
+        group: 'searchTag',
+        divider: i < this.tagNames.length - 1,
+        onTap: () => {
+          this.tagPick = this.tagPick === t ? '' : t;
+          this.runSearch();
+        }
+      })
+    }, (t: string) => `${t}|${this.tagPick === t}`)
   }
 
   /** The query the filters add: type:, "path:…" and tag:. */
@@ -277,6 +389,22 @@ export struct SearchView {
         .width('100%')
       }
 
+      if (Breakpoints.isPhone(this.breakpoint)) {
+        Row() {
+          InkButton({
+            label: this.activeFilters() > 0 ?
+              $r('app.string.search_filters_count', this.activeFilters().toLocaleString(AppSettings.localeTag())) :
+              $r('app.string.search_filters'),
+            variant: this.activeFilters() > 0 ? InkButtonVariant.PRIMARY : InkButtonVariant.SECONDARY,
+            controlId: 'searchFilters',
+            onTap: () => {
+              this.filtersSheet = true;
+            }
+          })
+        }
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      } else {
       // Kind chips, then Folder and Tag (R8); the row scrolls when they don't fit.
       Scroll() {
       Row({ space: Spacing.s2 }) {
@@ -329,6 +457,7 @@ export struct SearchView {
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .width('100%')
+      }
 
       if (this.waitingPages() > 0) {
         Text() {
@@ -413,6 +542,13 @@ export struct SearchView {
     .onAreaChange((_: Area, area: Area) => {
       this.areaWidth = Number(area.width);
     })
+    .bindSheet($$this.filtersSheet, this.filtersSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.search_filters') },
+      onDisappear: () => {
+        this.filtersSheet = false;
+      }
+    }))
   }
 
   private columnIndexes(): number[] {

@@ -35,6 +35,26 @@
     {
       "name": "search_filter_tag",
       "value": "الوسم"
+    },
+    {
+      "name": "search_filters",
+      "value": "عوامل التصفية"
+    },
+    {
+      "name": "search_filters_count",
+      "value": "عوامل التصفية (%s)"
+    },
+    {
+      "name": "search_filter_kind",
+      "value": "النوع"
+    },
+    {
+      "name": "search_clear_all",
+      "value": "مسح الكل"
+    },
+    {
+      "name": "search_show_results",
+      "value": "اعرض النتائج (%s)"
     }
   ]
 }
