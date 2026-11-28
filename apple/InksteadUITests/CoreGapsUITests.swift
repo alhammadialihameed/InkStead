@@ -19,7 +19,8 @@ final class CoreGapsUITests: XCTestCase {
 
     @MainActor
     private func launch(_ extra: [String] = []) -> XCUIApplication {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The iPad in landscape, its sidebar beside the content; the iPhone has tabs.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += extra
         app.launchArguments += UITestLaunch.fresh()
@@ -31,6 +32,13 @@ final class CoreGapsUITests: XCTestCase {
 
     @MainActor
     private func openSidebar(_ id: String, _ app: XCUIApplication) {
+        // The iPhone has no sidebar: Study and Tasks are tabs there (r16 iPhone: "sidebar.tasks not in the sidebar").
+        if !PhoneLibrary.usesTabletShell(app), let tab = ["sidebar.study": "Study", "sidebar.tasks": "Tasks"][id] {
+            let button = PhoneTabs.tab(app, tab)
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(tab) not in the tab bar")
+            button.tap()
+            return
+        }
         let item = SidebarList.row(app, id)
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the sidebar")
         item.tap()
@@ -136,9 +144,7 @@ final class CoreGapsUITests: XCTestCase {
     @MainActor
     func testOutlineInsertedPageAndUnderlineInAPDF() throws {
         let app = launch(["-demo.coreGaps"])
-        let pdf = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
-        XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
-        pdf.tap()
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "the PDF is not in the library")
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
         if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
             // A build without Frameworks/PDFium.xcframework can't open any PDF.
@@ -208,9 +214,11 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "redo did not bring the stroke back")
         app.buttons["pdf.annotate"].firstMatch.tap()
         app.buttons["pdf.inserted.delete"].firstMatch.tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete page")).element(boundBy: 0)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        app.buttons.matching(NSPredicate(format: "label == %@", "Delete page")).allElementsBoundByIndex.last?.tap()
+        // The alert's own button: tapped from outside the alert, XCUITest's interruption handler took the alert
+        // first and chose Cancel (r16 iPad: "the inserted page is still shown").
+        let confirm = app.alerts.firstMatch.buttons["Delete page"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no Delete page in the alert")
+        confirm.tap()
         XCTAssertFalse(caption.waitForExistence(timeout: 3), "the inserted page is still shown")
 
         // Your outline: Add this page in the contents.

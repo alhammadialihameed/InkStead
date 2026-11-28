@@ -103,9 +103,19 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(ScanSavePlan.appending("![[Lab.pdf]]", to: ""), "![[Lab.pdf]]\n")
     }
 
+    /// C5: "Automatic" asks with the device region ("nl-US"); the reader's own tag of that language is used.
+    func testRecognitionLanguagesMatchByLanguage() {
+        let supported = ["en-US", "fr-FR", "nl-NL", "ar-SA"]
+        XCTAssertEqual(VisionTextReader.matching(["nl-US", "en-US"], supported: supported), ["nl-NL", "en-US"])
+        XCTAssertEqual(VisionTextReader.matching(["ar-NL", "en-GB"], supported: supported), ["ar-SA", "en-US"])
+        XCTAssertEqual(VisionTextReader.matching(["ar-SA"], supported: ["en-US"]), [])
+    }
+
     func testTheReviewAndSaveLinesReadAsThePrototype() {
-        XCTAssertEqual(ScanRules.reviewLine(pages: 4, destination: .pdf, folder: "School", notebook: nil), "4 pages · New PDF in School")
-        XCTAssertEqual(ScanRules.reviewLine(pages: 1, destination: .notebook, folder: "", notebook: "Physics lab"), "1 page · Into Physics lab")
+        // C8: the count only.
+        XCTAssertEqual(ScanRules.reviewLine(pages: 4), "4 pages")
+        XCTAssertEqual(ScanRules.reviewLine(pages: 1), "1 page")
+        XCTAssertEqual(ScanRules.reviewLine(pages: 0), "No pages")
         // Its own locale: the simulator's region decides the decimal mark otherwise.
         XCTAssertEqual(ScanRules.sizeLine(pages: 4, bytes: 2_400_000, locale: Locale(identifier: "en_US")), "4 pages, 2.4 MB")
         XCTAssertEqual(ScanRules.seconds(pages: 4), 20)

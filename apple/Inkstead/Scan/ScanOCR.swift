@@ -98,6 +98,8 @@ final class DocumentOCR {
 
     private(set) var phase = Phase.none
     private(set) var done = 0
+    /// Pages this run could not read, 0-based.
+    private(set) var unread: [Int] = []
     private(set) var total = 0
     var languages = ScanLanguages.stored
 
@@ -144,6 +146,7 @@ final class DocumentOCR {
         guard let model, let backend else { return }
         ScanLanguages.stored = languages
         phase = .running
+        unread = []
         task?.cancel()
         let path = model.path
         let count = model.pdf.pageCount
@@ -165,7 +168,8 @@ final class DocumentOCR {
                     return (try? box.value.ocrPage(path: path, page: page, size: size, image: image, languages: langs)) != nil
                 }.value
                 guard !Task.isCancelled else { return }
-                if read { self.pageRead(page) }
+                // One page that can't be read does not stop the others (B3); it is counted and said at the end.
+                if read { self.pageRead(page) } else { self.unread.append(page) }
             }
             self?.finish()
         }
@@ -207,7 +211,12 @@ final class DocumentOCR {
     private func finish() {
         guard phase == .running, let model else { return }
         phase = .done
-        if total > 0 {
+        if let first = unread.first {
+            // Not every page: the count says which, not "all of them" (flow 10, scan_ocr_error).
+            model.toast = unread.count == 1
+                ? ScanL10n.format("Page %lld couldn't be read. The other pages can be searched now.", first + 1)
+                : ScanL10n.format("%lld pages couldn't be read. The other pages can be searched now.", unread.count)
+        } else if total > 0 {
             model.toast = ScanL10n.format("Text recognized on %lld pages. Search and selection work now.", total)
         }
     }
