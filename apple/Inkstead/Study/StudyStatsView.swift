@@ -69,7 +69,7 @@ struct StudyStatsFilters: View {
                 Text(model.deck.isEmpty ? SL.tr("All decks") : model.deck.replacingOccurrences(of: "/", with: " / "))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .frame(minHeight: 34)
             }
             .accessibilityLabel(Text(SL.tr("Deck: \(model.deck.isEmpty ? SL.tr("All decks") : model.deck)")))

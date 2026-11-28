@@ -56,7 +56,7 @@ struct PDFPageStrip: View {
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
+                            .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
                     )
                     .overlay(alignment: .topTrailing) {
                         if model.isBookmarked(index) {
@@ -289,7 +289,7 @@ private struct PenTrayGlass: ViewModifier {
     }
 
     private var edge: some View {
-        shape.strokeBorder(colors.outline, lineWidth: contrast == .increased ? 2 : 1)
+        shape.strokeBorder(colors.outlineStrong, lineWidth: contrast == .increased ? 2 : 1)
     }
 }
 
@@ -329,7 +329,7 @@ struct BackToPagePill: View {
             .accessibilityLabel(Text("Close"))
         }
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
     }
 }
 
@@ -363,7 +363,7 @@ struct PageScrubber: View {
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .padding(.vertical, Tokens.Spacing.s2)
                         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.14), radius: 12, y: 4))
-                        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
                         .fixedSize()
                         .position(x: rtl ? ScrubberLayout.handleWidth + bubbleWidth / 2 : proxy.size.width - ScrubberLayout.handleWidth - bubbleWidth / 2, y: y)
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { bubbleWidth = $0 }
@@ -376,7 +376,7 @@ struct PageScrubber: View {
                         .padding(.horizontal, Tokens.Spacing.s2)
                         .padding(.vertical, Tokens.Spacing.s1)
                         .background(Capsule().fill(colors.surfaceRaised))
-                        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
                         .fixedSize()
                         .position(x: rtl ? ScrubberLayout.handleWidth + numberWidth / 2 : proxy.size.width - ScrubberLayout.handleWidth - numberWidth / 2, y: y)
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { numberWidth = $0 }
@@ -386,7 +386,7 @@ struct PageScrubber: View {
                 }
                 Capsule()
                     .fill(colors.surfaceRaised)
-                    .overlay(Capsule().strokeBorder(dragPage == nil ? colors.outline : colors.accent, lineWidth: 1.5))
+                    .overlay(Capsule().strokeBorder(dragPage == nil ? colors.outlineStrong : colors.accent, lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.10), radius: 4, y: 1)
                     .frame(width: 10, height: handleHeight)
                     .frame(width: ScrubberLayout.handleWidth, height: ScrubberLayout.handleHeight)

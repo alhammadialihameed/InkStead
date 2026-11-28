@@ -66,9 +66,11 @@ struct ToolTray: View {
             } label: {
                 Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
             }
+            // Inline, not a submenu: the menu's preview is the whole tray, and on iOS 18.2 the submenu opened
+            // under it, where its rows took no taps (E4 hand check, iPad Air 11).
             InkPicker(DL.tr("Toolbar position"), selection: Binding(
                 get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-            ), kind: .menu) {
+            ), kind: .inline) {
                 ForEach(ToolbarPlacement.allCases) { place in
                     Text(verbatim: place.title).tag(place)
                 }
@@ -606,7 +608,7 @@ struct PhoneToolBar: View {
     }
 
     private func barIcon(_ icon: InkIcon, label: String, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
@@ -621,7 +623,7 @@ struct PhoneToolBar: View {
     }
 
     private func barSymbol(_ symbol: String, label: Text, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)

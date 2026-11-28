@@ -398,7 +398,7 @@ struct InsertedPageTile: View {
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
+                            .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
                     )
                 Text(verbatim: model.insertedLabel(id))
                     .font(.caption.weight(current ? .semibold : .regular))
