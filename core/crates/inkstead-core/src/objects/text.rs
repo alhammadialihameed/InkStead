@@ -16,12 +16,13 @@ use serde_json::{Value, json};
 
 use super::{ObjectJson, ObjectKind, table};
 
-/// Fonts a text box may name (Q-UI-7). Others fall back to `system`.
+/// Fonts a text box may name (Q-UI-7). Others fall back to `system`; older
+/// names read through [`crate::fonts::font_name`].
 pub const FONTS: [&str; 6] = [
     "system",
     "monospace",
     "inkstead-text",
-    "caveat",
+    "handwriting",
     "noto-naskh-arabic",
     "noto-sans-arabic",
 ];

@@ -63,6 +63,11 @@ pub enum Error {
     /// The platform's keystore cannot be read yet (before the first unlock): sync waits and tries again.
     #[error("Sync keys aren't readable yet. Unlock this device.")]
     SecretsUnavailable,
+
+    /// A WebDAV or Nextcloud address uses plain http to a server outside the
+    /// person's own network (#877): the apps offer to edit the address.
+    #[error("Use an https:// address. Plain http:// works only for a server on your own network.")]
+    InsecureTransport,
 }
 
 impl From<rusqlite::Error> for Error {

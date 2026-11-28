@@ -44,6 +44,9 @@ object KnowledgeRoutes {
 
         /** Start a recording: as the library's Record, a new voice note (flow 1). */
         data object Record : Link
+
+        /** Find notes (ORG-20): Search with the assistant's words already in the field. */
+        data class Find(val query: String) : Link
     }
 
     fun parseLink(uri: String): Link? {
@@ -64,7 +67,7 @@ object KnowledgeRoutes {
             )
             "open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, query["line"]?.toIntOrNull()) }
             // ORG-20: the actions offered to the system assistant (res/xml/shortcuts_knowledge.xml).
-            "assistant/find" -> Link.Go(Place.Search)
+            "assistant/find" -> query["q"]?.trim()?.takeIf { it.isNotEmpty() }?.let { Link.Find(it) } ?: Link.Go(Place.Search)
             "assistant/record" -> Link.Record
             "assistant/tasks" -> Link.Go(Place.Tasks)
             "assistant/new" -> Link.NewNote(query["text"].orEmpty())

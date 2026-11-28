@@ -28,7 +28,9 @@ struct HandStep: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
-                Text("Try your pen below. Inkstead can suggest a hand from where your palm rests.")
+                // iPhone: no pen to try, a finger writes on the strip (hand-phone).
+                Text(Self.isPad ? "Try your pen below. Inkstead can suggest a hand from where your palm rests."
+                                : "Try it below with your finger.")
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -180,11 +182,17 @@ struct HandStep: View {
                         .accessibilityIdentifier("onboarding.penStatus")
                 } else {
                     statusIcon("pencil.tip", tint: colors.onSurfaceMuted, fill: colors.surfaceSunken)
-                    Text(verbatim: L10n.tr("Waiting for the pen"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("onboarding.penStatus")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: L10n.tr("Waiting for the pen"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                        Text(verbatim: L10n.tr("Touch the strip with your Apple Pencil."))
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("onboarding.penStatus")
                 }
                 Button {
                     finger = true

@@ -113,6 +113,10 @@ pub enum InksteadError {
     /// they can, at the next `retry_sync_if_unavailable`.
     #[error("{detail}")]
     SecretsUnavailable { detail: String },
+    /// A WebDAV or Nextcloud address uses plain http outside the person's own
+    /// network (#877): offer "Edit address".
+    #[error("{detail}")]
+    InsecureTransport { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -133,6 +137,7 @@ impl From<core::Error> for InksteadError {
             core::Error::WeakPassword => InksteadError::WeakPassword { detail },
             core::Error::SecretsMissing => InksteadError::SecretsMissing { detail },
             core::Error::SecretsUnavailable => InksteadError::SecretsUnavailable { detail },
+            core::Error::InsecureTransport => InksteadError::InsecureTransport { detail },
         }
     }
 }

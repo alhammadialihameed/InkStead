@@ -7,9 +7,9 @@
 #
 # Usage: scripts/build-whisper.sh <rust target>...   (or "host")
 #   e.g. scripts/build-whisper.sh aarch64-apple-ios aarch64-apple-ios-sim
-# Output: target/whisper/<target>/{include,lib} and, for each target, the
+# Output: ${CARGO_TARGET_DIR:-target}/whisper/<target>/{include,lib} and, for each target, the
 # line that tells build.rs where it is:
-#   export WHISPER_DIR_<target with _>=<core>/target/whisper/<target>
+#   export WHISPER_DIR_<target with _>=<CARGO_TARGET_DIR or core/target>/whisper/<target>
 #
 # Backends: Metal on iPad and iPhone (the shaders are built into the
 # library), NEON on Android and HarmonyOS, the host CPU otherwise. The iOS
@@ -23,11 +23,14 @@
 # target/whisper/shared-<target> and holds whisper.cpp alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# One target folder for every core build: a shared CARGO_TARGET_DIR holds these builds too.
+base="${CARGO_TARGET_DIR:-$PWD/target}"
+case "$base" in /*) ;; *) base="$PWD/$base" ;; esac
 
 version="${WHISPER_VERSION:-v1.9.5}"
-src="target/whisper/src-$version"
+src="$base/whisper/src-$version"
 if [ ! -d "$src" ]; then
-  mkdir -p target/whisper
+  mkdir -p "$base/whisper"
   git clone --depth 1 --branch "$version" https://github.com/ggml-org/whisper.cpp "$src"
 fi
 
@@ -45,17 +48,17 @@ common=(
 
 [ $# -gt 0 ] || set -- host
 for target in "$@"; do
-  out="$PWD/target/whisper/$target"
-  build="target/whisper/build-$target"
+  out="$base/whisper/$target"
+  build="$base/whisper/build-$target"
   extra=()
   if [ "${WHISPER_GGML:-}" = llama ]; then
-    ggml="$PWD/target/llama/$target"
+    ggml="$base/llama/$target"
     if [ ! -d "$ggml/lib/cmake/ggml" ]; then
       echo "no llama.cpp build for $target: run scripts/build-llama.sh $target first" >&2
       exit 1
     fi
-    out="$PWD/target/whisper/shared-$target"
-    build="target/whisper/build-shared-$target"
+    out="$base/whisper/shared-$target"
+    build="$base/whisper/build-shared-$target"
     extra=(-DWHISPER_USE_SYSTEM_GGML=ON -Dggml_DIR="$ggml/lib/cmake/ggml")
   fi
   case "$target" in

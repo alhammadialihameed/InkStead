@@ -712,7 +712,7 @@ private struct ImportProgressView: View {
             if run.canStop {
                 InkButton(variant: .secondary, role: .cancel) { run.stop() } label: {
                     Text(run.isStopping ? LocalizedStringKey("Stopping…") : LocalizedStringKey("Stop import"))
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 }
                 .disabled(run.isStopping)
                 .fixedSize()
@@ -726,7 +726,7 @@ private struct ImportProgressView: View {
                     .padding(.horizontal, 20)
                     .frame(minHeight: 48)
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outlineStrong))
             }
             .fixedSize()
             .accessibilityIdentifier("import.background")
@@ -801,7 +801,7 @@ private struct ImportProgressView: View {
             Text(verbatim: run.arrived.last.map { L10n.tr("\($0.shownName) just arrived") } ?? L10n.tr("Reading the export"))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
         }
     }
 
@@ -1012,7 +1012,7 @@ struct ImportReportView: View {
                                         .padding(.horizontal, 12)
                                         .frame(minHeight: Tokens.Size.hitTarget)
                                         .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outlineStrong))
                                 }
                                 .fixedSize()
                                 .accessibilityIdentifier("report.finding.action.\(issue.id)")
@@ -1098,6 +1098,8 @@ extension View {
                     title
                         .font(.headline)
                         .lineLimit(1)
+                        // One line in the bar: a long press shows it large (Large Content Viewer).
+                        .largeToolbarLabel(title)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("import.title")
                 }
