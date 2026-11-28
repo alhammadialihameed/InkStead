@@ -44,7 +44,16 @@ final class TasksUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tasks.saveView"].waitForExistence(timeout: 5), "Save view not shown while filtering")
         XCTAssertTrue(app.staticTexts["tasks.filterCount"].exists, "count of the filter not shown")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-        app.buttons["tasks.clear"].firstMatch.tap()
+        // Clear ends the row of chips, which scrolls sideways: in a narrow column (the open Duo's half beside the
+        // hinge) it starts out of view, and XCUITest can't scroll it there itself (r18 open Duo: hit point {-1, -1}).
+        let clear = app.buttons["tasks.clear"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "no Clear while filtering")
+        // Swiped on a chip, so the row itself scrolls (not the list around it).
+        let chip = app.buttons["tasks.filter.sources"].firstMatch
+        for _ in 0..<4 where !clear.isHittable && chip.exists && chip.isHittable {
+            chip.swipeLeft(velocity: .slow)
+        }
+        clear.tap()
         XCTAssertFalse(app.buttons["tasks.saveView"].waitForExistence(timeout: 2))
 
         // The picker at the task: the line it will write, then Today.
