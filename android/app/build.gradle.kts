@@ -7,6 +7,7 @@ import java.util.UUID
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 /**
@@ -591,6 +592,9 @@ android {
 }
 
 dependencies {
+    // ORG-20 App Functions (Android 16 and later): the runtime and its KSP compiler.
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.activity.compose)
     // Per-app language (AppCompatDelegate.setApplicationLocales, also below Android 13) and the
     // forced light or dark theme (setDefaultNightMode).
