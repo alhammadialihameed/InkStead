@@ -18,6 +18,9 @@ final class FirstRun {
     /// The page to open once the library shows: the folder picker, or Sync
     /// and devices. The root view takes it and clears it.
     var requestedPage: SettingsPage?
+    /// The page the first run ended with, held until its cover has gone: a sheet asked for while the cover is
+    /// still going away is dropped (the closed Duo landed on Notes instead of Same Wi-Fi).
+    private var pageAfterCover: SettingsPage?
 
     private init() {
         let seeded = ProcessInfo.processInfo.arguments.contains("-demo.seed")
@@ -42,7 +45,14 @@ final class FirstRun {
 
     func finish(opening page: SettingsPage?) {
         UserDefaults.standard.set(true, forKey: Self.completedKey)
+        pageAfterCover = page
         isShown = false
+    }
+
+    /// The first run's cover has gone (its onDismiss): now the page it ended with opens.
+    func coverClosed() {
+        guard let page = pageAfterCover else { return }
+        pageAfterCover = nil
         requestedPage = page
     }
 

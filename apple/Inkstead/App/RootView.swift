@@ -54,8 +54,12 @@ struct RootView: View {
         // is already usable underneath.
         .fullScreenCover(isPresented: Binding(
             get: { window?.id == WorkspaceState.mainWindow && FirstRun.shared.isShown },
-            set: { if !$0 { FirstRun.shared.finish(opening: nil) } }
-        )) {
+            // Only when the system closed it: a finish that chose a page has already closed it.
+            set: { if !$0, FirstRun.shared.isShown { FirstRun.shared.finish(opening: nil) } }
+        ), onDismiss: {
+            // The page the first run ended with opens once the cover has gone, not while it is going.
+            FirstRun.shared.coverClosed()
+        }) {
             FirstRunView { page in FirstRun.shared.finish(opening: page) }
                 .inkThemed()
         }
