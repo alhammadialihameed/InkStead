@@ -248,7 +248,7 @@ struct StudyTimerOverlay: ViewModifier {
             HStack(spacing: Tokens.Spacing.s3) {
                 if s.running {
                     ZStack {
-                        Circle().stroke(colors.outline, lineWidth: 3)
+                        Circle().stroke(colors.outlineStrong, lineWidth: 3)
                         Circle().trim(from: 0, to: progress(seconds))
                             .stroke(s.phase == "focus" ? colors.accent : StudyColors.of(colors).good, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
@@ -257,7 +257,7 @@ struct StudyTimerOverlay: ViewModifier {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
                             .font(.headline.monospacedDigit())
-                        Text(subtitle(s)).font(.caption2).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
+                        Text(subtitle(s)).font(.caption2).foregroundStyle(colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1)
                     }
                     InkIconButton(Text(s.paused ? SL.tr("Resume") : SL.tr("Pause")), systemImage: s.paused ? "play.fill" : "pause.fill") {
                         s.paused ? timer.resume() : timer.pause()
@@ -277,7 +277,7 @@ struct StudyTimerOverlay: ViewModifier {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(colors.surfaceRaised, in: Capsule())
-        .overlay(Capsule().stroke(colors.outline))
+        .overlay(Capsule().stroke(colors.outlineStrong))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .contextMenu {
             if s.running {
