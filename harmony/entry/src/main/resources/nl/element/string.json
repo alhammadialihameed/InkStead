@@ -2967,6 +2967,38 @@
     {
       "name": "back_swipe_again",
       "value": "Veeg nog een keer om terug te gaan"
+    },
+    {
+      "name": "selection_translate",
+      "value": "Vertalen"
+    },
+    {
+      "name": "selection_search_web",
+      "value": "Zoeken op het web"
+    },
+    {
+      "name": "selection_web_title",
+      "value": "Op het web zoeken naar ‘%s’?"
+    },
+    {
+      "name": "selection_web_line",
+      "value": "De browser opent met deze zoekopdracht. Inkstead stuurt verder niets."
+    },
+    {
+      "name": "selection_translate_line",
+      "value": "‘%s’\n\nDit apparaat heeft geen vertaling die Inkstead kan gebruiken. Deel de woorden met een vertaalapp, of kopieer ze."
+    },
+    {
+      "name": "selection_look_up_title",
+      "value": "‘%s’"
+    },
+    {
+      "name": "selection_share",
+      "value": "Delen…"
+    },
+    {
+      "name": "selection_no_handwriting",
+      "value": "Hier is geen handschrift te lezen"
     }
   ]
 }
