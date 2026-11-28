@@ -1,0 +1,44 @@
+{
+  "string": [
+    {
+      "name": "ask_rec_title",
+      "value": "اسأل أثناء التسجيل"
+    },
+    {
+      "name": "ask_rec_placeholder",
+      "value": "اسأل عمّا قيل"
+    },
+    {
+      "name": "ask_rec_footer_device",
+      "value": "من النص المكتوب حتى الآن · على هذا الجهاز"
+    },
+    {
+      "name": "ask_rec_footer_sent",
+      "value": "من النص المكتوب حتى الآن · أُرسل إلى %s"
+    },
+    {
+      "name": "ask_rec_at",
+      "value": "عند %s"
+    },
+    {
+      "name": "ask_rec_play_at",
+      "value": "تشغيل التسجيل من %s"
+    },
+    {
+      "name": "ask_rec_answering",
+      "value": "جارٍ الإجابة"
+    },
+    {
+      "name": "ask_rec_turn_on_live",
+      "value": "تشغيل النص المباشر"
+    },
+    {
+      "name": "ask_rec_live_on",
+      "value": "النص المباشر مُشغَّل. اسأل مجددًا بعد بضع ثوانٍ."
+    },
+    {
+      "name": "ask_rec_not_found",
+      "value": "ليس فيما قيل حتى الآن."
+    }
+  ]
+}
