@@ -30,6 +30,18 @@ final class CoreGapsUITests: XCTestCase {
         return app
     }
 
+    /// Done in Settings. On the iPhone Duo's cover a group's page shows only Back beside the tab bar, with Done on the
+    /// list (r23 Duo closed: "Failed to tap settings.done"): Back to the list first.
+    @MainActor
+    private func closeSettings(_ app: XCUIApplication) {
+        let done = app.buttons["settings.done"].firstMatch
+        let back = app.buttons["BackButton"].firstMatch
+        for _ in 0..<2 where !done.waitForExistence(timeout: 2) && back.exists { back.tap() }
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "no Done in Settings")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Settings stayed open")
+    }
+
     /// Undo or Redo while annotating: the bar's button in the iPad layout, the first rows of More in the iPhone's (P2).
     @MainActor
     private func readerHistory(_ app: XCUIApplication, _ name: String, id: String) {
@@ -105,7 +117,7 @@ final class CoreGapsUITests: XCTestCase {
         add.tap()
         let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "is in your library")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice")
-        app.buttons["settings.done"].firstMatch.tap()
+        closeSettings(app)
         if phone { LibraryTestSteps.showAllNotes(app) }
         let copy = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
                                                     "library.notebook", "Welcome to Inkstead")).firstMatch
