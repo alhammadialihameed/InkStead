@@ -8,7 +8,7 @@ import Foundation
 extension MarkdownEditorModel {
     /// The note's `font` property; nil when it has none (the reading font).
     var noteFont: String? {
-        Self.frontMatterValue("font", in: text)
+        Self.frontMatterValue("font", in: text).map(FontNames.current)
     }
 
     /// The value of `key` in the front matter of `text`, without quotes.

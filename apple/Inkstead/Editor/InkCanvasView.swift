@@ -4180,7 +4180,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if cell == nil {
             let id = object.id
-            let current = (object.fields["style"] as? [String: Any])?["font"] as? String ?? "system"
+            let current = FontNames.current((object.fields["style"] as? [String: Any])?["font"] as? String ?? "system")
             editor.onFont = { [weak self, weak editor] in
                 self?.delegate?.canvasPickFont(id, current: current) { name in editor?.applyFont(name) }
             }

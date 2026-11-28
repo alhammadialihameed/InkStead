@@ -35,13 +35,9 @@ struct FontOption: Identifiable, Hashable {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The style names the editor has used for the same fonts (`mono`, `caveat`).
+    /// Today's name for a font an older note names (`mono`, `caveat`), as the core reads it.
     static func normalized(_ id: String) -> String {
-        switch id {
-        case "mono": "monospace"
-        case "caveat": "handwriting"
-        default: id
-        }
+        FontNames.current(id)
     }
 }
 
