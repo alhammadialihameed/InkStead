@@ -62,9 +62,8 @@ export const SIDEBAR_END: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => i
 
 /** M6: Today, todo.txt and calendar.txt, below Tasks. Tasks is already listed. */
 export const SIDEBAR_KNOWLEDGE: NavItem[] = [
-  { id: 'today', label: $r('app.string.today'), icon: IconPaths.today },
-  { id: 'todo', label: $r('app.string.kn_todo'), icon: IconPaths.check },
-  { id: 'calendar', label: $r('app.string.kn_calendar'), icon: IconPaths.today }
+  // Flow 9 T4: todo.txt and calendar.txt open from Tasks' Views menu, not from rows here.
+  { id: 'today', label: $r('app.string.today'), icon: IconPaths.today }
 ];
 
 /** Places the phone's Notes tab can show through its menu. */

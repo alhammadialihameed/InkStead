@@ -22,7 +22,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkPlayButton, InkTextField, InkToolbarButton } from 'inkdesign';
 
@@ -267,9 +267,10 @@ export struct VoiceNotesView {
           }
             .height(34)
             .padding(edges(10, 12, 0, 0))
+            .responseRegion([{ x: 0, y: -7, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
-            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outline })
+            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outlineStrong })
             .accessibilitySelected(c.path === this.current)
             .onClick(() => {
               this.player.close();
@@ -336,7 +337,7 @@ export struct VoiceNotesView {
       .width(m.kind === 'voice' ? '100%' : undefined)
       .padding(m.kind === 'voice' ? edges(12, 16, 12, 12) : edges(16, 16, 10, 10))
       .borderRadius(18)
-      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
+      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: a message bubble, not a state
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
       .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')
@@ -665,13 +666,35 @@ export struct VoiceNotesView {
       const message = await recorder.finish();
       if (message === null) {
         this.toast($r('app.string.voice_too_short'));
-      } else if (message.audioPath !== null && SpeechPrefs.load(getContext(this)).whenToRun !== 'manual') {
-        SpeechCenter.queue(getContext(this), lib, message.audioPath, false, false, '');
+      } else if (message.audioPath !== null) {
+        const when = SpeechPrefs.load(getContext(this)).whenToRun;
+        if (when === 'always') {
+          SpeechCenter.queue(getContext(this), lib, message.audioPath, false, false, '');
+        } else if (when === 'ask') {
+          // Flow 5 R2: Ask offers it after Stop (HarmonyOS toasts carry no buttons, so a short question).
+          this.offerTranscribe(lib, message.audioPath);
+        }
       }
     } catch (e) {
       this.toast(errorText(e));
     }
     this.reload();
+  }
+
+  private offerTranscribe(lib: InkLibrary, audioPath: string): void {
+    promptAction.showDialog(inkDialog({
+      title: $r('app.string.speech_ask_title'),
+      message: $r('app.string.speech_ask_line'),
+      buttons: [
+        { text: $r('app.string.speech_ask_not_now'), color: this.c().accent },
+        { text: $r('app.string.speech_ask_transcribe'), color: this.c().accent }
+      ]
+    })).then((r: promptAction.ShowDialogSuccessResponse) => {
+      if (r.index === 1) {
+        SpeechCenter.queue(getContext(this), lib, audioPath, false, true, '');
+      }
+    }).catch(() => {
+    });
   }
 
   private cancelRecording(): void {

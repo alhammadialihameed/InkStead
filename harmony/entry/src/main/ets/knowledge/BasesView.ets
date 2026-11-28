@@ -58,7 +58,15 @@ import {
   summaryOf
 } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTagChip, InkTextField, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkTagChip,
+  InkTextField,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -704,6 +712,8 @@ export struct BasesView {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(8)
             .backgroundColor(this.viewName === v.name ? this.c().surfaceRaised : Color.Transparent)
+            .border(InkSelection.edge(this.c(), this.viewName === v.name))
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .shadow(inkPanelShadow(this.viewName !== v.name, 2))
             .accessibilitySelected(this.viewName === v.name)
             .onClick(() => this.useView(v.name))

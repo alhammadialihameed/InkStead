@@ -166,6 +166,7 @@ export struct RecordingCapsule {
     }
     .layoutWeight(1)
     .height(44)
+    .responseRegion([{ x: 0, y: -2, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
     .justifyContent(FlexAlign.Center)
     .borderRadius(12)
     .backgroundColor(container)

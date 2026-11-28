@@ -108,7 +108,10 @@ export struct InkNotebookTile {
           .height('100%')
           .borderRadius(Radius.m)
           .clip(true)
-          .border({ width: this.selected ? 2.5 : 1, color: this.selected ? this.look().selected : this.look().edge })
+          // The tile is tapped: its edge must be seen, so outlineStrong (3.8:1), not `outline` (1.3:1), which is
+          // decoration only (contrast audit).
+          .border({ width: this.selected ? 2.5 : 1,
+            color: this.selected ? this.look().selected : InkTheme.colors(this.mode()).outlineStrong })
         }
         if (this.isNew) {
           Text(this.newLabel)

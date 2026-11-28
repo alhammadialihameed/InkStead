@@ -30,7 +30,14 @@ import {
   uncompleteTodo
 } from './TodoTxt';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkSelection,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -204,6 +211,9 @@ export struct TodoView {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), on))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(on)
       .onClick(action)
   }
 

@@ -7,7 +7,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from './StudyText';
 import { TimerPrefs } from './StudyTimer';
-import { InkSwitch } from 'inkdesign';
+import { InkSelection, InkSwitch } from 'inkdesign';
 
 /** A length setting with its choices in minutes. */
 class Minutes {
@@ -75,6 +75,9 @@ export struct TimerSettingsSection {
                     .fontSize(TypeSize.subhead)
                     .fontColor(this.minutes(m) === n ? this.c().onAccentContainer : this.c().onSurface)
                     .backgroundColor(this.minutes(m) === n ? this.c().accentContainer : this.c().surfaceSunken)
+                    .border(InkSelection.controlEdge(this.c(), this.minutes(m) === n))
+                    .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+                    .accessibilitySelected(this.minutes(m) === n)
                     .borderRadius(Radius.full)
                     .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
                     .onClick(() => {
