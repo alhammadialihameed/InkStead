@@ -840,7 +840,8 @@ fun NotebookEditorScreen(
             .testTag("notebookEditor"),
     ) {
         androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
-        val compact = WidthClass.of(maxWidth).isCompact
+        val widthClass = WidthClass.of(maxWidth)
+        val compact = widthClass.isCompact
         // A fold across the editor (a half-open foldable): the tool tray takes its phone form and moves into one
         // half, so no tool sits on the hinge (InkFold.kt).
         val fold = rememberFoldWatch()
@@ -1044,7 +1045,7 @@ fun NotebookEditorScreen(
             // m3 sizes (side-panel width rule): at 600–839 dp the panels at the end lie over the page instead of beside it,
             // one at a time (the last one opened); from 840 dp they sit beside it. The player then goes in the
             // transcript panel's foot (flow 5 R3).
-            val overlayPanels = !compact && WidthClass.of(maxWidth) != WidthClass.Expanded
+            val overlayPanels = !compact && widthClass != WidthClass.Expanded
             val speech = audio?.speech
             val transcriptRec = audio?.let { a -> a.ownPlayer(audioPlayer)?.recording ?: a.selected }
             val transcriptShown = !compact && !reading && audio != null && audio.transcriptOpen && speech != null && transcriptRec != null
