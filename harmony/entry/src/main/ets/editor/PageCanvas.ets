@@ -117,6 +117,7 @@ import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '.
 import { AppSettings } from '../common/AppSettings';
 import { jStr, jStrs, parseJson } from '../canvas/CanvasObjects';
 import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
+import { lassoTools, SelectionTool } from '../selection/SelectionText';
 import {
   AnswerBox,
   answerAt,
@@ -1078,6 +1079,17 @@ export struct PageCanvas {
         MenuItem({ content: $r('app.string.math_math') })
           .onClick(() => this.onSelectionAction('math'))
       }
+      // UI-28 (f3-m12 "Text selection: translate"): the handwriting read on the device, looked up, translated or
+      // searched on the web (which asks first).
+      if (this.lassoToolList().length > 0) {
+        MenuItemGroup() {
+          ForEach(this.lassoToolList(), (tool: SelectionTool) => {
+            MenuItem({ content: this.selectionToolLabel(tool) })
+              .onClick(() => this.onSelectionAction(tool))
+              .id(`selection-${tool}`)
+          }, (tool: SelectionTool) => tool)
+        }
+      }
       MenuItem({ content: $r('app.string.canvas_arrange'), builder: (): void => this.arrangeMenu() })
       MenuItem({ content: $r('app.string.canvas_align'), builder: (): void => this.alignMenu() })
       MenuItemGroup() {
@@ -1109,6 +1121,18 @@ export struct PageCanvas {
         }
       }
     }
+  }
+
+  /** Look up, Translate and Search the web while strokes are selected (UI-28). */
+  private lassoToolList(): SelectionTool[] {
+    return lassoTools(this.input?.selection.strokes.length ?? 0);
+  }
+
+  private selectionToolLabel(tool: SelectionTool): Resource {
+    if (tool === 'lookUp') {
+      return $r('app.string.reader_look_up');
+    }
+    return tool === 'translate' ? $r('app.string.selection_translate') : $r('app.string.selection_search_web');
   }
 
   @Builder
