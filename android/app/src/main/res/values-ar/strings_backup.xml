@@ -41,4 +41,6 @@
     <string name="backup_password_text">أدخل كلمة مرور الملاحظات المشفرة للمكتبة التي جاءت منها، أو رمز الاسترداد.</string>
     <string name="backup_password_field">كلمة المرور</string>
     <string name="backup_password_checking">جارٍ التحقق…</string>
+    <string name="backup_schedule_when">أثناء الشحن وعلى شبكة Wi-Fi.</string>
+    <string name="backup_schedule_when_folder">أثناء الشحن.</string>
 </resources>

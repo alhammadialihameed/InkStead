@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -31,8 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -79,7 +76,6 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkPasswordField
-import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
@@ -274,24 +270,37 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
         }
     }
 
-    SectionTitle(stringResource(R.string.backup_schedule_title))
+    // Z6 (Ali 2026-11-27): one menu row, Off / Every day / Every week, run while charging (and on Wi-Fi for a server).
+    val schedules = listOf(
+        BackupSchedule.Off to R.string.backup_schedule_off,
+        BackupSchedule.Daily to R.string.backup_schedule_daily,
+        BackupSchedule.Weekly to R.string.backup_schedule_weekly,
+    )
+    var scheduleMenu by remember { mutableStateOf(false) }
     Card {
-        listOf(
-            BackupSchedule.Off to R.string.backup_schedule_off,
-            BackupSchedule.Daily to R.string.backup_schedule_daily,
-            BackupSchedule.Weekly to R.string.backup_schedule_weekly,
-        ).forEachIndexed { i, (schedule, label) ->
-            if (i > 0) HorizontalDivider(color = ink.outline)
-            ChoiceRow(
-                label = stringResource(label),
-                selected = settings.schedule == schedule,
-                onClick = { scope.launch { model.setSchedule(schedule) } },
-                tag = "backupSchedule-${schedule.name}",
+        Box {
+            org.inkstead.inkdesign.InkSettingsValueRow(
+                title = stringResource(R.string.backup_schedule_title),
+                value = stringResource(schedules.first { it.first == settings.schedule }.second),
+                onClick = { scheduleMenu = true },
+                modifier = Modifier.testTag("backupSchedule"),
+            )
+            org.inkstead.inkdesign.InkListMenu(
+                expanded = scheduleMenu,
+                onDismiss = { scheduleMenu = false },
+                items = schedules.map { (schedule, label) ->
+                    org.inkstead.inkdesign.InkMenuItem.Tick(stringResource(label), settings.schedule == schedule) {
+                        scheduleMenu = false
+                        scope.launch { model.setSchedule(schedule) }
+                    }
+                },
+                modifier = Modifier.testTag("backupScheduleMenu"),
             )
         }
     }
     Text(
-        stringResource(R.string.backup_schedule_footer),
+        stringResource(if (settings.isFolder) R.string.backup_schedule_when_folder else R.string.backup_schedule_when) + " " +
+            stringResource(R.string.backup_schedule_footer),
         style = MaterialTheme.typography.bodySmall,
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2),
@@ -610,23 +619,6 @@ private fun SectionTitle(text: String, top: Boolean = true) {
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, top = if (top) Spacing.s6 else 0.dp, bottom = Spacing.s2),
     )
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
-    val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
-            .testTag(tag),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        InkRadio(selected = selected, onClick = null)
-    }
 }
 
 @Composable

@@ -707,10 +707,11 @@ private struct EditorTitleBar: View {
                     .accessibilityIdentifier("editor.title")
             }
             .padding(.leading, Tokens.Spacing.s1)
-            // The bar is 60 pt: its title stops growing at the largest standard size (as the bar's buttons, HIG:
-            // Toolbars), one line each, and the Large Content Viewer shows it whole (Phase 5 AX5 audit).
+            // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
+            // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
+            // 4" clipped).
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityShowsLargeContentViewer { Text(model.title) }
+            .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
             .layoutPriority(1)
             }
             .beforeFold()

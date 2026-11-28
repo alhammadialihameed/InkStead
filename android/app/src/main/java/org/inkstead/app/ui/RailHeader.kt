@@ -197,10 +197,12 @@ fun RailHeader(
  * menu has the items of the library's New menu, in the same order; a pick is made in the folder on screen.
  */
 @Composable
-fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean) {
+fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, newTask: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
     var menu by remember { mutableStateOf(false) }
-    val newLabel = stringResource(R.string.new_action)
+    // T5 (Ali 2026-11-27): on Tasks the FAB adds a task at once, as the phone's does.
+    val newLabel = stringResource(if (newTask != null) R.string.kb_new_task else R.string.new_action)
+    val open: () -> Unit = { if (newTask != null) newTask() else menu = true }
     Box {
         // The same tag as the phone's FAB and the toolbar's New: one New on each screen.
         // One button named New for TalkBack (the label is also its text).
@@ -210,12 +212,12 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean) {
             .clearAndSetSemantics {
                 contentDescription = newLabel
                 role = androidx.compose.ui.semantics.Role.Button
-                onClick { menu = true; true }
+                onClick { open(); true }
             }
         if (compact) {
             // The collapsed rail's 56 dp FAB (flow 1, Ali 2026-11-26), its menu dropping below it.
             androidx.compose.material3.FloatingActionButton(
-                onClick = { menu = true },
+                onClick = open,
                 containerColor = ink.accentContainer,
                 contentColor = ink.onAccentContainer,
                 shape = RoundedCornerShape(16.dp),
@@ -223,11 +225,11 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean) {
             ) { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) }
         } else {
             ExtendedFloatingActionButton(
-                onClick = { menu = true },
+                onClick = open,
                 containerColor = ink.accentContainer,
                 contentColor = ink.onAccentContainer,
                 icon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) },
-                text = { Text(stringResource(R.string.new_action), maxLines = 1) },
+                text = { Text(newLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 modifier = semantics,
             )
         }

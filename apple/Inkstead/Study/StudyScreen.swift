@@ -67,7 +67,24 @@ final class StudyModel {
         return max(1, Int((Double(overview.waiting) * perCard / 60_000).rounded()))
     }
 
-    /// Creates `Flashcards/<name>.md` with the deck tag and returns its path.
+    /// The New flashcard sheet's model (#185): the shelf decks' files first, each under its deck's name, then the
+    /// deck files of `Flashcards/` (F8); on `initialDeck` when one was just made.
+    func newCardModel(initialDeck: String? = nil) -> NewCardModel? {
+        guard let study = library.study else { return nil }
+        var files: [String] = []
+        var names: [String: String] = [:]
+        for deck in shelf {
+            guard let path = samples[deck.deck]?.path, !path.isEmpty, names[path] == nil else { continue }
+            files.append(path)
+            names[path] = deck.name
+        }
+        let entries = (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        files += entries.map(\.path).filter { $0.hasSuffix(".md") && !files.contains($0) }
+        return NewCardModel(maker: .of(study), deckFiles: files, names: names, initialDeck: initialDeck)
+    }
+
+    /// Creates `Flashcards/<name>.md` with the deck tag and returns its path. It holds no card yet: New flashcard
+    /// opens on it.
     func newDeck(named name: String) throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw StubError.invalid("name") }
@@ -77,7 +94,7 @@ final class StudyModel {
         let entry = try library.createNote(in: "Flashcards", title: clean)
         let note = try library.openNote(entry.path)
         let tag = clean.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: "-")
-        try note.setText("#flashcards/\(tag)\n\nQuestion::Answer\n")
+        try note.setText("#flashcards/\(tag)\n")
         try note.save()
         return entry.path
     }
@@ -106,6 +123,11 @@ struct StudyScreen: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var statsModel: StudyStatsModel?
+    /// The New flashcard sheet (#185), and the one on screen, kept when it is swiped away with a card on it (F11).
+    @State private var newCard: NewCardModel?
+    @State private var shownCard: NewCardModel?
+    /// The timer panel (F1, F2).
+    @State private var showsTimer = false
     /// The width of the decks tab's content.
     @State private var width: CGFloat = 0
 
@@ -134,6 +156,36 @@ struct StudyScreen: View {
         }
         .background(colors.surface)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                // The timer sits in the title bar while it runs (F1); a tap opens its panel.
+                StudyTimerBarItem { showsTimer = true }
+                InkBarButton(Text(s: "New flashcard"), systemImage: "plus") { openNewCard() }
+                    .disabled(model == nil)
+                    .accessibilityIdentifier("study.newCard")
+            }
+        }
+        .onAppear { StudyTimer.shared.shownInBar += 1 }
+        .onDisappear { StudyTimer.shared.shownInBar = max(0, StudyTimer.shared.shownInBar - 1) }
+        .sheet(item: $newCard, onDismiss: {
+            // A swipe-away keeps what was typed until Done or Close (F11).
+            shownCard?.keep()
+            shownCard = nil
+            Task { await model?.load() }
+        }) { card in
+            if let backend = store.backend {
+                NewCardSheet(model: card, library: backend) { _ in
+                    // From handwriting and Picture with covers are made on a page.
+                    Task { @MainActor in makeCards() }
+                }
+                .inkThemed()
+            }
+        }
+        .sheet(isPresented: $showsTimer) {
+            StudyTimerPanel()
+                .presentationDetents([.medium, .large])
+                .inkThemed()
+        }
         .task {
             if model == nil, let backend = store.backend {
                 model = StudyModel(library: backend)
@@ -191,12 +243,21 @@ struct StudyScreen: View {
         }
     }
 
+    /// + in the title bar, or a deck just made: the sheet that was swiped away with a card on it, else a new one.
+    private func openNewCard(deck: String? = nil) {
+        guard let model else { return }
+        let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck) }
+        shownCard = card
+        newCard = card
+    }
+
     private func createDeck() {
         guard let model else { return }
         do {
             let path = try model.newDeck(named: newName)
             newName = ""
-            store.open(path: path)
+            // New deck › Create opens the card form on it (flow 6, card-simple-genetics), once the dialog has gone.
+            Task { @MainActor in openNewCard(deck: path) }
         } catch {
             model.errorMessage = error.localizedDescription
         }
@@ -336,7 +397,11 @@ struct StudyScreen: View {
         }
         .disabled(model.overview.waiting == 0)
         .accessibilityIdentifier("study.start")
-        InkButton(variant: .secondary) { StudyTimer.shared.start("focus", subject: "") } label: {
+        // Starts a focus block at once and opens the timer's panel (F2).
+        InkButton(variant: .secondary) {
+            if !StudyTimer.shared.state.running { StudyTimer.shared.start("focus", subject: "") }
+            showsTimer = true
+        } label: {
             SLabel("Study timer", systemImage: "timer")
         }
         .accessibilityIdentifier("study.timer")

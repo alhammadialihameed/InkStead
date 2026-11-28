@@ -145,7 +145,10 @@ final class NotebookEditorModel {
     let notebookID: String
     private(set) var title: String
     var pages: [InkPageInfo] = [] { didSet { syncPageTraits() } }
-    var currentIndex = 0 { didSet { syncPageTraits() } }
+    var currentIndex = 0 { didSet { syncPageTraits(); visiblePageIndex = nil } }
+    /// While the page flow scrolls, the page in view when it isn't the live one: the title bar's "Page N of M" and the
+    /// corner chip name the same page (nil: the live page).
+    var visiblePageIndex: Int?
     /// The open page's lock and kind, kept apart from the page list so a view
     /// that only needs them (the editor's frame, through `isReadOnly`) is not
     /// rebuilt on every page change, only when they change.
@@ -1311,6 +1314,13 @@ extension NotebookEditorModel: InkCanvasDelegate {
 
     func canvasOpenFlowPage(_ id: String) {
         go(toPage: id)
+    }
+
+    /// The flow shows page `id` while it scrolls: the title bar names it (nil when it is the live page).
+    func canvasFlowVisiblePage(_ id: String) {
+        let index = pages.firstIndex { $0.id == id }
+        let shown = index == currentIndex ? nil : index
+        if shown != visiblePageIndex { visiblePageIndex = shown }
     }
 
     /// A scroll is heading for page `id`: it is opened and its strokes read
