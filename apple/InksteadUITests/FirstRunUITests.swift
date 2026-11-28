@@ -176,8 +176,20 @@ final class FirstRunUITests: XCTestCase {
         next.tap()
 
         // Settings opens on Sync and devices › Same Wi-Fi, with its own button.
+        let name = app.textFields["sync.lan.deviceName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
+        // On the closed Duo's small screen the button is below the fold, and the page's list makes it only once
+        // scrolled to (run e5: the page was open with its name field, the button not yet in the tree).
         let use = app.buttons["sync.lan.start"].firstMatch
-        XCTAssertTrue(use.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
-        XCTAssertTrue(app.textFields["sync.lan.deviceName"].firstMatch.exists)
+        // Scroll the page's own list (a collection view) with a press-and-drag on its empty middle, not on the name
+        // field (run e6: swiping the first "sync.lan." element left the button unmade).
+        let list = app.collectionViews.containing(.textField, identifier: "sync.lan.deviceName").firstMatch
+        for _ in 0..<6 where !(use.exists && use.isHittable) {
+            let target = list.exists ? list : app.collectionViews.firstMatch
+            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            from.press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            _ = use.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(use.exists, "no Use Same Wi-Fi button on the Same Wi-Fi page")
     }
 }
