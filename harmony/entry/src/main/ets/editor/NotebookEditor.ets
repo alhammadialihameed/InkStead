@@ -3926,6 +3926,8 @@ export struct NotebookEditor {
     }
     .padding({ left: Spacing.s3, right: Spacing.s3 })
     .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
+    // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+    .direction(Direction.Ltr)
     .borderRadius(30)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline }) // outline-ok: the replay bar container

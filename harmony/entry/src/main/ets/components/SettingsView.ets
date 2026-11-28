@@ -1806,7 +1806,7 @@ export struct SettingsView {
   @Builder
   restoreLink(group: string, name: Resource) {
     Row({ space: 6 }) {
-      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent })
+      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent, directional: true })
       Text($r('app.string.settings_restore_defaults', this.resText(name)))
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
