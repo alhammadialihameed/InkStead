@@ -1,0 +1,128 @@
+{
+  "string": [
+    {
+      "name": "study_cards_from_note",
+      "value": "إنشاء بطاقات من ملاحظة"
+    },
+    {
+      "name": "study_cards_drafts_first",
+      "value": "مسودات تراجعها أولًا"
+    },
+    {
+      "name": "study_cards_search_notes",
+      "value": "البحث في الملاحظات"
+    },
+    {
+      "name": "study_cards_cards",
+      "value": "البطاقات"
+    },
+    {
+      "name": "study_cards_amount",
+      "value": "نحو %d لكل 1000 كلمة · %s"
+    },
+    {
+      "name": "study_cards_kinds_both",
+      "value": "أسئلة وملء الفراغ"
+    },
+    {
+      "name": "study_cards_kinds_questions",
+      "value": "أسئلة"
+    },
+    {
+      "name": "study_cards_kinds_cloze",
+      "value": "ملء الفراغ"
+    },
+    {
+      "name": "study_cards_kind_notebook",
+      "value": "دفتر"
+    },
+    {
+      "name": "study_cards_kind_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "study_cards_kind_pdf",
+      "value": "PDF"
+    },
+    {
+      "name": "study_cards_reading",
+      "value": "قراءة خط اليد…"
+    },
+    {
+      "name": "study_cards_reading_page",
+      "value": "قراءة خط اليد، الصفحة %d من %d…"
+    },
+    {
+      "name": "study_cards_making_here",
+      "value": "إنشاء البطاقات على هذا الجهاز…"
+    },
+    {
+      "name": "study_cards_making",
+      "value": "إنشاء البطاقات…"
+    },
+    {
+      "name": "study_cards_this_note",
+      "value": "بطاقات من هذه الملاحظة"
+    },
+    {
+      "name": "study_cards_count",
+      "value": "%s · %d محفوظة"
+    },
+    {
+      "name": "study_cards_keep_all",
+      "value": "الاحتفاظ بالكل"
+    },
+    {
+      "name": "study_cards_already_in",
+      "value": "موجودة في %s"
+    },
+    {
+      "name": "study_cards_cloze",
+      "value": "ملء الفراغ"
+    },
+    {
+      "name": "study_cards_drop_rest",
+      "value": "التخلي عن الباقي"
+    },
+    {
+      "name": "study_cards_keep_in",
+      "value": "الاحتفاظ بـ %d في %s"
+    },
+    {
+      "name": "study_cards_left_out",
+      "value": "استُبعدت %s: الجواب ليس في الملاحظة."
+    },
+    {
+      "name": "study_cards_anyway_title",
+      "value": "الاحتفاظ بها في هذه المجموعة رغم ذلك؟"
+    },
+    {
+      "name": "study_cards_anyway_body",
+      "value": "بعض هذه البطاقات من ملاحظة مشفّرة. المجموعة غير مشفّرة."
+    },
+    {
+      "name": "study_cards_anyway",
+      "value": "الاحتفاظ بها في هذه المجموعة رغم ذلك"
+    },
+    {
+      "name": "study_cards_added",
+      "value": "أُضيفت %s إلى %s. أول مراجعة اليوم."
+    },
+    {
+      "name": "study_cards_study_now",
+      "value": "ادرس الآن"
+    },
+    {
+      "name": "study_cards_question",
+      "value": "السؤال"
+    },
+    {
+      "name": "study_cards_sentence",
+      "value": "الجملة"
+    },
+    {
+      "name": "study_cards_edit_hint",
+      "value": "تعديل البطاقة"
+    }
+  ]
+}
