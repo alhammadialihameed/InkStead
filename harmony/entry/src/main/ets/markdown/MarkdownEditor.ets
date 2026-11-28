@@ -932,7 +932,7 @@ export struct MarkdownEditor {
           .constraintSize({ minHeight: 24 })
           .borderRadius(7)
           .backgroundColor(this.chipColors(chip)[0])
-          .responseRegion({ x: 0, y: -10, width: '100%', height: 44 })
+          .responseRegion({ x: 0, y: -12, width: '100%', height: 48 })
           .accessibilityText(`${chip.key}: ${this.chipLabel(chip)}`)
           .accessibilityDescription($r('app.string.f3_props_edit'))
           .onClick(() => this.tapChip(i))
@@ -1392,7 +1392,6 @@ export struct MarkdownEditor {
           controlId: 'linkCancel',
           onTap: () => this.cancelLinkPicker()
         })
-          .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
       }
       .width('100%')
       .padding(edges(10, 4, Spacing.s2, 4))

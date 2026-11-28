@@ -840,7 +840,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -1618,6 +1618,8 @@ export struct PdfReader {
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 2, color: this.c().accent })
       .accessibilityText($r('app.string.cg_margin_pull'))
+      // A 48 vp wide target around the 18 vp handle.
+      .responseRegion({ x: -15, y: 0, width: 48, height: '100%' })
       .onClick(() => this.openMargin())
       .gesture(PanGesture({ direction: PanDirection.Horizontal })
         .onActionStart(() => {
