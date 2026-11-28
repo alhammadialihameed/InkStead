@@ -28,6 +28,16 @@ final class DeviceKeychainTests: XCTestCase {
         XCTAssertNil(DeviceKeychain.get(name))
     }
 
+    func testALockedKeychainIsNotLostKeys() {
+        XCTAssertEqual(DeviceKeychain.read(name), .notFound)
+        XCTAssertEqual(DeviceKeychain.read(status: errSecItemNotFound, data: nil), .notFound)
+        XCTAssertEqual(DeviceKeychain.read(status: errSecInteractionNotAllowed, data: nil), .unavailable,
+                       "before the first unlock the keys would be taken for lost")
+        XCTAssertEqual(DeviceKeychain.read(status: errSecSuccess, data: Data([1])), .found(Data([1])))
+        XCTAssertTrue(DeviceKeychain.set(name, Data([2])))
+        XCTAssertEqual(DeviceKeychain.read(name), .found(Data([2])))
+    }
+
     func testItemsStayOnThisDevice() {
         XCTAssertTrue(DeviceKeychain.set(name, Data([9])))
         XCTAssertEqual(DeviceKeychain.accessibility(name), kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,

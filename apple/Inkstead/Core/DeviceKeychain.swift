@@ -13,7 +13,8 @@ import InksteadCore
 // Each item stays on this device: AfterFirstUnlockThisDeviceOnly (sync runs in the background after the first unlock)
 // and not synchronizable, so neither iCloud Keychain nor a backup restored to another device carries it. A device
 // whose Keychain lost the items does not get new keys: the core reports SecretsMissing and Sync settings offers the
-// recovery code.
+// recovery code. Before the first unlock the Keychain cannot be read: that is SecretsUnavailable, and sync starts at
+// the next resume.
 
 enum DeviceKeychain {
     static let service = "org.inkstead.sync"
@@ -36,13 +37,40 @@ enum DeviceKeychain {
         return q
     }
 
-    static func get(_ name: String) -> Data? {
+    /// What the Keychain answered for an item.
+    enum Read: Equatable {
+        case found(Data)
+        case notFound
+        /// Not readable now: before the first unlock the Keychain answers errSecInteractionNotAllowed. Never taken
+        /// for lost keys: sync waits for the next resume instead of offering the recovery code.
+        case unavailable
+    }
+
+    static func read(_ name: String) -> Read {
         var q = query(name)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess else { return nil }
-        return result as? Data
+        let status = SecItemCopyMatching(q as CFDictionary, &result)
+        return read(status: status, data: result as? Data)
+    }
+
+    /// Only errSecItemNotFound means the item is gone; every other failure is unavailable.
+    static func read(status: OSStatus, data: Data?) -> Read {
+        switch status {
+        case errSecSuccess:
+            guard let data else { return .unavailable }
+            return .found(data)
+        case errSecItemNotFound:
+            return .notFound
+        default:
+            return .unavailable
+        }
+    }
+
+    static func get(_ name: String) -> Data? {
+        guard case .found(let data) = read(name) else { return nil }
+        return data
     }
 
     /// Replaces the item (delete, then add, so the accessibility is always the one above).
@@ -77,7 +105,13 @@ enum DeviceKeychain {
 #if canImport(InksteadCore)
 /// The core's SecretStore on the Keychain.
 final class CoreSecretStore: SecretStore, @unchecked Sendable {
-    func get(name: String) -> Data? { DeviceKeychain.get(name) }
+    func get(name: String) -> SecretRead {
+        switch DeviceKeychain.read(name) {
+        case .found(let value): return .found(value: value)
+        case .notFound: return .notFound
+        case .unavailable: return .unavailable
+        }
+    }
     func set(name: String, value: Data) -> Bool { DeviceKeychain.set(name, value) }
     func remove(name: String) { DeviceKeychain.remove(name) }
 }
