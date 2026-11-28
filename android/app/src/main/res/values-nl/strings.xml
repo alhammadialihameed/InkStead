@@ -738,4 +738,5 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="settings_language_footer">De app wisselt meteen van taal. Menu\'s van het systeem volgen na de volgende start.</string>
 </resources>

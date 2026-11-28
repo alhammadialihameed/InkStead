@@ -267,7 +267,9 @@ struct ScanSaveSheet: View {
                         Text(scan: "Recognize text")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                        Text(scan: plan.makesPDF ? "Search and select the words. Runs on this tablet." : "Search finds the printed words. Runs on this tablet.")
+                        Text(scan: UIDevice.current.userInterfaceIdiom == .phone
+                             ? (plan.makesPDF ? "Search and select the words. Runs on this iPhone." : "Search finds the printed words. Runs on this iPhone.")
+                             : (plan.makesPDF ? "Search and select the words. Runs on this iPad." : "Search finds the printed words. Runs on this iPad."))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .fixedSize(horizontal: false, vertical: true)

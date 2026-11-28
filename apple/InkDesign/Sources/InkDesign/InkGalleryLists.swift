@@ -29,10 +29,15 @@ struct InkGalleryListRows: View {
                 InkListCount(Text(verbatim: "12"))
             }
             .accessibilityIdentifier("gallery.list.folder")
+            // The theme's surface behind it, as the rows above: without it the list's own row fill showed through,
+            // light under the dark theme's text (the iPad audit: "Semester 2" and its count failed contrast in dark).
+            .listRowBackground(InkListRowBackground(isSelected: false))
             InkListRow(Text("Whisper medium"), systemImage: "waveform", meta: Text("1.5 GB · speech to text")) {
                 InkListModelState(model, getLabel: Text("Get"), inUseLabel: Text("In use")) { model = .downloading(0.62) }
             }
+            .listRowBackground(InkListRowBackground(isSelected: false))
             InkListRow(Text("Undo"), systemImage: "arrow.uturn.backward") { InkListKeys(["⌘", "Z"]) }
+                .listRowBackground(InkListRowBackground(isSelected: false))
             Text("Opened \(opened)").font(.caption).accessibilityIdentifier("gallery.list.opened")
         }
         .listStyle(.plain)
@@ -46,6 +51,8 @@ struct InkGallerySettingsRows: View {
     @State private var choosing = false
     @State private var faceID = true
     @State private var restored = 0
+
+    @Environment(\.inkColors) private var colors
 
     var body: some View {
         Form {
@@ -65,12 +72,19 @@ struct InkGallerySettingsRows: View {
             } header: {
                 InkSettingsHeader(Text("Privacy"), where: .thisDevice, placeLabel: Text("This device only"))
             }
+            .listRowBackground(colors.surfaceRaised)
             Section {
                 InkSettingsRestoreRow(Text("Restore privacy defaults")) { restored += 1 }
                     .accessibilityIdentifier("gallery.settings.restore")
             }
+            .listRowBackground(colors.surfaceRaised)
             Text("Restored \(restored)").font(.caption).accessibilityIdentifier("gallery.settings.restored")
+                .listRowBackground(colors.surface)
         }
+        // The theme's own surfaces, not the system's grouped ones: the gallery switches themes without switching the
+        // system's light or dark (that switch, on every theme change, went with two app terminations in the iPad audit),
+        // and a dark theme's light text sat on white rows.
+        .scrollContentBackground(.hidden)
         .scrollDisabled(true)
         .frame(height: 440)
     }
@@ -80,11 +94,13 @@ struct InkGalleryTiles: View {
     @State private var selecting = false
     @State private var chosen: Set<String> = []
     @State private var opened = "none"
+    // Fewer columns as the text grows, so titles keep their room (notebook-tile.json large_text).
+    @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 136
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Toggle("Select", isOn: $selecting).toggleStyle(.inkSwitch).accessibilityIdentifier("gallery.tiles.select")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: Tokens.Spacing.s4)], spacing: Tokens.Spacing.s4) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(tileWidth, 320)), spacing: Tokens.Spacing.s4)], spacing: Tokens.Spacing.s4) {
                 tile("chemistry", Text(verbatim: "Organic chemistry"), Text("Synced · 24 pages"), "checkmark.icloud", badge: .pinned("Pinned")) {
                     InkColorCover(Color(red: 0.84, green: 0.16, blue: 0.16), title: Text(verbatim: "Organic chemistry"))
                 }

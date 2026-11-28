@@ -11,6 +11,46 @@
     {
       "name": "reader_filter_notes",
       "value": "الملاحظات"
+    },
+    {
+      "name": "reader_look_up",
+      "value": "ابحث عن"
+    },
+    {
+      "name": "reader_search_book",
+      "value": "ابحث في هذا الكتاب"
+    },
+    {
+      "name": "reader_search_notes",
+      "value": "ابحث في ملاحظاتي"
+    },
+    {
+      "name": "reader_search_web",
+      "value": "ابحث في الويب…"
+    },
+    {
+      "name": "reader_web_title",
+      "value": "هل تفتح المتصفح؟"
+    },
+    {
+      "name": "reader_web_line",
+      "value": "يبحث المتصفح في الويب عن «%s». تغادر الكلمات هذا الجهاز."
+    },
+    {
+      "name": "reader_open_browser",
+      "value": "افتح المتصفح"
+    },
+    {
+      "name": "doc_fields_filled",
+      "value": "%s من %s مُعبّأ"
+    },
+    {
+      "name": "doc_field_previous",
+      "value": "الحقل السابق"
+    },
+    {
+      "name": "doc_field_next",
+      "value": "الحقل التالي"
     }
   ]
 }

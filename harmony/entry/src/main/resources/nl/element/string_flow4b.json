@@ -11,6 +11,46 @@
     {
       "name": "reader_filter_notes",
       "value": "Notities"
+    },
+    {
+      "name": "reader_look_up",
+      "value": "Opzoeken"
+    },
+    {
+      "name": "reader_search_book",
+      "value": "Zoeken in dit boek"
+    },
+    {
+      "name": "reader_search_notes",
+      "value": "Zoeken in mijn notities"
+    },
+    {
+      "name": "reader_search_web",
+      "value": "Zoeken op het web…"
+    },
+    {
+      "name": "reader_web_title",
+      "value": "Browser openen?"
+    },
+    {
+      "name": "reader_web_line",
+      "value": "De browser zoekt op het web naar ‘%s’. De woorden verlaten dit apparaat."
+    },
+    {
+      "name": "reader_open_browser",
+      "value": "Browser openen"
+    },
+    {
+      "name": "doc_fields_filled",
+      "value": "%s van %s ingevuld"
+    },
+    {
+      "name": "doc_field_previous",
+      "value": "Vorig veld"
+    },
+    {
+      "name": "doc_field_next",
+      "value": "Volgend veld"
     }
   ]
 }
