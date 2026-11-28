@@ -45,10 +45,16 @@ final class TasksUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["tasks.filterCount"].exists, "count of the filter not shown")
         // Close the menu by a tap beside it, not at the window's middle: on the open Duo that is the hinge, the menu
         // stayed open and its dismiss region covered Clear (r20b: "Not hittable" at 737, 153).
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.95)).tap()
+        // Then, where the popover stays up (r22 open Duo: the tap beside it didn't close it), Escape, and last the
+        // chip that opened it.
         let closed = NSPredicate(format: "exists == false")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: closed, object: markdown)], timeout: 5),
-                       .completed, "the sources menu did not close")
+        func menuCloses(_ seconds: TimeInterval) -> Bool {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: closed, object: markdown)], timeout: seconds) == .completed
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.95)).tap()
+        if !menuCloses(2) { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []) }
+        if !menuCloses(2) { app.buttons["tasks.filter.sources"].firstMatch.tap() }
+        XCTAssertTrue(menuCloses(3), "the sources menu did not close")
         // Clear ends the row of chips, which scrolls sideways: in a narrow column (the open Duo's half beside the
         // hinge) it starts out of view, and XCUITest can't scroll it there itself (r18 open Duo: hit point {-1, -1}).
         let clear = app.buttons["tasks.clear"].firstMatch
