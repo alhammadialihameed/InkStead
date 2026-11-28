@@ -718,6 +718,15 @@ export class CanvasInput {
     this.finish();
   }
 
+  /**
+   * Takes back the stroke in progress without writing it: a second finger came too soon, so the
+   * stroke was the start of a two-finger scroll (SECOND_FINGER_MS).
+   */
+  discard(): void {
+    this.laser.lift();
+    this.finish();
+  }
+
   /** The pen was cancelled: drop what is in progress (ink that was written stays, PEN-01). */
   cancel(): void {
     if (this.mode === 'ink') {
@@ -1376,6 +1385,20 @@ export class CanvasInput {
 
   /** Opens or closes the tape under (x, y) (PEN-22); false when there is none. */
   private toggleTapeAt(x: number, y: number): boolean {
+    const id = this.tapeAt(x, y);
+    if (id === '') {
+      return false;
+    }
+    this.tape.toggle(id);
+    this.onRedrawDry();
+    return true;
+  }
+
+  /**
+   * The id of the top strip of tape under page point (x, y), or ''. Tape lies over everything, a live
+   * math answer too, so a tap there is for the tape (Ali's beta notes 2026-11-27, Apple #169).
+   */
+  tapeAt(x: number, y: number): string {
     // Not through the hit test: it gives the object on top of the page, and tape is drawn over
     // objects. The strip's own outline decides, so a tap beside a slanted strip isn't taken.
     const r = this.tapReach;
@@ -1391,11 +1414,9 @@ export class CanvasInput {
       if (st.outline.length >= 6 && !pointInPolygon(x, y, st.outline)) {
         continue;
       }
-      this.tape.toggle(st.id);
-      this.onRedrawDry();
-      return true;
+      return st.id;
     }
-    return false;
+    return '';
   }
 
   /** A video to play in place from `fromMs` (-1: where it was), or to stop when it plays (PAG-27). */

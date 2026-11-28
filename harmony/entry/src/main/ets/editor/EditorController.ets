@@ -44,6 +44,12 @@ function describe(e: Error): string {
  */
 export class EditorController implements InkHost, QueueEditor {
   notebook: InkNotebook | undefined = undefined;
+  /**
+   * Something in the notebook changed since it opened: ink, a page added, moved or set up. Back saves
+   * a version of the changed pages only then, so a Back with nothing written doesn't wait on it (Ali's
+   * iPad beta notes 2026-11-27, as on Apple). Pages left unversioned are taken at the next close.
+   */
+  changedSinceOpen: boolean = false;
   pages: PageSummary[] = [];
   /** Deleted pages, kept 30 days (PAG-08); the newest first. */
   deletedPages: DeletedPage[] = [];
@@ -99,6 +105,7 @@ export class EditorController implements InkHost, QueueEditor {
     PerfTrace.begin('open notebook');
     try {
       this.notebook = this.library.openNotebook(notebookId);
+      this.changedSinceOpen = false;
       this.notebookId = notebookId;
       this.title = this.notebook.title();
       this.canvas.attachBook(this.notebook);
@@ -603,7 +610,10 @@ export class EditorController implements InkHost, QueueEditor {
   close(): void {
     HandwritingEdits.editors.delete(this);
     this.saveNow();
-    this.checkpointVersions();
+    if (this.changedSinceOpen) {
+      this.checkpointVersions();
+    }
+    this.changedSinceOpen = false;
     this.page = undefined;
     this.notebook = undefined;
     this.strokes = [];
@@ -796,6 +806,7 @@ export class EditorController implements InkHost, QueueEditor {
     // The page's handwriting is read for search again once writing stops (flow 5).
     HandwritingEdits.edited(this.notebookId);
     this.dirty = true;
+    this.changedSinceOpen = true;
     if (this.saveTimer >= 0) {
       clearTimeout(this.saveTimer);
     }
@@ -808,6 +819,8 @@ export class EditorController implements InkHost, QueueEditor {
   }
 
   private reloadPages(): void {
+    // Every page action reads the page list back after it changed the notebook.
+    this.changedSinceOpen = true;
     if (this.notebook !== undefined) {
       this.pages = this.notebook.pages();
       try {

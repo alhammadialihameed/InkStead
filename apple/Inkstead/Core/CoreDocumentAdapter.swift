@@ -88,7 +88,8 @@ extension CoreLibraryBackend: DocumentLibrary {
 
     func mergeWebNote(_ path: String) throws -> WebNoteMerge {
         let merged = try library.mergeWebNote(path: path)
-        return WebNoteMerge(text: merged.text, paragraphsDiffer: Int(merged.paragraphsDiffer))
+        return WebNoteMerge(text: merged.text, paragraphsDiffer: Int(merged.paragraphsDiffer),
+                            changes: merged.changes.map { WebNoteText.Change(removed: $0.old ?? "", added: $0.new ?? "") })
     }
 
     func queueWebPage(url: String, into parent: String) throws {

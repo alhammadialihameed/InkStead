@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { GraphPlot, SourceHit } from 'libinkstead_ohos.so';
+import { GraphPlot, MathWord, RecognizerWord, SourceHit } from 'libinkstead_ohos.so';
 import { dark, light } from '../main/ets/design/Tokens';
 import {
   HANDWRITING_MARGIN,
@@ -11,6 +11,7 @@ import {
   handwritingSize,
   handwritingTransform
 } from '../main/ets/math/MathHandwriting';
+import { mathWordsOfLines } from '../main/ets/math/MathWords';
 import { GraphFields, GraphParam, graphX, graphY, tickText, viewX, viewY } from '../main/ets/math/MathModel';
 import {
   groupHits,
@@ -41,6 +42,19 @@ function hit(path: string, source: string, kind: string, page: number): SourceHi
 
 export default function searchMathTest() {
   describe('SearchModel', () => {
+    it('formulaLinesReachTheCoreAsWords', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): "ax b" must reach the core as "ax" "b" so it offers a × b.
+      const line = (text: string): RecognizerWord => {
+        const w: RecognizerWord = { text: text, alt: [], conf: 0.8 };
+        return w;
+      };
+      const texts = (ws: MathWord[]): string => ws.map((w: MathWord) => w.text).join('|');
+      expect(texts(mathWordsOfLines([line('ax b')]))).assertEqual('ax|b');
+      expect(texts(mathWordsOfLines([line('3 x 4')]))).assertEqual('3|x|4');
+      expect(texts(mathWordsOfLines([line('  y = 2 '), line('')]))).assertEqual('y|=|2');
+      expect(mathWordsOfLines([line('a x')])[1].conf).assertEqual(0.8);
+    });
+
     it('countsTabsAndGroups', 0, () => {
       const hits: SourceHit[] = [
         hit('Bio.ink', 'handwriting', 'notebook', 2),

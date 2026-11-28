@@ -3171,6 +3171,14 @@ function stubPlannerArt(date: string, width: number, pageOf: (d: string) => stri
   return art;
 }
 
+/**
+ * UI-28: a search address without the native core, only so the app runs on the stub. The rules (one line, at most 300
+ * characters, the encoding) are the core's selection_search_url.
+ */
+export function stubSelectionSearchUrl(template: string, text: string): string {
+  return template.split('%s').join(encodeURIComponent(text.trim()));
+}
+
 /** A fresh ink page for a PDF page in the stub (M3). */
 export function newStubInkPage(): InkPage {
   const book = new StubNotebook(newId('d'), 'PDF ink');

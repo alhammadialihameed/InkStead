@@ -2,6 +2,9 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
+  canAddPage,
+  canChangePage,
+  canDeletePage,
   HoldTap,
   menuSheetShown,
   PageMenuActions,
@@ -56,7 +59,33 @@ export default function pageMenuTest() {
       expect(l.find((x: PageMenuEntry) => x.key === 'earlier')?.enabled).assertTrue();
       expect(l.find((x: PageMenuEntry) => x.key === 'later')?.enabled).assertFalse();
       const only = pageMenuEntries(state(0, 1));
-      expect(only.filter((x: PageMenuEntry) => !x.enabled).map((x: PageMenuEntry) => x.key).join(',')).assertEqual('earlier,later');
+      expect(only.filter((x: PageMenuEntry) => !x.enabled).map((x: PageMenuEntry) => x.key).join(',')).assertEqual('earlier,later,delete');
+    });
+
+    it('readModeAndALockDimChangePaperAndDeleteNotDuplicate', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): the note's menus dim what read mode or a locked page won't allow.
+      expect(canAddPage(true)).assertFalse();
+      expect(canAddPage(false)).assertTrue();
+      expect(canChangePage(false, true)).assertFalse();
+      expect(canChangePage(true, false)).assertFalse();
+      expect(canChangePage(false, false)).assertTrue();
+      expect(canDeletePage(1, false, false)).assertFalse();
+      expect(canDeletePage(3, false, false)).assertTrue();
+      expect(canDeletePage(3, true, false)).assertFalse();
+      const reading = state(1, 3);
+      reading.readMode = true;
+      const r = pageMenuEntries(reading);
+      expect(r.find((x: PageMenuEntry) => x.key === 'paper')?.enabled).assertFalse();
+      expect(r.find((x: PageMenuEntry) => x.key === 'delete')?.enabled).assertFalse();
+      expect(r.find((x: PageMenuEntry) => x.key === 'duplicate')?.enabled).assertTrue();
+      // The lock belongs to the open page: a held other page keeps its rows.
+      const locked = state(1, 3);
+      locked.canvasTools = true;
+      locked.pageLocked = true;
+      expect(pageMenuEntries(locked).find((x: PageMenuEntry) => x.key === 'paper')?.enabled).assertFalse();
+      locked.currentIndex = 0;
+      expect(pageMenuEntries(locked).find((x: PageMenuEntry) => x.key === 'paper')?.enabled).assertTrue();
+      expect(pageMenuEntries(locked).find((x: PageMenuEntry) => x.key === 'delete')?.enabled).assertTrue();
     });
 
     it('onlyLockAndLiveMathRowsAreReadOutAsCheckedOrNot', 0, () => {

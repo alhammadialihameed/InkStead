@@ -83,6 +83,8 @@ export struct PageOverview {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   /** A phone: holding a page opens its menu as a bottom sheet (note-menu T7). */
   @Prop @Watch('onPhone') phone: boolean = false;
   @State menuShown: boolean = false;
@@ -336,6 +338,7 @@ export struct PageOverview {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
   }
 
@@ -451,6 +454,8 @@ export struct PageStrip {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   menuActions: PageMenuActions = new PageMenuActions();
   private scroller: Scroller = new Scroller();
   onOpen: (index: number) => void = () => {
@@ -528,6 +533,7 @@ export struct PageStrip {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
   }
 

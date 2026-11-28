@@ -1,0 +1,120 @@
+{
+  "string": [
+    {
+      "name": "fonts_font",
+      "value": "Lettertype"
+    },
+    {
+      "name": "fonts_system",
+      "value": "Systeem"
+    },
+    {
+      "name": "fonts_monospace",
+      "value": "Monospace"
+    },
+    {
+      "name": "fonts_handwriting",
+      "value": "Handschrift"
+    },
+    {
+      "name": "fonts_more_title",
+      "value": "Meer lettertypen"
+    },
+    {
+      "name": "fonts_more_menu",
+      "value": "Meer lettertypen…"
+    },
+    {
+      "name": "fonts_search",
+      "value": "Zoek in %s open lettertypen"
+    },
+    {
+      "name": "fonts_group_serif",
+      "value": "Schreef"
+    },
+    {
+      "name": "fonts_group_sans",
+      "value": "Schreefloos"
+    },
+    {
+      "name": "fonts_group_display",
+      "value": "Display"
+    },
+    {
+      "name": "fonts_group_mono",
+      "value": "Mono"
+    },
+    {
+      "name": "fonts_group_arabic",
+      "value": "Arabisch"
+    },
+    {
+      "name": "fonts_group_cjk",
+      "value": "CJK"
+    },
+    {
+      "name": "fonts_catalog_footer",
+      "value": "Open lettertypen uit de eigen catalogus van Inkstead. Een lettertype dat je gebruikt, reist mee met de bibliotheek."
+    },
+    {
+      "name": "fonts_needs_connection",
+      "value": "Verbinding nodig"
+    },
+    {
+      "name": "fonts_needs_wifi",
+      "value": "Wifi nodig"
+    },
+    {
+      "name": "fonts_download_failed",
+      "value": "Het lettertype kon niet worden gedownload."
+    },
+    {
+      "name": "fonts_remove_failed",
+      "value": "Dit lettertype wordt in een notitie gebruikt en blijft dus staan."
+    },
+    {
+      "name": "fonts_in_library",
+      "value": "Lettertypen in deze bibliotheek"
+    },
+    {
+      "name": "fonts_this_library",
+      "value": "Deze bibliotheek"
+    },
+    {
+      "name": "fonts_not_used",
+      "value": "Niet gebruikt"
+    },
+    {
+      "name": "fonts_in_library_hint",
+      "value": "Een lettertype dat in een notitie staat, blijft hier, zodat andere apparaten en geëxporteerde pdf's hetzelfde lettertype tonen."
+    },
+    {
+      "name": "fonts_in_library_hint_phone",
+      "value": "Lettertypen die in een notitie staan, blijven, zodat de notitie er overal hetzelfde uitziet."
+    },
+    {
+      "name": "fonts_none_yet",
+      "value": "Nog geen lettertypen uit de catalogus."
+    },
+    {
+      "name": "fonts_catalog",
+      "value": "Lettertypecatalogus"
+    },
+    {
+      "name": "fonts_catalog_count",
+      "value": "%s open lettertypen uit de eigen catalogus van Inkstead"
+    },
+    {
+      "name": "fonts_catalog_count_phone",
+      "value": "%s open lettertypen"
+    },
+    {
+      "name": "fonts_mobile_data",
+      "value": "Downloaden via mobiele data"
+    },
+    {
+      "name": "syn_fonts",
+      "value": "lettertype, letter, catalogus, downloaden, mobiele data"
+    }
+  ]
+}

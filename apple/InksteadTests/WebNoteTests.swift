@@ -27,18 +27,12 @@ final class WebNoteTests: XCTestCase {
         XCTAssertFalse(WebNoteText.isWebNote("---\ntags: [lab]\n---\nText"))
     }
 
-    func testRefreshListsTheParagraphsThatDiffer() {
-        let now = saved.replacingOccurrences(of: "For small swings", with: "For swings under about 15°")
-        let changes = WebNoteText.changes(saved: saved, now: now)
-        XCTAssertEqual(changes, [WebNoteText.Change(
-            removed: "For small swings the period is close to T = 2π √(L / g).",
-            added: "For swings under about 15° the period is close to T = 2π √(L / g).")])
-        XCTAssertTrue(WebNoteText.changes(saved: saved, now: saved).isEmpty, "an unchanged page differs")
-    }
-
-    func testAParagraphOnlyOnOneSideStillCounts() {
-        let now = saved + "\n\nA new paragraph."
-        XCTAssertEqual(WebNoteText.changes(saved: saved, now: now), [WebNoteText.Change(removed: "", added: "A new paragraph.")])
+    /// The rows come from the core's merge; past its 100, the rest are counted ("And 20 more paragraphs.").
+    func testTheChangesPastTheListAreCounted() {
+        XCTAssertEqual(WebNoteText.unlisted(differ: 120, listed: 100), 20)
+        XCTAssertEqual(WebNoteText.unlisted(differ: 3, listed: 3), 0)
+        XCTAssertEqual(WebNoteText.unlisted(differ: 0, listed: 0), 0)
+        XCTAssertEqual(WebNoteText.unlisted(differ: 2, listed: 5), 0, "never below zero")
     }
 
     /// "Update the note" applies the core's merge part by part: the note
