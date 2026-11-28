@@ -259,6 +259,10 @@
     {
       "name": "t9_reminder_moved",
       "value": "نُقل التذكير"
+    },
+    {
+      "name": "t9_week_n",
+      "value": "الأسبوع %d"
     }
   ]
 }
