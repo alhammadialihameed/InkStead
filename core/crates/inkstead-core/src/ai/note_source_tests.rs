@@ -359,3 +359,162 @@ fn the_body_follows_the_properties() {
     assert_eq!(body_of("# T\n"), "# T\n");
     assert_eq!(body_of("---\nnever closed\n"), "---\nnever closed\n");
 }
+
+// Copy to notes, and "Page N changed".
+
+fn write_page_text(lib: &Library, book: &str, index: usize, text: &str) -> String {
+    let item = lib.item(book).unwrap();
+    let id = crate::ids::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap();
+    let book = lib.open_notebook_shared(&id).unwrap();
+    let (dir, page) = {
+        let b = super::lock(&book);
+        (b.dir(), b.pages()[index].id.clone())
+    };
+    let words: Vec<serde_json::Value> = text
+        .split_whitespace()
+        .enumerate()
+        .map(|(i, w)| {
+            let x = 10.0 + 60.0 * i as f64;
+            serde_json::json!({"text": w, "conf": 0.9, "bbox": [x, 10.0, x + 50.0, 30.0], "line": 0})
+        })
+        .collect();
+    std::fs::write(
+        crate::recognize::files::text_path(&dir, &page),
+        serde_json::json!({"format": "inkstead-text/1", "engine": "apple-vision", "engineVersion": "3", "lang": ["en"], "inkHash": text, "words": words}).to_string(),
+    )
+    .unwrap();
+    page.as_str().to_owned()
+}
+
+fn notebook(lib: &Library) -> (String, crate::ids::NotebookId) {
+    let item = lib.create_notebook_in("Biology", "Lab").unwrap();
+    let id = crate::ids::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap();
+    (item.path, id)
+}
+
+fn page_count(lib: &Library, id: &crate::ids::NotebookId) -> usize {
+    super::lock(&lib.open_notebook_shared(id).unwrap())
+        .pages()
+        .len()
+}
+
+#[test]
+fn copy_to_a_note_appends_a_callout_as_one_undo_step() {
+    let (_d, lib, a, path) = setup();
+    let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    let other = lib.create_note("Biology", "Summary").unwrap();
+    let note = lib.open_note(&other.path).unwrap();
+    note.set_text("My summary");
+    note.save().unwrap();
+
+    let done = a.copy_view_to_note(&view, &other.path, None, None).unwrap();
+    assert!(done.is_none());
+    let text = note.text();
+    assert!(
+        text.starts_with("My summary\n\n> [!note] Key points\n> - "),
+        "{text}"
+    );
+    assert!(!text.contains("view: key-points"), "{text}");
+    assert!(!text.contains("> # Key points"), "{text}");
+    assert_eq!(read(&lib, &other.path), text);
+    assert!(note.undo());
+    assert_eq!(note.text(), "My summary");
+
+    a.copy_view_to_note(&view, &other.path, None, Some("Only this"))
+        .unwrap();
+    assert_eq!(
+        note.text(),
+        "My summary\n\n> [!note] Key points\n> Only this\n"
+    );
+}
+
+#[test]
+fn copy_to_a_notebook_without_a_page_adds_a_last_page() {
+    let (_d, lib, a, path) = setup();
+    let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    let (book, id) = notebook(&lib);
+    let before = page_count(&lib, &id);
+    let copy = a
+        .copy_view_to_note(&view, &book, None, None)
+        .unwrap()
+        .unwrap();
+    assert!(copy.new_page);
+    assert_eq!(page_count(&lib, &id), before + 1);
+    let last = super::lock(&lib.open_notebook_shared(&id).unwrap())
+        .pages()
+        .last()
+        .unwrap()
+        .id
+        .as_str()
+        .to_owned();
+    assert_eq!(copy.page_id, last);
+    assert_eq!(copy.change.added_objects.len(), 1);
+    let json = &copy.change.added_objects[0].json;
+    assert!(json.contains("[!note] Key points"), "{json}");
+    assert!(json.contains("\"type\":\"text\""), "{json}");
+}
+
+#[test]
+fn copy_to_a_page_puts_the_box_on_that_page() {
+    let (_d, lib, a, path) = setup();
+    let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    let (book, id) = notebook(&lib);
+    let first = super::lock(&lib.open_notebook_shared(&id).unwrap()).pages()[0]
+        .id
+        .as_str()
+        .to_owned();
+    let before = page_count(&lib, &id);
+    let copy = a
+        .copy_view_to_note(&view, &book, Some(&first), Some("- One point"))
+        .unwrap()
+        .unwrap();
+    assert!(!copy.new_page);
+    assert_eq!(copy.page_id, first);
+    assert_eq!(page_count(&lib, &id), before);
+    assert!(copy.change.added_objects[0].json.contains("> - One point"));
+    // A folder takes no copy.
+    assert!(matches!(
+        a.copy_view_to_note(&view, "Biology", None, None),
+        Err(AiError::Invalid(_))
+    ));
+}
+
+#[test]
+fn a_notebook_view_says_which_page_changed() {
+    let (_d, lib, a, _) = setup();
+    let (book, id) = notebook(&lib);
+    let p1 = write_page_text(&lib, &book, 0, "Osmosis moves water across membranes");
+    let view = make(&a, &book, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    let text = read(&lib, &view);
+    assert!(
+        text.contains(&format!("\npages: [{{\"id\":\"{p1}\",\"v\":\"")),
+        "{text}"
+    );
+    let saved = a.views_of(&book).unwrap();
+    assert_eq!(saved[0].page_versions.len(), 1);
+    assert_eq!(saved[0].page_versions[0].page_id, p1);
+    assert!(a.view_changes(&view).unwrap().is_empty());
+
+    write_page_text(&lib, &book, 0, "Diffusion moves particles down a gradient");
+    {
+        let b = lib.open_notebook_shared(&id).unwrap();
+        super::lock(&b).insert_page(usize::MAX, "").unwrap();
+    }
+    let changes = a.view_changes(&view).unwrap();
+    let got: Vec<(u32, &str)> = changes
+        .iter()
+        .map(|c| (c.page_number, c.kind.as_str()))
+        .collect();
+    assert_eq!(got, vec![(1, "changed"), (2, "added")]);
+    assert_eq!(changes[0].page_id, p1);
+    assert!(a.views_of(&book).unwrap()[0].out_of_date);
+}
+
+#[test]
+fn a_note_view_and_an_older_view_have_no_page_changes() {
+    let (_d, lib, a, path) = setup();
+    let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    assert!(!read(&lib, &view).contains("\npages:"));
+    assert!(a.views_of(&path).unwrap()[0].page_versions.is_empty());
+    assert!(a.view_changes(&view).unwrap().is_empty());
+}

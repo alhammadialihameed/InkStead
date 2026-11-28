@@ -3086,6 +3086,29 @@ export interface AiSavedView {
   engine: string;
   /** "Out of date · Update". */
   outOfDate: boolean;
+  /** A notebook's page versions when the view was made, in page order; empty for other notes and older views. */
+  pageVersions: AiPageVersion[];
+}
+
+export interface AiPageVersion {
+  pageId: string;
+  version: string;
+}
+
+/** "Page 3 changed". `pageNumber` is from 1: where the page is now, or where it was when removed. */
+export interface AiViewChange {
+  pageId: string;
+  pageNumber: number;
+  kind: 'added' | 'changed' | 'removed';
+}
+
+/** Where "Copy to notes" put a view on a notebook page. */
+export interface AiViewCopy {
+  pageId: string;
+  /** It went on a new page: no room on the page asked for, or none given. */
+  newPage: boolean;
+  /** What to redraw when the page is open. */
+  change: PageChange;
 }
 
 /** Flow 14 (S5): a source of a note's views. */
@@ -3238,6 +3261,13 @@ export interface AiAssistant {
   removeSource(path: string, id: string): void;
   /** The legend of a view and the numbers each of its lines cites. */
   viewSources(viewPath: string): AiViewSources;
+  /**
+   * "Copy to notes": the view, or `part` of it, as a callout. A Markdown note gets it at the end (one undo step)
+   * and this returns null; a notebook gets a text box on `pageId`, or on a new last page when it is null.
+   */
+  copyViewToNote(viewPath: string, targetPath: string, pageId: string | null, part: string | null): AiViewCopy | null;
+  /** "Page 3 changed": notebook pages added, changed or removed since the view was made; empty otherwise. */
+  viewChanges(viewPath: string): AiViewChange[];
   /** AUD-23 "Keep views up to date": updates the note's out-of-date views when the core's rule allows. */
   updateStaleViews(path: string, quietMs: number, charging: boolean): Promise<number>;
   viewsSettings(): AiViewsSettings;

@@ -35,6 +35,7 @@ use super::note_sources::ViewSource;
 use super::plan::{Notice, Outcome, Plan, PlanItem, SummaryTarget, Task};
 use super::sources::{Anchor, ItemRef, gather, markdown_segments};
 use super::summary;
+use super::view_pages::{PageVersion, page_versions_of, pages_property};
 use super::{Assistant, switches::AiSwitch};
 use crate::paths;
 use crate::templates::setting_json;
@@ -255,6 +256,9 @@ pub struct SavedView {
     pub engine: String,
     /// The note changed since the view was made: "Out of date · Update".
     pub out_of_date: bool,
+    /// The version of each page of a notebook when the view was made, in
+    /// page order; empty for other notes and for views made before.
+    pub page_versions: Vec<PageVersion>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -361,8 +365,15 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
 /// The Markdown of a view file. The `sources` property is the legend of
 /// the numbers the view cites, `[{"n":1,"title":"Cells","path":"Biology/Cells.md"}]`,
 /// written only when it cites something; views made before it have none
-/// and still load (their legend comes from the links).
-pub fn view_markdown(spec: &ViewSpec, outcome: &Outcome, version: &str, made: &str) -> String {
+/// and still load (their legend comes from the links). `pages` is the
+/// version of each page of a notebook, for "Page N changed".
+pub fn view_markdown(
+    spec: &ViewSpec,
+    outcome: &Outcome,
+    version: &str,
+    pages: &[PageVersion],
+    made: &str,
+) -> String {
     let body = link_refs(outcome.text.trim(), &outcome.sources);
     let legend: Vec<ViewSource> = outcome.sources.iter().map(ViewSource::of).collect();
     let sources = if legend.is_empty() {
@@ -374,9 +385,10 @@ pub fn view_markdown(spec: &ViewSpec, outcome: &Outcome, version: &str, made: &s
         )
     };
     format!(
-        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n{sources}---\n# {}\n\n{}\n",
+        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n{sources}{}---\n# {}\n\n{}\n",
         spec.id(),
         outcome.engine.engine,
+        pages_property(pages),
         spec.name(),
         body.trim_end()
     )
@@ -586,7 +598,7 @@ impl Assistant {
         Ok(())
     }
 
-    fn sources_of(&self, path: &str) -> Result<(ItemRef, Vec<super::Segment>), AiError> {
+    pub(super) fn sources_of(&self, path: &str) -> Result<(ItemRef, Vec<super::Segment>), AiError> {
         let rel = paths::normalize(path)?;
         let item = self.lib.item(&rel)?;
         let item = ItemRef {
@@ -647,11 +659,13 @@ impl Assistant {
         let note = self.lib.item(&note)?.path;
         self.add_web_items(&mut plan, &note);
         let version = self.note_version(&note)?;
+        let pages = self.page_versions(&note)?;
         plan.task = Task::View {
             spec: spec.clone(),
             language: self.settings().summary_language.clone(),
             version,
             note,
+            pages,
         };
         Ok(plan)
     }
@@ -722,6 +736,7 @@ impl Assistant {
             spec,
             version,
             note,
+            pages,
             ..
         } = &plan.task
         else {
@@ -733,7 +748,7 @@ impl Assistant {
         }
         let encrypted = self.check_unlocked_for(note)?;
         let folder = self.ensure_views_folder(note, encrypted)?;
-        let text = view_markdown(spec, outcome, version, &summary::today());
+        let text = view_markdown(spec, outcome, version, pages, &summary::today());
         let plain = paths::join(&folder, &format!("{}.md", spec.name()));
         let sealed = format!("{plain}{}", crate::vault::ENCRYPTED_EXT);
         let path = match self.lib.item(&sealed).or_else(|_| self.lib.item(&plain)) {
@@ -789,6 +804,7 @@ impl Assistant {
                 out_of_date: !from.is_empty() && current.as_deref().is_some_and(|c| c != from),
                 from,
                 engine: property(&props, "engine"),
+                page_versions: page_versions_of(&text),
             });
         }
         // Built-in views in their own order, then own views by name.

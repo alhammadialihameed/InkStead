@@ -1651,6 +1651,35 @@ pub struct AiSavedView {
     pub engine: String,
     /// "Out of date · Update".
     pub out_of_date: bool,
+    /// A notebook's page versions when the view was made, in page order;
+    /// empty for other notes and older views.
+    pub page_versions: Vec<AiPageVersion>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiPageVersion {
+    pub page_id: String,
+    pub version: String,
+}
+
+/// "Page 3 changed".
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewChange {
+    pub page_id: String,
+    /// From 1: where the page is now, or where it was when removed.
+    pub page_number: u32,
+    /// `added`, `changed` or `removed`.
+    pub kind: String,
+}
+
+/// Where "Copy to notes" put a view on a notebook page.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AiViewCopy {
+    pub page_id: String,
+    /// It went on a new page (no room on the page asked for, or none given).
+    pub new_page: bool,
+    /// What to redraw when the page is open.
+    pub change: crate::ink::PageChange,
 }
 
 impl From<ai::SavedView> for AiSavedView {
@@ -1663,6 +1692,14 @@ impl From<ai::SavedView> for AiSavedView {
             from: v.from,
             engine: v.engine,
             out_of_date: v.out_of_date,
+            page_versions: v
+                .page_versions
+                .into_iter()
+                .map(|p| AiPageVersion {
+                    page_id: p.page_id,
+                    version: p.version,
+                })
+                .collect(),
         }
     }
 }
@@ -1838,6 +1875,49 @@ impl AiAssistant {
     /// The legend of a view and the numbers each of its lines cites.
     pub fn view_sources(&self, view_path: String) -> Result<AiViewSources, AiError> {
         Ok(self.inner.view_sources(&view_path)?.into())
+    }
+
+    /// "Copy to notes": the view, or `part` of it, as a callout. A Markdown
+    /// note gets it at the end (one undo step) and this returns nothing; a
+    /// notebook gets a text box on `page_id`, or on a new last page, and
+    /// this returns where it went and what to redraw.
+    pub fn copy_view_to_note(
+        &self,
+        view_path: String,
+        target_path: String,
+        page_id: Option<String>,
+        part: Option<String>,
+    ) -> Result<Option<AiViewCopy>, AiError> {
+        // The page is saved here: one save at a time, as with InkPage.save.
+        let _in_order = lock(&crate::ink::PAGE_SAVES);
+        Ok(self
+            .inner
+            .copy_view_to_note(
+                &view_path,
+                &target_path,
+                page_id.as_deref(),
+                part.as_deref(),
+            )?
+            .map(|c| AiViewCopy {
+                page_id: c.page_id,
+                new_page: c.new_page,
+                change: c.change.into(),
+            }))
+    }
+
+    /// "Page 3 changed": the notebook pages added, changed or removed since
+    /// the view was made; empty for other views and older ones.
+    pub fn view_changes(&self, view_path: String) -> Result<Vec<AiViewChange>, AiError> {
+        Ok(self
+            .inner
+            .view_changes(&view_path)?
+            .into_iter()
+            .map(|c| AiViewChange {
+                page_id: c.page_id,
+                page_number: c.page_number,
+                kind: c.kind.as_str().to_owned(),
+            })
+            .collect())
     }
 
     pub fn views_settings(&self) -> AiViewsSettings {

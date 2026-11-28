@@ -93,6 +93,8 @@ pub(crate) enum Task {
         language: String,
         version: String,
         note: String,
+        /// A notebook's page versions, for "Page N changed".
+        pages: Vec<super::view_pages::PageVersion>,
     },
 }
 

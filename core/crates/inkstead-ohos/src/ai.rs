@@ -1357,6 +1357,31 @@ pub struct AiSavedView {
     pub from: String,
     pub engine: String,
     pub out_of_date: bool,
+    /// A notebook's page versions when the view was made, in page order.
+    pub page_versions: Vec<AiPageVersion>,
+}
+
+#[napi(object)]
+pub struct AiPageVersion {
+    pub page_id: String,
+    pub version: String,
+}
+
+/// "Page 3 changed".
+#[napi(object)]
+pub struct AiViewChange {
+    pub page_id: String,
+    pub page_number: u32,
+    /// `added`, `changed` or `removed`.
+    pub kind: String,
+}
+
+/// Where "Copy to notes" put a view on a notebook page.
+#[napi(object)]
+pub struct AiViewCopy {
+    pub page_id: String,
+    pub new_page: bool,
+    pub change: crate::ink::PageChange,
 }
 
 /// A source of a note's views (flow 14, S5).
@@ -1488,6 +1513,14 @@ impl AiAssistant {
                 from: v.from,
                 engine: v.engine,
                 out_of_date: v.out_of_date,
+                page_versions: v
+                    .page_versions
+                    .into_iter()
+                    .map(|p| AiPageVersion {
+                        page_id: p.page_id,
+                        version: p.version,
+                    })
+                    .collect(),
             })
             .collect())
     }
@@ -1523,6 +1556,44 @@ impl AiAssistant {
     #[napi]
     pub fn remove_source(&self, path: String, id: String) -> Result<()> {
         ai_result(self.inner.remove_source(&path, &id))
+    }
+
+    /// "Copy to notes": the view, or `part` of it, as a callout. A Markdown
+    /// note gets it at the end (one undo step) and this returns null; a
+    /// notebook gets a text box on `pageId`, or on a new last page.
+    #[napi]
+    pub fn copy_view_to_note(
+        &self,
+        view_path: String,
+        target_path: String,
+        page_id: Option<String>,
+        part: Option<String>,
+    ) -> Result<Option<AiViewCopy>> {
+        Ok(ai_result(self.inner.copy_view_to_note(
+            &view_path,
+            &target_path,
+            page_id.as_deref(),
+            part.as_deref(),
+        ))?
+        .map(|c| AiViewCopy {
+            page_id: c.page_id,
+            new_page: c.new_page,
+            change: c.change.into(),
+        }))
+    }
+
+    /// "Page 3 changed": the notebook pages added, changed or removed since
+    /// the view was made; empty for other views and older ones.
+    #[napi]
+    pub fn view_changes(&self, view_path: String) -> Result<Vec<AiViewChange>> {
+        Ok(ai_result(self.inner.view_changes(&view_path))?
+            .into_iter()
+            .map(|c| AiViewChange {
+                page_id: c.page_id,
+                page_number: c.page_number,
+                kind: c.kind.as_str().to_owned(),
+            })
+            .collect())
     }
 
     /// The legend of a view and the numbers each of its lines cites.

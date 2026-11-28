@@ -57,6 +57,7 @@ pub mod plan;
 pub mod sources;
 pub mod summary;
 pub mod switches;
+pub mod view_pages;
 pub mod views;
 
 #[cfg(test)]
@@ -89,6 +90,7 @@ pub use note_sources::{NoteSource, NoteSourceKind, ViewLine, ViewSource, ViewSou
 pub use plan::{Decision, Outcome, Plan, PlanItem};
 pub use sources::{Anchor, Segment, SourceKind, TextSource};
 pub use switches::{AiState, AiSwitch};
+pub use view_pages::{PageChangeKind, PageVersion, ViewChange, ViewCopy};
 pub use views::{SavedView, ViewKind, ViewSpec, ViewsSettings};
 
 use crate::library::Library;
