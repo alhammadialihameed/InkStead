@@ -116,6 +116,8 @@ export interface SelectionTools {
 
 /** UI-28: a search address from a template with `%s`. */
 export function selectionSearchUrl(template: string, text: string): string;
+/** UI-27: the name to use for a font a note names; an old `mono` becomes `monospace`. Menus write `monospace`. */
+export function fontName(name: string): string;
 
 export interface InkLibrary {
   /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
