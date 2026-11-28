@@ -22,13 +22,10 @@ final class PDFReaderUITests: XCTestCase {
         return app
     }
 
-    /// Opens the library item whose label contains `name`.
+    /// Opens the library's file whose name contains `name`, from All notes (both shells).
     @MainActor
     private func open(_ name: String, _ app: XCUIApplication) -> Bool {
-        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        guard item.waitForExistence(timeout: 20) else { return false }
-        item.tap()
-        return true
+        LibraryTestSteps.openFile(app, named: name)
     }
 
     @MainActor
