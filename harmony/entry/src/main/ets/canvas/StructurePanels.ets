@@ -19,7 +19,15 @@ import {
   withLayer
 } from './LayerModel';
 import { indent, outdent, OutlineRow, outlineRows, shift } from './OutlineModel';
-import { InkButton, InkButtonVariant, InkLayerRow, InkOutlineRow, inkPanelShadow, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkLayerRow,
+  InkOutlineRow,
+  InkSelection,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -58,6 +66,8 @@ export struct SidebarTabs {
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)
       .backgroundColor(this.selected === id ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.selected === id))
+      .accessibilitySelected(this.selected === id)
       .shadow(inkPanelShadow(this.selected !== id, 3))
       .id(`sidebar-${id}`)
       .onClick(() => this.onSelect(id))
@@ -387,6 +397,8 @@ export struct OutlinePanel {
     .padding({ start: LengthMetrics.vp(12 + h.level * 20 + Spacing.s3), end: LengthMetrics.vp(Spacing.s4) })
     .borderRadius(10)
     .backgroundColor(h.level === 0 && h.pageId === this.currentPageId ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), h.level === 0 && h.pageId === this.currentPageId))
+    .accessibilitySelected(h.level === 0 && h.pageId === this.currentPageId)
     .accessibilityGroup(true)
     .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.outline_found_row').id, h.title,
       h.pageIndex + 1))

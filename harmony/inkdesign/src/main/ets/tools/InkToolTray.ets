@@ -221,9 +221,12 @@ export struct InkTrayPenSlot {
       .clip(true)
       .opacity(this.available ? 1 : 0.38)
     }
-    .width(Math.max(this.slotWidth, InkTheme.hitTarget(this.mode()) - Spacing.s2))
+    // 48 vp to tap (it was 40); the chosen pen also has an accent edge under it, not only its height (contrast audit,
+    // selected = fill + accent edge).
+    .width(Math.max(this.slotWidth, InkTheme.hitTarget(this.mode())))
     .height(this.slotHeight)
     .borderRadius({ topLeft: Radius.s, topRight: Radius.s })
+    .border({ width: { bottom: this.selected ? 3 : 0 }, color: InkTheme.colors(this.mode()).accent })
     .backgroundColor('#00000000')
     .enabled(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))

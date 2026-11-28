@@ -7,7 +7,8 @@ import Foundation
 // encrypted notes and locked notebooks are never offered, found or named,
 // Find notes respects "Show notes to the system assistant". While the app is
 // locked Find notes shows nothing, Open a note shows no text, and New note,
-// Add to a note and Add a task only work with quick capture while locked.
+// Add to a note and Add a task only work with quick capture while locked;
+// New notebook doesn't work while locked at all.
 //
 // Privacy: the system sees the titles and first lines of the notes it finds,
 // on the device, and only while the setting is on.
@@ -55,6 +56,9 @@ protocol AssistantBackend: AnyObject {
     func assistantAddToNote(_ path: String, text: String, appLocked: Bool, capturesWhileLocked: Bool) throws
     /// `due` as `YYYY-MM-DD`.
     func assistantAddTask(_ text: String, due: String?, lock: AssistantLock) throws
+    /// Returns the new notebook's path. Refused while the app is locked: a notebook isn't quick capture,
+    /// so "capture while locked" doesn't open this door.
+    func assistantNewNotebook(title: String, lock: AssistantLock) throws -> String
 }
 
 /// The library the actions use: the one the app has open.
@@ -78,6 +82,12 @@ enum AssistantLibrary {
     static func require() throws -> AssistantBackend {
         guard let library = current else { throw AssistantFailure.noLibrary }
         return library
+    }
+
+    /// The title a new notebook gets: what the person said, else "Untitled notebook".
+    static func notebookTitle(_ title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? L10n.tr("Untitled notebook") : trimmed
     }
 
     /// `YYYY-MM-DD` for a due date.

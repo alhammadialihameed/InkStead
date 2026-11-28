@@ -2,7 +2,9 @@
 
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
-import { fileIo as fs, picker } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
+import { systemShare } from '@kit.ShareKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeckCount, LibraryItem, Quiz, QuizAnswer, QuizOptions, QuizQuestion } from 'libinkstead_ohos.so';
@@ -22,7 +24,7 @@ import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from 
 import { defaultQuizOptions, Study } from './StudyCore';
 import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
-import { inkDialog, inkMenu } from '../design/SheetStyle';
+import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
@@ -372,6 +374,36 @@ export function confirmQuizClose(context: common.Context, model: QuizModel, colo
   });
 }
 
+/** A quiz as one HTML file in the cache, handed to the system share sheet. */
+function shareHtml(context: common.UIAbilityContext, name: string, html: string): void {
+  try {
+    const dir = `${context.cacheDir}/quiz-export`;
+    if (!fs.accessSync(dir)) {
+      fs.mkdirSync(dir);
+    }
+    const path = `${dir}/${name.replace(/[\/\\:]/g, '-')}.html`;
+    const f = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(f.fd, html);
+    } finally {
+      fs.closeSync(f);
+    }
+    const data = new systemShare.SharedData({
+      utd: utd.UniformDataType.HTML,
+      uri: fileUri.getUriFromPath(path),
+      title: `${name}.html`
+    });
+    new systemShare.ShareController(data).show(context, {
+      selectionMode: systemShare.SelectionMode.SINGLE,
+      previewMode: systemShare.SharePreviewMode.DEFAULT
+    }).catch(() => {
+      inkToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
+    });
+  } catch (e) {
+    inkToast({ message: errorText(e), duration: Motion.toastHold });
+  }
+}
+
 /** A quiz as one HTML file, saved where the person picks; false when cancelled or failed. */
 async function saveHtml(context: common.UIAbilityContext, name: string, html: string): Promise<boolean> {
   const options = new picker.DocumentSaveOptions();
@@ -641,10 +673,10 @@ export struct QuizRun {
     }
     .width('100%')
     .padding(Spacing.s3)
-    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised)
+    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: accent edge below
     .border({
-      width: selected ? 2 : 1,
-      color: wrong ? StudyColors.of(this.c()).again : (selected ? this.c().accent : this.c().outline),
+      width: selected ? 2 : (paired ? 1.5 : 1),
+      color: wrong ? StudyColors.of(this.c()).again : (selected || paired ? this.c().accent : this.c().outlineStrong),
       radius: Radius.m
     })
     .enabled(this.model.checked === UNCHECKED)
@@ -840,11 +872,26 @@ export struct QuizRun {
     try {
       html = Study.of(ctx).quizHtml(this.model.quiz, lang);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
       return;
     }
-    saveHtml(ctx, quizTitle(ctx, this.model.quiz), html).catch((e: Error) => {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+    // F7 (Ali 2026-11-26): the share sheet, with Save to Files beside it.
+    const name = quizTitle(ctx, this.model.quiz);
+    promptAction.showActionMenu({
+      buttons: [
+        { text: str(ctx, $r('app.string.study_quiz_share')), color: this.c().accent },
+        { text: str(ctx, $r('app.string.study_quiz_save_files')), color: this.c().accent }
+      ]
+    }).then((r: promptAction.ActionMenuSuccessResponse) => {
+      if (r.index === 0) {
+        shareHtml(ctx, name, html);
+      } else {
+        saveHtml(ctx, name, html).catch((e: Error) => {
+          inkToast({ message: errorText(e), duration: Motion.toastHold });
+        });
+      }
+    }).catch(() => {
+      // Dismissed.
     });
   }
 

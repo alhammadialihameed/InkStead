@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -185,7 +186,7 @@ export struct LibrariesView {
   private mountInMine(r: LibraryRow): void {
     const failed = CollabCenter.addLibraryMount('', r.id, r.name);
     try {
-      promptAction.showToast({
+      inkToast({
         message: failed.length === 0 ? $r('app.string.collab_mount_added', r.name) : $r('app.string.collab_failed', failed),
         duration: Motion.toastHold
       });
@@ -214,7 +215,7 @@ export struct LibrariesView {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'switch library failed: %{public}s', errorText(e));
       try {
-        promptAction.showToast({ message: $r('app.string.collab_failed', errorText(e)), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_failed', errorText(e)), duration: Motion.toastHold });
       } catch (err) {
         // Toasts are best effort.
       }
@@ -440,7 +441,7 @@ export struct JoinLinkView {
       this.busy = false;
       CollabCenter.librarySwitched(context);
       try {
-        promptAction.showToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }

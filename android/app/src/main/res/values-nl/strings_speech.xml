@@ -216,4 +216,5 @@
     <string name="transcript_choose_recording">Opname kiezen</string>
     <string name="transcript_state_ready">transcript klaar</string>
     <string name="transcript_state_none">nog geen transcript</string>
+    <string name="transcript_rename_all_detail">Elke cue van deze spreker krijgt de nieuwe naam.</string>
 </resources>

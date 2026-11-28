@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sc_corner_nudge_hint",
+      "value": "اضغط ثم حرّكها بالأعلى والأسفل واليسار واليمين."
+    },
+    {
+      "name": "sc_corner_up",
+      "value": "حرّك للأعلى"
+    },
+    {
+      "name": "sc_corner_down",
+      "value": "حرّك للأسفل"
+    },
+    {
+      "name": "sc_corner_left",
+      "value": "حرّك لليسار"
+    },
+    {
+      "name": "sc_corner_right",
+      "value": "حرّك لليمين"
+    }
+  ]
+}

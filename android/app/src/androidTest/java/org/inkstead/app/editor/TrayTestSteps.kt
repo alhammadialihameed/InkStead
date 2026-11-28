@@ -22,6 +22,14 @@ fun ComposeTestRule.tapTool(name: String) {
         onNodeWithTag("tool-$name").performClick()
         return
     }
+    // A narrow tray keeps every control at 48 dp: its last tools are in More tools (M3 sizes).
+    if (!hasPhoneToolbar() && onAllNodesWithTag("tool-More").fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag("tool-More").performClick()
+        waitUntil(5_000) { onAllNodesWithTag("moreTool-$name").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("moreTool-$name").performClick()
+        waitForIdle()
+        return
+    }
     onNodeWithTag("phonePen").performTouchInput { longClick() }
     waitUntil(5_000) { onAllNodesWithTag("fan-$name").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithTag("fan-$name").performClick()

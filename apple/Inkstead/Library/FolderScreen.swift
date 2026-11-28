@@ -116,6 +116,9 @@ struct FolderScreen: View {
     @State private var dropTarget: String?
     // M5: questions about the folder or the library (AUD-17).
     @State private var asking: AISheet?
+    /// AUD-22: the library's AI switches, for the "Turn on AI features" card.
+    @State private var aiState = AIState()
+    @State private var showsAISettings = false
     // M8: export and import (SYN-21, SYN-22).
     @State private var exchange = ExchangeController()
     /// The open picker is for a vault or archive, not for files; kept until
@@ -244,6 +247,19 @@ struct FolderScreen: View {
                     .inkThemed()
             }
             .modifier(CanvasLibrarySheets(path: path))
+            .readsAIState(libraryAI(store.backend), into: $aiState)
+            .sheet(isPresented: $showsAISettings) {
+                NavigationStack {
+                    AISettingsView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                InkBarButton("Done") { showsAISettings = false }
+                            }
+                        }
+                }
+                .environment(store)
+                .inkThemed()
+            }
             .sheet(item: $asking) { sheet in
                 AISheetHost(sheet: sheet, onOpen: { passage in
                     asking = nil
@@ -347,7 +363,7 @@ struct FolderScreen: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                        .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                     .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
                 }
                 .accessibilityIdentifier("library.newFolderTile")
@@ -361,6 +377,7 @@ struct FolderScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             readyBanner
+            aiCard
             // On an iPhone the back button and the title carry the path (flow 1 `folder-phone`).
             if !path.isEmpty, sizeClass != .compact {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
@@ -514,6 +531,20 @@ struct FolderScreen: View {
         if path.isEmpty, isLoaded, !items.isEmpty, FirstRun.shared.showsReadyCard {
             LibraryReadyBanner(onHide: { withInkAnimation(Tokens.Motion.crossfade) { FirstRun.shared.hideReadyCard() } })
                 .transition(.inkFade)
+        }
+    }
+
+    /// Flow 14 (S1): one quiet card on the library home while AI is off, after the ready card, until the
+    /// person turns AI on or taps Not now. Turn on opens Settings › AI, where the switch is first.
+    @ViewBuilder
+    private var aiCard: some View {
+        if isLoaded, let service = libraryAI(store.backend),
+           AIEntryRules.showsLibraryCard(aiState, atHome: path.isEmpty, readyCardShown: FirstRun.shared.showsReadyCard && !items.isEmpty) {
+            LibraryAICard(
+                onTurnOn: { showsAISettings = true },
+                onNotNow: { withInkAnimation(Tokens.Motion.crossfade) { AISwitchActions.closeCard(service) } }
+            )
+            .transition(.inkFade)
         }
     }
 

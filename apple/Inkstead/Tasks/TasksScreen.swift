@@ -603,11 +603,15 @@ private struct FilterBar: View {
                 }
                 InkChip(Text(k: "Show done"), isOn: Binding(get: { model.includeDone }, set: { model.includeDone = $0; Task { await model.load() } }))
                 if model.isFiltered {
-                    InkTapArea { model.filters = TaskFilters() } label: { Text(k: "Clear") }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                        .accessibilityIdentifier("tasks.clear")
+                    // The 44 pt height inside the tap area, so the button itself is that tall (r20b: 18 pt).
+                    InkTapArea { model.filters = TaskFilters() } label: {
+                        Text(k: "Clear")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("tasks.clear")
                 }
             }
             .padding(.vertical, Tokens.Spacing.s1)

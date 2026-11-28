@@ -351,6 +351,18 @@
     {
       "name": "shortcuts_today",
       "value": "اليوم"
+    },
+    {
+      "name": "assistant_section",
+      "value": "مساعد النظام"
+    },
+    {
+      "name": "assistant_show",
+      "value": "إظهار الملاحظات لمساعد النظام"
+    },
+    {
+      "name": "assistant_show_hint",
+      "value": "يجد Celia والاختصارات الملاحظات بعنوانها وسطرها الأول، على هذا الجهاز. لا تظهر الملاحظات المشفرة والدفاتر المقفلة أبدًا."
     }
   ]
 }

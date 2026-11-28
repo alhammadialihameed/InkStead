@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import UIKit
 
 // Transcripts of a notebook's recordings (AUD-08, AUD-11): the queue after
 // a recording stops, the lasso's stretch of a recording and "Insert as text
@@ -13,7 +14,8 @@ extension NotebookEditorModel {
         LibraryPath.join(LibraryPath.join(notebookPath, "audio"), recording.file)
     }
 
-    /// What "After stop" asks for (AUD-01): transcribe at once, offer it, or nothing.
+    /// What "After a recording" asks for (AUD-01, R2): transcribe at once, offer it, or nothing. Ask offers it in
+    /// the toast (flow 5 `rec-saved`); Transcribe opens the transcript, which says how far it is.
     func recordingStopped(_ recording: InkRecording) {
         guard speechLibrary != nil else { return }
         let path = audioLibraryPath(recording)
@@ -22,10 +24,15 @@ extension NotebookEditorModel {
             SpeechQueue.shared.queue(audioPath: path, user: false)
         case .ask:
             toast = EditorToast(
-                message: AudioL10n.format("Recording saved (%@).", AudioTime.clock(recording.durationMs)),
+                message: AudioL10n.format(
+                    UIDevice.current.userInterfaceIdiom == .pad
+                        ? "Recording saved (%@). Transcribe it on this iPad?"
+                        : "Recording saved (%@). Transcribe it on this iPhone?",
+                    AudioTime.clock(recording.durationMs)),
                 actionTitle: SpeechL10n.tr("Transcribe")
-            ) {
+            ) { [weak self] in
                 SpeechQueue.shared.queue(audioPath: path, user: true)
+                self?.audio.showsTranscript = true
             }
         case .never:
             break

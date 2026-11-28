@@ -428,7 +428,7 @@ internal fun canDeletePage(pages: Int): Boolean = pages > 1
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
-    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
+    if (org.inkstead.app.ui.currentWidthClass().isCompact) {
         if (!expanded) return
         org.inkstead.app.design.InkBottomSheet(
             onDismissRequest = onDismiss,
@@ -518,6 +518,8 @@ private fun BookmarkList(state: EditorState, actions: PageActions, headings: Lis
                     .heightIn(min = Size.hitTarget)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) ink.surfaceRaised else ink.surface)
+                    // Phase 5 (M3 sizes, 5.6): the current page's bookmark has the list's accent edge.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink), RoundedCornerShape(10.dp)) else Modifier)
                     .clickable { actions.onOpen(index) }
                     .padding(horizontal = Spacing.s3),
             ) {

@@ -216,4 +216,5 @@
     <string name="transcript_choose_recording">Choose recording</string>
     <string name="transcript_state_ready">transcript ready</string>
     <string name="transcript_state_none">no transcript yet</string>
+    <string name="transcript_rename_all_detail">Every cue of this speaker gets the new name.</string>
 </resources>

@@ -33,10 +33,13 @@ struct EditorMoreMenu: View {
     /// Two columns (a wide iPad) or one.
     var columns = 1
     var asSheet = false
+    /// A line above the rows of the phone's sheet (flow 14: what AI features do, while they are off).
+    var note: Text?
     let onPick: (MoreRow) -> Void
     var onDone: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if asSheet {
@@ -50,8 +53,12 @@ struct EditorMoreMenu: View {
 
     private var menu: some View {
         let rows = groups.flatMap { $0 }
-        return Group {
-            if columns > 1 {
+        // At the accessibility sizes one wider column that scrolls: about 15 tall rows outgrow the screen, and in two
+        // columns the titles broke mid-word (Phase 5 AX5 audit).
+        let large = typeSize.isAccessibilitySize
+        return ScrollView {
+            Group {
+            if columns > 1, !large {
                 // The rows fill the first column top to bottom, then the second,
                 // which takes the extra row, so Delete page ends it (e2-more).
                 let half = rows.count / 2
@@ -69,10 +76,14 @@ struct EditorMoreMenu: View {
                         ForEach(group) { row in rowView(row) }
                     }
                 }
-                .frame(width: 300)
+                .frame(width: large ? 420 : 300)
             }
+            }
+            .padding(Tokens.Spacing.s2)
         }
-        .padding(Tokens.Spacing.s2)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: large ? 640 : nil)
+        .fixedSize(horizontal: false, vertical: !large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.moreMenu")
     }
@@ -91,6 +102,21 @@ struct EditorMoreMenu: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Tokens.Spacing.s3) {
+                    if let note {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+                            Image(systemName: "info.circle")
+                                .foregroundStyle(colors.accent)
+                                .accessibilityHidden(true)
+                            note
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onAccentContainer)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(Tokens.Spacing.s4)
+                        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("editor.more.aiNote")
+                    }
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         VStack(spacing: 0) {
                             ForEach(Array(group.enumerated()), id: \.element.id) { index, row in
@@ -136,7 +162,8 @@ struct EditorMoreMenu: View {
                 row.title
                     .foregroundStyle(tint)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let shortcut = row.shortcut {
+                // The shortcut makes room for the title at the accessibility sizes (a keyboard shows it anyway).
+                if let shortcut = row.shortcut, !typeSize.isAccessibilitySize {
                     Text(verbatim: shortcut)
                         .font(.callout)
                         .foregroundStyle(colors.onSurfaceMuted)

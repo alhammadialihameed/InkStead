@@ -13,7 +13,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { arkColor, currentOutlineIndex, fromCorePage, hasChildren, highlightPage, visibleOutline } from './DocModel';
 import { PdfSession } from './PdfSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkTextField } from 'inkdesign';
 
 // The reader's sidebar (DOC-04 step 1, flow 4 Nav A1 to A4): Contents (the outline as a
 // collapsible tree, the section being read marked "Here"), Pages (thumbnails with All, Annotated
@@ -175,6 +175,8 @@ export struct DocSidebar {
       .fontWeight(this.filterIs(index, notes) ? FontWeights.headline : FontWeights.footnote)
       .fontColor(this.filterIs(index, notes) ? this.c().accent : this.c().onSurface)
       .backgroundColor(this.filterIs(index, notes) ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.filterIs(index, notes)))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
       .accessibilitySelected(this.filterIs(index, notes))
@@ -397,6 +399,8 @@ export struct DocSidebar {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .width(20)
+          // A 48 vp target around the 20 vp arrow.
+          .responseRegion({ x: -14, y: -12, width: 48, height: 48 })
           .onClick(() => this.toggle(i))
       } else {
         Blank().width(20)
@@ -468,7 +472,7 @@ export struct DocSidebar {
           .aspectRatio(0.7)
           .justifyContent(FlexAlign.Center)
           .borderRadius(Radius.s)
-          .border({ width: 1, color: this.c().outline })
+          .border({ width: 1, color: this.c().outlineStrong })
           .accessibilityText($r('app.string.reader_insert_after_this'))
           .onClick(() => this.onInsertAfter(this.currentPage))
           .id('insertPage')

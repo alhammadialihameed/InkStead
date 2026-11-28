@@ -13,6 +13,13 @@ enum AIL10n {
         AppSettings.shared.stringsBundle.localizedString(forKey: key, value: key, table: table)
     }
 
+    /// Why AI can't answer here: the switch is off (AUD-22), or no engine is chosen.
+    static func offText(_ service: AIService) -> String {
+        service.aiState.enabled
+            ? tr("AI is off. Choose an engine in Settings › Speech and AI.")
+            : tr("AI is off. Turn on AI features in Settings › Speech and AI.")
+    }
+
     /// A key with `%@` or `%lld` placeholders, filled in the app's locale.
     static func format(_ key: String, _ arguments: CVarArg...) -> String {
         String(format: tr(key), locale: AppSettings.shared.locale, arguments: arguments)

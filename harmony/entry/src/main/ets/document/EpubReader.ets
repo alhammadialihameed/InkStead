@@ -44,17 +44,18 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
-  inkPanelShadow,
   InkSearchField,
+  InkSelection,
   InkSwitch,
   InkTextField,
   InkTextFieldKind,
-  InkToolbarButton
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
@@ -181,7 +182,8 @@ enum Popup {
 export struct EpubReader {
   @StorageProp('inkstead.colorMode') @Watch('onAppTheme') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onAppTheme') tintedPages: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @Prop docPath: string = '';
@@ -684,6 +686,9 @@ export struct EpubReader {
             .fontSize(TypeSize.footnote)
             .fontColor(v === selected ? this.c().onAccentContainer : this.c().onSurface)
             .backgroundColor(v === selected ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), v === selected))
+            .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(v === selected)
             .borderRadius(Radius.full)
             .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
             .onClick(() => pick(v))
@@ -1428,7 +1433,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

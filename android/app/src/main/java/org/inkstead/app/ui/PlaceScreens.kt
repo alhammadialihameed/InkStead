@@ -116,7 +116,7 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
             }
         },
     )
-    val compact = WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
         columns = if (compact) {

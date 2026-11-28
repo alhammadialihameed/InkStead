@@ -7,7 +7,16 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
-import { InkButton, InkButtonVariant, InkPlayButton, InkSkipButton, InkSwitch, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkPlayButton,
+  InkSelection,
+  InkSkipButton,
+  InkSwitch,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -231,8 +240,11 @@ export struct PlayerCapsule {
         .position({ x: Math.max(0, this.waveWidth * this.fraction(this.positionMs) - 1), y: 8 })
         .hitTestBehavior(HitTestMode.None)
     }
+    // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+    .direction(Direction.Ltr)
     .layoutWeight(1)
     .height(36)
+    .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
     .onAreaChange((oldArea: Area, newArea: Area) => {
       this.waveWidth = newArea.width as number;
     })
@@ -265,6 +277,9 @@ export struct PlayerCapsule {
             .padding({ top: 6, bottom: 6, left: 2, right: 2 })
             .borderRadius(8)
             .backgroundColor(this.replay.mode === m ? this.c().surfaceRaised : Color.Transparent)
+            .border(InkSelection.edge(this.c(), this.replay.mode === m))
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(this.replay.mode === m)
             .id(`capsuleMode-${m}`)
             .onClick(() => this.onReplayMode(m))
         }, (m: ReplayMode) => m)
@@ -281,7 +296,8 @@ export struct PlayerCapsule {
       this.switchRow($r('app.string.audio_follow_page'), this.replay.followPage, 'capsuleFollowPage',
         (on: boolean) => this.onFollowPage(on))
     }
-    .width(360)
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
     .alignItems(HorizontalAlign.Start)
     .padding(16)
     .borderRadius(18)

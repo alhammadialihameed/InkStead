@@ -2,6 +2,8 @@
 
 package org.inkstead.app.speech
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -148,10 +150,13 @@ fun TranscriptPanel(
     modifier: Modifier = Modifier,
     recordings: List<Recording> = emptyList(),
     onPick: ((Recording) -> Unit)? = null,
+    /** Flow 5 R3: the player, in the panel's foot while the panel lies over the page. */
+    foot: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     Column(modifier.fillMaxHeight().background(ink.surface).testTag("transcriptPanel")) {
         TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = true, recordings = recordings, onPick = onPick)
+        foot?.invoke()
     }
 }
 
@@ -195,11 +200,15 @@ private fun ColumnScope.TranscriptBody(
     }
     val revision by SpeechQueue.revision.collectAsState()
     val heldBack by SpeechQueue.heldBack.collectAsState()
-    val player by AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): which recording plays, without the position; the word being said comes from nowWord below.
+    val player by org.inkstead.app.audio.PlayerReaders.state(0)
     var transcript by remember { mutableStateOf<Transcript?>(null) }
     var job by remember { mutableStateOf<SpeechJob?>(null) }
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    // The matches in order, and which one is shown ("1 of 3", flow 5).
+    var matches by remember { mutableStateOf<List<TranscriptMatch>>(emptyList()) }
+    var matchAt by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<TranscriptCue?>(null) }
     var naming by remember { mutableStateOf<TranscriptSpeaker?>(null) }
     var cueMenu by remember { mutableStateOf<TranscriptCue?>(null) }
@@ -229,9 +238,12 @@ private fun ColumnScope.TranscriptBody(
         }
     }
     LaunchedEffect(query) {
-        hits = if (query.isBlank()) emptySet() else withContext(Dispatchers.IO) {
+        matches = if (query.isBlank()) emptyList() else withContext(Dispatchers.IO) {
             runCatching { lib.searchTranscript(audio, query) }.getOrDefault(emptyList())
-        }.also { list -> list.firstOrNull()?.let { onPlayFrom(it.atMs) } }.map { it.cue }.toSet()
+        }
+        matchAt = 0
+        matches.firstOrNull()?.let { onPlayFrom(it.atMs) }
+        hits = matches.map { it.cue }.toSet()
     }
 
     fun update(block: SpeechLibrary.() -> Transcript, done: (Transcript) -> Unit = {}) {
@@ -388,7 +400,30 @@ private fun ColumnScope.TranscriptBody(
 
     // The search field stays under the head while there are passages (flow 5).
     if (t != null && t.cues.isNotEmpty()) {
-        InkTextField(query, { query = it }, stringResource(R.string.transcript_search), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"), showLabel = false)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = Spacing.s2, bottom = Spacing.s2)) {
+            org.inkstead.inkdesign.InkSearchField(
+                query,
+                { query = it },
+                stringResource(R.string.transcript_search),
+                stringResource(R.string.clear_search),
+                modifier = Modifier.weight(1f),
+                fieldModifier = Modifier.testTag("transcriptSearch"),
+            )
+            if (matches.isNotEmpty()) {
+                fun go(step: Int) {
+                    matchAt = (matchAt + step).mod(matches.size)
+                    onPlayFrom(matches[matchAt].atMs)
+                }
+                Text(
+                    stringResource(R.string.find_position, matchAt + 1, matches.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s2).testTag("transcriptSearchCount"),
+                )
+                InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.find_previous), { go(-1) }, tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.find_next), { go(1) }, tint = ink.onSurface)
+            }
+        }
     }
 
     // Speakers: a filter chip each with how many passages are theirs ("Dr. Lewis 14"); a tap names it (flow 5).
@@ -420,8 +455,15 @@ private fun ColumnScope.TranscriptBody(
     if (t != null && t.cues.isNotEmpty()) {
         val paragraphs = remember(t) { SpeechLogic.paragraphs(t.cues) }
         val playing = player?.recording?.id == recording.id
-        val position = player?.positionMs?.takeIf { playing }
-        val nowCue = position?.let { SpeechLogic.position(t.cues, it)?.first }
+        // The word being said, which changes a few times a second, not with every position tick.
+        val cues by androidx.compose.runtime.rememberUpdatedState(t.cues)
+        val nowWord by remember(recording.id) {
+            AudioPlayer.state
+                .map { s -> s?.takeIf { it.recording.id == recording.id }?.positionMs?.let { SpeechLogic.position(cues, it) } }
+                .distinctUntilChanged()
+        }.collectAsState(null)
+        val now = if (playing) nowWord else null
+        val nowCue = now?.first
         val nowPara = nowCue?.let { c -> paragraphs.indexOfFirst { c in it } }?.takeIf { it >= 0 }
         val selected = range?.let { r -> SpeechLogic.passagesIn(t.cues, paragraphs, r) }.orEmpty()
         val list = rememberLazyListState()
@@ -442,10 +484,17 @@ private fun ColumnScope.TranscriptBody(
                     future = nowPara != null && p > nowPara,
                     inSelection = p in selected,
                     hit = r.any { it in hits },
-                    positionMs = position,
+                    now = now?.takeIf { it.first in r },
                     onSeek = onPlayFrom,
                     onCueMenu = { cueMenu = it },
                     menuCue = cueMenu?.takeIf { it.index in r },
+                    editingCue = editing?.takeIf { it.index in r },
+                    onSaveEdit = { text ->
+                        val cue = editing
+                        editing = null
+                        if (cue != null) update({ editTranscriptCue(audio, cue.index, text, settings.pauseMs) })
+                    },
+                    onCancelEdit = { editing = null },
                     marks = AudioTimeline.marksBetween(
                         recording,
                         if (p == 0) 0 else first.startMs,
@@ -506,12 +555,6 @@ private fun ColumnScope.TranscriptBody(
         Spacer(Modifier.weight(1f))
     }
 
-    editing?.let { cue ->
-        EditDialog(stringResource(R.string.transcript_edit_cue), cue.text, onDismiss = { editing = null }) { text ->
-            editing = null
-            update({ editTranscriptCue(audio, cue.index, text, settings.pauseMs) })
-        }
-    }
     naming?.let { sp ->
         val parts = t?.let { tr -> SpeechLogic.paragraphs(tr.cues).count { r -> tr.cues[r.first].speaker == sp.key } } ?: 0
         NameSpeakerDialog(sp, parts, onDismiss = { naming = null }) { name ->
@@ -537,19 +580,23 @@ private fun Paragraph(
     future: Boolean,
     inSelection: Boolean,
     hit: Boolean,
-    positionMs: Long?,
+    /** The cue and word being said, when they are in this paragraph. */
+    now: Pair<Int, Int>?,
     onSeek: (Long) -> Unit,
     onCueMenu: (TranscriptCue) -> Unit,
     menuCue: TranscriptCue?,
     menu: @Composable () -> Unit,
     /** The marked moments said in this paragraph, numbered as on the waveform (flow 5). */
     marks: List<Pair<Int, Long>> = emptyList(),
+    /** The cue being edited in place (flow 5: the passage becomes a field with Cancel and Save). */
+    editingCue: TranscriptCue? = null,
+    onSaveEdit: (String) -> Unit = {},
+    onCancelEdit: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val rtlUi = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = RoundedCornerShape(12.dp)
     val accent = ink.accent
-    val now = positionMs?.let { SpeechLogic.position(cues, it) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -603,6 +650,24 @@ private fun Paragraph(
             }
             Spacer(Modifier.weight(1f))
             Text(time, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        if (editingCue != null) {
+            var text by remember(editingCue.index) { mutableStateOf(editingCue.text) }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkTextField(
+                    text,
+                    { text = it },
+                    stringResource(R.string.transcript_edit_cue),
+                    showLabel = false,
+                    lines = 3,
+                    modifier = Modifier.fillMaxWidth().testTag("transcriptEditField"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    InkButton(stringResource(R.string.cancel), onCancelEdit, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.voice_save), { onSaveEdit(text.trim()) }, enabled = text.isNotBlank(), modifier = Modifier.testTag("transcriptEditSave"))
+                }
+            }
+            return@Column
         }
         Box {
             val rtl = SpeechLogic.isRtl(cues[range.first].text)
@@ -794,30 +859,21 @@ private fun NameSpeakerDialog(speaker: TranscriptSpeaker, parts: Int, onDismiss:
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(R.string.transcript_suggest_teacher, R.string.transcript_suggest_me, R.string.transcript_suggest_guest).forEach { id ->
                         val s = stringResource(id)
-                        Surface(onClick = { value = s }, shape = RoundedCornerShape(7.dp), color = ink.surfaceSunken, modifier = Modifier.heightIn(min = 32.dp)) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                Text(s, style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                            }
-                        }
+                        org.inkstead.inkdesign.InkFilterChip(s, value == s, { value = s }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
+                // R6: the name goes to every cue of this speaker; one cue alone gets a new speaker from its passage menu.
+                Text(stringResource(R.string.transcript_rename_all_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         },
         confirmButton = {
-            InkButton(pluralStringResource(R.plurals.transcript_rename_all, parts, parts), { value.trim().takeIf { it.isNotEmpty() }?.let(onSave) ?: onDismiss() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("renameSpeaker"))
+            InkButton(
+                pluralStringResource(R.plurals.transcript_rename_all, parts, parts),
+                { onSave(value.trim()) },
+                enabled = value.isNotBlank(),
+                modifier = Modifier.testTag("renameSpeaker"),
+            )
         },
-        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
-    )
-}
-
-@Composable
-private fun EditDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var value by remember { mutableStateOf(initial) }
-    InkAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { InkTextField(value, { value = it }, title, showLabel = false, lines = 2) },
-        confirmButton = { InkButton(stringResource(R.string.voice_save), { onSave(value) }, style = InkButtonStyle.Quiet) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
