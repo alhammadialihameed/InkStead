@@ -164,7 +164,7 @@ struct TipBubble: View {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.7)
-                        .frame(width: 32, height: 32)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Close"))

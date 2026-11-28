@@ -98,7 +98,8 @@ struct MoreToolsView: View {
             }
             .padding(Tokens.Spacing.s4)
         }
-        .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 520)
+        // 380 in a popover; no width of its own below that, so it fits a sheet in Slide Over (320).
+        .frame(idealWidth: 380, minHeight: 300, idealHeight: 520)
         .background(colors.surfaceRaised)
     }
 

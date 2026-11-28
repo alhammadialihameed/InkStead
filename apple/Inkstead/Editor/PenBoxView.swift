@@ -29,8 +29,9 @@ struct PenBoxView: View {
     var body: some View {
         if asPanel {
             // The panel above the floating tray (flow 2, Pen settings A2): 620
-            // wide with 22 corners, raised and outlined like the tray.
-            // At most 620 wide (half the open Duo is about 450), scrolling when the text is large.
+            // wide with 22 corners, raised and outlined like the tray. At most 620 wide: narrower in a narrower
+            // window (Split View, Stage Manager; half the open Duo is about 450), never past it, and scrolling when
+            // the text is large.
             ScrollView {
                 content
             }

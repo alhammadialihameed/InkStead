@@ -690,6 +690,36 @@ struct InkCanvas: UIViewRepresentable {
 
 // MARK: - Title bar
 
+/// The title bar's two lines: "School · Page 2 of 5" and the notebook's title.
+private struct EditorTitleLines: View {
+    let model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: model.contextLine)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.pageNumber")
+            // The bar doesn't grow: a long title ends in "…", and
+            // VoiceOver reads it whole.
+            Text(model.title)
+                .font(.reading(.headline))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.title")
+        }
+        // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
+        // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
+        // 4" clipped).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
+    }
+}
+
 private struct EditorTitleBar: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
@@ -762,28 +792,11 @@ private struct EditorTitleBar: View {
                     .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
                                                             rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.contextLine)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("editor.pageNumber")
-                // The bar doesn't grow: a long title ends in "…", and
-                // VoiceOver reads it whole.
-                Text(model.title)
-                    .font(.reading(.headline))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("editor.title")
-            }
-            .padding(.leading, Tokens.Spacing.s1)
-            // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
-            // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
-            // 4" clipped).
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
-            .layoutPriority(1)
+            // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
+            // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
+            EditorTitleLines(model: model)
+                .padding(.leading, Tokens.Spacing.s1)
+                .layoutPriority(1)
             }
             .beforeFold()
             .layoutPriority(1)
