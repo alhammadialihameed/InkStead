@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -124,7 +123,7 @@ fun RecordingCapsule(live: LiveRecording, level: Float, time: (Long) -> String, 
             modifier = Modifier.padding(start = 10.dp, end = 12.dp),
         ) {
             PulseDot(color = ink.onDanger, pulse = !live.paused, size = 8.dp)
-            Text(time(elapsed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+            Text(time(elapsed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             LevelBars(level = if (live.paused) 0f else level, color = ink.onDanger)
         }
     }
@@ -493,7 +492,8 @@ fun PlayerCapsule(
     hits: List<Long> = emptyList(),
 ) {
     val ink = LocalInkColors.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Phase 5 (Ali 2026-11-27): media timelines run left to right in every language, as time does on players.
+    val rtl = false
     val playing = state?.playing == true
     val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
     val position = state?.positionMs ?: 0
@@ -521,7 +521,7 @@ fun PlayerCapsule(
                     .testTag("playerTitle"),
             ) {
                 if (!compact) Text(rec.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (!compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.weight(1f), time, hits)
             Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("speed")) {
@@ -660,7 +660,8 @@ internal fun waveform(seed: Int, n: Int): List<Float> {
 @Composable
 fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: (Long) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Phase 5 (Ali 2026-11-27): media timelines run left to right in every language, as time does on players.
+    val rtl = false
     val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
     Surface(
         shape = RoundedCornerShape(26.dp),
@@ -840,7 +841,7 @@ fun PlaybackOptions(
                         modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 50.dp).testTag("leadIn-$s"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }

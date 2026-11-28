@@ -201,7 +201,7 @@ fun NotebookFindBar(
             ) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    if (find.query.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, maxLines = 1)
+                    if (find.query.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     BasicTextField(
                         value = find.query,
                         onValueChange = { find.query = it },
