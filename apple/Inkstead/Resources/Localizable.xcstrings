@@ -35051,6 +35051,328 @@
           }
         }
       }
+    },
+    "Add a device through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a device through %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaat toevoegen via %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة جهاز عبر %@"
+          }
+        }
+      }
+    },
+    "Your notes reach your other devices through %@. A device joins from there, and you say yes here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes reach your other devices through %@. A device joins from there, and you say yes here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities komen via %@ op je andere apparaten. Een apparaat koppelt zich daar, en hier zeg je ja."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصل ملاحظاتك إلى أجهزتك الأخرى عبر %@. ينضم الجهاز من هناك، وتوافق أنت هنا."
+          }
+        }
+      }
+    },
+    "Sign in with the same Apple ID on the other iPad or iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with the same Apple ID on the other iPad or iPhone"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log op de andere iPad of iPhone in met dezelfde Apple ID"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول بنفس Apple ID على جهاز iPad أو iPhone الآخر"
+          }
+        }
+      }
+    },
+    "With iCloud Drive on, in the Settings app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With iCloud Drive on, in the Settings app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met iCloud Drive aan, in de app Instellingen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مع تشغيل iCloud Drive، في تطبيق الإعدادات."
+          }
+        }
+      }
+    },
+    "Sign in to %@ on the other device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to %@ on the other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log op het andere apparaat in bij %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول إلى %@ على الجهاز الآخر"
+          }
+        }
+      }
+    },
+    "With the same account as on this one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the same account as on this one."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met hetzelfde account als op dit apparaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بالحساب نفسه الموجود على هذا الجهاز."
+          }
+        }
+      }
+    },
+    "Open Inkstead there and tap “Join through your own cloud”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Inkstead there and tap “Join through your own cloud”"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open daar Inkstead en tik op ‘Koppelen via je eigen cloud’"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح Inkstead هناك واضغط ”الانضمام عبر سحابتك الخاصة“"
+          }
+        }
+      }
+    },
+    "In Settings › Sync and devices, then choose %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Settings › Sync and devices, then choose %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Instellingen › Synchronisatie en apparaten, kies dan %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في الإعدادات › المزامنة والأجهزة، ثم اختر %@."
+          }
+        }
+      }
+    },
+    "Tap Add here when it asks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Add here when it asks"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik hier op Toevoegen als het vraagt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط إضافة هنا عندما يُطلب ذلك"
+          }
+        }
+      }
+    },
+    "This device shows the other one's name with six digits. Check that both screens show the same digits." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device shows the other one's name with six digits. Check that both screens show the same digits."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit apparaat toont de naam van het andere met zes cijfers. Controleer dat beide schermen dezelfde cijfers tonen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض هذا الجهاز اسم الجهاز الآخر مع ستة أرقام. تحقّق من أن الشاشتين تعرضان الأرقام نفسها."
+          }
+        }
+      }
+    },
+    "Same Wi-Fi? Scan a code instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same Wi-Fi? Scan a code instead"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zelfde wifi? Scan dan een code"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شبكة Wi-Fi نفسها؟ امسح رمزًا بدلًا من ذلك"
+          }
+        }
+      }
+    },
+    "Waiting for you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for you"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wacht op jou"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظارك"
+          }
+        }
+      }
+    },
+    "Only this iPhone so far. Add a device to sync with your iPad or Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this iPhone so far. Add a device to sync with your iPad or Mac."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog alleen deze iPhone. Voeg een apparaat toe om met je iPad of Mac te synchroniseren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الـ iPhone فقط حتى الآن. أضف جهازًا للمزامنة مع iPad أو Mac."
+          }
+        }
+      }
+    },
+    "Only this iPad so far. Add a device to sync with your iPhone or Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this iPad so far. Add a device to sync with your iPhone or Mac."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog alleen deze iPad. Voeg een apparaat toe om met je iPhone of Mac te synchroniseren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الـ iPad فقط حتى الآن. أضف جهازًا للمزامنة مع iPhone أو Mac."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
