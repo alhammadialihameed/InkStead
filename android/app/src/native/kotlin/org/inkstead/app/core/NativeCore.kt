@@ -55,6 +55,7 @@ import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.fontName as ffiFontName
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.imageEmbedAt as ffiImageEmbedAt
@@ -173,6 +174,8 @@ object NativeCore : InkCore {
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
 
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
+
+    override fun fontName(name: String): String = ffiFontName(name)
 
     override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }
 

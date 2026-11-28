@@ -116,6 +116,12 @@ interface InkCore {
 
     /** The YAML front matter as key and value pairs. */
     fun noteProperties(text: String): List<NoteProperty>
+
+    /**
+     * The name to use for a font a note names (UI-27): `mono` → `monospace`, `caveat` →
+     * `handwriting`, every other name as it is. Read through [FontNames.of].
+     */
+    fun fontName(name: String): String = FontNames.stub(name)
 }
 
 /** A join waiting for the user of the other device (SYN-06). */
