@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -281,6 +282,8 @@ fun NotebookEditorScreen(
     val askScope = rememberCoroutineScope()
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
     var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // The panel on top while the end panels lie over the page (600–839 dp): the last one opened.
+    var overlayTop by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val noteViews = remember(aiSheets, controller.notebookPath) {
         aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
     }
@@ -1003,7 +1006,69 @@ fun NotebookEditorScreen(
                 )
                 HorizontalDivider(color = ink.outline)
             }
-            Row(Modifier.weight(1f)) {
+            // m3 sizes (side-panel width rule): at 600–839 dp the panels at the end lie over the page instead of beside it,
+            // one at a time (the last one opened); from 840 dp they sit beside it. The player then goes in the
+            // transcript panel's foot (flow 5 R3).
+            val overlayPanels = !compact && WidthClass.of(maxWidth) != WidthClass.Expanded
+            val speech = audio?.speech
+            val transcriptRec = audio?.let { a -> a.ownPlayer(audioPlayer)?.recording ?: a.selected }
+            val transcriptShown = !compact && !reading && audio != null && audio.transcriptOpen && speech != null && transcriptRec != null
+            val cardsPanelOpen = cards?.draft?.let { !it.quick } == true
+            LaunchedEffect(transcriptShown) { if (transcriptShown) overlayTop = "transcript" }
+            LaunchedEffect(viewsOpen) { if (viewsOpen) overlayTop = "views" }
+            LaunchedEffect(cardsPanelOpen) { if (cardsPanelOpen) overlayTop = "cards" }
+            LaunchedEffect(infoOpen) { if (infoOpen) overlayTop = "info" }
+            val openPanels = buildList {
+                if (transcriptShown) add("transcript")
+                if (!compact && !reading && viewsOpen && noteViews != null) add("views")
+                if (!compact && cardsPanelOpen) add("cards")
+                if (infoOpen && !bare) add("info")
+            }
+            val overlayShown = if (overlayTop in openPanels) overlayTop else openPanels.firstOrNull()
+            fun shows(key: String) = !overlayPanels || overlayShown == key
+            val playerInPanel = overlayPanels && overlayShown == "transcript"
+            // The panels at the end of the page: transcript, note views, new flashcard, notebook info.
+            val endPanels = @Composable {
+                // Flow 5: the transcript beside the page on a tablet; a phone shows it as a sheet.
+                if (transcriptShown && shows("transcript") && audio != null && speech != null && transcriptRec != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.speech.TranscriptPanel(
+                        controller = controller,
+                        lib = speech,
+                        recording = transcriptRec,
+                        selection = state.selection,
+                        onPlayFrom = { ms -> audio.panelOpen = true; audio.load(transcriptRec, ms, play = true) },
+                        onDismiss = { audio.transcriptOpen = false },
+                        show = { show(it) },
+                        modifier = Modifier.width(420.dp),
+                        recordings = audio.recordings,
+                        onPick = { r -> audio.load(r, null, play = false) },
+                        foot = if (playerInPanel) ({ org.inkstead.app.audio.AudioPlayerFoot(audio) }) else null,
+                    )
+                }
+                if (!compact && !reading && viewsOpen && noteViews != null && shows("views")) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
+                // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
+                cards?.draft?.takeIf { !it.quick }?.let {
+                    if (!compact && shows("cards")) {
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(380.dp).fillMaxHeight())
+                    }
+                }
+                // Flow 2: Notebook info and Find in notebook, 340 wide beside the page (a phone: the whole width).
+                if (infoOpen && !bare && shows("info")) {
+                    val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
+                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    // Info shows the open page's paper: it follows the page apart from [state].
+                    FollowPage({ page }) { open ->
+                        NotebookInfo(controller, state.on(open), audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxSize()) {
                 // Flow 11 (UI-06): the panel opens on the side away from the writing hand.
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
                 val sidePanel: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
@@ -1595,6 +1660,7 @@ fun NotebookEditorScreen(
                                 AudioOverlays(
                                     audio, surface, t, compact, state.selection,
                                     findHits = if (findOpen) find.spokenShown else emptyList(),
+                                    playerInPanel = playerInPanel,
                                     bottomInset = if (placement == ToolbarPlacement.Floating) 18.dp + 86.dp + Spacing.s3 else Spacing.s4,
                                 )
                             }
@@ -1622,35 +1688,7 @@ fun NotebookEditorScreen(
                         }
                     }
                 }
-                // Flow 5: the transcript beside the page on a tablet; a phone shows it as a sheet.
-                val speech = audio?.speech
-                val transcriptRec = audio?.let { a -> a.ownPlayer(audioPlayer)?.recording ?: a.selected }
-                if (!compact && !reading && audio != null && audio.transcriptOpen && speech != null && transcriptRec != null) {
-                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    org.inkstead.app.speech.TranscriptPanel(
-                        controller = controller,
-                        lib = speech,
-                        recording = transcriptRec,
-                        selection = state.selection,
-                        onPlayFrom = { ms -> audio.panelOpen = true; audio.load(transcriptRec, ms, play = true) },
-                        onDismiss = { audio.transcriptOpen = false },
-                        show = { show(it) },
-                        modifier = Modifier.width(420.dp),
-                        recordings = audio.recordings,
-                        onPick = { r -> audio.load(r, null, play = false) },
-                    )
-                }
-                if (!compact && !reading && viewsOpen && noteViews != null) {
-                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
-                }
-                // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
-                cards?.draft?.takeIf { !it.quick }?.let {
-                    if (!compact) {
-                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                        org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(380.dp).fillMaxHeight())
-                    }
-                }
+                if (!overlayPanels) endPanels()
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
                 if (repository != null) {
                     tapeSession?.let { request ->
@@ -1662,16 +1700,11 @@ fun NotebookEditorScreen(
                         )
                     }
                 }
-                // Flow 2: Notebook info and Find in notebook, 340 wide beside the page (a phone: the whole width).
-                if (infoOpen && !bare) {
-                    val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
-                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    // Info shows the open page's paper: it follows the page apart from [state].
-                    FollowPage({ page }) { open ->
-                        NotebookInfo(controller, state.on(open), audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
-                    }
-                }
                 if (panelAtEnd) sidePanel()
+            }
+            if (overlayPanels && openPanels.isNotEmpty()) {
+                Row(Modifier.align(Alignment.TopEnd).fillMaxHeight().shadow(8.dp).testTag("panelOverlay")) { endPanels() }
+            }
             }
             cv?.state?.zoomWindow?.let { z ->
                 if (!reading) ZoomWindowPane(cv.canvas, z, canvasColors, penSettings, onClose = { cv.canvas.setZoomWindow(null) })
