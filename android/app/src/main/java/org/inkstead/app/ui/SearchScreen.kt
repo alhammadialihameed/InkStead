@@ -430,7 +430,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
                 HitInkStrip(inkHit, stringResource(R.string.search_hand_ink, snippetText(hit.snippet).text), Modifier.weight(1f, fill = false))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                     Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             if (hit.likely) {
@@ -440,7 +440,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if (handwriting && hit.boxes.isNotEmpty()) {
             Text(stringResource(R.string.search_hand_unplaced), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, modifier = Modifier.testTag("hitUnplaced"))
@@ -605,7 +605,7 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
             Icon(painterResource(icon), contentDescription = null)
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

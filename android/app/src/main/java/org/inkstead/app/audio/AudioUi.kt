@@ -123,7 +123,7 @@ fun RecordingCapsule(live: LiveRecording, level: Float, time: (Long) -> String, 
             modifier = Modifier.padding(start = 10.dp, end = 12.dp),
         ) {
             PulseDot(color = ink.onDanger, pulse = !live.paused, size = 8.dp)
-            Text(time(elapsed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+            Text(time(elapsed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             LevelBars(level = if (live.paused) 0f else level, color = ink.onDanger)
         }
     }
@@ -521,7 +521,7 @@ fun PlayerCapsule(
                     .testTag("playerTitle"),
             ) {
                 if (!compact) Text(rec.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (!compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.weight(1f), time, hits)
             Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("speed")) {
@@ -841,7 +841,7 @@ fun PlaybackOptions(
                         modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 50.dp).testTag("leadIn-$s"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                            Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }

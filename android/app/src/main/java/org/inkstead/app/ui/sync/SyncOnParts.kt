@@ -171,7 +171,7 @@ private fun Tile(@DrawableRes icon: Int, label: String?, accent: Boolean) {
             Icon(painterResource(icon), contentDescription = null, tint = if (accent) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
         }
         if (label != null) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, maxLines = 1, modifier = Modifier.padding(top = Spacing.s1))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s1))
         }
     }
 }

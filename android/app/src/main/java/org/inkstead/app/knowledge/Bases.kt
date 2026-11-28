@@ -719,7 +719,7 @@ private fun BaseToolbar(
                     .testTag("baseGroupedBy"),
             ) {
                 Icon(painterResource(R.drawable.ic_kb_kanban), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
-                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (table || current?.kind == "kanban") {
