@@ -54,6 +54,15 @@ object NativeDocuments : DocumentSupport {
 
     override fun refreshWebNote(library: InkLibraryHandle, path: String): String = ffi(library).refreshWebNote(path)
 
+    override fun mergeWebNote(library: InkLibraryHandle, path: String): org.inkstead.app.document.WebRefreshResult {
+        val r = ffi(library).mergeWebNote(path)
+        return org.inkstead.app.document.WebRefreshResult(
+            text = r.text,
+            paragraphsDiffer = r.paragraphsDiffer.toInt(),
+            changes = r.changes.map { org.inkstead.app.document.WebChange(it.old.orEmpty(), it.new.orEmpty()) },
+        )
+    }
+
     override fun queueWebPage(library: InkLibraryHandle, url: String, parent: String) = ffi(library).queueWebPage(url, parent)
 
     override fun savePendingWebPages(library: InkLibraryHandle): List<org.inkstead.app.document.WebNoteResult> =
