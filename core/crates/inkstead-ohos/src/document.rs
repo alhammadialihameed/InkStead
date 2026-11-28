@@ -754,6 +754,30 @@ impl napi_ohos::Task for WebRefreshTask {
     }
 }
 
+pub struct WebPendingTask {
+    lib: Arc<core::Library>,
+}
+
+impl napi_ohos::Task for WebPendingTask {
+    type Output = Vec<doc::webnote::WebNote>;
+    type JsValue = Vec<WebNote>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        Ok(self
+            .lib
+            .save_pending_web_pages(pictures, &doc::webnote::HttpFetcher)
+            .map_err(to_js_error)?
+            .into_iter()
+            .filter_map(|r| r.ok())
+            .collect())
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.into_iter().map(web_note).collect())
+    }
+}
+
 #[napi]
 impl InkLibrary {
     #[napi(ts_return_type = "Promise<WebNote>")]
@@ -798,6 +822,15 @@ impl InkLibrary {
                 parent: p.parent,
             })
             .collect()
+    }
+
+    /// Back online: saves the waiting links as notes; resolves to the notes made. Links that
+    /// still fail for the network stay; links that fail otherwise are dropped.
+    #[napi(ts_return_type = "Promise<WebNote[]>")]
+    pub fn save_pending_web_pages(&self) -> napi_ohos::bindgen_prelude::AsyncTask<WebPendingTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebPendingTask {
+            lib: Arc::clone(&self.inner),
+        })
     }
 
     #[napi]
