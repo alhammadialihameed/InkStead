@@ -1359,6 +1359,79 @@ pub struct AiSavedView {
     pub out_of_date: bool,
 }
 
+/// A source of a note's views (flow 14, S5).
+#[napi(object)]
+pub struct AiNoteSource {
+    /// `note`, `pdf`, `page:<page id>` or `web:<file name>`.
+    pub id: String,
+    /// `note`, `page`, `pdf` or `web`.
+    pub kind: String,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+    pub url: Option<String>,
+    pub added_ms: i64,
+}
+
+fn note_source(s: ai::NoteSource) -> AiNoteSource {
+    AiNoteSource {
+        id: s.id,
+        kind: s.kind.as_str().to_owned(),
+        title: s.title,
+        path: s.path,
+        page_id: s.page_id,
+        url: s.url,
+        added_ms: s.added_ms,
+    }
+}
+
+/// One number of a view's legend.
+#[napi(object)]
+pub struct AiViewSource {
+    pub n: u32,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+}
+
+/// The numbers one line of a view cites; `line` counts from 0 after the
+/// view's properties (the `# Name` heading is line 0).
+#[napi(object)]
+pub struct AiViewLine {
+    pub line: u32,
+    pub refs: Vec<u32>,
+}
+
+#[napi(object)]
+pub struct AiViewSources {
+    pub legend: Vec<AiViewSource>,
+    pub lines: Vec<AiViewLine>,
+}
+
+/// "Add a web page" to a note's views, on a worker thread.
+pub struct AiWebSourceTask {
+    ai: Arc<ai::Assistant>,
+    path: String,
+    url: String,
+}
+
+impl Task for AiWebSourceTask {
+    type Output = ai::NoteSource;
+    type JsValue = AiNoteSource;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        ai_result(self.ai.add_web_source(
+            &self.path,
+            &self.url,
+            &inkstead_core::document::webnote::HttpFetcher,
+        ))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(note_source(output))
+    }
+}
+
 #[napi(object)]
 pub struct AiViewsSettings {
     pub keep_up_to_date: bool,
@@ -1422,6 +1495,60 @@ impl AiAssistant {
     #[napi]
     pub fn note_version(&self, path: String) -> Result<String> {
         ai_result(self.inner.note_version(&path))
+    }
+
+    /// The sources of the note's views: the note, or a notebook's pages,
+    /// or the file, then the web pages added to the views.
+    #[napi]
+    pub fn note_sources(&self, path: String) -> Result<Vec<AiNoteSource>> {
+        Ok(ai_result(self.inner.note_sources(&path))?
+            .into_iter()
+            .map(note_source)
+            .collect())
+    }
+
+    /// "Add a web page" to the note's views. A network call: ask first, as
+    /// for "Save as note". Rejects with `no-readable-part` for a page that
+    /// is mostly script and with `network: …` when it could not be fetched.
+    #[napi(ts_return_type = "Promise<AiNoteSource>")]
+    pub fn add_web_source(&self, path: String, url: String) -> AsyncTask<AiWebSourceTask> {
+        AsyncTask::new(AiWebSourceTask {
+            ai: Arc::clone(&self.inner),
+            path,
+            url,
+        })
+    }
+
+    /// Takes a web source off the note's views (to the trash).
+    #[napi]
+    pub fn remove_source(&self, path: String, id: String) -> Result<()> {
+        ai_result(self.inner.remove_source(&path, &id))
+    }
+
+    /// The legend of a view and the numbers each of its lines cites.
+    #[napi]
+    pub fn view_sources(&self, view_path: String) -> Result<AiViewSources> {
+        let s = ai_result(self.inner.view_sources(&view_path))?;
+        Ok(AiViewSources {
+            legend: s
+                .legend
+                .into_iter()
+                .map(|v| AiViewSource {
+                    n: v.n,
+                    title: v.title,
+                    path: v.path,
+                    page_id: v.page_id,
+                })
+                .collect(),
+            lines: s
+                .lines
+                .into_iter()
+                .map(|l| AiViewLine {
+                    line: l.line,
+                    refs: l.refs,
+                })
+                .collect(),
+        })
     }
 
     #[napi]

@@ -1667,6 +1667,83 @@ impl From<ai::SavedView> for AiSavedView {
     }
 }
 
+/// A source of a note's views (flow 14, S5).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiNoteSource {
+    /// `note`, `pdf`, `page:<page id>` or `web:<file name>`.
+    pub id: String,
+    /// `note`, `page`, `pdf` or `web`.
+    pub kind: String,
+    pub title: String,
+    /// The note, the notebook, or the web source's file.
+    pub path: String,
+    pub page_id: Option<String>,
+    pub url: Option<String>,
+    pub added_ms: i64,
+}
+
+impl From<ai::NoteSource> for AiNoteSource {
+    fn from(s: ai::NoteSource) -> Self {
+        AiNoteSource {
+            id: s.id,
+            kind: s.kind.as_str().to_owned(),
+            title: s.title,
+            path: s.path,
+            page_id: s.page_id,
+            url: s.url,
+            added_ms: s.added_ms,
+        }
+    }
+}
+
+/// One number of a view's legend.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSource {
+    pub n: u32,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+}
+
+/// The numbers one line of a view cites; `line` counts from 0 after the
+/// view's properties (the `# Name` heading is line 0).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewLine {
+    pub line: u32,
+    pub refs: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSources {
+    pub legend: Vec<AiViewSource>,
+    pub lines: Vec<AiViewLine>,
+}
+
+impl From<ai::ViewSources> for AiViewSources {
+    fn from(s: ai::ViewSources) -> Self {
+        AiViewSources {
+            legend: s
+                .legend
+                .into_iter()
+                .map(|v| AiViewSource {
+                    n: v.n,
+                    title: v.title,
+                    path: v.path,
+                    page_id: v.page_id,
+                })
+                .collect(),
+            lines: s
+                .lines
+                .into_iter()
+                .map(|l| AiViewLine {
+                    line: l.line,
+                    refs: l.refs,
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AiViewsSettings {
     /// "Keep views up to date", on by default.
@@ -1729,6 +1806,38 @@ impl AiAssistant {
 
     pub fn note_version(&self, path: String) -> Result<String, AiError> {
         Ok(self.inner.note_version(&path)?)
+    }
+
+    /// The sources of the note's views: the note, or a notebook's pages,
+    /// or the file, then the web pages added to the views.
+    pub fn note_sources(&self, path: String) -> Result<Vec<AiNoteSource>, AiError> {
+        Ok(self
+            .inner
+            .note_sources(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// "Add a web page" to the note's views. Blocking, and a network call:
+    /// ask first, as for "Save as note", and call it in the background.
+    /// Fails with `no-readable-part` for a page that is mostly script and
+    /// with `network: …` when the page could not be fetched.
+    pub fn add_web_source(&self, path: String, url: String) -> Result<AiNoteSource, AiError> {
+        Ok(self
+            .inner
+            .add_web_source(&path, &url, &core::document::webnote::HttpFetcher)?
+            .into())
+    }
+
+    /// Takes a web source off the note's views (to the trash).
+    pub fn remove_source(&self, path: String, id: String) -> Result<(), AiError> {
+        Ok(self.inner.remove_source(&path, &id)?)
+    }
+
+    /// The legend of a view and the numbers each of its lines cites.
+    pub fn view_sources(&self, view_path: String) -> Result<AiViewSources, AiError> {
+        Ok(self.inner.view_sources(&view_path)?.into())
     }
 
     pub fn views_settings(&self) -> AiViewsSettings {

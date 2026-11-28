@@ -3088,6 +3088,38 @@ export interface AiSavedView {
   outOfDate: boolean;
 }
 
+/** Flow 14 (S5): a source of a note's views. */
+export interface AiNoteSource {
+  /** `note`, `pdf`, `page:<page id>` or `web:<file name>`. */
+  id: string;
+  kind: 'note' | 'page' | 'pdf' | 'web';
+  title: string;
+  /** The note, the notebook, or the web source's file. */
+  path: string;
+  pageId?: string;
+  url?: string;
+  addedMs: number;
+}
+
+/** One number of a view's legend. */
+export interface AiViewSource {
+  n: number;
+  title: string;
+  path: string;
+  pageId?: string;
+}
+
+/** The numbers one line of a view cites; `line` counts from 0 after the view's properties (the `# Name` heading is line 0). */
+export interface AiViewLine {
+  line: number;
+  refs: number[];
+}
+
+export interface AiViewSources {
+  legend: AiViewSource[];
+  lines: AiViewLine[];
+}
+
 export interface AiViewsSettings {
   keepUpToDate: boolean;
   defaults: string[];
@@ -3195,6 +3227,17 @@ export interface AiAssistant {
   saveView(plan: AiPlan): string;
   viewsOf(path: string): AiSavedView[];
   noteVersion(path: string): string;
+  /** Flow 14 (S5): the note, or a notebook's pages, or the file, then the web pages added to the views. */
+  noteSources(path: string): AiNoteSource[];
+  /**
+   * "Add a web page" to the note's views: its readable text, kept in `<Note>.views/Sources/`.
+   * A network call: ask first, as for "Save as note". Rejects with `no-readable-part` or `network: …`.
+   */
+  addWebSource(path: string, url: string): Promise<AiNoteSource>;
+  /** Takes a web source off the note's views (to the trash); the note's own sources can't be removed. */
+  removeSource(path: string, id: string): void;
+  /** The legend of a view and the numbers each of its lines cites. */
+  viewSources(viewPath: string): AiViewSources;
   /** AUD-23 "Keep views up to date": updates the note's out-of-date views when the core's rule allows. */
   updateStaleViews(path: string, quietMs: number, charging: boolean): Promise<number>;
   viewsSettings(): AiViewsSettings;

@@ -28,10 +28,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::chunk::{CHUNK_TOKENS, PASSAGE_TOKENS, passages};
 use super::config::Feature;
 use super::model::AiError;
-use super::plan::{Outcome, Plan, PlanItem, SummaryTarget, Task};
-use super::sources::{ItemRef, gather};
+use super::note_sources::ViewSource;
+use super::plan::{Notice, Outcome, Plan, PlanItem, SummaryTarget, Task};
+use super::sources::{Anchor, ItemRef, gather, markdown_segments};
 use super::summary;
 use super::{Assistant, switches::AiSwitch};
 use crate::paths;
@@ -356,16 +358,46 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
     out
 }
 
-/// The Markdown of a view file.
+/// The Markdown of a view file. The `sources` property is the legend of
+/// the numbers the view cites, `[{"n":1,"title":"Cells","path":"Biology/Cells.md"}]`,
+/// written only when it cites something; views made before it have none
+/// and still load (their legend comes from the links).
 pub fn view_markdown(spec: &ViewSpec, outcome: &Outcome, version: &str, made: &str) -> String {
     let body = link_refs(outcome.text.trim(), &outcome.sources);
+    let legend: Vec<ViewSource> = outcome.sources.iter().map(ViewSource::of).collect();
+    let sources = if legend.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "sources: {}\n",
+            serde_json::to_string(&legend).unwrap_or_else(|_| "[]".into())
+        )
+    };
     format!(
-        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n---\n# {}\n\n{}\n",
+        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n{sources}---\n# {}\n\n{}\n",
         spec.id(),
         outcome.engine.engine,
         spec.name(),
         body.trim_end()
     )
+}
+
+/// The text after a front matter block, or all of it when there is none.
+pub fn body_of(text: &str) -> &str {
+    let Some(rest) = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))
+    else {
+        return text;
+    };
+    let mut at = 0;
+    for line in rest.split_inclusive('\n') {
+        at += line.len();
+        if matches!(line.trim_end(), "---" | "...") {
+            return &rest[at..];
+        }
+    }
+    text
 }
 
 /// "Copy to notes": the view, or a part of it, as a callout, so what the
@@ -403,7 +435,7 @@ pub fn action_items(view_text: &str) -> Vec<String> {
 }
 
 /// The `key: value` properties of a front matter block.
-fn properties(text: &str) -> Vec<(String, String)> {
+pub(super) fn properties(text: &str) -> Vec<(String, String)> {
     let mut lines = text.lines();
     if lines.next().map(str::trim_end) != Some("---") {
         return Vec::new();
@@ -420,7 +452,7 @@ fn properties(text: &str) -> Vec<(String, String)> {
     out
 }
 
-fn property(props: &[(String, String)], key: &str) -> String {
+pub(super) fn property(props: &[(String, String)], key: &str) -> String {
     props
         .iter()
         .find(|(k, _)| k == key)
@@ -572,7 +604,7 @@ impl Assistant {
 
     /// Whether the note is encrypted; fails while it is locked, since views
     /// of an encrypted note are only made while it is unlocked.
-    fn check_unlocked_for(&self, note: &str) -> Result<bool, AiError> {
+    pub(super) fn check_unlocked_for(&self, note: &str) -> Result<bool, AiError> {
         let rel = paths::normalize(note)?;
         let encrypted = self.lib.is_encrypted(&rel)? || self.lib.in_encrypted_folder(&rel);
         if encrypted && !self.lib.encryption_unlocked() {
@@ -584,10 +616,16 @@ impl Assistant {
     }
 
     /// The version of the note's text now, to compare with a view's
-    /// `from`.
+    /// `from`. Web sources added to the views count too; a note without
+    /// them keeps the version it always had.
     pub fn note_version(&self, path: &str) -> Result<String, AiError> {
-        let (_, segs) = self.sources_of(path)?;
-        Ok(version_of(segs.iter().map(|s| s.text.as_str())))
+        let (item, segs) = self.sources_of(path)?;
+        let web = self.web_source_texts(&item.path);
+        Ok(version_of(
+            segs.iter()
+                .map(|s| s.text.as_str())
+                .chain(web.iter().map(|w| w.text.as_str())),
+        ))
     }
 
     /// Step one of a view: gathers every source of the note. Only an
@@ -605,33 +643,65 @@ impl Assistant {
                     .into(),
             ));
         }
-        let version = self.note_version(path)?;
+        let note = paths::normalize(path)?;
+        let note = self.lib.item(&note)?.path;
+        self.add_web_items(&mut plan, &note);
+        let version = self.note_version(&note)?;
         plan.task = Task::View {
             spec: spec.clone(),
             language: self.settings().summary_language.clone(),
             version,
+            note,
         };
         Ok(plan)
     }
 
-    /// Writes the view of `plan`, after [`Assistant::run`], into
-    /// `<Note>.views/<View name>.md`, replacing an older one (the later
-    /// one wins). Returns the view's path. The note itself is not touched.
-    pub fn save_view(&self, plan: &Plan, outcome: &Outcome) -> Result<String, AiError> {
-        let Task::View { spec, version, .. } = &plan.task else {
-            return Err(AiError::Invalid("not a note view".into()));
-        };
-        self.check_switch(AiSwitch::NoteViews)?;
-        if outcome.text.trim().is_empty() {
-            return Err(AiError::NoText("The view came back empty.".into()));
+    /// The passages of the note's web sources, numbered after the note's
+    /// own, with the page's title as their label.
+    fn add_web_items(&self, plan: &mut Plan, note: &str) {
+        let mut n = u32::try_from(plan.items.len()).unwrap_or(u32::MAX);
+        let mut added = false;
+        for web in self.web_source_texts(note) {
+            for p in passages(&web.path, &markdown_segments(&web.text), PASSAGE_TOKENS) {
+                n = n.saturating_add(1);
+                let label = match &p.anchor {
+                    Anchor::Line {
+                        heading: Some(h), ..
+                    } if *h != web.title => format!("{} › {h}", web.title),
+                    _ => web.title.clone(),
+                };
+                plan.items.push(PlanItem {
+                    id: p.id,
+                    n,
+                    path: p.path,
+                    kind: p.kind,
+                    anchor: p.anchor,
+                    label,
+                    text: p.text,
+                    tokens: p.tokens,
+                    included: true,
+                });
+                added = true;
+            }
         }
-        let note = plan
-            .source_paths()
-            .into_iter()
-            .next()
-            .ok_or_else(|| AiError::Invalid("the view has no note".into()))?;
-        let encrypted = self.check_unlocked_for(&note)?;
-        let folder = views_folder(&note);
+        if added {
+            let total: u32 = plan.items.iter().map(|i| i.tokens + 12).sum();
+            plan.notices.retain(|x| !matches!(x, Notice::InParts(_)));
+            if total + summary::PROMPT_OVERHEAD > plan.budget {
+                plan.notices
+                    .push(Notice::InParts(total.div_ceil(CHUNK_TOKENS).max(2)));
+            }
+        }
+    }
+
+    /// The views folder of `note`, made when missing and encrypted when the
+    /// note is, before anything is written into it.
+    pub(super) fn ensure_views_folder(
+        &self,
+        note: &str,
+        encrypted: bool,
+    ) -> Result<String, AiError> {
+        let folder = views_folder(note);
         if self.lib.item(&folder).is_err() {
             let parent = paths::parent(&folder);
             self.lib.create_folder(parent, paths::name(&folder))?;
@@ -641,6 +711,28 @@ impl Assistant {
         if encrypted && !self.lib.in_encrypted_folder(&folder) {
             self.lib.encrypt_item(&folder)?;
         }
+        Ok(folder)
+    }
+
+    /// Writes the view of `plan`, after [`Assistant::run`], into
+    /// `<Note>.views/<View name>.md`, replacing an older one (the later
+    /// one wins). Returns the view's path. The note itself is not touched.
+    pub fn save_view(&self, plan: &Plan, outcome: &Outcome) -> Result<String, AiError> {
+        let Task::View {
+            spec,
+            version,
+            note,
+            ..
+        } = &plan.task
+        else {
+            return Err(AiError::Invalid("not a note view".into()));
+        };
+        self.check_switch(AiSwitch::NoteViews)?;
+        if outcome.text.trim().is_empty() {
+            return Err(AiError::NoText("The view came back empty.".into()));
+        }
+        let encrypted = self.check_unlocked_for(note)?;
+        let folder = self.ensure_views_folder(note, encrypted)?;
         let text = view_markdown(spec, outcome, version, &summary::today());
         let plain = paths::join(&folder, &format!("{}.md", spec.name()));
         let sealed = format!("{plain}{}", crate::vault::ENCRYPTED_EXT);

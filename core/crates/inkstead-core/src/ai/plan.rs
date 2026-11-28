@@ -86,11 +86,13 @@ pub(crate) enum Task {
         types: super::cards::CardTypes,
         language: String,
     },
-    /// A note view (AUD-23); `version` is the note's text it is made from.
+    /// A note view (AUD-23); `version` is the note's text it is made from,
+    /// `note` the item path of the note.
     View {
         spec: super::views::ViewSpec,
         language: String,
         version: String,
+        note: String,
     },
 }
 

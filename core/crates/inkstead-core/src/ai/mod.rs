@@ -52,6 +52,7 @@ pub mod llama;
 pub mod local;
 pub mod log;
 pub mod model;
+pub mod note_sources;
 pub mod plan;
 pub mod sources;
 pub mod summary;
@@ -66,6 +67,8 @@ mod listen_tests;
 mod live_tests;
 #[cfg(test)]
 mod local_tests;
+#[cfg(test)]
+mod note_source_tests;
 #[cfg(test)]
 mod switch_tests;
 #[cfg(test)]
@@ -82,6 +85,7 @@ pub use local::{LocalKind, LocalModel, LocalStatus, local_runtime};
 pub use model::{
     AiError, Cancel, ChatMessage, ChatReply, ChatRequest, Finish, LanguageModel, ModelInfo, Role,
 };
+pub use note_sources::{NoteSource, NoteSourceKind, ViewLine, ViewSource, ViewSources};
 pub use plan::{Decision, Outcome, Plan, PlanItem};
 pub use sources::{Anchor, Segment, SourceKind, TextSource};
 pub use switches::{AiState, AiSwitch};
