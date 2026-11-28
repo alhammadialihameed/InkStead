@@ -348,7 +348,22 @@ final class NotebookEditorModel {
     /// work on the shared queue. Not to be turned on for everyone without a device measurement of Back with a page
     /// just written (docs/perf/ipad-check.md, step e). A var for the tests.
     static var backOwnSave = ProcessInfo.processInfo.arguments.contains("-perf.backOwnSave")
-    @ObservationIgnored private lazy var ownSaveQueue = DispatchQueue(label: "org.inkstead.save.notebook", qos: .utility)
+    /// One queue per notebook, not per editor: the same notebook open in two windows (M9) keeps its saves and
+    /// checkpoint in one order. The core orders the app's page saves itself, but a checkpoint saves the open pages
+    /// without that order, so two queues for one notebook could put an older page file over a newer one
+    /// (core/crates/inkstead-core/src/history/pages.rs, `checkpoint_pages`; notes in apple-back-183.md).
+    @ObservationIgnored private lazy var ownSaveQueue = Self.notebookQueue(notebookID)
+    private static let notebookQueues = NSLock()
+    nonisolated(unsafe) private static var queues: [String: DispatchQueue] = [:]
+
+    private static func notebookQueue(_ id: String) -> DispatchQueue {
+        notebookQueues.lock()
+        defer { notebookQueues.unlock() }
+        if let queue = queues[id] { return queue }
+        let queue = DispatchQueue(label: "org.inkstead.save.notebook", qos: .utility)
+        queues[id] = queue
+        return queue
+    }
     /// Where this notebook's saves go: the shared queue, or with `-perf.backOwnSave` its own.
     private var saveTarget: DispatchQueue { Self.backOwnSave ? ownSaveQueue : Self.saveQueue }
 
