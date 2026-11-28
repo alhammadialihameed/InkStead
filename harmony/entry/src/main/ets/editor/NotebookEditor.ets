@@ -65,9 +65,13 @@ import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
-import { aiIsOn, aiOf, askSelectionShows, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
+import { aiIsOn, aiOf, askRecordingShows, askSelectionShows, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
 import { NoteViewsPanel } from '../ai/NoteViews';
 import { AskSelectionCard } from '../ai/AskSelection';
+import { AskRecordingPanel } from '../ai/AskRecordingPanel';
+import { keepsInMemory, NotebookPrivacy } from '../ai/AskRecordingModel';
+import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
+import { DeviceStore } from '../knowledge/DeviceStore';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
@@ -113,7 +117,7 @@ import { hasNativeInkTools } from './InkTools';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
 import { convertedPath, keptAsIs, placeholderBars } from '../audio/AudioDecodeModel';
-import { hasSpeech, SpeechCenter, SpeechPrefs } from '../speech/SpeechCenter';
+import { hasSpeech, SpeechCenter, SpeechKeys, SpeechPrefs } from '../speech/SpeechCenter';
 import { recordingAudioPath } from '../speech/SpeechModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { NowPlaying } from '../audio/NowPlaying';
@@ -407,6 +411,13 @@ export struct NotebookEditor {
   @State viewsOpen: boolean = false;
   private askText: string = '';
   private askChat: AiChat | undefined = undefined;
+  /** AUD-25: Ask in the recording card, "Ask during the recording" beside the page (a sheet on a phone). */
+  @State askRecShown: boolean = false;
+  @State askRecOpen: boolean = false;
+  /** The recording the panel asks about; its chat stays while the panel is closed. */
+  private askRecId: string = '';
+  private askRecChat: AiChat | undefined = undefined;
+  private askRecPrivate: boolean = true;
   @StorageProp('inkstead.aiSwitched') @Watch('readAsk') aiSwitched: number = 0;
   @State aiMode: string = 'summary';
   @State backlinks: LinkRef[] = [];
@@ -670,6 +681,10 @@ export struct NotebookEditor {
       this.audioRev++;
     };
     recorder.onStopped = (info: RecordingInfo) => {
+      // AUD-25: questions asked during it go into its transcript once that is made.
+      if (this.notebookPath.length > 0) {
+        PendingQuestionsCenter.store(context).recordingSaved(info.id, recordingAudioPath(this.notebookPath, info.file));
+      }
       this.reloadRecordings();
       this.toast($r('app.string.audio_stopped'));
       this.transcribeRecording(info);
@@ -770,7 +785,10 @@ export struct NotebookEditor {
       this.toast($r('app.string.audio_let_others_know'));
     }
     const title = this.defaultTitle();
-    const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId());
+    // AUD-25: with Ask during a recording on, the live transcript runs when Settings › Speech has it on.
+    const prefs = SpeechPrefs.load(getContext(this));
+    const liveLang = this.askRecShown && prefs.liveTranscript ? prefs.language : null;
+    const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId(), liveLang);
     if (ok) {
       this.recording = true;
       this.recordingMarks = [];
@@ -1680,6 +1698,17 @@ export struct NotebookEditor {
             this.transcriptPanel()
           }
 
+          // AUD-25: Ask during the recording beside the page from md up; a phone gets it as a sheet.
+          if (this.askRecOpen && this.breakpoint !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.askRecordingBody(false)
+            }
+            .width(TRANSCRIPT_PANEL_WIDTH)
+            .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
           // HDS sizes: beside the page from md up; a phone gets the same panel as a sheet (one flag, so a fold keeps it open).
           if (this.audioPanelOpen && this.breakpoint !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
@@ -1747,6 +1776,8 @@ export struct NotebookEditor {
               level: this.recordingLevel,
               paused: this.recordingPaused,
               marks: this.recordingMarks,
+              askShown: this.askRecShown,
+              onAsk: () => this.openAskRecording(),
               onMark: () => this.markMoment(),
               onTogglePause: () => this.togglePause(),
               onStop: () => {
@@ -1925,6 +1956,16 @@ export struct NotebookEditor {
       dragBar: true,
       onDisappear: () => {
         this.askOpen = false;
+      }
+    }))
+    .bindSheet(this.askRecOpen && this.breakpoint === Breakpoints.SM, this.askRecordingBody(true), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.breakpoint === Breakpoints.SM) {
+          this.askRecOpen = false;
+        }
       }
     }))
   }
@@ -2577,9 +2618,101 @@ export struct NotebookEditor {
     .padding(Spacing.s2)
   }
 
+  /** AUD-25: "Ask during the recording", beside the page or in a phone's sheet. */
+  @Builder
+  askRecordingBody(inSheet: boolean) {
+    AskRecordingPanel({
+      recording: this.recording,
+      inSheet: inSheet,
+      notebookPath: this.notebookPath,
+      recordingId: this.askRecId,
+      isPrivate: this.askRecPrivate,
+      chat: this.askRecChat,
+      offsetMs: () => this.recorder?.liveOffsetMs ?? 0,
+      onTurnOnLive: () => this.turnOnLiveTranscript(),
+      onPlay: (ms: number) => this.playAskMoment(ms),
+      onClose: () => {
+        this.askRecOpen = false;
+      }
+    })
+  }
+
+  /** Ask in the recording card: the panel about this recording; its chat goes on where it was. */
+  private openAskRecording(): void {
+    const recorder = this.recorder;
+    if (recorder === undefined || !recorder.isRecording() || !this.askRecShown) {
+      return;
+    }
+    const id = recorder.recordingId();
+    if (id !== this.askRecId || this.askRecChat === undefined) {
+      this.askRecId = id;
+      this.askRecChat = aiOf(this.library)?.newChat();
+    }
+    this.askRecPrivate = keepsInMemory(this.notebookPrivacy());
+    this.controller?.saveNow();
+    this.askRecOpen = true;
+    this.onePanel('askRec');
+  }
+
+  /** Whether the notebook is encrypted (itself or a folder above it) or locked; unknown counts as private. */
+  private notebookPrivacy(): NotebookPrivacy {
+    const p = new NotebookPrivacy();
+    const lib = this.library;
+    if (lib === undefined || this.notebookPath.length === 0) {
+      return p;
+    }
+    try {
+      const item = lib.item(this.notebookPath);
+      p.known = true;
+      p.encrypted = item.encrypted === true;
+      p.locked = item.locked === true || AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0;
+      let folder = parentOf(this.notebookPath);
+      while (!p.encrypted && folder.length > 0) {
+        p.encrypted = lib.item(folder).encrypted === true;
+        folder = parentOf(folder);
+      }
+    } catch (e) {
+      p.known = false;
+    }
+    return p;
+  }
+
+  /** "Turn on live transcript": Settings › Speech on, and the live transcript for this recording from now. */
+  private turnOnLiveTranscript(): boolean {
+    const context = getContext(this);
+    DeviceStore.put(context, SpeechKeys.LIVE, 'true');
+    const recorder = this.recorder;
+    return recorder !== undefined && recorder.startLive(SpeechPrefs.load(context).language);
+  }
+
+  /** After Stop: an answer's moment plays the recording from there. */
+  private playAskMoment(ms: number): void {
+    const rec = this.askRecId;
+    if (rec.length === 0) {
+      return;
+    }
+    if (this.breakpoint === Breakpoints.SM) {
+      this.askRecOpen = false;
+    }
+    if (this.recordings.find((r: RecordingInfo) => r.id === rec) === undefined) {
+      this.reloadRecordings();
+    }
+    if (this.selectedRec === rec && this.player !== undefined && this.player.currentRec === rec) {
+      this.player.seek(ms);
+      this.player.play();
+      return;
+    }
+    this.openRecording(rec, ms);
+  }
+
   private readAsk(): void {
     this.askShown = askSelectionShows(aiOf(this.library));
     this.viewsShown = noteViewsShow(aiOf(this.library));
+    this.askRecShown = askRecordingShows(aiOf(this.library));
+    if (!this.askRecShown) {
+      // Off means gone (AUD-22).
+      this.askRecOpen = false;
+    }
   }
 
   /** Note views (flow 14 S5, S6): the note's views as tabs, in a sheet. */
@@ -2764,6 +2897,8 @@ export struct NotebookEditor {
             level: this.recordingLevel,
             paused: this.recordingPaused,
             marks: this.recordingMarks,
+            askShown: this.askRecShown,
+            onAsk: () => this.openAskRecording(),
             onMark: () => this.markMoment(),
             onTogglePause: () => this.togglePause(),
             onStop: () => {
@@ -4991,6 +5126,9 @@ export struct NotebookEditor {
     }
     if (keep !== 'cardsNote' && this.cardsNoteOpen) {
       this.cardsNoteOpen = false;
+    }
+    if (keep !== 'askRec') {
+      this.askRecOpen = false;
     }
   }
 

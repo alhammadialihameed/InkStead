@@ -99,6 +99,18 @@ export function askSelectionShows(ai: AiAssistant | undefined): boolean {
   }
 }
 
+/** Whether Ask shows in the recording card (AUD-25): AI on, "Ask during a recording" on, and an engine. */
+export function askRecordingShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'askRecording') && ai.engineConfig('ask').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
 /** Whether the Views button shows (flow 14 S6): AI on, Note views on, and an engine. */
 export function noteViewsShow(ai: AiAssistant | undefined): boolean {
   if (ai === undefined) {
