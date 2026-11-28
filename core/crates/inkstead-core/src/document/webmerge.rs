@@ -189,7 +189,7 @@ fn carry_highlights(old: &str, fresh: &str) -> (String, u32) {
         while let Some(i) = text[from..].find(h) {
             let at = from + i;
             let before = text[..at].matches("==").count();
-            if before % 2 == 0 {
+            if before.is_multiple_of(2) {
                 text.replace_range(at..at + h.len(), &format!("=={h}=="));
                 placed = true;
                 break;
@@ -272,8 +272,7 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
         // The gap: note paragraphs i..pi and page paragraphs j..pj.
         let page_words: Vec<Vec<String>> = (j..pj).map(|k| words(page[k].text)).collect();
         let mut next_page = j;
-        for k in i..pi {
-            let b = &note[k];
+        for b in &note[i..pi] {
             if b.text.is_empty() {
                 out.push_str(b.gap);
                 continue;
@@ -283,8 +282,8 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
                 (next_page..pj).find(|&q| overlap(&w, &page_words[q - j]) >= SAME_PARAGRAPH);
             match found {
                 Some(q) => {
-                    for add in next_page..q {
-                        fresh_gap(&mut out, page[add].text);
+                    for add in &page[next_page..q] {
+                        fresh_gap(&mut out, add.text);
                         r.added += 1;
                     }
                     let (text, lost) = carry_highlights(b.text, page[q].text);
@@ -311,8 +310,8 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
                 }
             }
         }
-        for add in next_page..pj {
-            fresh_gap(&mut out, page[add].text);
+        for add in &page[next_page..pj] {
+            fresh_gap(&mut out, add.text);
             r.added += 1;
         }
         if pi < note.len() {
@@ -381,7 +380,6 @@ mod tests {
     fn an_unchanged_page_changes_nothing_but_the_date() {
         let body = "# Cells\n\nThe ==nucleus== holds DNA.\n\nMitochondria make energy.\n";
         let r = m(
-            None,
             &note(body),
             &page("# Cells\n\nThe nucleus holds DNA.\n\nMitochondria make energy.\n"),
         );
@@ -395,7 +393,6 @@ mod tests {
     #[test]
     fn only_the_rewritten_paragraph_is_updated() {
         let r = m(
-            None,
             &note(
                 "# Cells\n\nThe ==nucleus== holds DNA.\n\nMitochondria make energy for the cell.\n",
             ),
@@ -416,7 +413,6 @@ mod tests {
     #[test]
     fn highlights_move_with_their_words_into_the_new_version() {
         let r = m(
-            None,
             &note("Ribosomes ==build proteins== from amino acids in the cytoplasm.\n"),
             &page("Ribosomes build proteins from amino acids in the cell's cytoplasm.\n"),
         );
@@ -431,7 +427,6 @@ mod tests {
     #[test]
     fn a_highlight_whose_words_left_keeps_its_old_paragraph_next_to_the_new_one() {
         let r = m(
-            None,
             &note("Ribosomes build proteins from ==amino acids== in the cytoplasm today.\n"),
             &page("Ribosomes build proteins from peptides in the cytoplasm today.\n"),
         );
@@ -449,7 +444,6 @@ mod tests {
     #[test]
     fn new_paragraphs_go_in_at_their_place() {
         let r = m(
-            None,
             &note("# Cells\n\nFirst part.\n\nLast part.\n"),
             &page("# Cells\n\nFirst part.\n\nA new middle part.\n\nLast part.\n"),
         );
@@ -464,7 +458,6 @@ mod tests {
     fn the_persons_own_writing_and_ink_stay_after_their_paragraph() {
         let body = "# Cells\n\nFirst part.\n\nMy own note about it.\n\n![[_ink/Cells-k7f3a2.svg]]\n\nLast part.\n";
         let r = m(
-            None,
             &note(body),
             &page("# Cells\n\nFirst part, now longer.\n\nLast part.\n"),
         );
@@ -483,7 +476,6 @@ mod tests {
     #[test]
     fn a_removed_marked_paragraph_stays() {
         let r = m(
-            None,
             &note("Intro.\n\nThis ==whole paragraph== is gone from the page.\n\nOutro.\n"),
             &page("Intro.\n\nOutro.\n"),
         );
@@ -501,7 +493,6 @@ mod tests {
     #[test]
     fn arabic_paragraphs_compare_on_their_words() {
         let r = m(
-            None,
             &note("تحتوي ==النواة== على الحمض النووي.\n"),
             &page("تحتوي النواة على الحمض النووي.\n"),
         );
