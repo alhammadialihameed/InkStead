@@ -153,7 +153,7 @@ import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
 import { ComfortTintLayer, inkCover, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
-import { PageMenuActions } from './PageMenuItems';
+import { canAddPage, canChangePage, canDeletePage, PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { ZoomWindow } from '../canvas/ZoomWindow';
 import { ZOOM_AREA_HEIGHT, ZoomWindowPane } from './ZoomWindowPane';
@@ -207,6 +207,9 @@ function titleOfAudio(name: string): string {
  * floating pen tray with its panels. All core work goes through EditorController; the M4 canvas tools
  * appear only when the core has them.
  */
+/** A dimmed More row, as Material's and HDS's disabled text. */
+const MORE_DIMMED: number = 0.38;
+
 /** One row of the note's More (#174, flow 2 `e2-more`). */
 interface MoreRow {
   id: string;
@@ -216,6 +219,8 @@ interface MoreRow {
   shortcut: string;
   /** A switch's state; undefined for a plain row. */
   isOn?: boolean;
+  /** False dims the row (read mode, a locked page; note-menu T5: dim, don't hide). */
+  enabled?: boolean;
   action: () => void;
 }
 
@@ -2881,11 +2886,12 @@ export struct NotebookEditor {
     page.push({ id: 'bookmark', label: this.isBookmarked() ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page'),
       icon: IconPaths.bookmark, danger: false, shortcut: '', action: () => this.toggleBookmark() });
     page.push({ id: 'addPage', label: $r('app.string.add_page'), icon: IconPaths.plus, danger: false, shortcut: '',
-      action: () => this.openAddPage() });
+      enabled: canAddPage(this.readMode), action: () => this.openAddPage() });
     page.push({ id: 'pageOverview', label: $r('app.string.more_page_overview'), icon: IconPaths.grid, danger: false,
       shortcut: '', action: () => this.openOverview() });
     page.push({ id: 'changePaper', label: $r('app.string.more_change_paper'), icon: IconPaths.pages, danger: false,
-      shortcut: '', action: () => this.openChangePaper(this.currentPageId()) });
+      shortcut: '', enabled: canChangePage(this.readMode, this.pageLocked),
+      action: () => this.openChangePaper(this.currentPageId()) });
     if (this.plannerDate.length > 0) {
       page.push({ id: 'plannerCalendar', label: $r('app.string.planner_calendar'), icon: IconPaths.today, danger: false,
         shortcut: '', action: () => this.openSheet('calendar') });
@@ -2997,7 +3003,8 @@ export struct NotebookEditor {
     }
     const groups: MoreRow[][] = [page, work, notebook].filter((g: MoreRow[]) => g.length > 0);
     groups.push([{ id: 'deletePage', label: $r('app.string.delete_page'), icon: IconPaths.trash, danger: true,
-      shortcut: '', action: () => this.deletePage(this.currentPageId()) }]);
+      shortcut: '', enabled: canDeletePage(this.pages.length, this.readMode, this.pageLocked),
+      action: () => this.deletePage(this.currentPageId()) }]);
     return groups;
   }
 
@@ -3023,6 +3030,9 @@ export struct NotebookEditor {
 
   /** A row closes the menu before it acts; a switch acts and leaves it open. */
   private pickMore(row: MoreRow): void {
+    if (row.enabled === false) {
+      return;
+    }
     if (row.isOn === undefined) {
       this.moreOpen = false;
       this.moreSheet = false;
@@ -3062,6 +3072,8 @@ export struct NotebookEditor {
     .padding({ left: Spacing.s3, right: Spacing.s3 })
     .borderRadius(10)
     .accessibilityGroup(true)
+    .enabled(row.enabled ?? true)
+    .opacity((row.enabled ?? true) ? 1 : MORE_DIMMED)
     .onClick(() => this.pickMore(row))
     .id(row.id)
   }
@@ -3223,6 +3235,7 @@ export struct NotebookEditor {
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
+      readMode: this.readMode,
       onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
       phone: Breakpoints.isPhone(this.breakpoint),
       deletedPages: this.deletedPages,
@@ -3246,6 +3259,7 @@ export struct NotebookEditor {
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
+      readMode: this.readMode,
       menuActions: this.pageMenuActions(true),
       onOpen: (i: number) => {
         this.controller?.openPageAt(i);
@@ -5184,6 +5198,7 @@ export struct NotebookEditor {
         hasLiveMath: this.canvasTools && hasNativeInkTools(),
         liveMathMode: this.liveMathMode,
         pageLocked: this.pageLocked,
+        readMode: this.readMode,
         menuActions: this.pageMenuActions(false)
       })
         .transition(InkMotion.fade(Motion.panel))
