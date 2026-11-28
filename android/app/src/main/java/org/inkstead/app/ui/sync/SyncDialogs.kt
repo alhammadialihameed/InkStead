@@ -169,7 +169,12 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     var answer by remember { mutableStateOf(Answer.None) }
     val startCount = remember { repository.syncStatus.deviceCount }
     val now = rememberNow(1000)
-    LaunchedEffect(attempt) {
+    // Ali's beta: with only a cloud folder the code works over the same Wi-Fi only. Then a device joins through the
+    // cloud (its steps here, the code as a choice), and its request comes in here as from a scan.
+    val cloud = remember { org.inkstead.app.library.AddDeviceWay.cloud(repository.syncStatus) }
+    var useCode by remember { mutableStateOf(cloud == null) }
+    LaunchedEffect(attempt, useCode) {
+        if (!useCode) return@LaunchedEffect
         offer = null
         error = null
         answered = null
@@ -233,6 +238,20 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(Spacing.s6)) {
+                    if (!useCode && cloud != null) {
+                        if (request != null) {
+                            PairingRequestBody(
+                                request = request,
+                                answer = answer,
+                                error = error,
+                                onAnswer = { accept -> reply(request, accept) },
+                                onNewCode = null,
+                            )
+                        } else {
+                            CloudSteps(cloud)
+                        }
+                        return@Column
+                    }
                     val o = offer
                     val secondsLeft = o?.let { SyncText.secondsLeft(it.expiresMs, now) } ?: 0
                     val code: @Composable (Modifier) -> Unit = { m ->
@@ -330,8 +349,17 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
+                    if (!useCode && request == null) {
+                        InkButton(
+                            stringResource(R.string.sync_add_cloud_same_wifi),
+                            { useCode = true },
+                            style = InkButtonStyle.Quiet,
+                            icon = painterResource(R.drawable.ic_qr),
+                            modifier = Modifier.testTag("pairSameWifi"),
+                        )
+                    }
                     // Over the LAN only the QR code works: no words there.
-                    if (offer?.words?.isNotEmpty() == true && request == null) {
+                    if (useCode && offer?.words?.isNotEmpty() == true && request == null) {
                         InkButton(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan), { showWords = !showWords }, style = InkButtonStyle.Quiet, icon = painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("pairToggle"))
                     }
                     Spacer(Modifier.weight(1f))
@@ -339,6 +367,25 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Add a device through your own cloud (design/sync.md, provisional): the provider named, three steps. The other device
+ * asks from "Join a library from another device"; this one says yes.
+ */
+@Composable
+private fun CloudSteps(provider: org.inkstead.app.library.CloudProvider) {
+    val ink = LocalInkColors.current
+    val name = "\u2068" + org.inkstead.app.library.TransportText.providerName(provider) + "\u2069"
+    Column(Modifier.testTag("addThroughCloud")) {
+        Text(stringResource(R.string.sync_add_cloud_title, name), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        Spacer(Modifier.height(Spacing.s1))
+        Text(stringResource(R.string.sync_add_cloud_line, name), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        Spacer(Modifier.height(Spacing.s4))
+        Step(1, stringResource(R.string.sync_add_cloud_step1, name), stringResource(R.string.sync_add_cloud_step1_body))
+        Step(2, stringResource(R.string.sync_add_cloud_step2), stringResource(R.string.sync_add_cloud_step2_body, name))
+        Step(3, stringResource(R.string.sync_add_cloud_step3), stringResource(R.string.sync_add_cloud_step3_body))
     }
 }
 

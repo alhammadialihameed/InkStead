@@ -62,4 +62,20 @@
     <string name="recovery_pdf_failed">تعذّر حفظ الملف. جرّب مكانًا آخر.</string>
     <string name="diag_share">مشاركة</string>
     <string name="sync_add_another_way">إضافة طريقة أخرى</string>
+    <!-- Add a device through your own cloud (Ali's beta; design/sync.md, provisional, waiting for Ali). As HarmonyOS #849;
+         step 2 names Android's own row and button. -->
+    <string name="sync_add_cloud_title">إضافة جهاز عبر %1$s</string>
+    <string name="sync_add_cloud_line">تصل ملاحظاتك إلى أجهزتك الأخرى عبر %1$s. ينضم الجهاز من هناك، وتوافق أنت هنا.</string>
+    <string name="sync_add_cloud_step1">سجّل الدخول إلى %1$s على الجهاز الآخر</string>
+    <string name="sync_add_cloud_step1_body">بالحساب نفسه الموجود على هذا الجهاز.</string>
+    <string name="sync_add_cloud_step2">افتح Inkstead هناك واضغط ”الانضمام إلى مكتبة من جهاز آخر“</string>
+    <string name="sync_add_cloud_step2_body">في الإعدادات › المزامنة والأجهزة. ثم اضغط انضمام بجانب %1$s.</string>
+    <string name="sync_add_cloud_step3">اضغط إضافة هنا عندما يُطلب ذلك</string>
+    <string name="sync_add_cloud_step3_body">يعرض هذا الجهاز اسم الجهاز الآخر مع ستة أرقام. تحقّق من أن الشاشتين تعرضان الأرقام نفسها.</string>
+    <string name="sync_add_cloud_same_wifi">شبكة Wi-Fi نفسها؟ امسح رمزًا بدلًا من ذلك</string>
+    <string name="sync_waiting_for_you">بانتظارك</string>
+    <string name="sync_wants_to_join">يريد %1$s الانضمام</string>
+    <string name="sync_only_this_phone">هذا الهاتف فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو حاسوبك.</string>
+    <string name="sync_only_this_tablet">هذا الجهاز اللوحي فقط حتى الآن. أضف جهازًا للمزامنة مع هاتفك أو حاسوبك.</string>
+    <string name="sync_only_this_computer">هذا الحاسوب فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو هاتفك.</string>
 </resources>
