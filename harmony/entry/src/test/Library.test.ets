@@ -86,6 +86,8 @@ export default function libraryTest() {
       expect(lib.search('tag:physics', 20).length).assertEqual(2);
       expect(lib.search('pendulum -swings', 20).length).assertEqual(1);
       expect(lib.search('kind:notebook physics', 20).length).assertEqual(1);
+      // Flow 5 R10: type: is written now; kind: is still read.
+      expect(lib.search('type:notebook physics', 20).length).assertEqual(1);
       expect(lib.search('', 20).length).assertEqual(0);
     });
 

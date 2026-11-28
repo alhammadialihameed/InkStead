@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
+import { LibraryItem, SearchResults, SourceHit, TagCount } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
 import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
 import { clearHitInk, hitInkOf, HitInkShape, HitInkView } from '../search/HitInk';
 import { LibraryApi } from '../core/LibraryApi';
+import { AppSettings } from '../common/AppSettings';
+import { Breakpoints } from '../common/Breakpoints';
+import { inkSheet } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -28,7 +31,10 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkQuickSwitcherLook, InkSearchField, InkSelection, inkPanelShadow } from 'inkdesign';
+import {
+  InkButton, InkButtonVariant, InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField,
+  InkSelection, InkSettingsGroup, InkSettingsRow, InkSettingsRowKind
+} from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -49,9 +55,9 @@ class KindChip {
 
 const KIND_CHIPS: KindChip[] = [
   new KindChip('all', $r('app.string.filter_all'), ''),
-  new KindChip('note', $r('app.string.filter_notes'), 'kind:note'),
-  new KindChip('notebook', $r('app.string.filter_notebooks'), 'kind:notebook'),
-  new KindChip('file', $r('app.string.filter_files'), 'kind:file')
+  new KindChip('note', $r('app.string.filter_notes'), 'type:note'),
+  new KindChip('notebook', $r('app.string.filter_notebooks'), 'type:notebook'),
+  new KindChip('file', $r('app.string.filter_files'), 'type:file')
 ];
 
 /** A hit with its snippet split for highlighting. */
@@ -135,7 +141,7 @@ function sourceIcon(hit: SourceHit): string {
 
 /**
  * ORG-08 to ORG-10 and AUD-14 (design flow 5): one field with the query syntax of the core
- * (words, "phrase", OR, -word, tag:, path:, kind:, title:, in:handwriting, in:audio, in:pdf),
+ * (words, "phrase", OR, -word, tag:, path:, type: (kind: is read too), title:, in:handwriting, in:audio, in:pdf),
  * source tabs with counts, kind chips, and results grouped per item with where each hit is. A
  * hit opens where it was found. Results update as you type, after a short pause.
  */
@@ -153,6 +159,15 @@ export struct SearchView {
   /** Flow 4 P5: a reader's Look up › Search my notes ("<time>\n<words>"). */
   @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
   @State kind: string = 'all';
+  /** Flow 5 R8 (Ali, 26 Nov 2026): Folder and Tag filters beside Kind (Source is the tabs); one value each, since
+   *  several of one kind narrow together in the core. */
+  @State folderPaths: string[] = [];
+  @State folderPick: string = '';
+  @State tagNames: string[] = [];
+  @State tagPick: string = '';
+  /** Flow 5 R9: on a phone the filters are one Filters sheet, with Clear all and Show N results. */
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @State filtersSheet: boolean = false;
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];
   @State rows: GroupRow[] = [];
@@ -170,7 +185,139 @@ export struct SearchView {
   }
 
   aboutToAppear(): void {
+    this.loadFilters();
     this.onSearchFor();
+  }
+
+  private loadFilters(): void {
+    try {
+      const api = LibraryApi.of(getContext(this));
+      this.folderPaths = api.allFolders({ field: 'name', ascending: true, foldersFirst: true })
+        .map((f: LibraryItem) => f.path);
+      this.tagNames = api.tags().map((t: TagCount) => t.tag);
+    } catch (e) {
+      this.folderPaths = [];
+      this.tagNames = [];
+    }
+  }
+
+  private activeFilters(): number {
+    return (this.kind !== 'all' ? 1 : 0) + (this.folderPick.length > 0 ? 1 : 0) + (this.tagPick.length > 0 ? 1 : 0);
+  }
+
+  /** R9: Kind, Folder and Tag in one sheet; each choice applies at once, Show N results closes it. */
+  @Builder
+  filtersSheetContent() {
+    Column({ space: Spacing.s4 }) {
+      Scroll() {
+        Column({ space: Spacing.s3 }) {
+          InkSettingsGroup({ header: $r('app.string.search_filter_kind'), rows: (): void => this.kindRows() })
+          if (this.folderPaths.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_folder'), rows: (): void => this.folderRows() })
+          }
+          if (this.tagNames.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_tag'), rows: (): void => this.tagRows() })
+          }
+        }
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      Row({ space: Spacing.s3 }) {
+        InkButton({
+          label: $r('app.string.search_clear_all'),
+          variant: InkButtonVariant.QUIET,
+          available: this.activeFilters() > 0,
+          controlId: 'searchFiltersClear',
+          onTap: () => {
+            this.kind = 'all';
+            this.folderPick = '';
+            this.tagPick = '';
+            this.runSearch();
+          }
+        })
+        Blank()
+        InkButton({
+          label: $r('app.string.search_show_results', this.hits.length.toLocaleString(AppSettings.localeTag())),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'searchFiltersShow',
+          onTap: () => {
+            this.filtersSheet = false;
+          }
+        })
+      }
+      .width('100%')
+    }
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s6))
+    .height('100%')
+    .id('searchFiltersSheet')
+  }
+
+  @Builder
+  kindRows() {
+    ForEach(KIND_CHIPS, (chip: KindChip, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: chip.label,
+        on: this.kind === chip.id,
+        group: 'searchKind',
+        divider: i < KIND_CHIPS.length - 1,
+        controlId: `filterKind-${chip.id}`,
+        onTap: () => {
+          this.kind = chip.id;
+          this.runSearch();
+        }
+      })
+    }, (chip: KindChip) => `${chip.id}|${this.kind === chip.id}`)
+  }
+
+  @Builder
+  folderRows() {
+    ForEach(this.folderPaths, (f: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: f,
+        on: this.folderPick === f,
+        group: 'searchFolder',
+        divider: i < this.folderPaths.length - 1,
+        onTap: () => {
+          this.folderPick = this.folderPick === f ? '' : f;
+          this.runSearch();
+        }
+      })
+    }, (f: string) => `${f}|${this.folderPick === f}`)
+  }
+
+  @Builder
+  tagRows() {
+    ForEach(this.tagNames, (t: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: `#${t}`,
+        on: this.tagPick === t,
+        group: 'searchTag',
+        divider: i < this.tagNames.length - 1,
+        onTap: () => {
+          this.tagPick = this.tagPick === t ? '' : t;
+          this.runSearch();
+        }
+      })
+    }, (t: string) => `${t}|${this.tagPick === t}`)
+  }
+
+  /** The query the filters add: type:, "path:…" and tag:. */
+  private filterTerms(): string {
+    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
+    const terms: string[] = [];
+    if (chip !== undefined && chip.filter.length > 0) {
+      terms.push(chip.filter);
+    }
+    if (this.folderPick.length > 0) {
+      terms.push(`"path:${this.folderPick}"`);
+    }
+    if (this.tagPick.length > 0) {
+      terms.push(`tag:${this.tagPick}`);
+    }
+    return terms.join(' ');
   }
 
   /** The words a reader asked for, if they were asked for just now. */
@@ -244,6 +391,24 @@ export struct SearchView {
         .width('100%')
       }
 
+      if (Breakpoints.isPhone(this.breakpoint)) {
+        Row() {
+          InkButton({
+            label: this.activeFilters() > 0 ?
+              $r('app.string.search_filters_count', this.activeFilters().toLocaleString(AppSettings.localeTag())) :
+              $r('app.string.search_filters'),
+            variant: this.activeFilters() > 0 ? InkButtonVariant.PRIMARY : InkButtonVariant.SECONDARY,
+            controlId: 'searchFilters',
+            onTap: () => {
+              this.filtersSheet = true;
+            }
+          })
+        }
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      } else {
+      // Kind chips, then Folder and Tag (R8); the row scrolls when they don't fit.
+      Scroll() {
       Row({ space: Spacing.s2 }) {
         ForEach(KIND_CHIPS, (chip: KindChip) => {
           Text(chip.label)
@@ -261,9 +426,43 @@ export struct SearchView {
               this.runSearch();
             })
         }, (chip: KindChip) => chip.id)
+        if (this.folderPaths.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_folder'),
+            values: this.folderPaths.map((f: string) => new InkFilterValue(f, -1, f === this.folderPick)),
+            controlId: 'searchFolderFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.folderPick = checked ? this.folderPaths[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.folderPick = '';
+              this.runSearch();
+            }
+          })
+        }
+        if (this.tagNames.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_tag'),
+            values: this.tagNames.map((t: string) => new InkFilterValue(`#${t}`, -1, t === this.tagPick)),
+            controlId: 'searchTagFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.tagPick = checked ? this.tagNames[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.tagPick = '';
+              this.runSearch();
+            }
+          })
+        }
       }
-      .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      }
 
       if (this.waitingPages() > 0) {
         Text() {
@@ -348,6 +547,13 @@ export struct SearchView {
     .onAreaChange((_: Area, area: Area) => {
       this.areaWidth = Number(area.width);
     })
+    .bindSheet($$this.filtersSheet, this.filtersSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.search_filters') },
+      onDisappear: () => {
+        this.filtersSheet = false;
+      }
+    }))
   }
 
   private columnIndexes(): number[] {
@@ -533,8 +739,8 @@ export struct SearchView {
       this.searched = false;
       return;
     }
-    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
-    const full = chip !== undefined && chip.filter.length > 0 ? `${q} ${chip.filter}` : q;
+    const terms = this.filterTerms();
+    const full = terms.length > 0 ? `${q} ${terms}` : q;
     try {
       const r: SearchResults = LibraryApi.of(getContext(this)).searchAll(full, SEARCH_LIMIT);
       // A word on a scanned notebook page opens that page, marked.
