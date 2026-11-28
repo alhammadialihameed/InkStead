@@ -129,7 +129,7 @@ fun CanvasSelectionBar(
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
         // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
         // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
-        val phoneMore = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        val phoneMore = org.inkstead.app.ui.currentWidthClass().isCompact
         if (more && phoneMore) {
             SelectionMoreSheet(onDismiss = { more = false }) {
                 MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })

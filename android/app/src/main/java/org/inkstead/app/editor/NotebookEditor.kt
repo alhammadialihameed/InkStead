@@ -1785,7 +1785,7 @@ fun NotebookEditorScreen(
                 onClose = { showsHistory = false },
             )
         }
-        val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        val askOnPhone = org.inkstead.app.ui.currentWidthClass().isCompact
         if (askOnPhone && viewsOpen && noteViews != null) {
             org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = true, onClose = { viewsOpen = false })
         }

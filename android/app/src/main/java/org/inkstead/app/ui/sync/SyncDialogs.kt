@@ -314,7 +314,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                    if (LocalConfiguration.current.screenWidthDp >= 600) {
+                    if (!org.inkstead.app.ui.currentWidthClass().isCompact) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.CenterVertically) {
                             code(Modifier.weight(0.45f))
                             side(Modifier.weight(0.55f))
