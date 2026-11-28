@@ -37,10 +37,16 @@ final class SmartNotesUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch first in Settings › AI")
         XCTAssertFalse(element(app, "ai.settings.feature.askSelection").exists, "feature switches show while AI is off")
         XCTAssertFalse(element(app, "ai.settings.engine").exists, "the engine shows while AI is off")
-        if toggle.switches.firstMatch.exists {
-            toggle.switches.firstMatch.tap()
+        // The inner Switch can be in the tree with a zero frame: tap it only when it can be hit, else the toggle row.
+        let inner = toggle.switches.firstMatch
+        if inner.exists && inner.isHittable {
+            inner.tap()
         } else {
             toggle.tap()
+        }
+        // A tap on the row's label does not flip every Toggle: then the switch end of the row (trailing in English).
+        if !element(app, "ai.settings.feature.askSelection").waitForExistence(timeout: 2) {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
         XCTAssertTrue(element(app, "ai.settings.feature.askSelection").waitForExistence(timeout: 5), "no feature switches once AI is on")
         XCTAssertTrue(element(app, "ai.settings.feature.noteViews").exists, "no Note views switch")

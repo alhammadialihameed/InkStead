@@ -24,7 +24,7 @@ final class Flow14E2EUITests: XCTestCase {
         let app = launch()
         openSettingsGroup(app, "settings.group.audio")
         let ai = app.buttons["settings.ai"].firstMatch
-        scrollTo(ai, in: app, anchor: "settings.")
+        scrollTo(ai, in: app, near: "settings.speech")
         XCTAssertTrue(ai.exists, "no AI in Audio and AI")
         ai.tap()
         let local = app.descendants(matching: .any)["ai.engine.local"].firstMatch
@@ -78,16 +78,16 @@ final class Flow14E2EUITests: XCTestCase {
         group.tap()
     }
 
-    /// Scrolls the page holding an element whose identifier starts with `anchor` until `element` is hittable.
+    /// Scrolls the detail list until `element` is hittable, swiping on the row `near` (a row of that same list).
+    /// Not "any settings. id": on an iPad the first such id is settings.open in the sidebar, outside the list.
     @MainActor
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, anchor: String) {
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, near id: String) {
         _ = element.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(element.exists && element.isHittable) {
-            let near = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", anchor, "settings.group."))
-                .firstMatch
-            if near.exists { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            let near = app.descendants(matching: .any)[id].firstMatch
+            if near.exists && near.isHittable { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
             _ = element.waitForExistence(timeout: 1)
         }
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) not reached by scrolling the list")
     }
 }
