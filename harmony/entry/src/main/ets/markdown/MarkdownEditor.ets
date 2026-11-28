@@ -118,6 +118,8 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
+import { WebNoteChange, webNoteChanges, webNoteFailureOf, webNoteSource, webProperty } from '../document/WebNoteModel';
+import { WebNoteSaver } from '../document/WebNoteSaver';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
@@ -335,6 +337,17 @@ export struct MarkdownEditor {
   @State aiSheet: boolean = false;
   // M8: version history (ORG-12).
   @State historySheet: boolean = false;
+  /**
+   * DOC-16 (f4-m12 "Web page as a note", "Refresh from the web"): the page a note was saved from ('' for other notes),
+   * a refresh under way, and "The page changed" with the paragraphs that differ and the page's text now.
+   */
+  @State webSource: string = '';
+  @State webRefreshing: boolean = false;
+  @State webChangesSheet: boolean = false;
+  @State webChanges: WebNoteChange[] = [];
+  /** The `saved:` date of the note as shown ("16 Nov"), '' when it has none. */
+  @State webSavedOn: string = '';
+  private webFresh: string = '';
   // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
   @State infoTab: string = 'info';
   @State graphCover: boolean = false;
@@ -502,8 +515,14 @@ export struct MarkdownEditor {
               }
               if (this.mode === 'reading') {
                 this.readingView()
+                if (this.webSource.length > 0) {
+                  this.webNoteBar()
+                }
               } else {
                 this.textEditor()
+                if (this.webSource.length > 0 && !this.pickerOpen) {
+                  this.webNoteBar()
+                }
                 if (this.pickerOpen) {
                   // Link suggestions: a bar (design/motion.md).
                   Column() {
@@ -590,6 +609,14 @@ export struct MarkdownEditor {
         dragBar: true,
         onDisappear: () => {
           this.aiSheet = false;
+        }
+      }))
+      .bindSheet($$this.webChangesSheet, this.webChangesContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        title: { title: $r('app.string.web_note_changed_title') },
+        onDisappear: () => {
+          this.webChangesSheet = false;
         }
       }))
 
@@ -2128,6 +2155,162 @@ export struct MarkdownEditor {
     this.restyleTimer = setTimeout(() => this.refresh(false), RESTYLE_DELAY_MS);
   }
 
+  // DOC-16: Refresh from the web
+
+  /** Under a note saved from the web (f4-m12 "Web page as a note"): Refresh from the web, and how the page was kept. */
+  @Builder
+  webNoteBar() {
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center,
+      space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
+      InkButton({
+        label: $r('app.string.web_note_refresh'),
+        variant: InkButtonVariant.SECONDARY,
+        available: !this.webRefreshing,
+        controlId: 'webRefresh',
+        onTap: () => this.refreshFromWeb()
+      })
+      if (this.webRefreshing) {
+        LoadingProgress()
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .color(this.c().accent)
+          .accessibilityText($r('app.string.web_import_saving'))
+      }
+      Text($r('app.string.web_note_kept_as'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .flexShrink(1)
+    }
+    .width('100%')
+    .constraintSize({ maxWidth: READABLE_WIDTH })
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
+    .id('webNoteBar')
+  }
+
+  /** "The page changed" (f4-m12 "Refresh from the web"): what differs, Keep mine or Update the note. */
+  @Builder
+  webChangesContent() {
+    Column({ space: Spacing.s3 }) {
+      Scroll() {
+        Column({ space: Spacing.s3 }) {
+          Text(this.webSavedOn.length > 0 ?
+            $r('app.plural.web_note_changed_on', this.webChanges.length, this.webChanges.length, this.webSavedOn) :
+            $r('app.plural.web_note_changed', this.webChanges.length, this.webChanges.length))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .width('100%')
+          ForEach(this.webChanges, (change: WebNoteChange) => {
+            Column({ space: Spacing.s1 }) {
+              if (change.removed.length > 0) {
+                Text(`− ${change.removed}`)
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().danger)
+                  .width('100%')
+                  .accessibilityText($r('app.string.web_note_was', change.removed))
+              }
+              if (change.added.length > 0) {
+                Text(`+ ${change.added}`)
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().success)
+                  .width('100%')
+                  .accessibilityText($r('app.string.web_note_now', change.added))
+              }
+            }
+            .width('100%')
+          }, (change: WebNoteChange, i: number) => `${i}:${change.removed}:${change.added}`)
+          Text($r('app.string.web_note_changed_note'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+        }
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.None)
+
+      Row({ space: Spacing.s3 }) {
+        Column() {
+          InkButton({
+            label: $r('app.string.web_note_keep_mine'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'webKeepMine',
+            onTap: () => {
+              this.webChangesSheet = false;
+            }
+          })
+        }
+        .layoutWeight(1)
+        Column() {
+          InkButton({
+            label: $r('app.string.web_note_update'),
+            variant: InkButtonVariant.PRIMARY,
+            fill: true,
+            controlId: 'webUpdateNote',
+            onTap: () => this.updateFromWeb()
+          })
+        }
+        .layoutWeight(1)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s4))
+    .id('webChanges')
+  }
+
+  /** "Refresh from the web": the page fetched again (the person's own tap) and compared before anything changes. */
+  private refreshFromWeb(): void {
+    if (this.webRefreshing || !this.loaded) {
+      return;
+    }
+    this.webRefreshing = true;
+    // The core reads the note from its file.
+    this.session.saveNow();
+    const saved = this.session.text;
+    const path = this.session.path;
+    WebNoteSaver.refreshed(appLibrary(getContext(this)), path).then((now: string) => {
+      this.webRefreshing = false;
+      if (path !== this.session.path) {
+        return;
+      }
+      const changes = webNoteChanges(saved, now);
+      if (changes.length === 0) {
+        this.toast($r('app.string.web_note_unchanged'));
+        return;
+      }
+      const savedOn = webProperty(saved, 'saved');
+      this.webSavedOn = savedOn.length > 0 ? shortDateLabel(savedOn, langOf(AppSettings.languageTag())) : '';
+      this.webFresh = now;
+      this.webChanges = changes;
+      this.webChangesSheet = true;
+    }).catch((e: Error) => {
+      this.webRefreshing = false;
+      const message = errorText(e);
+      hilog.warn(0x0000, 'Inkstead', 'refreshWebNote failed: %{public}s', message);
+      this.toast(webNoteFailureOf(message) === 'offline' ? $r('app.string.web_note_refresh_offline') :
+        $r('app.string.web_import_load_failed'));
+    });
+  }
+
+  /** "Update the note": the page's text replaces the note's, as one step to undo; the old text stays in history. */
+  private updateFromWeb(): void {
+    this.webChangesSheet = false;
+    const fresh = this.webFresh;
+    this.webFresh = '';
+    if (fresh.length === 0) {
+      return;
+    }
+    // The text as it was becomes a version first (ORG-12), then the new one after the change.
+    this.session.saveNow();
+    this.checkpoint(this.session.path);
+    this.setNoteText(fresh);
+    this.session.saveNow();
+    this.checkpoint(this.session.path);
+  }
+
   @Builder
   historySheetContent() {
     if (this.historySheet) {
@@ -2878,6 +3061,7 @@ export struct MarkdownEditor {
   /** Reads the note's properties and the chips the live view draws under the title. */
   private readProps(text: string): void {
     this.props = noteProperties(text);
+    this.webSource = webNoteSource(text);
     this.chipItems = propertyChips(this.props);
     const dark = this.isDark();
     // #184: Simple has no chips; the properties stay in Note info.
