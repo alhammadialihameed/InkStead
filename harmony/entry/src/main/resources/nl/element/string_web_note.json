@@ -1,0 +1,96 @@
+{
+  "string": [
+    {
+      "name": "web_note_new_hint",
+      "value": "Als notitie of als PDF"
+    },
+    {
+      "name": "web_note_title",
+      "value": "Deze webpagina bewaren"
+    },
+    {
+      "name": "web_note_address",
+      "value": "Webadres"
+    },
+    {
+      "name": "web_note_as_note",
+      "value": "Als notitie bewaren"
+    },
+    {
+      "name": "web_note_as_note_line",
+      "value": "Overzichtelijke, doorzoekbare tekst met de afbeeldingen"
+    },
+    {
+      "name": "web_note_as_pdf",
+      "value": "Als PDF bewaren"
+    },
+    {
+      "name": "web_note_as_pdf_line",
+      "value": "Houdt de pagina zoals hij eruitziet"
+    },
+    {
+      "name": "web_note_remember",
+      "value": "Mijn keuze onthouden"
+    },
+    {
+      "name": "web_note_private",
+      "value": "De pagina opent zonder de cookies of aanmeldingen van je browser."
+    },
+    {
+      "name": "web_note_no_text",
+      "value": "Deze pagina heeft geen tekst om als notitie te bewaren. Bewaar hem als PDF."
+    },
+    {
+      "name": "web_note_offline",
+      "value": "Geen verbinding. De pagina wordt als notitie bewaard zodra je online bent."
+    },
+    {
+      "name": "doc_web_page_failed",
+      "value": "De webpagina kon niet worden bewaard."
+    },
+    {
+      "name": "web_note_saved_note",
+      "value": "Webpagina bewaard als notitie."
+    },
+    {
+      "name": "web_note_refresh",
+      "value": "Vernieuwen van het web"
+    },
+    {
+      "name": "web_note_kept_as",
+      "value": "Als tekst van de pagina bewaard; menu's en advertenties weggelaten."
+    },
+    {
+      "name": "web_note_changed_title",
+      "value": "De pagina is veranderd"
+    },
+    {
+      "name": "web_note_changed_note",
+      "value": "Je markeringen en handschrift blijven waar ze zijn. De oude tekst blijft in de versiegeschiedenis."
+    },
+    {
+      "name": "web_note_keep_mine",
+      "value": "De mijne houden"
+    },
+    {
+      "name": "web_note_update",
+      "value": "Notitie bijwerken"
+    },
+    {
+      "name": "web_note_unchanged",
+      "value": "De pagina is niet veranderd sinds je hem bewaarde."
+    },
+    {
+      "name": "web_note_refresh_offline",
+      "value": "Geen verbinding. Probeer het opnieuw als je online bent."
+    },
+    {
+      "name": "web_note_was",
+      "value": "Bewaard: %s"
+    },
+    {
+      "name": "web_note_now",
+      "value": "Nu: %s"
+    }
+  ]
+}
