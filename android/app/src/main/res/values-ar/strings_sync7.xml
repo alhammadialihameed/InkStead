@@ -79,4 +79,8 @@
     <string name="sync_only_this_phone">هذا الهاتف فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو حاسوبك.</string>
     <string name="sync_only_this_tablet">هذا الجهاز اللوحي فقط حتى الآن. أضف جهازًا للمزامنة مع هاتفك أو حاسوبك.</string>
     <string name="sync_only_this_computer">هذا الحاسوب فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو هاتفك.</string>
+    <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
+    <string name="sync_keys_missing_title">مفاتيح المزامنة لهذا الجهاز مفقودة</string>
+    <string name="sync_keys_missing_body">ملاحظاتك موجودة هنا كملفات. لمزامنة هذه المكتبة مجددًا، استعِدها برمز الاسترداد.</string>
+    <string name="sync_keys_locked">لا يمكن قراءة مفاتيح المزامنة بعد. افتح قفل هذا الجهاز.</string>
 </resources>

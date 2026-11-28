@@ -58,6 +58,10 @@ class StubSync(
 
     /** Folder sync over WebDAV (SYN-19): the server and user, null when off. */
     private var webDav: Pair<String, String>? = null
+
+    /** Tests: the running WebDAV sync stopped on plain http (#877). */
+    @Volatile
+    var webDavStoppedOnHttp = false
     private val authStates = HashMap<String, CloudProvider>()
 
     @Synchronized
@@ -279,12 +283,19 @@ class StubSync(
         return result
     }
 
-    /** Any server works with any password except "wrong". */
+    /**
+     * Any server works with any password except "wrong"; plain http:// only to a server on the
+     * person's own network, as in the core (#877).
+     */
     override fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus {
+        if (StubWebDav.needsHttps(url)) {
+            throw org.inkstead.app.library.InsecureTransportException("Use an https:// address. Plain http:// works only for a server on your own network.")
+        }
         if (password.isEmpty() || password == "wrong") throw IllegalStateException("sync: The server refused the user name or app password.")
         enableCloudlessSync(deviceName, platform)
         val result = synchronized(this) {
             webDav = url.trim() to user.trim()
+            webDavStoppedOnHttp = false
             decorated()
         }
         notifyStatus()
@@ -294,8 +305,11 @@ class StubSync(
     @Synchronized
     override fun webDavSyncAccount(): Pair<String, String>? = webDav
 
+    @Synchronized
+    override fun webDavNeedsHttps(): Boolean = webDav != null && webDavStoppedOnHttp
+
     override fun disableWebDavSync() {
-        val changed = synchronized(this) { (webDav != null).also { webDav = null } }
+        val changed = synchronized(this) { (webDav != null).also { webDav = null; webDavStoppedOnHttp = false } }
         if (changed) notifyStatus()
     }
 
@@ -388,5 +402,17 @@ class StubSync(
         /** [groups] groups of four Crockford base32 characters, joined with "-". */
         fun randomCode(groups: Int): String =
             (0 until groups).joinToString("-") { (0 until 4).map { CROCKFORD[random.nextInt(32)] }.joinToString("") }
+    }
+}
+
+/** The stub's stand-in for the core's plain-http rule (#877): http:// to a name or address that is not plainly local. */
+internal object StubWebDav {
+    fun needsHttps(url: String): Boolean {
+        val u = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+        if (u.scheme?.lowercase() != "http") return false
+        val host = u.host?.lowercase().orEmpty()
+        val local = host == "localhost" || host.endsWith(".local") || host.startsWith("127.") ||
+            host.startsWith("10.") || host.startsWith("192.168.")
+        return !local
     }
 }
