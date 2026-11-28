@@ -89,6 +89,8 @@ struct NotebookEditorView: View {
     @State private var showsViews = false
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
+    /// AUD-26: Listen to the notebook.
+    @State private var listenModel: ListenModel?
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
     /// Flow 2: the notebook's PDF on its way to the share sheet.
@@ -145,6 +147,11 @@ struct NotebookEditorView: View {
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
+                },
+                onListen: { service in
+                    model.flushSaves()
+                    listenModel = ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                              title: model.title, notebookID: model.notebookID)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
@@ -274,6 +281,9 @@ struct NotebookEditorView: View {
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
                 viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
             }
+        }
+        .sheet(item: $listenModel) { listen in
+            ListenPanel(model: listen) { listenModel = nil }
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
@@ -704,6 +714,8 @@ private struct EditorTitleBar: View {
     let onViews: () -> Void
     // M8
     let onHistory: () -> Void
+    /// AUD-26: Listen to the notebook.
+    let onListen: (AIService) -> Void
     // M9
     let onLockNow: (() -> Void)?
     // Flow 2: Share and Find in notebook.
@@ -1100,6 +1112,11 @@ private struct EditorTitleBar: View {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
             }
+        }
+        // AUD-26: the note read aloud with the device's voices (not an AI feature; "As a conversation" is).
+        if let service = aiService {
+            work.append(MoreRow(id: "editor.listen", title: Text(audio: "Listen"), symbol: "speaker.wave.2",
+                                kind: .action { onListen(service) }))
         }
         // Between Recordings and Read mode, as `e2-more` has it.
         work.append(MoreRow(id: "editor.replay", title: Text("Replay strokes"), symbol: "play.circle",

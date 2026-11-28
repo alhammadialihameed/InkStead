@@ -770,5 +770,15 @@ extension CoreAIService {
         guard let plan = plan as? CoreAIPlan else { return [] }
         return assistant.conversationScript(plan: plan.plan, noteLang: noteLang).map(ListenUtterance.init)
     }
+
+    func pickVoice(lang: String, voices: [ListenVoice], chosen: String?, region: String) -> String? {
+        aiPickVoice(lang: lang, voices: voices.map { AiVoice(id: $0.id, lang: $0.lang, quality: $0.quality) },
+                    chosen: chosen, region: region)
+    }
+
+    func conversationVoices(lang: String, voices: [ListenVoice], region: String) -> [String] {
+        aiConversationVoices(lang: lang, voices: voices.map { AiVoice(id: $0.id, lang: $0.lang, quality: $0.quality) },
+                             region: region)
+    }
 }
 #endif

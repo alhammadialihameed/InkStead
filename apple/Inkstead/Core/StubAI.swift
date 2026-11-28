@@ -483,4 +483,12 @@ extension StubAIService {
     }
 
     func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] { [] }
+
+    func pickVoice(lang: String, voices: [ListenVoice], chosen: String?, region: String) -> String? {
+        Self.fallbackVoice(lang: lang, voices: voices, chosen: chosen)
+    }
+
+    func conversationVoices(lang: String, voices: [ListenVoice], region: String) -> [String] {
+        Self.fallbackVoice(lang: lang, voices: voices, chosen: nil).map { [$0, $0] } ?? []
+    }
 }
