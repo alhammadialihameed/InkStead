@@ -30,6 +30,33 @@ final class CoreGapsUITests: XCTestCase {
         return app
     }
 
+    /// Done in Settings. On the iPhone Duo's cover a group's page shows only Back beside the tab bar, with Done on the
+    /// list (r23 Duo closed: "Failed to tap settings.done"): Back to the list first.
+    @MainActor
+    private func closeSettings(_ app: XCUIApplication) {
+        let done = app.buttons["settings.done"].firstMatch
+        let back = app.buttons["BackButton"].firstMatch
+        for _ in 0..<2 where !done.waitForExistence(timeout: 2) && back.exists { back.tap() }
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "no Done in Settings")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Settings stayed open")
+    }
+
+    /// Undo or Redo while annotating: the bar's button in the iPad layout, the first rows of More in the iPhone's (P2).
+    @MainActor
+    private func readerHistory(_ app: XCUIApplication, _ name: String, id: String) {
+        let bar = app.buttons[id].firstMatch
+        if bar.exists, bar.isHittable {
+            bar.tap()
+            return
+        }
+        app.buttons["pdf.more"].firstMatch.tap()
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(name) in More while annotating")
+        item.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 3), "More stayed open after \(name)")
+    }
+
     @MainActor
     private func openSidebar(_ id: String, _ app: XCUIApplication) {
         // The iPhone has no sidebar: Study and Tasks are tabs there (r16 iPhone: "sidebar.tasks not in the sidebar").
@@ -90,7 +117,7 @@ final class CoreGapsUITests: XCTestCase {
         add.tap()
         let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "is in your library")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice")
-        app.buttons["settings.done"].firstMatch.tap()
+        closeSettings(app)
         if phone { LibraryTestSteps.showAllNotes(app) }
         let copy = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
                                                     "library.notebook", "Welcome to Inkstead")).firstMatch
@@ -182,13 +209,36 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertFalse(kind.waitForExistence(timeout: 2))
 
         // Insert page after: from the strip, then delete it.
-        let insert = app.buttons["pdf.insertPage"].firstMatch
-        if !insert.waitForExistence(timeout: 3) { app.buttons["pdf.sidebar"].firstMatch.tap() }
-        XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Insert a page after this one")
-        insert.tap()
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        if tablet {
+            let insert = app.buttons["pdf.insertPage"].firstMatch
+            if !insert.waitForExistence(timeout: 3) { app.buttons["pdf.sidebar"].firstMatch.tap() }
+            XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Insert a page after this one")
+            insert.tap()
+        } else {
+            // The iPhone has no page strip: Insert page after is in the page's own menu, its chevron in Pages
+            // (decision 29 B; r20b iPhone: "no Insert a page after this one").
+            app.buttons["pdf.sidebar"].firstMatch.tap()
+            let pagesTab = app.buttons["pdf.sidebar.pages"].firstMatch
+            XCTAssertTrue(pagesTab.waitForExistence(timeout: 5), "no Pages tab")
+            pagesTab.tap()
+            let chevron = app.buttons["pdf.pages.menu"].firstMatch
+            XCTAssertTrue(chevron.waitForExistence(timeout: 5), "no page menu")
+            chevron.tap()
+            let insertAfter = app.buttons["Insert page after"].firstMatch
+            XCTAssertTrue(insertAfter.waitForExistence(timeout: 5), "no Insert page after in the page menu")
+            insertAfter.tap()
+        }
         let caption = app.descendants(matching: .any)["pdf.inserted.caption"].firstMatch
+        if !tablet {
+            // The panel covers the page on an iPhone: Done closes it, whether or not the caption is already in the
+            // tree under it (r22 iPhone: the panel stayed, so More was out of reach, "no Draw with finger").
+            let done = app.buttons["Done"].firstMatch
+            if done.waitForExistence(timeout: 3) { done.tap() }
+            XCTAssertTrue(app.buttons["pdf.sidebar.pages"].firstMatch.waitForNonExistence(timeout: 5), "the Pages panel stayed open")
+        }
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "the inserted page is not shown")
-        XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it")
+        if tablet { XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it") }
         shot("pdf-inserted-page", app)
 
         // Writing on it with the reader's pen (a finger, as on the simulator).
@@ -204,16 +254,20 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["pdf.undo"].firstMatch.exists, "Undo shows while reading")
         annotate.tap()
         XCTAssertTrue(annotate.waitForSelection(true), "Annotate did not turn on")
-        XCTAssertTrue(app.buttons["pdf.undo"].firstMatch.waitForExistence(timeout: 3), "no Undo while annotating")
+        // In the bar in the iPad layout; first in More in the iPhone's (P2, r23 iPhone: "no Undo while annotating").
+        // There the taps below go through More, which is the check.
+        if app.windows.firstMatch.frame.width >= 560 {
+            XCTAssertTrue(app.buttons["pdf.undo"].firstMatch.waitForExistence(timeout: 3), "no Undo while annotating")
+        }
         let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
             .press(forDuration: 0.1, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35)))
         XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "the stroke is not on the inserted page")
         shot("pdf-inserted-page-ink", app)
-        app.buttons["pdf.undo"].firstMatch.tap()
+        readerHistory(app, "Undo", id: "pdf.undo")
         XCTAssertNotEqual(paper.value as? String, "Ink strokes: 1", "undo did not take the stroke off")
-        app.buttons["pdf.redo"].firstMatch.tap()
+        readerHistory(app, "Redo", id: "pdf.redo")
         XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "redo did not bring the stroke back")
         app.buttons["pdf.annotate"].firstMatch.tap()
         app.buttons["pdf.inserted.delete"].firstMatch.tap()
@@ -240,7 +294,7 @@ final class CoreGapsUITests: XCTestCase {
         // The underline is among the notes.
         app.buttons["pdf.sidebar.notes"].firstMatch.tap()
         sleep(1)
-        XCTAssertFalse(app.staticTexts["No notes yet"].firstMatch.exists, "the underline is not among the notes")
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.notes.none"].firstMatch.exists, "the underline is not among the notes")
         shot("pdf-notes", app)
     }
 
