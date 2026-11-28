@@ -34,15 +34,18 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         showAllNotes(app)
         let notebooks = app.buttons.matching(identifier: "library.notebook")
         XCTAssertTrue(notebooks.firstMatch.waitForExistence(timeout: 15), "the new library has no sample notebook")
-        let before = notebooks.count
 
         EditorPage.openNewNotebook(app)
         XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 15), "the new notebook did not open")
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 10), "no page in the new notebook")
+        let title = app.staticTexts["editor.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "the new notebook has no title")
+        let name = title.label
 
         app.buttons["editor.back"].firstMatch.tap()
-        XCTAssertTrue(notebooks.firstMatch.waitForExistence(timeout: 10), "Back did not reach All notes")
-        XCTAssertTrue(wait { notebooks.count == before + 1 }, "All notes lists \(notebooks.count) notebooks, not \(before + 1)")
+        // By its name: All notes is a lazy grid, newest first, so a count of tiles counts only what is on screen.
+        let listed = notebooks.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(listed.waitForExistence(timeout: 10), "All notes does not list \(name)")
     }
 
     // MARK: Flow 2, Editor
@@ -56,7 +59,7 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(before, 0, "the canvas tells no stroke count")
 
         EditorPage.point(app, canvas, 0.3, 0.2).press(forDuration: 0.1, thenDragTo: EditorPage.point(app, canvas, 0.7, 0.25))
-        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not added: \(strokes(canvas))")
+        XCTAssertTrue(waitUntil { self.strokes(canvas) == before + 1 }, "the stroke was not added: \(strokes(canvas))")
         XCTAssertTrue(app.buttons["editor.undo"].firstMatch.isEnabled, "the stroke is not on the undo stack")
 
         // Back saves the notebook and closes it.
@@ -69,7 +72,7 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         app.launch()
         canvas = app.otherElements["editor.canvas"].firstMatch
         if !canvas.waitForExistence(timeout: 5) { canvas = PhoneLibrary.openNotebook(app) }
-        XCTAssertTrue(wait(timeout: 10) { self.strokes(canvas) == before + 1 },
+        XCTAssertTrue(waitUntil(timeout: 10) { self.strokes(canvas) == before + 1 },
                       "the stroke was not saved: \(strokes(canvas)) strokes, \(before + 1) expected")
     }
 
@@ -80,11 +83,8 @@ final class Phase4FlowsE2EUITests: XCTestCase {
     @MainActor
     func testFlow4PDFHighlightIsKeptAfterClosing() {
         let app = launch(["-demo.coreGaps"])
-        showAllNotes(app)
-        let pdf = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
-        reveal(pdf, in: app)
-        XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
-        pdf.tap()
+        // The file tile only: a note can carry the same word (r16).
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "the PDF is not in the library")
         waitForPDF(app)
 
         let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
@@ -99,8 +99,7 @@ final class Phase4FlowsE2EUITests: XCTestCase {
 
         // Closed and opened again: the mark is kept.
         app.buttons["pdf.back"].firstMatch.tap()
-        XCTAssertTrue(pdf.waitForExistence(timeout: 10), "Back did not reach the library")
-        pdf.tap()
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "Back did not reach the library")
         waitForPDF(app)
         line.tap()
         let kind = app.otherElements["pdf.highlight.kind"].firstMatch
@@ -117,8 +116,9 @@ final class Phase4FlowsE2EUITests: XCTestCase {
     func testFlow9NewTaskIsListedAndTicked() {
         let app = launch()
         if PhoneLibrary.usesTabletShell(app) {
-            let tasks = app.buttons["sidebar.tasks"].firstMatch
-            for _ in 0..<4 where !(tasks.exists && tasks.isHittable) { app.swipeUp() }
+            // The sidebar list scrolls only with a press and a slow drag inside it (SidebarList).
+            LibraryTestSteps.showSidebar(app)
+            let tasks = SidebarList.row(app, "sidebar.tasks")
             XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar")
             tasks.tap()
         } else {
@@ -155,15 +155,10 @@ final class Phase4FlowsE2EUITests: XCTestCase {
     func testFlow10ScanSaveAndFindTheRecognizedText() {
         let app = launch(["-scan.samples"])
         showAllNotes(app)
-        let new = app.descendants(matching: .any).matching(identifier: "library.new").firstMatch
-        XCTAssertTrue(new.waitForExistence(timeout: 10), "no New in the library")
-        new.tap()
-        let scan = app.buttons["new.scan"].firstMatch
-        // Under New › More once the New menu is the decided one (#771); at the top before that.
-        let more = app.buttons["new.more"].firstMatch
-        if !scan.waitForExistence(timeout: 3), more.exists { more.tap() }
-        XCTAssertTrue(scan.waitForExistence(timeout: 5), "Scan not in the New menu")
-        scan.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "library.new").firstMatch.waitForExistence(timeout: 10),
+                      "no New in the library")
+        // New › More › Scan document; by its words where a nested menu hides the id (the iPhone, the open Duo).
+        LibraryTestSteps.newItem(app, "new.scan").tap()
 
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
@@ -206,15 +201,15 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(before, 0, "the canvas tells no stroke count")
 
         drag(app, canvas, from: CGVector(dx: 0.2, dy: 0.4), to: CGVector(dx: 0.7, dy: 0.4))
-        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the pen kept no stroke: \(strokes(canvas))")
+        XCTAssertTrue(waitUntil { self.strokes(canvas) == before + 1 }, "the pen kept no stroke: \(strokes(canvas))")
 
         // The precise eraser, down through the middle: two pieces.
         pick(app, "tool.eraser")
         drag(app, canvas, from: CGVector(dx: 0.45, dy: 0.3), to: CGVector(dx: 0.45, dy: 0.5))
-        XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "the eraser did not cut the stroke: \(strokes(canvas))")
+        XCTAssertTrue(waitUntil { self.strokes(canvas) == before + 2 }, "the eraser did not cut the stroke: \(strokes(canvas))")
         Thread.sleep(forTimeInterval: 0.5)
         app.buttons["editor.undo"].firstMatch.tap()
-        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "Undo did not bring the stroke back whole: \(strokes(canvas))")
+        XCTAssertTrue(waitUntil { self.strokes(canvas) == before + 1 }, "Undo did not bring the stroke back whole: \(strokes(canvas))")
     }
 
     // MARK: Flow 13, Trash
@@ -258,7 +253,10 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         app.launchArguments += extra + UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        // Settings is in the sidebar in the tablet shell, which can be hidden.
+        let settings = app.buttons["settings.open"].firstMatch
+        if !settings.waitForExistence(timeout: 10) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         return app
     }
 
@@ -268,13 +266,7 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         if PhoneLibrary.usesTabletShell(app) {
             let library = app.buttons["workspace.library"]
             if library.exists, library.isHittable { library.tap() }
-            let allNotes = app.buttons["sidebar.allNotes"].firstMatch
-            // At the top of the sidebar: swiped back to after a trip to its end (Trash).
-            for _ in 0..<4 where (allNotes.exists && !allNotes.isHittable) || (!allNotes.exists && app.buttons["sidebar.trash"].exists) {
-                let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sidebar.")).firstMatch
-                if anchor.exists { anchor.swipeDown(velocity: .slow) } else { break }
-            }
-            if allNotes.waitForExistence(timeout: 3), allNotes.isHittable { allNotes.tap() }
+            LibraryTestSteps.showAllNotes(app)
             return
         }
         let allNotes = app.buttons["notes.allNotes"].firstMatch
@@ -293,11 +285,8 @@ final class Phase4FlowsE2EUITests: XCTestCase {
     @MainActor
     private func openTrash(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
-            let trash = app.buttons["sidebar.trash"].firstMatch
-            for _ in 0..<4 where !(trash.exists && trash.isHittable) {
-                let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sidebar.")).firstMatch
-                if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp() }
-            }
+            LibraryTestSteps.showSidebar(app)
+            let trash = SidebarList.row(app, "sidebar.trash")
             XCTAssertTrue(trash.waitForExistence(timeout: 5), "no Trash in the sidebar")
             trash.tap()
             return
@@ -316,45 +305,10 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         trash.tap()
     }
 
-    /// Opens Settings and the group `id`: beside the list on an iPad, pushed on a phone.
-    @MainActor
-    private func openSettingsGroup(_ app: XCUIApplication, _ id: String) {
-        app.buttons["settings.open"].firstMatch.tap()
-        let group = app.buttons[id].firstMatch
-        // The groups are a List: rows past the bottom are made only once scrolled to. Swipe the list itself.
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = group.waitForExistence(timeout: 1)
-        }
-        XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) is not in Settings")
-        group.tap()
-    }
-
-    /// Scrolls the page holding an element whose identifier starts with `anchor` until `element` is hittable.
-    @MainActor
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, anchor: String) {
-        _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<6 where !(element.exists && element.isHittable) {
-            let near = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", anchor, "settings.group."))
-                .firstMatch
-            if near.exists { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = element.waitForExistence(timeout: 1)
-        }
-    }
-
-    /// Swipes the library until `element` shows (a long list or grid makes only what is in view).
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        _ = element.waitForExistence(timeout: 5)
-        for _ in 0..<4 where !(element.exists && element.isHittable) { app.swipeUp() }
-    }
-
     @MainActor
     private func waitForPDF(_ app: XCUIApplication) {
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
-        if !opened, app.staticTexts["This file can't be opened"].exists {
+        if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
             XCTFail("PDFium missing: this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
         }
         XCTAssertTrue(opened, "the PDF did not open")
@@ -377,14 +331,22 @@ final class Phase4FlowsE2EUITests: XCTestCase {
     }
 
     /// The page's stroke count, as the canvas tells VoiceOver ("N strokes…", or "Empty page" in any language).
+    @MainActor
     private func strokes(_ canvas: XCUIElement) -> Int {
         let value = canvas.value as? String ?? ""
         if let count = Int(value.split(separator: " ").first ?? "") { return count }
         return value.isEmpty ? -1 : 0
     }
 
-    private func wait(timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    /// Polls `condition` on the main actor until it holds or `timeout` passes. Not an NSPredicate block: that runs
+    /// off the main actor, and the conditions read XCUIElements (Swift 6).
+    @MainActor
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return condition()
     }
 }
