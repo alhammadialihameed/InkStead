@@ -298,7 +298,7 @@ fun NotebookEditorScreen(
                 service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
                     service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
             }.getOrDefault(false),
-            key = { aiSheets.keyFor(org.inkstead.app.ai.AiFeature.Summarize) },
+            key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize))) }.getOrNull() },
         )
     }
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
