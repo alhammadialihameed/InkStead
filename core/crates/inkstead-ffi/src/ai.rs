@@ -1856,10 +1856,17 @@ impl AiAssistant {
             .collect())
     }
 
-    /// "Add a web page" to the note's views. Blocking, and a network call:
-    /// ask first, as for "Save as note", and call it in the background.
-    /// Fails with `no-readable-part` for a page that is mostly script and
-    /// with `network: …` when the page could not be fetched.
+    /// "Add a web page" to the note's views: fetches the page once and keeps
+    /// its readable text. Fails with `no-readable-part` for a page that is
+    /// mostly script and with `network: …` when it could not be fetched.
+    ///
+    /// NEVER call it on the main thread: it blocks for up to 30 seconds.
+    /// Call it from a background task (Swift `Task.detached`, Kotlin
+    /// `Dispatchers.IO`), as for `saveWebNote`.
+    ///
+    /// Consent: only on the person's own request, when they typed or pasted
+    /// the address under "Add a web page" in the note's sources and chose
+    /// "Save as note" (DOC-16 step 1). Never on the app's own initiative.
     pub fn add_web_source(&self, path: String, url: String) -> Result<AiNoteSource, AiError> {
         Ok(self
             .inner

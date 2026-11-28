@@ -11,9 +11,9 @@
 //! encrypted when the note is.
 //!
 //! Adding a web source fetches the page once, the way "Save as note"
-//! does: the app asks before the network call, as it does for "Save as
-//! note", and the core only takes public addresses
-//! ([`crate::document::webnote::check_web_url`]).
+//! does, and only when the person asked for that page (see
+//! [`Assistant::add_web_source`]). The core only takes public addresses,
+//! also after redirects ([`crate::document::webnote::check_web_url`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -316,9 +316,19 @@ impl Assistant {
     /// "Add a web page" to the views of the note at `path`: fetches `url`
     /// once and keeps its readable part, without pictures, in
     /// `<Note>.views/Sources/`. The same address twice gives the source
-    /// already there. Blocking: the app asks before the network call, as
-    /// for "Save as note", and runs this in the background. Fails with
-    /// "no-readable-part" for a page that is mostly script.
+    /// already there. Fails with "no-readable-part" for a page that is
+    /// mostly script, and with "network: …" when it could not be fetched.
+    ///
+    /// Consent: call it only on the person's own request, when they typed
+    /// or pasted the address under "Add a web page" in the note's sources
+    /// and chose "Save as note" there (DOC-16 step 1, the same choice as for
+    /// a shared link). That choice is the consent: never call it on your
+    /// own (no prefetching, no refresh in the background). Only what an
+    /// anonymous visitor sees is fetched, with no cookies, and only public
+    /// addresses: every redirect is checked too, and names that resolve to
+    /// a local address are refused ([`HttpFetcher`](crate::document::webnote::HttpFetcher)).
+    ///
+    /// Blocking, up to 30 seconds: never call it on the main thread.
     pub fn add_web_source(
         &self,
         path: &str,

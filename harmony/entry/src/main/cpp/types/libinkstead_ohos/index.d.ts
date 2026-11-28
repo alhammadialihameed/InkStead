@@ -3253,8 +3253,10 @@ export interface AiAssistant {
   /** Flow 14 (S5): the note, or a notebook's pages, or the file, then the web pages added to the views. */
   noteSources(path: string): AiNoteSource[];
   /**
-   * "Add a web page" to the note's views: its readable text, kept in `<Note>.views/Sources/`.
-   * A network call: ask first, as for "Save as note". Rejects with `no-readable-part` or `network: …`.
+   * "Add a web page" to the note's views: its readable text, kept in `<Note>.views/Sources/`, on a worker thread.
+   * Consent: only on the person's own request, when they typed or pasted the address under "Add a web page"
+   * and chose "Save as note" (DOC-16 step 1); never on the app's own initiative.
+   * Rejects with `no-readable-part` or `network: …`.
    */
   addWebSource(path: string, url: string): Promise<AiNoteSource>;
   /** Takes a web source off the note's views (to the trash); the note's own sources can't be removed. */
