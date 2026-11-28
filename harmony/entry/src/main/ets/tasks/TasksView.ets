@@ -41,6 +41,8 @@ import {
   priorityLetter,
   viewFilters
 } from './TaskFlow9';
+import { TodoView } from './TodoView';
+import { CalendarView } from './CalendarView';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
@@ -134,6 +136,8 @@ export struct TasksView {
   @State correctBusy: boolean = false;
   @State correctFailed: boolean = false;
   @State pickerFields: TaskFields = { priority: 0 };
+  /** T4: 'todo' or 'calendar' while that file view shows inside Tasks; '' for the tasks. */
+  @State fileView: string = '';
   @State notificationsOff: boolean = false;
   @State missed: Reminder[] = [];
   @State newTask: string = '';
@@ -186,6 +190,15 @@ export struct TasksView {
 
   build() {
     Column() {
+      // Flow 9 T4 (Ali, 27 Nov 2026): todo.txt and calendar.txt open from the Views menu, inside Tasks, with Back.
+      if (this.fileView.length > 0) {
+        this.fileViewHead()
+        if (this.fileView === 'todo') {
+          TodoView()
+        } else {
+          CalendarView()
+        }
+      } else {
       this.headBar()
       if (this.notificationsOff && !this.notificationsClosed) {
         this.notificationsBanner()
@@ -227,6 +240,7 @@ export struct TasksView {
         .width('100%')
         .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s12))
         .id('taskList')
+      }
       }
     }
     .width('100%')
@@ -282,6 +296,13 @@ export struct TasksView {
           }
         })
       }
+      InkToolbarButton({
+        icon: IconPaths.listView,
+        label: $r('app.string.t9_views'),
+        controlId: 'tasksViews',
+        hasMenu: true,
+        menu: (): void => this.filesMenu()
+      })
       if (this.currentName.length > 0) {
         InkToolbarButton({
           icon: IconPaths.more,
@@ -316,6 +337,44 @@ export struct TasksView {
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
+  }
+
+  /** The file views' head: Back to Tasks and the file's name. */
+  @Builder
+  fileViewHead() {
+    Row({ space: Spacing.s2 }) {
+      InkToolbarButton({
+        icon: IconPaths.back,
+        label: $r('app.string.back'),
+        controlId: 'tasksFileBack',
+        onTap: () => {
+          this.fileView = '';
+        }
+      })
+      Text(this.fileView === 'todo' ? $r('app.string.kn_todo') : $r('app.string.kn_calendar'))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s1, Spacing.s1))
+  }
+
+  /** T4: the Views menu: the plain-text files the tasks also live in. */
+  @Builder
+  filesMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.kn_todo') })
+        .onClick(() => {
+          this.fileView = 'todo';
+        })
+        .id('viewsTodo')
+      MenuItem({ content: $r('app.string.kn_calendar') })
+        .onClick(() => {
+          this.fileView = 'calendar';
+        })
+        .id('viewsCalendar')
+    }
   }
 
   @Builder
