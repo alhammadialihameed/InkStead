@@ -1257,12 +1257,15 @@ fun NotebookEditorScreen(
                         // More tools at the end of the tray (flow 2 `e2-moretools`), with the canvas.
                         var moreToolsOpen by remember { mutableStateOf(false) }
                         var editTray by remember { mutableStateOf(false) }
+                        // The tools a narrow window's tray had no room for; More tools lists them (M3 sizes).
+                        var trayOverflow by remember { mutableStateOf<List<EditorTool>>(emptyList()) }
+                        val onTrayOverflow: (List<EditorTool>) -> Unit = { if (it != trayOverflow) trayOverflow = it }
                         val morePickers = cv?.let { rememberCanvasPickers(it) { show(context.getString(R.string.toast_edit_failed)) } }
                         val moreTools: (@Composable () -> Unit)? = if (cv != null && morePickers != null) {
                             {
                                 Box {
                                     MoreToolsButton(
-                                        selected = state.tool !in trayTools(trayTools, state.tool),
+                                        selected = state.tool !in trayTools(trayTools, state.tool) || state.tool in trayOverflow,
                                         vertical = placement.vertical,
                                     ) { moreToolsOpen = !moreToolsOpen }
                                     MoreToolsPanel(
@@ -1271,6 +1274,7 @@ fun NotebookEditorScreen(
                                         screen = cv,
                                         pickers = morePickers,
                                         trayTools = trayTools,
+                                        overflow = trayOverflow,
                                         onTool = onTrayTool,
                                         onEditTray = display?.let { { editTray = true } },
                                         onDismiss = { moreToolsOpen = false },
@@ -1289,6 +1293,7 @@ fun NotebookEditorScreen(
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                                 side = placement.takeIf { it.vertical },
                                 moreTools = moreTools,
+                                onOverflow = onTrayOverflow,
                                 modifier = Modifier
                                     .align(
                                         when (placement) {
@@ -1530,6 +1535,7 @@ fun NotebookEditorScreen(
                                 onToolPlaced = { tool, x -> toolCentres[tool] = x },
                                 fingerDrawing = fingerDraws to toggleFingerDrawing,
                                 moreTools = moreTools,
+                                onOverflow = onTrayOverflow,
                                 modifier = Modifier.clearOfFold(),
                             )
                         }
