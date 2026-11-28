@@ -11,6 +11,46 @@
     {
       "name": "reader_filter_notes",
       "value": "Notes"
+    },
+    {
+      "name": "reader_look_up",
+      "value": "Look up"
+    },
+    {
+      "name": "reader_search_book",
+      "value": "Search this book"
+    },
+    {
+      "name": "reader_search_notes",
+      "value": "Search my notes"
+    },
+    {
+      "name": "reader_search_web",
+      "value": "Search the web…"
+    },
+    {
+      "name": "reader_web_title",
+      "value": "Open the browser?"
+    },
+    {
+      "name": "reader_web_line",
+      "value": "The browser searches the web for “%s”. The words leave this device."
+    },
+    {
+      "name": "reader_open_browser",
+      "value": "Open browser"
+    },
+    {
+      "name": "doc_fields_filled",
+      "value": "%s of %s filled"
+    },
+    {
+      "name": "doc_field_previous",
+      "value": "Previous field"
+    },
+    {
+      "name": "doc_field_next",
+      "value": "Next field"
     }
   ]
 }
