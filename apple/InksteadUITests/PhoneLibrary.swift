@@ -162,7 +162,9 @@ enum PhoneLibrary {
         // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
         // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
         let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
-        for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
+        // At the largest text size a tile fills the screen's width and the notes come first: more swipes there
+        // (M12f iPhone, largest size: no notebook after six).
+        for attempt in 0..<14 where !(notebook.waitForExistence(timeout: attempt == 0 ? 3 : 1) && notebook.isHittable) {
             if grid.exists { grid.swipeUp() } else { app.swipeUp() }
         }
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
@@ -187,7 +189,9 @@ enum SidebarList {
         let card = app.buttons["sidebar.sync"].firstMatch
         func clear() -> Bool {
             guard row.exists, row.isHittable else { return false }
-            guard card.exists, card.frame.height > 0 else { return true }
+            // Settings is on the card itself, beside Sync (M12f iPad, largest size: never clear of it, so the list
+            // was dragged away from it).
+            guard id != "settings.open", card.exists, card.frame.height > 0 else { return true }
             return row.frame.maxY <= card.frame.minY - 4
         }
         for attempt in 0..<8 where !clear() {
@@ -201,7 +205,7 @@ enum SidebarList {
             // Down the list, or back up when the row is above the screen or four drags down found nothing: a list
             // left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar").
             let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
-            let (start, end): (CGFloat, CGFloat) = above || attempt >= 4 ? (0.3, 0.75) : (0.75, 0.3)
+            let (start, end): (CGFloat, CGFloat) = above || (!row.exists && attempt >= 4) ? (0.3, 0.75) : (0.75, 0.3)
             let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
             let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
             from.press(forDuration: 0.1, thenDragTo: to)
