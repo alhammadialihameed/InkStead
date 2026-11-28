@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -493,7 +492,8 @@ fun PlayerCapsule(
     hits: List<Long> = emptyList(),
 ) {
     val ink = LocalInkColors.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Phase 5 (Ali 2026-11-27): media timelines run left to right in every language, as time does on players.
+    val rtl = false
     val playing = state?.playing == true
     val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
     val position = state?.positionMs ?: 0
@@ -660,7 +660,8 @@ internal fun waveform(seed: Int, n: Int): List<Float> {
 @Composable
 fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: (Long) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Phase 5 (Ali 2026-11-27): media timelines run left to right in every language, as time does on players.
+    val rtl = false
     val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
     Surface(
         shape = RoundedCornerShape(26.dp),
