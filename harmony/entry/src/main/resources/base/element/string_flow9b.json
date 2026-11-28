@@ -267,6 +267,30 @@
     {
       "name": "t9_go_to_date",
       "value": "Go to a date…"
+    },
+    {
+      "name": "t9_date",
+      "value": "Date"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "Kept in %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "Open page %d"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "Show in todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "Mark as done"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "Mark as not done"
     }
   ]
 }

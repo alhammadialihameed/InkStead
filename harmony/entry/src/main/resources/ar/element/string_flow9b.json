@@ -267,6 +267,30 @@
     {
       "name": "t9_go_to_date",
       "value": "الانتقال إلى تاريخ…"
+    },
+    {
+      "name": "t9_date",
+      "value": "التاريخ"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "محفوظة في %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "فتح الصفحة %d"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "إظهار في todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "وضع علامة كمنجزة"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "وضع علامة كغير منجزة"
     }
   ]
 }

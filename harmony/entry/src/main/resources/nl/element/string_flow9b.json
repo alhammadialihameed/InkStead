@@ -267,6 +267,30 @@
     {
       "name": "t9_go_to_date",
       "value": "Naar een datum…"
+    },
+    {
+      "name": "t9_date",
+      "value": "Datum"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "Bewaard in %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "Pagina %d openen"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "Tonen in todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "Markeren als klaar"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "Markeren als niet klaar"
     }
   ]
 }
