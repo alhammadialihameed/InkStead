@@ -4029,7 +4029,8 @@ export struct NotebookEditor {
       // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
       compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
       // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
-      room: Math.max(0, this.viewW - 24),
+      // Half-folded: the larger half, so the tray sits wholly beside the crease.
+      room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
       onHidden: (tools: string[]) => {
         this.trayHidden = tools;
       },
