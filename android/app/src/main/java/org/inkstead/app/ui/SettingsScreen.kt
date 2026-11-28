@@ -5,7 +5,6 @@ package org.inkstead.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.Arrangement
@@ -290,14 +289,35 @@ private fun GroupContent(
                         scope = SettingScope.FollowsYou,
                     )
                     val language = settings.language
-                    LanguageChoice.entries.forEach { choice ->
-                        ChoiceRow(
-                            label = languageLabel(choice),
-                            selected = choice == language,
-                            onClick = { settings.updateLanguage(choice) },
-                            tag = "language-${choice.name}",
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        // Flow 8 (Android): the system's App language page, as the design shows it.
+                        val current = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
+                        val shown = LanguageChoice.entries.firstOrNull { it.tag != null && it.tag == current } ?: LanguageChoice.System
+                        org.inkstead.inkdesign.InkSettingsValueRow(
+                            title = stringResource(R.string.settings_language),
+                            value = languageLabel(shown),
+                            onClick = {
+                                val intent = android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                                runCatching { context.startActivity(intent) }.onFailure { settings.updateLanguage(language) }
+                            },
+                            modifier = Modifier.testTag("languageSystem"),
                         )
+                    } else {
+                        LanguageChoice.entries.forEach { choice ->
+                            ChoiceRow(
+                                label = languageLabel(choice),
+                                selected = choice == language,
+                                onClick = { settings.updateLanguage(choice) },
+                                tag = "language-${choice.name}",
+                            )
+                        }
                     }
+                    Text(
+                        stringResource(R.string.settings_language_footer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3),
+                    )
                 }
                 HorizontalDivider(color = ink.outline)
                 // Flow 8: what opens when Inkstead starts, and whether tabs open on their page.
@@ -921,8 +941,9 @@ private fun WelcomeNotebookRow() {
     ) {
         SettingTitle(
             stringResource(R.string.settings_welcome_notebook),
-            Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f),
+            Modifier.weight(1f),
             detail = stringResource(R.string.settings_welcome_notebook_detail),
+            enabled = enabled,
         )
         Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
     }
