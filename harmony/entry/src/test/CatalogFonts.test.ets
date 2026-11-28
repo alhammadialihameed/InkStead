@@ -13,7 +13,7 @@ export default function catalogFontsTest() {
   describe('CatalogFonts', () => {
     it('aKeptFamilyRegistersFromItsRegularFile', 0, () => {
       const family: KeptFont = {
-        id: 'test-garamond', name: 'Test Garamond', size: 3, used: true,
+        id: 'test-garamond', name: 'Test Garamond', size: 3, used: true, notes: 1,
         files: [{ style: 'bold', path: '/b.ttf' }, { style: 'regular', path: '/r.ttf' }]
       };
       expect(CatalogFonts.fileOf(family)).assertEqual('/r.ttf');

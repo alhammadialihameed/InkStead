@@ -18,6 +18,7 @@ import pageA11yTest from './PageA11y.test';
 import glideTest from './Glide.test';
 import listMirrorTest from './ListMirror.test';
 import catalogFontsTest from './CatalogFonts.test';
+import fontChoicesTest from './FontChoices.test';
 import wetInkTest from './WetInk.test';
 import editorModeTest from './EditorMode.test';
 import inkToolsTest from './InkTools.test';
@@ -195,6 +196,7 @@ export default function testsuite() {
   glideTest();
   listMirrorTest();
   catalogFontsTest();
+  fontChoicesTest();
   wetInkTest();
   appLockNowTest();
   linkWritesTest();
