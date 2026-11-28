@@ -73,8 +73,25 @@ final class PDFSelectionUITests: XCTestCase {
         app.buttons["pdf.highlight.done"].firstMatch.tap()
         XCTAssertTrue(editor(app).waitForNonExistence(timeout: 3), "Done did not close the editor")
 
-        // A tap on the highlight opens it again.
-        app.descendants(matching: .any)["pdf.pages"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
+        // A tap on the highlight opens it again. Once the sheet has gone and the page takes a tap: a tap while the
+        // sheet still closed landed on the reader's bar on the Duo's cover (r25: the reader closed).
+        let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: pages)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 5), .completed, "the page did not come back after Done")
+        Thread.sleep(forTimeInterval: 0.5)
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
+        if !editor(app).waitForExistence(timeout: 3) {
+            // Kept for the report: what the tap left on screen, then one more.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "after the tap on the highlight"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree after the tap on the highlight"
+            tree.lifetime = .keepAlways
+            add(tree)
+            if pages.exists, pages.isHittable { pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap() }
+        }
         XCTAssertTrue(editor(app).waitForExistence(timeout: 5), "a tap on the highlight did not open it")
     }
 
