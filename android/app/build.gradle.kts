@@ -7,6 +7,7 @@ import java.util.UUID
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 /**
@@ -407,7 +408,8 @@ val copyRenderAssets = tasks.register<Sync>("copyRenderAssets") {
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
-    compileSdk = 36
+    // 37: androidx.appfunctions 1.0.0 (ORG-20) asks for it (developer.android.com/ai/appfunctions/add-appfunctions). targetSdk stays 36.
+    compileSdk = 37
     // The NDK that strips the native libraries of a release (scripts/bundle-release.sh passes the
     // one the core was built with); without it AGP looks for its own default and packs them
     // unstripped.
@@ -591,6 +593,9 @@ android {
 }
 
 dependencies {
+    // ORG-20 App Functions (Android 16 and later): the runtime and its KSP compiler.
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.activity.compose)
     // Per-app language (AppCompatDelegate.setApplicationLocales, also below Android 13) and the
     // forced light or dark theme (setDefaultNightMode).

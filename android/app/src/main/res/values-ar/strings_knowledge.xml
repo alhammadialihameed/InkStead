@@ -446,4 +446,6 @@
     <string name="kb_show_in_todo">العرض في todo.txt</string>
     <string name="kb_mark_done">وضع علامة كمنجزة</string>
     <string name="kb_mark_open">إزالة علامة الإنجاز</string>
+    <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
+    <string name="assistant_functions_description">إنشاء الملاحظات والبحث عنها وفتحها، وبدء تسجيل</string>
 </resources>

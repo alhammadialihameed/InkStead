@@ -96,6 +96,12 @@ interface LibraryTransports : LanServiceSink {
     /** The WebDAV folder and user name this library syncs through, or null. */
     fun webDavSyncAccount(): Pair<String, String>? = null
 
+    /**
+     * Folder sync over WebDAV stopped on a plain-http address outside the person's own network
+     * (#877): Sync settings offers "Edit address".
+     */
+    fun webDavNeedsHttps(): Boolean = false
+
     /** Stops folder sync over WebDAV on this device. The folder on the server stays. */
     fun disableWebDavSync() = Unit
 }

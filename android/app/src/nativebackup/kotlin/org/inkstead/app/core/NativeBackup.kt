@@ -53,13 +53,16 @@ object NativeBackup : BackupSupport {
         mapped { ffiCheckFolderBackupPassword(folder, name, backupPassword) }
 
     override fun nextcloudStart(server: String): NextcloudStep =
-        ffiNextcloudLoginStart(server).let { NextcloudStep(it.loginUrl, it.pollEndpoint, it.pollToken) }
+        mapped { ffiNextcloudLoginStart(server) }.let { NextcloudStep(it.loginUrl, it.pollEndpoint, it.pollToken) }
 
     override fun nextcloudPoll(step: NextcloudStep): WebDavCredentials? =
-        ffiNextcloudLoginPoll(step.endpoint, step.token)?.let { WebDavCredentials(it.webdavUrl, it.loginName, it.appPassword) }
+        mapped { ffiNextcloudLoginPoll(step.endpoint, step.token) }?.let { WebDavCredentials(it.webdavUrl, it.loginName, it.appPassword) }
 }
 
-/** A wrong password or a locked backup as the encryption screens know them; the rest as they are. */
+/**
+ * A wrong password or a locked backup as the encryption screens know them, and a plain-http address
+ * as [org.inkstead.app.library.InsecureTransportException]; the rest as they are.
+ */
 private inline fun <T> mapped(block: () -> T): T =
     try {
         block()
@@ -67,6 +70,9 @@ private inline fun <T> mapped(block: () -> T): T =
         throw EncryptionException(EncryptionFailure.WrongPassword, e.detail)
     } catch (e: InksteadException.Locked) {
         throw EncryptionException(EncryptionFailure.Locked, e.detail)
+    } catch (e: InksteadException.InsecureTransport) {
+        // #877: plain http to a server outside the person's own network; the screen offers "Edit address".
+        throw org.inkstead.app.library.InsecureTransportException(e.detail)
     }
 
 private class NativeBackupService(private val lib: InkLibrary) : BackupService {
@@ -75,7 +81,7 @@ private class NativeBackupService(private val lib: InkLibrary) : BackupService {
     override fun settings(): BackupSettings = lib.backupSettings().toApp()
 
     override fun connect(url: String, user: String, password: String): BackupSettings =
-        lib.connectWebdav(url, user, password).toApp()
+        mapped { lib.connectWebdav(url, user, password) }.toApp()
 
     override fun disconnect() = lib.disconnectWebdav()
 
