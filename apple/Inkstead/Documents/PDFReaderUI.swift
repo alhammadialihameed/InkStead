@@ -621,7 +621,6 @@ struct PDFReaderView: View {
                 InkMenuItemButton {
                     showsSearch = true
                 } label: { Label("Search", systemImage: "magnifyingglass") }
-                .accessibilityIdentifier("pdf.more.search")
                 InkMenuItemButton { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 InkMenuItemButton { model.toggleBookmark(page: model.currentPage) } label: {
                     Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page",
