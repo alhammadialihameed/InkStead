@@ -28,7 +28,9 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
-import { StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline } from './StubCore';
+import {
+  StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
+} from './StubCore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
@@ -1034,6 +1036,18 @@ export function itemKindOf(kind: string): ItemKind {
     return k as ItemKind;
   }
   return 'file';
+}
+
+/** UI-28: the core's search address for `text` in `template` (`%s`): one line, at most 300 characters, encoded. */
+export function selectionSearchUrl(template: string, text: string): string {
+  if (isNativeCore() && typeof inkstead.selectionSearchUrl === 'function') {
+    try {
+      return inkstead.selectionSearchUrl(template, text);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: selectionSearchUrl failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return stubSelectionSearchUrl(template, text);
 }
 
 /** Spans for source and live styling, kinds normalized (see normalizeKind). */

@@ -50,6 +50,10 @@ import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, n
 import { LinkSheet, PdfExportSheet, StickerSheet, TablePicker } from '../canvas/InsertSheets';
 import { LayersPanel, OutlinePanel, SidebarTabs } from '../canvas/StructurePanels';
 import { TextBoxEditor } from '../canvas/TextBoxEditor';
+import { SelectionTool, toolOffered } from '../selection/SelectionText';
+import { selectionToolsOf } from '../selection/SelectionActions';
+import { SelectionToolsPresenter } from '../selection/SelectionTools';
+import { readPageForSearch } from './PageRecognizer';
 import { LaserPanel, MoreToolsPanel, ShapePanel, TapePanel } from '../canvas/ToolPanels';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
@@ -1568,7 +1572,9 @@ export struct NotebookEditor {
                 onCell: (cell: string) => {
                   this.editCell = cell;
                 },
-                onToast: (message: ResourceStr) => this.toast(message)
+                onToast: (message: ResourceStr) => this.toast(message),
+                toolsFor: (text: string) => selectionToolsOf(this.library, this.notebookPath, text, 'text-box'),
+                onSelectionTool: (tool: SelectionTool, text: string) => this.selectionTools().run(tool, text)
               })
             }
 
@@ -2746,6 +2752,13 @@ export struct NotebookEditor {
 
   /** Ask on the lasso: the words read in the selection's strokes, in reading order. */
   private openAsk(): void {
+    // Nothing read yet: the card asks about the selection without its words.
+    this.askText = this.selectedWords();
+    this.askOpen = true;
+  }
+
+  /** The words the page's recognition read in the lasso's strokes, in reading order ('' when none). */
+  private selectedWords(): string {
     const ids = new Set<string>(this.handle.input?.selection.strokes ?? []);
     let text = '';
     try {
@@ -2759,10 +2772,42 @@ export struct NotebookEditor {
           });
       }
     } catch (e) {
-      // Nothing read yet: the card asks about the selection without its words.
+      return '';
     }
-    this.askText = text;
-    this.askOpen = true;
+    return text;
+  }
+
+  /**
+   * UI-28: Look up, Translate or Search the web with the lassoed handwriting, read on the device first (Core Vision
+   * Kit, as Recognize this page and search read it). The core says what the words offer (as 'handwriting': no
+   * Replace, recognized handwriting isn't typed text) and gives the text handed over.
+   */
+  private handwritingTool(tool: SelectionTool): void {
+    const page = this.controller?.page;
+    if (page === undefined || (this.handle.input?.selection.strokes.length ?? 0) === 0) {
+      this.toast($r('app.string.selection_no_handwriting'));
+      return;
+    }
+    readPageForSearch(page).catch(() => false).then(() => {
+      const tools = selectionToolsOf(this.library, this.notebookPath, this.selectedWords(), 'handwriting');
+      if (tools === undefined || !(tools.lookUp || tools.translate || tools.searchWeb)) {
+        this.toast($r('app.string.selection_no_handwriting'));
+        return;
+      }
+      if (!toolOffered(tools, tool)) {
+        // Look up takes a word or a short phrase (the core's rule).
+        this.toast(tool === 'lookUp' ? $r('app.string.selection_look_up_short') :
+          $r('app.string.selection_no_handwriting'));
+        return;
+      }
+      this.selectionTools().run(tool, tools.text);
+    });
+  }
+
+  /** Look up, Translate and Search the web over this editor (UI-28). */
+  private selectionTools(): SelectionToolsPresenter {
+    return new SelectionToolsPresenter(getContext(this) as common.UIAbilityContext, this.c().accent,
+      (message: ResourceStr) => this.toast(message));
   }
 
   /** Put on page (S4): the answer on an open blue sticky note beside the selection; Undo takes it off. */
@@ -4841,6 +4886,15 @@ export struct NotebookEditor {
     switch (action) {
       case 'ask':
         this.openAsk();
+        break;
+      case 'lookUp':
+        this.handwritingTool('lookUp');
+        break;
+      case 'translate':
+        this.handwritingTool('translate');
+        break;
+      case 'searchWeb':
+        this.handwritingTool('searchWeb');
         break;
       case 'sticker':
         this.startPrompt('sticker', '');

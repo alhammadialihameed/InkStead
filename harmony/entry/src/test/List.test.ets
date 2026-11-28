@@ -6,6 +6,7 @@ import holdMenuTest from './HoldMenu.test';
 import liveMathTipTest from './LiveMathTip.test';
 import webNoteTest from './WebNote.test';
 import askRecordingTest from './AskRecording.test';
+import selectionToolsTest from './SelectionTools.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
@@ -221,4 +222,5 @@ export default function testsuite() {
   liveMathTipTest();
   webNoteTest();
   askRecordingTest();
+  selectionToolsTest();
 }
