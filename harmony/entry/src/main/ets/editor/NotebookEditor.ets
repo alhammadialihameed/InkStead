@@ -1203,9 +1203,10 @@ export struct NotebookEditor {
       }
       .height(36)
       .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(14) })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outlineStrong })
       .accessibilityText($r('app.string.audio_show_player'))
       .id('showPlayer')
       .onClick(() => {
@@ -1810,6 +1811,7 @@ export struct NotebookEditor {
       .fontColor(this.findScope === scope ? this.c().onAccent : this.c().onSurface)
       .constraintSize({ minHeight: 36 })
       .padding({ left: 10, right: 10 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(10)
       .backgroundColor(this.findScope === scope ? this.c().accent : Color.Transparent)
       .accessibilityRole(AccessibilityRoleType.RADIO)
@@ -1989,7 +1991,7 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
@@ -2053,7 +2055,7 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
@@ -2190,7 +2192,7 @@ export struct NotebookEditor {
       }
       .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: 24 })
+      .border({ width: 1, color: this.c().outline, radius: 24 }) // outline-ok: a bar container
       .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
       .id('quickPill')
     }
@@ -3118,9 +3120,10 @@ export struct NotebookEditor {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
-      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })
       .accessibilitySelected(on)
       .onClick(() => {
         this.controller?.setRightToLeft(direction === 'rtl');
@@ -3429,7 +3432,7 @@ export struct NotebookEditor {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outline }) // outline-ok: a popover container
     }
   }
 
@@ -3753,7 +3756,7 @@ export struct NotebookEditor {
     .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
     .borderRadius(30)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: the replay bar container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 12))
     .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
     .id('replayBar')
@@ -4844,7 +4847,7 @@ export struct NotebookEditor {
     }
     .padding({ left: 14, right: 14, top: 9, bottom: 9 })
     .borderRadius(20)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .backgroundColor(this.c().surfaceRaised)
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 6))
     .position({ x: '50%', y: 48 })

@@ -51,6 +51,7 @@ import {
   InkCheckbox,
   InkFilterMenuChip,
   InkFilterValue,
+  InkSelection,
   InkTextField,
   InkToolbarButton
 } from 'inkdesign';
@@ -449,7 +450,7 @@ export struct TasksView {
       .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
       .borderRadius(Radius.m)
       .backgroundColor(this.newDue === value ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.newDue === value ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.newDue === value))
       .accessibilityChecked(this.newDue === value)
       .onClick(() => {
         this.newDue = value;
@@ -564,7 +565,7 @@ export struct TasksView {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(Radius.m)
             .backgroundColor(this.current.includeDone ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: this.current.includeDone ? 0 : 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.current.includeDone))
             .accessibilityChecked(this.current.includeDone)
             .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
             .onClick(() => {
@@ -702,7 +703,7 @@ export struct TasksView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      .height(36)
+      .height(Size.hitTarget)
       .accessibilityGroup(true)
       .accessibilityDescription(this.folded.indexOf(g.id) >= 0 ? $r('app.string.kn_folded') : $r('app.string.kn_unfolded'))
       .onClick(() => {
@@ -716,6 +717,7 @@ export struct TasksView {
           .fontWeight(FontWeights.title)
           .fontColor(this.c().accent)
           .height(36)
+          .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
           .onClick(() => this.moveToToday(g.tasks))
           .id('moveToToday')
       }

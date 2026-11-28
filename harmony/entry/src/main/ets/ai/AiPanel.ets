@@ -20,7 +20,14 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkSegment,
+  InkSegmentedControl,
+  InkTextField
+} from 'inkdesign';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -222,31 +229,18 @@ export struct AiPanel {
 
   @Builder
   segments(choices: AiChoice[], current: string, enabled: boolean, onPick: (id: string) => void) {
-    Row({ space: 2 }) {
-      ForEach(choices, (choice: AiChoice) => {
-        Text(choice.label)
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(current === choice.id ? this.c().onAccentContainer : this.c().onSurface)
-          .textAlign(TextAlign.Center)
-          .maxLines(1)
-          .layoutWeight(1)
-          .height(Size.hitTarget - 8)
-          .borderRadius(Radius.m)
-          .backgroundColor(current === choice.id ? this.c().accentContainer : Color.Transparent)
-          .opacity(enabled ? 1 : 0.5)
-          .onClick(() => {
-            if (enabled) {
-              onPick(choice.id);
-            }
-          })
-          .id(`ai-${choice.id}`)
-      }, (choice: AiChoice) => choice.id)
-    }
-    .width('100%')
-    .padding(2)
-    .borderRadius(Radius.m + 2)
-    .backgroundColor(this.c().surfaceSunken)
+    // InkSegmentedControl: the accent pill reads on the track (harmony-contrast.md, 1c).
+    InkSegmentedControl({
+      segments: choices.map((choice: AiChoice): InkSegment => new InkSegment(choice.label)),
+      selected: Math.max(0, choices.findIndex((choice: AiChoice) => choice.id === current)),
+      available: enabled,
+      onSelect: (index: number) => {
+        // `available` blocks taps while off; `enabled` here would be the value at creation.
+        if (index >= 0 && index < choices.length) {
+          onPick(choices[index].id);
+        }
+      }
+    })
   }
 
   @Builder
@@ -351,10 +345,16 @@ export struct AiPanel {
 
   @Builder
   askBody() {
-    this.segments(this.path.length === 0 ? SCOPES.slice(1) : SCOPES, this.scope, this.stage !== 'running',
-      (id: string) => {
+    // One control per list: the control keeps the onSelect it was made with.
+    if (this.path.length === 0) {
+      this.segments(SCOPES.slice(1), this.scope, this.stage !== 'running', (id: string) => {
         this.scope = id;
       })
+    } else {
+      this.segments(SCOPES, this.scope, this.stage !== 'running', (id: string) => {
+        this.scope = id;
+      })
+    }
     this.noticeRows()
     if (this.entries.length === 0) {
       Text($r('app.string.ai_ask_intro'))

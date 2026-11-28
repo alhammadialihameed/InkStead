@@ -18,7 +18,7 @@ import {
   settingString
 } from './KnowledgeSettings';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch, InkTextField } from 'inkdesign';
+import { InkSelection, InkSwitch, InkTextField } from 'inkdesign';
 
 /** One row of the section: a switch, a text field, a number field or a two-way choice. */
 class SettingRow {
@@ -243,6 +243,9 @@ export struct KnowledgeSettingsSection {
       .fontSize(TypeSize.subhead)
       .fontColor(this.textOf(row, epoch) === value ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.textOf(row, epoch) === value ? this.c().accentContainer : this.c().surfaceSunken)
+      .border(InkSelection.controlEdge(this.c(), this.textOf(row, epoch) === value))
+      .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.textOf(row, epoch) === value)
       .borderRadius(Radius.full)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
       .onClick(() => {

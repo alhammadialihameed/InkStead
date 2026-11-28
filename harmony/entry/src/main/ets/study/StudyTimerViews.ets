@@ -247,6 +247,7 @@ export struct LeaveFocusButton {
             .fontColor(this.c().accent)
             .constraintSize({ minHeight: 40 })
             .onClick(() => FocusMode.request(false))
+            .responseRegion([{ x: 0, y: -4, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .accessibilityText($r('app.string.focus_leave'))
             .id('focusLeave')
         }
