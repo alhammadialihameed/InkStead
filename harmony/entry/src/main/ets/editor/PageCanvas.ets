@@ -136,7 +136,15 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkLiveMathAnswerLook, InkZoomWindowLook } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCardMarkLook,
+  InkEditBarLook,
+  InkLiveMathAnswerLook,
+  InkSelection,
+  InkZoomWindowLook
+} from 'inkdesign';
 import { ZOOM_HANDLE_VP, ZoomFrame, zoomFrameHit, ZoomWindow } from '../canvas/ZoomWindow';
 
 interface ScreenPoint {
@@ -307,6 +315,8 @@ export struct PageCanvas {
   onInsertImageAt: (x: number, y: number) => void = () => {
   };
   /** AUD-03: the dry layer replays these while a recording plays. */
+  /** Flow 14 S2: Ask first in the lasso bar (AI on, Ask about a selection on, an engine). */
+  @Prop askShown: boolean = false;
   @Prop replayActive: boolean = false;
   @Prop replayRec: string = '';
   @Prop replayMs: number = 0;
@@ -880,6 +890,10 @@ export struct PageCanvas {
 
   @Builder
   selectionActions() {
+    // Flow 14 S2 (Ali 2026-11-27): Ask first, with no "New" badge (the card and the More row introduce it).
+    if (this.askShown) {
+      this.barAction(IconPaths.sparkle, $r('app.string.ai_ask'), 'selectionAsk', () => this.onSelectionAction('ask'))
+    }
     // Each action says what it did, in the prototype's words (flow 2, Lasso).
     this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => {
       this.input?.cutSelection();
@@ -971,6 +985,8 @@ export struct PageCanvas {
       .padding({ left: 10, right: 10, top: 7, bottom: 7 })
       .borderRadius(8)
       .backgroundColor(this.lassoRect === rect ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.lassoRect === rect))
+      .accessibilitySelected(this.lassoRect === rect)
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .id(rect ? 'lassoRect' : 'lassoFree')
@@ -2845,7 +2861,7 @@ export struct PageCanvas {
     .width(230)
     .padding(Spacing.s1)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.m })
+    .border({ width: 1, color: this.c().outline, radius: Radius.m }) // outline-ok: a menu container
     .position({ x: Math.max(8, Math.min(this.viewW - 238, this.holdAt[0] * this.viewScale + this.ox - 115)),
       y: Math.max(8, this.holdAt[1] * this.viewScale + this.oy + 24) })
     .accessibilityText($r('app.string.canvas_hold_menu'))
@@ -2971,7 +2987,7 @@ export struct PageCanvas {
     }
     .padding(Spacing.s1)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.m })
+    .border({ width: 1, color: this.c().outline, radius: Radius.m }) // outline-ok: a menu container
     .position({ x: Math.max(8, this.menuAt[0] * this.viewScale + this.ox - 120),
       y: Math.max(8, this.menuAt[1] * this.viewScale + this.oy - Size.hitTarget - 16) })
     .id('longPressMenu')
@@ -3662,7 +3678,7 @@ export struct PageCanvas {
     .padding({ left: 14, right: 14, top: 8, bottom: 8 })
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(Radius.full)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .margin({ top: Spacing.s3 })
     .hitTestBehavior(HitTestMode.Transparent)
     .accessibilityLevel('yes')
@@ -3683,7 +3699,7 @@ export struct PageCanvas {
     .padding({ left: 12, right: 12, top: 7, bottom: 7 })
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(999)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .shadow({ radius: 12, color: 'rgba(16,32,34,0.14)', offsetY: 4 })
     .position({ x: Math.max(8, Math.min(this.viewW - 188, this.chipX - 90)), y: Math.max(8, this.chipY - 64) })
     .hitTestBehavior(HitTestMode.None)
@@ -3755,7 +3771,7 @@ export struct PageCanvas {
     .padding(16)
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(14)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a card container
     .shadow({ radius: 16, color: 'rgba(16,32,34,0.16)', offsetY: 6 })
     .position({ x: this.liveCardX, y: this.liveCardY })
     .translate({ y: this.liveCardAbove ? '-100%' : 0 })

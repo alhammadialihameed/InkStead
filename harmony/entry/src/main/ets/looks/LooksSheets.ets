@@ -30,7 +30,7 @@ import {
   onSwatch
 } from './LooksModel';
 import { colorLabel, coverLabel, FolderArt, isDark, symbolLabel, symbolResource } from './LooksViews';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection } from 'inkdesign';
 
 // M9 sheets: "Color and symbol" for a folder and "Cover" for a notebook. Changes apply at once;
 // Done closes. Drawn as overlays inside the screen, like the folder picker.
@@ -165,6 +165,7 @@ export struct ColorSymbolSheet {
     .height(SYMBOL_CELL)
     .borderRadius(Radius.m)
     .backgroundColor(this.symbol === name ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.symbol === name))
     .margin(Spacing.s1)
     .onClick(() => this.pickSymbol(name))
     .accessibilityText(symbolLabel(name))

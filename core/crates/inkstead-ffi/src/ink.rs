@@ -595,7 +595,7 @@ impl InkNotebook {
 }
 
 /// Page saves one at a time, from the copy to the written files (see [`InkPage::save`]).
-static PAGE_SAVES: Mutex<()> = Mutex::new(());
+pub(crate) static PAGE_SAVES: Mutex<()> = Mutex::new(());
 
 /// An open page. Safe to use from any thread; calls are serialized.
 #[derive(uniffi::Object)]

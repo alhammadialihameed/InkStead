@@ -12,6 +12,7 @@ import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '.
 import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
+import { NOW_PLAYING_ON, NOW_PLAYING_TITLE, NowPlaying } from '../audio/NowPlaying';
 import { IconPaths } from '../design/IconPaths';
 import { InkMotion, InkOpen, shelfReordered } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -25,7 +26,8 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { freeName, ItemSource, itemKey, LibraryDrag, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
-import { libraryFolderUnreachable } from '../core/CoreBridge';
+import { appLibrary, libraryFolderUnreachable } from '../core/CoreBridge';
+import { aiOf } from '../ai/AiDevice';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
@@ -57,7 +59,7 @@ import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import {
-  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, InkToolbarButton
+  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, inkPanelShadow, InkToolbarButton
 } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
@@ -180,6 +182,11 @@ export struct LibraryView {
   @State moveHere: string = NO_MOVE_TARGET;
   @State emptyNewMenuShown: boolean = false;
   @State exportMenuShown: boolean = false;
+  /** Flow 14 S1: the "Turn on AI features" card. */
+  @State aiCard: boolean = false;
+  @StorageProp('inkstead.aiSwitched') @Watch('readAiCard') aiSwitched: number = 0;
+  @StorageProp(NOW_PLAYING_TITLE) nowPlayingTitle: string = '';
+  @StorageProp(NOW_PLAYING_ON) nowPlayingOn: boolean = false;
   /** Phone: the item menu and New as sheets from the bottom (flow 1 `item-menu-phone`, `new-menu-phone`). */
   @State itemSheetShown: boolean = false;
   @State sheetItem: LibraryItem | null = null;
@@ -231,6 +238,7 @@ export struct LibraryView {
   private readonly closeTop: () => boolean = () => this.closeOverlay();
 
   aboutToAppear(): void {
+    this.readAiCard();
     LibraryOverlays.closer = this.closeTop;
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
@@ -443,6 +451,8 @@ export struct LibraryView {
         }
         if (this.showsReadyCard()) {
           this.readyBanner()
+        } else if (this.aiCard && this.folderPath.length === 0 && !this.selecting) {
+          this.aiCardBanner()
         }
         if (this.home && !this.selecting && this.folderPath.length === 0 && (this.itemCount > 0 || this.mounts.length > 0)) {
           NotesHome({
@@ -696,9 +706,63 @@ export struct LibraryView {
           }
         })
       }
+      // Flow 5 R11 (Ali 2026-11-27): the recording that plays on after its notebook closed.
+      if (this.nowPlayingTitle.length > 0 && !this.selecting) {
+        this.miniPlayer()
+      }
     }
     .width('100%')
     .layoutWeight(1)
+  }
+
+  /** The mini player: play or pause, the recording's title (opens its notebook) and close. */
+  @Builder
+  miniPlayer() {
+    Row({ space: Spacing.s1 }) {
+      InkToolbarButton({
+        icon: this.nowPlayingOn ? IconPaths.pause : IconPaths.play,
+        label: this.nowPlayingOn ? $r('app.string.audio_pause') : $r('app.string.audio_play'),
+        controlId: 'miniPlayerToggle',
+        onTap: () => NowPlaying.toggle()
+      })
+      Text(this.nowPlayingTitle)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .constraintSize({ minHeight: Size.hitTarget })
+        .onClick(() => this.openNowPlaying())
+        .id('miniPlayerTitle')
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.audio_stop'),
+        controlId: 'miniPlayerStop',
+        onTap: () => NowPlaying.stop()
+      })
+    }
+    .width('100%')
+    .constraintSize({ maxWidth: 560 })
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .margin({ left: Spacing.s3, right: Spacing.s3, bottom: Spacing.s3 })
+    .borderRadius(Size.hitTarget / 2 + 4)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a floating bar's container
+    .shadow(inkPanelShadow(false, 12))
+    .id('miniPlayer')
+  }
+
+  private openNowPlaying(): void {
+    const path = NowPlaying.notebook();
+    if (path.length === 0) {
+      return;
+    }
+    try {
+      this.onOpenItem(LibraryApi.of(getContext(this) as common.UIAbilityContext).raw().item(path));
+    } catch (e) {
+      NowPlaying.stop();
+    }
   }
 
   // Title bar actions (tablet) and the row under the title bar (phone)
@@ -1834,6 +1898,58 @@ export struct LibraryView {
    * Flow 1 `ready` (decided 26 Nov 2026): a success banner on top says where the library lives, with Got it. The
    * sample notebook's actions are in its own item menu (Open, Move to Trash).
    */
+  /**
+   * Flow 14 S1 (Ali, 27 Nov 2026): the library card that introduces AI features while they are off: "Turn on AI
+   * features for note views, summaries and questions. They run on this tablet." with Turn on / Not now (the core
+   * keeps it closed after Not now).
+   */
+  @Builder
+  aiCardBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.QUIET,
+        title: $r('app.string.ai_turn_on_row'),
+        message: this.onPhone() ? $r('app.string.ai_card_phone') : $r('app.string.ai_card_tablet'),
+        actionLabel: $r('app.string.ai_turn_on'),
+        closable: true,
+        closeLabel: $r('app.string.ai_not_now'),
+        controlId: 'aiCard',
+        onAction: () => {
+          const ai = aiOf(appLibrary(getContext(this)));
+          try {
+            ai?.setAiEnabled(true);
+            this.toast($r('app.string.ai_turned_on'));
+          } catch (e) {
+            this.fail('aiOn', e);
+          }
+          this.aiCard = false;
+          AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+        },
+        onClose: () => {
+          try {
+            aiOf(appLibrary(getContext(this)))?.closeAiCard();
+          } catch (e) {
+            // Shown again next time.
+          }
+          this.aiCard = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  /** The AI card shows while AI is off and the core still offers it (not managed off, not closed). */
+  private readAiCard(): void {
+    try {
+      const ai = aiOf(appLibrary(getContext(this)));
+      const state = ai?.aiState();
+      this.aiCard = state !== undefined && !state.enabled && !state.managedOff && state.showCard;
+    } catch (e) {
+      this.aiCard = false;
+    }
+  }
+
   @Builder
   readyBanner() {
     Column() {
@@ -1958,7 +2074,7 @@ export struct LibraryView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface)
+    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface) // selected-edge: the check circle marks it
     .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityDescription($r('app.string.a11y_item_actions'))

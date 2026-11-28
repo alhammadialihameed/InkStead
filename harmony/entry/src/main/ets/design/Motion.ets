@@ -48,10 +48,23 @@ export function motionOff(eink: boolean, systemScale: number): boolean {
   return eink || systemScale <= 0;
 }
 
+/**
+ * Flow 8: whether the app shows changes at once. E-ink always; Reduce motion "On" always; "Off"
+ * (a11y.reduceMotionOff) moves even when the system's animations are off; "System" follows the system.
+ */
+export function motionStill(eink: boolean, systemScale: number, reduce: boolean, forceOn: boolean): boolean {
+  if (eink || reduce) {
+    return true;
+  }
+  return !forceOn && motionOff(false, systemScale);
+}
+
 export class InkMotion {
   private static systemScale: number = 1;
   /** Settings › Accessibility › Reduce motion (flow 8): nothing slides or zooms. */
   static reduce: boolean = false;
+  /** Reduce motion "Off" (synced a11y.reduceMotionOff): the app moves even when the system's animations are off. */
+  static forceOn: boolean = false;
 
   /** Reads the system's animator duration scale; EntryAbility calls it on every foreground. */
   static readSystemScale(context: common.Context): void {
@@ -65,7 +78,7 @@ export class InkMotion {
 
   /** E-ink mode or animations off in the system: every change shows at once. */
   static isOff(): boolean {
-    return InkMotion.reduce || motionOff(DisplaySettings.eink(), InkMotion.systemScale);
+    return motionStill(DisplaySettings.eink(), InkMotion.systemScale, InkMotion.reduce, InkMotion.forceOn);
   }
 
   /** The named animation's curve: its spring, or its cubic-bezier for things arriving. */

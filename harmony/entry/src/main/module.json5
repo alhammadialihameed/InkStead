@@ -67,6 +67,9 @@
       {
         "name": "EntryAbility",
         "srcEntry": "./ets/entryability/EntryAbility.ets",
+        // HDS sizes: the smallest window the layouts are made for (sm starts at 320 vp).
+        "minWindowWidth": 320,
+        "minWindowHeight": 320,
         "description": "$string:EntryAbility_desc",
         "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",
@@ -128,6 +131,9 @@
       {
         "name": "WindowAbility",
         "srcEntry": "./ets/windowability/WindowAbility.ets",
+        // HDS sizes: the smallest window the layouts are made for (sm starts at 320 vp).
+        "minWindowWidth": 320,
+        "minWindowHeight": 320,
         "description": "$string:window_ability_desc",
         "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",

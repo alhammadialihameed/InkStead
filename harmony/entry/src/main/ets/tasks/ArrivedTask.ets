@@ -13,6 +13,8 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/KnowledgeSettings';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { laterTimes } from './TaskLine';
+import { msOf } from '../knowledge/Dates';
+import { inkDatePicker, inkMenu } from '../design/SheetStyle';
 import { taskPlace } from './TaskInk';
 import { appLibrary } from '../core/CoreBridge';
 import { AppSettings } from '../common/AppSettings';
@@ -111,12 +113,14 @@ export struct ArrivedTaskBar {
           controlId: 'arrivedDone',
           onTap: () => this.done()
         })
+        // T7 (Ali 2026-11-27): the notification keeps its Later; in the app, Later is a menu that
+        // ends with "Pick a date…".
         InkButton({
           label: $r('app.string.r2_opened_later'),
           variant: InkButtonVariant.SECONDARY,
-          controlId: 'arrivedLater',
-          onTap: () => this.later()
+          controlId: 'arrivedLater'
         })
+          .bindMenu(this.laterMenu(), inkMenu())
         InkButton({
           label: $r('app.string.r2_opened_tasks'),
           variant: InkButtonVariant.QUIET,
@@ -171,7 +175,30 @@ export struct ArrivedTaskBar {
     this.arrived = '';
   }
 
-  private later(): void {
+  @Builder
+  laterMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.kn_quick_in10') })
+        .onClick(() => this.later(0))
+        .id('arrivedLater10')
+      MenuItem({ content: $r('app.string.t9_in_an_hour') })
+        .onClick(() => this.later(1))
+        .id('arrivedLaterHour')
+      MenuItem({ content: $r('app.string.kn_quick_tomorrow') })
+        .onClick(() => this.later(2))
+        .id('arrivedLaterTomorrow')
+      MenuItem({ content: $r('app.string.t9_pick_date') })
+        .onClick(() => this.pickDate())
+        .id('arrivedLaterPick')
+    }
+  }
+
+  private morning(k: Knowledge): string {
+    return settingString(k.library(), KnowledgeKeys.TASKS_REMINDER_TIME, KnowledgeDefaults.REMINDER_TIME);
+  }
+
+  /** Later: in 10 minutes (0), in an hour (1) or tomorrow morning (2). */
+  private later(choice: number): void {
     const a = decodeArrival(this.arrived);
     if (a === undefined) {
       return;
@@ -179,14 +206,46 @@ export struct ArrivedTaskBar {
     const ctx = getContext(this) as common.UIAbilityContext;
     try {
       const k = Knowledge.of(ctx);
-      const morning = settingString(k.library(), KnowledgeKeys.TASKS_REMINDER_TIME, KnowledgeDefaults.REMINDER_TIME);
-      k.snoozeTask(a.task, laterTimes(Date.now(), morning)[1]);
-      bumpLibrary();
-      ReminderScheduler.sync(ctx);
-      promptAction.showToast({ message: $r('app.string.r2_opened_later_toast') });
+      this.moveTo(ctx, k, a.task, laterTimes(Date.now(), this.morning(k))[choice]);
     } catch (e) {
       // As above.
     }
     this.arrived = '';
   }
+
+  /** "Pick a date…": the morning reminder time on the day picked. */
+  private pickDate(): void {
+    const a = decodeArrival(this.arrived);
+    if (a === undefined) {
+      return;
+    }
+    const ctx = getContext(this) as common.UIAbilityContext;
+    const today = new Date();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    DatePickerDialog.show(inkDatePicker({
+      start: tomorrow,
+      selected: tomorrow,
+      onDateAccept: (value: Date) => {
+        try {
+          const k = Knowledge.of(ctx);
+          const iso = `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+          this.moveTo(ctx, k, a.task, msOf(iso, this.morning(k)));
+        } catch (e) {
+          // As above.
+        }
+        this.arrived = '';
+      }
+    }));
+  }
+
+  private moveTo(ctx: common.UIAbilityContext, k: Knowledge, task: string, at: number): void {
+    k.snoozeTask(task, at);
+    bumpLibrary();
+    ReminderScheduler.sync(ctx);
+    promptAction.showToast({ message: $r('app.string.t9_reminder_moved') });
+  }
+}
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
 }

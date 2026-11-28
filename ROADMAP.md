@@ -397,7 +397,10 @@ the rest with the flows in Phase 4.
 - [ ] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
   Functions, Celia and Intents Kit
 - [x] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
-- [ ] More shapes (PEN-33), a watercolor brush (PEN-34), circle to lasso (PEN-35)
+- [x] More shapes (PEN-33) and a watercolor brush (PEN-34): built on all three apps with the core's shape groups,
+  handles and watercolor (unit tests on each; on Android also an instrumented watercolor render test)
+- [ ] Circle to lasso (PEN-35): built on all three apps; Android still lacks the "Circle to select" switch under Pen
+  and handwriting
 - [ ] More fonts from Inkstead's own catalog (UI-27); look up, translate and search the web from a selection (UI-28)
 
 ## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
@@ -551,6 +554,10 @@ Devices:
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
   and every transition on a HarmonyOS tablet (none seen running yet)
+- [ ] Assistants on devices (ORG-20): Siri and Shortcuts on an iPhone and iPad, Gemini with App Functions and
+  App Actions on an Android 16 phone, Celia with Intents Kit on a HarmonyOS device, each in English, Dutch and
+  Arabic: new note, new notebook, open a note, find notes, start a recording; locked and encrypted notes are never
+  offered or named
 - [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
   scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
 - [ ] Sticky notes, videos and rotating pages on devices (PAG-26/27/28, #388 #392 #401): TalkBack reads a sticky

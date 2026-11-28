@@ -79,14 +79,15 @@ import {
   InkButton,
   InkButtonVariant,
   InkSearchField,
-  InkToolbarButton,
-  inkPanelShadow,
+  InkSelection,
   InkSettingsRow,
   InkSettingsRowKind,
   InkSlider,
   InkSwitch,
   InkTextField,
-  InkTextFieldKind
+  InkTextFieldKind,
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
@@ -573,7 +574,7 @@ export struct PdfReader {
     InkToolbarButton({
       icon: icon,
       label: label,
-      directional: id === 'docBack',
+      directional: id === 'docBack' || id === 'docUndo' || id === 'docRedo',
       on: this.barActive(id) ? true : undefined,
       available: this.barEnabled(id),
       controlId: id,
@@ -839,7 +840,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -976,6 +977,8 @@ export struct PdfReader {
               .fontWeight(this.editKind === kind ? FontWeights.headline : FontWeights.footnote)
               .fontColor(this.editKind === kind ? this.c().accent : this.c().onSurface)
               .backgroundColor(this.editKind === kind ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), this.editKind === kind))
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.s)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
               .accessibilitySelected(this.editKind === kind)
@@ -1380,6 +1383,7 @@ export struct PdfReader {
                 .padding(Spacing.s2)
                 .borderRadius(Radius.m)
                 .backgroundColor(i === this.activeHit ? this.c().accentContainer : Color.Transparent)
+                .border(InkSelection.edge(this.c(), i === this.activeHit))
                 .onClick(() => this.showHit(i))
               }
             }
@@ -1614,6 +1618,8 @@ export struct PdfReader {
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 2, color: this.c().accent })
       .accessibilityText($r('app.string.cg_margin_pull'))
+      // A 48 vp wide target around the 18 vp handle.
+      .responseRegion({ x: -15, y: 0, width: 48, height: '100%' })
       .onClick(() => this.openMargin())
       .gesture(PanGesture({ direction: PanDirection.Horizontal })
         .onActionStart(() => {
@@ -2417,7 +2423,7 @@ export struct PdfReader {
       .fontSize(TypeSize.footnote)
       .fontColor(this.searchScope === scope ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.searchScope === scope ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.searchScope === scope ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.searchScope === scope))
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
       .accessibilitySelected(this.searchScope === scope)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { TrayFit, trayFit } from './TrayFit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { PenPreset } from 'libinkstead_ohos.so';
 import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
@@ -37,19 +38,8 @@ import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
-  InkButton,
-  InkButtonVariant,
-  InkPenSwatch,
-  InkPenTile,
-  InkSlider,
-  InkSwitch,
-  InkTextField,
-  InkToolButton,
-  InkTrayColorWheel,
-  InkTrayPen,
-  InkTrayPenSlot,
-  InkWidthPicker,
-  InkWidthSlider
+  InkButton, InkButtonVariant, InkPenSwatch, InkPenTile, InkSelection, InkSlider, InkSwitch, InkTextField, InkToolButton,
+  InkTrayColorWheel, InkTrayPen, InkTrayPenSlot, InkWidthPicker, InkWidthSlider
 } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
@@ -65,13 +55,15 @@ const NO_SHADOW: ShadowOptions = { radius: 0 };
 @Component
 export struct ToolTray {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  @StorageProp('inkstead.toolbar') @Watch('reportHidden') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop vertical: boolean = false;
-  @Prop tool: string = 'ballpoint';
+  @Prop @Watch('reportHidden') tool: string = 'ballpoint';
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
-  @Prop compact: boolean = false;
+  @Prop @Watch('reportHidden') compact: boolean = false;
+  /** HDS sizes: the width the phone's floating tray may take; 0 = no limit. What doesn't fit goes into More. */
+  @Prop @Watch('reportHidden') room: number = 0;
   /** The M4 tools: art pen slot, ruler and the tools button. Off in the PDF reader. */
   @Prop canvasTools: boolean = false;
   @Prop artPen: string = 'calligraphy';
@@ -86,6 +78,9 @@ export struct ToolTray {
   };
   onTools: () => void = () => {
   };
+  /** The tools left out of the tray (they show in More). */
+  onHidden: (tools: string[]) => void = () => {
+  };
   onOpenPenBox: () => void = () => {
   };
 
@@ -99,7 +94,7 @@ export struct ToolTray {
         .width(this.side() + Spacing.s3)
       } else if (this.objects()) {
         // The prototype's tray (flow 2, Writing A2): 86 high, the tools standing in it.
-        Row({ space: this.compact ? 8 : 14 }) {
+        Row({ space: this.compact ? this.fit().gap : 14 }) {
           this.trayItems()
         }
         .alignItems(VerticalAlign.Bottom)
@@ -118,7 +113,7 @@ export struct ToolTray {
     .constraintSize({ maxWidth: '100%', maxHeight: '100%' })
     .borderRadius(this.objects() ? 30 : Radius.full)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: this.eink ? 2 : 1, color: this.c().outline })
+    .border({ width: this.eink ? 2 : 1, color: this.c().outline }) // outline-ok: the tray container
     // No shadow on e-ink: gray gradients are what the panel shows worst.
     .shadow(this.eink ? NO_SHADOW : ShadowStyle.OUTER_DEFAULT_SM)
     .id('toolTray')
@@ -126,29 +121,32 @@ export struct ToolTray {
 
   @Builder
   trayItems() {
-    ForEach(this.trayTools(), (tool: string) => {
+    ForEach(this.fit().tools, (tool: string) => {
       this.toolButton(tool)
     }, (tool: string) => tool)
 
     if (this.canvasTools) {
-      this.toggleButton('ruler')
+      if (this.fit().ruler) {
+        this.toggleButton('ruler')
+      }
       this.toggleButton('tools')
     }
 
-    Divider()
-      .vertical(!this.vertical)
-      .width(this.vertical ? 24 : 1)
-      .height(this.vertical ? 1 : 24)
-      .color(this.c().outline)
-      .margin({
-        top: this.vertical ? Spacing.s1 : 0,
-        bottom: this.vertical ? Spacing.s1 : 0,
-        left: this.vertical ? 0 : Spacing.s1,
-        right: this.vertical ? 0 : Spacing.s1
-      })
-      .alignSelf(ItemAlign.Center)
-
-    ForEach(TRAY_COLORS, (color: string) => {
+    if (this.fit().colors > 0) {
+      Divider()
+        .vertical(!this.vertical)
+        .width(this.vertical ? 24 : 1)
+        .height(this.vertical ? 1 : 24)
+        .color(this.c().outline)
+        .margin({
+          top: this.vertical ? Spacing.s1 : 0,
+          bottom: this.vertical ? Spacing.s1 : 0,
+          left: this.vertical ? 0 : Spacing.s1,
+          right: this.vertical ? 0 : Spacing.s1
+        })
+        .alignSelf(ItemAlign.Center)
+    }
+    ForEach(TRAY_COLORS.slice(0, this.fit().colors), (color: string) => {
       this.colorDot(color)
     }, (color: string) => color)
     // The color wheel: more colors and the pen's settings (the pen box).
@@ -157,6 +155,23 @@ export struct ToolTray {
       controlId: 'tool-penBox',
       onTap: () => this.onOpenPenBox()
     })
+  }
+
+  /**
+   * HDS sizes (28 Nov): on the phone's floating tray, tools that don't fit at 48 vp go into More
+   * (the Tools button) and colours into the pen box, instead of shrinking or scrolling away.
+   */
+  private fit(): TrayFit {
+    const fitted = this.compact && this.objects() && this.canvasTools && !this.vertical;
+    return trayFit(fitted ? this.room : 0, this.trayTools(), this.tool, TRAY_COLORS.length);
+  }
+
+  aboutToAppear(): void {
+    this.reportHidden();
+  }
+
+  private reportHidden(): void {
+    this.onHidden(this.fit().hidden);
   }
 
   /** The floating row shows the tools as the prototype's objects; e-ink and the rails keep icons. */
@@ -484,7 +499,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.tool === t))
             .onClick(() => this.onTool(t))
         }, (t: string) => t)
       }
@@ -512,7 +527,7 @@ export struct PenBox {
               .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
-              .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
+              .border(InkSelection.controlEdge(this.c(), this.lineStyle === st))
               .onClick(() => this.onLineStyle(st as LineStyle))
           }, (st: string) => st)
         }
@@ -564,7 +579,7 @@ export struct PenBox {
     .padding({ left: 18, right: 18, top: Spacing.s4, bottom: Spacing.s4 })
     .borderRadius(22)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('penBox')
   }
@@ -667,7 +682,7 @@ export struct PenBox {
           .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.wetnessIs(i) ? this.c().accentContainer : this.c().surface)
-          .border({ width: 1, color: this.wetnessIs(i) ? this.c().accentContainer : this.c().outline })
+          .border(InkSelection.controlEdge(this.c(), this.wetnessIs(i)))
           .onClick(() => this.onWetness(w))
       }, (w: number) => `${w}`)
     }
@@ -700,7 +715,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.fillMode === fill ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.fillMode === fill ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.fillMode === fill))
             .onClick(() => this.onFillMode(fill))
             .id(fill ? 'fillModeFill' : 'fillModeStroke')
         }, (fill: boolean) => `${fill}`)
@@ -798,6 +813,8 @@ export struct EraserPanel {
           .height(Size.hitTarget)
           .borderRadius(Radius.full)
           .backgroundColor(this.radius === r ? this.c().accentContainer : this.c().surface)
+          .border({ width: this.radius === r ? 2 : 0, color: this.c().accent })
+          .accessibilitySelected(this.radius === r)
           .onClick(() => this.onRadius(r))
         }, (r: number) => r.toString())
       }
@@ -838,7 +855,7 @@ export struct EraserPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('eraserPanel')
   }
@@ -854,7 +871,7 @@ export struct EraserPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.kindOn(kind)))
       .onClick(() => this.onFilter(kind))
   }
 
@@ -900,7 +917,7 @@ export struct EraserPanel {
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.partial === partial ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.partial === partial))
       .onClick(() => this.onPartial(partial))
   }
 

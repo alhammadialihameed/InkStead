@@ -74,6 +74,12 @@ export class AudioPrefs {
     AudioPrefs.set('audio.skipS', SKIP_MS / 1000);
     AudioPrefs.set('audio.speed', 1);
     AudioPrefs.set('audio.skipSilence', 0);
+    AudioPrefs.set('audio.keepPlaying', 1);
+  }
+
+  /** Flow 5 R11: playback goes on after leaving the notebook, with the library's mini player. On by default. */
+  static keepPlaying(): boolean {
+    return AudioPrefs.read('audio.keepPlaying', 1) === 1;
   }
 
   /** Skip silence in the player's options (flow 5), off until turned on. */

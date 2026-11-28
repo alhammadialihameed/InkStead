@@ -480,8 +480,8 @@ export struct InkSelectionMenu {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           Circle({ width: 22, height: 22 }).fill(color).stroke(this.look().colorEdge).strokeWidth(1)
         }
-        .width(44)
-        .height(44)
+        .width(InkTheme.hitTarget(this.mode()))
+        .height(InkTheme.hitTarget(this.mode()))
         .backgroundColor('#00000000')
         .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
         .accessibilityText(i < this.colorNames.length ?
@@ -495,7 +495,7 @@ export struct InkSelectionMenu {
         Button({ type: ButtonType.Normal, stateEffect: true }) {
           Text(a.label).fontSize(TypeSize.subhead).fontColor(a.available ? this.look().label : this.look().disabled)
         }
-        .height(44)
+        .height(InkTheme.hitTarget(this.mode()))
         .padding({ left: Spacing.s2, right: Spacing.s2 })
         .borderRadius(Radius.m)
         .backgroundColor('#00000000')
@@ -507,8 +507,8 @@ export struct InkSelectionMenu {
       Button({ type: ButtonType.Normal, stateEffect: true }) {
         InkIcon({ path: InkGlyphs.more, color: this.moreOpen ? this.look().openLabel : this.look().label, iconSize: 20 })
       }
-      .width(44)
-      .height(44)
+      .width(InkTheme.hitTarget(this.mode()))
+      .height(InkTheme.hitTarget(this.mode()))
       .borderRadius(Radius.m)
       .backgroundColor(this.moreOpen ? this.look().open : '#00000000')
       .border(this.moreOpen ? { width: 1.5, color: this.look().openEdge } : { width: 0 })
