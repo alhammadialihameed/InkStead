@@ -258,7 +258,7 @@ fun NotebookEditorScreen(
     // The tool the Tape pill goes back to when the tape is put away.
     var beforeTape by remember { mutableStateOf(EditorTool.Ballpoint) }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
-    val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
+    val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { text, action -> show(text, action) }
     val audioPlayer by org.inkstead.app.audio.AudioPlayer.state.collectAsState()
     // Flow 5: "Make flashcard" in the long-press menu on recorded ink makes a card from that ink.
     if (audio != null) {
@@ -1105,6 +1105,11 @@ fun NotebookEditorScreen(
                                             when (screen.state.prefs.sideButtonClick) {
                                                 "lasso" -> controller.selectTool(if (controller.state.tool == EditorTool.Lasso) EditorTool.of(controller.state.lastPen) else EditorTool.Lasso)
                                                 "previous" -> controller.selectTool(EditorTool.of(controller.state.lastPen))
+                                                // Z2: the color palette of the pen in hand (the pen box).
+                                                "palette" -> {
+                                                    if (controller.state.tool.pen == null) controller.selectTool(EditorTool.of(controller.state.lastPen))
+                                                    penBoxOpen = !penBoxOpen
+                                                }
                                             }
                                         }
                                     }
@@ -1580,7 +1585,11 @@ fun NotebookEditorScreen(
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
                         if (audio != null && !reading) {
                             FollowPage({ cv?.transform }) { t ->
-                                AudioOverlays(audio, surface, t, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
+                                AudioOverlays(
+                                    audio, surface, t, compact, state.selection,
+                                    findHits = if (findOpen) find.spokenShown else emptyList(),
+                                    bottomInset = if (placement == ToolbarPlacement.Floating) 18.dp + 86.dp + Spacing.s3 else Spacing.s4,
+                                )
                             }
                         }
                         // Flow 6, Make A2: quick mode is a pill over the page with the cards made here.
@@ -1620,6 +1629,8 @@ fun NotebookEditorScreen(
                         onDismiss = { audio.transcriptOpen = false },
                         show = { show(it) },
                         modifier = Modifier.width(420.dp),
+                        recordings = audio.recordings,
+                        onPick = { r -> audio.load(r, null, play = false) },
                     )
                 }
                 if (!compact && !reading && viewsOpen && noteViews != null) {

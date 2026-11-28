@@ -387,7 +387,7 @@ public struct InkGallery: View {
 
     private var chips: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            HStack(spacing: Tokens.Spacing.s2) {
+            InkFlowLayout(spacing: Tokens.Spacing.s2) {
                 InkChip(Text("Homework"), isOn: $homework).accessibilityIdentifier("gallery.chip.homework")
                 InkChip(Text("Exams"), isOn: $exams).accessibilityIdentifier("gallery.chip.exams")
                 Button("chemistry") {}.buttonStyle(.inkTag).accessibilityIdentifier("gallery.chip.tag")
