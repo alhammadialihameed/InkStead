@@ -11,6 +11,7 @@ import {
   parseRepeatRule,
   pickerFields,
   priorityChoiceOf,
+  priorityLetter,
   quickDaysOf,
   reminderLabelOf,
   repeatChoiceOf,
@@ -42,6 +43,16 @@ function task(text: string, source: string): TaskItem {
 
 export default function flow9bTest() {
   describe('Flow9b', () => {
+    // Flow 9 T1 (Ali, 27 Nov 2026): priority as letters: A high (and highest), B medium, C low (and lowest).
+    it('showsPriorityAsALetter', 0, () => {
+      expect(priorityLetter(1)).assertEqual('A');
+      expect(priorityLetter(2)).assertEqual('A');
+      expect(priorityLetter(3)).assertEqual('B');
+      expect(priorityLetter(4)).assertEqual('C');
+      expect(priorityLetter(5)).assertEqual('C');
+      expect(priorityLetter(0)).assertEqual('');
+    });
+
     it('writesDatesAsMain', 0, () => {
       expect(weekdayDateLabel('2026-10-23', 'en')).assertEqual('Fri, Oct 23');
       expect(dueLabelOf('2026-10-25', '2026-10-25', 'Today', 'Tomorrow', 'en')).assertEqual('Today');

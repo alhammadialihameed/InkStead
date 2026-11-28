@@ -1,6 +1,62 @@
 {
   "string": [
     {
+      "name": "speech_when_ask",
+      "value": "Ask"
+    },
+    {
+      "name": "speech_when_always",
+      "value": "Always"
+    },
+    {
+      "name": "speech_when_never",
+      "value": "Never"
+    },
+    {
+      "name": "speech_ask_title",
+      "value": "Transcribe this recording?"
+    },
+    {
+      "name": "speech_ask_line",
+      "value": "It's done on this device. You can always do it later from the recording's menu."
+    },
+    {
+      "name": "speech_ask_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "speech_ask_transcribe",
+      "value": "Transcribe"
+    },
+    {
+      "name": "search_filter_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "search_filter_tag",
+      "value": "Tag"
+    },
+    {
+      "name": "search_filters",
+      "value": "Filters"
+    },
+    {
+      "name": "search_filters_count",
+      "value": "Filters (%s)"
+    },
+    {
+      "name": "search_filter_kind",
+      "value": "Kind"
+    },
+    {
+      "name": "search_clear_all",
+      "value": "Clear all"
+    },
+    {
+      "name": "search_show_results",
+      "value": "Show %s results"
+    },
+    {
       "name": "audio_options",
       "value": "Playback options"
     },
@@ -87,6 +143,10 @@
     {
       "name": "transcript_speaker_talks",
       "value": "%s talks in %s of this recording."
+    },
+    {
+      "name": "aud_keep_playing",
+      "value": "Keep playing after leaving the notebook"
     }
   ]
 }

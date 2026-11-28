@@ -11,6 +11,7 @@ import {
   InkPoint,
   NotebookSummary,
   PageChange,
+  AiViewCopy,
   PageSummary,
   StrokeStyle,
   StrokeView
@@ -646,6 +647,19 @@ export class EditorController implements InkHost, QueueEditor {
       this.fail('reload pages', e as Error);
     }
     this.onStateChanged();
+  }
+
+  /**
+   * Copy to notes (flow 14, core/ai-view-sources): the view went on a page as one undo step. On the
+   * open page its change is drawn; on a new page the list reloads and that page opens.
+   */
+  applyViewCopy(copy: AiViewCopy): void {
+    if (copy.newPage || copy.pageId !== this.currentPageId()) {
+      this.refreshPages();
+      this.openPageAt(this.indexOfPage(copy.pageId, this.pageIndex));
+      return;
+    }
+    this.apply(copy.change);
   }
 
   /** The page before (-1) or after (1) the open one, or '' at either end. */

@@ -1357,6 +1357,105 @@ pub struct AiSavedView {
     pub from: String,
     pub engine: String,
     pub out_of_date: bool,
+    /// A notebook's page versions when the view was made, in page order.
+    pub page_versions: Vec<AiPageVersion>,
+}
+
+#[napi(object)]
+pub struct AiPageVersion {
+    pub page_id: String,
+    pub version: String,
+}
+
+/// "Page 3 changed".
+#[napi(object)]
+pub struct AiViewChange {
+    pub page_id: String,
+    pub page_number: u32,
+    /// `added`, `changed` or `removed`.
+    pub kind: String,
+}
+
+/// Where "Copy to notes" put a view on a notebook page.
+#[napi(object)]
+pub struct AiViewCopy {
+    pub page_id: String,
+    pub new_page: bool,
+    pub change: crate::ink::PageChange,
+}
+
+/// A source of a note's views (flow 14, S5).
+#[napi(object)]
+pub struct AiNoteSource {
+    /// `note`, `pdf`, `page:<page id>`, `recording:<audio path>`,
+    /// `picture:<picture path>` or `web:<file name>`.
+    pub id: String,
+    /// `note`, `page`, `pdf`, `recording`, `picture` or `web`.
+    pub kind: String,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+    pub url: Option<String>,
+    pub added_ms: i64,
+}
+
+fn note_source(s: ai::NoteSource) -> AiNoteSource {
+    AiNoteSource {
+        id: s.id,
+        kind: s.kind.as_str().to_owned(),
+        title: s.title,
+        path: s.path,
+        page_id: s.page_id,
+        url: s.url,
+        added_ms: s.added_ms,
+    }
+}
+
+/// One number of a view's legend.
+#[napi(object)]
+pub struct AiViewSource {
+    pub n: u32,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+}
+
+/// The numbers one line of a view cites; `line` counts from 0 after the
+/// view's properties (the `# Name` heading is line 0).
+#[napi(object)]
+pub struct AiViewLine {
+    pub line: u32,
+    pub refs: Vec<u32>,
+}
+
+#[napi(object)]
+pub struct AiViewSources {
+    pub legend: Vec<AiViewSource>,
+    pub lines: Vec<AiViewLine>,
+}
+
+/// "Add a web page" to a note's views, on a worker thread.
+pub struct AiWebSourceTask {
+    ai: Arc<ai::Assistant>,
+    path: String,
+    url: String,
+}
+
+impl Task for AiWebSourceTask {
+    type Output = ai::NoteSource;
+    type JsValue = AiNoteSource;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        ai_result(self.ai.add_web_source(
+            &self.path,
+            &self.url,
+            &inkstead_core::document::webnote::HttpFetcher,
+        ))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(note_source(output))
+    }
 }
 
 #[napi(object)]
@@ -1415,6 +1514,14 @@ impl AiAssistant {
                 from: v.from,
                 engine: v.engine,
                 out_of_date: v.out_of_date,
+                page_versions: v
+                    .page_versions
+                    .into_iter()
+                    .map(|p| AiPageVersion {
+                        page_id: p.page_id,
+                        version: p.version,
+                    })
+                    .collect(),
             })
             .collect())
     }
@@ -1422,6 +1529,104 @@ impl AiAssistant {
     #[napi]
     pub fn note_version(&self, path: String) -> Result<String> {
         ai_result(self.inner.note_version(&path))
+    }
+
+    /// The sources of the note's views: the note, or a notebook's pages,
+    /// or the file, then the web pages added to the views.
+    #[napi]
+    pub fn note_sources(&self, path: String) -> Result<Vec<AiNoteSource>> {
+        Ok(ai_result(self.inner.note_sources(&path))?
+            .into_iter()
+            .map(note_source)
+            .collect())
+    }
+
+    /// "Add a web page" to the note's views, on a worker thread. Rejects with
+    /// `no-readable-part` for a page that is mostly script and with
+    /// `network: …` when it could not be fetched.
+    ///
+    /// Consent: only on the person's own request, when they typed or pasted
+    /// the address under "Add a web page" in the note's sources and tapped
+    /// Add (DOC-16 step 1). Never on the app's own initiative.
+    #[napi(ts_return_type = "Promise<AiNoteSource>")]
+    pub fn add_web_source(&self, path: String, url: String) -> AsyncTask<AiWebSourceTask> {
+        AsyncTask::new(AiWebSourceTask {
+            ai: Arc::clone(&self.inner),
+            path,
+            url,
+        })
+    }
+
+    /// Takes a web source off the note's views (to the trash).
+    #[napi]
+    pub fn remove_source(&self, path: String, id: String) -> Result<()> {
+        ai_result(self.inner.remove_source(&path, &id))
+    }
+
+    /// "Copy to notes": the view, or `part` of it, as a callout. A Markdown
+    /// note gets it at the end (one undo step) and this returns null; a
+    /// notebook gets a text box on `pageId`, or on a new last page.
+    #[napi]
+    pub fn copy_view_to_note(
+        &self,
+        view_path: String,
+        target_path: String,
+        page_id: Option<String>,
+        part: Option<String>,
+    ) -> Result<Option<AiViewCopy>> {
+        Ok(ai_result(self.inner.copy_view_to_note(
+            &view_path,
+            &target_path,
+            page_id.as_deref(),
+            part.as_deref(),
+        ))?
+        .map(|c| AiViewCopy {
+            page_id: c.page_id,
+            new_page: c.new_page,
+            change: c.change.into(),
+        }))
+    }
+
+    /// "Page 3 changed": the notebook pages added, changed or removed since
+    /// the view was made; empty for other views and older ones.
+    #[napi]
+    pub fn view_changes(&self, view_path: String) -> Result<Vec<AiViewChange>> {
+        Ok(ai_result(self.inner.view_changes(&view_path))?
+            .into_iter()
+            .map(|c| AiViewChange {
+                page_id: c.page_id,
+                page_number: c.page_number,
+                kind: c.kind.as_str().to_owned(),
+            })
+            .collect())
+    }
+
+    /// The legend of a view and the numbers each of its lines cites. The legend is numbered
+    /// 1, 2, 3… in the order the view first cites its sources, with no gaps; the numbers in
+    /// the view's text are the same. Older views keep the numbers their links have.
+    #[napi]
+    pub fn view_sources(&self, view_path: String) -> Result<AiViewSources> {
+        let s = ai_result(self.inner.view_sources(&view_path))?;
+        Ok(AiViewSources {
+            legend: s
+                .legend
+                .into_iter()
+                .map(|v| AiViewSource {
+                    n: v.n,
+                    title: v.title,
+                    path: v.path,
+                    page_id: v.page_id,
+                })
+                .collect(),
+            lines: s
+                .lines
+                .into_iter()
+                .map(|l| AiViewLine {
+                    line: l.line,
+                    refs: l.refs,
+                })
+                .collect(),
+        })
     }
 
     #[napi]

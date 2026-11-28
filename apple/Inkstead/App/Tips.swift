@@ -97,7 +97,7 @@ final class Tips {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        isEnabled = defaults.flag(Self.enabledKey, default: true)
         seen = Set((defaults.stringArray(forKey: Self.seenKey) ?? []).compactMap(InkTip.init(rawValue:)))
     }
 
@@ -209,7 +209,7 @@ enum FirstNotebook {
     /// Whether the next new notebook is the first one. Only once; the tips
     /// switch turns this off too.
     static func claim(defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.object(forKey: Tips.enabledKey) as? Bool ?? true,
+        guard defaults.flag(Tips.enabledKey, default: true),
               !defaults.bool(forKey: doneKey) else { return false }
         defaults.set(true, forKey: doneKey)
         return true

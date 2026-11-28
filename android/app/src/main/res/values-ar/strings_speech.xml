@@ -244,4 +244,5 @@
     <string name="transcript_choose_recording">اختيار التسجيل</string>
     <string name="transcript_state_ready">النص جاهز</string>
     <string name="transcript_state_none">لا نص بعد</string>
+    <string name="transcript_rename_all_detail">يحصل كل مقطع لهذا المتحدث على الاسم الجديد.</string>
 </resources>

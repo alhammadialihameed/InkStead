@@ -237,8 +237,10 @@ export struct InkPanelChoice {
         }
         .layoutWeight(1)
         .height(36)
+        // 48 vp to tap around the 36 vp segment; the chosen one has an accent edge (contrast audit).
+        .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
         .backgroundColor(i === this.selected ? this.look().thumb : '#00000000')
-        .border(i === this.selected ? { width: 1, color: this.look().thumbEdge } : { width: 0 })
+        .border(i === this.selected ? { width: 1.5, color: InkTheme.colors(this.mode()).accent } : { width: 0 })
         .enabled(this.available)
         .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
         .accessibilityText(inkString(this.getUIContext().getHostContext(), label))
@@ -460,9 +462,9 @@ export struct InkPanelTile {
     Button({ type: ButtonType.Normal, stateEffect: true }) {
       this.art()
     }
-    .width(44)
-    .height(44)
-    .margin(2)
+    // 48 vp to tap (44 plus the margin did not count).
+    .width(InkTheme.hitTarget(this.mode()))
+    .height(InkTheme.hitTarget(this.mode()))
     .borderRadius(Radius.m)
     .backgroundColor(this.selected ? this.look().onFill :
       (this.kind === InkToolPanelKind.STICKER_PICKER ? this.look().fill : '#00000000'))

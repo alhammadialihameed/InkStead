@@ -143,6 +143,62 @@
     {
       "name": "pair_works_once_words",
       "value": "Werkt één keer, de komende 5 minuten · wacht op de woorden…"
+    },
+    {
+      "name": "sync_add_cloud_title",
+      "value": "Apparaat toevoegen via %s"
+    },
+    {
+      "name": "sync_add_cloud_line",
+      "value": "Je notities komen via %s op je andere apparaten. Een apparaat koppelt zich daar, en hier zeg je ja."
+    },
+    {
+      "name": "sync_add_cloud_step1",
+      "value": "Log op het andere apparaat in bij %s"
+    },
+    {
+      "name": "sync_add_cloud_step1_body",
+      "value": "Met hetzelfde account als op dit apparaat."
+    },
+    {
+      "name": "sync_add_cloud_step2",
+      "value": "Open daar Inkstead en tik op ‘Meedoen via je eigen cloud’"
+    },
+    {
+      "name": "sync_add_cloud_step2_body",
+      "value": "In Instellingen › Synchronisatie en apparaten, kies dan %s."
+    },
+    {
+      "name": "sync_add_cloud_step3",
+      "value": "Tik hier op Toevoegen als het vraagt"
+    },
+    {
+      "name": "sync_add_cloud_step3_body",
+      "value": "Dit apparaat toont de naam van het andere met zes cijfers. Controleer dat beide schermen dezelfde cijfers tonen."
+    },
+    {
+      "name": "sync_add_cloud_same_wifi",
+      "value": "Zelfde wifi? Scan dan een code"
+    },
+    {
+      "name": "sync_waiting_for_you",
+      "value": "Wacht op jou"
+    },
+    {
+      "name": "sync_wants_to_join",
+      "value": "%s wil meedoen"
+    },
+    {
+      "name": "sync_only_this_phone",
+      "value": "Nog alleen deze telefoon. Voeg een apparaat toe om met je tablet of computer te synchroniseren."
+    },
+    {
+      "name": "sync_only_this_tablet",
+      "value": "Nog alleen deze tablet. Voeg een apparaat toe om met je telefoon of computer te synchroniseren."
+    },
+    {
+      "name": "sync_only_this_computer",
+      "value": "Nog alleen deze computer. Voeg een apparaat toe om met je tablet of telefoon te synchroniseren."
     }
   ]
 }

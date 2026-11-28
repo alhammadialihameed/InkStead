@@ -1,6 +1,62 @@
 {
   "string": [
     {
+      "name": "speech_when_ask",
+      "value": "Vragen"
+    },
+    {
+      "name": "speech_when_always",
+      "value": "Altijd"
+    },
+    {
+      "name": "speech_when_never",
+      "value": "Nooit"
+    },
+    {
+      "name": "speech_ask_title",
+      "value": "Deze opname uitschrijven?"
+    },
+    {
+      "name": "speech_ask_line",
+      "value": "Dat gebeurt op dit apparaat. Je kunt het ook later doen vanuit het menu van de opname."
+    },
+    {
+      "name": "speech_ask_not_now",
+      "value": "Nu niet"
+    },
+    {
+      "name": "speech_ask_transcribe",
+      "value": "Uitschrijven"
+    },
+    {
+      "name": "search_filter_folder",
+      "value": "Map"
+    },
+    {
+      "name": "search_filter_tag",
+      "value": "Tag"
+    },
+    {
+      "name": "search_filters",
+      "value": "Filters"
+    },
+    {
+      "name": "search_filters_count",
+      "value": "Filters (%s)"
+    },
+    {
+      "name": "search_filter_kind",
+      "value": "Soort"
+    },
+    {
+      "name": "search_clear_all",
+      "value": "Alles wissen"
+    },
+    {
+      "name": "search_show_results",
+      "value": "%s resultaten tonen"
+    },
+    {
       "name": "audio_options",
       "value": "Afspeelopties"
     },
@@ -87,6 +143,10 @@
     {
       "name": "transcript_speaker_talks",
       "value": "%s praat in %s van deze opname."
+    },
+    {
+      "name": "aud_keep_playing",
+      "value": "Blijven afspelen na het verlaten van het notitieboek"
     }
   ]
 }

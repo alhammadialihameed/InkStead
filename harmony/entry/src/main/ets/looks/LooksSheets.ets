@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -30,7 +31,7 @@ import {
   onSwatch
 } from './LooksModel';
 import { colorLabel, coverLabel, FolderArt, isDark, symbolLabel, symbolResource } from './LooksViews';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection } from 'inkdesign';
 
 // M9 sheets: "Color and symbol" for a folder and "Cover" for a notebook. Changes apply at once;
 // Done closes. Drawn as overlays inside the screen, like the folder picker.
@@ -165,6 +166,7 @@ export struct ColorSymbolSheet {
     .height(SYMBOL_CELL)
     .borderRadius(Radius.m)
     .backgroundColor(this.symbol === name ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.symbol === name))
     .margin(Spacing.s1)
     .onClick(() => this.pickSymbol(name))
     .accessibilityText(symbolLabel(name))
@@ -515,7 +517,7 @@ function sectionTitle(title: Resource, c: ThemeColors) {
 
 function toast(message: Resource): void {
   try {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     hilog.warn(0x0000, 'Inkstead', 'toast failed');
   }

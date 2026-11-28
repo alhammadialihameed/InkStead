@@ -8,7 +8,7 @@ import { InkLibrary, SpeechJob, SpeechJobInput } from 'libinkstead_ohos.so';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { decodeForSpeech, hasAudioDecoder } from '../audio/AudioDecoder';
 import { pcmSource } from '../audio/AudioDecodeModel';
-import { jobOptions } from './SpeechModel';
+import { jobOptions, transcribeWhen } from './SpeechModel';
 import { pcmFileFor } from './VoiceRecorder';
 
 // The device's speech settings and the transcription queue runner (AUD-08). One job at a time:
@@ -26,6 +26,8 @@ export const SPEECH_VERSION_KEY: string = 'inkstead.speechVersion';
 export class SpeechKeys {
   static readonly RECORD_MODE: string = 'speech.recordMode';
   static readonly WHEN: string = 'speech.when';
+  /** Flow 5 R2: "While charging" under Always. */
+  static readonly WHILE_CHARGING: string = 'speech.whileCharging';
   static readonly LANGUAGE: string = 'speech.language';
   static readonly MODEL: string = 'speech.model';
   static readonly TRANSLATE: string = 'speech.translate';
@@ -42,7 +44,10 @@ export class SpeechKeys {
 /** The speech settings of this device, from preferences. */
 export class SpeechPrefs {
   recordMode: string = 'hold';
-  whenToRun: string = 'now';
+  /** 'ask', 'always' or 'never' (transcribeWhen). */
+  whenToRun: string = 'ask';
+  /** Always, but only while charging. */
+  whileCharging: boolean = false;
   language: string = 'auto';
   model: string = '';
   translate: boolean = false;
@@ -56,7 +61,9 @@ export class SpeechPrefs {
   static load(context: common.Context): SpeechPrefs {
     const p = new SpeechPrefs();
     p.recordMode = DeviceStore.get(context, SpeechKeys.RECORD_MODE, 'hold');
-    p.whenToRun = DeviceStore.get(context, SpeechKeys.WHEN, 'now');
+    const when = DeviceStore.get(context, SpeechKeys.WHEN, 'ask');
+    p.whenToRun = transcribeWhen(when);
+    p.whileCharging = when === 'charging' || DeviceStore.get(context, SpeechKeys.WHILE_CHARGING, 'false') === 'true';
     p.language = DeviceStore.get(context, SpeechKeys.LANGUAGE, 'auto');
     p.model = DeviceStore.get(context, SpeechKeys.MODEL, '');
     p.translate = DeviceStore.get(context, SpeechKeys.TRANSLATE, 'false') === 'true';
@@ -169,7 +176,7 @@ export class SpeechCenter {
     const p = SpeechPrefs.load(context);
     const charging = batteryInfo.chargingStatus === batteryInfo.BatteryChargeState.ENABLE ||
       batteryInfo.chargingStatus === batteryInfo.BatteryChargeState.FULL;
-    if (!force && p.whenToRun === 'charging' && !charging) {
+    if (!force && p.whenToRun === 'always' && p.whileCharging && !charging) {
       return;
     }
     const hot = thermal.getLevel() >= thermal.ThermalLevel.HOT;
@@ -192,7 +199,8 @@ export class SpeechCenter {
     } catch (e) {
       job = null;
     }
-    if (job === null || (!force && p.whenToRun === 'manual' && !job.user)) {
+    // Ask and Never run only what the person asked for; Always runs everything.
+    if (job === null || (!force && p.whenToRun !== 'always' && !job.user)) {
       return;
     }
     const current: SpeechJob = job;

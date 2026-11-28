@@ -3,6 +3,14 @@
     {
       "name": "focus_banner_line",
       "value": "التركيز · تنتظر علامات التبويب الأخرى والإشعارات حتى تغادر التركيز."
+    },
+    {
+      "name": "study_quiz_share",
+      "value": "مشاركة…"
+    },
+    {
+      "name": "study_quiz_save_files",
+      "value": "حفظ في الملفات"
     }
   ]
 }

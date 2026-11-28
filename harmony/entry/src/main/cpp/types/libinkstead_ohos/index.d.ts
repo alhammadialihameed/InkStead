@@ -3086,6 +3086,61 @@ export interface AiSavedView {
   engine: string;
   /** "Out of date · Update". */
   outOfDate: boolean;
+  /** A notebook's page versions when the view was made, in page order; empty for other notes and older views. */
+  pageVersions: AiPageVersion[];
+}
+
+export interface AiPageVersion {
+  pageId: string;
+  version: string;
+}
+
+/** "Page 3 changed". `pageNumber` is from 1: where the page is now, or where it was when removed. */
+export interface AiViewChange {
+  pageId: string;
+  pageNumber: number;
+  kind: 'added' | 'changed' | 'removed';
+}
+
+/** Where "Copy to notes" put a view on a notebook page. */
+export interface AiViewCopy {
+  pageId: string;
+  /** It went on a new page: no room on the page asked for, or none given. */
+  newPage: boolean;
+  /** What to redraw when the page is open. */
+  change: PageChange;
+}
+
+/** Flow 14 (S5): a source of a note's views. */
+export interface AiNoteSource {
+  /** `note`, `pdf`, `page:<page id>`, `recording:<audio path>`, `picture:<picture path>` or `web:<file name>`. */
+  id: string;
+  kind: 'note' | 'page' | 'pdf' | 'recording' | 'picture' | 'web';
+  title: string;
+  /** The note, the notebook, the recording's or picture's file, or the web source's file. */
+  path: string;
+  pageId?: string;
+  url?: string;
+  addedMs: number;
+}
+
+/** One number of a view's legend. */
+export interface AiViewSource {
+  n: number;
+  title: string;
+  path: string;
+  pageId?: string;
+}
+
+/** The numbers one line of a view cites; `line` counts from 0 after the view's properties (the `# Name` heading is line 0). */
+export interface AiViewLine {
+  line: number;
+  refs: number[];
+}
+
+export interface AiViewSources {
+  legend: AiViewSource[];
+  lines: AiViewLine[];
 }
 
 export interface AiViewsSettings {
@@ -3195,6 +3250,29 @@ export interface AiAssistant {
   saveView(plan: AiPlan): string;
   viewsOf(path: string): AiSavedView[];
   noteVersion(path: string): string;
+  /** Flow 14 (S5): the note, or a notebook's pages, or the file, then the web pages added to the views. */
+  noteSources(path: string): AiNoteSource[];
+  /**
+   * "Add a web page" to the note's views: its readable text, kept in `<Note>.views/Sources/`, on a worker thread.
+   * Consent: only on the person's own request, when they typed or pasted the address under "Add a web page"
+   * and tapped Add (DOC-16 step 1); never on the app's own initiative.
+   * Rejects with `no-readable-part` or `network: …`.
+   */
+  addWebSource(path: string, url: string): Promise<AiNoteSource>;
+  /** Takes a web source off the note's views (to the trash); the note's own sources can't be removed. */
+  removeSource(path: string, id: string): void;
+  /**
+   * The legend of a view and the numbers each of its lines cites: numbered 1, 2, 3… in the order the view first
+   * cites its sources, with no gaps, as in the view's text. Older views keep the numbers their links have.
+   */
+  viewSources(viewPath: string): AiViewSources;
+  /**
+   * "Copy to notes": the view, or `part` of it, as a callout. A Markdown note gets it at the end (one undo step)
+   * and this returns null; a notebook gets a text box on `pageId`, or on a new last page when it is null.
+   */
+  copyViewToNote(viewPath: string, targetPath: string, pageId: string | null, part: string | null): AiViewCopy | null;
+  /** "Page 3 changed": notebook pages added, changed or removed since the view was made; empty otherwise. */
+  viewChanges(viewPath: string): AiViewChange[];
   /** AUD-23 "Keep views up to date": updates the note's out-of-date views when the core's rule allows. */
   updateStaleViews(path: string, quietMs: number, charging: boolean): Promise<number>;
   viewsSettings(): AiViewsSettings;

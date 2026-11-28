@@ -639,6 +639,94 @@
     {
       "name": "ai_writing",
       "value": "Writing the summary"
+    },
+    {
+      "name": "ai_views_page_changed",
+      "value": "Page %1$d changed since this view was made."
+    },
+    {
+      "name": "ai_views_page_added",
+      "value": "Page %1$d added since this view was made."
+    },
+    {
+      "name": "ai_views_page_removed",
+      "value": "Page %1$d removed since this view was made."
+    },
+    {
+      "name": "ai_views_page_changed_short",
+      "value": "Page %1$d changed."
+    },
+    {
+      "name": "ai_views_page_added_short",
+      "value": "Page %1$d added."
+    },
+    {
+      "name": "ai_views_page_removed_short",
+      "value": "Page %1$d removed."
+    },
+    {
+      "name": "ai_sources_remove",
+      "value": "Remove source"
+    },
+    {
+      "name": "ai_sources_removed",
+      "value": "Removed."
+    },
+    {
+      "name": "ai_sources_recording_sub",
+      "value": "Transcript on this device"
+    },
+    {
+      "name": "ai_sources_pictures_sub",
+      "value": "Text read from them"
+    },
+    {
+      "name": "ai_sources_web_sub",
+      "value": "Saved web page"
+    },
+    {
+      "name": "ai_sources_add_web",
+      "value": "Add a web page"
+    },
+    {
+      "name": "ai_sources_add",
+      "value": "Add"
+    },
+    {
+      "name": "ai_sources_footnote",
+      "value": "Views read every source: handwriting, recordings, pictures, PDFs and saved web pages."
+    },
+    {
+      "name": "ai_sources_page",
+      "value": "Page %1$d"
+    },
+    {
+      "name": "ai_sources_pages",
+      "value": "Pages %1$d–%2$d"
+    },
+    {
+      "name": "ai_sources_pages_sub",
+      "value": "Handwriting, recognized"
+    },
+    {
+      "name": "ai_sources_unreadable",
+      "value": "This page has no part that can be read."
+    },
+    {
+      "name": "ai_sources_unreachable",
+      "value": "The page could not be reached."
+    },
+    {
+      "name": "ai_views_copy",
+      "value": "Copy to notes"
+    },
+    {
+      "name": "ai_views_copied_page",
+      "value": "%1$s copied to page %2$d."
+    },
+    {
+      "name": "ai_views_copied_note",
+      "value": "%1$s copied to the note."
     }
   ]
 }

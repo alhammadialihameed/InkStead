@@ -388,7 +388,7 @@ enum CardLasso {
 /// Settings of LRN-06 kept on this device.
 enum StudyPreferences {
     static var includeBackground: Bool { UserDefaults.standard.bool(forKey: "study.includeBackground") }
-    static var showCardIcons: Bool { UserDefaults.standard.object(forKey: "study.showCardIcons") as? Bool ?? true }
+    static var showCardIcons: Bool { UserDefaults.standard.flag("study.showCardIcons", default: true) }
 }
 
 /// The app's language first, then English, for Vision.
