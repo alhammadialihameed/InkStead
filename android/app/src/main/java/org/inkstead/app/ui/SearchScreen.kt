@@ -122,6 +122,14 @@ fun snippetText(snippet: String): AnnotatedString {
  * place or a note opened from a hit) and coming back shows the same query, tab and results.
  */
 @Stable
+/** A search asked for from outside the app (ORG-20, Google Assistant and Gemini): read once by [SearchScreen]. */
+object SearchRequest {
+    @Volatile
+    var query: String? = null
+
+    fun take(): String? = query.also { query = null }
+}
+
 class SearchState(query: String = "") {
     var query by mutableStateOf(query)
     var results by mutableStateOf<SourceResults?>(null)
@@ -156,6 +164,8 @@ fun SearchScreen(
     val everywhere = SearchMathBridge.search != null
     var query by state::query
     var results by state::results
+    // ORG-20 Find notes: the words the assistant heard, once.
+    LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     // The library's tags with their counts, for the Tag filter.
     var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
@@ -430,7 +440,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
                 HitInkStrip(inkHit, stringResource(R.string.search_hand_ink, snippetText(hit.snippet).text), Modifier.weight(1f, fill = false))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                     Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             if (hit.likely) {
@@ -440,7 +450,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if (handwriting && hit.boxes.isNotEmpty()) {
             Text(stringResource(R.string.search_hand_unplaced), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, modifier = Modifier.testTag("hitUnplaced"))
@@ -605,7 +615,7 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
             Icon(painterResource(icon), contentDescription = null)
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

@@ -64,7 +64,7 @@ private struct TipLayer: View {
                     .offset(x: x - size.width / 2)
                     .transition(.inkFade)
                     .task(id: message) {
-                        try? await Task.sleep(for: .seconds(2.2))
+                        try? await Task.sleep(for: .seconds(3))
                         if tips.confirmation == message {
                             withInkExit(Tokens.Motion.toast) { tips.confirmation = nil }
                         }

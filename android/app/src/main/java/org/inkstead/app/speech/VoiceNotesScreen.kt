@@ -501,7 +501,7 @@ private fun MessageRow(
                 }
                 add(MessageAction(stringResource(R.string.voice_delete), R.drawable.ic_trash, danger = true) { onDelete() })
             }
-            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) {
+            if (!org.inkstead.app.ui.currentWidthClass().isCompact) {
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     actions.forEach { a ->
                         DropdownMenuItem(

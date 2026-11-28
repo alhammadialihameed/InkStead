@@ -108,7 +108,13 @@ fun SettingsScreen(
         val split = maxWidth >= 720.dp && LocalDensity.current.fontScale < 1.5f
         BackHandler(enabled = !split && open != null) { open = null }
         fun select(next: SettingsGroup) {
-            if (split) group = next else open = next
+            when {
+                split -> group = next
+                // Flow 8 on phones: Sync and Backup go straight to their own screens.
+                next == SettingsGroup.Sync -> onOpenSync()
+                next == SettingsGroup.Backup -> onOpenBackup()
+                else -> open = next
+            }
         }
         fun pick(target: SettingsTarget) {
             query = ""
@@ -217,6 +223,12 @@ private fun GroupPage(
     jump: SettingsTarget?,
     onJumped: () -> Unit,
 ) {
+    // Flow 8 top fix 1: pages pushed inside the group (Keyboard shortcuts, Licenses, What leaves, Crash reports).
+    var page by remember(group) { mutableStateOf<SettingsPage?>(null) }
+    page?.let { shown ->
+        SettingsPageView(shown) { page = null }
+        return
+    }
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<SettingsTarget, Int>() }
     var highlight by remember { mutableStateOf<SettingsTarget?>(null) }
@@ -251,6 +263,7 @@ private fun GroupPage(
             var restored by remember { mutableStateOf(0) }
             val context = LocalContext.current
             key(restored) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsPages provides { p: SettingsPage -> page = p }) {
                 GroupContent(group, settings, coreVersion, links, ::mark) {
                     if (SettingsRestore.restore(context, settings, group)) {
                         restored++
@@ -260,6 +273,7 @@ private fun GroupPage(
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     }
+                }
                 }
             }
         }
@@ -277,6 +291,7 @@ private fun GroupContent(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val pages = LocalSettingsPages.current
     when (group) {
         SettingsGroup.General -> {
             SettingsSectionHeader(stringResource(R.string.settings_language_and_startup))
@@ -349,24 +364,14 @@ private fun GroupContent(
                 SettingsSectionHeader(stringResource(R.string.settings_library))
                 Card(mark(SettingsTarget.Location)) {
                     val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("settingsLocation"),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_folder),
-                            contentDescription = null,
-                            tint = ink.accent,
-                            modifier = Modifier.size(40.dp).background(ink.accentContainer, MaterialTheme.shapes.medium).padding(10.dp),
-                        )
-                        SettingTitle(
-                            location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
-                            Modifier.weight(1f).padding(horizontal = Spacing.s3),
-                            detail = stringResource(R.string.location_title),
-                            scope = SettingScope.ThisDevice,
-                        )
-                        RowButton(stringResource(R.string.settings_switch_library), links.location, "settingsSwitchLibrary")
-                    }
+                    // Flow 8: a navigation row, "Library location" with where it is (rows, not buttons).
+                    SettingsLinkRow(
+                        stringResource(R.string.location_title),
+                        links.location,
+                        "settingsLocation",
+                        detail = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                        scope = SettingScope.ThisDevice,
+                    )
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_tips))
@@ -496,18 +501,13 @@ private fun GroupContent(
             SettingsSectionHeader(stringResource(R.string.settings_check_pen))
             var testing by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.PenTest)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-                ) {
-                    val curveName = stringResource(pressureCurveTitle(PenPressure.choice(settings.pressureCurve) ?: PressureCurveChoice.Default))
-                    SettingTitle(
-                        stringResource(R.string.settings_pen_test),
-                        Modifier.weight(1f).padding(end = Spacing.s3),
-                        detail = stringResource(R.string.settings_pen_test_detail) + " " + stringResource(R.string.settings_pressure_now, curveName),
-                    )
-                    RowButton(stringResource(R.string.settings_pen_test_open), { testing = true }, "settingsPenTest")
-                }
+                val curveName = stringResource(pressureCurveTitle(PenPressure.choice(settings.pressureCurve) ?: PressureCurveChoice.Default))
+                SettingsLinkRow(
+                    stringResource(R.string.settings_pen_test),
+                    { testing = true },
+                    "settingsPenTest",
+                    detail = stringResource(R.string.settings_pen_test_detail) + " " + stringResource(R.string.settings_pressure_now, curveName),
+                )
             }
             if (testing) PenTestDialog { testing = false }
             Column(mark(SettingsTarget.Pen)) { org.inkstead.app.canvas.CanvasSettingsSection() }
@@ -555,7 +555,7 @@ private fun GroupContent(
             SettingsSectionHeader(stringResource(R.string.settings_keyboard))
             var shortcuts by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.Shortcuts)) {
-                SettingsLinkRow(stringResource(R.string.settings_keyboard_shortcuts), { shortcuts = true }, "settingsShortcuts", value = shortcutsCount())
+                SettingsLinkRow(stringResource(R.string.settings_keyboard_shortcuts), { pages?.invoke(SettingsPage.Shortcuts) ?: run { shortcuts = true } }, "settingsShortcuts", value = shortcutsCount())
             }
             if (shortcuts) ShortcutsDialog { shortcuts = false }
             RestoreDefaultsLink(group, onRestore)
@@ -701,7 +701,7 @@ private fun GroupContent(
                 // Flow 8: the core's Rust crates too, from the list made from core/Cargo.lock.
                 val crates = remember { CoreCrates.load(context) }
                 Column(mark(SettingsTarget.Licenses)) {
-                    SettingsLinkRow(stringResource(R.string.about_licenses), { licenses = true }, "settingsLicenses", value = licensesCount(parties.size + crates.size))
+                    SettingsLinkRow(stringResource(R.string.about_licenses), { pages?.invoke(SettingsPage.Licenses(parties, crates)) ?: run { licenses = true } }, "settingsLicenses", value = licensesCount(parties.size + crates.size))
                 }
                 if (licenses) LicensesDialog(parties, crates) { licenses = false }
             }
@@ -772,6 +772,7 @@ private fun SyncGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) 
 private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val pages = LocalSettingsPages.current
     val scope = rememberCoroutineScope()
     // M9: the app lock of this device (UI-26).
     val lock = remember { org.inkstead.app.encryption.AppLockController.of(context) }
@@ -809,10 +810,40 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
                 }
             },
             "appLockToggle",
-            detail = if (available) null else stringResource(R.string.applock_no_screen_lock),
+            detail = stringResource(if (available) R.string.applock_toggle_detail else R.string.applock_no_screen_lock),
             scope = SettingScope.ThisDevice,
             enabled = available || lockSettings.on,
         )
+        HorizontalDivider(color = ink.outline)
+        // Flow 8: "Lock after · Immediately" as a menu row inside App lock (a longer time asks for the screen lock, Z4).
+        run {
+            var afterMenu by remember { mutableStateOf(false) }
+            val choices = org.inkstead.app.encryption.AppLockSettings.AFTER_CHOICES
+            val labelOf: @Composable (Int) -> String = { minutes ->
+                stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes))
+            }
+            val labels = choices.map { labelOf(it) }
+            Box(mark(SettingsTarget.LockAfter)) {
+                org.inkstead.inkdesign.InkSettingsValueRow(
+                    title = stringResource(R.string.enc_lock_after),
+                    value = labels[choices.indexOf(lockSettings.afterMinutes).coerceAtLeast(0)],
+                    onClick = { afterMenu = true },
+                    enabled = lockSettings.on,
+                    modifier = Modifier.testTag("appLockAfter"),
+                )
+                org.inkstead.inkdesign.InkListMenu(
+                    expanded = afterMenu,
+                    onDismiss = { afterMenu = false },
+                    items = choices.mapIndexed { i, minutes ->
+                        org.inkstead.inkdesign.InkMenuItem.Tick(labels[i], lockSettings.afterMinutes == minutes) {
+                            afterMenu = false
+                            val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
+                            if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
+                        }
+                    },
+                )
+            }
+        }
         HorizontalDivider(color = ink.outline)
         SettingSwitchRow(
             stringResource(R.string.applock_quick_capture),
@@ -823,22 +854,6 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
             scope = SettingScope.ThisDevice,
             enabled = lockSettings.on,
         )
-    }
-    SettingsSectionHeader(stringResource(R.string.enc_lock_after))
-    Card(mark(SettingsTarget.LockAfter)) {
-        org.inkstead.app.encryption.AppLockSettings.AFTER_CHOICES.forEachIndexed { i, minutes ->
-            if (i > 0) HorizontalDivider(color = ink.outline)
-            ChoiceRow(
-                label = stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes)),
-                selected = lockSettings.afterMinutes == minutes,
-                onClick = {
-                    val longer = minutes != lockSettings.afterMinutes && (lockSettings.afterMinutes == 0 || minutes > lockSettings.afterMinutes)
-                    if (longer) afterCheck { lock.save(lock.settings.copy(afterMinutes = minutes)) } else lock.save(lockSettings.copy(afterMinutes = minutes))
-                },
-                tag = "appLockAfter-$minutes",
-                enabled = lockSettings.on,
-            )
-        }
     }
     SettingsFootnote(stringResource(R.string.privacy_lock_footer), R.drawable.ic_lock)
     // M8: encrypted notes (SYN-23). Not offered by a core without them.
@@ -856,36 +871,30 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
     SettingsSectionHeader(stringResource(R.string.privacy_preview))
     var preview by remember { mutableStateOf(false) }
     Card(mark(SettingsTarget.LockPreview)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-        ) {
-            Icon(painterResource(R.drawable.ic_eye), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
-            SettingTitle(
-                stringResource(R.string.privacy_see_what),
-                Modifier.weight(1f).padding(horizontal = Spacing.s3),
-                detail = stringResource(R.string.privacy_see_what_detail),
-            )
-            RowButton(stringResource(R.string.privacy_preview_button), { preview = true }, "settingsLockPreview")
-        }
+        SettingsLinkRow(
+            stringResource(R.string.privacy_see_what),
+            { preview = true },
+            "settingsLockPreview",
+            detail = stringResource(R.string.privacy_see_what_detail),
+        )
     }
     if (preview) LockPreview { preview = false }
-    SettingsSectionHeader(stringResource(R.string.privacy_collects))
+    // Flow 8: "Usage data": what leaves this device, then the crash reports.
+    SettingsSectionHeader(stringResource(R.string.privacy_usage))
+    var leaves by remember { mutableStateOf(false) }
     Card(mark(SettingsTarget.Collects)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .semantics(mergeDescendants = true) {}
-                .fillMaxWidth()
-                .heightIn(min = Size.hitTarget)
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-        ) {
-            SettingTitle(stringResource(R.string.privacy_usage), Modifier.weight(1f), detail = stringResource(R.string.privacy_usage_detail))
-            Text(stringResource(R.string.privacy_never_collected), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = Spacing.s2))
-        }
+        SettingsLinkRow(stringResource(R.string.privacy_what_leaves), { pages?.invoke(SettingsPage.WhatLeaves) ?: run { leaves = true } }, "settingsWhatLeaves", detail = stringResource(R.string.privacy_usage_detail))
     }
+    if (leaves) WhatLeavesDialog { leaves = false }
     // M9: crash reports, only with consent (PLT-14).
-    Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
+    // Flow 8: "Crash reports" is a row of Usage data that opens its page; without a page stack it stays inline.
+    if (pages != null) {
+        Card(Modifier.padding(top = Spacing.s2).then(mark(SettingsTarget.Crash))) {
+            SettingsLinkRow(stringResource(R.string.privacy_leaves_crash_title), { pages(SettingsPage.CrashReports) }, "settingsCrashReports")
+        }
+    } else {
+        Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
+    }
 }
 
 private tailrec fun android.content.Context.findFragmentActivity(): androidx.fragment.app.FragmentActivity? = when (this) {
@@ -1034,3 +1043,34 @@ private fun SettingRow(
 
 /** The search highlight on a group a settings search result opened (flow 8). */
 private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow
+
+/** "What leaves this device" (flow 8, set_privacy_data): each part of Inkstead that can send anything, and when. */
+@Composable
+private fun WhatLeavesDialog(onDismiss: () -> Unit) {
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.privacy_what_leaves)) },
+        text = { WhatLeavesBody() },
+        confirmButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.done), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+    )
+}
+
+/** "What leaves this device": the dialog's body and the Settings page's. */
+@Composable
+internal fun WhatLeavesBody() {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Text(stringResource(R.string.privacy_leaves_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        listOf(
+            R.string.privacy_leaves_sync_title to R.string.privacy_leaves_sync,
+            R.string.privacy_leaves_ai_title to R.string.privacy_leaves_ai,
+            R.string.privacy_leaves_crash_title to R.string.privacy_leaves_crash,
+            R.string.privacy_leaves_speech_title to R.string.privacy_leaves_speech,
+        ).forEach { (title, body) ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+        }
+    }
+}

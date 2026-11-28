@@ -80,6 +80,15 @@ enum AfterStopChoice: String, CaseIterable, Identifiable {
         case .never: AudioL10n.tr("Never transcribe")
         }
     }
+
+    /// The segment under "After a recording" in Settings › Speech (flow 5 `speech-settings`).
+    var shortTitle: String {
+        switch self {
+        case .ask: AudioL10n.tr("Ask")
+        case .always: AudioL10n.tr("Always")
+        case .never: AudioL10n.tr("Never")
+        }
+    }
 }
 
 /// What a recording does when a call or another app paused it (AUD-04,

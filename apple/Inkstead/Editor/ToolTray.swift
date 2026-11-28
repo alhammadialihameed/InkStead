@@ -12,6 +12,7 @@ struct ToolTray: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.layoutDirection) private var layoutDirection
     /// The row's own width, so the scroll view hugs it.
     @State private var rowWidth: CGFloat = 0
     /// The rail's own height, so a side rail hugs its tools.
@@ -65,9 +66,11 @@ struct ToolTray: View {
             } label: {
                 Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
             }
+            // Inline, not a submenu: the menu's preview is the whole tray, and on iOS 18.2 the submenu opened
+            // under it, where its rows took no taps (E4 hand check, iPad Air 11).
             InkPicker(DL.tr("Toolbar position"), selection: Binding(
                 get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-            ), kind: .menu) {
+            ), kind: .inline) {
                 ForEach(ToolbarPlacement.allCases) { place in
                     Text(verbatim: place.title).tag(place)
                 }
@@ -91,8 +94,8 @@ struct ToolTray: View {
     private var arrowEdge: Edge {
         switch placement {
         case .top: .top
-        case .left: .leading
-        case .right: .trailing
+        // Left and right are the screen's, in Arabic too (UI-06).
+        case .left, .right: placement.edge(in: layoutDirection)
         case .floating: .bottom
         }
     }
@@ -178,7 +181,10 @@ private struct ToolOptionsContent: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        // Its slot in the tray is 60 pt and clipped: the options stop growing at the largest standard size, as the
+        // selection bar does (Phase 5 AX5 audit: eraser segments and hints truncated).
         content
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     @ViewBuilder
@@ -324,6 +330,9 @@ struct PhoneToolBar: View {
             bar(width: false, allColors: true)
             bar(width: false, allColors: false)
         }
+        // A bar: its glyphs stop growing at the largest standard size, and the Large Content Viewer names them
+        // (HIG: Toolbars; Phase 5 AX5 audit: Draw with finger grew past its circle).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay(alignment: .topLeading) {
             if fanOpen { fanArc }
@@ -593,12 +602,13 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(canvas: "Width"))
+        .largeToolbarLabel(Text(canvas: "Width"))
         .accessibilityValue(Text(verbatim: String(format: "%.1f pt", Double(width))))
         .accessibilityIdentifier("tool.width")
     }
 
     private func barIcon(_ icon: InkIcon, label: String, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
@@ -607,12 +617,13 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func barSymbol(_ symbol: String, label: Text, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
@@ -622,6 +633,7 @@ struct PhoneToolBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -1004,6 +1016,15 @@ private struct EraserOptions: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+extension ToolbarPlacement {
+    /// The side a Left or Right rail docks to, as an edge of the layout: left and right stay physical in Arabic
+    /// (spec 09, UI-06), so in a right-to-left layout Left is the trailing edge.
+    func edge(in direction: LayoutDirection) -> Edge {
+        let left = self == .left
+        return left == (direction == .leftToRight) ? .leading : .trailing
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { SwitchTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
@@ -64,6 +64,13 @@ export struct InkSwitch {
       // The track colors of both sides, so the native slide crossfades to the right one.
       .selectedColor(this.lookWhen(true).track)
       .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.shown).knob })
+      // switch-edge-off (outlineStrong, 3.8:1): the native switch draws no edge, so the off track got lost on its
+      // surface (sunken on surface 1.1:1). A capsule border on the switch draws it; the margin stays outside it.
+      .border({
+        width: this.shown ? 0 : 1.5,
+        color: this.lookWhen(false).edge,
+        radius: Radius.full
+      })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
       .id(this.controlId)

@@ -489,7 +489,7 @@ private fun TabChip(
             )
             if (beside) Icon(painterResource(R.drawable.ic_kb_columns), contentDescription = stringResource(R.string.ws_beside), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
             if (floating) Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.ws_floating), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_tab), onClose, modifier = Modifier.size(32.dp).testTag("wsCloseTab"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(16.dp))
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_tab), onClose, modifier = Modifier.testTag("wsCloseTab"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(16.dp))
         }
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (!compact && canSplit && !beside) {
@@ -558,8 +558,8 @@ private fun PipWindow(title: String, onFront: () -> Unit, onClose: () -> Unit, c
                             .testTag("wsPipTitle"),
                     ) {
                         Text(title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.ws_bring_front), onFront, modifier = Modifier.size(36.dp).testTag("wsPipFront"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
-                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_window), onClose, modifier = Modifier.size(36.dp).testTag("wsPipClose"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
+                        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.ws_bring_front), onFront, modifier = Modifier.testTag("wsPipFront"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_window), onClose, modifier = Modifier.testTag("wsPipClose"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
                     }
                     content(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.safeDrawing))
                 }

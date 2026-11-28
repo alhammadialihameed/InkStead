@@ -30,6 +30,42 @@ extension DemoContent {
             _ = try? backend.importFile(at: url.path(percentEncoded: false), into: "")
             try? FileManager.default.removeItem(at: url)
         }
+        // PDFReaderUITests: a PDF locked with the password "inkstead" and one that is damaged.
+        if ProcessInfo.processInfo.arguments.contains("-demo.readerStates") {
+            seedReaderStates(backend)
+        }
+        // PDFPanelsUITests: an empty excerpt collection for Mechanics.
+        if ProcessInfo.processInfo.arguments.contains("-demo.emptyCollection"), (try? backend.item("Excerpts - Mechanics.md")) == nil {
+            _ = try? backend.createNote(in: "", title: "Excerpts - Mechanics")
+        }
+    }
+
+    static func seedReaderStates(_ backend: LibraryBackend) {
+        let files: [(String, Data)] = [
+            ("Exam 2025.pdf", lockedPDF(password: "inkstead")),
+            // A header and nothing else: no list of pages to read.
+            ("Lecture 4.pdf", Data("%PDF-1.7\n%\u{E2}\u{E3}\u{CF}\u{D3}\n1 0 obj\n<<>>\n%%EOF\n".utf8)),
+        ]
+        for (name, data) in files where (try? backend.item(name)) == nil {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try? data.write(to: url)
+            _ = try? backend.importFile(at: url.path(percentEncoded: false), into: "")
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// One page of text, opened only with `password`.
+    static func lockedPDF(password: String) -> Data {
+        let bounds = CGRect(origin: .zero, size: Units.a4)
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [
+            kCGPDFContextUserPassword as String: password,
+            kCGPDFContextOwnerPassword as String: password,
+        ]
+        return UIGraphicsPDFRenderer(bounds: bounds, format: format).pdfData { context in
+            context.beginPage()
+            ("Exam 2025" as NSString).draw(at: CGPoint(x: 72, y: 72), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 20)])
+        }
     }
 
     /// Two A4 pages of plain text.

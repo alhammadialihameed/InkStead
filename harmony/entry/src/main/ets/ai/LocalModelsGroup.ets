@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { connection } from '@kit.NetworkKit';
 import { promptAction } from '@kit.ArkUI';
 import { AiAssistant, AiLocalModel, AiLocalStatus, ModelDownload } from 'libinkstead_ohos.so';
@@ -199,7 +200,7 @@ export struct LocalModelsGroup {
       return;
     }
     if (DeviceStore.get(getContext(this), SpeechKeys.WIFI_ONLY, 'true') === 'true' && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.ai_local_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_local_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -213,7 +214,7 @@ export struct LocalModelsGroup {
     try {
       await ai.downloadLocalModel(m.id, this.ram, null);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -232,7 +233,7 @@ export struct LocalModelsGroup {
         this.onUse('');
       }
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
     this.reload(false);
   }

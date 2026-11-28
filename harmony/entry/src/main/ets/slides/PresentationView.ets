@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { webview } from '@kit.ArkWeb';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
@@ -673,7 +674,7 @@ export struct PresentationView {
       LibraryApi.of(context).importFile(tmp, folderOf(this.notePath));
       bumpLibrary();
       fs.unlinkSync(tmp);
-      promptAction.showToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: Motion.toastHold });
     } catch (e) {
       this.exportFailed(e);
     }
@@ -684,7 +685,7 @@ export struct PresentationView {
     hilog.error(0x0000, 'Inkstead', 'slides PDF failed: %{public}s', errorText(e));
     this.exporting = false;
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

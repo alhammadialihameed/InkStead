@@ -691,6 +691,8 @@ private fun BaseToolbar(
                         modifier = Modifier
                             .heightIn(min = 36.dp)
                             .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                            // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen view.
+                            .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                             .clip(shape)
                             .selectable(selected = selected, role = Role.Tab) { onView(v.name) }
                             .padding(horizontal = Spacing.s3)
@@ -719,7 +721,7 @@ private fun BaseToolbar(
                     .testTag("baseGroupedBy"),
             ) {
                 Icon(painterResource(R.drawable.ic_kb_kanban), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
-                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (table || current?.kind == "kanban") {

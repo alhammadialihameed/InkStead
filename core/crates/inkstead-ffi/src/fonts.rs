@@ -39,6 +39,8 @@ pub struct KeptFont {
     pub files: Vec<KeptFontFile>,
     /// A note in the library uses it.
     pub used: bool,
+    /// How many notes use it ("Used in 3 notes"); a notebook counts once.
+    pub notes: u32,
 }
 
 impl From<fonts::CatalogFont> for CatalogFont {
@@ -70,11 +72,19 @@ impl From<fonts::KeptFont> for KeptFont {
                 })
                 .collect(),
             used: f.used,
+            notes: f.notes,
         }
     }
 }
 
 /// The catalog's groups, in the order the app shows them.
+/// The name to use for a font a note names: an older built-in name becomes
+/// today's (`mono` → `monospace`, `caveat` → `handwriting`). Menus write `monospace` and `handwriting`.
+#[uniffi::export]
+pub fn font_name(name: String) -> String {
+    fonts::font_name(&name).to_owned()
+}
+
 #[uniffi::export]
 pub fn font_groups() -> Vec<String> {
     fonts::GROUPS.iter().map(|g| (*g).to_owned()).collect()
@@ -127,5 +137,19 @@ impl InkLibrary {
     /// Removes the kept families no note uses; returns how many.
     pub fn remove_unused_fonts(&self) -> Result<u32, InksteadError> {
         Ok(self.with(|lib| lib.remove_unused_fonts())?)
+    }
+
+    /// Removes one kept family ("Remove"); refused for a family a note uses.
+    pub fn remove_font(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.with(|lib| lib.remove_font(&id))?)
+    }
+
+    /// "Download over mobile data", synced per library; off by default.
+    pub fn fonts_over_mobile_data(&self) -> bool {
+        self.with(|lib| lib.fonts_over_mobile_data())
+    }
+
+    pub fn set_fonts_over_mobile_data(&self, on: bool) -> Result<(), InksteadError> {
+        Ok(self.with(|lib| lib.set_fonts_over_mobile_data(on))?)
     }
 }

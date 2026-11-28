@@ -116,6 +116,45 @@
           "value": "%d matches"
         }
       ]
+    },
+    {
+      "name": "ai_views_pages_changed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page changed since this view was made."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages changed since this view was made."
+        }
+      ]
+    },
+    {
+      "name": "ai_views_pages_changed_short",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page changed."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages changed."
+        }
+      ]
+    },
+    {
+      "name": "ai_sources_pictures",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d picture"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pictures"
+        }
+      ]
     }
   ]
 }

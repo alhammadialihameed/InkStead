@@ -88,7 +88,7 @@ data class ExportChoice(val type: ExportType, val saveNext: Boolean, val share: 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderSheetOrDialog(onDismiss: () -> Unit, tag: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val compact = org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     if (compact) {
         InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag(tag), content = content)
     } else {
@@ -299,7 +299,7 @@ internal fun SegmentedTrack(options: List<String>, selected: Int, onSelect: (Int
                         tint = if (on) ink.accent else ink.onSurface,
                     )
                 } else {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

@@ -151,6 +151,11 @@ fun KnowledgeAppEffects(
     suspend fun follow(l: KnowledgeRoutes.Link) {
         when (l) {
             is KnowledgeRoutes.Link.Go -> go(l.place)
+            // ORG-20: the assistant's words go into the search field; the search runs as when typed.
+            is KnowledgeRoutes.Link.Find -> {
+                org.inkstead.app.ui.SearchRequest.query = l.query
+                go(Place.Search)
+            }
             is KnowledgeRoutes.Link.Open -> openPath(l.path, l.line)
             KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
                 repository.changed()

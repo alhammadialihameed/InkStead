@@ -326,8 +326,8 @@ struct InsertedPaper: View {
     }
 }
 
-/// An inserted page over the PDF (Main): the paper with "Inserted after page
-/// 112 · the PDF file stays the same", Back to the PDF page and Delete.
+/// An inserted page over the PDF (Main): the paper with "Inserted · after
+/// page 112", Back to the PDF page and Delete (which says the PDF stays the same).
 struct InsertedPageView: View {
     @Bindable var model: PDFReaderModel
     let id: String
@@ -368,7 +368,7 @@ struct InsertedPageView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text(verbatim: CG.tr("Inserted after page \(model.pageLabel(after)) · the PDF file stays the same"))
+            Text("Inserted · after page \(model.pageLabel(after))")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .accessibilityIdentifier("pdf.inserted.caption")
@@ -398,7 +398,7 @@ struct InsertedPageTile: View {
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
+                            .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
                     )
                 Text(verbatim: model.insertedLabel(id))
                     .font(.caption.weight(current ? .semibold : .regular))

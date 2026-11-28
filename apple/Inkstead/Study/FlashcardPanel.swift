@@ -99,7 +99,7 @@ struct FlashcardPanel: View {
                                        ink: UIColor(colors.onSurface), line: UIColor(colors.outline))
                                 .frame(height: 140)
                                 .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+                                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong))
                         }
                     }
                     section(SL.tr("Deck")) {
@@ -111,7 +111,7 @@ struct FlashcardPanel: View {
                             HStack {
                                 Image(systemName: "rectangle.on.rectangle")
                                 Text(draft.deckFile.isEmpty ? SL.tr("This notebook's deck") : draft.deckFile)
-                                    .lineLimit(1)
+                                    .lineLimit(wrappingAtLargeSizes: 1)
                                 Spacer()
                                 Image(systemName: "chevron.down")
                             }
@@ -213,7 +213,7 @@ struct FlashcardPanel: View {
         }
         .padding(Tokens.Spacing.s2)
         .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline, style: StrokeStyle(lineWidth: 1, dash: side == nil ? [4, 3] : [])))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong, style: StrokeStyle(lineWidth: 1, dash: side == nil ? [4, 3] : [])))
     }
 
     private func recognizeQuestion() async {
