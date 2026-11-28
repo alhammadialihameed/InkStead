@@ -31,6 +31,50 @@
     {
       "name": "ai_turned_on",
       "value": "AI-functies staan aan. Kies een model in Instellingen › Spraak en AI."
+    },
+    {
+      "name": "ask_sel_title",
+      "value": "Vragen over de selectie"
+    },
+    {
+      "name": "ask_sel_placeholder",
+      "value": "Vraag hierover…"
+    },
+    {
+      "name": "ask_explain",
+      "value": "Uitleggen"
+    },
+    {
+      "name": "ask_check_working",
+      "value": "Mijn uitwerking nakijken"
+    },
+    {
+      "name": "ask_summarize",
+      "value": "Samenvatten"
+    },
+    {
+      "name": "ask_reads",
+      "value": "Leest: %1$s · %2$s"
+    },
+    {
+      "name": "ask_the_selection",
+      "value": "de selectie"
+    },
+    {
+      "name": "ask_on_device",
+      "value": "op dit apparaat"
+    },
+    {
+      "name": "ask_put_on_page",
+      "value": "Op de pagina zetten"
+    },
+    {
+      "name": "ask_continue",
+      "value": "Verder in Vragen"
+    },
+    {
+      "name": "ask_put_done",
+      "value": "Op de pagina gezet. Ongedaan maken haalt het weg."
     }
   ]
 }

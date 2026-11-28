@@ -31,6 +31,50 @@
     {
       "name": "ai_turned_on",
       "value": "تم تشغيل ميزات الذكاء الاصطناعي. اختر نموذجًا في الإعدادات › الكلام والذكاء الاصطناعي."
+    },
+    {
+      "name": "ask_sel_title",
+      "value": "اسأل عن التحديد"
+    },
+    {
+      "name": "ask_sel_placeholder",
+      "value": "اسأل عن هذا…"
+    },
+    {
+      "name": "ask_explain",
+      "value": "اشرح"
+    },
+    {
+      "name": "ask_check_working",
+      "value": "راجع حلّي"
+    },
+    {
+      "name": "ask_summarize",
+      "value": "لخّص"
+    },
+    {
+      "name": "ask_reads",
+      "value": "يقرأ: %1$s · %2$s"
+    },
+    {
+      "name": "ask_the_selection",
+      "value": "التحديد"
+    },
+    {
+      "name": "ask_on_device",
+      "value": "على هذا الجهاز"
+    },
+    {
+      "name": "ask_put_on_page",
+      "value": "ضعه على الصفحة"
+    },
+    {
+      "name": "ask_continue",
+      "value": "تابع في اسأل"
+    },
+    {
+      "name": "ask_put_done",
+      "value": "وُضع على الصفحة. التراجع يزيله."
     }
   ]
 }

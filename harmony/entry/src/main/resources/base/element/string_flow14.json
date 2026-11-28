@@ -31,6 +31,50 @@
     {
       "name": "ai_turned_on",
       "value": "AI features are on. Choose a model in Settings › Speech and AI."
+    },
+    {
+      "name": "ask_sel_title",
+      "value": "Ask about the selection"
+    },
+    {
+      "name": "ask_sel_placeholder",
+      "value": "Ask about this…"
+    },
+    {
+      "name": "ask_explain",
+      "value": "Explain"
+    },
+    {
+      "name": "ask_check_working",
+      "value": "Check my working"
+    },
+    {
+      "name": "ask_summarize",
+      "value": "Summarize"
+    },
+    {
+      "name": "ask_reads",
+      "value": "Reads: %1$s · %2$s"
+    },
+    {
+      "name": "ask_the_selection",
+      "value": "the selection"
+    },
+    {
+      "name": "ask_on_device",
+      "value": "on this device"
+    },
+    {
+      "name": "ask_put_on_page",
+      "value": "Put on page"
+    },
+    {
+      "name": "ask_continue",
+      "value": "Continue in Ask"
+    },
+    {
+      "name": "ask_put_done",
+      "value": "Put on the page. Undo takes it off."
     }
   ]
 }
