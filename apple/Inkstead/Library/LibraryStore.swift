@@ -80,6 +80,9 @@ final class LibraryStore {
     private(set) var lastMove: PathChange?
     var toast: LibraryToast?
     var errorMessage: String?
+    /// The latest WebDAV sync setup was refused for a plain http:// address
+    /// outside the person's own network (#877): the form offers "Edit address".
+    var webDavSetupNeedsHttps = false
     /// What came of a Goodnotes or Notability import, shown once.
     var notebookImportSummary: String?
     var showsQuickSwitcher = false
