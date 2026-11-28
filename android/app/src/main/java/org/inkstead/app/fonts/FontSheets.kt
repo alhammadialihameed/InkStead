@@ -151,6 +151,7 @@ private fun readConnection(context: Context): FontsConnection {
  * preview in [preview] (the person's own words) and Download. A kept font is picked with a tap;
  * downloading one picks it. [onPick] gets the family id, the `font` value text uses.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MoreFontsSheet(library: InkLibraryHandle, preview: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
