@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sc_corner_nudge_hint",
+      "value": "Tik, en verplaats hem dan met Omhoog, Omlaag, Links en Rechts."
+    },
+    {
+      "name": "sc_corner_up",
+      "value": "Omhoog"
+    },
+    {
+      "name": "sc_corner_down",
+      "value": "Omlaag"
+    },
+    {
+      "name": "sc_corner_left",
+      "value": "Naar links"
+    },
+    {
+      "name": "sc_corner_right",
+      "value": "Naar rechts"
+    }
+  ]
+}

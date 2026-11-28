@@ -365,7 +365,7 @@ private fun ColumnScope.TranscriptBody(
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(r.title, maxLines = 1)
+                                Text(r.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 Text(
                                     recordingDay(r) + " · " + stringResource(if (r.transcript != null) R.string.transcript_state_ready else R.string.transcript_state_none),
                                     style = MaterialTheme.typography.bodySmall,
@@ -581,7 +581,7 @@ private fun Paragraph(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
             if (speaker != null) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(speakerColor))
-                Text(speaker, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = speakerColor, maxLines = 1)
+                Text(speaker, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = speakerColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (otherLang != null) Text(languageName(otherLang), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             for ((n, at) in marks) {

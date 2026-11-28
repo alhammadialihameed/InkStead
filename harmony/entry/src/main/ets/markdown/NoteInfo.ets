@@ -293,7 +293,8 @@ export struct NoteInfo {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-              .constraintSize({ minHeight: 38 })
+              // Stacked rows: a full 48 vp row, not overlapping touch regions.
+              .constraintSize({ minHeight: Size.hitTarget })
               .padding(edges((h.level - 1) * Spacing.s3, 0, Spacing.s1 + 2, Spacing.s1 + 2))
               .onClick(() => this.onJump(h.offset))
           }, (h: OutlineEntry) => `${h.offset}|${h.text}`)

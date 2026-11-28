@@ -229,7 +229,7 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 containerColor = ink.accentContainer,
                 contentColor = ink.onAccentContainer,
                 icon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) },
-                text = { Text(newLabel, maxLines = 1) },
+                text = { Text(newLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 modifier = semantics,
             )
         }

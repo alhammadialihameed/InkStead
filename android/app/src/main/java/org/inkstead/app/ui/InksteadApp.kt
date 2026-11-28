@@ -1593,7 +1593,7 @@ private fun FrameTopBar(
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) {
                 // Mirrors itself in right-to-left (autoMirrored drawable).

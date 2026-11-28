@@ -1511,7 +1511,7 @@ private fun LinkSuggestions(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(folderLabel(context, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                        Text(folderLabel(context, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 if (name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
@@ -1765,7 +1765,7 @@ private fun Chip(text: String, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("linkChip"),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
 

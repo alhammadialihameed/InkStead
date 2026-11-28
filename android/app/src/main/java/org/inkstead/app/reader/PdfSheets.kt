@@ -299,7 +299,7 @@ internal fun SegmentedTrack(options: List<String>, selected: Int, onSelect: (Int
                         tint = if (on) ink.accent else ink.onSurface,
                     )
                 } else {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

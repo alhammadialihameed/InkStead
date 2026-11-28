@@ -121,7 +121,7 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
         }
         Column(Modifier.widthIn(min = 120.dp).padding(end = Spacing.s2)) {
             Text(state ?: title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 2)
-            Text(if (state == null) where else doneWhere, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(if (state == null) where else doneWhere, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         val doneText = stringResource(R.string.kb_task_done)
         if (state == null) {
@@ -215,7 +215,7 @@ private fun BarAction(text: String, icon: Int, filled: Boolean, tag: String, onC
             tint = if (filled) color else ink.accent,
             modifier = Modifier.size(16.dp),
         )
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (filled) color else ink.accent, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (filled) color else ink.accent, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

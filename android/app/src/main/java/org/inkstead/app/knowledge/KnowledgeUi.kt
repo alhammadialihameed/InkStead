@@ -112,7 +112,7 @@ fun KbChip(text: String, selected: Boolean = false, icon: Int? = null, tag: Stri
         if (icon != null) {
             Icon(painterResource(icon), contentDescription = null, tint = if (selected) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) ink.onAccentContainer else ink.onSurface, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) ink.onAccentContainer else ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
