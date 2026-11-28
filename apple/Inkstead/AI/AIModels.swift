@@ -251,13 +251,17 @@ final class AIAskModel {
     @ObservationIgnored private var cancel: AICancelToken?
     @ObservationIgnored private var pendingPlan: AIPlanBackend?
 
-    init(service: AIService, notePath: String?, folderPath: String, scope: AIScope? = nil) {
+    /// `chat` and `entries` carry on a chat started elsewhere: "Continue in Ask" from the card beside a
+    /// selection (AUD-24 step 3) opens with its question and answer, and a follow-up keeps them as context.
+    init(service: AIService, notePath: String?, folderPath: String, scope: AIScope? = nil,
+         chat: AIChatBackend? = nil, entries: [Entry] = []) {
         self.service = service
         self.notePath = notePath
         self.folderPath = folderPath
         let wanted = scope ?? service.settings.askScope
         self.scope = (wanted == .note && notePath == nil) ? .folder : wanted
-        chat = service.newChat()
+        self.chat = chat ?? service.newChat()
+        self.entries = entries
     }
 
     var engineConfig: AIEngineConfig { service.engineConfig(.ask) }

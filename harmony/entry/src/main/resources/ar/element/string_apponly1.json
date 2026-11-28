@@ -163,6 +163,10 @@
     {
       "name": "syn_streak",
       "value": "أيام، دراسة"
+    },
+    {
+      "name": "reduce_motion_off",
+      "value": "متوقف"
     }
   ]
 }

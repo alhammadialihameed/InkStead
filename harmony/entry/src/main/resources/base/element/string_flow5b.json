@@ -143,6 +143,10 @@
     {
       "name": "transcript_speaker_talks",
       "value": "%s talks in %s of this recording."
+    },
+    {
+      "name": "aud_keep_playing",
+      "value": "Keep playing after leaving the notebook"
     }
   ]
 }

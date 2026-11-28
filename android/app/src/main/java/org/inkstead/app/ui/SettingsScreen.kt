@@ -108,7 +108,13 @@ fun SettingsScreen(
         val split = maxWidth >= 720.dp && LocalDensity.current.fontScale < 1.5f
         BackHandler(enabled = !split && open != null) { open = null }
         fun select(next: SettingsGroup) {
-            if (split) group = next else open = next
+            when {
+                split -> group = next
+                // Flow 8 on phones: Sync and Backup go straight to their own screens.
+                next == SettingsGroup.Sync -> onOpenSync()
+                next == SettingsGroup.Backup -> onOpenBackup()
+                else -> open = next
+            }
         }
         fun pick(target: SettingsTarget) {
             query = ""
@@ -217,6 +223,12 @@ private fun GroupPage(
     jump: SettingsTarget?,
     onJumped: () -> Unit,
 ) {
+    // Flow 8 top fix 1: pages pushed inside the group (Keyboard shortcuts, Licenses, What leaves, Crash reports).
+    var page by remember(group) { mutableStateOf<SettingsPage?>(null) }
+    page?.let { shown ->
+        SettingsPageView(shown) { page = null }
+        return
+    }
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<SettingsTarget, Int>() }
     var highlight by remember { mutableStateOf<SettingsTarget?>(null) }
@@ -251,6 +263,7 @@ private fun GroupPage(
             var restored by remember { mutableStateOf(0) }
             val context = LocalContext.current
             key(restored) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalSettingsPages provides { p: SettingsPage -> page = p }) {
                 GroupContent(group, settings, coreVersion, links, ::mark) {
                     if (SettingsRestore.restore(context, settings, group)) {
                         restored++
@@ -260,6 +273,7 @@ private fun GroupPage(
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     }
+                }
                 }
             }
         }
@@ -277,6 +291,7 @@ private fun GroupContent(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val pages = LocalSettingsPages.current
     when (group) {
         SettingsGroup.General -> {
             SettingsSectionHeader(stringResource(R.string.settings_language_and_startup))
@@ -540,7 +555,7 @@ private fun GroupContent(
             SettingsSectionHeader(stringResource(R.string.settings_keyboard))
             var shortcuts by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.Shortcuts)) {
-                SettingsLinkRow(stringResource(R.string.settings_keyboard_shortcuts), { shortcuts = true }, "settingsShortcuts", value = shortcutsCount())
+                SettingsLinkRow(stringResource(R.string.settings_keyboard_shortcuts), { pages?.invoke(SettingsPage.Shortcuts) ?: run { shortcuts = true } }, "settingsShortcuts", value = shortcutsCount())
             }
             if (shortcuts) ShortcutsDialog { shortcuts = false }
             RestoreDefaultsLink(group, onRestore)
@@ -686,7 +701,7 @@ private fun GroupContent(
                 // Flow 8: the core's Rust crates too, from the list made from core/Cargo.lock.
                 val crates = remember { CoreCrates.load(context) }
                 Column(mark(SettingsTarget.Licenses)) {
-                    SettingsLinkRow(stringResource(R.string.about_licenses), { licenses = true }, "settingsLicenses", value = licensesCount(parties.size + crates.size))
+                    SettingsLinkRow(stringResource(R.string.about_licenses), { pages?.invoke(SettingsPage.Licenses(parties, crates)) ?: run { licenses = true } }, "settingsLicenses", value = licensesCount(parties.size + crates.size))
                 }
                 if (licenses) LicensesDialog(parties, crates) { licenses = false }
             }
@@ -757,6 +772,7 @@ private fun SyncGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) 
 private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val pages = LocalSettingsPages.current
     val scope = rememberCoroutineScope()
     // M9: the app lock of this device (UI-26).
     val lock = remember { org.inkstead.app.encryption.AppLockController.of(context) }
@@ -867,11 +883,18 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
     SettingsSectionHeader(stringResource(R.string.privacy_usage))
     var leaves by remember { mutableStateOf(false) }
     Card(mark(SettingsTarget.Collects)) {
-        SettingsLinkRow(stringResource(R.string.privacy_what_leaves), { leaves = true }, "settingsWhatLeaves", detail = stringResource(R.string.privacy_usage_detail))
+        SettingsLinkRow(stringResource(R.string.privacy_what_leaves), { pages?.invoke(SettingsPage.WhatLeaves) ?: run { leaves = true } }, "settingsWhatLeaves", detail = stringResource(R.string.privacy_usage_detail))
     }
     if (leaves) WhatLeavesDialog { leaves = false }
     // M9: crash reports, only with consent (PLT-14).
-    Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
+    // Flow 8: "Crash reports" is a row of Usage data that opens its page; without a page stack it stays inline.
+    if (pages != null) {
+        Card(Modifier.padding(top = Spacing.s2).then(mark(SettingsTarget.Crash))) {
+            SettingsLinkRow(stringResource(R.string.privacy_leaves_crash_title), { pages(SettingsPage.CrashReports) }, "settingsCrashReports")
+        }
+    } else {
+        Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
+    }
 }
 
 private tailrec fun android.content.Context.findFragmentActivity(): androidx.fragment.app.FragmentActivity? = when (this) {
@@ -1024,26 +1047,30 @@ private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow
 /** "What leaves this device" (flow 8, set_privacy_data): each part of Inkstead that can send anything, and when. */
 @Composable
 private fun WhatLeavesDialog(onDismiss: () -> Unit) {
-    val ink = LocalInkColors.current
     org.inkstead.app.design.InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.privacy_what_leaves)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                Text(stringResource(R.string.privacy_leaves_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-                listOf(
-                    R.string.privacy_leaves_sync_title to R.string.privacy_leaves_sync,
-                    R.string.privacy_leaves_ai_title to R.string.privacy_leaves_ai,
-                    R.string.privacy_leaves_crash_title to R.string.privacy_leaves_crash,
-                    R.string.privacy_leaves_speech_title to R.string.privacy_leaves_speech,
-                ).forEach { (title, body) ->
-                    Column(Modifier.semantics(mergeDescendants = true) {}) {
-                        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-                        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                    }
-                }
-            }
-        },
+        text = { WhatLeavesBody() },
         confirmButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.done), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
     )
+}
+
+/** "What leaves this device": the dialog's body and the Settings page's. */
+@Composable
+internal fun WhatLeavesBody() {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Text(stringResource(R.string.privacy_leaves_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        listOf(
+            R.string.privacy_leaves_sync_title to R.string.privacy_leaves_sync,
+            R.string.privacy_leaves_ai_title to R.string.privacy_leaves_ai,
+            R.string.privacy_leaves_crash_title to R.string.privacy_leaves_crash,
+            R.string.privacy_leaves_speech_title to R.string.privacy_leaves_speech,
+        ).forEach { (title, body) ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+        }
+    }
 }

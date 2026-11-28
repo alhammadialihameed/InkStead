@@ -258,6 +258,8 @@ export struct ReviewSession {
     InkToolbarButton({
       icon: icon,
       label: label,
+      // Phase 5 RTL: Undo points the other way in right to left.
+      directional: icon === IconPaths.undo,
       available: enabled,
       controlId: id,
       onTap: action

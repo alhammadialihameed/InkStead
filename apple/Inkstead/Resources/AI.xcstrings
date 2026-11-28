@@ -47,6 +47,29 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld من %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld van %lld"
+          }
+        }
+      }
+    },
     "%lld private items stay on this device and are left out." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -254,6 +277,29 @@
         }
       }
     },
+    "AI features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ميزات الذكاء الاصطناعي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI features"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-functies"
+          }
+        }
+      }
+    },
     "AI is off. Choose an engine in Settings › Speech and AI." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -273,6 +319,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI staat uit. Kies een engine in Instellingen › Spraak en AI."
+          }
+        }
+      }
+    },
+    "AI is off. Turn on AI features in Settings › Speech and AI." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الذكاء الاصطناعي متوقف. شغّل ميزات الذكاء الاصطناعي في الإعدادات › الكلام والذكاء الاصطناعي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI is off. Turn on AI features in Settings › Speech and AI."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI staat uit. Zet AI-functies aan in Instellingen › Spraak en AI."
           }
         }
       }
@@ -346,6 +415,29 @@
         }
       }
     },
+    "Add view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة عرض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add view"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weergave toevoegen"
+          }
+        }
+      }
+    },
     "All AI features are hidden." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -369,6 +461,29 @@
         }
       }
     },
+    "Also remove the downloaded models?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد إزالة النماذج التي نُزّلت أيضًا؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also remove the downloaded models?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ook de gedownloade modellen verwijderen?"
+          }
+        }
+      }
+    },
     "An OpenAI-compatible server on your own network, such as the llama.cpp server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,6 +503,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Een OpenAI-compatibele server in je eigen netwerk, zoals de llama.cpp-server."
+          }
+        }
+      }
+    },
+    "Answer put on the page as a sticky note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وُضعت الإجابة على الصفحة كملاحظة لاصقة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer put on the page as a sticky note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoord als memobriefje op de pagina gezet."
+          }
+        }
+      }
+    },
+    "Answer put on the page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وُضعت الإجابة على الصفحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer put on the page."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoord op de pagina gezet."
           }
         }
       }
@@ -553,6 +714,52 @@
         }
       }
     },
+    "Ask about a selection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السؤال عن تحديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about a selection"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vragen over een selectie"
+          }
+        }
+      }
+    },
+    "Ask about the selection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السؤال عن التحديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about the selection"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vragen over de selectie"
+          }
+        }
+      }
+    },
     "Ask about this note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -599,6 +806,29 @@
         }
       }
     },
+    "Ask about this…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسأل عن هذا…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about this…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag hierover…"
+          }
+        }
+      }
+    },
     "Ask about your notes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -641,6 +871,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stel vragen over je notities. Antwoorden komen alleen uit je notities en laten zien waar ze vandaan komen."
+          }
+        }
+      }
+    },
+    "Ask during a recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السؤال أثناء التسجيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask during a recording"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vragen tijdens een opname"
           }
         }
       }
@@ -783,6 +1036,29 @@
         }
       }
     },
+    "Cards and quiz questions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البطاقات وأسئلة الاختبار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards and quiz questions"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaarten en quizvragen"
+          }
+        }
+      }
+    },
     "Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -806,6 +1082,29 @@
         }
       }
     },
+    "Check my working" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "راجع حلّي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check my working"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer mijn uitwerking"
+          }
+        }
+      }
+    },
     "Check the model list" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -825,6 +1124,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modellenlijst ophalen"
+          }
+        }
+      }
+    },
+    "Check this for mistakes, step by step." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "راجع هذا بحثًا عن أخطاء، خطوة بخطوة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check this for mistakes, step by step."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer dit stap voor stap op fouten."
           }
         }
       }
@@ -986,6 +1308,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toestemming voor externe engines"
+          }
+        }
+      }
+    },
+    "Continue in Ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة في اسأل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue in Ask"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verder in Vragen"
           }
         }
       }
@@ -1174,6 +1519,29 @@
         }
       }
     },
+    "Done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klaar"
+          }
+        }
+      }
+    },
     "Download" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1308,6 +1676,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alles"
+          }
+        }
+      }
+    },
+    "Explain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشرح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitleggen"
+          }
+        }
+      }
+    },
+    "Explain this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشرح هذا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explain this."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg dit uit."
           }
         }
       }
@@ -1519,6 +1933,29 @@
         }
       }
     },
+    "Keep models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاحتفاظ بالنماذج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep models"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellen houden"
+          }
+        }
+      }
+    },
     "Key points" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1611,6 +2048,29 @@
         }
       }
     },
+    "Listen as a conversation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاستماع كمحادثة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen as a conversation"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luisteren als gesprek"
+          }
+        }
+      }
+    },
     "Local model" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1676,6 +2136,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Log"
+          }
+        }
+      }
+    },
+    "Made on this device · %@ · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُنشئ على هذا الجهاز · %@ · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made on this device · %@ · %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemaakt op dit apparaat · %@ · %@"
+          }
+        }
+      }
+    },
+    "Making %@ on this device…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إنشاء %@ على هذا الجهاز…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making %@ on this device…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ maken op dit apparaat…"
           }
         }
       }
@@ -1749,6 +2255,29 @@
         }
       }
     },
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam"
+          }
+        }
+      }
+    },
     "Needs more memory than this device has" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1814,6 +2343,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nieuwe chat"
+          }
+        }
+      }
+    },
+    "New view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض جديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New view"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe weergave"
+          }
+        }
+      }
+    },
+    "New view…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض جديد…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New view…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe weergave…"
           }
         }
       }
@@ -1910,6 +2485,29 @@
         }
       }
     },
+    "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد عروض بعد. أضف عرضًا لترى هذه الملاحظة كنقاط رئيسية أو مهام للتنفيذ أو ورقة كورنيل وغيرها. تُنشأ العروض على هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen weergaven. Voeg er een toe om deze notitie te zien als hoofdpunten, actiepunten, een Cornell-blad en meer. Weergaven worden op dit apparaat gemaakt."
+          }
+        }
+      }
+    },
     "Not available on this device yet; use your own server or API key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1933,6 +2531,29 @@
         }
       }
     },
+    "Not done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not done"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet klaar"
+          }
+        }
+      }
+    },
     "Not in your notes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1952,6 +2573,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Staat niet in je notities."
+          }
+        }
+      }
+    },
+    "Note views" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عروض الملاحظة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note views"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieweergaven"
           }
         }
       }
@@ -2067,6 +2711,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uit"
+          }
+        }
+      }
+    },
+    "Off, every AI feature is hidden. Handwriting, text in pictures, transcription and maths are still recognized." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند الإيقاف تُخفى كل ميزات الذكاء الاصطناعي. يبقى التعرّف على خط اليد والنص في الصور والنسخ والرياضيات يعمل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off, every AI feature is hidden. Handwriting, text in pictures, transcription and maths are still recognized."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit: alle AI-functies zijn verborgen. Handschrift, tekst in afbeeldingen, transcriptie en wiskunde worden nog steeds herkend."
           }
         }
       }
@@ -2324,6 +2991,29 @@
         }
       }
     },
+    "Put on page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وضع على الصفحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put on page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op pagina zetten"
+          }
+        }
+      }
+    },
     "Question" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2393,6 +3083,75 @@
         }
       }
     },
+    "Reading the selection…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ قراءة التحديد…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the selection…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selectie lezen…"
+          }
+        }
+      }
+    },
+    "Reads: %@ · on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقرأ: %@ · على هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads: %@ · on this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leest: %@ · op dit apparaat"
+          }
+        }
+      }
+    },
+    "Reads: %@ · sent to your engine after you agree" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقرأ: %@ · يُرسل إلى محركك بعد موافقتك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads: %@ · sent to your engine after you agree"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leest: %@ · naar je engine gestuurd nadat je akkoord gaat"
+          }
+        }
+      }
+    },
     "Recommended" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2435,6 +3194,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opnemen, transcriberen, herkennen en zoeken werken offline. Tekst verlaat het apparaat alleen met je eigen sleutel of server, nadat je akkoord gaat."
+          }
+        }
+      }
+    },
+    "Remove models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة النماذج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove models"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellen verwijderen"
           }
         }
       }
@@ -2531,6 +3313,29 @@
         }
       }
     },
+    "Save view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ العرض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save view"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weergave bewaren"
+          }
+        }
+      }
+    },
     "Saved as %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2573,6 +3378,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bewaarde chats komen als notities in de map ‘AI chats’."
+          }
+        }
+      }
+    },
+    "Saved in your library as a small template, so it works on every device and in every note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحفظ في مكتبتك كقالب صغير، فيعمل على كل جهاز وفي كل ملاحظة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved in your library as a small template, so it works on every device and in every note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaard in je bibliotheek als klein sjabloon, zodat het op elk apparaat en in elke notitie werkt."
           }
         }
       }
@@ -3014,6 +3842,29 @@
         }
       }
     },
+    "Summarize this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لخّص هذا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarize this."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vat dit samen."
+          }
+        }
+      }
+    },
     "Summary" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3290,6 +4141,29 @@
         }
       }
     },
+    "The notes changed since this view was made." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيّرت الملاحظات منذ إنشاء هذا العرض."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The notes changed since this view was made."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De notities zijn veranderd sinds deze weergave is gemaakt."
+          }
+        }
+      }
+    },
     "The text is long, so it is summarized in %lld parts first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3309,6 +4183,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De tekst is lang, dus die wordt eerst in %lld delen samengevat."
+          }
+        }
+      }
+    },
+    "There is no text to read in this selection. An engine that reads pictures can answer about drawings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد نص يمكن قراءته في هذا التحديد. يمكن لمحرك يقرأ الصور أن يجيب عن الرسومات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no text to read in this selection. An engine that reads pictures can answer about drawings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze selectie bevat geen tekst om te lezen. Een engine die afbeeldingen leest, kan vragen over tekeningen beantwoorden."
+          }
+        }
+      }
+    },
+    "They take %@ on this device. You can download them again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغل %@ على هذا الجهاز. يمكنك تنزيلها مرة أخرى لاحقًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They take %@ on this device. You can download them again later."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze nemen %@ in op dit apparaat. Je kunt ze later opnieuw downloaden."
           }
         }
       }
@@ -3543,6 +4463,75 @@
         }
       }
     },
+    "Turn on AI features" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل ميزات الذكاء الاصطناعي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on AI features"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-functies aanzetten"
+          }
+        }
+      }
+    },
+    "Turn on AI features for note views, summaries and questions. They run on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل ميزات الذكاء الاصطناعي لعروض الملاحظات والملخصات والأسئلة. تعمل على هذا الـ iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on AI features for note views, summaries and questions. They run on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze werken op deze iPhone."
+          }
+        }
+      }
+    },
+    "Update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bijwerken"
+          }
+        }
+      }
+    },
     "Update available" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3589,6 +4578,52 @@
         }
       }
     },
+    "Views" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العروض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Views"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weergaven"
+          }
+        }
+      }
+    },
+    "Waiting for a model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار نموذج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a model"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wacht op een model"
+          }
+        }
+      }
+    },
     "Waiting for your answer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3612,6 +4647,52 @@
         }
       }
     },
+    "What should this view show?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ماذا يجب أن يعرض هذا العرض؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What should this view show?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat moet deze weergave tonen?"
+          }
+        }
+      }
+    },
+    "Writing Tools in text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدوات الكتابة في النص"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing Tools in text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijfhulp in tekst"
+          }
+        }
+      }
+    },
     "Writing the summary" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3631,6 +4712,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Samenvatting schrijven"
+          }
+        }
+      }
+    },
+    "Your organization turned off AI features on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقفت مؤسستك ميزات الذكاء الاصطناعي على هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your organization turned off AI features on this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je organisatie heeft AI-functies op dit apparaat uitgezet."
           }
         }
       }

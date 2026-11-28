@@ -260,6 +260,93 @@
           "value": "%d تطابق"
         }
       ]
+    },
+    {
+      "name": "ai_views_pages_changed",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "تغيّرت %d صفحة منذ إنشاء هذا العرض."
+        },
+        {
+          "quantity": "one",
+          "value": "تغيّرت صفحة واحدة منذ إنشاء هذا العرض."
+        },
+        {
+          "quantity": "two",
+          "value": "تغيّرت صفحتان منذ إنشاء هذا العرض."
+        },
+        {
+          "quantity": "few",
+          "value": "تغيّرت %d صفحات منذ إنشاء هذا العرض."
+        },
+        {
+          "quantity": "many",
+          "value": "تغيّرت %d صفحة منذ إنشاء هذا العرض."
+        },
+        {
+          "quantity": "other",
+          "value": "تغيّرت %d صفحة منذ إنشاء هذا العرض."
+        }
+      ]
+    },
+    {
+      "name": "ai_views_pages_changed_short",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "تغيّرت %d صفحة."
+        },
+        {
+          "quantity": "one",
+          "value": "تغيّرت صفحة واحدة."
+        },
+        {
+          "quantity": "two",
+          "value": "تغيّرت صفحتان."
+        },
+        {
+          "quantity": "few",
+          "value": "تغيّرت %d صفحات."
+        },
+        {
+          "quantity": "many",
+          "value": "تغيّرت %d صفحة."
+        },
+        {
+          "quantity": "other",
+          "value": "تغيّرت %d صفحة."
+        }
+      ]
+    },
+    {
+      "name": "ai_sources_pictures",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d صورة"
+        },
+        {
+          "quantity": "one",
+          "value": "صورة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "صورتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d صور"
+        },
+        {
+          "quantity": "many",
+          "value": "%d صورة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d صورة"
+        }
+      ]
     }
   ]
 }

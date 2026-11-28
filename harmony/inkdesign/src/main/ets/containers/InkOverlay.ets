@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { promptAction } from '@kit.ArkUI';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { DialogTokens, ListMenuTokens, PopoverTokens, SheetTokens } from '../ElementTokens';
 import { ThemeColors } from '../Tokens';
 import { InkTheme } from '../InkTheme';
@@ -9,6 +10,9 @@ import { InkTheme } from '../InkTheme';
 export const INK_EYE_TINT_KEY: string = 'inkstead.eyeTint';
 
 /** The colors of a sheet, menu or dialog of one theme under the eye comfort tint. Pure, for the tests. */
+/** The API where sheets and dialogs learned hover mode (half-folded screens). */
+const HOVER_MODE_API: number = 14;
+
 export class InkOverlayLook {
   /** The panel, with the tint blended in (ArkUI draws overlays above the page's tint layer). */
   container: string = '';
@@ -141,6 +145,10 @@ export class InkOverlay {
     if (s.flat) {
       options.shadow = { radius: 0 };
     }
+    // HDS foldables: on a half-folded screen the sheet sits in one half, not across the crease (API 14).
+    if (deviceInfo.sdkApiVersion >= HOVER_MODE_API) {
+      options.enableHoverMode = true;
+    }
     return options;
   }
 
@@ -173,6 +181,10 @@ export class InkOverlay {
     options.backgroundBlurStyle = BlurStyle.NONE;
     if (s.flat) {
       options.shadow = { radius: 0 };
+    }
+    // HDS foldables: a dialog on a half-folded screen keeps to one half (API 14).
+    if (deviceInfo.sdkApiVersion >= HOVER_MODE_API) {
+      options.enableHoverMode = true;
     }
     return options;
   }
