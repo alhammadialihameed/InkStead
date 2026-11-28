@@ -88,10 +88,12 @@ final class Flow7E2EUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, anchor: String) {
         _ = element.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(element.exists && element.isHittable) {
+            // The last of the page's elements on screen: the first scrolls off after one swipe, and a swipe on it
+            // then moves nothing (K6 iPad: Turn off sync never reached).
             let near = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", anchor, "settings.group."))
-                .firstMatch
-            if near.exists { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+                .allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable })
+            if let near { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
             _ = element.waitForExistence(timeout: 1)
         }
     }
