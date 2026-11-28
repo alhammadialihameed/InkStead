@@ -42,6 +42,7 @@ import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
 import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
 import { SafeMode } from '../crash/CrashModel';
+import { WebDavAddress } from '../backup/WebDavAddress';
 
 /** Lists reload at most this often while content streams in from another device. */
 const TREE_DEBOUNCE_MS = 150;
@@ -329,6 +330,33 @@ export class SyncCenter {
       SyncCenter.pushSettings();
     }
     return SyncCenter.view;
+  }
+
+  /** The WebDAV folder sync goes through (address and user name), or undefined. */
+  static webdavAccount(): WebDavAddress | undefined {
+    const lib = SyncCenter.lib;
+    if (lib === undefined || !libraryHasWebdavSync(lib) || lib.webdavSyncAccount === undefined) {
+      return undefined;
+    }
+    try {
+      const a = lib.webdavSyncAccount();
+      return a === null ? undefined : new WebDavAddress(a.url, a.user);
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /** #877: WebDAV folder sync stopped on a plain http:// address outside the person's own network. */
+  static webdavNeedsHttps(): boolean {
+    const lib = SyncCenter.lib;
+    if (lib === undefined || typeof lib.webdavNeedsHttps !== 'function') {
+      return false;
+    }
+    try {
+      return lib.webdavNeedsHttps();
+    } catch (e) {
+      return false;
+    }
   }
 
   /** "cloud.example.org · ali" of the WebDAV folder sync goes through; '' when none. */

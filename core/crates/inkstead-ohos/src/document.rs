@@ -754,6 +754,74 @@ impl napi_ohos::Task for WebRefreshTask {
     }
 }
 
+pub struct WebPendingTask {
+    lib: Arc<core::Library>,
+}
+
+impl napi_ohos::Task for WebPendingTask {
+    type Output = Vec<doc::webnote::WebNote>;
+    type JsValue = Vec<WebNote>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        Ok(self
+            .lib
+            .save_pending_web_pages(pictures, &doc::webnote::HttpFetcher)
+            .map_err(to_js_error)?
+            .into_iter()
+            .filter_map(|r| r.ok())
+            .collect())
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.into_iter().map(web_note).collect())
+    }
+}
+
+/// "Update the note" (DOC-16): the note with only the changed paragraphs
+/// updated. Compare, then `InkNote.setTextInParts(text)` (one undo step).
+#[napi(object)]
+pub struct WebRefresh {
+    pub text: String,
+    pub changed: u32,
+    pub added: u32,
+    pub kept: u32,
+    /// Unmarked paragraphs the page dropped: removed.
+    pub removed: u32,
+    pub unplaced_highlights: u32,
+    /// "N paragraphs differ": changed + added + removed.
+    pub paragraphs_differ: u32,
+}
+
+pub struct WebMergeTask {
+    lib: Arc<core::Library>,
+    path: String,
+}
+
+impl napi_ohos::Task for WebMergeTask {
+    type Output = doc::webmerge::WebRefresh;
+    type JsValue = WebRefresh;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        self.lib
+            .merge_web_note(&self.path, pictures, &doc::webnote::HttpFetcher)
+            .map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, r: Self::Output) -> Result<Self::JsValue> {
+        Ok(WebRefresh {
+            paragraphs_differ: r.paragraphs_differ(),
+            text: r.text,
+            changed: r.changed,
+            added: r.added,
+            kept: r.kept,
+            removed: r.removed,
+            unplaced_highlights: r.unplaced_highlights,
+        })
+    }
+}
+
 #[napi]
 impl InkLibrary {
     #[napi(ts_return_type = "Promise<WebNote>")]
@@ -781,6 +849,19 @@ impl InkLibrary {
         })
     }
 
+    /// "Update the note": only the paragraphs the page changed, merged in.
+    /// The note is not changed here.
+    #[napi(ts_return_type = "Promise<WebRefresh>")]
+    pub fn merge_web_note(
+        &self,
+        path: String,
+    ) -> napi_ohos::bindgen_prelude::AsyncTask<WebMergeTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebMergeTask {
+            lib: Arc::clone(&self.inner),
+            path,
+        })
+    }
+
     #[napi]
     pub fn queue_web_page(&self, url: String, parent: String) -> Result<()> {
         self.inner
@@ -798,6 +879,15 @@ impl InkLibrary {
                 parent: p.parent,
             })
             .collect()
+    }
+
+    /// Back online: saves the waiting links as notes; resolves to the notes made. Links that
+    /// still fail for the network stay; links that fail otherwise are dropped.
+    #[napi(ts_return_type = "Promise<WebNote[]>")]
+    pub fn save_pending_web_pages(&self) -> napi_ohos::bindgen_prelude::AsyncTask<WebPendingTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebPendingTask {
+            lib: Arc::clone(&self.inner),
+        })
     }
 
     #[napi]

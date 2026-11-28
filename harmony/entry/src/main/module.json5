@@ -123,6 +123,25 @@
                 "scheme": "inkstead"
               }
             ]
+          },
+          // DOC-16: a target of the share panel for one link, or text with a link in it
+          // (document/SharedWebPage.ets); "Save this web page" opens with the address.
+          {
+            "actions": [
+              "ohos.want.action.sendData"
+            ],
+            "uris": [
+              {
+                "scheme": "file",
+                "utd": "general.hyperlink",
+                "maxFileSupported": 1
+              },
+              {
+                "scheme": "file",
+                "utd": "general.text",
+                "maxFileSupported": 1
+              }
+            ]
           }
         ]
       },

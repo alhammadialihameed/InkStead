@@ -1,0 +1,91 @@
+{
+  "plural": [
+    {
+      "name": "web_notes_saved",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حُفظت %d صفحة ويب كملاحظات."
+        },
+        {
+          "quantity": "one",
+          "value": "حُفظت صفحة ويب واحدة كملاحظة."
+        },
+        {
+          "quantity": "two",
+          "value": "حُفظت صفحتا ويب كملاحظتين."
+        },
+        {
+          "quantity": "few",
+          "value": "حُفظت %d صفحات ويب كملاحظات."
+        },
+        {
+          "quantity": "many",
+          "value": "حُفظت %d صفحة ويب كملاحظات."
+        },
+        {
+          "quantity": "other",
+          "value": "حُفظت %d صفحة ويب كملاحظات."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed_on",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%1$d فقرة تختلف عمّا حفظته في %2$s."
+        },
+        {
+          "quantity": "one",
+          "value": "فقرة واحدة تختلف عمّا حفظته في %2$s."
+        },
+        {
+          "quantity": "two",
+          "value": "فقرتان تختلفان عمّا حفظته في %2$s."
+        },
+        {
+          "quantity": "few",
+          "value": "%1$d فقرات تختلف عمّا حفظته في %2$s."
+        },
+        {
+          "quantity": "many",
+          "value": "%1$d فقرة تختلف عمّا حفظته في %2$s."
+        },
+        {
+          "quantity": "other",
+          "value": "%1$d فقرة تختلف عمّا حفظته في %2$s."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d فقرة تختلف عمّا حفظته."
+        },
+        {
+          "quantity": "one",
+          "value": "فقرة واحدة تختلف عمّا حفظته."
+        },
+        {
+          "quantity": "two",
+          "value": "فقرتان تختلفان عمّا حفظته."
+        },
+        {
+          "quantity": "few",
+          "value": "%d فقرات تختلف عمّا حفظته."
+        },
+        {
+          "quantity": "many",
+          "value": "%d فقرة تختلف عمّا حفظته."
+        },
+        {
+          "quantity": "other",
+          "value": "%d فقرة تختلف عمّا حفظته."
+        }
+      ]
+    }
+  ]
+}

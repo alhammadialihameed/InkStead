@@ -149,6 +149,26 @@ export default function paperTest() {
       expect(withHandwriting(own, found)[0].id).assertEqual('u-1');
     });
 
+    it('backSavesAVersionOnlyAfterAChange', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): Back waits only when there's something to save.
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      const id = library.createNotebook('Lab').id;
+      expect(controller.open(id)).assertTrue();
+      expect(controller.changedSinceOpen).assertFalse();
+      controller.openPageAt(0);
+      expect(controller.changedSinceOpen).assertFalse();
+      controller.close();
+      expect(controller.open(id)).assertTrue();
+      expect(controller.addStroke(PEN, line(100)) === undefined).assertFalse();
+      expect(controller.changedSinceOpen).assertTrue();
+      controller.close();
+      expect(controller.changedSinceOpen).assertFalse();
+      expect(controller.open(id)).assertTrue();
+      controller.addPageWith(1, paper('grid', 'A4', 'portrait', 'cream'), true);
+      expect(controller.changedSinceOpen).assertTrue();
+    });
+
     it('comeFromTheNotebook', 0, () => {
       const library = new StubLibrary();
       const controller = new EditorController(library, '/data/storage/el2/base/cache');

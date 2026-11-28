@@ -315,6 +315,24 @@ export class DeviceSettings {
     DeviceSettings.write('backup.folderUri', uri);
   }
 
+  /** DOC-16 "Remember my choice" of "Save this web page": 'note' or 'pdf'; '' asks each time. */
+  static webSaveChoice(): string {
+    return DeviceSettings.readString('web.saveAs');
+  }
+
+  static setWebSaveChoice(choice: string): void {
+    DeviceSettings.write('web.saveAs', choice);
+  }
+
+  /** DOC-16: the links kept while offline that this app saved itself (JSON), for a core without savePendingWebPages. */
+  static webPendingDone(): string {
+    return DeviceSettings.readString('web.pendingDone');
+  }
+
+  static setWebPendingDone(json: string): void {
+    DeviceSettings.write('web.pendingDone', json);
+  }
+
   static readString(key: string): string {
     const store = DeviceSettings.store;
     if (store === undefined) {

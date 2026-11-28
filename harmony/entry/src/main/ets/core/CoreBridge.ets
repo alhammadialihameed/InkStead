@@ -28,7 +28,9 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
-import { StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline } from './StubCore';
+import {
+  StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline, stubSelectionSearchUrl
+} from './StubCore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
@@ -54,6 +56,18 @@ const STUB_TEMPLATES: string[] = ['blank', 'lined', 'dotted', 'grid'];
  */
 export function isNativeCore(): boolean {
   return inkstead !== undefined && typeof inkstead.coreVersion === 'function';
+}
+
+/**
+ * UI-27: the name to use for a font a note or text box names; the core turns an older built-in
+ * name into today's (`mono` → `monospace`). Without the native core (or on an older one) the name
+ * stays as it is.
+ */
+export function fontNameOf(name: string): string {
+  if (isNativeCore() && typeof inkstead.fontName === 'function') {
+    return inkstead.fontName(name);
+  }
+  return name;
 }
 
 export function coreVersion(): CoreVersion {
@@ -1055,6 +1069,18 @@ export function itemKindOf(kind: string): ItemKind {
   return 'file';
 }
 
+/** UI-28: the core's search address for `text` in `template` (`%s`): one line, at most 300 characters, encoded. */
+export function selectionSearchUrl(template: string, text: string): string {
+  if (isNativeCore() && typeof inkstead.selectionSearchUrl === 'function') {
+    try {
+      return inkstead.selectionSearchUrl(template, text);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: selectionSearchUrl failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return stubSelectionSearchUrl(template, text);
+}
+
 /** Spans for source and live styling, kinds normalized (see normalizeKind). */
 export function markdownSpans(text: string): MdSpan[] {
   if (nativeLibrary) {
@@ -1093,6 +1119,15 @@ export function noteProperties(text: string): NoteProperty[] {
 }
 
 /** The message of an error thrown by the core or the stub, for logs and toasts. */
+/**
+ * #877: the core refused a plain http:// address to a server outside the person's own network; offer "Edit address".
+ * Decided by the core on the error, never by matching its sentence here. False from a core without the check.
+ */
+export function isInsecureTransport(e: Object): boolean {
+  return isNativeCore() && typeof inkstead.isInsecureTransportError === 'function' &&
+    inkstead.isInsecureTransportError(errorText(e));
+}
+
 export function errorText(e: Object): string {
   if (e instanceof Error) {
     return e.message;

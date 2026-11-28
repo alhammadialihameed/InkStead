@@ -312,6 +312,28 @@ impl Note {
         self.set_text_with_origin(text, origin::LOCAL_UI);
     }
 
+    /// Replaces the whole text with each changed part edited on its own,
+    /// in one transaction: one undo step, and edits in between (from other
+    /// devices, or the person's highlights) are not touched. For "Update the
+    /// note" (DOC-16).
+    pub fn set_text_in_parts(&self, text: &str) {
+        let mut inner = self.lock();
+        let old = inner.body.get_string(&inner.state.doc.transact());
+        if old == text {
+            return;
+        }
+        // The note as it was stays as a version, as before a large paste.
+        if let Some(history) = self.history.get() {
+            let _ = history.checkpoint(
+                &inner.state.doc_id,
+                &old,
+                crate::history::VersionReason::BeforeChange,
+            );
+        }
+        // Read and edited under one lock, so the ranges are always valid.
+        Self::edit_locked(&mut inner, crate::merge::diff(&old, text), origin::LOCAL_UI);
+    }
+
     pub(crate) fn set_text_with_origin(&self, text: &str, origin: &str) {
         let mut inner = self.lock();
         let old = inner.body.get_string(&inner.state.doc.transact());
@@ -332,6 +354,14 @@ impl Note {
             Self::check_range(&inner, *start, *len)?;
         }
         edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+        Self::edit_locked(&mut inner, edits, origin);
+        Ok(())
+    }
+
+    /// Applies checked, non-overlapping edits in one transaction (one undo
+    /// step for a tracked origin).
+    fn edit_locked(inner: &mut Inner, mut edits: Vec<(u32, u32, String)>, origin: &str) {
+        edits.sort_by_key(|e| std::cmp::Reverse(e.0));
         {
             let mut txn = inner.state.doc.transact_mut_with(origin);
             for (start, len, text) in &edits {
@@ -344,7 +374,6 @@ impl Note {
             }
         }
         inner.undo.reset();
-        Ok(())
     }
 
     /// Undoes this device's last edit. Edits from other devices are never
