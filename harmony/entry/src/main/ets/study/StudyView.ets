@@ -301,7 +301,26 @@ export struct StudyView {
     } catch (e) {
       files = [];
     }
+    // F8 (Ali 2026-11-26): the shelf decks first, each by the note that holds its cards (any tagged
+    // note), then Flashcards/.
+    const names = new Map<string, string>();
+    const shelf: string[] = [];
+    try {
+      const study = Study.of(ctx);
+      const now = Date.now();
+      for (const d of shelfOf(study.overview(now))) {
+        const cards = study.practice(d.deck, 1, now);
+        if (cards.length > 0 && shelf.indexOf(cards[0].path) < 0) {
+          shelf.push(cards[0].path);
+          names.set(cards[0].path, d.name);
+        }
+      }
+    } catch (e) {
+      // Flashcards/ only.
+    }
+    files = shelf.concat(files.filter((f: string) => shelf.indexOf(f) < 0));
     const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    model.names = names;
     // A card swiped away half typed comes back as it was (F11).
     if (this.cardDraft.length === 3) {
       model.front = this.cardDraft[0];
