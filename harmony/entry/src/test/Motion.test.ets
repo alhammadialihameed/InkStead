@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  centreRect, InkOpen, InkPen, InkRect, lerpRect, motionDuration, motionOff, shelfReordered, shelfSnapOffset
+  centreRect, InkOpen, InkPen, InkRect, lerpRect, motionDuration, motionOff, motionStill, shelfReordered, shelfSnapOffset
 } from '../main/ets/design/Motion';
 import { Motion } from '../main/ets/design/Tokens';
 
@@ -48,6 +48,18 @@ export default function motionTest() {
       expect(motionOff(true, 1)).assertTrue();
       expect(motionDuration(Motion.popover, false)).assertEqual(200);
       expect(motionDuration(Motion.popover, true)).assertEqual(0);
+    });
+
+    it('reduceMotionOffOverridesTheSystem', 0, () => {
+      // System: follows the system's animator scale.
+      expect(motionStill(false, 1, false, false)).assertFalse();
+      expect(motionStill(false, 0, false, false)).assertTrue();
+      // Off (a11y.reduceMotionOff): moves even with the system's animations off.
+      expect(motionStill(false, 0, false, true)).assertFalse();
+      // On: still, whatever the system.
+      expect(motionStill(false, 1, true, false)).assertTrue();
+      // E-ink: always still.
+      expect(motionStill(true, 1, false, true)).assertTrue();
     });
 
     it('theOpenNotebookGrowsFromItsTile', 0, () => {

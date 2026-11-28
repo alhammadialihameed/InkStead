@@ -109,7 +109,8 @@ const TAP_TIMEOUT: Choice[] = [
 /** Settings › Accessibility › Reduce motion (flow 8). */
 const MOTION: Choice[] = [
   new Choice('system', $r('app.string.reduce_motion_system')),
-  new Choice('on', $r('app.string.reduce_motion_on'))
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
 ];
 
 /** The speech settings Restore Audio and AI defaults puts back; the chosen model stays. */
@@ -216,7 +217,7 @@ export struct SettingsView {
   // Flow 8, this round.
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
-  @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
+  @State motion: string = AppSettings.motionChoice();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -1886,7 +1887,7 @@ export struct SettingsView {
     this.editorMode = AppSettings.editorModes().deviceDefault();
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
-    this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
+    this.motion = AppSettings.motionChoice();
     this.announceTool = AppSettings.announceToolChanges();
     this.announceRemote = AppSettings.announceRemoteChanges();
     this.theme = AppSettings.theme();
@@ -2094,7 +2095,7 @@ export struct SettingsView {
         break;
       case 'motion':
         this.motion = id;
-        AppSettings.setReduceMotion(id === 'on');
+        AppSettings.setMotionChoice(id);
         break;
       default:
         if (this.language !== id) {
