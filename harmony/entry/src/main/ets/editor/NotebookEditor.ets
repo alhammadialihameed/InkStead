@@ -1191,6 +1191,29 @@ export struct NotebookEditor {
     AudioPrefs.set('audio.skipSilence', on ? 1 : 0);
   }
 
+  /** Flow 5 R3: playback in the title bar's capsule (tablets) while the player is tucked away; a tap brings it back. */
+  @Builder
+  playbackCapsule() {
+    Row({ space: 6 }) {
+      InkIcon({ path: IconPaths.pause, color: this.c().accent, iconSize: 14 })
+      Text(mmss(this.audioPositionMs))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.subhead)
+        .fontColor(this.c().onSurface)
+    }
+    .height(36)
+    .padding({ start: LengthMetrics.vp(10), end: LengthMetrics.vp(12) })
+    .borderRadius(18)
+    .backgroundColor(this.c().accentContainer) // selected-edge: not a state; the capsule is the player's
+    .border({ width: 1, color: this.c().accent })
+    .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
+    .accessibilityText(`${this.selectedTitle()}, ${mmss(this.audioPositionMs)}`)
+    .onClick(() => {
+      this.playerShown = true;
+    })
+    .id('playbackCapsule')
+  }
+
   /** The audio capsule above the pen tray, or the pill that shows it again (flow 5 R3). */
   @Builder
   playerOverlay() {
@@ -1353,26 +1376,6 @@ export struct NotebookEditor {
           PeerAvatars({ item: this.notebookPath })
         }
 
-        // Flow 5 R1: the card under the title bar on tablets; phones get the bar at the bottom.
-        if (this.recording && this.breakpoint !== Breakpoints.SM) {
-          Column() {
-            RecordingCapsule({
-              elapsedMs: this.recordingElapsed,
-              level: this.recordingLevel,
-              paused: this.recordingPaused,
-              marks: this.recordingMarks,
-              onMark: () => this.markMoment(),
-              onTogglePause: () => this.togglePause(),
-              onStop: () => {
-                this.stopRecording();
-              }
-            })
-          }
-          .width('100%')
-          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-          .transition(InkMotion.slide(TransitionEdge.TOP))
-          Divider().color(this.c().outline)
-        }
 
         Row() {
           if (!this.panelAtEnd()) {
@@ -2582,6 +2585,23 @@ export struct NotebookEditor {
         .padding(3)
         .borderRadius(12)
         .backgroundColor(this.c().surfaceSunken)
+        // Flow 5 R1, R3 (Ali 2026-11-27): on tablets one capsule in the title bar, for recording (its
+        // card opens under it) and for playback while the player is tucked away; phones have the bar.
+        if (this.recording && this.breakpoint !== Breakpoints.SM) {
+          RecordingCapsule({
+            elapsedMs: this.recordingElapsed,
+            level: this.recordingLevel,
+            paused: this.recordingPaused,
+            marks: this.recordingMarks,
+            onMark: () => this.markMoment(),
+            onTogglePause: () => this.togglePause(),
+            onStop: () => {
+              this.stopRecording();
+            }
+          })
+        } else if (this.breakpoint !== Breakpoints.SM && this.audioPlaying && !this.playerShown) {
+          this.playbackCapsule()
+        }
         if (this.hasAudio()) {
           this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
         }

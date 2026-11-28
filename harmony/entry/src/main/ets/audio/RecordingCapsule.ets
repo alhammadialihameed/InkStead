@@ -108,14 +108,20 @@ export struct RecordingCapsule {
       .onClick(() => {
         this.cardOpen = !this.cardOpen;
       })
+      // Flow 5 R3: the capsule sits in the title bar, so its card opens as a popover under it.
+      .bindPopup(this.cardOpen, {
+        builder: this.card(),
+        placement: Placement.BottomRight,
+        popupColor: this.c().surfaceRaised,
+        onStateChange: (e) => {
+          if (!e.isVisible) {
+            this.cardOpen = false;
+          }
+        }
+      })
       .id('recordingCapsule')
-
-      if (this.cardOpen) {
-        this.card()
-      }
     }
     .alignItems(HorizontalAlign.End)
-    .width('100%')
   }
 
   private bar(): InkRecordingBarLook {
