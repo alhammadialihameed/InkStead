@@ -83,14 +83,6 @@
     {
       "name": "web_note_refresh_offline",
       "value": "Geen verbinding. Probeer het opnieuw als je online bent."
-    },
-    {
-      "name": "web_note_was",
-      "value": "Bewaard: %s"
-    },
-    {
-      "name": "web_note_now",
-      "value": "Nu: %s"
     }
   ]
 }

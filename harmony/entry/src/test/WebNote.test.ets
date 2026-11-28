@@ -14,7 +14,6 @@ import {
   shownAddress,
   storedChoice,
   webNoteBody,
-  webNoteChanges,
   webNoteFailureOf,
   webNoteSource,
   webProperty
@@ -59,43 +58,6 @@ export default function webNoteTest() {
     it('leavesThePropertiesOutOfTheBody', 0, () => {
       expect(webNoteBody(SAVED).startsWith('# Pendulum')).assertTrue();
       expect(webNoteBody('No properties')).assertEqual('No properties');
-    });
-
-    it('listsTheParagraphsThatDiffer', 0, () => {
-      const now = SAVED.replace('For small swings', 'For swings under about 15°');
-      const changes = webNoteChanges(SAVED, now);
-      expect(changes.length).assertEqual(1);
-      expect(changes[0].removed).assertEqual('For small swings the period is close to T = 2π √(L / g).');
-      expect(changes[0].added).assertEqual('For swings under about 15° the period is close to T = 2π √(L / g).');
-      expect(webNoteChanges(SAVED, SAVED).length).assertEqual(0);
-    });
-
-    it('countsAParagraphOnlyOnOneSide', 0, () => {
-      const added = webNoteChanges(SAVED, `${SAVED}\nA new paragraph.\n`);
-      expect(added.length).assertEqual(1);
-      expect(added[0].removed).assertEqual('');
-      expect(added[0].added).assertEqual('A new paragraph.');
-      const gone = webNoteChanges(SAVED, SAVED.replace('A pendulum is a weight hung from a fixed point so that it can ' +
-        'swing freely.\n\n', ''));
-      expect(gone.length).assertEqual(1);
-      expect(gone[0].added).assertEqual('');
-    });
-
-    it('comparesTheTextNotTheSavedDate', 0, () => {
-      expect(webNoteChanges(SAVED, SAVED.replace('saved: 2026-11-16', 'saved: 2026-11-28')).length).assertEqual(0);
-      // Extra blank lines and spaces at the ends of a paragraph are no change.
-      expect(webNoteChanges(SAVED, SAVED.replace('\n\nFor small', '\n\n\n  \nFor small')).length).assertEqual(0);
-    });
-
-    it('pairsChangesInOrder', 0, () => {
-      const old = '# T\n\nOne\n\nTwo\n\nThree\n\nFour';
-      const now = '# T\n\nOne\n\nTwo, changed\n\nThree\n\nFour, changed';
-      const changes = webNoteChanges(old, now);
-      expect(changes.length).assertEqual(2);
-      expect(changes[0].removed).assertEqual('Two');
-      expect(changes[0].added).assertEqual('Two, changed');
-      expect(changes[1].removed).assertEqual('Four');
-      expect(changes[1].added).assertEqual('Four, changed');
     });
 
     it('tellsTheCoresFailures', 0, () => {

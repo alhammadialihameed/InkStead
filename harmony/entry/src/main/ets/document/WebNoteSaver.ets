@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, PendingWebPage, WebNote } from 'libinkstead_ohos.so';
+import { InkLibrary, PendingWebPage, WebNote, WebRefresh } from 'libinkstead_ohos.so';
 import { errorText } from '../core/CoreBridge';
 import { DeviceSettings } from '../common/DeviceSettings';
 import {
@@ -116,8 +116,14 @@ export class WebNoteSaver {
     return saved;
   }
 
-  /** "Refresh from the web": the page's text now, to compare before replacing. The note is not changed. */
-  static refreshed(lib: InkLibrary, path: string): Promise<string> {
-    return lib.refreshWebNote(path);
+  /**
+   * "Refresh from the web": the core fetches the page again and merges it into the note's text, only the paragraphs
+   * the page changed, keeping the person's marks. The note is not changed here: "Update the note" sets `text`.
+   */
+  static merged(lib: InkLibrary, path: string): Promise<WebRefresh> {
+    if (typeof lib.mergeWebNote !== 'function') {
+      return Promise.reject(new Error('This build of the core cannot update a web note.'));
+    }
+    return lib.mergeWebNote(path);
   }
 }
