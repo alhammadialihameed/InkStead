@@ -269,7 +269,7 @@ export struct NoteInfo {
             .padding(edges(7, 7, 2, 2))
             .borderRadius(6)
             .border({ width: 1, color: this.c().outline, radius: 6 })
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
+            .responseRegion({ x: 0, y: -10, width: '100%', height: 48 })
             .accessibilityGroup(true)
             .onClick(() => {
               this.newTag = '';

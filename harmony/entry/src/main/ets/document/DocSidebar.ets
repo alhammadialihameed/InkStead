@@ -399,6 +399,8 @@ export struct DocSidebar {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .width(20)
+          // A 48 vp target around the 20 vp arrow.
+          .responseRegion({ x: -14, y: -12, width: 48, height: 48 })
           .onClick(() => this.toggle(i))
       } else {
         Blank().width(20)
