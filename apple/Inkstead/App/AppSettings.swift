@@ -127,6 +127,14 @@ final class AppSettings {
     /// Flow 8: nothing slides or scales, also when the system's Reduce
     /// Motion is off.
     private(set) var reduceMotion: Bool
+    /// Flow 8: Reduce motion Off, which keeps Inkstead's own movement also
+    /// when the system's Reduce Motion is on (System / On / Off).
+    private(set) var reduceMotionOff: Bool
+    /// Flow 8: highlight colors also carry a shape, so they are told apart
+    /// by more than hue (spec 09 UI-22).
+    private(set) var colorBlindMarks: Bool
+    /// Flow 8: VoiceOver reads a page's recognized handwriting (spec 09 UI-20).
+    private(set) var readHandwriting: Bool
     /// Flow 8: a two-finger tap on the page undoes, a three-finger tap redoes.
     private(set) var twoFingerTap: Bool
     private(set) var threeFingerTap: Bool
@@ -161,6 +169,9 @@ final class AppSettings {
         func flag(_ key: String, _ fallback: Bool) -> Bool { defaults.flag(key, default: fallback) }
         resume = flag(SyncedSetting.resume, true)
         reduceMotion = flag(SyncedSetting.reduceMotion, false)
+        reduceMotionOff = flag(SyncedSetting.reduceMotionOff, false)
+        colorBlindMarks = flag(SyncedSetting.colorBlindMarks, false)
+        readHandwriting = flag(SyncedSetting.readHandwriting, true)
         twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
         threeFingerTap = flag(SyncedSetting.threeFingerTap, true)
         showStreak = flag(SyncedSetting.showStreak, true)
@@ -219,7 +230,17 @@ final class AppSettings {
         SyncedSetting.resume: true, SyncedSetting.reduceMotion: false, SyncedSetting.twoFingerTap: true,
         SyncedSetting.threeFingerTap: true, SyncedSetting.showStreak: true,
         SyncedSetting.announceToolChanges: true, SyncedSetting.announceRemoteChanges: true,
+        SyncedSetting.reduceMotionOff: false, SyncedSetting.colorBlindMarks: false, SyncedSetting.readHandwriting: true,
     ]
+
+    /// Reduce motion as System, On or Off: two flags, so a device that knows
+    /// only the first still reads On.
+    var motionChoice: A11yChoice { reduceMotion ? .on : (reduceMotionOff ? .off : .system) }
+
+    func setMotionChoice(_ choice: A11yChoice) {
+        setFlag(SyncedSetting.reduceMotion, choice == .on)
+        setFlag(SyncedSetting.reduceMotionOff, choice == .off)
+    }
 
     func setStartup(_ choice: StartupChoice) {
         startup = choice
@@ -231,6 +252,9 @@ final class AppSettings {
         switch key {
         case SyncedSetting.resume: resume
         case SyncedSetting.reduceMotion: reduceMotion
+        case SyncedSetting.reduceMotionOff: reduceMotionOff
+        case SyncedSetting.colorBlindMarks: colorBlindMarks
+        case SyncedSetting.readHandwriting: readHandwriting
         case SyncedSetting.twoFingerTap: twoFingerTap
         case SyncedSetting.threeFingerTap: threeFingerTap
         case SyncedSetting.showStreak: showStreak
@@ -249,6 +273,9 @@ final class AppSettings {
         switch key {
         case SyncedSetting.resume: resume = on
         case SyncedSetting.reduceMotion: reduceMotion = on
+        case SyncedSetting.reduceMotionOff: reduceMotionOff = on
+        case SyncedSetting.colorBlindMarks: colorBlindMarks = on
+        case SyncedSetting.readHandwriting: readHandwriting = on
         case SyncedSetting.twoFingerTap: twoFingerTap = on
         case SyncedSetting.threeFingerTap: threeFingerTap = on
         case SyncedSetting.showStreak: showStreak = on
@@ -486,6 +513,12 @@ enum SyncedSetting {
     static let resume = "ui.resumeLastNote"
     /// true or false; on top of the system's Reduce Motion.
     static let reduceMotion = "a11y.reduceMotion"
+    /// true or false: Reduce motion Off, over the system's (flow 8).
+    static let reduceMotionOff = "a11y.reduceMotionOff"
+    /// true or false: highlight colors with a shape each (UI-22).
+    static let colorBlindMarks = "a11y.colorBlindMarks"
+    /// true or false: VoiceOver reads recognized handwriting (UI-20).
+    static let readHandwriting = "a11y.readHandwriting"
     /// true or false (PEN-05 `gestures.*`).
     static let twoFingerTap = "gestures.twoFingerTap"
     static let threeFingerTap = "gestures.threeFingerTap"

@@ -21,6 +21,8 @@ struct BackupSettingsView: View {
     @State private var confirmsDisconnect = false
     @State private var sheet: Sheet?
     @State private var picksFolder = false
+    /// Export the whole library (flow 8, export-library): the library's exporter.
+    @State private var exchange = ExchangeController()
 
     /// Choosing the password for encrypted notes, then its recovery code.
     private enum Sheet: Identifiable {
@@ -44,6 +46,7 @@ struct BackupSettingsView: View {
                 encryptSection
                 if config.isFolder { folderSection }
                 restoreSection
+                exportSection
                 disconnectSection
                 // Flow 8: the core's default is a backup every day; encryption
                 // stays as it is, so no backup becomes readable by accident.
@@ -52,16 +55,19 @@ struct BackupSettingsView: View {
                     RestoreDefaultsButton(group: .backup) { setFrequency(.daily) }
                 }
             } else {
+                noBackupSection
                 introSection
                 WebDavSignInForm(confirmTitle: "Connect", isBusy: isConnecting, error: message, onSignedIn: connect)
                 folderSection
+                exportSection
             }
         }
+        .background { ExchangeHost(controller: exchange) }
         .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { choosePicked(url) }
         }
-        .navigationTitle(Text("Backup"))
-        .navigationBarTitleDisplayMode(.inline)
+        // The group's name and its large title, as the other groups.
+        .navigationTitle(Text(verbatim: SettingsGroup.backup.title))
         .onAppear(perform: reload)
         .onChange(of: scheduler.revision) { reload() }
         .onChange(of: store.revision) { reload() }
@@ -72,7 +78,7 @@ struct BackupSettingsView: View {
             message: config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay."),
             actions: [
                 InkAlertAction(Text("Cancel"), role: .cancel),
-                InkAlertAction(Text("Disconnect"), role: .destructive, action: disconnect),
+                InkAlertAction(config.isFolder ? Text("Stop backing up") : Text("Disconnect"), role: .destructive, action: disconnect),
             ]
         )
         .sheet(item: $sheet) { sheet in
@@ -308,8 +314,48 @@ struct BackupSettingsView: View {
 
     private var disconnectSection: some View {
         Section {
-            InkButton("Disconnect", variant: .quietDanger, role: .destructive) { confirmsDisconnect = true }
+            // A folder is stopped, a server disconnected (flow 8, backup-stop).
+            InkButton(config.isFolder ? Text("Stop backing up to this folder…") : Text("Disconnect"),
+                      variant: .quietDanger, role: .destructive) { confirmsDisconnect = true }
                 .accessibilityIdentifier("backup.disconnect")
+        }
+    }
+
+    /// Flow 8 (set-backup-off): sync is not a backup.
+    private var noBackupSection: some View {
+        Section {
+            Label {
+                Text("No backup yet. Sync is not a backup: a page erased here is erased everywhere.")
+                    .font(.subheadline)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(colors.warning)
+            }
+            .accessibilityIdentifier("backup.none")
+        }
+    }
+
+    /// Flow 8 (export-library): the whole library in one .zip, with each
+    /// note's history, to the share sheet.
+    @ViewBuilder private var exportSection: some View {
+        if store.backend is ExchangeBackend {
+            Section {
+                InkTapArea(inList: true) {
+                    exchange.export("", as: .zip, withHistory: true, store: store)
+                } label: {
+                    HStack {
+                        SettingLabel(Text("Export the whole library"), detail: Text("One .zip with your notes and their history"))
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("backup.export")
+            } header: {
+                SettingsSectionHeader("Export")
+            }
         }
     }
 
