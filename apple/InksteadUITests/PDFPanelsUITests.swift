@@ -25,9 +25,8 @@ final class PDFPanelsUITests: XCTestCase {
 
     @MainActor
     private func openMechanics(_ app: XCUIApplication) throws {
-        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 20), "the PDF is not in the library")
-        item.tap()
+        // The file, from All notes: the empty-collection seed adds a note named "Excerpts - Mechanics" (r16 iPad).
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "the PDF is not in the library")
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
         if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
             throw XCTSkip("this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
