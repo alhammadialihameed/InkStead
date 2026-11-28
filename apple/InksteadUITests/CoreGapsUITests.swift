@@ -203,10 +203,12 @@ final class CoreGapsUITests: XCTestCase {
             insertAfter.tap()
         }
         let caption = app.descendants(matching: .any)["pdf.inserted.caption"].firstMatch
-        if !tablet, !caption.waitForExistence(timeout: 2) {
-            // The panel covers the page on an iPhone: Done shows the inserted page.
+        if !tablet {
+            // The panel covers the page on an iPhone: Done closes it, whether or not the caption is already in the
+            // tree under it (r22 iPhone: the panel stayed, so More was out of reach, "no Draw with finger").
             let done = app.buttons["Done"].firstMatch
-            if done.exists { done.tap() }
+            if done.waitForExistence(timeout: 3) { done.tap() }
+            XCTAssertTrue(app.buttons["pdf.sidebar.pages"].firstMatch.waitForNonExistence(timeout: 5), "the Pages panel stayed open")
         }
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "the inserted page is not shown")
         if tablet { XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it") }
