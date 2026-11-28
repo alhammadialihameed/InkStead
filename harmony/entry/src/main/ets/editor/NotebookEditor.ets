@@ -107,6 +107,7 @@ import {
 } from './PenState';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
+import { PhoneToolBar } from './PhoneToolBar';
 import { hasNativeInkTools } from './InkTools';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
@@ -2537,10 +2538,8 @@ export struct NotebookEditor {
   titleBar() {
     Row({ space: Spacing.s1 }) {
       this.barButton(IconPaths.back, $r('app.string.back'), 'editorBack', () => this.close())
-      // HDS sizes: a phone's bar keeps Back, the title, Undo, Redo, Insert and More; the rest is in More.
-      if (this.breakpoint !== Breakpoints.SM) {
-        this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
-      }
+      // e2-phone-write: a phone's bar is Back, Pages, the title, Undo, Redo and More; the rest is in More.
+      this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
 
       Column() {
         Text(folderOf(this.notebookPath).length > 0 ?
@@ -2639,7 +2638,7 @@ export struct NotebookEditor {
         }
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
-      if (this.canvasTools && !this.readMode) {
+      if (this.canvasTools && !this.readMode && this.breakpoint !== Breakpoints.SM) {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.canvas_insert'),
@@ -2845,6 +2844,20 @@ export struct NotebookEditor {
     }
 
     const work: MoreRow[] = [];
+    if (phone && this.canvasTools && !this.readMode) {
+      // The phone's bar has no Insert (e2-phone-write): what goes onto the page is here.
+      work.push({ id: 'moreText', label: $r('app.string.tool_text'), icon: IconPaths.text, danger: false,
+        shortcut: '', action: () => this.pickTool('text') });
+      work.push({ id: 'moreShapes', label: $r('app.string.tool_shapes'), icon: CanvasIcons.shapes, danger: false,
+        shortcut: '', action: () => {
+          this.pickTool('shape');
+          this.toolPanel = 'shapes';
+        } });
+      work.push({ id: 'moreImage', label: $r('app.string.canvas_insert_image'), icon: IconPaths.image, danger: false,
+        shortcut: '', action: () => this.insertImage() });
+      work.push({ id: 'moreSticky', label: $r('app.string.m12_insert_sticky'), icon: IconPaths.note, danger: false,
+        shortcut: '', action: () => this.insertStickyNote() });
+    }
     if (phone && this.hasAudio()) {
       // HDS sizes: the phone's bar has no room for these, so More holds them.
       if (!this.recording) {
@@ -4023,31 +4036,54 @@ export struct NotebookEditor {
 
   @Builder
   tray(vertical: boolean) {
-    ToolTray({
-      tool: this.tool,
-      penColors: this.penColors,
-      // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
-      compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
-      // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
-      // Half-folded: the larger half, so the tray sits wholly beside the crease.
-      room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
-      onHidden: (tools: string[]) => {
-        this.trayHidden = tools;
-      },
-      canvasTools: this.canvasTools,
-      artPen: this.artPen,
-      rulerOn: this.rulerOn,
-      vertical: vertical,
-      onPick: (t: string) => this.pickTool(t),
-      onColor: (color: string) => this.setColor(color),
-      onRuler: () => this.toggleRuler(),
-      onTools: () => this.togglePanel('tools'),
-      onOpenPenBox: () => {
-        this.penBoxOpen = !this.penBoxOpen;
-        this.eraserOpen = false;
-        this.toolPanel = '';
-      }
-    })
+    if (this.breakpoint === Breakpoints.SM && !vertical) {
+      // A phone (and a folded foldable) never shows the many-pen tray (e2-phone-write): the phone bar.
+      PhoneToolBar({
+        tool: this.tool,
+        penColors: this.penColors,
+        canvasTools: this.canvasTools,
+        fingerOn: this.fingerDraws,
+        room: Math.max(0, this.viewW - 24),
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        },
+        onFinger: () => this.toggleFingerDrawing(),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        }
+      })
+    } else {
+      ToolTray({
+        tool: this.tool,
+        penColors: this.penColors,
+        // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
+        compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
+        // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
+        // Half-folded: the larger half, so the tray sits wholly beside the crease.
+        room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        },
+        canvasTools: this.canvasTools,
+        artPen: this.artPen,
+        rulerOn: this.rulerOn,
+        vertical: vertical,
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onRuler: () => this.toggleRuler(),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        }
+      })
+    }
   }
 
   /** Whether a fold splits the page area: the tray then takes its phone form. */
