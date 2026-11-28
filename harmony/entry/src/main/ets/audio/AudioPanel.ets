@@ -10,7 +10,16 @@ import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 import { inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkPlayButton, InkSkipButton, InkSlider, InkSwitch, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkPlayButton,
+  InkSelection,
+  InkSkipButton,
+  InkSlider,
+  InkSwitch,
+  InkToolbarButton
+} from 'inkdesign';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -159,6 +168,7 @@ export struct AudioPanel {
     .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(rec.id === this.selectedRec ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), rec.id === this.selectedRec))
     .id(`recording-${rec.id}`)
     .onClick(() => this.onSelect(rec.id))
   }

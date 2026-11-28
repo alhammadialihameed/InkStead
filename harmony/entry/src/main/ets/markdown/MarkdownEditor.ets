@@ -1355,6 +1355,7 @@ export struct MarkdownEditor {
         .padding(edges(10, 10, 0, 0))
         .borderRadius(10)
         .backgroundColor(index === 0 ? this.c().accentContainer : Color.Transparent)
+        .border(InkSelection.edge(this.c(), index === 0))
         .onClick(() => this.pickLink(item.name))
       }, (item: LibraryItem) => item.path)
       if (this.pickerQuery.trim().length > 0 &&

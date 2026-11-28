@@ -787,6 +787,8 @@ export struct EraserPanel {
           .height(Size.hitTarget)
           .borderRadius(Radius.full)
           .backgroundColor(this.radius === r ? this.c().accentContainer : this.c().surface)
+          .border({ width: this.radius === r ? 2 : 0, color: this.c().accent })
+          .accessibilitySelected(this.radius === r)
           .onClick(() => this.onRadius(r))
         }, (r: number) => r.toString())
       }

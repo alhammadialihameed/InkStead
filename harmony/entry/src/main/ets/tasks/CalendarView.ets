@@ -296,7 +296,8 @@ export struct CalendarView {
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
     .backgroundColor(d.date === this.selected ? this.c().surfaceRaised : Color.Transparent)
-    .border({ width: 1, color: d.date === this.today ? this.c().accent : this.c().outline })
+    .border({ width: d.date === this.selected ? 1.5 : 1,
+      color: d.date === this.today || d.date === this.selected ? this.c().accent : this.c().outlineStrong })
     .onClick(() => {
       this.selected = d.date;
     })

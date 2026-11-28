@@ -598,6 +598,7 @@ export struct MoreToolsPanel {
             .height(Size.hitTarget + 16)
             .borderRadius(Radius.m)
             .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
+            .border(InkSelection.edge(this.c(), this.tool === t))
             .id(`tool-${t}`)
             .onClick(() => this.onPick(t))
           }

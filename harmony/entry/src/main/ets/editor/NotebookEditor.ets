@@ -1188,7 +1188,7 @@ export struct NotebookEditor {
       .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(14) })
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outlineStrong })
       .accessibilityText($r('app.string.audio_show_player'))
       .id('showPlayer')
       .onClick(() => {
@@ -3101,7 +3101,7 @@ export struct NotebookEditor {
       .constraintSize({ minHeight: 36 })
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
-      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })
       .accessibilitySelected(on)
       .onClick(() => {
         this.controller?.setRightToLeft(direction === 'rtl');

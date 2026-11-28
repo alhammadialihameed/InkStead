@@ -23,7 +23,13 @@ import {
 } from './HistoryLogic';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTagChip, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkTagChip,
+  InkTextField
+} from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -266,6 +272,7 @@ export struct HistoryPanel {
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
     .borderRadius(Radius.m)
     .backgroundColor(v.id === this.selected ? this.c().accentContainer : this.c().surface)
+    .border(InkSelection.edge(this.c(), v.id === this.selected))
     .onClick(() => this.select(v.id))
     .id('historyVersion')
   }

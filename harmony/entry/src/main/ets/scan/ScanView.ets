@@ -21,7 +21,15 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C'; // ink-content: the camera view: dark desk and labels over the live picture
@@ -710,7 +718,7 @@ export struct ScanView {
     .padding(Spacing.s3)
     .borderRadius(16)
     .backgroundColor(this.dest === value ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.dest === value ? 2 : 1, color: this.dest === value ? this.c().accent : this.c().outline, radius: 16 })
+    .border(InkSelection.controlEdge(this.c(), this.dest === value))
     .accessibilityGroup(true)
     .accessibilityChecked(this.dest === value)
     .onClick(() => {
@@ -1062,6 +1070,7 @@ export struct ScanView {
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .borderRadius(12)
               .backgroundColor(n.path === this.notePath ? this.c().accentContainer : Color.Transparent)
+              .border(InkSelection.edge(this.c(), n.path === this.notePath))
               .accessibilityGroup(true)
               .accessibilityText(n.name)
               .onClick(() => {

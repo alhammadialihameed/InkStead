@@ -48,6 +48,7 @@ import {
   InkCheckbox,
   InkFilterMenuChip,
   InkFilterValue,
+  InkSelection,
   InkTextField,
   InkToolbarButton
 } from 'inkdesign';
@@ -386,7 +387,7 @@ export struct TasksView {
       .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
       .borderRadius(Radius.m)
       .backgroundColor(this.newDue === value ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.newDue === value ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.newDue === value))
       .accessibilityChecked(this.newDue === value)
       .onClick(() => {
         this.newDue = value;
@@ -501,7 +502,7 @@ export struct TasksView {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(Radius.m)
             .backgroundColor(this.current.includeDone ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: this.current.includeDone ? 0 : 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.current.includeDone))
             .accessibilityChecked(this.current.includeDone)
             .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
             .onClick(() => {

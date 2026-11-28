@@ -468,7 +468,7 @@ export struct DocSidebar {
           .aspectRatio(0.7)
           .justifyContent(FlexAlign.Center)
           .borderRadius(Radius.s)
-          .border({ width: 1, color: this.c().outline })
+          .border({ width: 1, color: this.c().outlineStrong })
           .accessibilityText($r('app.string.reader_insert_after_this'))
           .onClick(() => this.onInsertAfter(this.currentPage))
           .id('insertPage')

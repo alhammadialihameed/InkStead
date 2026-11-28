@@ -27,7 +27,14 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
-import { InkSectionHeader, InkSectionHeaderKind, InkSidebarLook, InkSidebarRow, InkToolbarButton } from 'inkdesign';
+import {
+  InkSectionHeader,
+  InkSectionHeaderKind,
+  InkSelection,
+  InkSidebarLook,
+  InkSidebarRow,
+  InkToolbarButton
+} from 'inkdesign';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -402,6 +409,7 @@ export struct Sidebar {
     }
     .borderRadius(Radius.m)
     .backgroundColor(this.dropTarget === row.item.path ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.dropTarget === row.item.path))
     // Flow 1 `drag-move`: library tiles drop on a folder; the folder under them is highlighted.
     .onDragEnter(() => {
       this.dropTarget = LibraryDrag.movableInto(row.item.path).length > 0 ? row.item.path : '';

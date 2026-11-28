@@ -523,7 +523,7 @@ export struct AiSettingsSection {
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(Size.hitTarget - 8)
               .borderRadius(Radius.full)
-              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outline })
+              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outlineStrong })
               .backgroundColor(current === o.id ? this.c().accentContainer : Color.Transparent)
               .onClick(() => onPick(o.id))
               .id(`aiOpt-${o.id}`)

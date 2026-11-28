@@ -14,7 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { TaskFields } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { rewriteTaskLine, stepTime } from './TaskLine';
-import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkToolbarButton } from 'inkdesign';
 import {
   clockOf,
   dueLabelOf,
@@ -307,7 +307,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(this.date === d ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.date === d ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), this.date === d))
     .accessibilityChecked(this.date === d)
     .onClick(() => {
       this.date = d;
@@ -345,7 +345,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(on ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: on ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), on))
     .accessibilityChecked(on)
     .onClick(action)
   }

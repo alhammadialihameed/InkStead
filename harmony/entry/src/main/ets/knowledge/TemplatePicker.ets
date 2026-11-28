@@ -18,7 +18,15 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -222,7 +230,7 @@ export struct TemplatePicker {
       .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
       .borderRadius(8)
       .backgroundColor(this.category === value ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.category === value ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.category === value))
       .accessibilitySelected(this.category === value)
       .onClick(() => {
         this.category = value;

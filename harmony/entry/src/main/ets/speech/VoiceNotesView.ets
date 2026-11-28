@@ -269,7 +269,7 @@ export struct VoiceNotesView {
             .padding(edges(10, 12, 0, 0))
             .borderRadius(Radius.full)
             .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
-            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outline })
+            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outlineStrong })
             .accessibilitySelected(c.path === this.current)
             .onClick(() => {
               this.player.close();

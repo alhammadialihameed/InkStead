@@ -644,7 +644,7 @@ export struct QuizRun {
     .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised)
     .border({
       width: selected ? 2 : 1,
-      color: wrong ? StudyColors.of(this.c()).again : (selected ? this.c().accent : this.c().outline),
+      color: wrong ? StudyColors.of(this.c()).again : (selected ? this.c().accent : this.c().outlineStrong),
       radius: Radius.m
     })
     .enabled(this.model.checked === UNCHECKED)
