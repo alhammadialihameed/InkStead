@@ -1629,6 +1629,8 @@ fun NotebookEditorScreen(
                         onDismiss = { audio.transcriptOpen = false },
                         show = { show(it) },
                         modifier = Modifier.width(420.dp),
+                        recordings = audio.recordings,
+                        onPick = { r -> audio.load(r, null, play = false) },
                     )
                 }
                 if (!compact && !reading && viewsOpen && noteViews != null) {

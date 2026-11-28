@@ -324,7 +324,7 @@ private fun speakerDetail(context: Context, m: SpeakerModel): String = buildList
 }.joinToString(" · ")
 
 @Composable
-private fun tierLabel(m: SpeechModel): String = stringResource(
+internal fun tierLabel(m: SpeechModel): String = stringResource(
     when (m.tier) {
         SpeechModelTier.VeryFast -> R.string.speech_tier_very_fast
         SpeechModelTier.Fast -> R.string.speech_tier_fast
