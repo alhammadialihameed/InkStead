@@ -17,17 +17,42 @@ protocol EpubNavigating: AnyObject {
     func goBackward()
     func apply(fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout)
     func show(_ highlights: [DocHighlight])
+    /// Takes the selection off the page (after a color, Copy, Look up and the like).
+    func clearSelection()
+}
+
+/// Words selected on the page (flow 4, Mark A1 in the ePub): what the selection bar acts on.
+struct EpubSelection: Equatable {
+    var text: String
+    /// The Readium locator as JSON: the highlight's `cfi` (docs/formats/annotation-format.md).
+    var locator: String
+    /// The chapter file.
+    var href: String
+    /// Where the words are, in the page's space; the bar and the editor sit beside them.
+    var frame: CGRect
+}
+
+/// Why a book didn't open, in words the reader can act on (flow 4, epub-drm).
+enum EpubOpenFailure: Equatable {
+    /// Protected with DRM by the store it came from.
+    case drm
+    /// The file can't be read.
+    case damaged
+    /// This build has no ePub reader (the Readium packages are missing).
+    case noReader
 }
 
 /// What the page tells the reader.
 @MainActor
 protocol EpubNavigatorEvents: AnyObject {
     func publicationOpened(title: String, toc: [DocOutlineItem], positionCount: Int, rightToLeft: Bool)
-    func publicationFailed(_ message: String)
+    func publicationFailed(_ reason: EpubOpenFailure)
     func locationChanged(_ position: EpubPosition, page: Int?, chapter: String?)
-    /// A text selection to highlight; `cfi` holds the location (see `EpubPosition.cfi`).
-    func highlightRequested(quote: String, cfi: String, color: String?, withNote: Bool)
-    func highlightTapped(id: String)
+    /// The words selected on the page, or nil once the selection is gone. The system edit menu stays off: the
+    /// reader shows its own selection bar.
+    func selectionChanged(_ selection: EpubSelection?)
+    /// A highlight was tapped; `frame` is where it is on the page, when known.
+    func highlightTapped(id: String, frame: CGRect?)
     /// Where each chapter file starts in the positions and how many it has.
     func positionsCounted(_ chapters: [EpubChapterPositions])
     /// The cover and the authors, once read.
@@ -212,6 +237,10 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
     /// Turns pages from the edges and the arrow keys; kept so it stays bound.
     private let adapter = DirectionalNavigationAdapter()
     private var middleTap: InputObservableToken?
+    /// Watches for the selection to go (a tap, a page turn): Readium tells when words are selected, not when they
+    /// stop being.
+    private var selectionWatch: Task<Void, Never>?
+    private var lastSelection: EpubSelection?
 
     init(fileURL: URL, initial: EpubPosition?, fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout, events: EpubNavigatorEvents) {
         self.fileURL = fileURL
@@ -242,26 +271,27 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             parser: DefaultPublicationParser(httpClient: http, assetRetriever: assetRetriever, pdfFactory: DefaultPDFDocumentFactory())
         )
         guard let url = FileURL(url: fileURL) else {
-            events?.publicationFailed(L10n.tr("This book can't be opened"))
+            events?.publicationFailed(.damaged)
             return
         }
         let asset: Asset
         switch await assetRetriever.retrieve(url: url) {
         case .success(let retrieved): asset = retrieved
         case .failure:
-            events?.publicationFailed(L10n.tr("This book can't be opened"))
+            events?.publicationFailed(.damaged)
             return
         }
         let publication: Publication
         switch await opener.open(asset: asset, allowUserInteraction: false, sender: self) {
         case .success(let opened): publication = opened
         case .failure:
-            events?.publicationFailed(L10n.tr("This book can't be opened"))
+            // A book with DRM that Readium has no license for fails to open; its container still says so.
+            events?.publicationFailed(Self.looksProtected(asset) ? .drm : .damaged)
             return
         }
         // DOC-08: books with DRM are not opened.
         guard !publication.isRestricted, !publication.isProtected else {
-            events?.publicationFailed(L10n.tr("This book is DRM-protected. Inkstead can't open it."))
+            events?.publicationFailed(.drm)
             return
         }
         self.publication = publication
@@ -274,12 +304,10 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             defaultTint: .yellow, padding: padding, lineWeight: 2, cornerRadius: 3,
             alpha: EpubTint.highlightAlpha * EpubTint.highlightDim
         )
+        // The system edit menu stays off (the pdf-selection-menu element): the reader shows its own bar.
         let config = EPUBNavigatorViewController.Configuration(
             preferences: preferences,
-            editingActions: EditingAction.defaultActions + [
-                EditingAction(title: L10n.tr("Highlight"), action: #selector(highlightSelection)),
-                EditingAction(title: L10n.tr("Add note"), action: #selector(noteOnSelection)),
-            ],
+            editingActions: [],
             decorationTemplates: templates
         )
         do {
@@ -298,12 +326,12 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
                 return false
             })
             navigator.observeDecorationInteractions(inGroup: decorationGroup) { [weak self] event in
-                self?.events?.highlightTapped(id: event.decoration.id)
+                self?.events?.highlightTapped(id: event.decoration.id, frame: event.rect)
             }
             self.navigator = navigator
             show(pendingHighlights)
         } catch {
-            events?.publicationFailed(L10n.tr("This book can't be opened"))
+            events?.publicationFailed(.damaged)
             return
         }
 
@@ -335,6 +363,13 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
         let author = publication.metadata.authors.map(\.name).filter { !$0.isEmpty }.joined(separator: ", ")
         let cover = try? await publication.cover().get()
         events?.detailsLoaded(author: author.isEmpty ? nil : author, cover: cover)
+    }
+
+    /// Whether the file carries a store's DRM rights file or a Readium LCP license.
+    private static func looksProtected(_ asset: Asset) -> Bool {
+        guard case .container(let zip) = asset else { return false }
+        let names = Set(zip.container.entries.map { $0.string.lowercased() })
+        return names.contains("meta-inf/rights.xml") || names.contains("meta-inf/license.lcpl") || names.contains("license.lcpl")
     }
 
     /// The saved position: a Readium locator when this app wrote it, else the chapter and progression.
@@ -452,9 +487,15 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             guard let cfi = highlight.cfi, cfi.hasPrefix("{"), let locator = try? Locator(jsonString: cfi) else { return nil }
             let color = InkColor(hex: highlight.color) ?? InkColor(red: 1, green: 0.88, blue: 0.3)
             let tint = UIColor(red: color.red, green: color.green, blue: color.blue, alpha: 1) // ink-content: the highlight's own color
-            let style = tinted
-                ? Decoration.Style(id: Self.tintedHighlight, config: Decoration.Style.HighlightConfig(tint: tint))
-                : .highlight(tint: tint)
+            let style: Decoration.Style
+            if highlight.kind == .underline || highlight.kind == .strikethrough {
+                // An underline in its named color (flow 4: the line under the words).
+                style = .underline(tint: tint)
+            } else if tinted {
+                style = Decoration.Style(id: Self.tintedHighlight, config: Decoration.Style.HighlightConfig(tint: tint))
+            } else {
+                style = .highlight(tint: tint)
+            }
             return Decoration(id: highlight.id, locator: locator, style: style)
         }
         navigator.apply(decorations: decorations, in: decorationGroup)
@@ -462,24 +503,49 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
 
     // MARK: Selection
 
-    @objc private func highlightSelection() {
-        requestHighlight(withNote: false)
+    func clearSelection() {
+        navigator?.clearSelection()
+        report(nil)
     }
 
-    @objc private func noteOnSelection() {
-        requestHighlight(withNote: true)
-    }
-
-    private func requestHighlight(withNote: Bool) {
-        guard let navigator, let selection = navigator.currentSelection else { return }
-        let locator = selection.locator
-        let quote = locator.text.highlight ?? ""
-        guard let json = try? locator.jsonString() else { return }
-        events?.highlightRequested(quote: quote, cfi: json, color: nil, withNote: withNote)
-        navigator.clearSelection()
+    /// Hands the selection to the reader once per change.
+    private func report(_ selection: EpubSelection?) {
+        guard selection != lastSelection else { return }
+        lastSelection = selection
+        events?.selectionChanged(selection)
+        if selection == nil {
+            selectionWatch?.cancel()
+            selectionWatch = nil
+        } else if selectionWatch == nil {
+            selectionWatch = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard let self, !Task.isCancelled else { return }
+                    if self.navigator?.currentSelection == nil {
+                        self.report(nil)
+                        return
+                    }
+                }
+            }
+        }
     }
 
     // MARK: EPUBNavigatorDelegate
+
+    /// Called each time the words change. The system menu stays off; the reader shows its own bar by the words.
+    func navigator(_ navigator: SelectableNavigator, shouldShowMenuForSelection selection: Selection) -> Bool {
+        let text = selection.locator.text.highlight ?? ""
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let json = try? selection.locator.jsonString() else {
+            return false
+        }
+        report(EpubSelection(text: text, locator: json, href: selection.locator.href.string, frame: selection.frame ?? .zero))
+        return false
+    }
+
+    func navigator(_ navigator: SelectableNavigator, canPerformAction action: EditingAction, for selection: Selection) -> Bool {
+        false
+    }
 
     func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
         userContentController.addUserScript(
@@ -494,9 +560,8 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
         events?.locationChanged(position, page: locator.locations.position, chapter: locator.title)
     }
 
-    func navigator(_ navigator: Navigator, presentError error: NavigatorError) {
-        events?.publicationFailed(error.localizedDescription)
-    }
+    /// Readium's own messages (copying not allowed by a license) don't close the book; the open book has none.
+    func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
 
     /// A footnote shows in the reader's popover instead of turning the page (flow 4, ePub A2).
     func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: ReadiumShared.Link, content: String, referrer: String?) -> Bool {
@@ -540,7 +605,7 @@ final class EpubNavigatorController: UIViewController, EpubNavigating {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        events?.publicationFailed(L10n.tr("This build of Inkstead has no ePub reader"))
+        events?.publicationFailed(.noReader)
     }
 
     func go(toHref href: String) {}
@@ -550,5 +615,6 @@ final class EpubNavigatorController: UIViewController, EpubNavigating {
     func goBackward() {}
     func apply(fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout) {}
     func show(_ highlights: [DocHighlight]) {}
+    func clearSelection() {}
 }
 #endif
