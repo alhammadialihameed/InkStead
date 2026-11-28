@@ -644,3 +644,82 @@ fn a_picture_in_a_note_is_a_source() {
     let again = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     assert_eq!(again, before);
 }
+
+#[test]
+fn a_lecture_recording_with_no_notes_still_makes_a_view() {
+    let (_d, lib, a, _) = setup();
+    // A notebook with no handwriting at all.
+    let (book, id) = notebook(&lib);
+    let spec = ViewSpec::BuiltIn(ViewKind::KeyPoints);
+    assert!(matches!(
+        a.prepare_view(&book, &spec),
+        Err(AiError::NoText(_))
+    ));
+    let src = tempfile::tempdir().unwrap();
+    let aac = src.path().join("lecture.aac");
+    std::fs::write(&aac, include_bytes!("../../tests/fixtures/tone.aac")).unwrap();
+    let rec = lib.import_recording(&id, &aac, "Lecture 4").unwrap();
+    let audio = format!("{book}/audio/{}", rec.file);
+    // A recording without a transcript yet has nothing to read either.
+    assert!(matches!(
+        a.prepare_view(&book, &spec),
+        Err(AiError::NoText(_))
+    ));
+    let (vtt, _) = crate::speech::sidecar::paths_for(&crate::paths::fs_path(lib.root(), &audio));
+    std::fs::write(
+        &vtt,
+        "WEBVTT\n\n00:00:02.000 --> 00:00:06.000\nOsmosis moves water across a membrane.\n\n00:01:10.000 --> 00:01:14.000\nDiffusion moves particles down a gradient.\n",
+    )
+    .unwrap();
+    let plan = a.prepare_view(&book, &spec).unwrap();
+    assert!(!plan.items.is_empty());
+    assert!(plan.items.iter().all(|i| i.path == audio));
+    assert_eq!(plan.items[0].n, 1);
+    let view = make(&a, &book, &spec);
+    let text = read(&lib, &view);
+    assert!(text.contains(&format!("[[{audio}#t=2|1]]")), "{text}");
+}
+
+#[test]
+fn a_voice_note_recording_is_a_source() {
+    let (_d, lib, a, _) = setup();
+    lib.create_folder("", crate::speech::voice::VOICE_DIR)
+        .unwrap();
+    let audio_dir = format!(
+        "{}/{}",
+        crate::speech::voice::VOICE_DIR,
+        crate::speech::voice::AUDIO_DIR
+    );
+    let audio = format!("{audio_dir}/2026-11-28 091402.m4a");
+    let abs = crate::paths::fs_path(lib.root(), &audio);
+    std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+    std::fs::write(&abs, b"not really audio").unwrap();
+    let (vtt, _) = crate::speech::sidecar::paths_for(&abs);
+    std::fs::write(
+        &vtt,
+        "WEBVTT\n\n00:00:03.000 --> 00:00:07.000\nBring the microscope to the lab on Friday.\n",
+    )
+    .unwrap();
+    let item = lib
+        .create_note(crate::speech::voice::VOICE_DIR, "Lab day")
+        .unwrap();
+    let note = lib.open_note(&item.path).unwrap();
+    note.set_text("### Nov 28, 2026, 09:14\n![[audio/2026-11-28 091402.m4a]]\n");
+    note.save().unwrap();
+
+    let list = a.note_sources(&item.path).unwrap();
+    let r = list
+        .iter()
+        .find(|s| s.kind == NoteSourceKind::Recording)
+        .unwrap();
+    assert_eq!(r.path, audio);
+    assert_eq!(r.id, format!("recording:{audio}"));
+    assert_eq!(r.title, "Recording 1");
+
+    let plan = a
+        .prepare_view(&item.path, &ViewSpec::BuiltIn(ViewKind::ActionItems))
+        .unwrap();
+    let t = plan.items.iter().find(|i| i.path == audio).unwrap();
+    assert!(t.text.contains("microscope"));
+    assert_eq!(t.label, "Recording 1, 0:03");
+}

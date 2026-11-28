@@ -658,7 +658,9 @@ impl Assistant {
             pages: None,
         };
         self.check_unlocked_for(path)?;
-        let mut plan = self.prepare_summary_as(Feature::NoteViews, &target, None, None)?;
+        // The note's own text may be empty: a lecture recording or a scan
+        // with few notes still makes a view from its transcript or pictures.
+        let mut plan = self.prepare_summary_inner(Feature::NoteViews, &target, None, None, true)?;
         if plan.engine.external {
             return Err(AiError::Blocked(
                 "Note views are made on this device only. Choose the local or the system model for note views."
@@ -668,6 +670,9 @@ impl Assistant {
         let note = paths::normalize(path)?;
         let note = self.lib.item(&note)?.path;
         self.add_web_items(&mut plan, &note);
+        if plan.items.iter().all(|i| i.text.trim().is_empty()) {
+            return Err(AiError::NoText("No text found to summarize.".into()));
+        }
         let version = self.note_version(&note)?;
         let pages = self.page_versions(&note)?;
         plan.task = Task::View {
@@ -740,6 +745,16 @@ impl Assistant {
             }
         }
         if added {
+            let words: usize = plan
+                .items
+                .iter()
+                .map(|i| super::chunk::word_count(&i.text))
+                .sum();
+            if words >= 100 {
+                plan.notices.retain(|x| !matches!(x, Notice::ShortText));
+            } else if !plan.notices.contains(&Notice::ShortText) {
+                plan.notices.push(Notice::ShortText);
+            }
             let total: u32 = plan.items.iter().map(|i| i.tokens + 12).sum();
             plan.notices.retain(|x| !matches!(x, Notice::InParts(_)));
             if total + summary::PROMPT_OVERHEAD > plan.budget {

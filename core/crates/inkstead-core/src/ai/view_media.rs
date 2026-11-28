@@ -76,6 +76,27 @@ fn ocr_text(lib: &Library, picture: &str) -> String {
 
 /// The pictures a Markdown text embeds: (line from 0, target, alt).
 pub(super) fn markdown_pictures(text: &str) -> Vec<(u32, String, String)> {
+    let mut out = markdown_embeds(text);
+    out.retain(|(_, t, _)| is_picture(t));
+    out
+}
+
+/// The recordings a Markdown text embeds (a voice note's `![[audio/…m4a]]`):
+/// (line from 0, target).
+pub(super) fn markdown_recordings(text: &str) -> Vec<(u32, String)> {
+    markdown_embeds(text)
+        .into_iter()
+        .filter(|(_, t, _)| {
+            let t = t.to_lowercase();
+            t.ends_with(".m4a") || t.ends_with(".aac")
+        })
+        .map(|(n, t, _)| (n, t))
+        .collect()
+}
+
+/// Every `![alt](target)` and `![[target|alt]]` of a Markdown text that is
+/// not a web address: (line from 0, target, alt).
+fn markdown_embeds(text: &str) -> Vec<(u32, String, String)> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let n = u32::try_from(i).unwrap_or(u32::MAX);
@@ -102,7 +123,7 @@ pub(super) fn markdown_pictures(text: &str) -> Vec<(u32, String, String)> {
             rest = &tail[end + 1..];
         }
     }
-    out.retain(|(_, t, _)| !t.contains("://") && is_picture(t));
+    out.retain(|(_, t, _)| !t.contains("://"));
     out
 }
 
@@ -118,6 +139,38 @@ fn resolve(lib: &Library, note: &str, target: &str) -> Option<String> {
 }
 
 impl Assistant {
+    /// A recording as a source: its transcript, one segment per cue,
+    /// anchored at its moment. No transcript yet gives no segments.
+    fn recording_media(&self, audio: String, title: String) -> Media {
+        let segments: Vec<Segment> = match self.lib.transcript(&audio) {
+            Ok(Some(stored)) => stored
+                .transcript
+                .cues
+                .iter()
+                .map(|c| (c.start_ms, c.text()))
+                .filter(|(_, t)| !t.trim().is_empty())
+                .map(|(ms, text)| Segment {
+                    text,
+                    kind: SourceKind::Transcript,
+                    anchor: Anchor::Time {
+                        recording: audio.clone(),
+                        ms: i64::try_from(ms).unwrap_or(i64::MAX),
+                    },
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        Media {
+            kind: MediaKind::Recording,
+            id: format!("recording:{audio}"),
+            title,
+            file: audio.clone(),
+            path: audio,
+            page_id: None,
+            segments,
+        }
+    }
+
     /// The recordings and pictures of the note at `item`, in that order.
     pub(super) fn media_of(&self, item: &LibraryItem) -> Vec<Media> {
         match item.kind {
@@ -145,38 +198,12 @@ impl Assistant {
         let mut out = Vec::new();
         for (i, rec) in recordings.iter().enumerate() {
             let audio = paths::join(&paths::join(&item.path, crate::audio::DIR), &rec.file);
-            let segments: Vec<Segment> = match self.lib.transcript(&audio) {
-                Ok(Some(stored)) => stored
-                    .transcript
-                    .cues
-                    .iter()
-                    .map(|c| (c.start_ms, c.text()))
-                    .filter(|(_, t)| !t.trim().is_empty())
-                    .map(|(ms, text)| Segment {
-                        text,
-                        kind: SourceKind::Transcript,
-                        anchor: Anchor::Time {
-                            recording: audio.clone(),
-                            ms: i64::try_from(ms).unwrap_or(i64::MAX),
-                        },
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
             let title = if rec.title.trim().is_empty() {
                 format!("Recording {}", i + 1)
             } else {
                 rec.title.trim().to_owned()
             };
-            out.push(Media {
-                kind: MediaKind::Recording,
-                id: format!("recording:{audio}"),
-                title,
-                file: audio.clone(),
-                path: audio,
-                page_id: None,
-                segments,
-            });
+            out.push(self.recording_media(audio, title));
         }
         for (index, page) in pages.iter().enumerate() {
             let Ok(objects) = lock(&book).open_page(&page.id).map(|p| p.objects()) else {
@@ -230,8 +257,20 @@ impl Assistant {
         let Ok(note) = self.lib.open_note(&item.path) else {
             return Vec::new();
         };
+        let text = note.text();
         let mut out: Vec<Media> = Vec::new();
-        for (line, target, alt) in markdown_pictures(&note.text()) {
+        // Recordings first (a voice note's audio), as in a notebook.
+        for (_, target) in markdown_recordings(&text) {
+            let Some(file) = resolve(&self.lib, &item.path, &target) else {
+                continue;
+            };
+            if !crate::speech::is_recording_path(&file) || out.iter().any(|m| m.file == file) {
+                continue;
+            }
+            let n = out.len() + 1;
+            out.push(self.recording_media(file, format!("Recording {n}")));
+        }
+        for (line, target, alt) in markdown_pictures(&text) {
             let Some(file) = resolve(&self.lib, &item.path, &target) else {
                 continue;
             };

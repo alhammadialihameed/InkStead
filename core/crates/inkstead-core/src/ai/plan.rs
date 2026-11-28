@@ -614,6 +614,20 @@ impl Assistant {
         format: Option<SummaryFormat>,
         key: Option<String>,
     ) -> Result<Plan, AiError> {
+        self.prepare_summary_inner(feature, target, format, key, false)
+    }
+
+    /// [`Assistant::prepare_summary_as`]; with `allow_empty` a note without
+    /// text of its own gives a plan without passages, for a caller that
+    /// adds more (a view adds recordings, pictures and web pages).
+    pub(crate) fn prepare_summary_inner(
+        &self,
+        feature: Feature,
+        target: &SummaryTarget,
+        format: Option<SummaryFormat>,
+        key: Option<String>,
+        allow_empty: bool,
+    ) -> Result<Plan, AiError> {
         let settings = self.settings();
         let format = format.unwrap_or(settings.summary_format);
         let (config, model) = self.resolve_model(feature, key)?;
@@ -641,7 +655,7 @@ impl Assistant {
                 }],
             ),
         };
-        if segments.iter().all(|s| s.text.trim().is_empty()) {
+        if !allow_empty && segments.iter().all(|s| s.text.trim().is_empty()) {
             return Err(AiError::NoText("No text found to summarize.".into()));
         }
         if self.keeps_local(info.external)
