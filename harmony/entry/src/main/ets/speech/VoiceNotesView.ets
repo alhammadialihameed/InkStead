@@ -267,9 +267,10 @@ export struct VoiceNotesView {
           }
             .height(34)
             .padding(edges(10, 12, 0, 0))
+            .responseRegion([{ x: 0, y: -7, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
-            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outline })
+            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outlineStrong })
             .accessibilitySelected(c.path === this.current)
             .onClick(() => {
               this.player.close();
@@ -336,7 +337,7 @@ export struct VoiceNotesView {
       .width(m.kind === 'voice' ? '100%' : undefined)
       .padding(m.kind === 'voice' ? edges(12, 16, 12, 12) : edges(16, 16, 10, 10))
       .borderRadius(18)
-      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
+      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: a message bubble, not a state
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
       .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')

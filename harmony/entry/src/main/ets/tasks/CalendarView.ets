@@ -28,7 +28,13 @@ import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 class ItemRow {
   item: CalendarItem;
@@ -229,6 +235,9 @@ export struct CalendarView {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
       .borderRadius(Radius.full)
       .backgroundColor(this.view === id ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.view === id))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.view === id)
       .onClick(() => {
         this.view = id;
         DeviceStore.put(getContext(this), 'calendar.view', id);
@@ -296,7 +305,8 @@ export struct CalendarView {
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
     .backgroundColor(d.date === this.selected ? this.c().surfaceRaised : Color.Transparent)
-    .border({ width: 1, color: d.date === this.today ? this.c().accent : this.c().outline })
+    .border({ width: d.date === this.selected ? 1.5 : 1,
+      color: d.date === this.today || d.date === this.selected ? this.c().accent : this.c().outlineStrong })
     .onClick(() => {
       this.selected = d.date;
     })

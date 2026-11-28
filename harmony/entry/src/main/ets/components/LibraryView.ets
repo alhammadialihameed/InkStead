@@ -1958,7 +1958,7 @@ export struct LibraryView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface)
+    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface) // selected-edge: the check circle marks it
     .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityDescription($r('app.string.a11y_item_actions'))

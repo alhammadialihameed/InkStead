@@ -33,7 +33,7 @@ import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton, InkButtonVariant, InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField,
-  InkSettingsGroup, InkSettingsRow, InkSettingsRowKind
+  InkSelection, InkSettingsGroup, InkSettingsRow, InkSettingsRowKind
 } from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
@@ -366,6 +366,8 @@ export struct SearchView {
                 .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
                 .borderRadius(Radius.m)
                 .backgroundColor(this.tab === t.id ? this.c().surfaceRaised : Color.Transparent)
+                .border(InkSelection.edge(this.c(), this.tab === t.id))
+                .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
                 .shadow(inkPanelShadow(this.tab !== t.id, 3))
                 .opacity(t.count(this.hits) > 0 || t.id === 'all' || this.tab === t.id ? 1 : 0.5)
                 .accessibilityText($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
@@ -416,6 +418,9 @@ export struct SearchView {
             .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
             .borderRadius(Radius.full)
             .backgroundColor(this.kind === chip.id ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), this.kind === chip.id))
+            .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(this.kind === chip.id)
             .onClick(() => {
               this.kind = chip.id;
               this.runSearch();

@@ -15,7 +15,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
 import { transcribeWhen } from './SpeechModel';
 import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkSwitch } from 'inkdesign';
 
 // Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
 // language, translate, vocabulary, transcript times, the model list with download, progress,
@@ -284,6 +284,9 @@ export struct SpeechSettingsSection {
               .fontColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().onAccentContainer : this.c().onSurface)
               .backgroundColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().accentContainer :
                 this.c().surfaceSunken)
+              .border(InkSelection.controlEdge(this.c(), this.stored(key, fallback, this.epoch) === ch.id))
+              .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+              .accessibilitySelected(this.stored(key, fallback, this.epoch) === ch.id)
               .borderRadius(Radius.full)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
               .onClick(() => {
