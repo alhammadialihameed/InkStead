@@ -200,6 +200,9 @@ private fun ColumnScope.TranscriptBody(
     var job by remember { mutableStateOf<SpeechJob?>(null) }
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    // The matches in order, and which one is shown ("1 of 3", flow 5).
+    var matches by remember { mutableStateOf<List<TranscriptMatch>>(emptyList()) }
+    var matchAt by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<TranscriptCue?>(null) }
     var naming by remember { mutableStateOf<TranscriptSpeaker?>(null) }
     var cueMenu by remember { mutableStateOf<TranscriptCue?>(null) }
@@ -229,9 +232,12 @@ private fun ColumnScope.TranscriptBody(
         }
     }
     LaunchedEffect(query) {
-        hits = if (query.isBlank()) emptySet() else withContext(Dispatchers.IO) {
+        matches = if (query.isBlank()) emptyList() else withContext(Dispatchers.IO) {
             runCatching { lib.searchTranscript(audio, query) }.getOrDefault(emptyList())
-        }.also { list -> list.firstOrNull()?.let { onPlayFrom(it.atMs) } }.map { it.cue }.toSet()
+        }
+        matchAt = 0
+        matches.firstOrNull()?.let { onPlayFrom(it.atMs) }
+        hits = matches.map { it.cue }.toSet()
     }
 
     fun update(block: SpeechLibrary.() -> Transcript, done: (Transcript) -> Unit = {}) {
@@ -388,7 +394,30 @@ private fun ColumnScope.TranscriptBody(
 
     // The search field stays under the head while there are passages (flow 5).
     if (t != null && t.cues.isNotEmpty()) {
-        InkTextField(query, { query = it }, stringResource(R.string.transcript_search), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"), showLabel = false)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = Spacing.s2, bottom = Spacing.s2)) {
+            org.inkstead.inkdesign.InkSearchField(
+                query,
+                { query = it },
+                stringResource(R.string.transcript_search),
+                stringResource(R.string.clear_search),
+                modifier = Modifier.weight(1f),
+                fieldModifier = Modifier.testTag("transcriptSearch"),
+            )
+            if (matches.isNotEmpty()) {
+                fun go(step: Int) {
+                    matchAt = (matchAt + step).mod(matches.size)
+                    onPlayFrom(matches[matchAt].atMs)
+                }
+                Text(
+                    stringResource(R.string.find_position, matchAt + 1, matches.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s2).testTag("transcriptSearchCount"),
+                )
+                InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.find_previous), { go(-1) }, tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.find_next), { go(1) }, tint = ink.onSurface)
+            }
+        }
     }
 
     // Speakers: a filter chip each with how many passages are theirs ("Dr. Lewis 14"); a tap names it (flow 5).
