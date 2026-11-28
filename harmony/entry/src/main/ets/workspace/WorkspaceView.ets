@@ -111,6 +111,9 @@ export struct WorkspaceView {
   };
   onOpenTag: (tag: string) => void = () => {
   };
+  /** Study now from a notebook's Make cards from this note. */
+  onOpenStudy: () => void = () => {
+  };
   onRenamed: (from: string, to: string) => void = () => {
   };
   /** M9: moves the tab to a window of its own; unset where windows can't open. */
@@ -303,6 +306,7 @@ export struct WorkspaceView {
       onClose: () => this.closePath(this.pathAt(index)),
       onOpenPath: (path: string, pageId: string, line: number) => this.onOpenPath(path, pageId, line),
       onOpenTag: (tag: string) => this.onOpenTag(tag),
+      onOpenStudy: () => this.onOpenStudy(),
       onRenamed: (path: string) => this.onRenamed(this.pathAt(index), path)
     })
   }

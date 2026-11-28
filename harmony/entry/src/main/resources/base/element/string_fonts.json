@@ -1,0 +1,120 @@
+{
+  "string": [
+    {
+      "name": "fonts_font",
+      "value": "Font"
+    },
+    {
+      "name": "fonts_system",
+      "value": "System"
+    },
+    {
+      "name": "fonts_monospace",
+      "value": "Monospace"
+    },
+    {
+      "name": "fonts_handwriting",
+      "value": "Handwriting"
+    },
+    {
+      "name": "fonts_more_title",
+      "value": "More fonts"
+    },
+    {
+      "name": "fonts_more_menu",
+      "value": "More fonts…"
+    },
+    {
+      "name": "fonts_search",
+      "value": "Search %s open fonts"
+    },
+    {
+      "name": "fonts_group_serif",
+      "value": "Serif"
+    },
+    {
+      "name": "fonts_group_sans",
+      "value": "Sans"
+    },
+    {
+      "name": "fonts_group_display",
+      "value": "Display"
+    },
+    {
+      "name": "fonts_group_mono",
+      "value": "Mono"
+    },
+    {
+      "name": "fonts_group_arabic",
+      "value": "Arabic"
+    },
+    {
+      "name": "fonts_group_cjk",
+      "value": "CJK"
+    },
+    {
+      "name": "fonts_catalog_footer",
+      "value": "Open fonts from Inkstead's own catalog. A font you use travels with the library."
+    },
+    {
+      "name": "fonts_needs_connection",
+      "value": "Needs a connection"
+    },
+    {
+      "name": "fonts_needs_wifi",
+      "value": "Needs Wi-Fi"
+    },
+    {
+      "name": "fonts_download_failed",
+      "value": "The font could not be downloaded."
+    },
+    {
+      "name": "fonts_remove_failed",
+      "value": "This font is used in a note, so it stays."
+    },
+    {
+      "name": "fonts_in_library",
+      "value": "Fonts in this library"
+    },
+    {
+      "name": "fonts_this_library",
+      "value": "This library"
+    },
+    {
+      "name": "fonts_not_used",
+      "value": "Not used"
+    },
+    {
+      "name": "fonts_in_library_hint",
+      "value": "A font used in a note stays here, so other devices and exported PDFs show the same font."
+    },
+    {
+      "name": "fonts_in_library_hint_phone",
+      "value": "Fonts used in a note stay, so the note looks the same everywhere."
+    },
+    {
+      "name": "fonts_none_yet",
+      "value": "No fonts from the catalog yet."
+    },
+    {
+      "name": "fonts_catalog",
+      "value": "Font catalog"
+    },
+    {
+      "name": "fonts_catalog_count",
+      "value": "%s open fonts from Inkstead's own catalog"
+    },
+    {
+      "name": "fonts_catalog_count_phone",
+      "value": "%s open fonts"
+    },
+    {
+      "name": "fonts_mobile_data",
+      "value": "Download over mobile data"
+    },
+    {
+      "name": "syn_fonts",
+      "value": "font, typeface, catalog, download, mobile data"
+    }
+  ]
+}

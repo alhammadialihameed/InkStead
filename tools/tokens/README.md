@@ -24,6 +24,7 @@ python3 -m unittest discover -s tools/tokens
 
 - Every `color.<theme>.json` has the same keys in the same order, and every theme is listed in `THEMES` at the top of `generate.py`. Adding a theme means adding a file and a line there.
 - Colors are `#rrggbb`, `#rrggbbaa` or `rgba(r, g, b, a)`. Dimensions are `px`, durations `ms`.
+- Kotlin that builds the theme colors by hand (`InkTokens.Colors(…)`, such as Increase contrast's `withMoreContrast()` in InkDesign) passes every color token by name. A new token that one leaves out stops the generator with the file, the line and the missing name, before the Android app stops compiling (answer-ink did, #916).
 
 ## What it generates
 

@@ -21,21 +21,24 @@ struct HandoffBanner: View {
                 .accessibilityHidden(true)
             InkTapArea(action: onContinue) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: L10n.tr("Continue in \(LibraryPath.stem(handoff.path))"))
+                    Text("Continue where you left off.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: L10n.tr("From \(handoff.deviceName), \(SyncTime.relative(handoff.at, now: context.date))"))
+                        Text(verbatim: HandoffBanner.detail(handoff, now: context.date))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("handoff.continue")
+            InkButton("Open", variant: .quiet, action: onContinue)
+                .fixedSize()
+                .accessibilityIdentifier("handoff.open")
             InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
@@ -60,6 +63,13 @@ struct HandoffBanner: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("handoff.banner")
+    }
+}
+
+extension HandoffBanner {
+    /// "Physics lab, on Sam's iPad, 2 min ago" (flow 7, handoff).
+    static func detail(_ handoff: HandoffInfo, now: Date = .now) -> String {
+        L10n.tr("\(LibraryPath.stem(handoff.path)), on \(handoff.deviceName), \(SyncTime.relative(handoff.at, now: now).localizedLowercase)")
     }
 }
 

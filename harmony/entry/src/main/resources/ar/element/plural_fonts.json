@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "fonts_used_in_notes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "غير مستخدم"
+        },
+        {
+          "quantity": "one",
+          "value": "مستخدم في ملاحظة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "مستخدم في ملاحظتين"
+        },
+        {
+          "quantity": "few",
+          "value": "مستخدم في %d ملاحظات"
+        },
+        {
+          "quantity": "many",
+          "value": "مستخدم في %d ملاحظة"
+        },
+        {
+          "quantity": "other",
+          "value": "مستخدم في %d ملاحظة"
+        }
+      ]
+    }
+  ]
+}

@@ -71,4 +71,8 @@
     <string name="sync_only_this_phone">Only this phone so far. Add a device to sync with your tablet or computer.</string>
     <string name="sync_only_this_tablet">Only this tablet so far. Add a device to sync with your phone or computer.</string>
     <string name="sync_only_this_computer">Only this computer so far. Add a device to sync with your tablet or phone.</string>
+    <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
+    <string name="sync_keys_missing_title">This device\'s sync keys are missing</string>
+    <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
+    <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
 </resources>

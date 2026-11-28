@@ -14,6 +14,12 @@ enum FoldLayout {
     /// an iPhone runs in portrait only, so no other iPhone window gets this wide.
     static let tabletShellMinWidth: CGFloat = 700
 
+    /// The size class iPadOS gives a window this wide: compact for Slide Over (320), a third of Split View and half
+    /// of an 11-inch iPad (590 and less); regular from half of a 13-inch iPad (678) up.
+    static func iPadSizeClass(width: CGFloat) -> UserInterfaceSizeClass {
+        width < 640 ? .compact : .regular
+    }
+
     /// Whether this window gets the iPad shell (sidebar and content) rather than the tab bar. On an iPad the
     /// window's horizontal size class decides (HIG: Layout, Multitasking): a compact window, in Slide Over, a third
     /// of Split View or a small Stage Manager window, gets the tab bar, as on an iPhone. On an iPhone, which is

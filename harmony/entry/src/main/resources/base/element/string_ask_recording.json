@@ -1,0 +1,44 @@
+{
+  "string": [
+    {
+      "name": "ask_rec_title",
+      "value": "Ask during the recording"
+    },
+    {
+      "name": "ask_rec_placeholder",
+      "value": "Ask about what was said"
+    },
+    {
+      "name": "ask_rec_footer_device",
+      "value": "From the transcript so far · on this device"
+    },
+    {
+      "name": "ask_rec_footer_sent",
+      "value": "From the transcript so far · sent to %s"
+    },
+    {
+      "name": "ask_rec_at",
+      "value": "at %s"
+    },
+    {
+      "name": "ask_rec_play_at",
+      "value": "Play the recording from %s"
+    },
+    {
+      "name": "ask_rec_answering",
+      "value": "Answering"
+    },
+    {
+      "name": "ask_rec_turn_on_live",
+      "value": "Turn on live transcript"
+    },
+    {
+      "name": "ask_rec_live_on",
+      "value": "The live transcript is on. Ask again in a few seconds."
+    },
+    {
+      "name": "ask_rec_not_found",
+      "value": "Not in what was said so far."
+    }
+  ]
+}

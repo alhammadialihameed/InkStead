@@ -98,7 +98,8 @@ struct MoreToolsView: View {
             }
             .padding(Tokens.Spacing.s4)
         }
-        .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 520)
+        // 380 in a popover; no width of its own below that, so it fits a sheet in Slide Over (320).
+        .frame(idealWidth: 380, minHeight: 300, idealHeight: 520)
         .background(colors.surfaceRaised)
     }
 
@@ -144,10 +145,8 @@ struct MoreToolsView: View {
             }
             .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
             .frame(maxWidth: .infinity, minHeight: 68)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(selected ? colors.accentContainer : colors.surface)
-            )
+            .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: colors.surface)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(title)

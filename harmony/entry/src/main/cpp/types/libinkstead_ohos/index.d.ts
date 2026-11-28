@@ -102,6 +102,15 @@ export interface WebRefresh {
   unplacedHighlights: number;
   /** "N paragraphs differ": changed + added + removed. */
   paragraphsDiffer: number;
+  /** What changed per paragraph, in the note's order ("− old / + new"); at most 100, the counts are complete. */
+  changes: ParagraphChange[];
+}
+
+/** One paragraph of "The page changed": `old` for changed and removed, `new` for changed and added. */
+export interface ParagraphChange {
+  kind: 'changed' | 'added' | 'removed';
+  old?: string | null;
+  new?: string | null;
 }
 
 /** DOC-16: what "Save as note" made. */
@@ -425,6 +434,11 @@ export interface InkLibrary {
   /** No network: keeps the link to save later (device data). */
   queueWebPage(url: string, parent: string): void;
   pendingWebPages(): PendingWebPage[];
+  /**
+   * Back online: saves the waiting links as notes and takes them off the list; resolves to the
+   * notes made. Links that still fail for the network stay. Optional: older cores lack it.
+   */
+  savePendingWebPages?(): Promise<WebNote[]>;
   /** "Download pictures" (synced, on by default). */
   webPictures(): boolean;
   setWebPictures(on: boolean): void;

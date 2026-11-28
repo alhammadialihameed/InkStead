@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
+import org.inkstead.app.library.isInsecureTransport
 
 /**
  * Nextcloud Login Flow v2 (SYN-19) on the app's side: the core starts the login, the browser
@@ -27,7 +28,8 @@ class NextcloudSignIn(
         data object Starting : Phase
         data object Browser : Phase
         data object Done : Phase
-        data class Failed(val message: String?, val timedOut: Boolean = false) : Phase
+        /** [insecure]: the server is plain http:// outside the person's own network (#877). */
+        data class Failed(val message: String?, val timedOut: Boolean = false, val insecure: Boolean = false) : Phase
     }
 
     var phase by mutableStateOf<Phase>(Phase.Idle)
@@ -47,7 +49,7 @@ class NextcloudSignIn(
         val result = runCatching { begin(server.trim()) }
         if (mine != generation) return
         val started = result.getOrElse {
-            phase = Phase.Failed(BackupText.error(it.message))
+            phase = Phase.Failed(BackupText.error(it.message), insecure = it.isInsecureTransport())
             return
         }
         step = started
@@ -76,7 +78,7 @@ class NextcloudSignIn(
         if (mine != generation) return false
         val answer = result.getOrElse {
             step = null
-            phase = Phase.Failed(BackupText.error(it.message))
+            phase = Phase.Failed(BackupText.error(it.message), insecure = it.isInsecureTransport())
             return false
         } ?: return false
         step = null
