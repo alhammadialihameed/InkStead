@@ -222,7 +222,8 @@ interface MoreRow {
 @Component
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';

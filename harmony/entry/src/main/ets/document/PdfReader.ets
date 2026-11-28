@@ -114,7 +114,8 @@ const WEB_SEARCH = 'https://www.bing.com/search?q=';
 @Component
 export struct PdfReader {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The tool row's width on a flat screen, to place it beside a crease. */
   @State toolRowW: number = 0;

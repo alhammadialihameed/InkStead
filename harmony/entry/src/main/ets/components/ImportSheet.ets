@@ -92,7 +92,8 @@ export struct ImportSheet {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** Where Import was pressed; plain files go there. */
   @Prop folderPath: string = '';

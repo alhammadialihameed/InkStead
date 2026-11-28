@@ -60,7 +60,8 @@ export struct ReviewSession {
   @State showIntervals: boolean = true;
   // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
   @State sourceOpen: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   onClose: () => void = () => {
   };
   onOpen: (path: string, line: number) => void = () => {

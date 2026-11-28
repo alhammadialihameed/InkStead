@@ -261,7 +261,8 @@ function headingLevelOf(line: string): number {
 export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */

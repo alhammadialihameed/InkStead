@@ -138,7 +138,8 @@ export struct LibraryView {
   /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   /** The grid's measured width, for its columns (flow 1). */
   @State gridWidth: number = 0;

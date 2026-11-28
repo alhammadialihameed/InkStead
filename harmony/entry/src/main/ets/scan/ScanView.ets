@@ -63,7 +63,8 @@ export struct ScanView {
   @State stageH: number = 0;
   @State saveOpen: boolean = false;
   @State discardOpen: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   /** The crop corner the nudge bar moves (-1: none). */
   @State nudgeCorner: number = -1;
   @State dest: ScanDestination = 'pdf';

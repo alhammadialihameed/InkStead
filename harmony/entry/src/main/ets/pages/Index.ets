@@ -84,10 +84,14 @@ const BACKUP_DELAY_MS = 3000;
 /** How long a second back swipe in a notebook or reader goes back (P7), and the toast shows. */
 const SECOND_BACK_SWIPE_MS: number = 2000;
 
-@Entry
+/** The main window's own storage (EntryAbility): its breakpoint. */
+const windowStorage: LocalStorage = LocalStorage.getShared();
+
+@Entry(windowStorage)
 @Component
 struct Index {
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** M9: the eye comfort overlay, '#AARRGGBB'. */
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;

@@ -143,8 +143,9 @@ export struct NamePrompt {
 @Component
 export struct FolderPicker {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @StorageProp('inkstead.folds') foldsJson: string = '';
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   @Prop itemName: string = '';
   @Prop folders: LibraryItem[] = [];
   /** The items being moved; they and their subfolders cannot be chosen. */
