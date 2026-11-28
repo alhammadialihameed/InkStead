@@ -205,7 +205,7 @@ fun SelectionBar(actions: List<SelectAction>, compact: Boolean, modifier: Modifi
                         .testTag(action.tag),
                 ) {
                     Icon(painterResource(action.icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-                    Text(action.label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+                    Text(action.label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

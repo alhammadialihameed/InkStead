@@ -363,7 +363,7 @@ private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
                         Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = Spacing.s3)) {
                                 Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.width(16.dp))
-                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1)
+                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
