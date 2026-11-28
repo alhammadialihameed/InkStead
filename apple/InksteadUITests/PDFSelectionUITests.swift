@@ -25,9 +25,8 @@ final class PDFSelectionUITests: XCTestCase {
     /// Opens Mechanics.pdf and long presses a line of its first page: the selection bar.
     @MainActor
     private func selectALine(_ app: XCUIApplication) throws -> XCUIElement {
-        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 20), "the PDF is not in the library")
-        item.tap()
+        // The file, from All notes on either shell (r16: the iPhone starts on the Notes home).
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "the PDF is not in the library")
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
         if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
             throw XCTSkip("this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
