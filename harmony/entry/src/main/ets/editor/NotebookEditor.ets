@@ -50,7 +50,8 @@ import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, n
 import { LinkSheet, PdfExportSheet, StickerSheet, TablePicker } from '../canvas/InsertSheets';
 import { LayersPanel, OutlinePanel, SidebarTabs } from '../canvas/StructurePanels';
 import { TextBoxEditor } from '../canvas/TextBoxEditor';
-import { offerFor, SelectionTool } from '../selection/SelectionText';
+import { SelectionTool, toolOffered } from '../selection/SelectionText';
+import { selectionToolsOf } from '../selection/SelectionActions';
 import { SelectionToolsPresenter } from '../selection/SelectionTools';
 import { readPageForSearch } from './PageRecognizer';
 import { LaserPanel, MoreToolsPanel, ShapePanel, TapePanel } from '../canvas/ToolPanels';
@@ -1496,6 +1497,7 @@ export struct NotebookEditor {
                   this.editCell = cell;
                 },
                 onToast: (message: ResourceStr) => this.toast(message),
+                toolsFor: (text: string) => selectionToolsOf(this.library, this.notebookPath, text, 'text-box'),
                 onSelectionTool: (tool: SelectionTool, text: string) => this.selectionTools().run(tool, text)
               })
             }
@@ -2538,8 +2540,8 @@ export struct NotebookEditor {
 
   /**
    * UI-28: Look up, Translate or Search the web with the lassoed handwriting, read on the device first (Core Vision
-   * Kit, as Recognize this page and search read it). Recognized handwriting isn't typed text: Translate has no
-   * Replace.
+   * Kit, as Recognize this page and search read it). The core says what the words offer (as 'handwriting': no
+   * Replace, recognized handwriting isn't typed text) and gives the text handed over.
    */
   private handwritingTool(tool: SelectionTool): void {
     const page = this.controller?.page;
@@ -2548,12 +2550,18 @@ export struct NotebookEditor {
       return;
     }
     readPageForSearch(page).catch(() => false).then(() => {
-      const offer = offerFor(this.selectedWords(), 'handwriting');
-      if (!offer.translate) {
+      const tools = selectionToolsOf(this.library, this.notebookPath, this.selectedWords(), 'handwriting');
+      if (tools === undefined || !(tools.lookUp || tools.translate || tools.searchWeb)) {
         this.toast($r('app.string.selection_no_handwriting'));
         return;
       }
-      this.selectionTools().run(tool, offer.text);
+      if (!toolOffered(tools, tool)) {
+        // Look up takes a word or a short phrase (the core's rule).
+        this.toast(tool === 'lookUp' ? $r('app.string.selection_look_up_short') :
+          $r('app.string.selection_no_handwriting'));
+        return;
+      }
+      this.selectionTools().run(tool, tools.text);
     });
   }
 

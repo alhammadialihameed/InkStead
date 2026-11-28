@@ -2999,6 +2999,10 @@
     {
       "name": "selection_no_handwriting",
       "value": "لا يوجد خط يد لقراءته هنا"
+    },
+    {
+      "name": "selection_look_up_short",
+      "value": "«ابحث عن» يعمل مع كلمة أو عبارة قصيرة"
     }
   ]
 }

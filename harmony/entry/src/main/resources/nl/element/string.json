@@ -2999,6 +2999,10 @@
     {
       "name": "selection_no_handwriting",
       "value": "Hier is geen handschrift te lezen"
+    },
+    {
+      "name": "selection_look_up_short",
+      "value": "Opzoeken werkt met een woord of een korte zin"
     }
   ]
 }

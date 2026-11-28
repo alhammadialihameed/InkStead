@@ -13,6 +13,7 @@ import { CanvasSession } from './CanvasSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { SelectionTool } from '../selection/SelectionText';
 import { SelectionTextMenu } from '../selection/SelectionTools';
+import { SelectionTools } from 'libinkstead_ohos.so';
 import { InkButton, InkButtonVariant, InkFormatTool } from 'inkdesign';
 
 /** Restyle this long after the last keystroke. */
@@ -42,6 +43,8 @@ export struct TextBoxEditor {
   };
   onToast: (message: ResourceStr) => void = () => {
   };
+  /** What the core offers for text selected in this box (UI-28: InkLibrary.selectionTools). */
+  toolsFor: (text: string) => SelectionTools | undefined = () => undefined;
   /** Look up, Translate or Search the web from the text menu (UI-28); the editor shows it. */
   onSelectionTool: (tool: SelectionTool, text: string) => void = () => {
   };
@@ -57,7 +60,7 @@ export struct TextBoxEditor {
   private textMenu: EditMenuOptions = aiTextMenu();
 
   aboutToAppear(): void {
-    this.textMenu = new SelectionTextMenu('text-box', () => this.selectedText(),
+    this.textMenu = new SelectionTextMenu((text: string) => this.toolsFor(text), () => this.selectedText(),
       (start: number, end: number) => this.textIn(start, end),
       (tool: SelectionTool, text: string) => this.onSelectionTool(tool, text)).options();
     this.load();

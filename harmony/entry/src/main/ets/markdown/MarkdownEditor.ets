@@ -122,6 +122,7 @@ import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { SelectionTool } from '../selection/SelectionText';
 import { SelectionTextMenu, SelectionToolsPresenter } from '../selection/SelectionTools';
+import { selectionToolsOf } from '../selection/SelectionActions';
 import {
   InkButton,
   InkButtonVariant,
@@ -382,7 +383,9 @@ export struct MarkdownEditor {
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
-    this.textMenu = new SelectionTextMenu('markdown', () => this.shownSelection(),
+    this.textMenu = new SelectionTextMenu(
+      (text: string) => selectionToolsOf(appLibrary(getContext(this)), this.session.path, text, 'markdown'),
+      () => this.shownSelection(),
       (start: number, end: number) => this.shownText(start, end),
       (tool: SelectionTool, text: string) => this.selectionTool(tool, text)).options();
     this.live.onChip = (index: number) => this.tapChip(index);

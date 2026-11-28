@@ -2999,6 +2999,10 @@
     {
       "name": "selection_no_handwriting",
       "value": "No handwriting to read here"
+    },
+    {
+      "name": "selection_look_up_short",
+      "value": "Look up takes a word or a short phrase"
     }
   ]
 }

@@ -6,17 +6,18 @@ import { promptAction } from '@kit.ArkUI';
 import { BusinessError, deviceInfo, pasteboard } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { systemShare } from '@kit.ShareKit';
+import { SelectionTools } from 'libinkstead_ohos.so';
 import { withoutAiWriter } from '../ai/AiTextMenu';
 import { inkDialog } from '../design/SheetStyle';
 import { searchWant } from './SelectionActions';
 import {
-  cleanSelection, hasWords, LOOK_UP_ITEM, MAX_TRANSLATE, quoted, SEARCH_WEB_ITEM, searchQuery, SelectionKind,
-  SelectionTool, textMenuPlan, TRANSLATE_ITEM
+  LOOK_UP_ITEM, oursAt, quoted, SEARCH_WEB_ITEM, SelectionTool, textMenuPlan, toolOffered, TRANSLATE_ITEM
 } from './SelectionText';
 
 // Look up, Translate and Search the web from a selection (UI-28, f3-m12 "Text selection: translate" and
 // "Translate"): one presenter for the notebook (the lasso on handwriting, text boxes) and the Markdown editor, as
-// the Apple app's selectionTools.
+// the Apple app's selectionTools. What a selection offers, and the text handed over, come from the core
+// (InkLibrary.selectionTools, selectionSearchUrl); this file is the system side.
 //
 // What HarmonyOS has, checked in the SDK (API 24):
 // - No dictionary an app can show: Look up offers what the readers' Look up offers, my notes or the web.
@@ -46,7 +47,7 @@ export class SelectionToolsPresenter {
     this.onToast = onToast;
   }
 
-  /** `tool` for `text`. */
+  /** `tool` for `text`: the core's text for the selection (SelectionTools.text), offered by the core. */
   run(tool: SelectionTool, text: string): void {
     if (tool === 'lookUp') {
       this.lookUp(text);
@@ -59,8 +60,8 @@ export class SelectionToolsPresenter {
 
   /** Look up: the words in my notes, or on the web (which asks first), as the readers' Look up. */
   lookUp(text: string): void {
-    const term = searchQuery(text);
-    if (!hasWords(term)) {
+    const term = text.trim();
+    if (term.length === 0) {
       return;
     }
     promptAction.showActionMenu({
@@ -86,8 +87,8 @@ export class SelectionToolsPresenter {
    * place (and handwriting read on the device is never replaced).
    */
   translate(text: string): void {
-    const words = cleanSelection(text, MAX_TRANSLATE);
-    if (!hasWords(words)) {
+    const words = text.trim();
+    if (words.length === 0) {
       return;
     }
     promptAction.showDialog(inkDialog({
@@ -109,10 +110,13 @@ export class SelectionToolsPresenter {
     });
   }
 
-  /** Search the web, always after asking: then the person's browser with only the selected text. */
+  /**
+   * Search the web, always after asking: then the person's browser with only the selected text (the core's search
+   * address: one line, at most 300 characters).
+   */
   searchWeb(text: string): void {
-    const q = searchQuery(text);
-    if (!hasWords(q)) {
+    const q = text.trim();
+    if (q.length === 0) {
       return;
     }
     promptAction.showDialog(inkDialog({
@@ -163,18 +167,19 @@ export class SelectionToolsPresenter {
 
 /**
  * The text menu of a Markdown note or a text box (editMenuOptions): the system's own items (without its AI writer
- * while AI is off, as aiTextMenu), its Translate kept, its Search replaced by ours, and Look up added. The menu is
- * made when it opens, so `selected` is read then.
+ * while AI is off, as aiTextMenu), its Translate kept, its Search replaced by ours, and what the core offers for the
+ * selection added (`toolsFor`: the core's selectionTools for the editor's item and kind). The menu is made when it
+ * opens, so `selected` is read then.
  */
 export class SelectionTextMenu {
-  private kind: SelectionKind;
+  private toolsFor: (text: string) => SelectionTools | undefined;
   private selected: () => string;
   private textIn: (start: number, end: number) => string;
   private onTool: (tool: SelectionTool, text: string) => void;
 
-  constructor(kind: SelectionKind, selected: () => string, textIn: (start: number, end: number) => string,
-    onTool: (tool: SelectionTool, text: string) => void) {
-    this.kind = kind;
+  constructor(toolsFor: (text: string) => SelectionTools | undefined, selected: () => string,
+    textIn: (start: number, end: number) => string, onTool: (tool: SelectionTool, text: string) => void) {
+    this.toolsFor = toolsFor;
     this.selected = selected;
     this.textIn = textIn;
     this.onTool = onTool;
@@ -199,13 +204,13 @@ export class SelectionTextMenu {
       const translate: TextMenuItemId = TextMenuItemId.TRANSLATE;
       translateAt = kept.findIndex((i: TextMenuItem) => i.id.equals(translate));
     }
-    let selected = '';
+    let tools: SelectionTools | undefined = undefined;
     try {
-      selected = this.selected();
+      tools = this.toolsFor(this.selected());
     } catch (e) {
       // No selection to read: the system's items only.
     }
-    const plan = textMenuPlan(selected, this.kind, translateAt >= 0);
+    const plan = textMenuPlan(tools, translateAt >= 0);
     const out: Array<TextMenuItem> = kept.slice();
     const ours: Array<TextMenuItem> = [];
     if (plan.lookUp) {
@@ -215,7 +220,7 @@ export class SelectionTextMenu {
       ours.push(menuItem(TRANSLATE_ITEM, $r('app.string.selection_translate')));
     }
     // The board's order: Copy, Look up, Translate, Search the web.
-    const at = translateAt >= 0 ? translateAt : out.length;
+    const at = oursAt(translateAt, out.length);
     for (let i = 0; i < ours.length; i++) {
       out.splice(at + i, 0, ours[i]);
     }
@@ -240,13 +245,15 @@ export class SelectionTextMenu {
     }
     const a = range.start ?? 0;
     const b = range.end ?? a;
-    let text = '';
+    let tools: SelectionTools | undefined = undefined;
     try {
-      text = this.textIn(Math.min(a, b), Math.max(a, b));
+      tools = this.toolsFor(this.textIn(Math.min(a, b), Math.max(a, b)));
     } catch (e) {
       return true;
     }
-    this.onTool(tool, text);
+    if (tools !== undefined && toolOffered(tools, tool)) {
+      this.onTool(tool, tools.text);
+    }
     return true;
   }
 }
