@@ -227,6 +227,8 @@ final class PhoneUITests: XCTestCase {
         let audio = app.buttons["settings.group.audio"].firstMatch
         XCTAssertTrue(audio.waitForExistence(timeout: 5), "no Audio and AI")
         audio.tap()
+        // Done on a group's page as on the list, the Duo's cover too (r23: only Back showed there).
+        XCTAssertTrue(app.buttons["settings.done"].firstMatch.waitForExistence(timeout: 5), "no Done on a Settings group page")
 
         for segment in ["Standard", "High", "Ask", "Always", "Never"] {
             XCTAssertTrue(app.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
