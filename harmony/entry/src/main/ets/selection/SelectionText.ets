@@ -105,7 +105,7 @@ export function offerFor(text: string, kind: SelectionKind): SelectionOffer {
  * words are read on the device only when one is chosen, as "Ask" reads them.
  */
 export function lassoTools(selectedStrokes: number): SelectionTool[] {
-  return selectedStrokes > 0 ? SELECTION_TOOLS : [];
+  return selectedStrokes > 0 ? SELECTION_TOOLS.slice() : [];
 }
 
 /** What Inkstead adds to the system's text menu (Markdown notes, text boxes). */
