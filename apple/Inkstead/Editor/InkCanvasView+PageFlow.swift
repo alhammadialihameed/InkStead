@@ -299,6 +299,11 @@ extension InkCanvasView {
         let all = delegate?.canvasFlowPages ?? flowPages
         let id = pageID ?? (flowPages.indices.contains(k) ? flowPages[k].id : nil)
         guard let id, let number = all.firstIndex(where: { $0.id == id }) else { return }
+        // The title bar names the page the chip shows: told when it changes, not on every frame.
+        if id != flowVisiblePageID {
+            flowVisiblePageID = id
+            delegate?.canvasFlowVisiblePage(id)
+        }
         let locale = AppSettings.shared.locale
         let text = "\((number + 1).formatted(.number.locale(locale))) / \(all.count.formatted(.number.locale(locale)))"
         // Called on every scroll frame: the label is measured and placed only when its text or the view's size

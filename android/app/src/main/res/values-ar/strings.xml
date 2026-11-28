@@ -477,7 +477,7 @@
     <string name="lan_none">لم يُعثر على أجهزة على هذه الشبكة</string>
     <string name="lan_peer_connected">متصل</string>
     <string name="lan_peer_found">تم العثور عليه</string>
-    <string name="transports_title">كيف تتزامن هذه المكتبة</string>
+    <string name="transports_title">تغيير الطريقة</string>
     <string name="sync_detail_transports">عبر</string>
     <string name="transports_none">لا شيء الآن</string>
     <string name="server_reachable">متصل</string>
@@ -802,4 +802,5 @@
         <item quantity="many">%d عنصرًا</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
+    <string name="settings_language_footer">تتغيّر لغة التطبيق فورًا. وتتبعها قوائم النظام بعد التشغيل التالي.</string>
 </resources>

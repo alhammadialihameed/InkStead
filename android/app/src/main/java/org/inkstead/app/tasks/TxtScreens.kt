@@ -535,16 +535,16 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             Box {
                 KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "calendarMenu") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    listOf("list" to R.string.kb_list_view, "week" to R.string.kb_week_view, "month" to R.string.kb_month_view, "text" to R.string.kb_text_view).forEach { (v, label) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(label)) },
-                            trailingIcon = { if (view == v) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                            onClick = {
-                                menu = false
-                                view = v
-                            },
-                        )
-                    }
+                    // T8 (Ali 2026-11-27): List, Week and Month are the segments; the file as text stays a More item.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.kb_text_view)) },
+                        trailingIcon = { if (view == "text") Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            view = if (view == "text") "list" else "text"
+                        },
+                        modifier = Modifier.testTag("calendarTextView"),
+                    )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.kb_generate_year, anchor.year)) },
@@ -572,6 +572,16 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                 HorizontalDivider(color = ink.outline)
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.s2), horizontalArrangement = Arrangement.End) { actions() }
+            }
+            if (view != "text") {
+                val views = listOf("list", "week", "month")
+                org.inkstead.inkdesign.InkSegmented(
+                    options = listOf(stringResource(R.string.kb_list_view), stringResource(R.string.kb_week_view), stringResource(R.string.kb_month_view)),
+                    selected = views.indexOf(view).coerceAtLeast(0),
+                    onSelect = { view = views[it] },
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                    tags = views.map { "calView-$it" },
+                )
             }
             if (needsSort && view != "text") {
                 Row(

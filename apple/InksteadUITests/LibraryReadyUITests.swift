@@ -25,7 +25,7 @@ final class LibraryReadyUITests: XCTestCase {
         app.launchArguments += arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         }

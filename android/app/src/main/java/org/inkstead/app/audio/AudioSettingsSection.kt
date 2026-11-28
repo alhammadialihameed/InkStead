@@ -88,6 +88,7 @@ fun AudioSettingsSection(lib: AudioLibrary?) {
         Choices(R.string.audio_set_speed, PlaybackSpeeds.steps.map { it.toString() to PlaybackSpeeds.label(it) }, s.defaultSpeed.toString()) {
             set(s.copy(defaultSpeed = it.toFloat()))
         }
+        Toggle(R.string.audio_set_keep_playing, s.keepPlaying) { set(s.copy(keepPlaying = it)) }
     }
     if (lib != null) {
         var usage by remember { mutableStateOf<List<AudioUsage>?>(null) }

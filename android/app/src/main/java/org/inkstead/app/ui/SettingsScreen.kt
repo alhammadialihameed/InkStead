@@ -5,16 +5,15 @@ package org.inkstead.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalContext
@@ -125,14 +124,18 @@ fun SettingsScreen(
                         .fillMaxHeight()
                         .background(ink.surfaceSunken)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s6, bottom = 14.dp),
+                        .padding(start = 14.dp, end = 14.dp, top = Spacing.s3, bottom = 14.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.settings),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(horizontal = 6.dp).semantics { heading() },
-                    )
+                    // Z1 (Ali 2026-11-27): full-screen list-detail; Close at the start of the list pane's bar (M3 full-screen dialog).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.testTag("settingsClose"), tint = ink.onSurface)
+                        Text(
+                            stringResource(R.string.settings),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = ink.onSurface,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                     SettingsGroupList(group, query, { query = it }, ::select, ::pick)
                 }
                 VerticalDivider(color = ink.outline)
@@ -147,7 +150,6 @@ fun SettingsScreen(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.background(ink.surfaceSunken, CircleShape).testTag("settingsClose"), tint = ink.onSurface)
                     }
                     key(group) { GroupPage(group, settings, coreVersion, links, jump) { jump = null } }
                 }
@@ -287,14 +289,35 @@ private fun GroupContent(
                         scope = SettingScope.FollowsYou,
                     )
                     val language = settings.language
-                    LanguageChoice.entries.forEach { choice ->
-                        ChoiceRow(
-                            label = languageLabel(choice),
-                            selected = choice == language,
-                            onClick = { settings.updateLanguage(choice) },
-                            tag = "language-${choice.name}",
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        // Flow 8 (Android): the system's App language page, as the design shows it.
+                        val current = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
+                        val shown = LanguageChoice.entries.firstOrNull { it.tag != null && it.tag == current } ?: LanguageChoice.System
+                        org.inkstead.inkdesign.InkSettingsValueRow(
+                            title = stringResource(R.string.settings_language),
+                            value = languageLabel(shown),
+                            onClick = {
+                                val intent = android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                                runCatching { context.startActivity(intent) }.onFailure { settings.updateLanguage(language) }
+                            },
+                            modifier = Modifier.testTag("languageSystem"),
                         )
+                    } else {
+                        LanguageChoice.entries.forEach { choice ->
+                            ChoiceRow(
+                                label = languageLabel(choice),
+                                selected = choice == language,
+                                onClick = { settings.updateLanguage(choice) },
+                                tag = "language-${choice.name}",
+                            )
+                        }
                     }
+                    Text(
+                        stringResource(R.string.settings_language_footer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3),
+                    )
                 }
                 HorizontalDivider(color = ink.outline)
                 // Flow 8: what opens when Inkstead starts, and whether tabs open on their page.
@@ -918,8 +941,9 @@ private fun WelcomeNotebookRow() {
     ) {
         SettingTitle(
             stringResource(R.string.settings_welcome_notebook),
-            Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f),
+            Modifier.weight(1f),
             detail = stringResource(R.string.settings_welcome_notebook_detail),
+            enabled = enabled,
         )
         Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
     }

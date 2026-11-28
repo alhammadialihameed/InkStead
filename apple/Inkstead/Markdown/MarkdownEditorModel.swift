@@ -18,6 +18,8 @@ final class MarkdownEditorModel {
     private(set) var spans: [MarkdownSpan] = []
     private(set) var properties: [PropertyEntry] = []
     private(set) var mode: MarkdownMode
+    /// Simple or Advanced (#184); Simple always shows the live view, without its marks.
+    private(set) var editorMode: MarkdownEditorMode
     private(set) var canUndo = false
     private(set) var canRedo = false
     /// Rich blocks for the live view (M6), with their stable overlay keys.
@@ -80,7 +82,9 @@ final class MarkdownEditorModel {
         self.path = path
         title = note.title.isEmpty ? LibraryPath.stem(path) : note.title
         text = note.text()
-        mode = MarkdownEditorModel.storedMode(for: path)
+        let editorMode = MarkdownEditorModeStore().openMode(for: path)
+        self.editorMode = editorMode
+        mode = editorMode == .simple ? .live : MarkdownEditorModel.storedMode(for: path)
         checkedCollapsed = KnowledgeSettings.shared.checkedCollapsed
         restyle()
         refreshUndo()
@@ -115,10 +119,38 @@ final class MarkdownEditorModel {
         defaults.removeObject(forKey: modeKey(oldPath))
     }
 
+    /// Moves the remembered view and this note's own editor choice (#184) to a new path.
+    static func moveStoredModes(from oldPath: String, to newPath: String) {
+        moveStoredMode(from: oldPath, to: newPath)
+        MarkdownEditorModeStore().moveOverride(from: oldPath, to: newPath)
+    }
+
+    /// The choice from the mode sheet (#184): for this note, or with `forEveryNote` the
+    /// device default. Advanced comes back in the view last used for this note.
+    func setEditorMode(_ newMode: MarkdownEditorMode, forEveryNote: Bool) {
+        MarkdownEditorModeStore().choose(newMode, for: path, forEveryNote: forEveryNote)
+        editorMode = newMode
+        mode = newMode == .simple ? .live : Self.storedMode(for: path)
+        linkQuery = nil
+        slashQuery = nil
+    }
+
+    /// The Aa menu of Simple: the text style of the selected lines.
+    func setTextStyle(_ style: SimpleTextStyle) {
+        apply(SimpleTextStyle.edit(style, text: text, selection: selection))
+    }
+
     func setMode(_ mode: MarkdownMode) {
+        if editorMode == .simple, mode != .live {
+            // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes
+            // to Advanced, which has them (#184).
+            MarkdownEditorModeStore().choose(.advanced, for: path, forEveryNote: false)
+            editorMode = .advanced
+        }
         self.mode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(path))
         linkQuery = nil
+        slashQuery = nil
     }
 
     // MARK: Editing
@@ -501,20 +533,41 @@ final class MarkdownEditorModel {
 
     // MARK: Rename
 
-    /// Renames the note's file; links to it are updated by the core (MD-07).
-    func rename(to newName: String) -> Bool {
+    /// What a rename did: the name before, and the links to the note the core updated.
+    struct RenameOutcome: Equatable {
+        let oldName: String
+        let links: Int
+        let notes: Int
+    }
+
+    /// Renames the note's file; links to it are updated by the core (MD-07). The links are
+    /// counted from the note's backlinks before the rename (flow 3, M11), so the toast can say
+    /// how many changed; nil when nothing was renamed.
+    @discardableResult
+    func rename(to newName: String) -> RenameOutcome? {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != title else { return false }
+        guard !name.isEmpty, name != title else { return nil }
         saveNow()
+        let oldName = LibraryPath.stem(path)
+        let mentions = (try? library.backlinks(path)) ?? []
         do {
             let entry = try library.rename(path, to: name)
-            Self.moveStoredMode(from: path, to: entry.path)
+            Self.moveStoredModes(from: path, to: entry.path)
             RecentActivity.move(from: path, to: entry.path)
             try reopen(at: entry)
-            return true
+            return RenameOutcome(oldName: oldName, links: mentions.count, notes: Set(mentions.map(\.sourcePath)).count)
         } catch {
             errorMessage = error.userMessage
-            return false
+            return nil
+        }
+    }
+
+    /// The toast after a rename (M11): how many links the core updated.
+    static func renameMessage(_ outcome: RenameOutcome) -> String {
+        switch outcome.links {
+        case 0: L10n.tr("Renamed")
+        case 1: KL.tr("Renamed. 1 link updated.")
+        default: KL.tr("Renamed. \(outcome.links) links in \(outcome.notes) notes updated.")
         }
     }
 
@@ -563,6 +616,74 @@ final class MarkdownEditorModel {
             guard !Task.isCancelled else { return }
             self?.linkSuggestions = found
         }
+    }
+
+    // MARK: "/" for blocks (flow 3, M9)
+
+    /// The "/query" before the caret while the Insert popover is open.
+    private(set) var slashQuery: SlashQuery?
+    /// The chosen row of the popover.
+    private(set) var slashSelected = 0
+    /// Where the caret is, in the text view's visible frame, for the popover's arrow.
+    var slashAnchor: CGRect = .zero
+    /// A "/" closed with Escape stays closed until it is gone.
+    @ObservationIgnored private var dismissedSlashStart: Int?
+    /// "Insert template" from the popover; the editor opens its template sheet.
+    @ObservationIgnored var onSlashTemplate: () -> Void = {}
+
+    /// "/" works in Simple and in Advanced's Source view.
+    var slashEnabled: Bool { editorMode == .simple || mode == .source }
+
+    /// The blocks that match what follows the "/".
+    var slashItems: [InsertBlockItem] {
+        SlashTrigger.filter(InsertBlockMenu.items(), query: slashQuery?.query ?? "")
+    }
+
+    /// Called on every selection or text change: is the caret after a "/" that opens Insert?
+    func updateSlashQuery() {
+        let found = slashEnabled && selection.length == 0
+            ? SlashTrigger.query(in: text as NSString, caret: selection.location) : nil
+        if found?.start != dismissedSlashStart { dismissedSlashStart = nil }
+        let shown = found?.start == dismissedSlashStart ? nil : found
+        guard shown != slashQuery else { return }
+        if shown?.start != slashQuery?.start || shown?.query != slashQuery?.query { slashSelected = 0 }
+        slashQuery = shown
+    }
+
+    /// Escape, or a tap outside the popover.
+    func dismissSlash() {
+        guard let slashQuery else { return }
+        dismissedSlashStart = slashQuery.start
+        self.slashQuery = nil
+    }
+
+    /// The arrow keys.
+    func moveSlashSelection(by delta: Int) {
+        let count = slashItems.count
+        guard count > 0 else { return }
+        slashSelected = (slashSelected + delta + count) % count
+    }
+
+    /// Return: inserts the chosen block; false when nothing matches (the popover closes).
+    @discardableResult
+    func insertSelectedSlashItem() -> Bool {
+        let items = slashItems
+        guard items.indices.contains(slashSelected) else {
+            dismissSlash()
+            return false
+        }
+        insertSlashItem(items[slashSelected])
+        return true
+    }
+
+    /// Removes the "/query" and inserts `item` where it was.
+    func insertSlashItem(_ item: InsertBlockItem) {
+        guard let query = slashQuery, NSMaxRange(query.range) <= (text as NSString).length else { return }
+        slashQuery = nil
+        dismissedSlashStart = nil
+        apply(MarkdownFormatting.Edit(range: query.range, replacement: "",
+                                      selection: NSRange(location: query.start, length: 0)))
+        InsertBlockMenu.perform(item, model: self, onTemplate: onSlashTemplate)
     }
 
     func dismissLinkPicker() {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -24,6 +25,11 @@ export class FocusMode {
 
   static active(): boolean {
     return AppStorage.get<boolean>(FOCUS_KEY) === true;
+  }
+
+  /** Flow 6 F3 (Ali, 26 Nov 2026): no Focus on phones; it is offered from 600 vp (or to leave it when it is on). */
+  static offered(): boolean {
+    return FocusMode.active() || !Breakpoints.isPhone(AppStorage.get<string>(AppKeys.BREAKPOINT) ?? Breakpoints.LG);
   }
 
   /** Ends a focus mode that a crash or a kill left behind. */
