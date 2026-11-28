@@ -385,4 +385,5 @@
     <string name="cv_settings_stylus">القلم</string>
     <string name="cv_show_palette">إظهار لوحة الألوان</string>
     <string name="cv_stylus_footer">للأقلام التي فيها زر جانبي.</string>
+    <string name="cv_on_the_toolbar">على شريط الأدوات</string>
 </resources>

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.border
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -815,6 +816,8 @@ fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = f
                 .size(38.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                 .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)
+                // Phase 5 (M3 sizes, 5.7): the accent edge carries "on".
+                .then(if (on) androidx.compose.ui.Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) else androidx.compose.ui.Modifier)
                 .clickable(onClick = onClick)
                 .semantics {
                     contentDescription = name

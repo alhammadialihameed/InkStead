@@ -369,4 +369,5 @@
     <string name="cv_settings_stylus">Stylus</string>
     <string name="cv_show_palette">Show color palette</string>
     <string name="cv_stylus_footer">On styluses with a side button.</string>
+    <string name="cv_on_the_toolbar">On the toolbar</string>
 </resources>

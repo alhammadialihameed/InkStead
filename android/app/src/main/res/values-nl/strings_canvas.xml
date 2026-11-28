@@ -369,4 +369,5 @@
     <string name="cv_settings_stylus">Stylus</string>
     <string name="cv_show_palette">Kleurenpalet tonen</string>
     <string name="cv_stylus_footer">Bij stylussen met een zijknop.</string>
+    <string name="cv_on_the_toolbar">Op de werkbalk</string>
 </resources>
