@@ -79,7 +79,8 @@ struct TaskDateDraft: Equatable {
         fields.recurrence = nil
     }
 
-    static let presetTimes = ["09:00", "13:00", "18:00"]
+    // The design's three (f9_date_picker): 9:00, 13:00, 17:30.
+    static let presetTimes = ["09:00", "13:00", "17:30"]
 }
 
 struct TaskDatePicker: View {
@@ -130,33 +131,47 @@ struct TaskDatePicker: View {
     var body: some View {
         Group {
             if compact {
-                // A sheet on an iPhone: it scrolls. One copy of the content: the second copy ViewThatFits measures
-                // stayed in the accessibility tree with the old line (r9 iPhone: no "📅" in any picker line).
-                ScrollView { content }
+                // The iPhone's sheet opens at half height: the choices scroll, and the written line with Clear and
+                // Done stay pinned at its bottom (r13: they were 170 pt below the screen at the medium detent). One
+                // scroll view throughout, so the view isn't rebuilt while the sheet settles (r13: the first tap on
+                // Today was lost while a ViewThatFits switched from the plain to the scrolling form; and the copy it
+                // measured stayed in the accessibility tree with the old line, r9).
+                ScrollView { content(withFooter: false) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        footer
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .padding(.vertical, Tokens.Spacing.s3)
+                            .background(colors.surfaceRaised)
+                            .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+                    }
             } else {
                 // Its own height when it fits; it scrolls at the largest text sizes.
                 ViewThatFits(in: .vertical) {
-                    content
-                    ScrollView { content }
+                    content(withFooter: true)
+                    ScrollView { content(withFooter: true) }
                 }
             }
         }
-        // A popover's width on the iPad; the sheet's own width on an iPhone (r6c iPhone: Done at x 493 on a 402 pt
-        // screen, off the right edge).
-        .frame(width: compact ? nil : CGFloat(typeSize.isAccessibilitySize ? 560 : 760))
+        // One column (f9_date_picker): about 380 pt in the iPad's popover; on an iPhone the sheet's own width, which
+        // a fixed 760 pt ran off (r6c iPhone: Done at x 493 on a 402 pt screen).
+        .frame(width: compact ? nil : CGFloat(typeSize.isAccessibilitySize ? 560 : 380))
         .frame(maxWidth: compact ? CGFloat.infinity : nil)
         .background(colors.surfaceRaised)
     }
 
-    private var content: some View {
+    private func content(withFooter: Bool) -> some View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                Text(verbatim: title + " · " + summary)
+                // "Date and reminder", then the task and what is chosen (f9_date_picker).
+                Text(verbatim: KL.tr("Date and reminder"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
-                // The month beside the choices in a popover; above them on an iPhone and at the accessibility sizes.
-                let wide = !typeSize.isAccessibilitySize && !compact
+                Text(verbatim: title + " · " + summary)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(2)
+                // One column everywhere (f9_date_picker): the month above the choices.
+                let wide = false
                 let layout = wide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s4))
@@ -173,7 +188,7 @@ struct TaskDatePicker: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                footer
+                if withFooter { footer }
             }
             .padding(Tokens.Spacing.s4)
     }
@@ -247,7 +262,7 @@ struct TaskDatePicker: View {
                         draft.setReminder(time)
                     }
                 }
-                timeChip(KL.tr("Other"), on: selected == "other", id: "other", icon: "clock") {
+                timeChip(KL.tr("Other…"), on: selected == "other", id: "other", icon: "clock") {
                     other = true
                     if draft.reminderTime == nil { draft.setReminder("16:00") }
                 }
@@ -359,25 +374,13 @@ struct TaskDatePicker: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder
     private var footer: some View {
-        if compact {
-            // On an iPhone the written line takes its own row, Clear and Done under it at the trailing end.
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                if let line = preview(draft.fields) { lineBox(line) }
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Spacer(minLength: 0)
-                    clearButton
-                    doneButton
-                }
-            }
-        } else {
-            HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-                if let line = preview(draft.fields) {
-                    lineBox(line)
-                } else {
-                    Spacer(minLength: 0)
-                }
+        // The written line takes its own row, Clear and Done under it at the trailing end: the iPhone's sheet and the
+        // iPad's one-column popover (f9_date_picker) are both too narrow for all three side by side.
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            if let line = preview(draft.fields) { lineBox(line) }
+            HStack(spacing: Tokens.Spacing.s3) {
+                Spacer(minLength: 0)
                 clearButton
                 doneButton
             }
