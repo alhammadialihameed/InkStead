@@ -44,7 +44,7 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -182,7 +182,8 @@ enum Popup {
 export struct EpubReader {
   @StorageProp('inkstead.colorMode') @Watch('onAppTheme') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onAppTheme') tintedPages: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @Prop docPath: string = '';
@@ -1432,7 +1433,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

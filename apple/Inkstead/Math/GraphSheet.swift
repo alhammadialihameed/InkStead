@@ -207,6 +207,8 @@ struct GraphSheet: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .onSubmit(syncParameters)
+                            // The expression is math, left to right; the row and its message follow the language.
+                            .environment(\.layoutDirection, .leftToRight)
                     }
                     if let error = curveError(index) {
                         Text(verbatim: error)
@@ -214,7 +216,6 @@ struct GraphSheet: View {
                             .foregroundStyle(colors.danger)
                     }
                 }
-                .environment(\.layoutDirection, .leftToRight)
             }
             .onDelete { offsets in
                 fields.series.remove(atOffsets: offsets)

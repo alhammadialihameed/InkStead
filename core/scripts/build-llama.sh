@@ -7,9 +7,9 @@
 #
 # Usage: scripts/build-llama.sh <rust target>...   (or "host")
 #   e.g. scripts/build-llama.sh aarch64-apple-ios aarch64-apple-ios-sim
-# Output: target/llama/<target>/{include,lib} and, for each target, the
+# Output: ${CARGO_TARGET_DIR:-target}/llama/<target>/{include,lib} and, for each target, the
 # line that tells build.rs where it is:
-#   export LLAMA_DIR_<target with _>=<core>/target/llama/<target>
+#   export LLAMA_DIR_<target with _>=<CARGO_TARGET_DIR or core/target>/llama/<target>
 #
 # Backends as in build-whisper.sh: Metal on iPad and iPhone (the shaders
 # are built into the library), NEON on Android and HarmonyOS, the host CPU
@@ -17,11 +17,14 @@
 # itself, so llama.cpp never opens a connection.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# One target folder for every core build: a shared CARGO_TARGET_DIR holds these builds too.
+base="${CARGO_TARGET_DIR:-$PWD/target}"
+case "$base" in /*) ;; *) base="$PWD/$base" ;; esac
 
 version="${LLAMA_VERSION:-b12000}"
-src="target/llama/src-$version"
+src="$base/llama/src-$version"
 if [ ! -d "$src" ]; then
-  mkdir -p target/llama
+  mkdir -p "$base/llama"
   git clone --depth 1 --branch "$version" https://github.com/ggml-org/llama.cpp "$src"
 fi
 
@@ -43,8 +46,8 @@ common=(
 
 [ $# -gt 0 ] || set -- host
 for target in "$@"; do
-  out="$PWD/target/llama/$target"
-  build="target/llama/build-$target"
+  out="$base/llama/$target"
+  build="$base/llama/build-$target"
   extra=()
   case "$target" in
     host)

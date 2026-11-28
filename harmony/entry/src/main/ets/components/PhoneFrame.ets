@@ -33,7 +33,8 @@ export struct PhoneFrame {
   /** Flow 1 `select-phone`: Select mode's bar takes the tab bar's place, and its header the title bar's. */
   @StorageProp('inkstead.librarySelecting') selecting: boolean = false;
   /** md (tablet portrait, the open foldable): the Notes tab has the library's side bar at 240 vp (QA-HM-2). */
-  @StorageProp('inkstead.breakpoint') @Watch('onBreakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('onBreakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   onOpenSync: () => void = () => {
   };

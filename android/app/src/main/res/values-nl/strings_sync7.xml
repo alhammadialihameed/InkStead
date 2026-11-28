@@ -54,4 +54,21 @@
     <string name="recovery_pdf_failed">Kon het bestand niet opslaan. Probeer een andere plek.</string>
     <string name="diag_share">Delen</string>
     <string name="sync_add_another_way">Nog een manier toevoegen</string>
+    <!-- Add a device through your own cloud (Ali's beta; design/sync.md, provisional, waiting for Ali). As HarmonyOS #849;
+         step 2 names Android's own row and button. -->
+    <string name="sync_add_cloud_title">Apparaat toevoegen via %1$s</string>
+    <string name="sync_add_cloud_line">Je notities komen via %1$s op je andere apparaten. Een apparaat koppelt zich daar, en hier zeg je ja.</string>
+    <string name="sync_add_cloud_step1">Log op het andere apparaat in bij %1$s</string>
+    <string name="sync_add_cloud_step1_body">Met hetzelfde account als op dit apparaat.</string>
+    <string name="sync_add_cloud_step2">Open daar Inkstead en tik op ‘Bibliotheek van een ander apparaat koppelen’</string>
+    <string name="sync_add_cloud_step2_body">In Instellingen › Synchronisatie en apparaten. Tik dan op Meedoen naast %1$s.</string>
+    <string name="sync_add_cloud_step2_body_webdav">In Instellingen › Synchronisatie en apparaten. Tik dan op ‘Verder met WebDAV of Nextcloud’.</string>
+    <string name="sync_add_cloud_step3">Tik hier op Toevoegen als het vraagt</string>
+    <string name="sync_add_cloud_step3_body">Dit apparaat toont de naam van het andere met zes cijfers. Controleer dat beide schermen dezelfde cijfers tonen.</string>
+    <string name="sync_add_cloud_same_wifi">Zelfde wifi? Scan dan een code</string>
+    <string name="sync_waiting_for_you">Wacht op jou</string>
+    <string name="sync_wants_to_join">%1$s wil meedoen</string>
+    <string name="sync_only_this_phone">Nog alleen deze telefoon. Voeg een apparaat toe om met je tablet of computer te synchroniseren.</string>
+    <string name="sync_only_this_tablet">Nog alleen deze tablet. Voeg een apparaat toe om met je telefoon of computer te synchroniseren.</string>
+    <string name="sync_only_this_computer">Nog alleen deze computer. Voeg een apparaat toe om met je tablet of telefoon te synchroniseren.</string>
 </resources>

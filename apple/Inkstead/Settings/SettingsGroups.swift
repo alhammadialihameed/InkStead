@@ -408,7 +408,8 @@ private struct GroupSections: View {
                     Text(language.title).tag(language)
                 }
             } label: {
-                SettingLabel("Language", detail: "The app changes language at once. Menus from the system follow after the next launch.", scope: .followsYou)
+                // Some bars from the system keep the old language and direction until the app reopens (Ali, A3).
+                SettingLabel("Language", detail: "Works fully after you reopen the app.", scope: .followsYou)
             }
             .accessibilityIdentifier("settings.language")
             .settingsRow("settings.language")
@@ -481,7 +482,7 @@ private struct GroupSections: View {
                 FirstRun.shared.showAgain()
             } label: {
                 HStack {
-                    SettingLabel("Start the welcome tour again")
+                    SettingLabel("Show the welcome again")
                     Spacer()
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))

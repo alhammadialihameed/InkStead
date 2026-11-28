@@ -10,6 +10,8 @@
 # Output: <libs>/arm64-v8a/libinkstead_ohos.so
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Cargo's output: a shared CARGO_TARGET_DIR when one is set.
+cargo_out="${CARGO_TARGET_DIR:-target}"
 : "${OHOS_NDK_HOME:?set OHOS_NDK_HOME to the OpenHarmony native SDK folder}"
 libs="${1:-target/ohos/libs}"
 profile="${PROFILE:-release}"
@@ -42,5 +44,5 @@ fi
 
 cargo build -p inkstead-ohos $flag --target "$target" ${features[@]+"${features[@]}"}
 mkdir -p "$libs/arm64-v8a"
-cp "target/$target/$profile/libinkstead_ohos.so" "$libs/arm64-v8a/"
+cp "$cargo_out/$target/$profile/libinkstead_ohos.so" "$libs/arm64-v8a/"
 echo "Wrote $libs/arm64-v8a/libinkstead_ohos.so"

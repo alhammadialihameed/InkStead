@@ -31,6 +31,11 @@ struct VersionHistorySheet: View {
     @State private var versions: [NoteVersionInfo] = []
     @State private var isLoaded = false
     @State private var selection: String?
+    /// The compact stack's own path. It shared `selection` before, which `load()` sets to the newest
+    /// version for the side-by-side layout; on an iPad form sheet the size class can read regular
+    /// while loading and compact after, so the stack started with a value it never pushed and a
+    /// tapped row opened nothing (E hand check, 28 Nov).
+    @State private var path: [String] = []
     @State private var failure: String?
 
     private var selected: NoteVersionInfo? { versions.first { $0.id == selection } }
@@ -38,9 +43,9 @@ struct VersionHistorySheet: View {
     var body: some View {
         Group {
             if sizeClass == .compact {
-                NavigationStack {
+                NavigationStack(path: $path) {
                     timeline
-                        .navigationDestination(item: $selection) { id in
+                        .navigationDestination(for: String.self) { id in
                             if let version = versions.first(where: { $0.id == id }) {
                                 preview(version)
                             }
@@ -101,7 +106,7 @@ struct VersionHistorySheet: View {
                         Section {
                             ForEach(day.versions) { version in
                                 if sizeClass == .compact {
-                                    InkTapArea(inList: true) { selection = version.id } label: { VersionRow(version: version) }
+                                    InkTapArea(inList: true) { path = [version.id] } label: { VersionRow(version: version) }
                                         .listRowBackground(colors.surface)
                                 } else {
                                     VersionRow(version: version)
@@ -254,7 +259,8 @@ struct VersionDeviceText: View {
 
     var body: some View {
         if version.thisDevice {
-            Text(history: "This device")
+            // The device by its kind, as the design names it.
+            Text(history: UIDevice.current.userInterfaceIdiom == .phone ? "This iPhone" : "This iPad")
         } else if version.deviceName.isEmpty {
             Text(history: "Another device")
         } else {
@@ -314,7 +320,8 @@ private struct VersionPreview: View {
     let onRename: (String) -> Void
 
     @Environment(\.inkColors) private var colors
-    @AppStorage("history.showsChanges") private var showsChanges = true
+    // Off at first (version-history): the plain version, Show changes turns the marks on.
+    @AppStorage("history.showsChanges") private var showsChanges = false
     @State private var plain: VersionContent?
     @State private var changes: VersionContent?
     @State private var confirmsRestore = false
@@ -395,7 +402,7 @@ private struct VersionPreview: View {
                     .fixedSize()
                     .accessibilityIdentifier("history.showChanges")
                 InkMenuButton {
-                    InkMenuItemButton(Text(history: "Name version"), systemImage: "tag") {
+                    InkMenuItemButton(Text(history: "Name version…"), systemImage: "tag") {
                         nameText = version.name ?? ""
                         naming = true
                     }

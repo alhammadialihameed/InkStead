@@ -153,9 +153,11 @@ struct PagePanel: View {
                     LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                         ForEach(model.pages) { page in
                             PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                .appDirection()
                                 .id(page.id)
                         }
                     }
+                    .notebookPageOrder(rightToLeft: model.isRightToLeft)
                     .padding(.horizontal, Tokens.Spacing.s3 + 2)
                     .padding(.bottom, Tokens.Spacing.s3)
                 } else {
@@ -165,9 +167,11 @@ struct PagePanel: View {
                             LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                                 ForEach(group.pages) { page in
                                     PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                        .appDirection()
                                         .id(page.id)
                                 }
                             }
+                            .notebookPageOrder(rightToLeft: model.isRightToLeft)
                         }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3 + 2)
@@ -480,7 +484,7 @@ struct PageThumbnail: View {
         }
         let id = page.id
         model.thumbnails.load(
-            page, size: size, background: UIColor(colors.page), line: UIColor(colors.templateLine),
+            page, size: size, background: UIColor(colors.page), line: UIColor(colors.templateLine), rtl: model.isRightToLeft,
             svg: { [model] in model.pageSVG(id) },
             pictures: { [model] in model.thumbnailPicture($0) },
             done: { image = $0 }
@@ -677,5 +681,19 @@ private struct PageMenuSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("pageMenu.sheet")
+    }
+}
+
+extension View {
+    /// Page order follows the notebook, not the app's language (spec 02, UI-08.6): page 1 on the right in a
+    /// right-to-left notebook, on the left otherwise. Put it on a grid of pages, and `appDirection()` on each tile so
+    /// its badges and words keep the app's direction.
+    func notebookPageOrder(rightToLeft: Bool) -> some View {
+        environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    /// Back to the app's own direction, inside a grid laid out in the notebook's.
+    func appDirection() -> some View {
+        environment(\.layoutDirection, AppSettings.shared.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 }

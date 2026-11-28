@@ -119,6 +119,9 @@ export function selectionSearchUrl(template: string, text: string): string;
 /** UI-27: the name to use for a font a note names; an old `mono` becomes `monospace`, `caveat` becomes `handwriting`. Menus write those. */
 export function fontName(name: string): string;
 
+/** #877: whether a thrown error's message is the plain-http refusal; offer "Edit address" on this, not on the sentence. */
+export function isInsecureTransportError(message: string): boolean;
+
 export interface InkLibrary {
   /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
   selectionTools(path: string, text: string, kind: string): SelectionTools;
@@ -338,6 +341,8 @@ export interface InkLibrary {
     platform: string): Promise<SyncStatus>;
   /** The WebDAV folder this library syncs through, or null. */
   webdavSyncAccount?(): WebDavAccount | null;
+  /** #877: WebDAV sync stopped on a plain-http address outside the person's own network; offer "Edit address". */
+  webdavNeedsHttps?(): boolean;
 
   // M8: per-file encryption (SYN-23). The calls that run scrypt or rewrite the log return
   // Promises. Errors start with `locked:` while locked, or read `wrong password` or `the

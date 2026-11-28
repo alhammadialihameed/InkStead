@@ -566,7 +566,7 @@ private struct PageGrid: View {
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                         .overlay(
                             RoundedRectangle(cornerRadius: 3)
-                                .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
+                                .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
                         )
                         .overlay(alignment: .topTrailing) {
                             if model.isBookmarked(index) {
@@ -854,7 +854,7 @@ private struct AnnotationList: View {
             }
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("pdf.notes.mark")
@@ -881,7 +881,7 @@ private struct AnnotationList: View {
             }
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("pdf.notes.ink")
@@ -911,7 +911,7 @@ private struct AnnotationList: View {
         }
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .padding(Tokens.Spacing.s4)
         .background(colors.surface)
         .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }

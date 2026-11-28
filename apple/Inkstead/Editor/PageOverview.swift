@@ -51,9 +51,12 @@ struct PageOverviewView: View {
                                     dismiss()
                                 }
                             }
+                            .appDirection()
                             .id(page.id)
                         }
                     }
+                    // Page 1 where the notebook starts, whatever the app's language.
+                    .notebookPageOrder(rightToLeft: model.isRightToLeft)
                     .padding(Tokens.Spacing.s4)
                     if !model.deletedPages.isEmpty, !selecting {
                         DeletedPagesRow(count: model.deletedPages.count) { showsDeleted = true }
@@ -225,7 +228,7 @@ struct PageOverviewView: View {
             }
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: "arrow.right.doc.on.clipboard").font(.body)
+                Image(systemName: "doc.on.clipboard").font(.body)  // neutral in either direction (Ali, A7)
                 Text("Move to").font(.caption2.weight(.medium)).lineLimit(1)
             }
             .foregroundStyle(selected.isEmpty ? colors.onSurfaceDisabled : colors.onSurface)

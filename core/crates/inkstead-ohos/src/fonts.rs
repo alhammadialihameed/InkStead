@@ -86,6 +86,7 @@ impl Task for FontTask {
 /// The name to use for a font a note names: an older built-in name becomes
 /// today's (`mono` → `monospace`, `caveat` → `handwriting`). Menus write `monospace` and `handwriting`.
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn font_name(name: String) -> String {
     fonts::font_name(&name).to_owned()
 }
