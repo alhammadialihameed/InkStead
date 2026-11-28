@@ -482,7 +482,7 @@ struct ReviewSessionView: View {
             .padding(.vertical, Tokens.Spacing.s2)
         }
         .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outline, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outlineStrong, lineWidth: 1.5))
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
@@ -660,7 +660,7 @@ struct FlashcardView: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.08), radius: 22, y: 18)
         )
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outlineStrong))
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)

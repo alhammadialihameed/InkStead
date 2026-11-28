@@ -619,7 +619,7 @@ struct DeckTile: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outlineStrong))
                     .shadow(color: .black.opacity(0.07), radius: 11, y: 8)
                     .overlay {
                         Group {
