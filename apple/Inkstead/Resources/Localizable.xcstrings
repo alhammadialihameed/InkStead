@@ -36116,109 +36116,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الصفحة %1$lld من %2$lld · %3$#@inserted@"
-          },
-          "substitutions" : {
-            "inserted" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg صفحة مُدرجة"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "صفحة مُدرجة واحدة"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "صفحتان مُدرجتان"
-                    }
-                  },
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg صفحات مُدرجة"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg صفحة مُدرجة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg صفحة مُدرجة"
-                    }
-                  }
-                }
-              }
-            }
+            "value" : "الصفحة %1$lld من %2$lld · %3$lld صفحة مُدرجة"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page %1$lld of %2$lld · %3$#@inserted@"
-          },
-          "substitutions" : {
-            "inserted" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg inserted page"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg inserted pages"
-                    }
-                  }
-                }
-              }
-            }
+            "value" : "Page %lld of %lld · %lld inserted page"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pagina %1$lld van %2$lld · %3$#@inserted@"
-          },
-          "substitutions" : {
-            "inserted" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg ingevoegde pagina"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg ingevoegde pagina's"
-                    }
-                  }
-                }
-              }
-            }
+            "value" : "Pagina %1$lld van %2$lld · %3$lld ingevoegde pagina"
           }
         }
       }
