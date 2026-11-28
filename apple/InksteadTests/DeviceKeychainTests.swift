@@ -47,13 +47,14 @@ final class DeviceKeychainTests: XCTestCase {
         XCTAssertEqual(query[kSecAttrService as String] as? String, "org.inkstead.sync")
     }
 
-    func testMissingKeysAreReadFromTheStatus() {
-        var info = SyncInfo.off
-        info.phase = .error
-        info.message = "sync keys missing: rejoin with the recovery code"
-        XCTAssertTrue(info.secretsMissing)
-        info.message = "sync: the server did not answer"
-        XCTAssertFalse(info.secretsMissing)
+    func testKeysWaitingForUnlockAreNotNoConnection() {
         XCTAssertFalse(SyncInfo.off.secretsMissing)
+        XCTAssertFalse(SyncInfo.off.secretsUnavailable)
+        var info = SyncInfo.off
+        info.phase = .offline
+        info.secretsUnavailable = true
+        XCTAssertEqual(SyncFacts.connection(info), SyncFacts.keysWaitForUnlock)
+        XCTAssertEqual(SyncFacts.summary(info), SyncFacts.keysWaitForUnlock)
+        XCTAssertEqual(info.duringFirstConnect(true).phase, .offline, "shown as Connecting while it waits for unlock")
     }
 }

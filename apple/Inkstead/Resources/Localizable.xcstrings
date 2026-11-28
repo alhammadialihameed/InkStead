@@ -36524,6 +36524,29 @@
         }
       }
     },
+    "Sync keys aren't readable yet. Unlock this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن قراءة مفاتيح المزامنة بعد. افتح قفل هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync keys aren't readable yet. Unlock this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De synchronisatiesleutels zijn nog niet leesbaar. Ontgrendel dit apparaat."
+          }
+        }
+      }
+    },
     "Turn on AI features for note views, summaries and questions. They run on this iPad." : {
       "extractionState" : "manual",
       "localizations" : {

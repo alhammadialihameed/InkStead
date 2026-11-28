@@ -116,11 +116,3 @@ final class CoreSecretStore: SecretStore, @unchecked Sendable {
     func remove(name: String) { DeviceKeychain.remove(name) }
 }
 #endif
-
-extension SyncInfo {
-    /// Set up to sync, but this device's keys are gone from the Keychain (it was reset): Sync settings offers the
-    /// recovery code. The core says so in the status (ADR 0002).
-    var secretsMissing: Bool {
-        phase == .error && (message?.hasPrefix("sync keys missing") ?? false)
-    }
-}
