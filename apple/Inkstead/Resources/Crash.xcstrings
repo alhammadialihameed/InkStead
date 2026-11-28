@@ -254,6 +254,52 @@
         }
       }
     },
+    "Delete %lld crash reports?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف %lld من تقارير التعطّل؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld crash reports?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld crashrapporten verwijderen?"
+          }
+        }
+      }
+    },
+    "Delete 1 crash report?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف تقرير تعطّل واحد؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete 1 crash report?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 crashrapport verwijderen?"
+          }
+        }
+      }
+    },
     "Delete all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -530,6 +576,29 @@
         }
       }
     },
+    "Preview the question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معاينة السؤال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview the question"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vraag bekijken"
+          }
+        }
+      }
+    },
     "Saved reports" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -691,6 +760,29 @@
         }
       }
     },
+    "They are removed from this device. Reports already sent stay with whoever got them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُزال من هذا الجهاز. تبقى التقارير المرسلة لدى من استلمها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are removed from this device. Reports already sent stay with whoever got them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze worden van dit apparaat verwijderd. Rapporten die al verstuurd zijn, blijven bij wie ze kreeg."
+          }
+        }
+      }
+    },
     "This build has no crash server. Choose email or your own server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -756,6 +848,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bekijken"
+          }
+        }
+      }
+    },
+    "When Inkstead crashes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حين يتعطل Inkstead"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Inkstead crashes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Inkstead crasht"
           }
         }
       }

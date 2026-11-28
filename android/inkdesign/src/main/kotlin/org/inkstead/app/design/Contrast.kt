@@ -40,6 +40,8 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     inkDisplayCap = inkDisplayCap,
     lasso = lasso,
     scrim = scrim,
+    // Live math answers keep their theme blue (answer-ink is already 7:1 in the high-contrast and e-ink themes).
+    answerInk = answerInk,
 )
 
 /**

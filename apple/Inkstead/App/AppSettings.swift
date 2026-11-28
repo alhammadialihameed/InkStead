@@ -110,6 +110,10 @@ final class AppSettings {
     private static let eyeComfortKey = "ui.eyeComfort"
 
     private let defaults: UserDefaults
+    /// The language code, strings bundle and locale of the chosen language (`languageCode`, `stringsBundle`,
+    /// `locale`), read on every string; made once and kept until the language or the system locale changes.
+    @ObservationIgnored let languageCache = LanguageCache()
+    @ObservationIgnored private var localeObserver: NSObjectProtocol?
     private(set) var theme: AppTheme
     private(set) var language: AppLanguage
     /// Pages turn dark with the dark theme. Off: pages stay white.
@@ -123,6 +127,14 @@ final class AppSettings {
     /// Flow 8: nothing slides or scales, also when the system's Reduce
     /// Motion is off.
     private(set) var reduceMotion: Bool
+    /// Flow 8: Reduce motion Off, which keeps Inkstead's own movement also
+    /// when the system's Reduce Motion is on (System / On / Off).
+    private(set) var reduceMotionOff: Bool
+    /// Flow 8: highlight colors also carry a shape, so they are told apart
+    /// by more than hue (spec 09 UI-22).
+    private(set) var colorBlindMarks: Bool
+    /// Flow 8: VoiceOver reads a page's recognized handwriting (spec 09 UI-20).
+    private(set) var readHandwriting: Bool
     /// Flow 8: a two-finger tap on the page undoes, a three-finger tap redoes.
     private(set) var twoFingerTap: Bool
     private(set) var threeFingerTap: Bool
@@ -157,6 +169,9 @@ final class AppSettings {
         func flag(_ key: String, _ fallback: Bool) -> Bool { defaults.flag(key, default: fallback) }
         resume = flag(SyncedSetting.resume, true)
         reduceMotion = flag(SyncedSetting.reduceMotion, false)
+        reduceMotionOff = flag(SyncedSetting.reduceMotionOff, false)
+        colorBlindMarks = flag(SyncedSetting.colorBlindMarks, false)
+        readHandwriting = flag(SyncedSetting.readHandwriting, true)
         twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
         threeFingerTap = flag(SyncedSetting.threeFingerTap, true)
         showStreak = flag(SyncedSetting.showStreak, true)
@@ -165,6 +180,14 @@ final class AppSettings {
         textScale = TextScale.clean(defaults.object(forKey: SyncedSetting.textScale) as? Int)
         tapTimeout = TapTimeout.from(ms: defaults.object(forKey: SyncedSetting.tapTimeout) as? Int)
         studyReminder = StudyReminderTime.decode(defaults.string(forKey: SyncedSetting.studyReminder))
+        // System follows the device's languages and region: a change there makes the entry again.
+        localeObserver = NotificationCenter.default.addObserver(
+            forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: nil
+        ) { [languageCache] _ in languageCache.invalidate() }
+    }
+
+    deinit {
+        if let localeObserver { NotificationCenter.default.removeObserver(localeObserver) }
     }
 
     // MARK: Text size, tap timeout and the study reminder (app-only round)
@@ -207,7 +230,17 @@ final class AppSettings {
         SyncedSetting.resume: true, SyncedSetting.reduceMotion: false, SyncedSetting.twoFingerTap: true,
         SyncedSetting.threeFingerTap: true, SyncedSetting.showStreak: true,
         SyncedSetting.announceToolChanges: true, SyncedSetting.announceRemoteChanges: true,
+        SyncedSetting.reduceMotionOff: false, SyncedSetting.colorBlindMarks: false, SyncedSetting.readHandwriting: true,
     ]
+
+    /// Reduce motion as System, On or Off: two flags, so a device that knows
+    /// only the first still reads On.
+    var motionChoice: A11yChoice { reduceMotion ? .on : (reduceMotionOff ? .off : .system) }
+
+    func setMotionChoice(_ choice: A11yChoice) {
+        setFlag(SyncedSetting.reduceMotion, choice == .on)
+        setFlag(SyncedSetting.reduceMotionOff, choice == .off)
+    }
 
     func setStartup(_ choice: StartupChoice) {
         startup = choice
@@ -219,6 +252,9 @@ final class AppSettings {
         switch key {
         case SyncedSetting.resume: resume
         case SyncedSetting.reduceMotion: reduceMotion
+        case SyncedSetting.reduceMotionOff: reduceMotionOff
+        case SyncedSetting.colorBlindMarks: colorBlindMarks
+        case SyncedSetting.readHandwriting: readHandwriting
         case SyncedSetting.twoFingerTap: twoFingerTap
         case SyncedSetting.threeFingerTap: threeFingerTap
         case SyncedSetting.showStreak: showStreak
@@ -237,6 +273,9 @@ final class AppSettings {
         switch key {
         case SyncedSetting.resume: resume = on
         case SyncedSetting.reduceMotion: reduceMotion = on
+        case SyncedSetting.reduceMotionOff: reduceMotionOff = on
+        case SyncedSetting.colorBlindMarks: colorBlindMarks = on
+        case SyncedSetting.readHandwriting: readHandwriting = on
         case SyncedSetting.twoFingerTap: twoFingerTap = on
         case SyncedSetting.threeFingerTap: threeFingerTap = on
         case SyncedSetting.showStreak: showStreak = on
@@ -280,6 +319,7 @@ final class AppSettings {
 
     private func applyLanguage(_ language: AppLanguage) {
         self.language = language
+        languageCache.invalidate()
         defaults.set(language.rawValue, forKey: Self.languageKey)
         if language == .system {
             defaults.removeObject(forKey: "AppleLanguages")
@@ -372,13 +412,13 @@ final class AppSettings {
         try? synced?.setSetting(key, value: value)
     }
 
-    var languageCode: String { language.resolvedCode }
+    var languageCode: String { languageEntry.code }
 
     /// The locale for the chosen language with the device's region, or nil
     /// when the app follows the system.
     var localeOverride: Locale? {
         guard language != .system else { return nil }
-        return Locale(languageCode: Locale.LanguageCode(language.rawValue), languageRegion: Locale.current.region)
+        return languageEntry.locale
     }
 
     var isRightToLeft: Bool { languageCode == "ar" }
@@ -388,15 +428,71 @@ final class AppSettings {
         return isRightToLeft ? .rightToLeft : .leftToRight
     }
 
-    /// The bundle with the strings of the language in use.
-    var stringsBundle: Bundle {
-        if let path = Bundle.main.path(forResource: languageCode, ofType: "lproj"), let bundle = Bundle(path: path) {
+    /// The bundle with the strings of the language in use. Every L10n.tr asks for it, thousands of times a render, so
+    /// it is made once per language (the .lproj lookup and, for System, the preferred-language match) and kept.
+    var stringsBundle: Bundle { languageEntry.bundle }
+
+    /// The chosen language's code, bundle and locale, from the cache.
+    private var languageEntry: LanguageCache.Entry {
+        languageCache.entry(for: language, make: Self.makeLanguageEntry)
+    }
+
+    static func makeLanguageEntry(_ language: AppLanguage) -> LanguageCache.Entry {
+        let code = language.resolvedCode
+        let locale = language == .system
+            ? Locale.current
+            : Locale(languageCode: Locale.LanguageCode(language.rawValue), languageRegion: Locale.current.region)
+        return LanguageCache.Entry(language: language, code: code, bundle: stringsBundle(code: code), locale: locale)
+    }
+
+    static func stringsBundle(code: String) -> Bundle {
+        if let path = Bundle.main.path(forResource: code, ofType: "lproj"), let bundle = Bundle(path: path) {
             return bundle
         }
         return .main
     }
 
-    var locale: Locale { localeOverride ?? .current }
+    var locale: Locale { languageEntry.locale }
+}
+
+/// What one language needs on every string: its code, strings bundle and locale, kept until the language or the
+/// system locale changes. Read from any thread (L10n runs off the main actor too), so the check and the swap happen
+/// under a lock.
+final class LanguageCache: @unchecked Sendable {
+    struct Entry {
+        let language: AppLanguage
+        /// "en", "nl" or "ar"; for System, the device's best match (`AppLanguage.resolvedCode`).
+        let code: String
+        let bundle: Bundle
+        /// The chosen language with the device's region; System's own locale for System.
+        let locale: Locale
+    }
+
+    private let lock = NSLock()
+    private var cached: Entry?
+
+    func entry(for language: AppLanguage, make: (AppLanguage) -> Entry) -> Entry {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, cached.language == language { return cached }
+        let entry = make(language)
+        cached = entry
+        return entry
+    }
+
+    /// The language changed, or the device's languages or region did (System follows them).
+    func invalidate() {
+        lock.lock()
+        cached = nil
+        lock.unlock()
+    }
+
+    /// Tests: the language whose entry is kept, nil when none is.
+    var cachedLanguage: AppLanguage? {
+        lock.lock()
+        defer { lock.unlock() }
+        return cached?.language
+    }
 }
 
 /// The synced setting keys this app reads and writes, shared with the
@@ -417,6 +513,12 @@ enum SyncedSetting {
     static let resume = "ui.resumeLastNote"
     /// true or false; on top of the system's Reduce Motion.
     static let reduceMotion = "a11y.reduceMotion"
+    /// true or false: Reduce motion Off, over the system's (flow 8).
+    static let reduceMotionOff = "a11y.reduceMotionOff"
+    /// true or false: highlight colors with a shape each (UI-22).
+    static let colorBlindMarks = "a11y.colorBlindMarks"
+    /// true or false: VoiceOver reads recognized handwriting (UI-20).
+    static let readHandwriting = "a11y.readHandwriting"
     /// true or false (PEN-05 `gestures.*`).
     static let twoFingerTap = "gestures.twoFingerTap"
     static let threeFingerTap = "gestures.threeFingerTap"

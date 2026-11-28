@@ -4,7 +4,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField } from 'libinkstead_ohos.so';
+import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField, WebNote } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, isolate } from '../common/Format';
@@ -19,9 +19,13 @@ import { InkMotion, InkOpen, shelfReordered } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
-import { isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
+import { isDocPath, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
+import { WebPageSheet } from '../document/WebPageSheet';
+import { WebNoteSaver } from '../document/WebNoteSaver';
+import { nextAfterNoteFailure, rememberedChoice, WebSaveChoice } from '../document/WebNoteModel';
+import { SHARED_WEB_PAGE, takeSharedWebPage } from '../document/SharedWebPage';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
@@ -201,12 +205,19 @@ export struct LibraryView {
   @State moveTarget: string = NO_MOVE_TARGET;
   @State moveName: string = '';
   @State moveParent: string = '';
-  /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
-  @State webPromptOpen: boolean = false;
+  /**
+   * DOC-16 "Save this web page": the sheet, and the address shared from another app ('' when typed there); then, for
+   * Save as PDF, the page being saved as DOC-12's full page into the Web folder.
+   */
+  @State webSheetOpen: boolean = false;
+  @State webSheetAddress: string = '';
   @State plannerOpen: boolean = false;
   @State webImportUrl: string = '';
-  /** DOC-12: print the whole page (web view PDF) instead of the core's text PDF. */
-  @State webImportFull: boolean = false;
+  @State webImportParent: string = '';
+  /** DOC-16: a link shared from another app (EntryAbility), taken once. */
+  @StorageProp(SHARED_WEB_PAGE) @Watch('onSharedWebPage') sharedWebPage: string = '';
+  /** DOC-16: back in the app, links kept while offline are saved as notes. */
+  @StorageProp('inkstead.foregroundAt') @Watch('saveKeptWebPages') foregroundAt: number = 0;
   /** M6 "+" entries: 'checklist', 'template' or 'base' while its sheet is open. */
   @State knowledgeAction: string = '';
   /** M8: the progress card's message while an export or import runs, and the last import's report. */
@@ -250,6 +261,8 @@ export struct LibraryView {
     this.onFolderChange();
     this.onImportTick();
     this.restoreAfterSwap();
+    this.saveKeptWebPages();
+    this.onSharedWebPage();
   }
 
   /**
@@ -622,14 +635,23 @@ export struct LibraryView {
         })
       }
 
-      if (this.webPromptOpen) {
-        NamePrompt({
-          heading: this.webImportFull ? $r('app.string.web_import_full_heading') : $r('app.string.web_import_heading'),
-          initial: '',
-          confirmLabel: $r('app.string.web_import_action'),
-          onDone: (text: string) => this.startWebImport(text),
+      if (this.webSheetOpen) {
+        WebPageSheet({
+          address: this.webSheetAddress,
+          onSavedNote: (note: WebNote) => {
+            this.webSheetOpen = false;
+            this.openWebNote(note);
+          },
+          onSavePdf: (url: string) => {
+            this.webSheetOpen = false;
+            this.startWebPdf(url);
+          },
+          onKept: () => {
+            this.webSheetOpen = false;
+            this.toast($r('app.string.web_note_offline'));
+          },
           onCancel: () => {
-            this.webPromptOpen = false;
+            this.webSheetOpen = false;
           }
         })
       }
@@ -651,8 +673,9 @@ export struct LibraryView {
       if (this.webImportUrl.length > 0) {
         WebPageImport({
           url: this.webImportUrl,
-          parent: this.folderPath,
-          fullPage: this.webImportFull,
+          parent: this.webImportParent,
+          // DOC-16: Save as PDF keeps how the page looks, the whole page as DOC-12 prints it.
+          fullPage: true,
           onDone: (item: LibraryItem) => {
             this.webImportUrl = '';
             bumpLibrary();
@@ -1494,16 +1517,10 @@ export struct LibraryView {
           this.plannerOpen = true;
         })
         .id('new-planner')
-      MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
-        .onClick(() => {
-          this.webImportFull = false;
-          this.webPromptOpen = true;
-        })
-      MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
-        .onClick(() => {
-          this.webImportFull = true;
-          this.webPromptOpen = true;
-        })
+      // DOC-16: one entry, "Save this web page" asks how to keep it.
+      MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_note_new_hint') })
+        .onClick(() => this.openWebSheet(''))
+        .id('new-web')
       MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
         .onClick(() => {
           this.knowledgeAction = 'checklist';
@@ -1914,14 +1931,8 @@ export struct LibraryView {
       new SheetAction('new-planner', $r('app.string.planner'), IconPaths.today, () => {
         this.plannerOpen = true;
       }, $r('app.string.planner_hint')),
-      new SheetAction('new-web', $r('app.string.web_import'), IconPaths.link, () => {
-        this.webImportFull = false;
-        this.webPromptOpen = true;
-      }, $r('app.string.web_import_hint')),
-      new SheetAction('new-web-full', $r('app.string.web_import_full'), IconPaths.link, () => {
-        this.webImportFull = true;
-        this.webPromptOpen = true;
-      }, $r('app.string.web_import_full_hint')),
+      new SheetAction('new-web', $r('app.string.web_import'), IconPaths.link, () => this.openWebSheet(''),
+        $r('app.string.web_note_new_hint')),
       new SheetAction('new-checklist', $r('app.string.kn_new_checklist'), IconPaths.check, () => {
         this.knowledgeAction = 'checklist';
       }, $r('app.string.kn_new_checklist_hint')),
@@ -2283,8 +2294,8 @@ export struct LibraryView {
     } else if (this.importOpen) {
       // As the sheet's own Close: a running import goes on, and its toast comes when it is done.
       this.importOpen = false;
-    } else if (this.webPromptOpen) {
-      this.webPromptOpen = false;
+    } else if (this.webSheetOpen) {
+      this.webSheetOpen = false;
     } else if (this.knowledgeAction.length > 0) {
       this.knowledgeAction = '';
     } else if (this.plannerOpen) {
@@ -2771,15 +2782,84 @@ export struct LibraryView {
     }, 50);
   }
 
-  /** DOC-12: checks the address, then saves the page as a PDF in this folder. */
-  private startWebImport(text: string): void {
-    this.webPromptOpen = false;
-    const url = normalizeWebUrl(text);
-    if (url.length === 0) {
-      this.toast($r('app.string.web_import_bad_url'));
-      return;
+  /** DOC-16 "Save this web page", with a shared address or ('') one typed there. */
+  private openWebSheet(address: string): void {
+    this.webSheetAddress = address;
+    this.webSheetOpen = true;
+  }
+
+  /** DOC-16 Save as PDF: DOC-12's full page, into the Web folder as the notes go. */
+  private startWebPdf(url: string): void {
+    try {
+      this.webImportParent = WebNoteSaver.webFolder(appLibrary(getContext(this)));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'web folder failed: %{public}s', errorText(e));
+      this.webImportParent = this.folderPath;
     }
     this.webImportUrl = url;
+  }
+
+  /** A web page saved as a note: it opens, as a new note does. */
+  private openWebNote(note: WebNote): void {
+    const item = this.api().find(note.path);
+    if (item !== undefined) {
+      this.onOpenItem(item);
+    }
+  }
+
+  /** DOC-16: the links kept while offline, saved as notes now (each was the person's own Save). */
+  saveKeptWebPages(): void {
+    WebNoteSaver.savePending(appLibrary(getContext(this))).then((saved: number) => {
+      if (saved > 0) {
+        bumpLibrary();
+        this.toastPlural('web_notes_saved', saved);
+      }
+    });
+  }
+
+  /**
+   * DOC-16: a link shared from another app opens "Save this web page" with its address; with Remember my choice it is
+   * saved at once, with a toast. The page is fetched only then.
+   */
+  onSharedWebPage(): void {
+    const url = takeSharedWebPage();
+    if (url.length === 0) {
+      return;
+    }
+    const remembered: WebSaveChoice | undefined = rememberedChoice(DeviceSettings.webSaveChoice());
+    if (remembered === undefined) {
+      this.openWebSheet(url);
+    } else if (remembered === 'pdf') {
+      this.startWebPdf(url);
+    } else {
+      this.saveSharedAsNote(url);
+    }
+  }
+
+  private saveSharedAsNote(url: string): void {
+    const lib = appLibrary(getContext(this));
+    WebNoteSaver.save(lib, url).then(() => {
+      bumpLibrary();
+      this.toast($r('app.string.web_note_saved_note'));
+    }).catch((e: Error) => {
+      const message = errorText(e);
+      hilog.warn(0x0000, 'Inkstead', 'shared web page: saveWebNote failed: %{public}s', message);
+      if (nextAfterNoteFailure(message) === 'keepForLater' && WebNoteSaver.keepForLater(lib, url)) {
+        this.toast($r('app.string.web_note_offline'));
+      } else {
+        // Asked instead: the sheet says what went wrong and offers the other way.
+        this.openWebSheet(url);
+      }
+    });
+  }
+
+  /** A toast with a count ("2 web pages saved as notes."). */
+  private toastPlural(name: string, n: number): void {
+    try {
+      this.toast(getContext(this).resourceManager.getPluralStringByNameSync(name, n));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'plural %{public}s missing', name);
+    }
   }
 
   // Helpers

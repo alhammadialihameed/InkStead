@@ -238,3 +238,49 @@ class CheckMode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandBuiltColorMaps(unittest.TestCase):
+    """InkDesign's withMoreContrast() builds the theme colors by hand: a token it leaves out broke Android (#916)."""
+
+    CONTRAST = Path("android/inkdesign/src/main/kotlin/org/inkstead/app/design/Contrast.kt")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        shutil.copytree(g.ROOT / g.TOKENS_DIR, self.tmp / g.TOKENS_DIR)
+        self.names = [g.camel(n) for n, _ in g.load_model(self.tmp).themes[g.THEMES[0]]]
+
+    def write(self, rel, text):
+        path = self.tmp / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def colors_call(self, names):
+        rows = "\n".join(f"    {n} = lerp({n}, outlineStrong, 0.5f), // a comment, with a comma" for n in names)
+        return f"fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(\n{rows}\n)\n"
+
+    def test_the_real_contrast_map_passes_every_token(self):
+        self.assertEqual(g.hand_color_maps(g.ROOT, [n for n, _ in g.load_model(g.ROOT).themes[g.THEMES[0]]]), [])
+
+    def test_a_map_without_a_new_token_stops_the_generator(self):
+        self.write(self.CONTRAST, self.colors_call([n for n in self.names if n != "answerInk"]))
+        with self.assertRaises(g.TokenError) as e:
+            g.generate(self.tmp)
+        self.assertIn("Contrast.kt:1: InkTokens.Colors without answerInk", str(e.exception))
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(g.main(["--root", str(self.tmp), "--check"]), 2)
+        self.assertIn("answerInk", err.getvalue())
+
+    def test_a_complete_map_passes_and_a_gone_token_is_named(self):
+        self.write(self.CONTRAST, self.colors_call(self.names))
+        self.assertEqual(g.hand_color_maps(self.tmp, [n for n, _ in g.load_model(self.tmp).themes[g.THEMES[0]]]), [])
+        self.write(self.CONTRAST, self.colors_call(self.names + ["oldToken"]))
+        self.assertIn("no longer tokens: oldToken", "\n".join(g.hand_color_maps(self.tmp, [n for n, _ in g.load_model(self.tmp).themes[g.THEMES[0]]])))
+
+    def test_positional_colors_are_refused_and_build_folders_skipped(self):
+        self.write("android/app/src/main/x/P.kt", "val c = InkTokens.Colors(a, b)\n")
+        self.write("android/app/build/generated/G.kt", "val c = InkTokens.Colors(surface = s)\n")
+        problems = g.hand_color_maps(self.tmp, [n for n, _ in g.load_model(self.tmp).themes[g.THEMES[0]]])
+        self.assertEqual(problems, ["android/app/src/main/x/P.kt:1: pass the theme colors by name"])

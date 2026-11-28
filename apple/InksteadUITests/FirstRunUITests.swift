@@ -70,7 +70,7 @@ final class FirstRunUITests: XCTestCase {
             let list: XCUIElement = generalList.exists ? generalList : app
             list.swipeUp()
         }
-        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Start the welcome tour again")
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Show the welcome again")
         again.tap()
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5), "the welcome did not come back")
     }

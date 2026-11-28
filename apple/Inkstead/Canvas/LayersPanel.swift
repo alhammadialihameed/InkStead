@@ -73,7 +73,7 @@ struct LayersPanel: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
                 }
                 .disabled(!model.canAddLayer)
                 .padding(Tokens.Spacing.s3)
@@ -152,7 +152,8 @@ struct LayersPanel: View {
                     InkMenuItemButton(CanvasL10n.tr("Delete layer"), systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .frame(width: 32, height: 32)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(CanvasL10n.tr("Layer menu"))
             }
@@ -168,7 +169,8 @@ struct LayersPanel: View {
                 .font(.caption)
             }
         }
-        .listRowBackground(active ? colors.accentContainer : colors.surfaceRaised)
+        // The active layer as a selected list row: fill and accent edge (InkListRowBackground), not the fill alone.
+        .listRowBackground(colors.surfaceRaised.overlay(InkListRowBackground(isSelected: active)))
         .accessibilityIdentifier("layers.row")
     }
 

@@ -70,6 +70,7 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.library.isInsecureTransport
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkRadio
@@ -423,14 +424,20 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     var webDavOpen by remember { mutableStateOf(false) }
     var webDavBusy by remember { mutableStateOf(false) }
     var webDavProblem by remember { mutableStateOf<String?>(null) }
+    // #877: the setup was refused for plain http, or the running sync stopped on it.
+    var webDavSetupNeedsHttps by remember { mutableStateOf(false) }
+    var webDavNeedsHttps by remember { mutableStateOf(false) }
+    var webDavAccount by remember { mutableStateOf<Pair<String, String>?>(null) }
     var webDavLine by remember { mutableStateOf<String?>(null) }
     var disconnectWebDav by remember { mutableStateOf(false) }
     // Y4 (Ali 2026-11-27): only the ways in use show; the others wait behind "Add another way".
     var moreWays by remember { mutableStateOf(false) }
     LaunchedEffect(status) {
-        webDavLine = runCatching { repository.webDavAccount() }.getOrNull()?.let { (url, user) ->
+        webDavAccount = runCatching { repository.webDavAccount() }.getOrNull()
+        webDavLine = webDavAccount?.let { (url, user) ->
             org.inkstead.app.backup.BackupText.serverLine(org.inkstead.app.backup.BackupSettings.NONE.copy(url = url, user = user))
         }
+        webDavNeedsHttps = webDavAccount != null && runCatching { repository.webDavNeedsHttps() }.getOrDefault(false)
     }
     val signIn = rememberCloudSignIn(repository, onDone = {}, onFailed = onFailed)
     LaunchedEffect(status, repository.lanEnabled) {
@@ -486,7 +493,11 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             title = stringResource(R.string.sync_webdav_title),
-            detail = webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint),
+            detail = if (webDavNeedsHttps) {
+                stringResource(R.string.wd_use_https)
+            } else {
+                webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint)
+            },
             tag = "transport-WebDav",
         ) {
             if (webDavInUse) {
@@ -495,10 +506,11 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             InkButton(stringResource(
                         when {
                             webDavOpen -> R.string.cancel
+                            webDavNeedsHttps -> R.string.wd_edit_address
                             webDavInUse -> R.string.sync_webdav_sign_in_again
                             else -> R.string.sync_webdav_set_up
                         },
-                    ), { webDavOpen = !webDavOpen }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
+                    ), { webDavOpen = !webDavOpen; webDavSetupNeedsHttps = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
         }
         if (webDavOpen) {
             Column(Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3)) {
@@ -507,13 +519,20 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                     busy = webDavBusy,
                     problem = webDavProblem,
                     tagPrefix = "syncWebdav",
+                    // The running sync stopped on plain http (#877): its address and user name to edit.
+                    needsHttps = webDavSetupNeedsHttps || (webDavNeedsHttps && webDavProblem == null),
+                    prefill = webDavAccount.takeIf { webDavNeedsHttps },
                 ) { c ->
                     webDavBusy = true
                     webDavProblem = null
+                    webDavSetupNeedsHttps = false
                     scope.launch {
                         runCatching { repository.connectWebDav(c.url, c.user, c.password) }
                             .onSuccess { webDavOpen = false }
-                            .onFailure { webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message }
+                            .onFailure {
+                                webDavSetupNeedsHttps = it.isInsecureTransport()
+                                webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message
+                            }
                         webDavBusy = false
                     }
                 }

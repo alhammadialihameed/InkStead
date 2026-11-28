@@ -7,7 +7,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_ohos.so';
 import { palmSizeOf } from '../main/ets/common/DeviceSettings';
 import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_MS, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor,
-  PEN_GUARD_MS, StubTouchModel } from '../main/ets/canvas/PageTouch';
+  PEN_GUARD_MS, secondFingerCancelsStroke, StubTouchModel } from '../main/ets/canvas/PageTouch';
 import { pinchView } from '../main/ets/canvas/Pinch';
 
 /** A recorded touch: who, pointer, phase, x, y, radius, time. */
@@ -384,6 +384,15 @@ export default function pageTouchTest() {
       expect(palmSizeOf('large')).assertEqual('large');
       expect(palmSizeOf('')).assertEqual('medium');
       expect(palmRadiusFor(palmSizeOf('high'))).assertEqual(34);
+    });
+
+    it('aSecondFingerSoonAfterTakesTheFingerStrokeBack', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): a two-finger scroll with finger drawing on leaves no mark.
+      expect(secondFingerCancelsStroke(true, true, 60)).assertTrue();
+      expect(secondFingerCancelsStroke(true, true, 200)).assertTrue();
+      expect(secondFingerCancelsStroke(true, true, 400)).assertFalse();
+      expect(secondFingerCancelsStroke(false, true, 60)).assertFalse();
+      expect(secondFingerCancelsStroke(true, false, 60)).assertFalse();
     });
 
     it('withoutTheNativeCoreThePageUsesTheStub', 0, () => {

@@ -6,7 +6,6 @@ import {
   CoreBytes,
   InkPage,
   MathRecognition,
-  MathWord,
   RecognizedText,
   RecognizerInfo,
   RecognizerWord,
@@ -16,6 +15,7 @@ import {
 } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { MathPrefs, mathFromWords } from './MathModel';
+import { mathWordsOfLines } from './MathWords';
 
 // "Math" on a lasso selection (AUD-18). With the math model downloaded the core reads the strokes
 // itself, fractions and roots included. Without it the core draws the strokes into a gray picture,
@@ -43,11 +43,7 @@ export async function readFormula(page: InkPage, ids: string[]): Promise<MathRec
   if (lines === undefined) {
     return undefined;
   }
-  const words: MathWord[] = lines.map((l: RecognizerWord) => {
-    const word: MathWord = { text: l.text, alt: [], conf: l.conf };
-    return word;
-  });
-  return mathFromWords(words, ENGINE_ID);
+  return mathFromWords(mathWordsOfLines(lines), ENGINE_ID);
 }
 
 /**

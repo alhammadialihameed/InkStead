@@ -37,10 +37,15 @@ export function formatSize(bytes: number, locale: string): string {
   const digits = unit === 0 || value >= 10 ? 0 : 1;
   try {
     const options: intl.NumberOptions = { maximumFractionDigits: digits, minimumFractionDigits: digits };
-    return `${new intl.NumberFormat(locale, options).format(value)} ${units[unit]}`;
+    const number = new intl.NumberFormat(locale, options).format(value);
+    // Without the locale data (the local test runner) the number comes back empty.
+    if (number.length > 0) {
+      return `${number} ${units[unit]}`;
+    }
   } catch (e) {
-    return `${value.toFixed(digits)} ${units[unit]}`;
+    // The plain number below.
   }
+  return `${value.toFixed(digits)} ${units[unit]}`;
 }
 
 /** Padding or margin by start and end, so it mirrors in right-to-left layouts. */

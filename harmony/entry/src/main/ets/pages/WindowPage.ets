@@ -108,6 +108,7 @@ struct WindowPage {
           },
           onOpenPath: (path: string, pageId: string, line: number) => this.openTabFor(path, line, pageId),
           onOpenTag: (tag: string) => WindowCenter.showMain(this.ability()),
+          onOpenStudy: () => WindowCenter.showMain(this.ability()),
           onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to))
         })
       }
