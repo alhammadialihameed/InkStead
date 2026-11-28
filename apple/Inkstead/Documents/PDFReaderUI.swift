@@ -254,6 +254,8 @@ struct PDFReaderView: View {
         .task(id: model.toast) {
             guard model.toast != nil else { model.toastShowsCollection = false; return }
             await InkMotion.toastHold()
+            // A newer toast cancels this wait; it must not clear that one (as the scan review, r12).
+            guard !Task.isCancelled else { return }
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
     }
