@@ -44,6 +44,7 @@ import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
 import viewsKeeperTest from './ViewsKeeper.test';
 import recognizeFirstTest from './RecognizeFirst.test';
+import cardsFromNoteTest from './CardsFromNote.test';
 import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
 import libraryMemoryTest from './LibraryMemory.test';
@@ -132,6 +133,7 @@ export default function testsuite() {
   aiTest();
   viewsKeeperTest();
   recognizeFirstTest();
+  cardsFromNoteTest();
   listenTest();
   wavTest();
   aiSwitchesTest();
