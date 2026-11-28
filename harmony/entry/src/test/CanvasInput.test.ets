@@ -306,6 +306,27 @@ export default function canvasInputTest() {
       expect(host.strokes.length).assertEqual(0);
     });
 
+    it('discardTakesTheStrokeBackAndCancelWritesIt', 0, () => {
+      // A second finger soon after a finger stroke: the stroke is dropped, ink and all (#9 beta notes).
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      input.down(pt(100, 100, 0), 1000);
+      input.move(pt(110, 105, 10), 1010);
+      input.move(pt(120, 110, 20), 1020);
+      input.move(pt(130, 115, 30), 1030);
+      input.discard();
+      expect(host.strokes.length).assertEqual(0);
+      expect(input.mode).assertEqual('none');
+      // After the window, cancel keeps what was written (PEN-01).
+      input.down(pt(100, 100, 0), 2000);
+      input.move(pt(110, 105, 10), 2010);
+      input.move(pt(120, 110, 20), 2020);
+      input.move(pt(130, 115, 30), 2030);
+      input.cancel();
+      expect(host.strokes.length).assertEqual(1);
+    });
+
     it('tapeOpensWithATap', 0, () => {
       const host = new TestHost(false);
       const input = new CanvasInput(host, new ToolSettings());

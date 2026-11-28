@@ -72,7 +72,14 @@ import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
-import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
+import {
+  asksLongPressAgain,
+  defaultTouchRules,
+  LONG_PRESS_POLL_MS,
+  newPageTouchModel,
+  palmRadiusFor,
+  secondFingerCancelsStroke
+} from '../canvas/PageTouch';
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
@@ -3815,7 +3822,12 @@ export struct PageCanvas {
     const drawingFinger = this.drawId;
     if (drawingFinger >= 0 && !this.penDown) {
       // A second finger joins a finger stroke: it was the start of a two-finger scroll after all.
-      this.cancelPointer();
+      // Soon after the stroke began, the stroke is taken back so the scroll leaves no mark.
+      if (secondFingerCancelsStroke(true, true, (event.timestamp - this.drawStartNs) / 1e6)) {
+        this.discardPointer();
+      } else {
+        this.cancelPointer();
+      }
       this.redrawAll();
       for (const t of event.touches) {
         if (t.id === drawingFinger) {
@@ -4630,6 +4642,19 @@ export struct PageCanvas {
     const pad = (HANDLE_VP * 2 + ROTATE_GAP_VP) / this.viewScale;
     return p.x >= box.x - pad && p.x <= box.x + box.width + pad && p.y >= box.y - pad &&
       p.y <= box.y + box.height + pad;
+  }
+
+  /** Like cancelPointer, but the stroke in progress is dropped, not written. */
+  private discardPointer(): void {
+    if (this.drawId >= 0) {
+      this.shareStrokeEnd();
+    }
+    const input = this.input;
+    if (input !== undefined && input.mode !== 'none') {
+      input.discard();
+    }
+    this.drawId = -1;
+    this.penDown = false;
   }
 
   private cancelPointer(): void {

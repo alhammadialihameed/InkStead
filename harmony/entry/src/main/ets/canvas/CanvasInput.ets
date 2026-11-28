@@ -718,6 +718,15 @@ export class CanvasInput {
     this.finish();
   }
 
+  /**
+   * Takes back the stroke in progress without writing it: a second finger came too soon, so the
+   * stroke was the start of a two-finger scroll (SECOND_FINGER_MS).
+   */
+  discard(): void {
+    this.laser.lift();
+    this.finish();
+  }
+
   /** The pen was cancelled: drop what is in progress (ink that was written stays, PEN-01). */
   cancel(): void {
     if (this.mode === 'ink') {
