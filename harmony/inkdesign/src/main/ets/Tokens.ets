@@ -95,7 +95,7 @@ export const dark: ThemeColors = {
   templateLineTinted: '#434A4E',
   pageEdgeTinted: '#14FFFFFF',
   inkDisplayCap: '#ECECEC',
-  lasso: '#00687A',
+  lasso: '#007E94',
   scrim: '#99000000'
 };
 

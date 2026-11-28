@@ -602,7 +602,7 @@ struct PhoneToolBar: View {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .inkSelected(isOn, in: Circle())
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -617,7 +617,7 @@ struct PhoneToolBar: View {
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .inkSelected(isOn, in: Circle())
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -686,15 +686,9 @@ private struct ToolButton: View {
                 InkIconView(icon: icon, size: 26)
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                     .frame(width: side, height: side)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .fill(isSelected ? colors.accentContainer : Color.clear)
-                    )
-                    .overlay(
-                        // E-ink shows the pick as a black frame rather than a gray fill alone.
-                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .strokeBorder(isSelected && DisplaySettings.shared.eink ? colors.onSurface : Color.clear, lineWidth: 2)
-                    )
+                    // The fill and an accent edge (black on e-ink, the theme's accent), not the fill alone.
+                    .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                                 edgeWidth: DisplaySettings.shared.eink ? 2 : 1.5)
                 Capsule()
                     .fill(dot ?? Color.clear)
                     .frame(width: 18, height: 4)
@@ -990,10 +984,8 @@ private struct EraserOptions: View {
                         .strokeBorder(colors.onSurface, lineWidth: 1.5)
                         .frame(width: 6 + size * 1.4, height: 6 + size * 1.4)
                         .frame(width: 36, height: Tokens.Size.hitTarget)
-                        .background(
-                            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                                .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)
-                        )
+                        .inkSelected(model.eraserSizeMM == size,
+                                     in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                         // Tapped in 44 pt, laid out in 36: the 8 pt gaps hold the rest.
                         .frame(width: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())

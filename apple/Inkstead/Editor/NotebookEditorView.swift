@@ -864,7 +864,7 @@ private struct EditorTitleBar: View {
             InkIconView(icon: icon, size: 21)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -1101,10 +1101,7 @@ private struct BarButton<Label: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1162,10 +1159,8 @@ private struct StudyBarPill: View {
             .foregroundStyle(isOn ? (tint == .tape ? Tokens.Ink.inkBlack : colors.onAccentContainer) : colors.onSurface)
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isOn ? (tint == .tape ? TapeStripTokens.fill(colors) : colors.accentContainer) : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous),
+                         selectedFill: tint == .tape ? TapeStripTokens.fill(colors) : nil)
             // Tapped in 44 pt; the pill stays 36 pt.
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())

@@ -133,7 +133,7 @@
     },
     "lasso": {
       "$type": "color",
-      "$value": "#00687a",
+      "$value": "#007e94",
       "$description": "Lasso path and selection handles on the canvas."
     },
     "scrim": {

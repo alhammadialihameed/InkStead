@@ -144,10 +144,8 @@ struct MoreToolsView: View {
             }
             .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
             .frame(maxWidth: .infinity, minHeight: 68)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(selected ? colors.accentContainer : colors.surface)
-            )
+            .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: colors.surface)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(title)

@@ -157,10 +157,7 @@ struct LassoBar: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 8)
         .frame(minWidth: 58, minHeight: Tokens.Size.hitTarget)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isOn ? colors.accentContainer : Color.clear)
-        )
+        .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
     }
 

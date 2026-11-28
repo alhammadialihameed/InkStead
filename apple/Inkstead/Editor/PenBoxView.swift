@@ -221,8 +221,10 @@ struct PenBoxView: View {
                                 .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
                                 .padding(.horizontal, Tokens.Spacing.s3)
                                 .padding(.vertical, 7)
-                                .background(Capsule().fill(selected ? colors.accentContainer : colors.surfaceRaised))
-                                .overlay(Capsule().strokeBorder(selected ? colors.accentContainer : colors.outline, lineWidth: 1))
+                                // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
+                                // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
+                                .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
+                                .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
                         .accessibilityAddTraits(selected ? .isSelected : [])

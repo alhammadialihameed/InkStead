@@ -168,7 +168,8 @@ struct LayersPanel: View {
                 .font(.caption)
             }
         }
-        .listRowBackground(active ? colors.accentContainer : colors.surfaceRaised)
+        // The active layer as a selected list row: fill and accent edge (InkListRowBackground), not the fill alone.
+        .listRowBackground(colors.surfaceRaised.overlay(InkListRowBackground(isSelected: active)))
         .accessibilityIdentifier("layers.row")
     }
 

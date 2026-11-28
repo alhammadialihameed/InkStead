@@ -94,7 +94,7 @@ public enum Tokens {
         templateLineTinted: SwiftUI.Color(hex: 0x434A4E),
         pageEdgeTinted: SwiftUI.Color(hex: 0xFFFFFF, opacity: 0.08),
         inkDisplayCap: SwiftUI.Color(hex: 0xECECEC),
-        lasso: SwiftUI.Color(hex: 0x00687A),
+        lasso: SwiftUI.Color(hex: 0x007E94),
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
     )
 

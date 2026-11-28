@@ -164,7 +164,7 @@ struct PressureCurveCards: View {
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .fill(selected ? colors.accentContainer : colors.surface))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
+                .strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2 : 1)) // DS-3: a card's edge
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
         .accessibilityElement(children: .combine)

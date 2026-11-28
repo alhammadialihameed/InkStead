@@ -284,7 +284,7 @@ struct PageStrip: View {
                             .frame(width: 84, height: 40)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                    .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) // the tile's only edge: outline-strong (DS-3)
                             )
                             .contentShape(Rectangle())
                     }

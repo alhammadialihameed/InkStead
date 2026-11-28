@@ -106,7 +106,7 @@ object InkTokens {
         templateLineTinted = Color(0xFF434A4E),
         pageEdgeTinted = Color(0x14FFFFFF),
         inkDisplayCap = Color(0xFFECECEC),
-        lasso = Color(0xFF00687A),
+        lasso = Color(0xFF007E94),
         scrim = Color(0x99000000),
     )
 

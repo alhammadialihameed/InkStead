@@ -1,0 +1,13 @@
+{
+  "apple/Inkstead/App/FirstRunView.swift": 1,
+  "apple/Inkstead/Audio/PlayerViews.swift": 2,
+  "apple/Inkstead/Audio/SelectionAudio.swift": 1,
+  "apple/Inkstead/Documents/PDFReaderUI.swift": 1,
+  "apple/Inkstead/Knowledge/TemplateGallery.swift": 1,
+  "apple/Inkstead/Library/AppSidebar.swift": 1,
+  "apple/Inkstead/Library/LooksViews.swift": 2,
+  "apple/Inkstead/Markdown/MarkdownEditorView.swift": 2,
+  "apple/Inkstead/Speech/TranscriptPanel.swift": 1,
+  "apple/Inkstead/Sync/SyncOnPage.swift": 1,
+  "apple/Inkstead/Sync/SyncStatusViews.swift": 1
+}

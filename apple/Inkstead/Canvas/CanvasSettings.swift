@@ -576,6 +576,8 @@ private struct HeldFingerChoices: View {
     let group: FingerToolGroup
     @Binding var choice: FingerBehavior
 
+    @Environment(\.inkColors) private var colors
+
     var body: some View {
         Form {
             Section {
@@ -587,7 +589,7 @@ private struct HeldFingerChoices: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: behavior.settingsTitle(in: group))
                                 if let detail = behavior.detail(in: group) {
-                                    Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary)
+                                    Text(verbatim: detail).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                                 }
                             }
                             Spacer(minLength: Tokens.Spacing.s3)

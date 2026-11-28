@@ -166,7 +166,7 @@ struct SqueezePalette: View {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(model.tool == value ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(model.tool == value ? colors.accentContainer : Color.clear))
+                .inkSelected(model.tool == value, in: Circle())
         }
         .accessibilityLabel(label)
     }

@@ -34,3 +34,6 @@ jobs:
 
       - name: Text has room at the largest font size and edges mirror (HarmonyOS editor)
         run: python tools/design/check_text_room.py
+
+      - name: A selected state is fill and accent edge, never the fill alone (DS-1)
+        run: python tools/design/check_selected_edge.py
