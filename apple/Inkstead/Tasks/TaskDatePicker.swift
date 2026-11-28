@@ -134,7 +134,8 @@ struct TaskDatePicker: View {
                 // The iPhone's sheet opens at half height: the choices scroll, and the written line with Clear and
                 // Done stay pinned at its bottom (r13: they were 170 pt below the screen at the medium detent). One
                 // scroll view throughout, so the view isn't rebuilt while the sheet settles (r13: the first tap on
-                // Today was lost while a ViewThatFits switched from the plain to the scrolling form).
+                // Today was lost while a ViewThatFits switched from the plain to the scrolling form; and the copy it
+                // measured stayed in the accessibility tree with the old line, r9).
                 ScrollView { content(withFooter: false) }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         footer
@@ -401,6 +402,8 @@ struct TaskDatePicker: View {
                         .foregroundStyle(colors.onSurface)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                        // Said as it is now: the label follows each change of the line.
+                        .accessibilityLabel(Text(verbatim: line))
                         .accessibilityIdentifier("tasks.picker.line")
                 }
             }
