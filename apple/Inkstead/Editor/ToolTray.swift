@@ -38,14 +38,21 @@ struct ToolTray: View {
                 // A narrow window (Split View, Slide Over): the last tools move into More
                 // tools until the row fits (HIG, Toolbars). Only when it doesn't fit with
                 // every tool in More (the eraser's or tape's options) does the row scroll.
+                // ViewThatFits keeps every candidate row; each had its own More tools popover on the same
+                // flag, so one tap had several presenters. The popover sits once on the tray here, at
+                // the trailing end where More tools is (LargeTextRTL hung at the largest size, C4).
                 ViewThatFits(in: .horizontal) {
                     ForEach(0..<max(barTools.count, 1), id: \.self) { hidden in
-                        row(hiding: hidden)
+                        row(hiding: hidden, presentsMore: false)
                             .fixedSize()
                             .onAppear { showOverflow(hidden) }
                     }
-                    scrollingRow(hiding: barTools.count)
+                    scrollingRow(hiding: barTools.count, presentsMore: false)
                         .onAppear { showOverflow(barTools.count) }
+                }
+                .popover(isPresented: $model.showsMoreTools, attachmentAnchor: .point(.trailing), arrowEdge: arrowEdge) {
+                    MoreToolsView(model: model) { model.showsMoreTools = false }
+                        .inkThemed()
                 }
                 .onChange(of: barTools) { showOverflow(hiddenCount) }
                 .onDisappear { model.trayOverflow = [] }
@@ -109,9 +116,9 @@ struct ToolTray: View {
     /// The row scrolls sideways when it doesn't fit (the page panel open, a narrow window, the
     /// eraser or tape options). With a fixed width it pushed the whole editor wider than the
     /// screen.
-    private func scrollingRow(hiding hidden: Int) -> some View {
+    private func scrollingRow(hiding hidden: Int, presentsMore: Bool = true) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            row(hiding: hidden)
+            row(hiding: hidden, presentsMore: presentsMore)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -133,7 +140,8 @@ struct ToolTray: View {
     /// either the tools or that one slot. `hidden` leaves the last tools out: they are in More
     /// tools, which then shows even when the toolbar has no slot for it.
     @ViewBuilder
-    private func toolButtons(vertical: Bool, more: Bool = false, hiding hidden: Int = 0) -> some View {
+    /// `presentsMore`: the More tools slot presents its popover (false where the tray presents it once).
+    private func toolButtons(vertical: Bool, more: Bool = false, hiding hidden: Int = 0, presentsMore: Bool = true) -> some View {
         let slots = model.toolbarTools.filter { $0.editorTool == nil }
         let items = more
             ? (slots.isEmpty && hidden > 0 ? [ToolbarTool.more] : slots)
@@ -150,7 +158,7 @@ struct ToolTray: View {
                 ) {
                     model.pickToolbarTool(item)
                 }
-                .popover(isPresented: $model.showsMoreTools, arrowEdge: arrowEdge) {
+                .popover(isPresented: presentsMore ? $model.showsMoreTools : .constant(false), arrowEdge: arrowEdge) {
                     MoreToolsView(model: model) { model.showsMoreTools = false }
                         .inkThemed()
                 }
@@ -166,7 +174,7 @@ struct ToolTray: View {
         }
     }
 
-    private func row(hiding hidden: Int) -> some View {
+    private func row(hiding hidden: Int, presentsMore: Bool = true) -> some View {
         HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
             toolButtons(vertical: false, hiding: hidden)
 
@@ -178,7 +186,7 @@ struct ToolTray: View {
             trailing
                 .frame(height: 60)
 
-            toolButtons(vertical: false, more: true, hiding: hidden)
+            toolButtons(vertical: false, more: true, hiding: hidden, presentsMore: presentsMore)
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.bottom, Tokens.Spacing.s2)
