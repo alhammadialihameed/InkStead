@@ -79,9 +79,15 @@ final class PDFSelectionUITests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: pages)
         XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 5), .completed, "the page did not come back after Done")
         Thread.sleep(forTimeInterval: 0.5)
-        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
-        if !editor(app).waitForExistence(timeout: 3) {
-            // Kept for the report: what the tap left on screen, then one more.
+        // A tap has to land inside the mark, where a long press only needed the nearest word: on the Duo's cover the
+        // page is smaller and 0.2 fell 8 pt under "simple" (r26 picture). A little higher where it missed.
+        for dy in [0.2, 0.17, 0.14] where !editor(app).exists {
+            guard pages.exists, pages.isHittable else { break }
+            pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: dy)).tap()
+            _ = editor(app).waitForExistence(timeout: 2)
+        }
+        if !editor(app).exists {
+            // Kept for the report: what the taps left on screen.
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "after the tap on the highlight"
             shot.lifetime = .keepAlways
@@ -90,7 +96,6 @@ final class PDFSelectionUITests: XCTestCase {
             tree.name = "tree after the tap on the highlight"
             tree.lifetime = .keepAlways
             add(tree)
-            if pages.exists, pages.isHittable { pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap() }
         }
         XCTAssertTrue(editor(app).waitForExistence(timeout: 5), "a tap on the highlight did not open it")
     }
