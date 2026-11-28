@@ -13,7 +13,11 @@ class AssistantLinksTest {
 
     @Test
     fun actionsBecomeLinks() {
-        assertEquals(KnowledgeRoutes.Link.Go(Place.Search), parse("inkstead://assistant/find?q=cells"))
+        // ORG-20: the search term is kept (Knowledge's M12 audit, #858).
+        assertEquals(KnowledgeRoutes.Link.Find("cells"), parse("inkstead://assistant/find?q=cells"))
+        assertEquals(KnowledgeRoutes.Link.Find("cell walls"), parse("inkstead://assistant/find?q=cell%20walls"))
+        assertEquals(KnowledgeRoutes.Link.Go(Place.Search), parse("inkstead://assistant/find"))
+        assertEquals(KnowledgeRoutes.Link.Go(Place.Search), parse("inkstead://assistant/find?q=%20"))
         assertEquals(KnowledgeRoutes.Link.Record, parse("inkstead://assistant/record"))
         assertEquals(KnowledgeRoutes.Link.NewNote("Buy milk"), parse("inkstead://assistant/new?text=Buy%20milk"))
         assertEquals(KnowledgeRoutes.Link.Open("Biology/Cells.md", null), parse("inkstead://assistant/open?path=Biology%2FCells.md"))

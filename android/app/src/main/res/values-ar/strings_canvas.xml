@@ -386,4 +386,6 @@
     <string name="cv_show_palette">إظهار لوحة الألوان</string>
     <string name="cv_stylus_footer">للأقلام التي فيها زر جانبي.</string>
     <string name="cv_on_the_toolbar">على شريط الأدوات</string>
+    <!-- PEN-35: as on the iPad. -->
+    <string name="cv_set_circle_select">أحِط للتحديد</string>
 </resources>
