@@ -21,7 +21,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
 import { LocalModelsGroup } from './LocalModelsGroup';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
 import { InkButton, InkButtonVariant, InkSwitch, InkSwitchRow, InkTextField, InkTextFieldKind } from 'inkdesign';
 
@@ -625,7 +625,7 @@ export struct AiSettingsSection {
       this.config = c;
       this.hasKey = AiKeys.hasKey(ai.keyId(c));
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -652,7 +652,7 @@ export struct AiSettingsSection {
       };
       ai.setSettings(s);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -678,9 +678,9 @@ export struct AiSettingsSection {
     if (AiKeys.setKey(id, this.apiKey.trim())) {
       this.apiKey = '';
       this.hasKey = true;
-      promptAction.showToast({ message: $r('app.string.ai_key_saved'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_key_saved'), duration: Motion.toastHold });
     } else {
-      promptAction.showToast({ message: $r('app.string.ai_went_wrong'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_went_wrong'), duration: Motion.toastHold });
     }
   }
 

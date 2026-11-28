@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { clearOfCrease } from '../common/Folds';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
@@ -33,6 +34,7 @@ const HDS_CENTRE_SHEET_WIDTH = 480;
 @Component
 export struct NamePrompt {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.folds') foldsJson: string = '';
   @Prop heading: ResourceStr = '';
   /** A short explanation under the heading; none when empty. */
   @Prop message: ResourceStr = '';
@@ -108,7 +110,9 @@ export struct NamePrompt {
         .width('100%')
       }
       .width('90%')
-      .constraintSize({ maxWidth: HDS_DIALOG_WIDTH })
+      // HDS foldables: half-folded, the dialog sits wholly in one half.
+      .constraintSize({ maxWidth: clearOfCrease(this.foldsJson, HDS_DIALOG_WIDTH)[1] })
+      .offset({ x: clearOfCrease(this.foldsJson, HDS_DIALOG_WIDTH)[0] })
       .padding(Spacing.s6)
       .borderRadius(Radius.xl)
       .border({ width: 1, color: this.c().outline })
@@ -139,6 +143,7 @@ export struct NamePrompt {
 @Component
 export struct FolderPicker {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   @Prop itemName: string = '';
   @Prop folders: LibraryItem[] = [];
@@ -235,7 +240,8 @@ export struct FolderPicker {
       }
       .width(this.onPhone() ? '100%' : '92%')
       .height(this.onPhone() ? '80%' : '75%')
-      .constraintSize({ maxWidth: this.onPhone() ? '100%' : HDS_CENTRE_SHEET_WIDTH })
+      .constraintSize({ maxWidth: this.onPhone() ? '100%' : clearOfCrease(this.foldsJson, HDS_CENTRE_SHEET_WIDTH)[1] })
+      .offset({ x: this.onPhone() ? 0 : clearOfCrease(this.foldsJson, HDS_CENTRE_SHEET_WIDTH)[0] })
       .borderRadius(this.onPhone() ?
         { topLeft: Radius.xl, topRight: Radius.xl, bottomLeft: 0, bottomRight: 0 } : Radius.xl)
       .backgroundColor(this.c().surfaceRaised)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -516,7 +517,7 @@ function sectionTitle(title: Resource, c: ThemeColors) {
 
 function toast(message: Resource): void {
   try {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     hilog.warn(0x0000, 'Inkstead', 'toast failed');
   }

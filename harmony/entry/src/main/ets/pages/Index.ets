@@ -62,7 +62,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
-import { ComfortTintLayer, inkDialog, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { CrashCenter } from '../crash/CrashCenter';
 import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
@@ -361,7 +361,7 @@ struct Index {
       const now = Date.now();
       if (immersive && now - this.backSwipeAt > SECOND_BACK_SWIPE_MS) {
         this.backSwipeAt = now;
-        promptAction.showToast({ message: $r('app.string.back_swipe_again'), duration: SECOND_BACK_SWIPE_MS });
+        inkToast({ message: $r('app.string.back_swipe_again'), duration: SECOND_BACK_SWIPE_MS });
         return true;
       }
       this.backSwipeAt = 0;
@@ -1433,7 +1433,7 @@ struct Index {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

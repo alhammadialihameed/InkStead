@@ -107,7 +107,13 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import {
+  ComfortTintLayer,
+  inkCover,
+  inkMenu,
+  inkSheet,
+  inkToast
+} from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
@@ -2139,7 +2145,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(this.session.text);
     this.refresh(false);
     this.applyStyledText(Math.min(caret, this.session.text.length));
-    promptAction.showToast({
+    inkToast({
       message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
       duration: Motion.toastHold
     });
@@ -2981,7 +2987,7 @@ export struct MarkdownEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

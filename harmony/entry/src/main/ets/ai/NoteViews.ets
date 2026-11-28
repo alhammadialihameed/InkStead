@@ -16,7 +16,7 @@ import { Breakpoints } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { aiOf } from './AiDevice';
@@ -660,7 +660,7 @@ export struct NoteViewsPanel {
       const copy = ai.copyViewToNote(v.path, this.path, this.pageId.length > 0 ? this.pageId : null, null);
       this.onCopied(copy);
       const ctx = getContext(this);
-      promptAction.showToast({
+      inkToast({
         message: copy === null ? ctx.resourceManager.getStringByNameSync('ai_views_copied_note', v.name) :
           ctx.resourceManager.getStringByNameSync('ai_views_copied_page', v.name, this.pageNumberOf(copy.pageId)),
         duration: Motion.toastHold
@@ -721,7 +721,7 @@ export struct NoteViewsPanel {
       this.addingWeb = false;
       const ctx = getContext(this);
       const m = e.message ?? '';
-      promptAction.showToast({
+      inkToast({
         message: m.startsWith('no-readable-part') ? ctx.resourceManager.getStringByNameSync('ai_sources_unreadable') :
           m.startsWith('network:') ? ctx.resourceManager.getStringByNameSync('ai_sources_unreachable') :
             ctx.resourceManager.getStringByNameSync('toast_failed'),
@@ -734,7 +734,7 @@ export struct NoteViewsPanel {
     try {
       this.ai?.removeSource(this.path, id);
       this.sources = this.sourcesOf();
-      promptAction.showToast({ message: $r('app.string.ai_sources_removed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_sources_removed'), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e as Object);
     }
@@ -812,7 +812,7 @@ export struct NoteViewsPanel {
     this.making = '';
     plan.run('cancel', null).catch(() => {
     });
-    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
+    inkToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
   }
 
   private run(plan: AiPlan, spec: AiViewSpec): void {
@@ -834,7 +834,7 @@ export struct NoteViewsPanel {
   private fail(e: Object): void {
     this.making = '';
     const f = failureOf(e);
-    promptAction.showToast({
+    inkToast({
       message: f.kind === 'noConsent' ? getContext(this).resourceManager.getStringByNameSync('ai_nothing_sent') :
         (f.detail.length > 0 ? f.detail : getContext(this).resourceManager.getStringByNameSync('toast_failed')),
       duration: Motion.toastHold

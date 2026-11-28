@@ -24,7 +24,7 @@ import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, status
 import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /**
@@ -689,7 +689,7 @@ export struct SyncSettingsView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

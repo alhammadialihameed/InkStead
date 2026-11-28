@@ -24,7 +24,7 @@ import { saveCorrections, TaskWord, taskWords, wordChanges } from './TaskCorrect
 import { TaskInkView } from './TaskInkView';
 import { TaskDatePicker } from './TaskDatePicker';
 import { decodeViews, encodeViews, groupTasks, matchesView, TaskGroup, TaskView, VIEWS_KEY } from './TaskLine';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import {
   BANDS,
   bandOf,
@@ -1466,7 +1466,7 @@ export struct TasksView {
     this.saveSheet = false;
     bumpLibrary();
     try {
-      promptAction.showToast({
+      inkToast({
         message: getContext(this).resourceManager.getStringByNameSync('t9_saved_sidebar', v.name),
         duration: Motion.toastHold
       });
@@ -1715,7 +1715,7 @@ export struct TasksView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'task change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

@@ -24,7 +24,7 @@ import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from 
 import { defaultQuizOptions, Study } from './StudyCore';
 import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
-import { inkDialog, inkMenu } from '../design/SheetStyle';
+import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
@@ -397,10 +397,10 @@ function shareHtml(context: common.UIAbilityContext, name: string, html: string)
       selectionMode: systemShare.SelectionMode.SINGLE,
       previewMode: systemShare.SharePreviewMode.DEFAULT
     }).catch(() => {
-      promptAction.showToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
+      inkToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
     });
   } catch (e) {
-    promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+    inkToast({ message: errorText(e), duration: Motion.toastHold });
   }
 }
 
@@ -872,7 +872,7 @@ export struct QuizRun {
     try {
       html = Study.of(ctx).quizHtml(this.model.quiz, lang);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
       return;
     }
     // F7 (Ali 2026-11-26): the share sheet, with Save to Files beside it.
@@ -887,7 +887,7 @@ export struct QuizRun {
         shareHtml(ctx, name, html);
       } else {
         saveHtml(ctx, name, html).catch((e: Error) => {
-          promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+          inkToast({ message: errorText(e), duration: Motion.toastHold });
         });
       }
     }).catch(() => {

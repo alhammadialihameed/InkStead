@@ -12,6 +12,7 @@ import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '.
 import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
+import { LibraryMemory } from './LibraryMemory';
 import { NOW_PLAYING_ON, NOW_PLAYING_TITLE, NowPlaying } from '../audio/NowPlaying';
 import { IconPaths } from '../design/IconPaths';
 import { InkMotion, InkOpen, shelfReordered } from '../design/Motion';
@@ -57,7 +58,7 @@ import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
-import { inkContextMenu, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import {
   InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, inkPanelShadow, InkToolbarButton
 } from 'inkdesign';
@@ -236,6 +237,10 @@ export struct LibraryView {
   private promptPath: string = '';
 
   private readonly closeTop: () => boolean = () => this.closeOverlay();
+  private gridScroller: Scroller = new Scroller();
+  private listScroller: Scroller = new Scroller();
+  /** The first item in view, for a frame swap to scroll back to. */
+  private firstShown: number = 0;
 
   aboutToAppear(): void {
     this.readAiCard();
@@ -243,6 +248,39 @@ export struct LibraryView {
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
     this.onImportTick();
+    this.restoreAfterSwap();
+  }
+
+  /**
+   * HDS sizes: crossing 840 vp (rotation, split divider, fold) swaps the tablet and phone frames and
+   * builds this view again. What was going on comes back: Select and its choice, the open sheet or
+   * prompt, and the place in the list.
+   */
+  private restoreAfterSwap(): void {
+    const m = LibraryMemory.take(this.folderPath);
+    if (m === undefined) {
+      return;
+    }
+    if (m.selecting || m.moveHere !== NO_MOVE_TARGET) {
+      this.selecting = m.selecting;
+      this.selected = m.selected;
+      this.moveHere = m.moveHere;
+      AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', this.selecting);
+    }
+    this.sheetItem = m.sheetItem;
+    this.itemSheetShown = m.itemSheetShown && m.sheetItem !== null;
+    this.newSheetShown = m.newSheetShown;
+    this.importOpen = m.importOpen;
+    this.promptPath = m.promptPath;
+    this.promptInitial = m.promptInitial;
+    this.promptMode = m.promptMode;
+    const first = m.firstShown;
+    if (first > 0) {
+      // After the grid or list has its items.
+      setTimeout(() => {
+        (this.grid ? this.gridScroller : this.listScroller).scrollToIndex(first);
+      }, 0);
+    }
   }
 
   /** "Saved as Untitled notebook. Rename it any time." with Rename, for a while. */
@@ -287,6 +325,19 @@ export struct LibraryView {
   }
 
   aboutToDisappear(): void {
+    LibraryMemory.keep(this.folderPath, {
+      selecting: this.selecting,
+      selected: this.selected,
+      moveHere: this.moveHere,
+      sheetItem: this.sheetItem,
+      itemSheetShown: this.itemSheetShown,
+      newSheetShown: this.newSheetShown,
+      importOpen: this.importOpen,
+      promptMode: this.promptMode,
+      promptInitial: this.promptInitial,
+      promptPath: this.promptPath,
+      firstShown: this.firstShown
+    });
     if (this.selecting) {
       AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', false);
     }
@@ -406,7 +457,7 @@ export struct LibraryView {
     const path = this.mountPath(m);
     if (path.length === 0) {
       try {
-        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }
@@ -1467,7 +1518,7 @@ export struct LibraryView {
 
   @Builder
   gridView() {
-    Grid() {
+    Grid(this.gridScroller) {
       LazyForEach(this.source, (item: LibraryItem) => {
         GridItem() {
           this.tile(item)
@@ -1488,6 +1539,9 @@ export struct LibraryView {
     .width('100%')
     .layoutWeight(1)
     .cachedCount(8)
+    .onScrollIndex((first: number) => {
+      this.firstShown = first;
+    })
     .id('libraryGrid')
   }
 
@@ -2022,7 +2076,7 @@ export struct LibraryView {
 
   @Builder
   listView() {
-    List() {
+    List({ scroller: this.listScroller }) {
       LazyForEach(this.source, (item: LibraryItem) => {
         ListItem() {
           this.listRow(item)
@@ -2034,6 +2088,9 @@ export struct LibraryView {
     .layoutWeight(1)
     .divider({ strokeWidth: 1, color: this.c().outline, startMargin: Spacing.s4 + 32, endMargin: Spacing.s4 })
     .cachedCount(12)
+    .onScrollIndex((first: number) => {
+      this.firstShown = first;
+    })
     .id('libraryList')
   }
 
@@ -2750,7 +2807,7 @@ export struct LibraryView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

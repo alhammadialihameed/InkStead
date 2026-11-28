@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
@@ -420,7 +421,7 @@ export struct JoinView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }
@@ -523,7 +524,7 @@ export struct RecoverView {
         this.busy = false;
         SyncCenter.restart(getContext(this));
         try {
-          promptAction.showToast({ message: $r('app.string.recover_done'), duration: Motion.toastHold });
+          inkToast({ message: $r('app.string.recover_done'), duration: Motion.toastHold });
         } catch (e) {
           // Toasts are best effort.
         }

@@ -56,7 +56,7 @@ import { DeviceSettings, FingerDrawing, palmSizeOf } from '../common/DeviceSetti
 import { WritingHand } from '../common/Onboarding';
 import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -1796,7 +1796,7 @@ export struct SettingsView {
 
   private toast(message: Resource): void {
     try {
-      promptAction.showToast({ message: message });
+      inkToast({ message: message });
     } catch (e) {
       // The toast is only a confirmation.
     }
@@ -1910,7 +1910,7 @@ export struct SettingsView {
       }, 0);
     }
     try {
-      promptAction.showToast({ message: getContext(this).resourceManager.getStringSync(
+      inkToast({ message: getContext(this).resourceManager.getStringSync(
         $r('app.string.settings_restored').id, this.resText(name)) });
     } catch (e) {
       // The toast is only a confirmation.
