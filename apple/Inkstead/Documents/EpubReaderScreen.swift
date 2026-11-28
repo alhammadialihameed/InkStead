@@ -164,8 +164,9 @@ final class EpubReaderModel: EpubNavigatorEvents {
         return "\(number) · \(chapter.title)"
     }
 
-    /// "1 · Shadows and water" as ("1", "Shadows and water").
-    static func splitNumber(_ title: String) -> (number: String?, rest: String) {
+    /// "1 · Shadows and water" as ("1", "Shadows and water"). Pure, and nonisolated: EpubPlace reads chapters off the
+    /// main actor (Swift 6).
+    nonisolated static func splitNumber(_ title: String) -> (number: String?, rest: String) {
         let digits = title.prefix { $0.isNumber }
         guard !digits.isEmpty else { return (nil, title) }
         let rest = title.dropFirst(digits.count).drop { $0 == " " || $0 == "·" || $0 == "." || $0 == ":" }
@@ -173,11 +174,11 @@ final class EpubReaderModel: EpubNavigatorEvents {
         return (String(digits), String(rest))
     }
 
-    static func bare(_ href: String) -> String {
+    nonisolated static func bare(_ href: String) -> String {
         href.split(separator: "#", maxSplits: 1).first.map(String.init) ?? href
     }
 
-    static func sameFile(_ a: String, _ b: String) -> Bool {
+    nonisolated static func sameFile(_ a: String, _ b: String) -> Bool {
         let a = bare(a), b = bare(b)
         return a == b || a.hasSuffix("/" + b) || b.hasSuffix("/" + a)
     }
