@@ -480,3 +480,48 @@ fn update_the_note_drops_unmarked_paragraphs_the_page_removed() {
     assert!(!r.text.contains("Mitochondria"));
     assert!(r.text.contains("Ribosomes ==build=="));
 }
+
+/// The fetched paragraphs stay while a web note is in the trash (Restore
+/// keeps them) and go when it is deleted for good.
+#[test]
+fn the_fetched_paragraphs_go_only_when_the_note_is_deleted_for_good() {
+    let (_dir, lib) = library();
+    let html = "<html><head><title>Cells</title></head><body><article><h1>Cells</h1>\
+        <p>The nucleus holds the DNA of the cell and controls what the cell does every day.</p>\
+        </article></body></html>";
+    let web = Saved::new(&[("https://cells.example/t", html.as_bytes(), "text/html")]);
+    let saved = lib
+        .save_web_note("https://cells.example/t", "", false, &web)
+        .unwrap();
+    let id = lib.item_id(&saved.path).unwrap();
+    let key = format!("{}{id}", super::webnote::FETCH_KEY_PREFIX);
+    assert!(lib.setting(&key).unwrap().is_some());
+
+    let entry = lib.trash_item(&saved.path).unwrap();
+    assert!(lib.setting(&key).unwrap().is_some(), "gone on trash");
+    let back = lib.restore_trash(&entry.id).unwrap();
+    assert!(lib.setting(&key).unwrap().is_some(), "gone on restore");
+
+    let entry = lib.trash_item(&back.path).unwrap();
+    lib.delete_trash(&entry.id).unwrap();
+    assert!(
+        lib.setting(&key).unwrap().is_none(),
+        "kept after delete forever"
+    );
+
+    // Emptying the trash too.
+    let saved = lib
+        .save_web_note("https://cells.example/t", "", false, &web)
+        .unwrap();
+    let key = format!(
+        "{}{}",
+        super::webnote::FETCH_KEY_PREFIX,
+        lib.item_id(&saved.path).unwrap()
+    );
+    lib.trash_item(&saved.path).unwrap();
+    lib.empty_trash().unwrap();
+    assert!(
+        lib.setting(&key).unwrap().is_none(),
+        "kept after emptying the trash"
+    );
+}

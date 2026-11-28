@@ -815,7 +815,7 @@ pub fn note_text(article: &Article, url: &str, saved: &str, body: &str) -> Strin
 
 /// Synced setting per web note: its paragraphs as fetched last time
 /// (`web-fetch:<item id>`, a JSON list of short hashes).
-const FETCH_KEY_PREFIX: &str = "web-fetch:";
+pub(crate) const FETCH_KEY_PREFIX: &str = "web-fetch:";
 
 /// What "Save as note" made.
 #[derive(Clone, Debug, PartialEq, Eq)]
