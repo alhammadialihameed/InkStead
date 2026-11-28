@@ -223,9 +223,13 @@ private struct SettingsDoneButton: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             if let done {
-                ToolbarItem(placement: .confirmationAction) {
+                // The trailing end of the bar on every page: on the iPhone Duo's cover the system moves the bar's
+                // items into a column beside the tab bar, where a confirmation action did not show on a group's page
+                // (only Back did; r23). One item for every Settings page, so the pages can't differ.
+                ToolbarItem(placement: .topBarTrailing) {
                     InkBarButton(action: done) {
                         Text("Done")
+                            .fontWeight(.semibold)
                             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
                     }
