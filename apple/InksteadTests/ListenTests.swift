@@ -6,18 +6,10 @@ import XCTest
 /// AUD-26, Listen to a note: the panel's times, the voice language, the conversation's speakers and the voice picked
 /// without the core.
 final class ListenTests: XCTestCase {
-    // These compare English strings; the in-app language is a synced setting that an Arabic UI run can leave behind.
-    private var languageBefore = AppLanguage.system
-
     override func setUp() {
         super.setUp()
-        languageBefore = AppSettings.shared.language
-        AppSettings.shared.setLanguage(.en)
-    }
-
-    override func tearDown() {
-        AppSettings.shared.setLanguage(languageBefore)
-        super.tearDown()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
     }
 
     private let script = [

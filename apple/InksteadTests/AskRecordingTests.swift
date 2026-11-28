@@ -5,18 +5,10 @@ import XCTest
 
 /// AUD-25, Ask during a recording: the answer's moment, the core's "live transcript is off" and the footer.
 final class AskRecordingTests: XCTestCase {
-    // These compare English strings; the in-app language is a synced setting that an Arabic UI run can leave behind.
-    private var languageBefore = AppLanguage.system
-
     override func setUp() {
         super.setUp()
-        languageBefore = AppSettings.shared.language
-        AppSettings.shared.setLanguage(.en)
-    }
-
-    override func tearDown() {
-        AppSettings.shared.setLanguage(languageBefore)
-        super.tearDown()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
     }
 
     func testTheMomentReadsAsAClock() {

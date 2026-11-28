@@ -8,18 +8,10 @@ import XCTest
 /// stops".
 @MainActor
 final class SyncFlow7Tests: XCTestCase {
-    // These compare English strings; the in-app language is a synced setting that an Arabic UI run can leave behind.
-    private var languageBefore = AppLanguage.system
-
     override func setUp() async throws {
         try await super.setUp()
-        languageBefore = AppSettings.shared.language
-        AppSettings.shared.setLanguage(.en)
-    }
-
-    override func tearDown() async throws {
-        AppSettings.shared.setLanguage(languageBefore)
-        try await super.tearDown()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
     }
 
     // MARK: Choose how to sync

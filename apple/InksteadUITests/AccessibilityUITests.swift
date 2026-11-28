@@ -178,9 +178,7 @@ final class AccessibilityUITests: XCTestCase {
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
-                let element = issue.element.map {
-                    (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame, enabled: $0.isEnabled)
-                }
+                let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
                 if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
                 if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
@@ -189,12 +187,6 @@ final class AccessibilityUITests: XCTestCase {
                 // reads as low contrast. Scrolled into view it passes.
                 if issue.auditType == .contrast, let label = element?.label, contrastMeasured.contains(label) {
                     print("[\(screen)] contrast skipped, measured by hand: '\(label)'")
-                    return true
-                }
-                // A disabled control is dimmed on purpose; WCAG 1.4.3 leaves inactive components out (M12d: Sources' Add
-                // before an address is typed).
-                if issue.auditType == .contrast, let element, !element.enabled {
-                    print("[\(screen)] contrast skipped, disabled: '\(element.id)' '\(element.label)'")
                     return true
                 }
                 if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {

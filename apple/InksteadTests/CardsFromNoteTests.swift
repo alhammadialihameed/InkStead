@@ -6,18 +6,10 @@ import XCTest
 /// LRN-16, cards from a whole note: the draft list's words (f6-m12 "Cards from this note") and which notes can make
 /// cards. Nothing joins a deck before Keep; the core's tests cover the drafts and the deck file.
 final class CardsFromNoteTests: XCTestCase {
-    // These compare English strings; the in-app language is a synced setting that an Arabic UI run can leave behind.
-    private var languageBefore = AppLanguage.system
-
     override func setUp() {
         super.setUp()
-        languageBefore = AppSettings.shared.language
-        AppSettings.shared.setLanguage(.en)
-    }
-
-    override func tearDown() {
-        AppSettings.shared.setLanguage(languageBefore)
-        super.tearDown()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
     }
 
     private func draft(_ q: String, _ a: String, cloze: Bool = false, already: Bool = false, keep: Bool = true) -> AICardDraft {
