@@ -122,14 +122,13 @@ export default function fontChoicesTest() {
       const rows = menuOptions(builtIn, keptRows);
       expect(rows.length).assertEqual(5);
       expect(rows[3].builtIn).assertFalse();
-      // Older style names go through the core's fontName (here a stand-in for its one alias); no name is
-      // System, and caveat ticks Handwriting; a font not kept here marks System.
-      const coreName = (n: string): string => n === 'mono' ? 'monospace' : n;
+      // Older style names go through the core's fontName (here a stand-in for its aliases); no name is
+      // System; a font not kept here marks System.
+      const coreName = (n: string): string => n === 'mono' ? 'monospace' : (n === 'caveat' ? 'handwriting' : n);
       expect(normalizedFont('mono', coreName)).assertEqual('monospace');
       expect(normalizedFont('', coreName)).assertEqual('system');
       expect(normalizedFont('fraunces', coreName)).assertEqual('fraunces');
-      expect(normalizedFont('caveat')).assertEqual('handwriting');
-      expect(optionFor(rows, 'caveat')?.id ?? '').assertEqual('handwriting');
+      expect(normalizedFont('caveat', coreName)).assertEqual('handwriting');
       expect(optionFor(rows, 'fraunces')?.id ?? '').assertEqual('fraunces');
       expect(optionFor(rows, 'lora')?.id ?? '').assertEqual('system');
     });

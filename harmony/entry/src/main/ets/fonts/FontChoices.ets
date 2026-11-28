@@ -35,16 +35,12 @@ export class FontOption {
 }
 
 /**
- * The menu's name for the font a style or note names. The core's `fontName` turns older built-in names
- * into today's (`mono` → `monospace`); `namer` is it, or a stand-in in tests. Two rules are the menu's own:
- * no name is System, and `caveat`, which HarmonyOS draws in the same family as Handwriting, ticks that row.
+ * The menu's name for the font a style or note names: the core's `fontName` turns older built-in names into
+ * today's (`mono` → `monospace`, `caveat` → `handwriting`); `namer` is it, or a stand-in in tests. No name is
+ * System (the menu's own rule).
  */
 export function normalizedFont(id: string, namer: (name: string) => string = fontNameOf): string {
-  if (id.length === 0) {
-    return FONT_SYSTEM;
-  }
-  const name = namer(id);
-  return name === 'caveat' ? FONT_HANDWRITING : name;
+  return id.length === 0 ? FONT_SYSTEM : namer(id);
 }
 
 /** The family a built-in font draws in; '' for a name that is not built in. */
