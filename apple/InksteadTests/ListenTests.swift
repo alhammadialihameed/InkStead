@@ -6,6 +6,12 @@ import XCTest
 /// AUD-26, Listen to a note: the panel's times, the voice language, the conversation's speakers and the voice picked
 /// without the core.
 final class ListenTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     private let script = [
         ListenUtterance(text: String(repeating: "word ", count: 160), lang: ""),
         ListenUtterance(text: String(repeating: "word ", count: 80), lang: "nl", speaker: 1),
