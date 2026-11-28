@@ -157,7 +157,7 @@ fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismi
         NewCardRequests.draft = null
         onDismiss()
     }
-    val compact = WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     if (compact) {
         InkBottomSheet(
             onDismissRequest = keep,

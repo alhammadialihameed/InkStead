@@ -2,6 +2,8 @@
 
 package org.inkstead.inkdesign
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -224,6 +226,20 @@ fun InkFilterMenuChip(
             onDismissRequest = { open = false },
             containerColor = ListMenuTokens.container(ink),
         ) {
+            // Phase 5 (M3 sizes, 4.4): the chip's own clear is an 18 dp target, so the menu offers it as a full row.
+            if (set) {
+                DropdownMenuItem(
+                    text = { Text(clearLabel) },
+                    onClick = {
+                        open = false
+                        onClear()
+                    },
+                    leadingIcon = { Icon(painterResource(InkIcon.Close.res), contentDescription = null) },
+                    colors = MenuDefaults.itemColors(textColor = FilterMenuChipTokens.label(ink)),
+                    modifier = Modifier.testTag("filterClear"),
+                )
+                HorizontalDivider(color = FilterMenuChipTokens.edge(ink))
+            }
             values.forEachIndexed { i, value ->
                 DropdownMenuItem(
                     text = { Text(value.label) },

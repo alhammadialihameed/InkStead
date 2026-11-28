@@ -33898,29 +33898,6 @@
         }
       }
     },
-    "Tap again for its panel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap again for its panel"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tik nog eens voor het paneel"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اضغط مرة أخرى لفتح لوحته"
-          }
-        }
-      }
-    },
     "With your iPhone passcode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34032,6 +34009,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى في سلسلة المفاتيح على هذا الـ iPhone."
+          }
+        }
+      }
+    },
+    "Tap again for its panel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap again for its panel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik nog eens voor het paneel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مرة أخرى لفتح لوحته"
           }
         }
       }
@@ -37463,29 +37463,6 @@
         }
       }
     },
-    "Works fully after you reopen the app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Works fully after you reopen the app."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Werkt volledig nadat je de app opnieuw opent."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يعمل بالكامل بعد إعادة فتح التطبيق."
-          }
-        }
-      }
-    },
     "Update the note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37574,6 +37551,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je markeringen en handschrift blijven waar ze zijn. De oude tekst blijft in de versiegeschiedenis."
+          }
+        }
+      }
+    },
+    "Works fully after you reopen the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works fully after you reopen the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt volledig nadat je de app opnieuw opent."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل بالكامل بعد إعادة فتح التطبيق."
           }
         }
       }

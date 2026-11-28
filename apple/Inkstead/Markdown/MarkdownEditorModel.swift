@@ -271,6 +271,24 @@ final class MarkdownEditorModel {
         afterChange()
     }
 
+    /// "Update the note" (DOC-16): the page's changes merged by the core,
+    /// applied part by part so highlights and handwriting stay. One undo
+    /// step; the core keeps the text from before as a version.
+    func applyWebUpdate(_ merged: String) {
+        guard merged != text else { return }
+        do {
+            try note.setTextInParts(merged)
+            // As replaceQuietly: the cursor stays and the view does not scroll.
+            text = note.text()
+            scrollsToPendingSelection = false
+            externalRevision += 1
+            afterChange()
+            saveNow()
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
     // MARK: Version history (M8)
 
     /// Takes the note's text after a version was restored. The core made

@@ -980,7 +980,7 @@ private struct EditorTitleBar: View {
     /// The microphone (AUD-01): starts a recording, or opens its card.
     private var recordButton: some View {
         let here = recorder.isRecording(in: model.notebookID)
-        return InkTapArea {
+        return InkTapArea(pressedFill: true) {
             if here {
                 model.audio.showsRecordingCard.toggle()
             } else {
@@ -1045,7 +1045,7 @@ private struct EditorTitleBar: View {
     }
 
     private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 21)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 38, height: 38)
@@ -1309,7 +1309,7 @@ private struct BarButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -1360,7 +1360,7 @@ private struct StudyBarPill: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             // At the accessibility sizes the bar has no room for the name:
             // the symbol alone, read by its name.
             Group {

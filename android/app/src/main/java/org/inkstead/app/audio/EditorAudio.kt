@@ -170,6 +170,8 @@ fun BoxScope.AudioOverlays(
     selection: org.inkstead.app.ink.Selection? = null,
     /** Where the find bar's words were said (flow 5, Ink and audio); empty when find is closed. */
     findHits: List<org.inkstead.app.search.SpokenMatch> = emptyList(),
+    /** Flow 5 R3: the player is in the transcript panel's foot (AudioPlayerFoot) while that panel lies over the page. */
+    playerInPanel: Boolean = false,
     /** How far above the bottom the phone recording bar sits: clear of the pens. */
     bottomInset: androidx.compose.ui.unit.Dp = Spacing.s4,
 ) {
@@ -291,7 +293,7 @@ fun BoxScope.AudioOverlays(
     // The player sits at the bottom of the page, above the pens (flow 5, Ali 2026-11-27 R3); its options and the
     // recordings list open above it.
     val playing = audio.ownPlayer(player)?.recording ?: audio.selected
-    if (live == null && playing != null && audio.panelOpen) {
+    if (live == null && playing != null && audio.panelOpen && !playerInPanel) {
         val rec = playing
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

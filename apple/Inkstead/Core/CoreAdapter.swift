@@ -663,6 +663,10 @@ final class CoreNoteBackend: NoteBackend {
         note.setText(text: text)
     }
 
+    func setTextInParts(_ text: String) throws {
+        note.setTextInParts(text: text)
+    }
+
     @discardableResult
     func undo() throws -> Bool {
         note.undo()
@@ -901,6 +905,11 @@ extension CoreLibraryBackend: AssistantBackend {
     func assistantAddToNote(_ path: String, text: String, appLocked: Bool, capturesWhileLocked: Bool) throws {
         try library.assistantAddToNote(
             path: path, text: text, appLocked: appLocked, capturesWhileLocked: capturesWhileLocked)
+    }
+
+    func assistantNewNotebook(title: String, lock: AssistantLock) throws -> String {
+        if lock.appLocked { throw AssistantFailure.locked }
+        return try createNotebook(in: "", title: AssistantLibrary.notebookTitle(title)).path
     }
 
     func assistantAddTask(_ text: String, due: String?, lock: AssistantLock) throws {

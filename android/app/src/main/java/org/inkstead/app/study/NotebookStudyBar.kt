@@ -72,6 +72,8 @@ fun LassoPicksButton(on: Boolean, onClick: () -> Unit) {
             .heightIn(min = 40.dp)
             .clip(shape)
             .background(if (on) ink.accentContainer else Color.Transparent, shape)
+            // Phase 5 (M3 sizes, 5.7): the accent edge carries "on".
+            .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), shape) else Modifier)
             .clickable(role = Role.Switch, onClick = onClick)
             .semantics { toggleableState = ToggleableState(on) }
             .padding(horizontal = 12.dp)

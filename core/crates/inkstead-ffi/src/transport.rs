@@ -245,6 +245,12 @@ impl InkLibrary {
             .into())
     }
 
+    /// Whether WebDAV folder sync stopped on a plain-http address outside the
+    /// person's own network (#877): show "Edit address" on this flag.
+    pub fn webdav_needs_https(&self) -> bool {
+        self.inner.webdav_needs_https()
+    }
+
     /// The WebDAV folder this library syncs through, if any.
     pub fn webdav_sync_account(&self) -> Option<WebDavAccount> {
         self.inner

@@ -80,7 +80,7 @@ extension StubLibraryBackend: DocumentLibrary {
         throw StubError.invalid("network: this build of the core does not fetch web pages")
     }
 
-    func refreshWebNote(_ path: String) throws -> String {
+    func mergeWebNote(_ path: String) throws -> WebNoteMerge {
         throw StubError.invalid("network: this build of the core does not fetch web pages")
     }
 
