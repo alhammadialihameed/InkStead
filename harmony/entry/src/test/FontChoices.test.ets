@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { CatalogFont, KeptFont } from 'libinkstead_ohos.so';
+import { CatalogFont, KeptFont, NoteProperty } from 'libinkstead_ohos.so';
 import {
   ARABIC_SAMPLE,
   builtInOptions,
@@ -22,6 +22,7 @@ import {
   menuOptions,
   normalizedFont,
   noteFontFamily,
+  noteFontOf,
   optionFor,
   previewLine,
   previewWords,
@@ -158,6 +159,12 @@ export default function fontChoicesTest() {
       expect(noteFontFamily('lora', registered, 'Inkstead Text')).assertEqual('Inkstead Text');
       expect(noteFontFamily('handwriting', registered, 'Inkstead Text')).assertEqual('Caveat');
       expect(noteFontFamily('system', registered, 'Inkstead Text')).assertEqual(SYSTEM_FAMILY);
+      // The note's font is its `font` property, without quotes; none without it.
+      const props: NoteProperty[] = [{ key: 'tags', value: '["lab"]' }, { key: 'font', value: '"caveat"' }];
+      expect(noteFontOf(props)).assertEqual('caveat');
+      const plain: NoteProperty[] = [{ key: 'Font', value: ' fraunces ' }];
+      expect(noteFontOf(plain)).assertEqual('fraunces');
+      expect(noteFontOf([])).assertEqual('');
     });
   });
 }

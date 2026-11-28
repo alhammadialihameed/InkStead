@@ -114,6 +114,9 @@ import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { CatalogFonts } from '../canvas/CatalogFonts';
+import { FontOption, normalizedFont, noteFontFamily, noteFontOf, optionFor, previewWords } from '../fonts/FontChoices';
+import { fontMenuOptions, MoreFontsSheet } from '../fonts/FontSheets';
 import {
   InkButton,
   InkButtonVariant,
@@ -286,6 +289,11 @@ export struct MarkdownEditor {
   /** #184: Simple (the default) or Advanced; Simple always shows the live view, without marks. */
   @State editorMode: MdEditorMode = 'simple';
   @State modeSheet: boolean = false;
+  /** UI-27: the note's font menu's rows, and More fonts. */
+  @State noteFontRows: FontOption[] = [];
+  @State moreFontsSheet: boolean = false;
+  /** UI-27: the note's `font` property ('' without one: the reading font). */
+  @State noteFont: string = '';
   @State simpleStyle: SimpleTextStyle = 'body';
   @State title: string = '';
   @State contextLine: string = '';
@@ -377,6 +385,8 @@ export struct MarkdownEditor {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'keyboard avoid mode: %{public}s', errorText(e));
     }
+    // UI-27: the fonts this library keeps, registered, so a note in one of them draws in it.
+    this.noteFontRows = fontMenuOptions(getContext(this), this.getUIContext());
     this.load();
     this.loadCardMarks();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
@@ -569,6 +579,14 @@ export struct MarkdownEditor {
         title: { title: $r('app.string.history_title') },
         onDisappear: () => {
           this.historySheet = false;
+        }
+      }))
+      .bindSheet($$this.moreFontsSheet, this.moreFontsContent(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        title: { title: $r('app.string.fonts_more_title') },
+        onDisappear: () => {
+          this.moreFontsSheet = false;
         }
       }))
       .bindSheet($$this.modeSheet, this.modeSheetContent(), inkSheet({
@@ -835,6 +853,9 @@ export struct MarkdownEditor {
         })
       MenuItem({ content: $r('app.string.kn_present') })
         .onClick(() => this.present())
+      // UI-27 (f3-m12 "Markdown: font"; provisional: the design has it in "Text and display").
+      MenuItem({ content: $r('app.string.fonts_font'), builder: (): void => this.noteFontMenu() })
+        .id('noteFont')
       if (this.isDaily()) {
         MenuItem({ content: $r('app.string.kn_previous_daily') })
           .onClick(() => this.openAdjacentDaily(-1))
@@ -863,6 +884,79 @@ export struct MarkdownEditor {
         .onClick(() => this.trashNote())
         .id('noteTrash')
     }
+  }
+
+  /** The note's font menu: System, Monospace, Handwriting, the fonts this library keeps, More fonts…. */
+  @Builder
+  noteFontMenu() {
+    Menu() {
+      MenuItemGroup() {
+        ForEach(this.noteFontRows.filter((o: FontOption) => o.builtIn), (o: FontOption) => {
+          this.noteFontItem(o)
+        }, (o: FontOption) => o.id)
+      }
+      if (this.noteFontRows.some((o: FontOption) => !o.builtIn)) {
+        MenuItemGroup() {
+          ForEach(this.noteFontRows.filter((o: FontOption) => !o.builtIn), (o: FontOption) => {
+            this.noteFontItem(o)
+          }, (o: FontOption) => o.id)
+        }
+      }
+      MenuItem({ content: $r('app.string.fonts_more_menu') })
+        .onClick(() => {
+          this.moreFontsSheet = true;
+        })
+        .id('noteMoreFonts')
+    }
+  }
+
+  @Builder
+  noteFontItem(o: FontOption) {
+    MenuItem({ content: o.name })
+      .selected(this.noteFont.length > 0 && optionFor(this.noteFontRows, this.noteFont)?.id === o.id)
+      .selectIcon(true)
+      .contentFont({ family: o.family, size: TypeSize.body })
+      .onClick(() => this.setNoteFont(o.id))
+  }
+
+  @Builder
+  moreFontsContent() {
+    if (this.moreFontsSheet) {
+      MoreFontsSheet({
+        preview: this.title.length > 0 ? this.title : previewWords(this.session.text),
+        onPick: (id: string) => {
+          this.moreFontsSheet = false;
+          this.setNoteFont(id);
+        }
+      })
+    }
+  }
+
+  /** UI-27: the pick goes into the note's `font` property, one undoable edit; the editor draws the note in it. */
+  private setNoteFont(id: string): void {
+    // A font just downloaded joins the menu, registered.
+    this.noteFontRows = fontMenuOptions(getContext(this), this.getUIContext());
+    if (this.noteFont.length > 0 && normalizedFont(this.noteFont) === normalizedFont(id)) {
+      return;
+    }
+    const text = this.session.text;
+    const next = setFrontmatterValue(text, 'font', id);
+    if (next === text) {
+      return;
+    }
+    const caret = this.caretText();
+    const change: TextChange = diffText(text, next);
+    const shifted = caret >= change.start ? caret + change.insert.length - change.removed : caret;
+    this.noteFont = id;
+    this.applyEdit(new LineEdit(change.start, change.removed, change.insert,
+      Math.max(0, Math.min(shifted, next.length))));
+  }
+
+  /** The family the note's text draws in: its `font` property's, else the reading face for the weight. */
+  private bodyFamily(weight: number, italic: boolean): string {
+    const reading = ReadingFont.family(weight, italic);
+    return this.noteFont.length > 0 ?
+      noteFontFamily(this.noteFont, (id: string) => CatalogFonts.isRegistered(id), reading) : reading;
   }
 
   @Builder
@@ -1791,7 +1885,7 @@ export struct MarkdownEditor {
         fontSize: LengthMetrics.fp(size),
         fontWeight: weight,
         fontStyle: style.italic ? FontStyle.Italic : FontStyle.Normal,
-        fontFamily: style.code ? 'monospace' : ReadingFont.family(weight, style.italic === true)
+        fontFamily: style.code ? 'monospace' : this.bodyFamily(weight, style.italic === true)
       })
     };
   }
@@ -2871,6 +2965,7 @@ export struct MarkdownEditor {
   /** Reads the note's properties and the chips the live view draws under the title. */
   private readProps(text: string): void {
     this.props = noteProperties(text);
+    this.noteFont = noteFontOf(this.props);
     this.chipItems = propertyChips(this.props);
     const dark = this.isDark();
     // #184: Simple has no chips; the properties stay in Note info.

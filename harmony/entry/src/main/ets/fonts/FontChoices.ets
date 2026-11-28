@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { CatalogFont, KeptFont } from 'libinkstead_ohos.so';
+import { CatalogFont, KeptFont, NoteProperty } from 'libinkstead_ohos.so';
 import { formatSize } from '../common/Format';
 
 // More fonts (UI-27), the pure parts: the font menu's choices (f2-m12 "Text box: font", f3-m12 "Markdown: font"),
@@ -108,6 +108,12 @@ export function noteFontFamily(font: string, registered: (id: string) => boolean
     return builtIn;
   }
   return registered(id) ? id : reading;
+}
+
+/** A Markdown note's `font` property, without quotes; '' when it has none. */
+export function noteFontOf(props: NoteProperty[]): string {
+  const p = props.find((x: NoteProperty) => x.key.trim().toLowerCase() === 'font');
+  return p !== undefined ? p.value.trim().replace(/^["']|["']$/g, '').trim() : '';
 }
 
 // The catalog (f3-m12 "More fonts")
