@@ -491,8 +491,8 @@ private struct NewTaskPopover: View {
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
-                .inkSelected(on, in: shape, unselectedFill: colors.surfaceRaised)
-                .overlay { if !on { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
+                .background(shape.fill(on ? colors.accentContainer : colors.surfaceRaised))
+                .overlay(shape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
         }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -672,8 +672,8 @@ private struct FilterBar: View {
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
-        .inkSelected(active, in: shape, unselectedFill: colors.surfaceRaised)
-        .overlay { if !active { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
+        .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
+        .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
     }
 }
 
@@ -737,7 +737,8 @@ private struct FilterMenu: View {
                         }
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .frame(minHeight: Tokens.Size.hitTarget)
-                        .inkSelected(option.isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                            .fill(option.isOn ? colors.accentContainer : Color.clear))
                         .contentShape(Rectangle())
                     }
                     .accessibilityElement(children: .combine)

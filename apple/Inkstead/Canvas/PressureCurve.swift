@@ -152,7 +152,7 @@ struct PressureCurveCards: View {
             VStack(spacing: Tokens.Spacing.s2) {
                 PressureCurveGraph(table: PenPressure.makeTable(c.rawValue),
                                    line: selected ? colors.accent : colors.onSurfaceMuted,
-                                   axis: colors.outline)
+                                   axis: colors.outline) // outline-ok: the graph's axis, decoration
                     .frame(width: 64, height: 60)
                     .accessibilityHidden(true)
                 Text(verbatim: c.title)

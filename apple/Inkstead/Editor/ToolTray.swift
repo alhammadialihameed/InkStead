@@ -53,7 +53,7 @@ struct ToolTray: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1)
+                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1) // outline-ok: the tray's container; its tools have their own
         )
         .padding(placement.isVertical ? .vertical : .horizontal, Tokens.Spacing.s2)
         .accessibilityElement(children: .contain)
@@ -267,7 +267,7 @@ struct ToolOptionsBar: View {
             .background(
                 Capsule().fill(colors.surfaceRaised)
             )
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the phone bar's container
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("toolOptions")
     }
@@ -384,7 +384,7 @@ struct PhoneToolBar: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
         )
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the fan's container
     }
 
     /// At the accessibility sizes the sheets open full height: the large text needs the room, and
@@ -906,7 +906,7 @@ struct ColorSwatch: View {
             Circle()
                 .fill(entry.color)
                 .frame(width: size, height: size)
-                .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outline,
+                .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outlineStrong,
                                                lineWidth: sinksIntoTray ? 2 : 1))
                 .padding(3)
                 .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))

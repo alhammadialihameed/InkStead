@@ -1256,7 +1256,7 @@ private struct SelectionBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the edge of a floating card; its controls have their own
         )
     }
 }

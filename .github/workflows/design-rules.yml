@@ -37,3 +37,6 @@ jobs:
 
       - name: A selected state is fill and accent edge, never the fill alone (DS-1)
         run: python tools/design/check_selected_edge.py
+
+      - name: A control's edge is never `outline` alone (editor and InkDesign)
+        run: python tools/design/check_outline_edges.py

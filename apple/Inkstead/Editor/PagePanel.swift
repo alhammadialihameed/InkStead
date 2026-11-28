@@ -118,7 +118,7 @@ struct PagePanel: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .strokeBorder(colors.outline, lineWidth: 1)
+                        .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: a card around the panel's section, not a control
                 )
         }
         .accessibilityIdentifier(id)
@@ -328,7 +328,7 @@ private struct StripCell: View {
                     .padding(isCurrent ? 2.5 : 1)
                     .background(
                         RoundedRectangle(cornerRadius: isCurrent ? 6 : 5)
-                            .fill(isCurrent ? colors.accent : colors.outline)
+                            .fill(isCurrent ? colors.accent : colors.outlineStrong)
                     )
                     .padding(isCurrent ? 0 : 1.5)
                     .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
@@ -400,7 +400,7 @@ private struct PageCell: View {
                 PageThumbnail(model: model, page: page)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outline, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
+                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outlineStrong, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
                     )
                     .overlay(alignment: .topLeading) {
                         FindCountBadge(count: model.findCounts[page.id] ?? 0).offset(x: -6, y: -6)

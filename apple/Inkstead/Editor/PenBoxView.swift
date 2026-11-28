@@ -40,7 +40,7 @@ struct PenBoxView: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(colors.outline, lineWidth: 1)
+                        .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the pen box panel's container
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("penBox")
@@ -167,7 +167,7 @@ struct PenBoxView: View {
                         .frame(width: 52, height: 58)
                         .overlay(
                             RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                                .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         )
                 }
                 .accessibilityLabel("Save current pen")

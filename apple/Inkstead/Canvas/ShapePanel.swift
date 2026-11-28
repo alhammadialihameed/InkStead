@@ -111,7 +111,7 @@ struct ShapeOptions: View {
                 } label: {
                     Image(systemName: "circle.slash")
                         .frame(width: 36, height: 36)
-                        .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outline, lineWidth: 2))
+                        .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outlineStrong, lineWidth: 2))
                         .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 }
                 .accessibilityLabel(CanvasL10n.tr("No fill"))
@@ -122,7 +122,7 @@ struct ShapeOptions: View {
                     } label: {
                         Circle()
                             .fill(fill.entry.color.opacity(fill.entry.name == "White" ? 1 : 0.35))
-                            .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                            .overlay(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
                             .frame(width: 30, height: 30)
                             .padding(3)
                             .overlay(Circle().strokeBorder(model.shapeFill == fill.hex ? colors.accent : Color.clear, lineWidth: 2))

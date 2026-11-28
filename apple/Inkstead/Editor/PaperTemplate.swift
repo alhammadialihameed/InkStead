@@ -109,7 +109,7 @@ struct TemplatePreview: View {
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outlineStrong, lineWidth: 1)
         )
         .accessibilityHidden(true)
     }

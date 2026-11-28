@@ -273,7 +273,7 @@ struct TemplatePickerSheet: View {
         } label: {
             Circle()
                 .fill(Color(uiColor: PaperColors.uiColor(hex)))
-                .overlay(Circle().strokeBorder(selected ? Color.clear : colors.outline, lineWidth: 1))
+                .overlay(Circle().strokeBorder(selected ? Color.clear : colors.outlineStrong, lineWidth: 1))
                 .frame(width: 30, height: 30)
                 .padding(4)
                 .overlay(Circle().strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 2))
@@ -353,7 +353,7 @@ struct FlowChips: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 34)
                     .background(Capsule().fill(on ? colors.onSurface : colors.surfaceRaised))
-                    .overlay(Capsule().strokeBorder(on ? Color.clear : colors.outline, lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(on ? Color.clear : colors.outlineStrong, lineWidth: 1))
                     .contentShape(Capsule())
             }
             .accessibilityAddTraits(on ? .isSelected : [])
