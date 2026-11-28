@@ -243,6 +243,54 @@
     {
       "name": "t9_handwritten",
       "value": "مكتوبة بخط اليد، تظهر بنصها المقروء: لا تستطيع القائمة هنا قصّ الحبر من الصفحة."
+    },
+    {
+      "name": "t9_views",
+      "value": "العروض"
+    },
+    {
+      "name": "t9_in_an_hour",
+      "value": "بعد ساعة"
+    },
+    {
+      "name": "t9_pick_date",
+      "value": "اختر تاريخًا…"
+    },
+    {
+      "name": "t9_reminder_moved",
+      "value": "نُقل التذكير"
+    },
+    {
+      "name": "t9_week_n",
+      "value": "الأسبوع %d"
+    },
+    {
+      "name": "t9_go_to_date",
+      "value": "الانتقال إلى تاريخ…"
+    },
+    {
+      "name": "t9_date",
+      "value": "التاريخ"
+    },
+    {
+      "name": "t9_kept_in",
+      "value": "محفوظة في %s"
+    },
+    {
+      "name": "t9_open_page",
+      "value": "فتح الصفحة %d"
+    },
+    {
+      "name": "t9_show_in_todo",
+      "value": "إظهار في todo.txt"
+    },
+    {
+      "name": "t9_mark_done",
+      "value": "وضع علامة كمنجزة"
+    },
+    {
+      "name": "t9_mark_open",
+      "value": "وضع علامة كغير منجزة"
     }
   ]
 }

@@ -58,7 +58,7 @@
     },
     {
       "name": "cg_correct_hint",
-      "value": "Type the right text. The ink on the page stays as you wrote it."
+      "value": "Only the reading changes; the ink stays as you wrote it. Search and reminders use the reading."
     },
     {
       "name": "cg_correct_unknown",
@@ -235,6 +235,18 @@
     {
       "name": "reader_mark_highlight",
       "value": "Highlight"
+    },
+    {
+      "name": "cg_correct_title",
+      "value": "Correct the reading"
+    },
+    {
+      "name": "cg_correct_ink",
+      "value": "Your handwriting"
+    },
+    {
+      "name": "cg_correct_was",
+      "value": "Was read as “%s”."
     }
   ]
 }

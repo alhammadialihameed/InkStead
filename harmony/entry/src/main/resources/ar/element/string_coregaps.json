@@ -58,7 +58,7 @@
     },
     {
       "name": "cg_correct_hint",
-      "value": "اكتب النص الصحيح. يبقى الحبر على الصفحة كما كتبته."
+      "value": "تتغير القراءة فقط، ويبقى الحبر كما كتبته. يستخدم البحث والتذكيرات القراءة."
     },
     {
       "name": "cg_correct_unknown",
@@ -235,6 +235,18 @@
     {
       "name": "reader_mark_highlight",
       "value": "تظليل"
+    },
+    {
+      "name": "cg_correct_title",
+      "value": "تصحيح القراءة"
+    },
+    {
+      "name": "cg_correct_ink",
+      "value": "خط يدك"
+    },
+    {
+      "name": "cg_correct_was",
+      "value": "قُرئ على أنه «%s»."
     }
   ]
 }

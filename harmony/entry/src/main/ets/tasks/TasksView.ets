@@ -38,8 +38,11 @@ import {
   taskTextOf,
   toggleBand,
   topFolderOf,
+  priorityLetter,
   viewFilters
 } from './TaskFlow9';
+import { TodoView } from './TodoView';
+import { CalendarView } from './CalendarView';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
@@ -126,6 +129,9 @@ export struct TasksView {
   @State pickerNote: string = '';
   @State detail: TaskItem | undefined = undefined;
   @State detailSheet: boolean = false;
+  /** The inspector's todo.txt line and where the task is kept. */
+  @State detailLine: string = '';
+  @State detailKept: string = '';
   @State pickerSheet: boolean = false;
   /** Flow 9, Main: "Correct" under "Read as" for a handwritten task. */
   @State correctSheet: boolean = false;
@@ -134,6 +140,8 @@ export struct TasksView {
   @State correctBusy: boolean = false;
   @State correctFailed: boolean = false;
   @State pickerFields: TaskFields = { priority: 0 };
+  /** T4: 'todo' or 'calendar' while that file view shows inside Tasks; '' for the tasks. */
+  @State fileView: string = '';
   @State notificationsOff: boolean = false;
   @State missed: Reminder[] = [];
   @State newTask: string = '';
@@ -186,6 +194,15 @@ export struct TasksView {
 
   build() {
     Column() {
+      // Flow 9 T4 (Ali, 27 Nov 2026): todo.txt and calendar.txt open from the Views menu, inside Tasks, with Back.
+      if (this.fileView.length > 0) {
+        this.fileViewHead()
+        if (this.fileView === 'todo') {
+          TodoView()
+        } else {
+          CalendarView()
+        }
+      } else {
       this.headBar()
       if (this.notificationsOff && !this.notificationsClosed) {
         this.notificationsBanner()
@@ -228,6 +245,7 @@ export struct TasksView {
         .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s12))
         .id('taskList')
       }
+      }
     }
     .width('100%')
     .layoutWeight(1)
@@ -252,7 +270,7 @@ export struct TasksView {
     }))
     .bindSheet($$this.correctSheet, this.correctContent(), inkSheet({
       height: SheetSize.MEDIUM,
-      title: { title: $r('app.string.cg_correct') },
+      title: { title: $r('app.string.cg_correct_title') },
       onDisappear: () => {
         this.correctSheet = false;
       }
@@ -282,6 +300,13 @@ export struct TasksView {
           }
         })
       }
+      InkToolbarButton({
+        icon: IconPaths.listView,
+        label: $r('app.string.t9_views'),
+        controlId: 'tasksViews',
+        hasMenu: true,
+        menu: (): void => this.filesMenu()
+      })
       if (this.currentName.length > 0) {
         InkToolbarButton({
           icon: IconPaths.more,
@@ -316,6 +341,44 @@ export struct TasksView {
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
+  }
+
+  /** The file views' head: Back to Tasks and the file's name. */
+  @Builder
+  fileViewHead() {
+    Row({ space: Spacing.s2 }) {
+      InkToolbarButton({
+        icon: IconPaths.back,
+        label: $r('app.string.back'),
+        controlId: 'tasksFileBack',
+        onTap: () => {
+          this.fileView = '';
+        }
+      })
+      Text(this.fileView === 'todo' ? $r('app.string.kn_todo') : $r('app.string.kn_calendar'))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s1, Spacing.s1))
+  }
+
+  /** T4: the Views menu: the plain-text files the tasks also live in. */
+  @Builder
+  filesMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.kn_todo') })
+        .onClick(() => {
+          this.fileView = 'todo';
+        })
+        .id('viewsTodo')
+      MenuItem({ content: $r('app.string.kn_calendar') })
+        .onClick(() => {
+          this.fileView = 'calendar';
+        })
+        .id('viewsCalendar')
+    }
   }
 
   @Builder
@@ -756,10 +819,19 @@ export struct TasksView {
         })
         Row() {
           if (t.priority > 0) {
-            InkIcon({ path: KIcons.flag, color: this.priorityColor(t.priority), iconSize: 14 })
+            // Flow 9 T1: the priority as its letter, in the band's colour (the letter, not the colour, says it).
+            Text(priorityLetter(t.priority))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.priorityColor(t.priority))
+              .textAlign(TextAlign.Center)
+              .width(18)
+              .height(18)
+              .borderRadius(Radius.s)
+              .border({ width: 1, color: this.priorityColor(t.priority) })
           }
         }
-        .width(18)
+        .width(22)
         .accessibilityText(t.priority > 0 ? this.priorityText(t.priority) : '')
       }
       .padding(edges(0, Spacing.s3, 0, 0))
@@ -833,72 +905,159 @@ export struct TasksView {
     this.changed();
   }
 
+  /**
+   * The task inspector (flow 9 T2, Ali 2026-11-27): tapping a task opens it here instead of jumping
+   * to its note. Its ink and reading with Correct the reading, Date / Remind me / Repeat / Priority
+   * (each opens the picker), tags and projects, the todo.txt line, where it is kept, and Open +
+   * Mark as done.
+   */
   @Builder
   detailContent() {
-    Column({ space: Spacing.s3 }) {
-      if (this.detail !== undefined) {
-        Text((this.detail as TaskItem).text.length === 0 && (this.detail as TaskItem).source === 'notebook' ?
-          $r('app.string.kn_notebook_checkbox') : (this.detail as TaskItem).text)
-          .fontSize(TypeSize.title)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
+    Scroll() {
+      Column({ space: Spacing.s3 }) {
+        if (this.detail !== undefined) {
+          if (this.inkOf(this.detail) !== null) {
+            TaskInkView({
+              shape: this.inkOf(this.detail) as TaskInkShape,
+              lineHeight: 40,
+              dim: (this.detail as TaskItem).done,
+              label: ''
+            })
+              .accessibilityText($r('app.string.cg_correct_ink'))
+              .id('taskInspectorInk')
+          } else {
+            Text((this.detail as TaskItem).text.length === 0 && (this.detail as TaskItem).source === 'notebook' ?
+              $r('app.string.kn_notebook_checkbox') : (this.detail as TaskItem).text)
+              .fontSize(TypeSize.title)
+              .fontWeight(FontWeights.title)
+              .fontColor(this.c().onSurface)
+              .width('100%')
+          }
+          // What the handwriting was read as, and Correct the reading (T3).
+          if ((this.detail as TaskItem).source === 'notebook' && (this.detail as TaskItem).text.length > 0 &&
+            (this.detail as TaskItem).objectId !== undefined && (this.detail as TaskItem).objectId !== null) {
+            Row({ space: Spacing.s2 }) {
+              Text(this.strOf('r2_read_as', (this.detail as TaskItem).text))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+                .layoutWeight(1)
+                .id('taskReadAs')
+              InkButton({
+                label: $r('app.string.cg_correct_title'),
+                variant: InkButtonVariant.QUIET,
+                controlId: 'taskCorrect',
+                onTap: () => this.openCorrect()
+              })
+            }
+            .width('100%')
+            .padding(Spacing.s2)
+            .borderRadius(Radius.m)
+            .backgroundColor(this.c().surfaceSunken)
+          }
+          Column() {
+            this.inspectorRow(KIcons.calendar, $r('app.string.t9_date'), this.detailDue(), 'taskInspectorDate')
+            this.inspectorRow(KIcons.bell, $r('app.string.t9_remind_me'), this.detailReminder(), 'taskInspectorRemind')
+            this.inspectorRow(KIcons.repeat, $r('app.string.kn_repeat'), (this.detail as TaskItem).recurrence ?? '',
+              'taskInspectorRepeat')
+            this.inspectorRow(KIcons.flag, $r('app.string.kn_priority'), (this.detail as TaskItem).priority > 0 ?
+              `${priorityLetter((this.detail as TaskItem).priority)} · ${this.priorityText((this.detail as TaskItem).priority)}` :
+              '', 'taskInspectorPriority')
+          }
           .width('100%')
-        // Flow 9, Main: what the handwriting was read as, and Correct.
-        if ((this.detail as TaskItem).source === 'notebook' && (this.detail as TaskItem).text.length > 0 &&
-          (this.detail as TaskItem).objectId !== undefined && (this.detail as TaskItem).objectId !== null) {
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceRaised)
+          if (this.detailTags().length > 0) {
+            this.detailRow(KIcons.list, $r('app.string.t9_tags_projects'), this.detailTags())
+          }
+          // The todo.txt line as written, or where a note's task is kept.
+          if ((this.detail as TaskItem).source === 'todotxt' && this.detailLine.length > 0) {
+            Column({ space: 2 }) {
+              Text($r('app.string.t9_written_todo'))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+              Text(this.detailLine)
+                .fontSize(TypeSize.footnote)
+                .fontFamily('monospace')
+                .fontColor(this.c().onSurface)
+                .direction(Direction.Ltr)
+                .id('taskInspectorLine')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+          }
+          Text(this.detailKept)
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+            .id('taskInspectorKept')
           Row({ space: Spacing.s2 }) {
-            Text(this.strOf('r2_read_as', (this.detail as TaskItem).text))
-              .fontSize(TypeSize.footnote)
-              .fontColor(this.c().onSurfaceMuted)
-              .layoutWeight(1)
-              .id('taskReadAs')
             InkButton({
-              label: $r('app.string.cg_correct'),
-              variant: InkButtonVariant.QUIET,
-              controlId: 'taskCorrect',
-              onTap: () => this.openCorrect()
+              label: this.openLabel(),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'taskInspectorOpen',
+              onTap: () => this.openSource()
+            })
+            Blank()
+            InkButton({
+              label: (this.detail as TaskItem).done ? $r('app.string.t9_mark_open') : $r('app.string.t9_mark_done'),
+              variant: InkButtonVariant.PRIMARY,
+              controlId: 'taskInspectorDone',
+              onTap: () => {
+                const t = this.detail as TaskItem;
+                this.detailSheet = false;
+                this.setDone(t, !t.done);
+              }
             })
           }
           .width('100%')
-          .padding(Spacing.s2)
-          .borderRadius(Radius.m)
-          .backgroundColor(this.c().surfaceSunken)
         }
-        this.detailRow(KIcons.calendar, $r('app.string.kn_due'), this.detailDue())
-        this.detailRow(KIcons.bell, $r('app.string.kn_reminder'), (this.detail as TaskItem).reminder ?? '—')
-        this.detailRow(KIcons.repeat, $r('app.string.kn_repeat'), (this.detail as TaskItem).recurrence ?? '—')
-        this.detailRow(KIcons.flag, $r('app.string.kn_priority'), (this.detail as TaskItem).priority > 0 ?
-          `${(this.detail as TaskItem).priority}` : '—')
-        this.detailRow(KIcons.list, $r('app.string.kn_tags'), (this.detail as TaskItem).tags
-          .concat((this.detail as TaskItem).projects).concat((this.detail as TaskItem).contexts).join(' '))
-        Row({ space: Spacing.s2 }) {
-          InkButton({
-            label: $r('app.string.kn_open_source'),
-            variant: InkButtonVariant.SECONDARY,
-            onTap: () => this.openSource()
-          })
-          Blank()
-          InkButton({
-            label: $r('app.string.kn_edit_dates'),
-            variant: InkButtonVariant.PRIMARY,
-            onTap: () => this.editDates()
-          })
-        }
-        .width('100%')
       }
+      .width('100%')
+      .padding(Spacing.s4)
+    }
+    .scrollBar(BarState.Auto)
+    .edgeEffect(EdgeEffect.None)
+  }
+
+  /** One of Date, Remind me, Repeat and Priority: a 48 vp row that opens the picker. */
+  @Builder
+  inspectorRow(icon: string, label: Resource, value: string, id: string) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, color: this.c().onSurfaceMuted, iconSize: 18 })
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(value.length > 0 ? value : '—')
+        .fontSize(TypeSize.subhead)
+        .fontColor(value.length > 0 ? this.c().onSurface : this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: '55%' })
+      InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16, directional: true })
     }
     .width('100%')
-    .padding(Spacing.s4)
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+    .accessibilityGroup(true)
+    .onClick(() => this.editDates())
+    .id(id)
   }
 
   /** The words the task was read as, each to type again; the ink stays as written. */
   @Builder
   correctContent() {
     Column({ space: Spacing.s3 }) {
-      Text($r('app.string.cg_correct_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .width('100%')
+      // T3 (Ali 2026-11-27): the ink on top, as written, so the reading can be checked against it.
+      if (this.detail !== undefined && this.inkOf(this.detail) !== null) {
+        TaskInkView({
+          shape: this.inkOf(this.detail) as TaskInkShape,
+          lineHeight: 40,
+          label: ''
+        })
+          .accessibilityText($r('app.string.cg_correct_ink'))
+          .id('taskCorrectInk')
+      }
       if (this.correctWords.length === 0) {
         Text($r('app.string.cg_correct_unknown'))
           .fontSize(TypeSize.body)
@@ -923,11 +1082,21 @@ export struct TasksView {
           })
             .width('100%')
         }, (w: TaskWord, i: number) => `${i}/${w.strokes.join(',')}`)
+        Text($r('app.string.cg_correct_was', this.correctWords.map((w: TaskWord) => w.text).join(' ')))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .id('taskCorrectWas')
         Text($r('app.string.cg_correct_empty'))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .width('100%')
       }
+      // The design's hint under the fields.
+      Text($r('app.string.cg_correct_hint'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
       if (this.correctFailed) {
         Text($r('app.string.toast_failed'))
           .fontSize(TypeSize.caption)
@@ -1361,7 +1530,60 @@ export struct TasksView {
 
   private openDetail(t: TaskItem): void {
     this.detail = t;
+    this.detailLine = t.source === 'todotxt' ? this.lineOf(t) : '';
+    this.detailKept = this.keptText(t);
     this.detailSheet = true;
+  }
+
+  private lineOf(t: TaskItem): string {
+    try {
+      const lines = Knowledge.of(getContext(this)).openText(t.path).text().split('\n');
+      return t.line >= 0 && t.line < lines.length ? lines[t.line].replace(/\r$/, '') : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Where the task is kept: with page N of a notebook, or the note or file and its line. */
+  private keptText(t: TaskItem): string {
+    if (t.source === 'notebook') {
+      const place = taskPlace(appLibrary(getContext(this)), t, AppSettings.isRtl());
+      const book = t.path.split('/').pop() ?? t.path;
+      const name = book.toLowerCase().endsWith('.ink') ? book.substring(0, book.length - 4) : book;
+      return place !== undefined && place.number > 0 ?
+        getContext(this).resourceManager.getStringByNameSync('cg_saved_with_page', place.number, name) :
+        getContext(this).resourceManager.getStringByNameSync('cg_saved_with_notebook', name);
+    }
+    return getContext(this).resourceManager.getStringByNameSync('t9_kept_in', this.whereLabel(t));
+  }
+
+  /** Open page N, Open note, or Show in todo.txt. */
+  private openLabel(): Resource {
+    const t = this.detail;
+    if (t !== undefined && t.source === 'todotxt') {
+      return $r('app.string.t9_show_in_todo');
+    }
+    if (t !== undefined && t.source === 'notebook') {
+      const place = taskPlace(appLibrary(getContext(this)), t, AppSettings.isRtl());
+      if (place !== undefined && place.number > 0) {
+        return $r('app.string.t9_open_page', place.number);
+      }
+    }
+    return $r('app.string.kn_open_source');
+  }
+
+  private detailReminder(): string {
+    const r = this.detail?.reminder;
+    if (r === undefined || r === null || r.length < 10) {
+      return '';
+    }
+    const day = weekdayDateLabel(r.substring(0, 10), AppSettings.languageTag());
+    return r.length >= 16 ? `${day}, ${r.substring(11, 16)}` : day;
+  }
+
+  private detailTags(): string {
+    const t = this.detail;
+    return t === undefined ? '' : t.tags.concat(t.projects).concat(t.contexts).join(' ');
   }
 
   private openSource(): void {
