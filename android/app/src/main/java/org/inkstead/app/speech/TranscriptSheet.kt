@@ -475,6 +475,13 @@ private fun ColumnScope.TranscriptBody(
                     onSeek = onPlayFrom,
                     onCueMenu = { cueMenu = it },
                     menuCue = cueMenu?.takeIf { it.index in r },
+                    editingCue = editing?.takeIf { it.index in r },
+                    onSaveEdit = { text ->
+                        val cue = editing
+                        editing = null
+                        if (cue != null) update({ editTranscriptCue(audio, cue.index, text, settings.pauseMs) })
+                    },
+                    onCancelEdit = { editing = null },
                     marks = AudioTimeline.marksBetween(
                         recording,
                         if (p == 0) 0 else first.startMs,
@@ -535,12 +542,6 @@ private fun ColumnScope.TranscriptBody(
         Spacer(Modifier.weight(1f))
     }
 
-    editing?.let { cue ->
-        EditDialog(stringResource(R.string.transcript_edit_cue), cue.text, onDismiss = { editing = null }) { text ->
-            editing = null
-            update({ editTranscriptCue(audio, cue.index, text, settings.pauseMs) })
-        }
-    }
     naming?.let { sp ->
         val parts = t?.let { tr -> SpeechLogic.paragraphs(tr.cues).count { r -> tr.cues[r.first].speaker == sp.key } } ?: 0
         NameSpeakerDialog(sp, parts, onDismiss = { naming = null }) { name ->
@@ -573,6 +574,10 @@ private fun Paragraph(
     menu: @Composable () -> Unit,
     /** The marked moments said in this paragraph, numbered as on the waveform (flow 5). */
     marks: List<Pair<Int, Long>> = emptyList(),
+    /** The cue being edited in place (flow 5: the passage becomes a field with Cancel and Save). */
+    editingCue: TranscriptCue? = null,
+    onSaveEdit: (String) -> Unit = {},
+    onCancelEdit: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val rtlUi = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -632,6 +637,24 @@ private fun Paragraph(
             }
             Spacer(Modifier.weight(1f))
             Text(time, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        if (editingCue != null) {
+            var text by remember(editingCue.index) { mutableStateOf(editingCue.text) }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkTextField(
+                    text,
+                    { text = it },
+                    stringResource(R.string.transcript_edit_cue),
+                    showLabel = false,
+                    lines = 3,
+                    modifier = Modifier.fillMaxWidth().testTag("transcriptEditField"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    InkButton(stringResource(R.string.cancel), onCancelEdit, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.voice_save), { onSaveEdit(text.trim()) }, enabled = text.isNotBlank(), modifier = Modifier.testTag("transcriptEditSave"))
+                }
+            }
+            return@Column
         }
         Box {
             val rtl = SpeechLogic.isRtl(cues[range.first].text)
@@ -835,18 +858,6 @@ private fun NameSpeakerDialog(speaker: TranscriptSpeaker, parts: Int, onDismiss:
         confirmButton = {
             InkButton(pluralStringResource(R.plurals.transcript_rename_all, parts, parts), { value.trim().takeIf { it.isNotEmpty() }?.let(onSave) ?: onDismiss() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("renameSpeaker"))
         },
-        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
-    )
-}
-
-@Composable
-private fun EditDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var value by remember { mutableStateOf(initial) }
-    InkAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { InkTextField(value, { value = it }, title, showLabel = false, lines = 2) },
-        confirmButton = { InkButton(stringResource(R.string.voice_save), { onSave(value) }, style = InkButtonStyle.Quiet) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
