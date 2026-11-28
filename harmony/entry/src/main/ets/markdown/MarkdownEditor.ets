@@ -255,7 +255,7 @@ function headingLevelOf(line: string): number {
 export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string = Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -2835,6 +2835,17 @@ export struct MarkdownEditor {
 
   private usesSidePanel(): boolean {
     return this.breakpoint === Breakpoints.LG;
+  }
+
+  /** HDS sizes: note info stays open across a fold or rotation, as a side panel or as a sheet. */
+  private keepInfo(): void {
+    if (this.infoOpen && !this.usesSidePanel()) {
+      this.infoOpen = false;
+      this.infoSheet = true;
+    } else if (this.infoSheet && this.usesSidePanel()) {
+      this.infoSheet = false;
+      this.infoOpen = true;
+    }
   }
 
   /** The wide title bar (the views on a track); while a fold splits the editor, the compact one with a menu. */

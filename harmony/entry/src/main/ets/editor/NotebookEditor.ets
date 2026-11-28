@@ -220,7 +220,7 @@ interface MoreRow {
 @Component
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string = Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
@@ -5245,6 +5245,28 @@ export struct NotebookEditor {
 
   private usesPanel(): boolean {
     return this.breakpoint !== Breakpoints.SM;
+  }
+
+  /**
+   * HDS sizes: a fold, unfold or rotation keeps what was open. The pages panel and its sheet, and
+   * More's popover and sheet, are the same thing in two forms; the open one changes form.
+   */
+  private keepPanels(): void {
+    if (!this.usesPanel() && this.panelOpen) {
+      this.panelOpen = false;
+      this.overviewSheet = true;
+    } else if (this.usesPanel() && this.overviewSheet) {
+      this.overviewSheet = false;
+      this.panelOpen = true;
+    }
+    const phone = this.breakpoint === Breakpoints.SM;
+    if (phone && this.moreOpen) {
+      this.moreOpen = false;
+      this.moreSheet = true;
+    } else if (!phone && this.moreSheet) {
+      this.moreSheet = false;
+      this.moreOpen = true;
+    }
   }
 
   private text(res: Resource, fallback: string): string {
