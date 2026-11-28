@@ -99,6 +99,14 @@ final class PDFPanelsUITests: XCTestCase {
         let chevron = app.buttons["pdf.pages.menu"].firstMatch
         XCTAssertTrue(chevron.waitForExistence(timeout: 5), "no page menu under the pages")
         XCTAssertEqual(chevron.label, "Page 1 menu")
+        // Measured at full height: iOS 26 draws a half-height sheet a little smaller (the 402 pt layout in a 386 pt
+        // sheet), so 44 pt read as 42.25 there (r20b). The system grabber toggles the height.
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        if grabber.exists, (grabber.value as? String) == "Half screen" {
+            grabber.tap()
+            let full = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Half screen"), object: grabber)
+            _ = XCTWaiter().wait(for: [full], timeout: 3)
+        }
         XCTAssertGreaterThanOrEqual(chevron.frame.width, 44, "the chevron is under 44 pt")
         chevron.tap()
         XCTAssertTrue(app.buttons["Bookmark page"].firstMatch.waitForExistence(timeout: 5), "no Bookmark page")
