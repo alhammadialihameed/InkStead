@@ -452,12 +452,8 @@ extension LargeTextRTLUITests {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
-        app.buttons["library.new"].firstMatch.tap()
-        let more2 = app.buttons["new.more"].firstMatch
-        if more2.waitForExistence(timeout: 5) { more2.tap() }
-        let web = app.buttons["new.webPage"].firstMatch
-        XCTAssertTrue(web.waitForExistence(timeout: 5), "no Web page in New")
-        web.tap()
+        // By its id or its Arabic words: in New's nested More the id isn't always exposed (M12d).
+        LibraryTestSteps.newItem(app, "new.webPage").tap()
         let saveWeb = app.buttons["web.save"].firstMatch
         XCTAssertTrue(saveWeb.waitForExistence(timeout: 5), "Save this web page did not open")
         let window = app.windows.firstMatch.frame

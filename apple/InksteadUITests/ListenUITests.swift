@@ -40,11 +40,13 @@ final class ListenUITests: XCTestCase {
 
         let play = app.buttons["listen.play"].firstMatch
         play.tap()
-        // Reading starts, or the device has no voice for the note's language: either is said.
-        let pause = app.buttons["Pause"].firstMatch
+        // Reading starts (the button, still listen.play, says Pause), or the note has nothing to read or the device
+        // no voice for its language: either is said. Both polled: the failure can come late.
         let failure = app.staticTexts["listen.failure"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: 15) || failure.exists, "Play did nothing")
-        if pause.exists { pause.tap() }
+        let said = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in play.label == "Pause" || failure.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [said], timeout: 15), .completed, "Play did nothing (\(play.label))")
+        if play.label == "Pause" { play.tap() }
 
         app.buttons["listen.close"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["listen.panel"].firstMatch.waitForNonExistence(timeout: 5), "Close did not close it")

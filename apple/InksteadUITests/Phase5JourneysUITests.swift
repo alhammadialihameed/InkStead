@@ -124,8 +124,10 @@ final class Phase5JourneysUITests: XCTestCase {
         // An excerpt of the page into a note.
         tap(app.buttons["pdf.annotate"], "no Annotate")
         tap(app.buttons["pdf.tool.excerpt"], "no excerpt tool")
-        let from = pages.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.35))
-        from.press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.55)))
+        // Inside the page: on an iPad in landscape the page sits in the middle with margins beside it, which take no
+        // loop (M12d iPad: no excerpt from a drag starting at 0.2).
+        let from = pages.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.35))
+        from.press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.55)))
         // Send to… a new note: the excerpt with its link back to the page.
         tap(app.buttons["excerpt.send"], "no Send to… for the excerpt")
         tap(app.descendants(matching: .any)["notePicker.newNote"], "no New note… in Send to")
@@ -260,15 +262,27 @@ final class Phase5JourneysUITests: XCTestCase {
 
     @MainActor
     private func backToLibrary(_ app: XCUIApplication) {
-        for id in ["editor.back", "markdown.back"] {
-            let back = app.buttons[id].firstMatch
-            if back.exists { back.tap(); return }
+        // Back, one screen at a time, until the tabs (iPhone) or the sidebar (iPad) show: from the excerpt's new note
+        // the reader and All notes are still behind it (M12d iPhone: no Study tab after one Back).
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        func atLibrary() -> Bool {
+            if tablet { return app.descendants(matching: .any)["sidebar.allNotes"].exists || app.buttons["settings.open"].exists }
+            let tabs = app.tabBars.firstMatch
+            return tabs.exists && tabs.isHittable
         }
-        // A reader (PDF, the excerpt's new note): its bar's first button goes back.
-        let bar = app.navigationBars.firstMatch.buttons.firstMatch
-        if bar.exists { bar.tap() }
-        _ = waitUntil(timeout: 5) { app.buttons["settings.open"].exists || app.descendants(matching: .any)["sidebar.allNotes"].exists }
-        if !app.buttons["settings.open"].exists { LibraryTestSteps.goBack(app) }
+        for _ in 0..<5 where !atLibrary() {
+            if let back = ["editor.back", "markdown.back"].map({ app.buttons[$0].firstMatch }).first(where: { $0.exists && $0.isHittable }) {
+                back.tap()
+            } else if app.navigationBars.buttons["BackButton"].firstMatch.exists {
+                app.navigationBars.buttons["BackButton"].firstMatch.tap()
+            } else if app.navigationBars.firstMatch.buttons.firstMatch.exists {
+                // A reader (PDF, the excerpt's new note): its bar's first button goes back.
+                app.navigationBars.firstMatch.buttons.firstMatch.tap()
+            } else {
+                break
+            }
+            _ = waitUntil(timeout: 3) { atLibrary() }
+        }
     }
 
     @MainActor

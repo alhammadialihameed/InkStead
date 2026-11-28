@@ -178,7 +178,9 @@ final class AccessibilityUITests: XCTestCase {
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
-                let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
+                let element = issue.element.map {
+                    (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame, enabled: $0.isEnabled)
+                }
                 if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
                 if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
@@ -187,6 +189,12 @@ final class AccessibilityUITests: XCTestCase {
                 // reads as low contrast. Scrolled into view it passes.
                 if issue.auditType == .contrast, let label = element?.label, contrastMeasured.contains(label) {
                     print("[\(screen)] contrast skipped, measured by hand: '\(label)'")
+                    return true
+                }
+                // A disabled control is dimmed on purpose; WCAG 1.4.3 leaves inactive components out (M12d: Sources' Add
+                // before an address is typed).
+                if issue.auditType == .contrast, let element, !element.enabled {
+                    print("[\(screen)] contrast skipped, disabled: '\(element.id)' '\(element.label)'")
                     return true
                 }
                 if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {
@@ -300,9 +308,7 @@ extension AccessibilityUITests {
         }
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let settings = app.buttons["settings.open"].firstMatch
-        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
-        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
+        XCTAssertTrue(m12Settings(app).waitForExistence(timeout: 5), "app did not start (no Settings)")
         let types: XCUIAccessibilityAuditType = largest ? Self.defaultSize.union([.dynamicType, .textClipped]) : Self.defaultSize
         let size = (largest ? "largest text, " : "") + language
         var issues: [String] = []
@@ -336,6 +342,8 @@ extension AccessibilityUITests {
         }
 
         // A notebook: Listen and Cards from this note in the side panel, Views and Sources, Ask during a recording.
+        // On an iPad the content column still shows Study: All notes first (M12d iPad: "no notebook in All notes").
+        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showAllNotes(app) }
         PhoneLibrary.openNotebook(app)
         let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the notebook")
@@ -446,14 +454,32 @@ extension AccessibilityUITests {
         app.swipeDown(velocity: .fast)
     }
 
+    /// Settings. On an iPad it sits on the sidebar's sync card, which at the accessibility sizes is the list's last
+    /// section: in the tree only once the list is scrolled to it (M12d iPad: "app did not start" at the largest size).
+    @MainActor
+    private func m12Settings(_ app: XCUIApplication) -> XCUIElement {
+        let settings = app.buttons["settings.open"].firstMatch
+        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        if !(settings.exists && settings.isHittable), PhoneLibrary.usesTabletShell(app) {
+            _ = SidebarList.row(app, "settings.open")
+        }
+        return settings
+    }
+
     /// Settings › Speech and AI › AI › AI features on, then Done; by identifiers, so in every language.
     @MainActor
     private func m12TurnOnAI(_ app: XCUIApplication) {
-        app.buttons["settings.open"].firstMatch.tap()
+        m12Settings(app).tap()
         let group = app.buttons["settings.group.audio"].firstMatch
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        let groups = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group."))
+        for _ in 0..<12 where !(group.exists && group.isHittable) {
+            // A row on screen: the list's first match scrolls off after one swipe, and a swipe on it then moves
+            // nothing (M12d iPhone, largest text: "settings.group.audio" never reached).
+            if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
+                anchor.swipeUp(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()

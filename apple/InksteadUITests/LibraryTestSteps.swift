@@ -111,12 +111,10 @@ enum LibraryTestSteps {
             XCTAssertTrue(more.waitForExistence(timeout: 5), "no More in New", file: file, line: line)
             more.tap()
         }
-        // By its id, or by its English words: in a nested menu on an iPhone-sized system (the open Duo) the item
-        // shows but its id is not exposed (as Flow3's filter value, run 1c).
-        let words = englishLabels[id]
-        let item = app.buttons.matching(words.map {
-            NSPredicate(format: "identifier == %@ OR label == %@", id, $0)
-        } ?? NSPredicate(format: "identifier == %@", id)).firstMatch
+        // By its id, or by its words: in a nested menu on an iPhone-sized system (the open Duo) the item shows but
+        // its id is not exposed (as Flow3's filter value, run 1c); in Arabic too (M12d: "no Web page in New").
+        let words = [englishLabels[id], arabicLabels[id]].compactMap { $0 }
+        let item = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", id, words)).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in New", file: file, line: line)
         return item
     }
@@ -125,6 +123,11 @@ enum LibraryTestSteps {
     static let englishLabels: [String: String] = [
         "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
         "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page",
+    ]
+
+    /// The same in Arabic, for the tests that walk the Arabic screens (Localizable.xcstrings).
+    static let arabicLabels: [String: String] = [
+        "new.webPage": "صفحة ويب",
     ]
 
     /// Opens a file of the library (a PDF, an ePub) whose name contains `name`, from All notes; false when it isn't
