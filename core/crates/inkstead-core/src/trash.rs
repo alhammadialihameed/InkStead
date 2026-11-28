@@ -480,6 +480,12 @@ impl Library {
         }
         // And the versions of the annotations and ink of its documents.
         for sub in tree.subtree(&item) {
+            // A web note's fetched paragraphs (DOC-16): only now, so Restore
+            // still finds them.
+            self.remove_setting(&format!(
+                "{}{sub}",
+                crate::document::webnote::FETCH_KEY_PREFIX
+            ))?;
             if tree
                 .entry(&sub)
                 .is_some_and(|e| e.kind == crate::tree::ItemKind::File)
