@@ -59,25 +59,26 @@ pub const GROUPS: [&str; 7] = [
 /// The licenses a catalog font may have.
 pub const LICENSES: [&str; 2] = ["OFL-1.1", "Apache-2.0"];
 /// The fonts the apps bundle: never kept, never removed. The monospaced one
-/// is `monospace`, as text boxes name it (objects::text::FONTS) and as the
-/// font menus write it.
-pub const BUILT_IN: [&str; 8] = [
+/// is `monospace` and the Caveat one `handwriting`, as HarmonyOS writes them
+/// and as the font menus write them from UI-27 on.
+pub const BUILT_IN: [&str; 7] = [
     "system",
     "serif",
     "inkstead",
     "monospace",
     "handwriting",
-    "caveat",
     "naskh",
     "sans-arabic",
 ];
 
-/// Older names of built-in fonts, as notes may still have them: (old, name).
-/// Never a catalog id either.
-pub const BUILT_IN_ALIASES: [(&str, &str); 1] = [("mono", "monospace")];
+/// Older names of built-in fonts, as notes may still have them (Android's
+/// text box menu wrote `mono` and `caveat`): (old, name). Never a catalog id
+/// either.
+pub const BUILT_IN_ALIASES: [(&str, &str); 2] = [("mono", "monospace"), ("caveat", "handwriting")];
 
 /// The name to use for a font a note names: an older built-in name becomes
-/// today's (`mono` → `monospace`); every other name stays as it is.
+/// today's (`mono` → `monospace`, `caveat` → `handwriting`); every other
+/// name stays as it is.
 pub fn font_name(name: &str) -> &str {
     BUILT_IN_ALIASES
         .iter()
@@ -671,10 +672,14 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
-    /// An old note's `mono` reads as the built-in `monospace`; neither can be a catalog id.
+    /// An old note's `mono` and `caveat` read as the built-in `monospace` and `handwriting`;
+    /// none of them can be a catalog id.
     #[test]
-    fn mono_is_an_old_name_for_monospace() {
+    fn mono_and_caveat_are_old_names() {
         assert_eq!(super::font_name("mono"), "monospace");
+        assert_eq!(super::font_name("caveat"), "handwriting");
+        assert_eq!(super::font_name("handwriting"), "handwriting");
+        assert!(super::reserved("caveat") && super::reserved("handwriting"));
         assert_eq!(super::font_name("monospace"), "monospace");
         assert_eq!(
             super::font_name("atkinson-hyperlegible"),
@@ -682,7 +687,9 @@ mod tests {
         );
         assert!(super::reserved("mono") && super::reserved("monospace"));
         assert!(super::BUILT_IN.contains(&"monospace"));
-        assert!(crate::objects::text::FONTS.contains(&"monospace"));
+        for name in crate::objects::text::FONTS {
+            assert_eq!(super::font_name(name), name, "{name} is an old name");
+        }
     }
 
     use super::*;
