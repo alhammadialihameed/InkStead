@@ -312,6 +312,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowNumberHide: DispatchWorkItem?
     /// The view size the page number was last placed for.
     var flowNumberPlacement: CGSize = .zero
+    /// The page chip's height when it was last placed: it follows the text size (DS-4).
+    var flowNumberHeight: CGFloat = 0
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false

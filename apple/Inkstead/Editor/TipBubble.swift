@@ -243,7 +243,7 @@ struct FirstOpenHint: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 6, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong))
         .allowsHitTesting(false)
         .accessibilityIdentifier("editor.firstHint")
     }

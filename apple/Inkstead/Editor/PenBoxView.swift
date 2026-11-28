@@ -45,7 +45,7 @@ struct PenBoxView: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(colors.outline, lineWidth: 1)
+                        .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the pen box panel's container
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("penBox")
@@ -172,7 +172,7 @@ struct PenBoxView: View {
                         .frame(width: 52, height: 58)
                         .overlay(
                             RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                                .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         )
                 }
                 .accessibilityLabel("Save current pen")
@@ -227,8 +227,10 @@ struct PenBoxView: View {
                                 .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
                                 .padding(.horizontal, Tokens.Spacing.s3)
                                 .padding(.vertical, 7)
-                                .background(Capsule().fill(selected ? colors.accentContainer : colors.surfaceRaised))
-                                .overlay(Capsule().strokeBorder(selected ? colors.accentContainer : colors.outline, lineWidth: 1))
+                                // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
+                                // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
+                                .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
+                                .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
                         .accessibilityAddTraits(selected ? .isSelected : [])

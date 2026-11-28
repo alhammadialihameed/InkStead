@@ -204,7 +204,7 @@ struct PageOverviewView: View {
         .disabled(none)
         .padding(.horizontal, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the selection bar's container
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("overview.bar")
     }
@@ -300,7 +300,7 @@ private struct OverviewTile: View {
                 PageThumbnail(model: model, page: page)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(isCurrent || isSelected ? colors.accent : colors.outline,
+                            .strokeBorder(isCurrent || isSelected ? colors.accent : colors.outlineStrong,
                                           lineWidth: isCurrent || isSelected ? 2.5 : 1)
                     )
                     .overlay(alignment: .topTrailing) {
