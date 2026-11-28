@@ -641,10 +641,10 @@ export struct QuizRun {
     }
     .width('100%')
     .padding(Spacing.s3)
-    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised)
+    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: accent edge below
     .border({
-      width: selected ? 2 : 1,
-      color: wrong ? StudyColors.of(this.c()).again : (selected ? this.c().accent : this.c().outlineStrong),
+      width: selected ? 2 : (paired ? 1.5 : 1),
+      color: wrong ? StudyColors.of(this.c()).again : (selected || paired ? this.c().accent : this.c().outlineStrong),
       radius: Radius.m
     })
     .enabled(this.model.checked === UNCHECKED)

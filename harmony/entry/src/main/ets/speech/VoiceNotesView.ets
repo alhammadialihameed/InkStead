@@ -337,7 +337,7 @@ export struct VoiceNotesView {
       .width(m.kind === 'voice' ? '100%' : undefined)
       .padding(m.kind === 'voice' ? edges(12, 16, 12, 12) : edges(16, 16, 10, 10))
       .borderRadius(18)
-      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
+      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: a message bubble, not a state
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
       .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')

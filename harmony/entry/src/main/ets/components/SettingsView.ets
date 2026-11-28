@@ -511,7 +511,7 @@ export struct SettingsView {
       .width(28)
       .height(28)
       .borderRadius(8)
-      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent)
+      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent) // selected-edge: the icon tile; its row has the edge
       Text(group.title)
         .fontSize(TypeSize.subhead)
         .fontWeight(this.isOpen(group.id) ? FontWeights.headline : FontWeights.body)

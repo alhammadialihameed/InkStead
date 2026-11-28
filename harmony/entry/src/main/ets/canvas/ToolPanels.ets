@@ -181,7 +181,7 @@ export struct ShapePanel {
     .width(PANEL_W)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('shapePanel')
   }
@@ -432,7 +432,7 @@ export struct TapePanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('tapePanel')
   }
@@ -529,7 +529,7 @@ export struct LaserPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('laserPanel')
   }
@@ -682,7 +682,7 @@ export struct MoreToolsPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('moreToolsPanel')
   }

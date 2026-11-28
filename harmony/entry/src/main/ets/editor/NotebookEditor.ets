@@ -1974,7 +1974,7 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
@@ -2038,7 +2038,7 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
@@ -2175,7 +2175,7 @@ export struct NotebookEditor {
       }
       .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: 24 })
+      .border({ width: 1, color: this.c().outline, radius: 24 }) // outline-ok: a bar container
       .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
       .id('quickPill')
     }
@@ -3413,7 +3413,7 @@ export struct NotebookEditor {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outline }) // outline-ok: a popover container
     }
   }
 
@@ -3737,7 +3737,7 @@ export struct NotebookEditor {
     .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
     .borderRadius(30)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: the replay bar container
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 12))
     .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
     .id('replayBar')
@@ -4828,7 +4828,7 @@ export struct NotebookEditor {
     }
     .padding({ left: 14, right: 14, top: 9, bottom: 9 })
     .borderRadius(20)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .backgroundColor(this.c().surfaceRaised)
     .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 6))
     .position({ x: '50%', y: 48 })

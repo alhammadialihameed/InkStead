@@ -357,7 +357,7 @@ export struct HistoryPanel {
           Image(this.pixels)
             .objectFit(ImageFit.Contain)
             .width('100%')
-            .border({ width: 1, color: this.c().outline })
+            .border({ width: 1, color: this.c().outline }) // outline-ok: a picture's frame
             .margin(Spacing.s6)
             .accessibilityText($r('app.string.history_page_image'))
             .id('historyPage')

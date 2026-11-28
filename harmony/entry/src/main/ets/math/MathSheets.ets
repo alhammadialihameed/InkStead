@@ -508,7 +508,7 @@ export struct GraphSheet {
           .width('100%')
           .height(300)
           .borderRadius(Radius.m)
-          .border({ width: 1, color: this.c().outline })
+          .border({ width: 1, color: this.c().outline }) // outline-ok: a graph's frame
           .backgroundColor(this.c().surfaceRaised)
           .direction(Direction.Ltr)
           .onReady(() => this.redraw())

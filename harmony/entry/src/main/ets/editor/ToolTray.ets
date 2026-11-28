@@ -107,7 +107,7 @@ export struct ToolTray {
     .constraintSize({ maxWidth: '100%', maxHeight: '100%' })
     .borderRadius(this.objects() ? 30 : Radius.full)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: this.eink ? 2 : 1, color: this.c().outline })
+    .border({ width: this.eink ? 2 : 1, color: this.c().outline }) // outline-ok: the tray container
     // No shadow on e-ink: gray gradients are what the panel shows worst.
     .shadow(this.eink ? NO_SHADOW : ShadowStyle.OUTER_DEFAULT_SM)
     .id('toolTray')
@@ -553,7 +553,7 @@ export struct PenBox {
     .padding({ left: 18, right: 18, top: Spacing.s4, bottom: Spacing.s4 })
     .borderRadius(22)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('penBox')
   }
@@ -829,7 +829,7 @@ export struct EraserPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('eraserPanel')
   }
