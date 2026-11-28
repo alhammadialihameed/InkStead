@@ -157,6 +157,14 @@ object SpeechQueue {
                 _running.value = null
                 changed()
                 result.onSuccess { done ->
+                    // AUD-25: questions asked during the recording go into its new transcript.
+                    if (done.state == SpeechJobState.Done) {
+                        worker.execute {
+                            runCatching {
+                                org.inkstead.app.ai.PendingRecordingQuestions.transcriptMade(done.audioPath, org.inkstead.app.ai.AiBridge.shared())
+                            }
+                        }
+                    }
                     if (done.state == SpeechJobState.Failed && done.user && done.message.isNotEmpty()) {
                         _notice.value = ctx.getString(org.inkstead.app.R.string.speech_failed_reason, SpeechErrors.clean(done.message))
                     }

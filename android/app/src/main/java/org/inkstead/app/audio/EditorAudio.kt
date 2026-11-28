@@ -282,6 +282,7 @@ fun BoxScope.AudioOverlays(
             onPause = { AudioRecorder.togglePause() },
             onStop = { AudioRecorder.stop() },
             stopping = stopping,
+            onAsk = audio.onAsk,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -392,6 +393,12 @@ fun BoxScope.AudioOverlays(
                 onStop = {
                     audio.recCardOpen = false
                     AudioRecorder.stop()
+                },
+                onAsk = audio.onAsk?.let { ask ->
+                    {
+                        audio.recCardOpen = false
+                        ask()
+                    }
                 },
                 onClose = { audio.recCardOpen = false },
                 stopping = stopping,

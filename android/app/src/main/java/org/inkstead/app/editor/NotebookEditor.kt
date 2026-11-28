@@ -281,6 +281,51 @@ fun NotebookEditorScreen(
     var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val askScope = rememberCoroutineScope()
+    // AUD-25 (f5-m12 "Ask during the recording"): while this notebook records and AI and its switch are on.
+    var askRecording by remember { mutableStateOf<org.inkstead.app.ai.AskRecordingModel?>(null) }
+    val recordingHere = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.takeIf { it.notebookId == controller.notebookId }
+    val askRecordingShown = aiSheets.service?.let { s ->
+        org.inkstead.app.ai.AiSwitchEvents.version
+        runCatching {
+            s.aiState.shows(org.inkstead.app.ai.AiSwitch.AskRecording) &&
+                s.engineConfig(org.inkstead.app.ai.AiFeature.Ask).engine != org.inkstead.app.ai.EngineKind.Off
+        }.getOrDefault(false)
+    } == true
+    LaunchedEffect(audio, askRecordingShown, recordingHere?.id) {
+        val service = aiSheets.service
+        audio?.onAsk = if (askRecordingShown && service != null && recordingHere != null) {
+            {
+                val rec = org.inkstead.app.audio.AudioRecorder.live.value
+                if (rec != null) {
+                    val item = runCatching { controller.libraryHandle.item(controller.notebookPath) }.getOrNull()
+                    askRecording = org.inkstead.app.ai.AskRecordingModel(
+                        service = service,
+                        context = context,
+                        notePath = controller.notebookPath,
+                        recording = rec.id,
+                        recordingId = rec.id,
+                        // Unknown counts as private: its questions then stay in memory.
+                        isPrivate = item?.encrypted ?: true,
+                        key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Ask))) }.getOrNull() },
+                    )
+                }
+            }
+        } else {
+            null
+        }
+    }
+    // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
+    val liveWanted = org.inkstead.app.audio.NotebookLiveTranscript.wanted(
+        recording = recordingHere != null,
+        askShown = askRecordingShown,
+        liveSetting = remember(recordingHere?.id, askRecording?.liveTurnedOn) { org.inkstead.app.speech.SpeechPrefs(context).load().liveTranscript },
+        voiceNoteRecording = org.inkstead.app.speech.VoiceNoteRecorder.live.collectAsState().value != null,
+    )
+    LaunchedEffect(liveWanted) {
+        val speech = if (liveWanted) runCatching { org.inkstead.app.speech.SpeechBridge.support?.library(controller.libraryHandle) }.getOrNull() else null
+        val lang = org.inkstead.app.speech.SpeechPrefs(context).load().language.takeIf { it != "auto" } ?: java.util.Locale.getDefault().language
+        org.inkstead.app.audio.NotebookLiveTranscript.update(context, liveWanted, speech, lang)
+    }
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
     var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The panel on top while the end panels lie over the page (600–839 dp): the last one opened.
@@ -1908,6 +1953,12 @@ fun NotebookEditorScreen(
                     aiSheets.continueAsk(ask)
                 },
             )
+        }
+        askRecording?.let { ask ->
+            org.inkstead.app.ai.AskRecordingPanel(ask, onClose = { askRecording = null }, onPlay = { ms ->
+                askRecording = null
+                audio?.play(org.inkstead.app.audio.AudioHit("", ask.recordingId, ms, ms))
+            })
         }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.

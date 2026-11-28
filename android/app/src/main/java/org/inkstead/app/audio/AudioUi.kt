@@ -205,6 +205,8 @@ fun RecordingCard(
     onClose: () -> Unit,
     stopping: Boolean,
     modifier: Modifier = Modifier,
+    /** AUD-25: Ask about what was said so far; null while AI or its "Ask during a recording" switch is off. */
+    onAsk: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val elapsed = rememberElapsed(live)
@@ -262,6 +264,19 @@ fun RecordingCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)) {
+                // f5-m12 "Recording: Ask": Ask before Mark moment.
+                onAsk?.let { ask ->
+                    CardButton(
+                        label = stringResource(R.string.askrec_ask),
+                        icon = R.drawable.ic_ai,
+                        container = ink.surfaceSunken,
+                        content = ink.onSurface,
+                        onClick = ask,
+                        enabled = !stopping,
+                        tag = "recAsk",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 CardButton(
                     label = stringResource(R.string.audio_mark),
                     icon = R.drawable.ic_flag,
@@ -337,6 +352,8 @@ fun PhoneRecordingBar(
     onStop: () -> Unit,
     stopping: Boolean,
     modifier: Modifier = Modifier,
+    /** AUD-25: Ask about what was said so far; null while AI or its switch is off. */
+    onAsk: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val elapsed = rememberElapsed(live)
@@ -373,6 +390,7 @@ fun PhoneRecordingBar(
                     Text(state, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            onAsk?.let { ask -> BarButton(R.drawable.ic_ai, stringResource(R.string.askrec_ask), ink.onSurface, ask, enabled = !stopping, tag = "recAsk") }
             BarButton(R.drawable.ic_flag, stringResource(R.string.audio_mark_moment), ink.danger, onMark, enabled = !live.paused && !stopping, tag = "recMark", onLongClick = onNameMark, longLabel = stringResource(R.string.audio_name_mark))
             BarButton(
                 if (live.paused) R.drawable.ic_play else R.drawable.ic_pause,
