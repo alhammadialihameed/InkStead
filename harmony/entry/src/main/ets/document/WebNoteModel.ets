@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { PendingWebPage } from 'libinkstead_ohos.so';
+import { ParagraphChange, PendingWebPage, WebRefresh } from 'libinkstead_ohos.so';
 
 // DOC-16 (design f4-m12 "Save a web page", "Web page as a note", "Refresh from the web"): the pure parts of a web page
 // kept as a Markdown note, for the tests. The core fetches the page once, as an anonymous visitor, keeps its readable
@@ -11,6 +11,21 @@ export const WEB_FOLDER: string = 'Web';
 
 /** How a web page is kept. */
 export type WebSaveChoice = 'note' | 'pdf';
+
+/** "The page changed": the core's paragraphs (at most 100), none from a core without the list. */
+export function changeRows(r: WebRefresh): ParagraphChange[] {
+  return Array.isArray(r.changes) ? r.changes : [];
+}
+
+/** "and N more": the paragraphs that differ beyond the rows the core listed. */
+export function moreChanges(paragraphsDiffer: number, shown: number): number {
+  return Math.max(0, paragraphsDiffer - shown);
+}
+
+/** A row's text, or '' when that side has none (an added paragraph has no old text). */
+export function sideText(text: string | null | undefined): string {
+  return text === undefined || text === null ? '' : text;
+}
 
 /** The choice kept with "Remember my choice" (a device setting); undefined when the sheet asks each time. */
 export function rememberedChoice(stored: string): WebSaveChoice | undefined {

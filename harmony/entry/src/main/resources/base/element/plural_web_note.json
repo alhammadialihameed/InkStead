@@ -38,6 +38,19 @@
           "value": "%d paragraphs differ from what you saved."
         }
       ]
+    },
+    {
+      "name": "web_note_more",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "and %d more"
+        },
+        {
+          "quantity": "other",
+          "value": "and %d more"
+        }
+      ]
     }
   ]
 }

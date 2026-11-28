@@ -38,6 +38,19 @@
           "value": "%d alinea's verschillen van wat je bewaarde."
         }
       ]
+    },
+    {
+      "name": "web_note_more",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "en nog %d"
+        },
+        {
+          "quantity": "other",
+          "value": "en nog %d"
+        }
+      ]
     }
   ]
 }
