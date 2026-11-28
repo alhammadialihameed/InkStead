@@ -4,18 +4,27 @@ import XCTest
 
 /// Folder colors, covers and pins (M9) on the sample library: a color and a
 /// symbol for a folder, a built-in cover for a notebook, and a pinned note
-/// and folder that show under Pinned on the library home.
+/// and folder that show under Pinned, and the pinned note leading All notes.
 final class LooksUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     private func tile(_ app: XCUIApplication, _ kind: String, startingWith name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "library.\(kind)", name)).firstMatch
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.\(kind)", name)).firstMatch
     }
 
     private func menu(_ app: XCUIApplication, on element: XCUIElement, choose id: String) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) not found")
+        // All notes lists every note now (decision 4): a tile further down is made once scrolled to.
+        for _ in 0..<6 where !(element.waitForExistence(timeout: 3) && element.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) not found")
         element.press(forDuration: 1.2)
         let item = app.buttons[id].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the menu")
@@ -37,20 +46,11 @@ final class LooksUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        // On a phone the app opens on the Notes tab's home: the folders and notebooks are under All notes.
         let phone = !PhoneLibrary.usesTabletShell(app)
-        if phone {
-            PhoneLibrary.showNotes(app)
-            let allNotes = app.buttons["notes.allNotes"].firstMatch
-            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
-            for _ in 0..<3 where !anyFolder.exists {
-                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
-                _ = anyFolder.waitForExistence(timeout: 10)
-            }
-        }
 
-        // A color and a symbol for School.
-        menu(app, on: tile(app, "folder", startingWith: "School"), choose: "item.folderLook")
+        // A color and a symbol for School: a top-level folder, in the iPad sidebar or on the iPhone's Notes home
+        // (All notes lists notes only, decision 4).
+        menu(app, on: LibraryTestSteps.folder(app, startingWith: "School"), choose: "item.folderLook")
         let teal = app.buttons["look.color.teal"].firstMatch
         XCTAssertTrue(teal.waitForExistence(timeout: 5))
         teal.tap()
@@ -62,27 +62,40 @@ final class LooksUITests: XCTestCase {
         attach(app, "folder-look-sheet")
         app.buttons["look.done"].firstMatch.tap()
 
-        // A built-in cover for the notebook.
+        // Pin a folder.
+        menu(app, on: LibraryTestSteps.folder(app, startingWith: "Work"), choose: "item.pin")
+
+        // A built-in cover for the notebook, and a pin, in All notes.
+        LibraryTestSteps.showAllNotes(app)
         menu(app, on: tile(app, "notebook", startingWith: "Sketchbook"), choose: "item.cover")
         let waves = app.buttons["cover.teal-waves"].firstMatch
         XCTAssertTrue(waves.waitForExistence(timeout: 10))
         waves.tap()
         attach(app, "cover-sheet")
         app.buttons["cover.done"].firstMatch.tap()
-
-        // Pin a folder and a note.
-        menu(app, on: tile(app, "folder", startingWith: "Work"), choose: "item.pin")
         menu(app, on: tile(app, "notebook", startingWith: "Sketchbook"), choose: "item.pin")
+        // Decision 5: the pinned notebook leads All notes' one grid; there is no separate Pinned section.
+        // (Its label starts with its badge, "Pinned, Sketchbook…", so the name is looked for anywhere in it.)
+        // Back to the top first: the grid is lazy, so after the scroll to Sketchbook the first tile in the tree is one
+        // near there, not the first of All notes (batch 3d).
+        for _ in 0..<6 { app.swipeDown(velocity: .fast) }
+        let first = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
+        let leads = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.exists && first.label.contains("Sketchbook") }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [leads], timeout: 10), .completed,
+                       "the pinned notebook does not lead All notes: \(first.exists ? first.label : "no tile")")
+        XCTAssertFalse(app.buttons["pinned.item"].firstMatch.exists, "All notes still has a Pinned section")
 
-        // On a phone Pinned is a row on the Notes home: back from All notes, then Pinned.
+        // Pinned lists both: a row on the iPhone's Notes home, a sidebar place on an iPad.
         if phone {
             PhoneLibrary.back(app)
             let pinnedRow = app.buttons["notes.pinned"].firstMatch
             XCTAssertTrue(pinnedRow.waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
             pinnedRow.tap()
+        } else {
+            app.buttons["sidebar.pinned"].firstMatch.tap()
         }
         let pinned = app.buttons.matching(identifier: "pinned.item")
-        XCTAssertTrue(pinned.firstMatch.waitForExistence(timeout: 10), "Pinned is not on the home")
+        XCTAssertTrue(pinned.firstMatch.waitForExistence(timeout: 10), "Pinned is empty")
         XCTAssertEqual(pinned.count, 2)
         attach(app, "home-with-pins")
     }

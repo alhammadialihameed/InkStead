@@ -150,6 +150,8 @@ export struct SearchView {
   /** Pages with pictures the queue still has to read; the core's count has only handwriting. */
   @StorageProp('inkstead.picturePagesWaiting') picturePages: number = 0;
   @State query: string = '';
+  /** Flow 4 P5: a reader's Look up › Search my notes ("<time>\n<words>"). */
+  @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
   @State kind: string = 'all';
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];
@@ -165,6 +167,20 @@ export struct SearchView {
 
   aboutToDisappear(): void {
     clearTimeout(this.timer);
+  }
+
+  aboutToAppear(): void {
+    this.onSearchFor();
+  }
+
+  /** The words a reader asked for, if they were asked for just now. */
+  onSearchFor(): void {
+    const cut = this.searchFor.indexOf('\n');
+    if (cut < 0 || Date.now() - Number(this.searchFor.substring(0, cut)) > 10000) {
+      return;
+    }
+    this.query = this.searchFor.substring(cut + 1);
+    this.runSearch();
   }
 
   build() {

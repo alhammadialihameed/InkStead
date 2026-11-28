@@ -20,7 +20,7 @@
     <string name="kb_opened_at_page">Opened at the task on page %1$d</string>
     <string name="kb_ticked_on_page">On the page, on all your devices</string>
     <string name="kb_correct">Correct</string>
-    <string name="kb_correct_hint">Type the right text. The ink on the page stays as you wrote it.</string>
+    <string name="kb_correct_hint">Only the reading changes; the ink stays as you wrote it. Search and reminders use the reading.</string>
     <string name="kb_correct_unknown">The words of this task are not known yet. Open the page so it can be read first.</string>
     <string name="kb_correct_read_as">Read as</string>
     <string name="kb_correct_word">Word %1$d</string>
@@ -53,4 +53,7 @@
     <string name="reader_strikethrough">Strikethrough</string>
     <!-- Flow 4, Mark A2: a mark's kind. -->
     <string name="reader_mark_highlight">Highlight</string>
+    <string name="kb_correct_title">Correct the reading</string>
+    <string name="kb_correct_ink">Your handwriting</string>
+    <string name="kb_correct_was">Was read as “%1$s”.</string>
 </resources>

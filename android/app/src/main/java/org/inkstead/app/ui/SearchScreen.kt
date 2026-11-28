@@ -3,11 +3,9 @@
 package org.inkstead.app.ui
 
 import org.inkstead.inkdesign.SearchResultTokens
-import org.inkstead.inkdesign.InkFilterChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,9 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -145,9 +140,8 @@ class SearchState(query: String = "") {
 fun rememberSearchState(): SearchState = rememberSaveable(saver = SearchState.Saver) { SearchState() }
 
 /**
- * Search everything (ORG-09, 10, AUD-14, design flow 5): one field with query syntax, source
- * tabs with counts (All, Handwriting, Audio, PDF, Typed, Scans), kind chips that write the same
- * syntax, results grouped per item with where each hit is, and recent items for an empty query.
+ * Search everything (ORG-09, 10, AUD-14, design flow 5): one field with query syntax, the Source,
+ * Kind, Folder and Tag filters ([SearchFilters]) that write the same syntax, results grouped per item with where each hit is, and recent items for an empty query.
  * Without the M5 core it finds typed text and names only.
  */
 @Composable
@@ -163,6 +157,9 @@ fun SearchScreen(
     var query by state::query
     var results by state::results
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    // The library's tags with their counts, for the Tag filter.
+    var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
+    LaunchedEffect(repository.revision) { tags = runCatching { repository.io { tags() } }.getOrDefault(emptyList()) }
     val focus = remember { FocusRequester() }
     // The field keeps its own selection; coming back to Search puts the cursor at the end.
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
@@ -208,10 +205,19 @@ fun SearchScreen(
             fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
         )
         val found = results
-        if (everywhere && found != null && found.hits.isNotEmpty()) {
-            SourceTabs(found.hits, state.tab) { state.tab = it }
-        }
-        KindChips(query) { query = it }
+        val all = found?.hits.orEmpty()
+        val shown = state.tab.filter(all)
+        // Source, Kind, Folder and Tag (R8/R9): menu chips on a wide screen, one Filters sheet on a phone.
+        SearchFilters(
+            query = query,
+            onQuery = { query = it },
+            hits = found?.hits,
+            sources = everywhere,
+            tab = state.tab,
+            onTab = { state.tab = it },
+            tags = tags,
+            shownCount = shown.size,
+        )
         repository.indexStatus?.takeIf { !it.ready }?.let { status ->
             Text(
                 stringResource(R.string.search_indexing, status.percent),
@@ -227,8 +233,6 @@ fun SearchScreen(
         if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
         if (queue.runs && found != null && queue.closedNotebooks > 0) LockedNote()
         HorizontalDivider(color = ink.outline)
-        val all = found?.hits.orEmpty()
-        val shown = state.tab.filter(all)
         when {
             found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
             found == null -> LazyColumn(Modifier.fillMaxSize()) {
@@ -244,7 +248,7 @@ fun SearchScreen(
                 detail = if (all.isEmpty()) stringResource(R.string.search_nothing_detail) else null,
                 secondary = when {
                     all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
-                    SearchSyntax.kindOf(query) != null -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
+                    SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.withoutFilters(query) }
                     else -> null
                 },
             )
@@ -289,56 +293,6 @@ fun SearchScreen(
             }
         }
     }
-}
-
-/** The source tabs of flow 5, each with its count; tabs without hits are dimmed. */
-@Composable
-private fun SourceTabs(hits: List<SourceHit>, current: SearchTab, onTab: (SearchTab) -> Unit) {
-    val ink = LocalInkColors.current
-    // The source tabs on one sunken track, the open one raised.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
-            .padding(bottom = Spacing.s2),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(13.dp)).padding(Spacing.s1).testTag("sourceTabs"),
-        ) {
-            SearchTab.entries.forEach { tab ->
-                val count = tab.count(hits)
-                val selected = current == tab
-                val enabled = count > 0 || tab == SearchTab.All || selected
-                val shape = RoundedCornerShape(Radius.m)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-                        .clip(shape)
-                        .selectable(selected = selected, enabled = enabled, role = Role.Tab) { onTab(tab) }
-                        .alpha(if (enabled) 1f else 0.5f)
-                        .padding(horizontal = Spacing.s3)
-                        .testTag("tab-${tab.name}"),
-                ) {
-                    Text(stringResource(tabLabel(tab)), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
-                    Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = ink.onSurfaceMuted)
-                }
-            }
-        }
-    }
-}
-
-private fun tabLabel(tab: SearchTab): Int = when (tab) {
-    SearchTab.All -> R.string.search_tab_all
-    SearchTab.Handwriting -> R.string.search_tab_handwriting
-    SearchTab.Audio -> R.string.search_tab_audio
-    SearchTab.Pdf -> R.string.search_tab_pdf
-    SearchTab.Typed -> R.string.search_tab_typed
-    SearchTab.Scans -> R.string.search_tab_scans
 }
 
 @Composable
@@ -397,27 +351,6 @@ private fun LockedNote() {
     }
 }
 
-@Composable
-private fun KindChips(query: String, onQuery: (String) -> Unit) {
-    val ink = LocalInkColors.current
-    val current = SearchSyntax.kindOf(query)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
-            .padding(bottom = Spacing.s2),
-    ) {
-        listOf(
-            "note" to R.string.filter_notes,
-            "notebook" to R.string.filter_notebooks,
-            "file" to R.string.filter_files,
-        ).forEach { (kind, label) ->
-            InkFilterChip(stringResource(label), current == kind, { onQuery(SearchSyntax.toggleKind(query, kind)) }, modifier = Modifier.testTag("chip-$kind"))
-        }
-    }
-}
 
 /** One item as a card: its icon, name and folder and "N more", then up to three hits with where each one is. */
 @Composable

@@ -304,6 +304,10 @@ extension CoreLibraryBackend: StudyBackend {
         )))
     }
 
+    func removeCard(deckFile: String, block: String) throws -> Bool {
+        try library.removeCard(deckFile: deckFile, block: block)
+    }
+
     func defaultDeckFile(notebook: String) throws -> String {
         try library.defaultDeckFile(notebook: notebook)
     }

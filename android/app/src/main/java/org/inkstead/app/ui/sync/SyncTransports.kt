@@ -425,6 +425,8 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     var webDavProblem by remember { mutableStateOf<String?>(null) }
     var webDavLine by remember { mutableStateOf<String?>(null) }
     var disconnectWebDav by remember { mutableStateOf(false) }
+    // Y4 (Ali 2026-11-27): only the ways in use show; the others wait behind "Add another way".
+    var moreWays by remember { mutableStateOf(false) }
     LaunchedEffect(status) {
         webDavLine = runCatching { repository.webDavAccount() }.getOrNull()?.let { (url, user) ->
             org.inkstead.app.backup.BackupText.serverLine(org.inkstead.app.backup.BackupSettings.NONE.copy(url = url, user = user))
@@ -459,6 +461,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         }
         PROVIDERS.forEach { provider ->
             val inUse = TransportText.usesCloud(status, provider)
+            if (!inUse && !moreWays) return@forEach
             val configured = CloudConfig.isConfigured(provider)
             val name = TransportText.providerName(provider)
             TransportRow(
@@ -480,7 +483,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             HorizontalDivider(color = ink.outline)
         }
         val webDavInUse = Transport.WebDav in active || webDavLine != null
-        TransportRow(
+        if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             title = stringResource(R.string.sync_webdav_title),
             detail = webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint),
@@ -516,7 +519,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                 }
             }
         }
-        HorizontalDivider(color = ink.outline)
+        if (webDavInUse || moreWays || webDavOpen) HorizontalDivider(color = ink.outline)
         TransportRow(
             icon = R.drawable.ic_wifi,
             title = stringResource(R.string.lan_title),
@@ -549,6 +552,16 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                     color = if (peer.connected) ink.success else ink.onSurfaceMuted,
                 )
             }
+        }
+        val hidden = !moreWays && (PROVIDERS.any { !TransportText.usesCloud(status, it) } || !webDavInUse)
+        if (hidden) {
+            HorizontalDivider(color = ink.outline)
+            org.inkstead.inkdesign.InkSettingsValueRow(
+                title = stringResource(R.string.sync_add_another_way),
+                value = "",
+                onClick = { moreWays = true },
+                modifier = Modifier.testTag("transportsMore"),
+            )
         }
         SignInProgress(signIn)
     }
