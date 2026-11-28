@@ -354,9 +354,12 @@ final class Phase5JourneysUITests: XCTestCase {
         for _ in 0..<6 where !(ai.exists && ai.isHittable) {
             // On a row of the list that is on screen: settings.speech can be off screen too, and the window's middle
             // on the open Duo is the hinge, where a swipe moves nothing (M12e Duo: Audio and AI never scrolled).
-            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'audio.settings.' OR identifier BEGINSWITH 'settings.speech'"))
-            if let near = rows.allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable }) {
-                near.swipeUp(velocity: .slow)
+            // The rows' middle is the hinge too, the list being centred on the window (M12f Duo: x 475 of 951, the
+            // last row's middle below the window): a drag inside the list, a fifth in from its leading side.
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'audio.settings.'")).firstMatch
+            if list.exists {
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
+                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)))
             } else {
                 app.swipeUp(velocity: .slow)
             }
