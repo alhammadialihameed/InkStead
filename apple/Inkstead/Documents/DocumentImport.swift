@@ -395,6 +395,7 @@ struct WebPageImportSheet: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var typed = ""
     @State private var choice: WebSaveChoice = WebSaveChoice.remembered() ?? .note
@@ -476,7 +477,9 @@ struct WebPageImportSheet: View {
             }
             .onAppear { if address == nil { focused = true } }
         }
-        .presentationDetents([.medium, .large])
+        // At the accessibility sizes half a screen, with the keyboard up, holds only the address: the whole height,
+        // so the choices and Remember my choice are in reach (M12f, largest text).
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     /// The person's own Save: the only time the page is fetched.

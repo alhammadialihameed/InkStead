@@ -461,7 +461,16 @@ extension LargeTextRTLUITests {
         XCTAssertLessThan(saveWeb.frame.midX, window.midX, "Save is not on the left in Arabic")
         let remember = app.descendants(matching: .any)["web.remember"].firstMatch
         let choice = app.descendants(matching: .any)["web.choice"].firstMatch
-        for _ in 0..<4 where !remember.isHittable { choice.swipeUp(velocity: .slow) }
+        // The form scrolled from its part above the keyboard: the choice cards can sit under it themselves (M12f).
+        let form = app.collectionViews.containing(NSPredicate(format: "identifier == 'web.choice'")).firstMatch
+        for _ in 0..<6 where !remember.isHittable {
+            if form.exists {
+                form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                    .press(forDuration: 0.1, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            } else {
+                choice.swipeUp(velocity: .slow)
+            }
+        }
         XCTAssertTrue(remember.isHittable, "Remember my choice cannot be reached at the largest text size")
     }
 }
