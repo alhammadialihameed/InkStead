@@ -55,7 +55,7 @@ import {
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { holdEntries, holdEntryIsDanger, holdKindOf } from '../canvas/HoldMenu';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
-import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf } from '../canvas/CanvasObjects';
+import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf, tapeStart } from '../canvas/CanvasObjects';
 import {
   drawItems,
   drawTemplateArt,
@@ -1992,11 +1992,17 @@ export struct PageCanvas {
       drawTemplateArt(ctx, art, env, env.fontFamily);
     }
     const strokes = c.strokes.map((s: StrokeView) => s as StrokeViewM4);
-    drawItems(ctx, drawOrder(strokes, c.canvas.objects, c.canvas.layers), env);
+    const items = drawOrder(strokes, c.canvas.objects, c.canvas.layers);
+    const tapeFrom = tapeStart(items);
+    drawItems(ctx, items.slice(0, tapeFrom), env);
     // The words a search hit found on this page (AUD-14).
     drawSearchMarks(ctx, c.currentPage?.id ?? '', hair);
-    // Live math answers and highlights (AUD-21): drawn, never written into the page.
+    // Live math answers and highlights (AUD-21): drawn, never written into the page, and under the
+    // tape, so a closed strip covers an answer too (Ali's beta notes 2026-11-27).
     this.drawLiveMath(ctx);
+    if (tapeFrom < items.length) {
+      drawItems(ctx, items.slice(tapeFrom), env);
+    }
     ctx.restore();
     this.dropStalePaths(strokes);
   }
@@ -3134,8 +3140,8 @@ export struct PageCanvas {
       }
       return;
     }
-    if (this.liveMathTap(touch.x, touch.y)) {
-      // A live math answer: its card opens or closes (AUD-21, card A1).
+    if (!this.tapeUnder(touch.x, touch.y) && this.liveMathTap(touch.x, touch.y)) {
+      // A live math answer: its card opens or closes (AUD-21, card A1). Tape over it takes the tap.
       return;
     }
     if (meaning === 'drawingStroke') {
@@ -3588,6 +3594,16 @@ export struct PageCanvas {
   }
 
   /** A tap on an answer opens or closes its card; a tap elsewhere closes it. True when used. */
+  /** Tape under screen point (sx, sy): a tap there opens or closes the tape, not an answer under it. */
+  private tapeUnder(sx: number, sy: number): boolean {
+    const input = this.input;
+    if (input === undefined) {
+      return false;
+    }
+    const p = this.toPage(sx, sy);
+    return input.tapeAt(p.x, p.y) !== '';
+  }
+
   private liveMathTap(sx: number, sy: number): boolean {
     const p = this.toPage(sx, sy);
     const hit = answerAt(this.liveMath, this.liveHidden, p.x, p.y);

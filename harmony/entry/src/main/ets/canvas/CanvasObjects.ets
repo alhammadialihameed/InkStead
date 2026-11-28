@@ -490,6 +490,15 @@ export function drawOrder(strokes: StrokeViewM4[], objects: CanvasObject[], laye
   return items;
 }
 
+/**
+ * Where the tape starts in `drawOrder`'s list (tape sorts last), or the list's length when there is
+ * none. What is drawn between the two parts (live math answers) lies under the tape. Pure.
+ */
+export function tapeStart(items: DrawItem[]): number {
+  const i = items.findIndex((item: DrawItem) => item.band === 3);
+  return i < 0 ? items.length : i;
+}
+
 /** Opacity of a layer for drawing, 1 when unknown. */
 export function layerOpacity(layers: LayerInfo[], layer: string): number {
   const info = layers.find((l: LayerInfo) => l.id === layer);

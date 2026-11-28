@@ -22,7 +22,7 @@ import {
   newTextBox,
   strokeMatches
 } from '../main/ets/canvas/CanvasInput';
-import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt } from '../main/ets/canvas/CanvasObjects';
+import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt, tapeStart } from '../main/ets/canvas/CanvasObjects';
 import { newTable } from '../main/ets/canvas/Inserts';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
@@ -538,6 +538,26 @@ export default function canvasInputTest() {
       expect(laserColor('red', false)).assertEqual('#E5252A');
       expect(laserColor('red', true)).assertEqual('#FF7A7A');
       expect(laserColor('blue', true)).assertEqual('#8CC4FF');
+    });
+
+    it('tapeAtFindsTheStripOverALiveMathAnswerAndDrawsLast', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): tape lies over a live math answer and takes the tap.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      draw(input, lineCoords(100, 300, 300, 300, 10), 500);
+      input.tool = 'tape';
+      draw(input, lineCoords(100, 200, 300, 200, 10), 1000);
+      const tapeId = host.strokes[1].id;
+      expect(input.tapeAt(200, 200)).assertEqual(tapeId);
+      expect(input.tapeAt(400, 400)).assertEqual('');
+      // Looking does not open it.
+      expect(input.tape.isOpen(tapeId)).assertFalse();
+      const order = drawOrder(host.strokes.map((s: StrokeView) => s as StrokeViewM4), [], []);
+      const from = tapeStart(order);
+      expect(from).assertEqual(1);
+      expect(order[from].stroke?.id).assertEqual(tapeId);
+      expect(tapeStart(drawOrder([host.strokes[0] as StrokeViewM4], [], []))).assertEqual(1);
     });
 
     it('tapeOverATextBoxCoversItAndATapIsForTheTape', 0, () => {
