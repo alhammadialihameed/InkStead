@@ -489,7 +489,10 @@ impl CrdtLog {
         let start = w.len;
         w.len += record.len() as u64;
         let end = w.len;
-        drop(guard);
+        // The index is updated while the writer is still held (writer, then index: the order
+        // compaction takes them in too). Let go of the writer first, and a second append could
+        // read this record from the file into the index before this one adds it as well: the
+        // record indexed twice.
         let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
         if index.built && is_content(kind as u8) {
             let (key, known) = match index.files.get(&path) {
@@ -510,6 +513,8 @@ impl CrdtLog {
                 index.files.insert(path.clone(), (key, end));
             }
         }
+        drop(index);
+        drop(guard);
         Ok(())
     }
 
@@ -920,6 +925,43 @@ mod tests {
         );
         assert_eq!(b.read_doc("page:p-2").unwrap(), vec![b"other".to_vec()]);
         assert!(a.read_doc("page:p-3").unwrap().is_empty());
+    }
+
+    /// Two appends at once index each record once. The index used to be updated after the
+    /// writer was let go, so the second append could read the first one's record from the file
+    /// into the index, and the first then added it again: read back twice. The race needs the
+    /// timing, so the old code did not fail every run.
+    #[test]
+    fn concurrent_appends_index_each_record_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        log.append(RecordKind::Update, "t0", b"start").unwrap();
+        // Builds the index, so the appends below update it.
+        assert_eq!(log.read_doc("t0").unwrap(), vec![b"start".to_vec()]);
+        const EACH: usize = 300;
+        std::thread::scope(|scope| {
+            for t in 0..2 {
+                let log = &log;
+                scope.spawn(move || {
+                    for i in 0..EACH {
+                        log.append(
+                            RecordKind::Update,
+                            &format!("t{t}"),
+                            format!("{t}-{i}").as_bytes(),
+                        )
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        let mut first = vec![b"start".to_vec()];
+        first.extend((0..EACH).map(|i| format!("0-{i}").into_bytes()));
+        assert_eq!(log.read_doc("t0").unwrap(), first);
+        let second: Vec<Vec<u8>> = (0..EACH).map(|i| format!("1-{i}").into_bytes()).collect();
+        assert_eq!(log.read_doc("t1").unwrap(), second);
+        // And a fresh index from the files agrees.
+        let again = CrdtLog::new(dir.path().to_owned(), DeviceId::parse("d-a").unwrap());
+        assert_eq!(again.read_doc("t1").unwrap(), second);
     }
 
     #[test]

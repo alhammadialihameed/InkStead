@@ -9,7 +9,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import {
-  CARD_TYPES, deckFileName, FIELD_BACK, MODE_ADVANCED, MODE_SIMPLE, NewCardModel, TYPE_BLANK, TYPE_BOTH,
+  CARD_TYPES, FIELD_BACK, MODE_ADVANCED, MODE_SIMPLE, NewCardModel, TYPE_BLANK, TYPE_BOTH,
   TYPE_INK, TYPE_PICTURE, TYPE_QA, TYPE_TYPED, typeIsBuilt
 } from './NewCardModel';
 import { plural, strArgs } from './StudyText';
@@ -122,7 +122,7 @@ export struct NewCardSheet {
             // The deck: a button with the decks as a menu (InkDesign has no picker; HDS menu).
             Column() {
               InkButton({
-                label: this.model.deckFile.length > 0 ? deckFileName(this.model.deckFile) : $r('app.string.study_deck'),
+                label: this.model.deckFile.length > 0 ? this.model.deckName() : $r('app.string.study_deck'),
                 variant: InkButtonVariant.SECONDARY,
                 controlId: 'newCardDeck',
                 onTap: () => {
@@ -165,7 +165,7 @@ export struct NewCardSheet {
   deckMenu() {
     Menu() {
       ForEach(this.model.decks, (f: string) => {
-        MenuItem({ content: deckFileName(f) })
+        MenuItem({ content: this.model.nameOf(f) })
           .selected(f === this.model.deckFile)
           .selectIcon(true)
           .onClick(() => this.model.selectDeck(f))

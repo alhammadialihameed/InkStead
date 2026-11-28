@@ -139,6 +139,70 @@
     {
       "name": "ai_views_has",
       "value": "In this note"
+    },
+    {
+      "name": "ai_features_what",
+      "value": "What it does"
+    },
+    {
+      "name": "ai_features_what_footer",
+      "value": "Turn one off and it disappears from menus and panels."
+    },
+    {
+      "name": "ai_feature_summaries",
+      "value": "Summaries"
+    },
+    {
+      "name": "ai_feature_summaries_hint",
+      "value": "Short, key points, detailed, action items"
+    },
+    {
+      "name": "ai_feature_ask",
+      "value": "Ask about your notes"
+    },
+    {
+      "name": "ai_feature_ask_hint",
+      "value": "Answers with their sources"
+    },
+    {
+      "name": "ai_feature_views",
+      "value": "Note views"
+    },
+    {
+      "name": "ai_feature_views_hint",
+      "value": "Key points, Cornell, mind map and your own"
+    },
+    {
+      "name": "ai_feature_ask_selection",
+      "value": "Ask about a selection"
+    },
+    {
+      "name": "ai_feature_ask_selection_hint",
+      "value": "From the lasso and selected text"
+    },
+    {
+      "name": "ai_feature_ask_recording",
+      "value": "Ask during a recording"
+    },
+    {
+      "name": "ai_feature_ask_recording_hint",
+      "value": "Needs the live transcript"
+    },
+    {
+      "name": "ai_feature_listen",
+      "value": "Listen as a conversation"
+    },
+    {
+      "name": "ai_feature_listen_hint",
+      "value": "Two voices talk a note through"
+    },
+    {
+      "name": "ai_feature_cards",
+      "value": "Cards and quiz questions"
+    },
+    {
+      "name": "ai_feature_cards_hint",
+      "value": "Always a draft you go through first"
     }
   ]
 }

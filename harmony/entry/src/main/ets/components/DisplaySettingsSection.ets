@@ -49,7 +49,8 @@ export struct DisplaySettingsSection {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @State comfort: EyeComfort = DisplaySettings.eyeComfort();
   @State editing: boolean = false;
 

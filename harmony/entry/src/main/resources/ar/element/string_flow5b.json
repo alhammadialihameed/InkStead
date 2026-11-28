@@ -143,6 +143,10 @@
     {
       "name": "transcript_speaker_talks",
       "value": "يتحدث %s في %s من هذا التسجيل."
+    },
+    {
+      "name": "aud_keep_playing",
+      "value": "متابعة التشغيل بعد مغادرة الدفتر"
     }
   ]
 }

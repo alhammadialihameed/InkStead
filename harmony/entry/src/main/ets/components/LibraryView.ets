@@ -12,6 +12,8 @@ import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '.
 import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
+import { LibraryMemory } from './LibraryMemory';
+import { NOW_PLAYING_ON, NOW_PLAYING_TITLE, NowPlaying } from '../audio/NowPlaying';
 import { IconPaths } from '../design/IconPaths';
 import { InkMotion, InkOpen, shelfReordered } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -56,9 +58,9 @@ import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
-import { inkContextMenu, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import {
-  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, InkToolbarButton
+  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, inkPanelShadow, InkToolbarButton
 } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
@@ -136,7 +138,8 @@ export struct LibraryView {
   /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   /** The grid's measured width, for its columns (flow 1). */
   @State gridWidth: number = 0;
@@ -184,6 +187,8 @@ export struct LibraryView {
   /** Flow 14 S1: the "Turn on AI features" card. */
   @State aiCard: boolean = false;
   @StorageProp('inkstead.aiSwitched') @Watch('readAiCard') aiSwitched: number = 0;
+  @StorageProp(NOW_PLAYING_TITLE) nowPlayingTitle: string = '';
+  @StorageProp(NOW_PLAYING_ON) nowPlayingOn: boolean = false;
   /** Phone: the item menu and New as sheets from the bottom (flow 1 `item-menu-phone`, `new-menu-phone`). */
   @State itemSheetShown: boolean = false;
   @State sheetItem: LibraryItem | null = null;
@@ -233,6 +238,10 @@ export struct LibraryView {
   private promptPath: string = '';
 
   private readonly closeTop: () => boolean = () => this.closeOverlay();
+  private gridScroller: Scroller = new Scroller();
+  private listScroller: Scroller = new Scroller();
+  /** The first item in view, for a frame swap to scroll back to. */
+  private firstShown: number = 0;
 
   aboutToAppear(): void {
     this.readAiCard();
@@ -240,6 +249,39 @@ export struct LibraryView {
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
     this.onImportTick();
+    this.restoreAfterSwap();
+  }
+
+  /**
+   * HDS sizes: crossing 840 vp (rotation, split divider, fold) swaps the tablet and phone frames and
+   * builds this view again. What was going on comes back: Select and its choice, the open sheet or
+   * prompt, and the place in the list.
+   */
+  private restoreAfterSwap(): void {
+    const m = LibraryMemory.take(this.folderPath);
+    if (m === undefined) {
+      return;
+    }
+    if (m.selecting || m.moveHere !== NO_MOVE_TARGET) {
+      this.selecting = m.selecting;
+      this.selected = m.selected;
+      this.moveHere = m.moveHere;
+      AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', this.selecting);
+    }
+    this.sheetItem = m.sheetItem;
+    this.itemSheetShown = m.itemSheetShown && m.sheetItem !== null;
+    this.newSheetShown = m.newSheetShown;
+    this.importOpen = m.importOpen;
+    this.promptPath = m.promptPath;
+    this.promptInitial = m.promptInitial;
+    this.promptMode = m.promptMode;
+    const first = m.firstShown;
+    if (first > 0) {
+      // After the grid or list has its items.
+      setTimeout(() => {
+        (this.grid ? this.gridScroller : this.listScroller).scrollToIndex(first);
+      }, 0);
+    }
   }
 
   /** "Saved as Untitled notebook. Rename it any time." with Rename, for a while. */
@@ -284,6 +326,19 @@ export struct LibraryView {
   }
 
   aboutToDisappear(): void {
+    LibraryMemory.keep(this.folderPath, {
+      selecting: this.selecting,
+      selected: this.selected,
+      moveHere: this.moveHere,
+      sheetItem: this.sheetItem,
+      itemSheetShown: this.itemSheetShown,
+      newSheetShown: this.newSheetShown,
+      importOpen: this.importOpen,
+      promptMode: this.promptMode,
+      promptInitial: this.promptInitial,
+      promptPath: this.promptPath,
+      firstShown: this.firstShown
+    });
     if (this.selecting) {
       AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', false);
     }
@@ -403,7 +458,7 @@ export struct LibraryView {
     const path = this.mountPath(m);
     if (path.length === 0) {
       try {
-        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }
@@ -703,9 +758,63 @@ export struct LibraryView {
           }
         })
       }
+      // Flow 5 R11 (Ali 2026-11-27): the recording that plays on after its notebook closed.
+      if (this.nowPlayingTitle.length > 0 && !this.selecting) {
+        this.miniPlayer()
+      }
     }
     .width('100%')
     .layoutWeight(1)
+  }
+
+  /** The mini player: play or pause, the recording's title (opens its notebook) and close. */
+  @Builder
+  miniPlayer() {
+    Row({ space: Spacing.s1 }) {
+      InkToolbarButton({
+        icon: this.nowPlayingOn ? IconPaths.pause : IconPaths.play,
+        label: this.nowPlayingOn ? $r('app.string.audio_pause') : $r('app.string.audio_play'),
+        controlId: 'miniPlayerToggle',
+        onTap: () => NowPlaying.toggle()
+      })
+      Text(this.nowPlayingTitle)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .constraintSize({ minHeight: Size.hitTarget })
+        .onClick(() => this.openNowPlaying())
+        .id('miniPlayerTitle')
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.audio_stop'),
+        controlId: 'miniPlayerStop',
+        onTap: () => NowPlaying.stop()
+      })
+    }
+    .width('100%')
+    .constraintSize({ maxWidth: 560 })
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .margin({ left: Spacing.s3, right: Spacing.s3, bottom: Spacing.s3 })
+    .borderRadius(Size.hitTarget / 2 + 4)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a floating bar's container
+    .shadow(inkPanelShadow(false, 12))
+    .id('miniPlayer')
+  }
+
+  private openNowPlaying(): void {
+    const path = NowPlaying.notebook();
+    if (path.length === 0) {
+      return;
+    }
+    try {
+      this.onOpenItem(LibraryApi.of(getContext(this) as common.UIAbilityContext).raw().item(path));
+    } catch (e) {
+      NowPlaying.stop();
+    }
   }
 
   // Title bar actions (tablet) and the row under the title bar (phone)
@@ -1410,7 +1519,7 @@ export struct LibraryView {
 
   @Builder
   gridView() {
-    Grid() {
+    Grid(this.gridScroller) {
       LazyForEach(this.source, (item: LibraryItem) => {
         GridItem() {
           this.tile(item)
@@ -1431,6 +1540,9 @@ export struct LibraryView {
     .width('100%')
     .layoutWeight(1)
     .cachedCount(8)
+    .onScrollIndex((first: number) => {
+      this.firstShown = first;
+    })
     .id('libraryGrid')
   }
 
@@ -1965,7 +2077,7 @@ export struct LibraryView {
 
   @Builder
   listView() {
-    List() {
+    List({ scroller: this.listScroller }) {
       LazyForEach(this.source, (item: LibraryItem) => {
         ListItem() {
           this.listRow(item)
@@ -1977,6 +2089,9 @@ export struct LibraryView {
     .layoutWeight(1)
     .divider({ strokeWidth: 1, color: this.c().outline, startMargin: Spacing.s4 + 32, endMargin: Spacing.s4 })
     .cachedCount(12)
+    .onScrollIndex((first: number) => {
+      this.firstShown = first;
+    })
     .id('libraryList')
   }
 
@@ -2693,7 +2808,7 @@ export struct LibraryView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

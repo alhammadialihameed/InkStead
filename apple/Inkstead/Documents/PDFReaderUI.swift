@@ -1014,7 +1014,7 @@ private struct ReaderGlass<S: Shape>: ViewModifier {
     private func solid(_ content: Content) -> some View {
         content
             .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 8, y: 2))
-            .overlay(shape.stroke(colors.outline, lineWidth: contrast == .increased ? 2 : 1))
+            .overlay(shape.stroke(colors.outlineStrong, lineWidth: contrast == .increased ? 2 : 1))
     }
 }
 
@@ -1149,6 +1149,8 @@ struct DocBarButton<Label: View>: View {
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                // On is also an accent edge: the fill alone is about 1.2:1 against the bar (selected = accent edge).
+                .overlay(Circle().strokeBorder(isOn ? colors.accent : Color.clear, lineWidth: 1.5))
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)

@@ -163,6 +163,10 @@
     {
       "name": "syn_streak",
       "value": "days, study"
+    },
+    {
+      "name": "reduce_motion_off",
+      "value": "Off"
     }
   ]
 }

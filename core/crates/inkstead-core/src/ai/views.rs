@@ -28,11 +28,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::chunk::{CHUNK_TOKENS, PASSAGE_TOKENS, passages};
 use super::config::Feature;
 use super::model::AiError;
-use super::plan::{Outcome, Plan, PlanItem, SummaryTarget, Task};
-use super::sources::{ItemRef, gather};
+use super::note_sources::ViewSource;
+use super::plan::{Notice, Outcome, Plan, PlanItem, SummaryTarget, Task};
+use super::sources::{Anchor, ItemRef, gather, markdown_segments};
 use super::summary;
+use super::view_pages::{PageVersion, page_versions_of, pages_property};
 use super::{Assistant, switches::AiSwitch};
 use crate::paths;
 use crate::templates::setting_json;
@@ -253,6 +256,9 @@ pub struct SavedView {
     pub engine: String,
     /// The note changed since the view was made: "Out of date · Update".
     pub out_of_date: bool,
+    /// The version of each page of a notebook when the view was made, in
+    /// page order; empty for other notes and for views made before.
+    pub page_versions: Vec<PageVersion>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,10 +327,9 @@ fn valid_view_name(name: &str) -> bool {
         && !n.chars().any(char::is_control)
 }
 
-/// The text of a view with its source numbers as links to the spot,
-/// `[[Biology#Cells|1]]`. Inside code blocks (the mind map) numbers are
-/// dropped, since they would break the diagram.
-pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
+/// Rewrites every source number `[n]` of a model's answer with `f(n, in_code)`: `Some` puts the
+/// text in its place, `None` drops it. Wiki links `[[…]]` and Markdown links `[…](…)` are left.
+fn map_refs(text: &str, f: &mut dyn FnMut(u32, bool) -> Option<String>) -> String {
     let mut out = String::new();
     let mut fence = false;
     for line in text.split_inclusive('\n') {
@@ -342,8 +347,8 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
             let wiki = rest[..start].ends_with('[') || after[digits..].starts_with("](");
             if closes && !wiki {
                 let n: u32 = after[..digits].parse().unwrap_or(0);
-                if !fence && let Some(src) = sources.iter().find(|s| s.n == n) {
-                    out.push_str(&format!("[[{}|{n}]]", src.anchor.link(&src.path)));
+                if let Some(t) = f(n, fence) {
+                    out.push_str(&t);
                 }
                 rest = &after[digits + 1..];
             } else {
@@ -356,16 +361,104 @@ pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
     out
 }
 
-/// The Markdown of a view file.
-pub fn view_markdown(spec: &ViewSpec, outcome: &Outcome, version: &str, made: &str) -> String {
-    let body = link_refs(outcome.text.trim(), &outcome.sources);
+/// The text of a view with its source numbers as links to the spot,
+/// `[[Biology#Cells|1]]`. Inside code blocks (the mind map) numbers are
+/// dropped, since they would break the diagram.
+pub fn link_refs(text: &str, sources: &[PlanItem]) -> String {
+    map_refs(text, &mut |n, fence| {
+        if fence {
+            return None;
+        }
+        sources
+            .iter()
+            .find(|s| s.n == n)
+            .map(|src| format!("[[{}|{n}]]", src.anchor.link(&src.path)))
+    })
+}
+
+/// A view's own numbering (flow 14, f14-views): the sources it cites become 1, 2, 3… in the
+/// order the text first cites them, with no gaps, and the numbers in the text follow. Numbers
+/// inside code blocks and numbers that cite nothing stay as they are (and [`link_refs`] drops
+/// them).
+pub fn renumber_refs(text: &str, sources: &[PlanItem]) -> (String, Vec<PlanItem>) {
+    let mut order: Vec<u32> = Vec::new();
+    map_refs(text, &mut |n, fence| {
+        if !fence && !order.contains(&n) && sources.iter().any(|s| s.n == n) {
+            order.push(n);
+        }
+        None
+    });
+    let new_of = |n: u32| {
+        order
+            .iter()
+            .position(|m| *m == n)
+            .map(|i| u32::try_from(i + 1).unwrap_or(u32::MAX))
+    };
+    let text = map_refs(text, &mut |n, fence| {
+        let to = if fence { None } else { new_of(n) };
+        Some(format!("[{}]", to.unwrap_or(n)))
+    });
+    let renumbered = order
+        .iter()
+        .filter_map(|old| sources.iter().find(|s| s.n == *old))
+        .map(|s| {
+            let mut s = s.clone();
+            s.n = new_of(s.n).unwrap_or(s.n);
+            s
+        })
+        .collect();
+    (text, renumbered)
+}
+
+/// The Markdown of a view file, numbered by [`renumber_refs`]. The `sources` property is the
+/// legend of the numbers the view cites, `[{"n":1,"title":"Cells","path":"Biology/Cells.md"}]`,
+/// written only when it cites something; views made before it have none
+/// and still load (their legend comes from the links). `pages` is the
+/// version of each page of a notebook, for "Page N changed".
+pub fn view_markdown(
+    spec: &ViewSpec,
+    outcome: &Outcome,
+    version: &str,
+    pages: &[PageVersion],
+    made: &str,
+) -> String {
+    let (text, cited) = renumber_refs(outcome.text.trim(), &outcome.sources);
+    let body = link_refs(&text, &cited);
+    let legend: Vec<ViewSource> = cited.iter().map(ViewSource::of).collect();
+    let sources = if legend.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "sources: {}\n",
+            serde_json::to_string(&legend).unwrap_or_else(|_| "[]".into())
+        )
+    };
     format!(
-        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n---\n# {}\n\n{}\n",
+        "---\nview: {}\nmade: {made}\nfrom: {version}\nengine: {}\n{sources}{}---\n# {}\n\n{}\n",
         spec.id(),
         outcome.engine.engine,
+        pages_property(pages),
         spec.name(),
         body.trim_end()
     )
+}
+
+/// The text after a front matter block, or all of it when there is none.
+pub fn body_of(text: &str) -> &str {
+    let Some(rest) = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))
+    else {
+        return text;
+    };
+    let mut at = 0;
+    for line in rest.split_inclusive('\n') {
+        at += line.len();
+        if matches!(line.trim_end(), "---" | "...") {
+            return &rest[at..];
+        }
+    }
+    text
 }
 
 /// "Copy to notes": the view, or a part of it, as a callout, so what the
@@ -403,7 +496,7 @@ pub fn action_items(view_text: &str) -> Vec<String> {
 }
 
 /// The `key: value` properties of a front matter block.
-fn properties(text: &str) -> Vec<(String, String)> {
+pub(super) fn properties(text: &str) -> Vec<(String, String)> {
     let mut lines = text.lines();
     if lines.next().map(str::trim_end) != Some("---") {
         return Vec::new();
@@ -420,7 +513,7 @@ fn properties(text: &str) -> Vec<(String, String)> {
     out
 }
 
-fn property(props: &[(String, String)], key: &str) -> String {
+pub(super) fn property(props: &[(String, String)], key: &str) -> String {
     props
         .iter()
         .find(|(k, _)| k == key)
@@ -554,7 +647,7 @@ impl Assistant {
         Ok(())
     }
 
-    fn sources_of(&self, path: &str) -> Result<(ItemRef, Vec<super::Segment>), AiError> {
+    pub(super) fn sources_of(&self, path: &str) -> Result<(ItemRef, Vec<super::Segment>), AiError> {
         let rel = paths::normalize(path)?;
         let item = self.lib.item(&rel)?;
         let item = ItemRef {
@@ -572,7 +665,7 @@ impl Assistant {
 
     /// Whether the note is encrypted; fails while it is locked, since views
     /// of an encrypted note are only made while it is unlocked.
-    fn check_unlocked_for(&self, note: &str) -> Result<bool, AiError> {
+    pub(super) fn check_unlocked_for(&self, note: &str) -> Result<bool, AiError> {
         let rel = paths::normalize(note)?;
         let encrypted = self.lib.is_encrypted(&rel)? || self.lib.in_encrypted_folder(&rel);
         if encrypted && !self.lib.encryption_unlocked() {
@@ -584,10 +677,26 @@ impl Assistant {
     }
 
     /// The version of the note's text now, to compare with a view's
-    /// `from`.
+    /// `from`. Web sources added to the views count too; a note without
+    /// them keeps the version it always had.
     pub fn note_version(&self, path: &str) -> Result<String, AiError> {
-        let (_, segs) = self.sources_of(path)?;
-        Ok(version_of(segs.iter().map(|s| s.text.as_str())))
+        let (item, segs) = self.sources_of(path)?;
+        let media = self
+            .lib
+            .item(&item.path)
+            .map(|i| self.media_of(&i))
+            .unwrap_or_default();
+        let web = self.web_source_texts(&item.path);
+        Ok(version_of(
+            segs.iter()
+                .map(|s| s.text.as_str())
+                .chain(
+                    media
+                        .iter()
+                        .flat_map(|m| m.segments.iter().map(|s| s.text.as_str())),
+                )
+                .chain(web.iter().map(|w| w.text.as_str())),
+        ))
     }
 
     /// Step one of a view: gathers every source of the note. Only an
@@ -598,40 +707,120 @@ impl Assistant {
             pages: None,
         };
         self.check_unlocked_for(path)?;
-        let mut plan = self.prepare_summary_as(Feature::NoteViews, &target, None, None)?;
+        // The note's own text may be empty: a lecture recording or a scan
+        // with few notes still makes a view from its transcript or pictures.
+        let mut plan = self.prepare_summary_inner(Feature::NoteViews, &target, None, None, true)?;
         if plan.engine.external {
             return Err(AiError::Blocked(
                 "Note views are made on this device only. Choose the local or the system model for note views."
                     .into(),
             ));
         }
-        let version = self.note_version(path)?;
+        let note = paths::normalize(path)?;
+        let note = self.lib.item(&note)?.path;
+        self.add_web_items(&mut plan, &note);
+        if plan.items.iter().all(|i| i.text.trim().is_empty()) {
+            return Err(AiError::NoText("No text found to summarize.".into()));
+        }
+        let version = self.note_version(&note)?;
+        let pages = self.page_versions(&note)?;
         plan.task = Task::View {
             spec: spec.clone(),
             language: self.settings().summary_language.clone(),
             version,
+            note,
+            pages,
         };
         Ok(plan)
     }
 
-    /// Writes the view of `plan`, after [`Assistant::run`], into
-    /// `<Note>.views/<View name>.md`, replacing an older one (the later
-    /// one wins). Returns the view's path. The note itself is not touched.
-    pub fn save_view(&self, plan: &Plan, outcome: &Outcome) -> Result<String, AiError> {
-        let Task::View { spec, version, .. } = &plan.task else {
-            return Err(AiError::Invalid("not a note view".into()));
-        };
-        self.check_switch(AiSwitch::NoteViews)?;
-        if outcome.text.trim().is_empty() {
-            return Err(AiError::NoText("The view came back empty.".into()));
+    /// The passages of the note's recordings, pictures and web sources,
+    /// numbered after the note's own; a web page has its title as label.
+    fn add_web_items(&self, plan: &mut Plan, note: &str) {
+        let mut n = u32::try_from(plan.items.len()).unwrap_or(u32::MAX);
+        let mut added = false;
+        // Recordings and pictures first, in the note's own order.
+        let media = self
+            .lib
+            .item(note)
+            .map(|i| self.media_of(&i))
+            .unwrap_or_default();
+        for m in media {
+            for p in passages(&m.path, &m.segments, PASSAGE_TOKENS) {
+                n = n.saturating_add(1);
+                let label = match &p.anchor {
+                    Anchor::Time { ms, .. } => format!(
+                        "{}, {}",
+                        m.title,
+                        super::live::clock(u64::try_from(*ms).unwrap_or(0))
+                    ),
+                    _ => super::plan::label_of(&p.path, &p.anchor),
+                };
+                plan.items.push(PlanItem {
+                    id: p.id,
+                    n,
+                    path: p.path,
+                    kind: p.kind,
+                    anchor: p.anchor,
+                    label,
+                    text: p.text,
+                    tokens: p.tokens,
+                    included: true,
+                });
+                added = true;
+            }
         }
-        let note = plan
-            .source_paths()
-            .into_iter()
-            .next()
-            .ok_or_else(|| AiError::Invalid("the view has no note".into()))?;
-        let encrypted = self.check_unlocked_for(&note)?;
-        let folder = views_folder(&note);
+        for web in self.web_source_texts(note) {
+            for p in passages(&web.path, &markdown_segments(&web.text), PASSAGE_TOKENS) {
+                n = n.saturating_add(1);
+                let label = match &p.anchor {
+                    Anchor::Line {
+                        heading: Some(h), ..
+                    } if *h != web.title => format!("{} › {h}", web.title),
+                    _ => web.title.clone(),
+                };
+                plan.items.push(PlanItem {
+                    id: p.id,
+                    n,
+                    path: p.path,
+                    kind: p.kind,
+                    anchor: p.anchor,
+                    label,
+                    text: p.text,
+                    tokens: p.tokens,
+                    included: true,
+                });
+                added = true;
+            }
+        }
+        if added {
+            let words: usize = plan
+                .items
+                .iter()
+                .map(|i| super::chunk::word_count(&i.text))
+                .sum();
+            if words >= 100 {
+                plan.notices.retain(|x| !matches!(x, Notice::ShortText));
+            } else if !plan.notices.contains(&Notice::ShortText) {
+                plan.notices.push(Notice::ShortText);
+            }
+            let total: u32 = plan.items.iter().map(|i| i.tokens + 12).sum();
+            plan.notices.retain(|x| !matches!(x, Notice::InParts(_)));
+            if total + summary::PROMPT_OVERHEAD > plan.budget {
+                plan.notices
+                    .push(Notice::InParts(total.div_ceil(CHUNK_TOKENS).max(2)));
+            }
+        }
+    }
+
+    /// The views folder of `note`, made when missing and encrypted when the
+    /// note is, before anything is written into it.
+    pub(super) fn ensure_views_folder(
+        &self,
+        note: &str,
+        encrypted: bool,
+    ) -> Result<String, AiError> {
+        let folder = views_folder(note);
         if self.lib.item(&folder).is_err() {
             let parent = paths::parent(&folder);
             self.lib.create_folder(parent, paths::name(&folder))?;
@@ -641,7 +830,30 @@ impl Assistant {
         if encrypted && !self.lib.in_encrypted_folder(&folder) {
             self.lib.encrypt_item(&folder)?;
         }
-        let text = view_markdown(spec, outcome, version, &summary::today());
+        Ok(folder)
+    }
+
+    /// Writes the view of `plan`, after [`Assistant::run`], into
+    /// `<Note>.views/<View name>.md`, replacing an older one (the later
+    /// one wins). Returns the view's path. The note itself is not touched.
+    pub fn save_view(&self, plan: &Plan, outcome: &Outcome) -> Result<String, AiError> {
+        let Task::View {
+            spec,
+            version,
+            note,
+            pages,
+            ..
+        } = &plan.task
+        else {
+            return Err(AiError::Invalid("not a note view".into()));
+        };
+        self.check_switch(AiSwitch::NoteViews)?;
+        if outcome.text.trim().is_empty() {
+            return Err(AiError::NoText("The view came back empty.".into()));
+        }
+        let encrypted = self.check_unlocked_for(note)?;
+        let folder = self.ensure_views_folder(note, encrypted)?;
+        let text = view_markdown(spec, outcome, version, pages, &summary::today());
         let plain = paths::join(&folder, &format!("{}.md", spec.name()));
         let sealed = format!("{plain}{}", crate::vault::ENCRYPTED_EXT);
         let path = match self.lib.item(&sealed).or_else(|_| self.lib.item(&plain)) {
@@ -697,6 +909,7 @@ impl Assistant {
                 out_of_date: !from.is_empty() && current.as_deref().is_some_and(|c| c != from),
                 from,
                 engine: property(&props, "engine"),
+                page_versions: page_versions_of(&text),
             });
         }
         // Built-in views in their own order, then own views by name.

@@ -374,6 +374,13 @@ impl InkNote {
         self.inner.set_text(&text);
     }
 
+    /// Replaces the whole text with each changed part edited on its own:
+    /// one undo step. For "Update the note" (DOC-16).
+    #[napi]
+    pub fn set_text_in_parts(&self, text: String) {
+        self.inner.set_text_in_parts(&text);
+    }
+
     #[napi]
     pub fn undo(&self) -> bool {
         self.inner.undo()

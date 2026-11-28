@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { clearOfCrease, FoldState } from '../common/Folds';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -113,7 +114,11 @@ const WEB_SEARCH = 'https://www.bing.com/search?q=';
 @Component
 export struct PdfReader {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  @StorageProp('inkstead.folds') foldsJson: string = '';
+  /** The tool row's width on a flat screen, to place it beside a crease. */
+  @State toolRowW: number = 0;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.writingHand') hand: WritingHand = DeviceSettings.writingHand();
@@ -574,7 +579,7 @@ export struct PdfReader {
     InkToolbarButton({
       icon: icon,
       label: label,
-      directional: id === 'docBack',
+      directional: id === 'docBack' || id === 'docUndo' || id === 'docRedo',
       on: this.barActive(id) ? true : undefined,
       available: this.barEnabled(id),
       controlId: id,
@@ -840,7 +845,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -881,14 +886,34 @@ export struct PdfReader {
         ToolTray({
           tool: this.tool,
           penColors: this.penColors,
-          compact: this.breakpoint === Breakpoints.SM,
+          // HDS foldables: half-folded, the phone form, as in the notebook.
+          compact: this.breakpoint === Breakpoints.SM || this.creaseHere(),
           onPick: (t: string) => this.pickTool(t),
           onColor: (color: string) => this.setColor(color)
         })
+          .layoutWeight(this.creaseHere() ? 1 : 0)
       }
+      // Half-folded: the tools sit wholly in one half (narrower, the tray scrolls), not across the crease.
+      .constraintSize({ maxWidth: this.creaseHere() ? clearOfCrease(this.foldsJson, this.rowW())[1] : '100%' })
+      .offset({ x: this.creaseHere() ? clearOfCrease(this.foldsJson, this.rowW())[0] : 0 })
+      .onAreaChange((_old: Area, area: Area) => {
+        if (!this.creaseHere()) {
+          this.toolRowW = area.width as number;
+        }
+      })
     }
     .alignItems(HorizontalAlign.Center)
     .margin({ bottom: Spacing.s6 })
+  }
+
+  /** A half-folded screen: the tool row keeps to one half. */
+  private creaseHere(): boolean {
+    return FoldState.parse(this.foldsJson).folds.length > 0;
+  }
+
+  /** The tool row's width as measured flat, or the tablet tray's usual width before that. */
+  private rowW(): number {
+    return this.toolRowW > 0 ? this.toolRowW : 560;
   }
 
   @Builder
@@ -1618,6 +1643,8 @@ export struct PdfReader {
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 2, color: this.c().accent })
       .accessibilityText($r('app.string.cg_margin_pull'))
+      // A 48 vp wide target around the 18 vp handle.
+      .responseRegion({ x: -15, y: 0, width: 48, height: '100%' })
       .onClick(() => this.openMargin())
       .gesture(PanGesture({ direction: PanDirection.Horizontal })
         .onActionStart(() => {

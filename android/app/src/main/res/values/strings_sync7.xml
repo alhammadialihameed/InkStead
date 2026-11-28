@@ -54,4 +54,21 @@
     <string name="recovery_pdf_failed">Couldn\'t save the file. Try another place.</string>
     <string name="diag_share">Share</string>
     <string name="sync_add_another_way">Add another way</string>
+    <!-- Add a device through your own cloud (Ali's beta; design/sync.md, provisional, waiting for Ali). As HarmonyOS #849;
+         step 2 names Android's own row and button. -->
+    <string name="sync_add_cloud_title">Add a device through %1$s</string>
+    <string name="sync_add_cloud_line">Your notes reach your other devices through %1$s. A device joins from there, and you say yes here.</string>
+    <string name="sync_add_cloud_step1">Sign in to %1$s on the other device</string>
+    <string name="sync_add_cloud_step1_body">With the same account as on this one.</string>
+    <string name="sync_add_cloud_step2">Open Inkstead there and tap “Join a library from another device”</string>
+    <string name="sync_add_cloud_step2_body">In Settings › Sync and devices. Then tap Join beside %1$s.</string>
+    <string name="sync_add_cloud_step2_body_webdav">In Settings › Sync and devices. Then tap “Continue with WebDAV or Nextcloud”.</string>
+    <string name="sync_add_cloud_step3">Tap Add here when it asks</string>
+    <string name="sync_add_cloud_step3_body">This device shows the other one\'s name with six digits. Check that both screens show the same digits.</string>
+    <string name="sync_add_cloud_same_wifi">Same Wi-Fi? Scan a code instead</string>
+    <string name="sync_waiting_for_you">Waiting for you</string>
+    <string name="sync_wants_to_join">%1$s wants to join</string>
+    <string name="sync_only_this_phone">Only this phone so far. Add a device to sync with your tablet or computer.</string>
+    <string name="sync_only_this_tablet">Only this tablet so far. Add a device to sync with your phone or computer.</string>
+    <string name="sync_only_this_computer">Only this computer so far. Add a device to sync with your tablet or phone.</string>
 </resources>

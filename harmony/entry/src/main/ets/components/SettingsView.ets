@@ -56,7 +56,7 @@ import { DeviceSettings, FingerDrawing, palmSizeOf } from '../common/DeviceSetti
 import { WritingHand } from '../common/Onboarding';
 import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -69,6 +69,7 @@ import {
   InkSelection,
   InkSlider,
   InkSwitch,
+  InkSwitchRow,
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
@@ -109,7 +110,8 @@ const TAP_TIMEOUT: Choice[] = [
 /** Settings › Accessibility › Reduce motion (flow 8). */
 const MOTION: Choice[] = [
   new Choice('system', $r('app.string.reduce_motion_system')),
-  new Choice('on', $r('app.string.reduce_motion_on'))
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
 ];
 
 /** The speech settings Restore Audio and AI defaults puts back; the chosen model stays. */
@@ -216,7 +218,7 @@ export struct SettingsView {
   // Flow 8, this round.
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
-  @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
+  @State motion: string = AppSettings.motionChoice();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -230,6 +232,8 @@ export struct SettingsView {
   @State shortcutsSheet: boolean = false;
   @State licensesSheet: boolean = false;
   @State lockPreview: boolean = false;
+  /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
+  @State assistantShows: boolean = true;
   /**
    * The open group's id ('' for none: the list on a phone, General beside the list); Index owns it
    * so Back steps back.
@@ -270,6 +274,24 @@ export struct SettingsView {
     this.reloadEncryption();
     this.reloadLocation();
     this.reloadLock();
+    this.readAssistant();
+  }
+
+  private readAssistant(): void {
+    try {
+      this.assistantShows = appLibrary(getContext(this)).assistantShowsNotes();
+    } catch (e) {
+      this.assistantShows = true;
+    }
+  }
+
+  private setAssistantShows(on: boolean): void {
+    try {
+      appLibrary(getContext(this)).setAssistantShowsNotes(on);
+      this.assistantShows = on;
+    } catch (e) {
+      this.readAssistant();
+    }
   }
 
   reloadLock(): void {
@@ -1422,6 +1444,23 @@ export struct SettingsView {
     .backgroundColor(this.groupBackground('preview'))
     .id('preview')
 
+    // ORG-20: what Celia and shortcuts may find (titles and first lines, on this device); encrypted
+    // notes and locked notebooks never.
+    SettingsSectionHeader({ title: $r('app.string.assistant_section') })
+    Column() {
+      InkSwitchRow({
+        title: $r('app.string.assistant_show'),
+        hint: $r('app.string.assistant_show_hint'),
+        isOn: this.assistantShows,
+        controlId: 'assistantShowsNotes',
+        onToggle: (on: boolean) => this.setAssistantShows(on)
+      })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('assistant'))
+    .id('assistant')
+
     SettingsSectionHeader({ title: $r('app.string.privacy_collects') })
     Column() {
       Row({ space: Spacing.s3 }) {
@@ -1795,7 +1834,7 @@ export struct SettingsView {
 
   private toast(message: Resource): void {
     try {
-      promptAction.showToast({ message: message });
+      inkToast({ message: message });
     } catch (e) {
       // The toast is only a confirmation.
     }
@@ -1805,7 +1844,7 @@ export struct SettingsView {
   @Builder
   restoreLink(group: string, name: Resource) {
     Row({ space: 6 }) {
-      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent })
+      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent, directional: true })
       Text($r('app.string.settings_restore_defaults', this.resText(name)))
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
@@ -1886,7 +1925,7 @@ export struct SettingsView {
     this.editorMode = AppSettings.editorModes().deviceDefault();
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
-    this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
+    this.motion = AppSettings.motionChoice();
     this.announceTool = AppSettings.announceToolChanges();
     this.announceRemote = AppSettings.announceRemoteChanges();
     this.theme = AppSettings.theme();
@@ -1909,7 +1948,7 @@ export struct SettingsView {
       }, 0);
     }
     try {
-      promptAction.showToast({ message: getContext(this).resourceManager.getStringSync(
+      inkToast({ message: getContext(this).resourceManager.getStringSync(
         $r('app.string.settings_restored').id, this.resText(name)) });
     } catch (e) {
       // The toast is only a confirmation.
@@ -2094,7 +2133,7 @@ export struct SettingsView {
         break;
       case 'motion':
         this.motion = id;
-        AppSettings.setReduceMotion(id === 'on');
+        AppSettings.setMotionChoice(id);
         break;
       default:
         if (this.language !== id) {

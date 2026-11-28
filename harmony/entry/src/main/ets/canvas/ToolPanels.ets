@@ -563,6 +563,8 @@ export struct MoreToolsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   settings: ToolSettings = new ToolSettings();
   @Prop tool: string = '';
+  /** Pens the phone's tray had no room for (HDS sizes), shown first. */
+  @Prop trayHidden: string[] = [];
   @Prop pageW: number = 595.28;
   @Prop pageH: number = 841.89;
   onPick: (tool: string) => void = () => {
@@ -579,9 +581,45 @@ export struct MoreToolsPanel {
   };
   @State private v: number = 0;
 
+  /** A tool as the panel's tiles show it; a tap picks it. */
+  @Builder
+  toolTile(t: string) {
+    Column({ space: 2 }) {
+      InkIcon({ path: toolIcon(t), color: this.tool === t ? this.c().onAccentContainer : this.c().onSurface })
+      Text(toolLabel(t))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .justifyContent(FlexAlign.Center)
+    .width('100%')
+    .height(Size.hitTarget + 16)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.tool === t))
+    .id(`tool-${t}`)
+    .onClick(() => this.onPick(t))
+  }
+
   build() {
     Column({ space: Spacing.s3 }) {
       PanelTitle({ title: $r('app.string.tool_more_tools') })
+      if (this.trayHidden.length > 0) {
+        Grid() {
+          ForEach(this.trayHidden, (t: string) => {
+            GridItem() {
+              this.toolTile(t)
+            }
+          }, (t: string) => t)
+        }
+        .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
+        .rowsGap(Spacing.s1)
+        .height((Size.hitTarget + 16) * Math.ceil(this.trayHidden.length / 5) + Spacing.s1 *
+          (Math.ceil(this.trayHidden.length / 5) - 1))
+        .width('100%')
+        .id('moreTrayTools')
+      }
       Grid() {
         ForEach(['tape', 'laser', 'connector', 'measure', 'space'], (t: string) => {
           GridItem() {

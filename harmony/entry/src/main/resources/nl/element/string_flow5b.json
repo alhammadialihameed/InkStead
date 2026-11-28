@@ -143,6 +143,10 @@
     {
       "name": "transcript_speaker_talks",
       "value": "%s praat in %s van deze opname."
+    },
+    {
+      "name": "aud_keep_playing",
+      "value": "Blijven afspelen na het verlaten van het notitieboek"
     }
   ]
 }

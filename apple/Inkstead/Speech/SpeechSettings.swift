@@ -164,9 +164,9 @@ final class SpeechSettings {
         return options
     }
 
-    /// "English", "Nederlands" in the app's language; "Detect" for `auto`.
+    /// "English", "Nederlands" in the app's language; "Detect per passage" for `auto` (flow 5 `speech-settings`).
     static func languageName(_ code: String) -> String {
-        if code == "auto" || code.isEmpty { return SpeechL10n.tr("Detect automatically") }
+        if code == "auto" || code.isEmpty { return SpeechL10n.tr("Detect per passage") }
         return AppSettings.shared.locale.localizedString(forLanguageCode: code) ?? code
     }
 }

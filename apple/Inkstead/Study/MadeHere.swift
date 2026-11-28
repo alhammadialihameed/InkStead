@@ -96,7 +96,7 @@ struct QuickModeBar: View {
                 Text(s: "Quick mode")
                     .font(.headline)
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
             }
             Text(verbatim: QuickSteps.line(model.cardDraft))
                 .font(.subheadline)

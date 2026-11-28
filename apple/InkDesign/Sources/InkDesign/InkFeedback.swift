@@ -189,9 +189,9 @@ public struct InkToast: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// How long a toast stays: duration-toast-hold (4 s), 6 s when it has an action.
-    static func hold(hasAction: Bool) -> TimeInterval {
-        hasAction ? 6 : Tokens.Motion.toastHold
+    /// How long a toast stays: duration-toast-hold (4 s), 10 s when it has an action (Undo, Reopen: flow 13).
+    public static func hold(hasAction: Bool) -> TimeInterval {
+        hasAction ? 10 : Tokens.Motion.toastHold
     }
 
     /// The back-gesture toast ("Swipe again to go back") stays 1.5 s.

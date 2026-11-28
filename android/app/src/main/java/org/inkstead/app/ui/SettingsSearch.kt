@@ -263,7 +263,7 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         query,
         onQuery,
         stringResource(R.string.settings_search),
-        stringResource(R.string.cancel),
+        stringResource(R.string.clear_search),
         modifier = Modifier.padding(top = Spacing.s2),
         fieldModifier = Modifier.testTag("settingsSearch"),
     )

@@ -132,7 +132,7 @@ struct NotebookReminderBar: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 8, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong))
         .foregroundStyle(colors.onSurface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reminder.bar")

@@ -228,6 +228,8 @@ export struct AudioPanel {
         }
       })
         .layoutWeight(1)
+        // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+        .direction(Direction.Ltr)
       Row() {
         Text(mmss(this.positionMs))
           .fontSize(TypeSize.footnote)
@@ -238,6 +240,7 @@ export struct AudioPanel {
           .fontColor(this.c().onSurfaceMuted)
       }
       .width('100%')
+      .direction(Direction.Ltr)
 
       if (this.marks().length > 0) {
         Divider().color(this.c().outline)

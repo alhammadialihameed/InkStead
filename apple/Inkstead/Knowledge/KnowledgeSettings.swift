@@ -130,7 +130,7 @@ final class KnowledgeSettings {
     var remindOn: String { SyncedSetting.string(defaults.string(forKey: "knowledge.tasks.remindOn")) ?? "all" }
     var remindersOnThisDevice: Bool {
         _ = revision
-        return defaults.object(forKey: "knowledge.tasks.remindersEnabled") as? Bool ?? true
+        return defaults.flag("knowledge.tasks.remindersEnabled", default: true)
     }
     var naturalLanguage: Bool { bool("tasks.naturalLanguage", true) }
     /// "emoji" (Tasks plugin) or "dataview" (Q-LRN-6).
