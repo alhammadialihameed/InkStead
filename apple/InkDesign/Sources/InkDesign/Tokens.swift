@@ -33,6 +33,7 @@ public enum Tokens {
         public let pageEdgeTinted: SwiftUI.Color
         public let inkDisplayCap: SwiftUI.Color
         public let lasso: SwiftUI.Color
+        public let answerInk: SwiftUI.Color
         public let scrim: SwiftUI.Color
     }
 
@@ -64,6 +65,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x1A1A1A),
         lasso: SwiftUI.Color(hex: 0x00687A),
+        answerInk: SwiftUI.Color(hex: 0x1F5FBF),
         scrim: SwiftUI.Color(hex: 0x0A1416, opacity: 0.4)
     )
 
@@ -95,6 +97,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0xFFFFFF, opacity: 0.08),
         inkDisplayCap: SwiftUI.Color(hex: 0xECECEC),
         lasso: SwiftUI.Color(hex: 0x007E94),
+        answerInk: SwiftUI.Color(hex: 0x1F5FBF),
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
     )
 
@@ -126,6 +129,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x1A1A1A),
         lasso: SwiftUI.Color(hex: 0x005F6F),
+        answerInk: SwiftUI.Color(hex: 0x1F5FBF),
         scrim: SwiftUI.Color(hex: 0x28231A, opacity: 0.4)
     )
 
@@ -157,6 +161,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x000000),
         lasso: SwiftUI.Color(hex: 0x004753),
+        answerInk: SwiftUI.Color(hex: 0x17478F),
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
     )
 
@@ -188,6 +193,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0xFFFFFF, opacity: 0.16),
         inkDisplayCap: SwiftUI.Color(hex: 0xFFFFFF),
         lasso: SwiftUI.Color(hex: 0x004753),
+        answerInk: SwiftUI.Color(hex: 0x17478F),
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.8)
     )
 
@@ -219,6 +225,7 @@ public enum Tokens {
         pageEdgeTinted: SwiftUI.Color(hex: 0x000000, opacity: 0),
         inkDisplayCap: SwiftUI.Color(hex: 0x000000),
         lasso: SwiftUI.Color(hex: 0x000000),
+        answerInk: SwiftUI.Color(hex: 0x17478F),
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.5)
     )
 

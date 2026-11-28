@@ -34,6 +34,7 @@ export interface ThemeColors {
   pageEdgeTinted: string;
   inkDisplayCap: string;
   lasso: string;
+  answerInk: string;
   scrim: string;
 }
 
@@ -65,6 +66,7 @@ export const light: ThemeColors = {
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#1A1A1A',
   lasso: '#00687A',
+  answerInk: '#1F5FBF',
   scrim: '#660A1416'
 };
 
@@ -96,6 +98,7 @@ export const dark: ThemeColors = {
   pageEdgeTinted: '#14FFFFFF',
   inkDisplayCap: '#ECECEC',
   lasso: '#007E94',
+  answerInk: '#1F5FBF',
   scrim: '#99000000'
 };
 
@@ -127,6 +130,7 @@ export const paper: ThemeColors = {
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#1A1A1A',
   lasso: '#005F6F',
+  answerInk: '#1F5FBF',
   scrim: '#6628231A'
 };
 
@@ -158,6 +162,7 @@ export const hcLight: ThemeColors = {
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#000000',
   lasso: '#004753',
+  answerInk: '#17478F',
   scrim: '#99000000'
 };
 
@@ -189,6 +194,7 @@ export const hcDark: ThemeColors = {
   pageEdgeTinted: '#29FFFFFF',
   inkDisplayCap: '#FFFFFF',
   lasso: '#004753',
+  answerInk: '#17478F',
   scrim: '#CC000000'
 };
 
@@ -220,6 +226,7 @@ export const eink: ThemeColors = {
   pageEdgeTinted: '#00000000',
   inkDisplayCap: '#000000',
   lasso: '#000000',
+  answerInk: '#17478F',
   scrim: '#80000000'
 };
 

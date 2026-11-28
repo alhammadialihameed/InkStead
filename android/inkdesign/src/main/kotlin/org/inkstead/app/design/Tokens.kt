@@ -45,6 +45,7 @@ object InkTokens {
         val pageEdgeTinted: Color,
         val inkDisplayCap: Color,
         val lasso: Color,
+        val answerInk: Color,
         val scrim: Color,
     )
 
@@ -76,6 +77,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF1A1A1A),
         lasso = Color(0xFF00687A),
+        answerInk = Color(0xFF1F5FBF),
         scrim = Color(0x660A1416),
     )
 
@@ -107,6 +109,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x14FFFFFF),
         inkDisplayCap = Color(0xFFECECEC),
         lasso = Color(0xFF007E94),
+        answerInk = Color(0xFF1F5FBF),
         scrim = Color(0x99000000),
     )
 
@@ -138,6 +141,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF1A1A1A),
         lasso = Color(0xFF005F6F),
+        answerInk = Color(0xFF1F5FBF),
         scrim = Color(0x6628231A),
     )
 
@@ -169,6 +173,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF000000),
         lasso = Color(0xFF004753),
+        answerInk = Color(0xFF17478F),
         scrim = Color(0x99000000),
     )
 
@@ -200,6 +205,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x29FFFFFF),
         inkDisplayCap = Color(0xFFFFFFFF),
         lasso = Color(0xFF004753),
+        answerInk = Color(0xFF17478F),
         scrim = Color(0xCC000000),
     )
 
@@ -231,6 +237,7 @@ object InkTokens {
         pageEdgeTinted = Color(0x00000000),
         inkDisplayCap = Color(0xFF000000),
         lasso = Color(0xFF000000),
+        answerInk = Color(0xFF17478F),
         scrim = Color(0x80000000),
     )
 
