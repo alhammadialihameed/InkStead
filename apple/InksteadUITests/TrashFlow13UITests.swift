@@ -36,7 +36,19 @@ final class TrashFlow13UITests: XCTestCase {
         let name = Self.name(fromLabel: note.label)
         note.press(forDuration: 1.2)
         let moveToTrash = app.buttons["item.trash"].firstMatch
-        XCTAssertTrue(moveToTrash.waitForExistence(timeout: 5), "no Move to trash in the item menu")
+        // On a short screen (the closed Duo's cover) the menu is taller than the room above its preview: Move to
+        // trash is below the fold until the menu scrolls (E5).
+        let menuRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item.'"))
+        XCTAssertTrue(menuRows.firstMatch.waitForExistence(timeout: 5), "the item menu did not open")
+        var tries = 0
+        while !(moveToTrash.exists && moveToTrash.isHittable), tries < 6 {
+            let visible = menuRows.allElementsBoundByIndex.last { $0.exists && $0.isHittable }
+            guard let visible else { break }
+            // A swipe scrolls the menu; a press and drag would pick the row it ends on.
+            visible.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        XCTAssertTrue(moveToTrash.exists && moveToTrash.isHittable, "no Move to trash in the item menu")
         moveToTrash.tap()
 
         // The trash lists it, and offers Empty trash.
