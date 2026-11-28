@@ -40,6 +40,9 @@ struct MarkdownTheme {
     var scale: CGFloat
     /// Dark appearance, for rendered formulas, diagrams and code colors.
     var isDark: Bool
+    /// The note's own font (UI-27, its `font` property): a built-in name or a kept catalog font's id; nil keeps
+    /// the reading font.
+    var bodyFamily: String?
 
     init(colors: Tokens.Color, scale: CGFloat = 1, dark: Bool = false) {
         isDark = dark
@@ -59,7 +62,10 @@ struct MarkdownTheme {
     }
 
     func serif(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
-        ReadingFont.uiFont(size: size * scale, weight: weight)
+        if let bodyFamily, !bodyFamily.isEmpty {
+            return TextBoxLayout.font(name: bodyFamily, size: size * scale, weight: weight)
+        }
+        return ReadingFont.uiFont(size: size * scale, weight: weight)
     }
 
     func mono(_ size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {

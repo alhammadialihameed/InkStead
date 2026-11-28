@@ -149,6 +149,8 @@ struct MarkdownEditorView: View {
     @State private var aiSheet: AISheet?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    /// UI-27: the note's font menu.
+    @State private var showsFont = false
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
     // M9: the local graph (MD-22).
@@ -183,7 +185,8 @@ struct MarkdownEditorView: View {
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
                 exchange: exchange,
-                onEditorMode: { showsEditorMode = true }
+                onEditorMode: { showsEditorMode = true },
+                onFont: { showsFont = true }
             )
             if let annotatedPDF {
                 InkBanner(
@@ -299,6 +302,11 @@ struct MarkdownEditorView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
+        }
+        .sheet(isPresented: $showsFont) {
+            FontMenuSheet(library: model.library, current: model.noteFont ?? "system", preview: model.title) { font in
+                model.setProperty("font", yamlValue: NoteProperties.yaml(font))
+            }
         }
         .sheet(isPresented: $showsHistory) {
             VersionHistorySheet(library: model.library, path: model.path) { version in
@@ -743,6 +751,8 @@ private struct MarkdownTitleBar: View {
     let exchange: ExchangeController
     /// More › Editor: Simple or Advanced (#184).
     let onEditorMode: () -> Void
+    /// More › Font (UI-27; provisional: the design has it in "Text and display").
+    var onFont: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -857,6 +867,8 @@ private struct MarkdownTitleBar: View {
                     .accessibilityIdentifier("markdown.history")
                 InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
+                InkMenuItemButton("Font", systemImage: "textformat") { onFont() }
+                    .accessibilityIdentifier("markdown.font")
                 if aiService?.isOn == true {
                     Divider()
                     // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.

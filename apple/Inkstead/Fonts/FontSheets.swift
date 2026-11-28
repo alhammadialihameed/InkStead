@@ -163,10 +163,17 @@ struct MoreFontsView: View {
         )
     }
 
+    /// Why a catalog font can't be downloaded now: offline, or on mobile data with "Download over mobile data" off.
+    private var unavailable: Text? {
+        if !connection.isOnline { return Text("Needs a connection") }
+        if connection.isCellular, !(library.fonts?.fontsOverMobileData ?? false) { return Text("Needs Wi-Fi") }
+        return nil
+    }
+
     private func row(_ font: InkCatalogFont) -> some View {
-        let canGet = connection.isOnline && downloading == nil
-        let details = Text(verbatim: "\(font.name) · \(groupTitle(font.group))")
-        let state: Text? = font.kept ? Text("Downloaded") : (connection.isOnline ? nil : Text("Needs a connection"))
+        let canGet = unavailable == nil && downloading == nil
+        let details = Text(verbatim: "\(font.name) · \(Self.groupTitle(font.group))")
+        let state: Text? = font.kept ? Text("Downloaded") : unavailable
         return InkFontCatalogRow(
             InkFontChoice(font.name, fontName: font.kept ? CatalogFonts.postScriptName(id: font.id) : nil),
             preview: Text(verbatim: previewLine(font)),
@@ -192,7 +199,7 @@ struct MoreFontsView: View {
         return words.isEmpty ? font.name : String(words.prefix(60))
     }
 
-    private func groupTitle(_ id: String) -> String {
+    static func groupTitle(_ id: String) -> String {
         switch id {
         case "serif": L10n.tr("Serif")
         case "sans": L10n.tr("Sans")
@@ -244,12 +251,18 @@ struct MoreFontsView: View {
 @Observable
 final class FontsConnection {
     private(set) var isOnline = true
+    /// On mobile data ("Download over mobile data" decides).
+    private(set) var isCellular = false
     @ObservationIgnored private let monitor = NWPathMonitor()
 
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
-            Task { @MainActor in self?.isOnline = online }
+            let cellular = path.usesInterfaceType(.cellular)
+            Task { @MainActor in
+                self?.isOnline = online
+                self?.isCellular = cellular
+            }
         }
         monitor.start(queue: DispatchQueue(label: "org.inkstead.fonts.connection"))
     }
@@ -262,8 +275,12 @@ struct FontsInLibrarySection: View {
     let library: LibraryBackend?
 
     @State private var kept: [InkKeptFont] = []
+    /// Family id → group, from the catalog.
+    @State private var groups: [String: String] = [:]
+    @State private var total = 0
+    @State private var overMobileData = false
     @State private var showsCatalog = false
-    @State private var removed: Int?
+    @State private var failure: String?
 
     var body: some View {
         if let library, let fontsBackend = library.fonts {
@@ -273,19 +290,17 @@ struct FontsInLibrarySection: View {
                         .accessibilityIdentifier("settings.fonts.empty")
                 }
                 ForEach(kept) { font in
-                    SettingLabel(
-                        Text(verbatim: font.name),
-                        detail: Text(verbatim: ByteCountFormatter.string(fromByteCount: font.size, countStyle: .file))
-                            + Text(verbatim: " · ") + (font.used ? Text("Used in a note") : Text("Not used"))
-                    )
-                    .accessibilityIdentifier("settings.fonts.\(font.id)")
-                }
-                if kept.contains(where: { !$0.used }) {
-                    InkButton("Remove unused fonts", variant: .secondary) {
-                        removed = (try? fontsBackend.removeUnusedFonts()) ?? 0
-                        kept = fontsBackend.keptFonts()
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        SettingLabel(Text(verbatim: font.name), detail: details(font))
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        if !font.used {
+                            InkButton("Remove", variant: .secondary) { remove(font, fontsBackend) }
+                                .fixedSize()
+                                .accessibilityIdentifier("settings.fonts.remove.\(font.id)")
+                        }
                     }
-                    .accessibilityIdentifier("settings.fonts.removeUnused")
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("settings.fonts.\(font.id)")
                 }
             } header: {
                 SettingsSectionHeader("Fonts in this library")
@@ -294,19 +309,62 @@ struct FontsInLibrarySection: View {
             }
             Section {
                 InkTapArea(inList: true) { showsCatalog = true } label: {
-                    SettingLabel("More fonts", detail: "Open fonts from Inkstead's own catalog")
+                    SettingLabel(Text("More fonts"), detail: Text("\(L10n.number(total)) open fonts from Inkstead's own catalog"))
                 }
                 .accessibilityIdentifier("settings.fonts.catalog")
+                InkToggle(isOn: Binding(get: { overMobileData }, set: { on in
+                    do {
+                        try fontsBackend.setFontsOverMobileData(on)
+                        overMobileData = on
+                    } catch {
+                        failure = error.userMessage
+                    }
+                })) {
+                    SettingLabel(Text("Download over mobile data"))
+                }
+                .accessibilityIdentifier("settings.fonts.mobileData")
             } header: {
                 SettingsSectionHeader("Font catalog")
             }
-            .task { kept = fontsBackend.keptFonts() }
-            .sheet(isPresented: $showsCatalog, onDismiss: { kept = fontsBackend.keptFonts() }) {
+            .task { reload(fontsBackend) }
+            .sheet(isPresented: $showsCatalog, onDismiss: { reload(fontsBackend) }) {
                 NavigationStack {
                     MoreFontsView(library: library, preview: "") { _ in }
                 }
                 .inkThemed()
             }
+            .inkAlert(
+                Text("Something went wrong"),
+                isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+                message: Text(verbatim: failure ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
         }
+    }
+
+    /// "Serif · 412 KB · Used in 3 notes" (f8-m12).
+    private func details(_ font: InkKeptFont) -> Text {
+        var parts: [Text] = []
+        if let group = groups[font.id] { parts.append(Text(verbatim: MoreFontsView.groupTitle(group))) }
+        parts.append(Text(verbatim: ByteCountFormatter.string(fromByteCount: font.size, countStyle: .file)))
+        parts.append(font.notes > 0 ? Text("Used in \(font.notes) notes") : Text("Not used"))
+        return parts.dropFirst().reduce(parts[0]) { $0 + Text(verbatim: " · ") + $1 }
+    }
+
+    private func reload(_ fontsBackend: FontsBackend) {
+        kept = fontsBackend.keptFonts()
+        let catalog = fontsBackend.fontCatalog(query: "", group: "")
+        total = catalog.count
+        groups = Dictionary(catalog.map { ($0.id, $0.group) }, uniquingKeysWith: { first, _ in first })
+        overMobileData = fontsBackend.fontsOverMobileData
+    }
+
+    private func remove(_ font: InkKeptFont, _ fontsBackend: FontsBackend) {
+        do {
+            try fontsBackend.removeFont(id: font.id)
+        } catch {
+            failure = error.userMessage
+        }
+        kept = fontsBackend.keptFonts()
     }
 }

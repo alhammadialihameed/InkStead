@@ -36,4 +36,18 @@ final class FontSheetsTests: XCTestCase {
     func testTheGroupsAreTheCoresIDs() {
         XCTAssertEqual(MoreFontsView.groups.map(\.id), ["", "serif", "sans", "mono", "arabic", "cjk"])
     }
+
+    /// A Markdown note's font is its `font` property; a note without one keeps the reading font.
+    func testAMarkdownNotesFontIsItsFontProperty() {
+        XCTAssertEqual(MarkdownEditorModel.frontMatterValue("font", in: "---\nfont: fraunces\ntags: [a]\n---\n# Cells\n"), "fraunces")
+        XCTAssertEqual(MarkdownEditorModel.frontMatterValue("font", in: "---\nfont: \"caveat\"\n---\n"), "caveat")
+        XCTAssertNil(MarkdownEditorModel.frontMatterValue("font", in: "# Cells\nfont: fraunces\n"))
+        XCTAssertNil(MarkdownEditorModel.frontMatterValue("font", in: "---\ntitle: x\n---\nfont: fraunces\n"))
+    }
+
+    func testAKeptFontWithoutACountIsNotUsed() {
+        let font = InkKeptFont(id: "caveat-brush", name: "Caveat Brush", size: 380_000, files: [], used: false)
+        XCTAssertEqual(font.notes, 0)
+        XCTAssertEqual(MoreFontsView.groupTitle("serif"), L10n.tr("Serif"))
+    }
 }
