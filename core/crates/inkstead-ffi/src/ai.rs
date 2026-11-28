@@ -1651,6 +1651,35 @@ pub struct AiSavedView {
     pub engine: String,
     /// "Out of date · Update".
     pub out_of_date: bool,
+    /// A notebook's page versions when the view was made, in page order;
+    /// empty for other notes and older views.
+    pub page_versions: Vec<AiPageVersion>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiPageVersion {
+    pub page_id: String,
+    pub version: String,
+}
+
+/// "Page 3 changed".
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewChange {
+    pub page_id: String,
+    /// From 1: where the page is now, or where it was when removed.
+    pub page_number: u32,
+    /// `added`, `changed` or `removed`.
+    pub kind: String,
+}
+
+/// Where "Copy to notes" put a view on a notebook page.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AiViewCopy {
+    pub page_id: String,
+    /// It went on a new page (no room on the page asked for, or none given).
+    pub new_page: bool,
+    /// What to redraw when the page is open.
+    pub change: crate::ink::PageChange,
 }
 
 impl From<ai::SavedView> for AiSavedView {
@@ -1663,6 +1692,93 @@ impl From<ai::SavedView> for AiSavedView {
             from: v.from,
             engine: v.engine,
             out_of_date: v.out_of_date,
+            page_versions: v
+                .page_versions
+                .into_iter()
+                .map(|p| AiPageVersion {
+                    page_id: p.page_id,
+                    version: p.version,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A source of a note's views (flow 14, S5).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiNoteSource {
+    /// `note`, `pdf`, `page:<page id>`, `recording:<audio path>`,
+    /// `picture:<picture path>` or `web:<file name>`.
+    pub id: String,
+    /// `note`, `page`, `pdf`, `recording`, `picture` or `web`.
+    pub kind: String,
+    pub title: String,
+    /// The note, the notebook, the recording's or picture's file, or the
+    /// web source's file.
+    pub path: String,
+    pub page_id: Option<String>,
+    pub url: Option<String>,
+    pub added_ms: i64,
+}
+
+impl From<ai::NoteSource> for AiNoteSource {
+    fn from(s: ai::NoteSource) -> Self {
+        AiNoteSource {
+            id: s.id,
+            kind: s.kind.as_str().to_owned(),
+            title: s.title,
+            path: s.path,
+            page_id: s.page_id,
+            url: s.url,
+            added_ms: s.added_ms,
+        }
+    }
+}
+
+/// One number of a view's legend.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSource {
+    pub n: u32,
+    pub title: String,
+    pub path: String,
+    pub page_id: Option<String>,
+}
+
+/// The numbers one line of a view cites; `line` counts from 0 after the
+/// view's properties (the `# Name` heading is line 0).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewLine {
+    pub line: u32,
+    pub refs: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSources {
+    pub legend: Vec<AiViewSource>,
+    pub lines: Vec<AiViewLine>,
+}
+
+impl From<ai::ViewSources> for AiViewSources {
+    fn from(s: ai::ViewSources) -> Self {
+        AiViewSources {
+            legend: s
+                .legend
+                .into_iter()
+                .map(|v| AiViewSource {
+                    n: v.n,
+                    title: v.title,
+                    path: v.path,
+                    page_id: v.page_id,
+                })
+                .collect(),
+            lines: s
+                .lines
+                .into_iter()
+                .map(|l| AiViewLine {
+                    line: l.line,
+                    refs: l.refs,
+                })
+                .collect(),
         }
     }
 }
@@ -1729,6 +1845,90 @@ impl AiAssistant {
 
     pub fn note_version(&self, path: String) -> Result<String, AiError> {
         Ok(self.inner.note_version(&path)?)
+    }
+
+    /// The sources of the note's views: the note, or a notebook's pages,
+    /// or the file, then the web pages added to the views.
+    pub fn note_sources(&self, path: String) -> Result<Vec<AiNoteSource>, AiError> {
+        Ok(self
+            .inner
+            .note_sources(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// "Add a web page" to the note's views: fetches the page once and keeps
+    /// its readable text. Fails with `no-readable-part` for a page that is
+    /// mostly script and with `network: …` when it could not be fetched.
+    ///
+    /// NEVER call it on the main thread: it blocks for up to 30 seconds.
+    /// Call it from a background task (Swift `Task.detached`, Kotlin
+    /// `Dispatchers.IO`), as for `saveWebNote`.
+    ///
+    /// Consent: only on the person's own request, when they typed or pasted
+    /// the address under "Add a web page" in the note's sources and tapped
+    /// Add (DOC-16 step 1). Never on the app's own initiative.
+    pub fn add_web_source(&self, path: String, url: String) -> Result<AiNoteSource, AiError> {
+        Ok(self
+            .inner
+            .add_web_source(&path, &url, &core::document::webnote::HttpFetcher)?
+            .into())
+    }
+
+    /// Takes a web source off the note's views (to the trash).
+    pub fn remove_source(&self, path: String, id: String) -> Result<(), AiError> {
+        Ok(self.inner.remove_source(&path, &id)?)
+    }
+
+    /// The legend of a view and the numbers each of its lines cites. The legend is numbered
+    /// 1, 2, 3… in the order the view first cites its sources, with no gaps; the numbers in
+    /// the view's text are the same. Older views keep the numbers their links have.
+    pub fn view_sources(&self, view_path: String) -> Result<AiViewSources, AiError> {
+        Ok(self.inner.view_sources(&view_path)?.into())
+    }
+
+    /// "Copy to notes": the view, or `part` of it, as a callout. A Markdown
+    /// note gets it at the end (one undo step) and this returns nothing; a
+    /// notebook gets a text box on `page_id`, or on a new last page, and
+    /// this returns where it went and what to redraw.
+    pub fn copy_view_to_note(
+        &self,
+        view_path: String,
+        target_path: String,
+        page_id: Option<String>,
+        part: Option<String>,
+    ) -> Result<Option<AiViewCopy>, AiError> {
+        // The page is saved here: one save at a time, as with InkPage.save.
+        let _in_order = lock(&crate::ink::PAGE_SAVES);
+        Ok(self
+            .inner
+            .copy_view_to_note(
+                &view_path,
+                &target_path,
+                page_id.as_deref(),
+                part.as_deref(),
+            )?
+            .map(|c| AiViewCopy {
+                page_id: c.page_id,
+                new_page: c.new_page,
+                change: c.change.into(),
+            }))
+    }
+
+    /// "Page 3 changed": the notebook pages added, changed or removed since
+    /// the view was made; empty for other views and older ones.
+    pub fn view_changes(&self, view_path: String) -> Result<Vec<AiViewChange>, AiError> {
+        Ok(self
+            .inner
+            .view_changes(&view_path)?
+            .into_iter()
+            .map(|c| AiViewChange {
+                page_id: c.page_id,
+                page_number: c.page_number,
+                kind: c.kind.as_str().to_owned(),
+            })
+            .collect())
     }
 
     pub fn views_settings(&self) -> AiViewsSettings {
