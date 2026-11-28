@@ -122,7 +122,11 @@ final class EpubReaderUITests: XCTestCase {
         XCTAssertTrue(highlights.waitForExistence(timeout: 3), "no Highlights and notes in More")
         XCTAssertTrue(app.buttons["epub.more.search"].exists, "no Search in book in More")
         XCTAssertTrue(app.buttons["epub.more.display"].exists, "no Text and display in More")
-        XCTAssertLessThan(highlights.frame.minY, app.buttons["epub.more.search"].frame.minY, "More is not in the design's order")
+        // The design's order, counted from the More button: a menu opening upward from the iPhone's bottom bar is
+        // turned round by the system so the first item is nearest the finger (r21 iPhone: Highlights below Search).
+        let search = app.buttons["epub.more.search"].firstMatch
+        XCTAssertLessThan(abs(highlights.frame.midY - more.frame.midY), abs(search.frame.midY - more.frame.midY),
+                          "More is not in the design's order")
         XCTAssertFalse(app.switches["Scroll instead of pages"].exists, "Scroll instead of pages is still in More")
         app.buttons["epub.more.search"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["epub.searchPanel"].firstMatch.waitForExistence(timeout: 5), "no search panel")
