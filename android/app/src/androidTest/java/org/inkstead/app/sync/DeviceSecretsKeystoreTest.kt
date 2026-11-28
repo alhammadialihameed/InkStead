@@ -32,6 +32,7 @@ class DeviceSecretsKeystoreTest {
     fun tearDown() {
         KeyStore.getInstance(KeystoreSeal.KEYSTORE).apply { load(null) }.deleteEntry(alias)
         dir.deleteRecursively()
+        dir.parentFile?.listFiles { f -> f.name.startsWith(dir.name + "-orphaned-") }?.forEach { it.deleteRecursively() }
     }
 
     @Test
@@ -68,5 +69,17 @@ class DeviceSecretsKeystoreTest {
         assertEquals("a reset Keystore must read as lost keys", SecretRead.NotFound, store.get("sync/a"))
         assertTrue("a new key for new writes", store.set("sync/c", byteArrayOf(3)))
         assertEquals("the old item opened with the new key", SecretRead.NotFound, store.get("sync/a"))
+        val aside = dir.parentFile!!.listFiles { f -> f.name.startsWith(dir.name + "-orphaned-") }!!.single()
+        assertEquals("the old items were moved aside, not deleted", 2, aside.list()!!.size)
+        assertArrayEquals(byteArrayOf(3), (store.get("sync/c") as SecretRead.Found).value)
+    }
+
+    @Test
+    fun aLaterVersionsItemIsUnavailable() {
+        val store = SealedFiles(dir, KeystoreSeal(alias))
+        assertTrue(store.set("sync/lib", byteArrayOf(1)))
+        val file = store.fileOf("sync/lib")
+        file.writeBytes(byteArrayOf(2) + file.readBytes().drop(1))
+        assertEquals(SecretRead.Unavailable, store.get("sync/lib"))
     }
 }

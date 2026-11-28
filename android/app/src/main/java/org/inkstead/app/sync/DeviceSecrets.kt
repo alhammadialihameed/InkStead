@@ -6,6 +6,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.KeyStore
 import java.util.concurrent.atomic.AtomicBoolean
@@ -73,18 +74,38 @@ interface DeviceSecretStore {
 
 /** Seals and opens an item's bytes; the item's name is bound to it, so items cannot be swapped. */
 interface Seal {
-    /** Throws when the key cannot be made or used now. */
+    /** Whether the key exists. Throws when the Keystore cannot be read now. */
+    fun keyExists(): Boolean
+
+    /** Makes the key when there is none; an existing key is never replaced. Throws when the Keystore fails. */
+    fun createKey()
+
+    /** Seals with the existing key; throws when there is none or it cannot be used now. */
     fun seal(name: String, value: ByteArray): ByteArray
 
-    /** Throws [KeyGone] when the key that sealed [sealed] no longer exists or no longer opens it. */
+    /**
+     * Throws [KeyGone] when the key that sealed [sealed] no longer exists or no longer opens it, and [UnknownFormat]
+     * for a layout this version doesn't know.
+     */
     fun open(name: String, sealed: ByteArray): ByteArray
 }
 
 /** The key that sealed an item is gone: the item is lost, not just unreadable now. */
 class KeyGone(message: String) : Exception(message)
 
-/** Items as sealed files in [dir], one per name, each replaced in one step. */
-class SealedFiles(private val dir: File, private val seal: Seal) : DeviceSecretStore {
+/** A sealed item in a layout this version doesn't know (a later version wrote it): unreadable now, not lost. */
+class UnknownFormat(message: String) : Exception(message)
+
+/**
+ * Items as sealed files in [dir], one per name, each replaced in one durable step. When the key is gone (the Keystore
+ * was reset) and a new item is written, the items sealed with the old key are first moved aside into
+ * `<dir>-orphaned-<ms>` beside [dir], never deleted, and only then is a new key made.
+ */
+class SealedFiles(
+    private val dir: File,
+    private val seal: Seal,
+    private val now: () -> Long = System::currentTimeMillis,
+) : DeviceSecretStore {
     @Synchronized
     override fun get(name: String): SecretRead {
         val file = fileOf(name)
@@ -106,17 +127,54 @@ class SealedFiles(private val dir: File, private val seal: Seal) : DeviceSecretS
 
     @Synchronized
     override fun set(name: String, value: ByteArray): Boolean = try {
-        val sealed = seal.seal(name, value)
-        dir.mkdirs()
-        val file = fileOf(name)
-        val temp = File(dir, file.name + ".new")
-        temp.writeBytes(sealed)
-        temp.renameTo(file) || run {
-            temp.delete()
+        if (!seal.keyExists() && !orphanItems()) {
             false
+        } else {
+            seal.createKey()
+            write(name, seal.seal(name, value))
         }
     } catch (e: Exception) {
         false
+    }
+
+    /**
+     * The key is gone: the items it sealed move into `<dir>-orphaned-<ms>`, never deleted. False when one could not be
+     * moved (then no new key is made, so nothing is sealed over them).
+     */
+    private fun orphanItems(): Boolean {
+        val items = dir.listFiles { f -> f.isFile && f.name.endsWith(".sealed") }.orEmpty()
+        if (items.isEmpty()) return true
+        val aside = orphanFolder()
+        if (!aside.mkdirs() && !aside.isDirectory) return false
+        return items.all { it.renameTo(File(aside, it.name)) }
+    }
+
+    /** `device-secrets-orphaned-<ms>` beside the folder; a later one when that name is taken. */
+    internal fun orphanFolder(): File {
+        val parent = dir.absoluteFile.parentFile ?: dir.absoluteFile
+        var ms = now()
+        var folder = File(parent, "${dir.name}-orphaned-$ms")
+        while (folder.exists()) folder = File(parent, "${dir.name}-orphaned-${++ms}")
+        return folder
+    }
+
+    /** Writes through a file that is synced to the disk, then renames it over the item; a failed rename leaves the item. */
+    private fun write(name: String, sealed: ByteArray): Boolean {
+        dir.mkdirs()
+        val file = fileOf(name)
+        val temp = File(dir, file.name + ".new")
+        try {
+            FileOutputStream(temp).use { out ->
+                out.write(sealed)
+                out.fd.sync()
+            }
+        } catch (e: IOException) {
+            temp.delete()
+            return false
+        }
+        if (temp.renameTo(file)) return true
+        temp.delete()
+        return false
     }
 
     @Synchronized
@@ -134,14 +192,26 @@ class SealedFiles(private val dir: File, private val seal: Seal) : DeviceSecretS
 }
 
 /**
- * AES-256-GCM with a key in the Android Keystore under [alias]: made on the first write, never
+ * AES-256-GCM with a key in the Android Keystore under [alias]: made on the first write (by [SealedFiles], after it has
+ * moved aside any items an earlier, lost key sealed), never
  * with user authentication (sync runs in the background), never exported. The item's name is the
  * associated data. Layout: version byte, 12-byte IV, ciphertext with its tag.
  */
 class KeystoreSeal(private val alias: String) : Seal {
+    override fun keyExists(): Boolean = keystore().containsAlias(alias)
+
+    override fun createKey() {
+        // Checked first: an existing key is never replaced, or every item sealed with it would be lost.
+        if (keystore().containsAlias(alias)) return
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        generator.init(spec(alias))
+        generator.generateKey()
+    }
+
     override fun seal(name: String, value: ByteArray): ByteArray {
+        val key = key() ?: throw IllegalStateException("no Keystore key yet")
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
+        cipher.init(Cipher.ENCRYPT_MODE, key)
         cipher.updateAAD(name.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
         check(iv.size == IV_BYTES)
@@ -149,8 +219,10 @@ class KeystoreSeal(private val alias: String) : Seal {
     }
 
     override fun open(name: String, sealed: ByteArray): ByteArray {
-        if (sealed.size < 1 + IV_BYTES || sealed[0] != VERSION) throw KeyGone("not a sealed item")
-        val key = key(create = false) ?: throw KeyGone("the Keystore key is gone")
+        // A later version's layout is unreadable now, not lost: never "keys missing".
+        if (sealed.isNotEmpty() && sealed[0] != VERSION) throw UnknownFormat("sealed item version ${sealed[0]}")
+        if (sealed.size < 1 + IV_BYTES) throw KeyGone("not a sealed item")
+        val key = key() ?: throw KeyGone("the Keystore key is gone")
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 1, IV_BYTES))
         cipher.updateAAD(name.toByteArray(Charsets.UTF_8))
@@ -162,15 +234,10 @@ class KeystoreSeal(private val alias: String) : Seal {
         }
     }
 
-    /** The key, or null when there is none and [create] is false. Throws when the Keystore fails. */
-    private fun key(create: Boolean): SecretKey? {
-        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return it }
-        if (!create) return null
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(spec(alias))
-        return generator.generateKey()
-    }
+    private fun keystore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+
+    /** The key, or null when there is none. Throws when the Keystore fails. */
+    private fun key(): SecretKey? = keystore().getKey(alias, null) as? SecretKey
 
     companion object {
         const val KEYSTORE = "AndroidKeyStore"
