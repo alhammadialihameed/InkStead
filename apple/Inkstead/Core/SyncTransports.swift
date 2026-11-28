@@ -255,7 +255,7 @@ enum LanPreference {
     static let key = "sync.lanEnabled"
 
     static var isEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        get { UserDefaults.standard.flag(key, default: true) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 }

@@ -225,4 +225,52 @@
     <string name="ai_views_template_note">يُحفظ في مكتبتك كقالب صغير، فيعمل على كل جهاز وفي كل ملاحظة.</string>
     <string name="ai_views_save">حفظ العرض</string>
     <string name="ai_views_has">في هذه الملاحظة</string>
+    <!-- Flow 14 (core/ai-view-sources): the same wording as HarmonyOS. Page N added/removed, several pages,
+         Remove source and the new row kinds are PROVISIONAL, waiting for Ali (flow14-provisional-strings). -->
+    <string name="ai_views_page_changed">تغيّرت الصفحة %1$d منذ إنشاء هذا العرض.</string>
+    <string name="ai_views_page_added">أُضيفت الصفحة %1$d منذ إنشاء هذا العرض.</string>
+    <string name="ai_views_page_removed">حُذفت الصفحة %1$d منذ إنشاء هذا العرض.</string>
+    <string name="ai_views_page_changed_short">تغيّرت الصفحة %1$d.</string>
+    <string name="ai_views_page_added_short">أُضيفت الصفحة %1$d.</string>
+    <string name="ai_views_page_removed_short">حُذفت الصفحة %1$d.</string>
+    <string name="ai_sources_remove">إزالة المصدر</string>
+    <string name="ai_sources_removed">أُزيل.</string>
+    <string name="ai_sources_recording_sub">نصّ مكتوب على هذا الجهاز</string>
+    <string name="ai_sources_pictures_sub">النص المقروء منها</string>
+    <string name="ai_sources_web_sub">صفحة ويب محفوظة</string>
+    <string name="ai_sources_add_web">إضافة صفحة ويب</string>
+    <string name="ai_sources_add">إضافة</string>
+    <string name="ai_sources_footnote">تقرأ العروض كل المصادر: خط اليد والتسجيلات والصور وملفات PDF وصفحات الويب المحفوظة.</string>
+    <string name="ai_sources_page">الصفحة %1$d</string>
+    <string name="ai_sources_pages">الصفحات %1$d–%2$d</string>
+    <string name="ai_sources_pages_sub">خط اليد، بعد التعرّف عليه</string>
+    <string name="ai_sources_unreadable">لا يحتوي هذا الموقع على جزء يمكن قراءته.</string>
+    <string name="ai_sources_unreachable">تعذّر الوصول إلى الصفحة.</string>
+    <string name="ai_views_copy">نسخ إلى الملاحظات</string>
+    <string name="ai_views_copied_page">نُسخ %1$s إلى الصفحة %2$d.</string>
+    <string name="ai_views_copied_note">نُسخ %1$s إلى الملاحظة.</string>
+    <plurals name="ai_views_pages_changed">
+        <item quantity="zero">تغيّرت %d صفحة منذ إنشاء هذا العرض.</item>
+        <item quantity="one">تغيّرت صفحة واحدة منذ إنشاء هذا العرض.</item>
+        <item quantity="two">تغيّرت صفحتان منذ إنشاء هذا العرض.</item>
+        <item quantity="few">تغيّرت %d صفحات منذ إنشاء هذا العرض.</item>
+        <item quantity="many">تغيّرت %d صفحة منذ إنشاء هذا العرض.</item>
+        <item quantity="other">تغيّرت %d صفحة منذ إنشاء هذا العرض.</item>
+    </plurals>
+    <plurals name="ai_views_pages_changed_short">
+        <item quantity="zero">تغيّرت %d صفحة.</item>
+        <item quantity="one">تغيّرت صفحة واحدة.</item>
+        <item quantity="two">تغيّرت صفحتان.</item>
+        <item quantity="few">تغيّرت %d صفحات.</item>
+        <item quantity="many">تغيّرت %d صفحة.</item>
+        <item quantity="other">تغيّرت %d صفحة.</item>
+    </plurals>
+    <plurals name="ai_sources_pictures">
+        <item quantity="zero">%d صورة</item>
+        <item quantity="one">صورة واحدة</item>
+        <item quantity="two">صورتان</item>
+        <item quantity="few">%d صور</item>
+        <item quantity="many">%d صورة</item>
+        <item quantity="other">%d صورة</item>
+    </plurals>
 </resources>

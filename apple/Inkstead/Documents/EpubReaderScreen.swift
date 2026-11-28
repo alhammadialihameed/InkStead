@@ -89,7 +89,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
         theme = Self.storedTheme(book: book, defaults: defaults)
         self.appDark = appDark
         self.darkPages = darkPages
-        scroll = defaults.object(forKey: book + ".scroll") as? Bool ?? defaults.bool(forKey: "epub.scroll")
+        scroll = defaults.flag(book + ".scroll", default: defaults.bool(forKey: "epub.scroll"))
         layout = Self.storedLayout(book: book, defaults: defaults)
         highlights = (try? backend.highlights()) ?? []
         bookmarks = backend.bookmarks().filter { $0.href != nil }
