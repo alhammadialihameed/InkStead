@@ -269,6 +269,10 @@ export class ScanOcr {
           lib.finishOcrPage(input, grayPixels(drawn.pixels), OCR_ENGINE, words, langs);
           recognized++;
           done++;
+        } catch (pageError) {
+          // Flow 10 bug (as on Android): one page the kit can't read no longer stops the others; it is skipped and
+          // read again on a later run.
+          hilog.warn(0x0000, 'Inkstead', 'scan: page %{public}d not read: %{public}s', page, errorText(pageError));
         } finally {
           drawn.pixels.release();
         }

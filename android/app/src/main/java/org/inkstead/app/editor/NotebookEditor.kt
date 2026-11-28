@@ -259,7 +259,8 @@ fun NotebookEditorScreen(
     var beforeTape by remember { mutableStateOf(EditorTool.Ballpoint) }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { text, action -> show(text, action) }
-    val audioPlayer by org.inkstead.app.audio.AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): the editor needs which recording is loaded, not its position 30 times a second.
+    val audioPlayer by org.inkstead.app.audio.PlayerReaders.state(0)
     // Flow 5: "Make flashcard" in the long-press menu on recorded ink makes a card from that ink.
     if (audio != null) {
         audio.makeCard = cards?.let { c ->
@@ -282,6 +283,40 @@ fun NotebookEditorScreen(
     var viewsOpen by remember { mutableStateOf(false) }
     val noteViews = remember(aiSheets, controller.notebookPath) {
         aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
+    }
+    // Flow 14 "Copy to notes": the view went on the page in view (or a new page after it); Undo is that page's own undo,
+    // the one step the core added, or, on a new page, the page goes again (to Deleted pages).
+    fun viewCopied(done: org.inkstead.app.ai.CopiedView) {
+        val copy = done.copy
+        if (copy == null) {
+            show(context.getString(R.string.ai_views_copied_note, done.viewName))
+            return
+        }
+        controller.reloadPages(copy.pageId)
+        if (controller.state.currentPage.id == copy.pageId) controller.reloadPage()
+        val number = controller.state.pages.indexOfFirst { it.id == copy.pageId } + 1
+        show(
+            context.getString(R.string.ai_views_copied_page, done.viewName, number),
+            context.getString(R.string.undo) to {
+                runCatching {
+                    if (copy.newPage) {
+                        controller.deletePages(listOf(copy.pageId))
+                    } else {
+                        controller.goToPageId(copy.pageId)
+                        controller.undo()
+                    }
+                }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                Unit
+            },
+        )
+    }
+
+    // A numbered source of a view: its page in this notebook, or its recording.
+    fun openViewSource(ref: org.inkstead.app.ai.ViewSourceRef) {
+        val pageId = ref.pageId
+        if (pageId != null && controller.goToPageId(pageId)) return
+        val file = ref.path.substringAfterLast('/')
+        audio?.let { a -> a.recordings.firstOrNull { it.file == file }?.let { a.load(it, null, play = false) } }
     }
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
@@ -939,7 +974,7 @@ fun NotebookEditorScreen(
                         }
                     }
                 },
-                recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
+                recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a, compact = compact) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
                 insertGroup = if (cv != null || audio != null) {
                     {
@@ -1635,7 +1670,16 @@ fun NotebookEditorScreen(
                 }
                 if (!compact && !reading && viewsOpen && noteViews != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = false, onClose = { viewsOpen = false }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                    org.inkstead.app.ai.NoteViewsPanel(
+                        noteViews,
+                        sheet = false,
+                        onClose = { viewsOpen = false },
+                        modifier = Modifier.width(380.dp).fillMaxHeight(),
+                        pageInView = { controller.state.currentPage.id },
+                        onCopied = ::viewCopied,
+                        onOpenSource = ::openViewSource,
+                        show = { t, a -> show(t, a) },
+                    )
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
                 cards?.draft?.takeIf { !it.quick }?.let {
@@ -1787,7 +1831,15 @@ fun NotebookEditorScreen(
         }
         val askOnPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
         if (askOnPhone && viewsOpen && noteViews != null) {
-            org.inkstead.app.ai.NoteViewsPanel(noteViews, sheet = true, onClose = { viewsOpen = false })
+            org.inkstead.app.ai.NoteViewsPanel(
+                noteViews,
+                sheet = true,
+                onClose = { viewsOpen = false },
+                pageInView = { controller.state.currentPage.id },
+                onCopied = ::viewCopied,
+                onOpenSource = ::openViewSource,
+                show = { t, a -> show(t, a) },
+            )
         }
         selectionAsk?.let { ask ->
             org.inkstead.app.ai.AskSelectionCard(

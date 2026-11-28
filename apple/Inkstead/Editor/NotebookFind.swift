@@ -456,7 +456,6 @@ struct SpokenMatchesStrip: View {
     let hits: [InkSourceHit]
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         HStack(spacing: 10) {
@@ -528,8 +527,7 @@ struct SpokenMatchesStrip: View {
         }
         .frame(height: 26)
         .frame(minWidth: 80)
-        // The recording runs right to left in right-to-left layouts, as the player's does.
+        // Time runs left to right in every language, as the player's does (UI-08; Ali, A2, 27 Nov).
         .environment(\.layoutDirection, .leftToRight)
-        .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
     }
 }

@@ -4202,6 +4202,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 /// The canvas scroll view. Finger scrolling and zooming wait whenever the touch
 /// model says so (the pen is down or just lifted, a palm rests or a finger is
 /// held; PEN-04). A finger on the ruler moves the ruler instead.
+extension InkPageView {
+    /// The selection's box in window points, moved, scaled and turned as it is shown; nil without a selection or
+    /// while the page is off a window. For a popover that points at the selection (flow 14, A14-1).
+    var selectionFrameInWindow: CGRect? {
+        guard !selection.isEmpty, !selectionBounds.isNull, window != nil else { return nil }
+        let box = selectionBounds.applying(selectionTransform)
+        return convert(contentLayer.convert(box, to: layer), to: nil)
+    }
+}
+
 final class InkScrollView: UIScrollView {
     weak var pageView: InkPageView?
 

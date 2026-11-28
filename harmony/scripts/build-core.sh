@@ -75,7 +75,8 @@ build() {
   cargo build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ohos --target "$rust_target" \
     ${features[@]+"${features[@]}"}
   mkdir -p "$harmony_dir/entry/libs/$abi"
-  cp "target/$rust_target/$out_profile/libinkstead_ohos.so" "$harmony_dir/entry/libs/$abi/"
+  # A shared CARGO_TARGET_DIR (one target folder for every core build) is honoured.
+  cp "${CARGO_TARGET_DIR:-target}/$rust_target/$out_profile/libinkstead_ohos.so" "$harmony_dir/entry/libs/$abi/"
   echo "Copied entry/libs/$abi/libinkstead_ohos.so"
 }
 

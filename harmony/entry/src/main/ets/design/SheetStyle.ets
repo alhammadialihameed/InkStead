@@ -2,6 +2,8 @@
 
 import { promptAction } from '@kit.ArkUI';
 import { InkOverlay, InkOverlayLook } from 'inkdesign';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { clearOfCrease } from '../common/Folds';
 import { DisplayKeys } from '../common/DisplaySettings';
 import { AppKeys } from '../common/Breakpoints';
 import { DEFAULT_COLOR_MODE, EINK_COLOR_MODE, inkColors } from './Theme';
@@ -84,6 +86,11 @@ export function inkTimePicker(options: TimePickerDialogOptions): TimePickerDialo
   return InkOverlay.timePicker(options);
 }
 
+/** DatePickerDialog.show options in the Dialog's colors. */
+export function inkDatePicker(options: DatePickerDialogOptions): DatePickerDialogOptions {
+  return InkOverlay.datePicker(options);
+}
+
 /**
  * The eye comfort tint as a layer that takes no touches: the last child of a Stack that fills a
  * window (Index, WindowPage) or a full-screen cover, which ArkUI draws above the page's tint.
@@ -103,3 +110,22 @@ export struct ComfortTintLayer {
       .visibility(this.eyeTint.startsWith('#00') ? Visibility.None : Visibility.Visible)
   }
 }
+
+/**
+ * Every toast goes through here (HDS foldables): on a half-folded screen it moves into the larger
+ * half, off the crease, and on API 14+ it uses hover mode too.
+ */
+export function inkToast(options: promptAction.ShowToastOptions): void {
+  const fit = clearOfCrease(AppStorage.get<string>('inkstead.folds') ?? '', TOAST_WIDTH);
+  if (fit[0] !== 0) {
+    options.offset = { dx: fit[0], dy: 0 };
+  }
+  if (deviceInfo.sdkApiVersion >= 14) {
+    options.enableHoverMode = true;
+  }
+  promptAction.showToast(options);
+}
+
+/** About how wide a toast draws, for keeping it off a crease. */
+const TOAST_WIDTH: number = 280;
+

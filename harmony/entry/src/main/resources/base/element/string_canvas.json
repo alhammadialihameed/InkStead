@@ -975,6 +975,10 @@
     {
       "name": "whiteboard_hint",
       "value": "An endless canvas for diagrams and ideas"
+    },
+    {
+      "name": "phone_pen_hold",
+      "value": "%s, hold for tools"
     }
   ]
 }

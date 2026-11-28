@@ -56,18 +56,22 @@ import { DeviceSettings, FingerDrawing, palmSizeOf } from '../common/DeviceSetti
 import { WritingHand } from '../common/Onboarding';
 import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
-  inkPanelShadow,
   InkSearchField,
+  InkSegment,
+  InkSegmentedControl,
+  InkSelection,
   InkSlider,
   InkSwitch,
-  InkToolbarButton
+  InkSwitchRow,
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 function readAppVersion(): string {
@@ -106,7 +110,8 @@ const TAP_TIMEOUT: Choice[] = [
 /** Settings › Accessibility › Reduce motion (flow 8). */
 const MOTION: Choice[] = [
   new Choice('system', $r('app.string.reduce_motion_system')),
-  new Choice('on', $r('app.string.reduce_motion_on'))
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
 ];
 
 /** The speech settings Restore Audio and AI defaults puts back; the chosen model stays. */
@@ -213,7 +218,7 @@ export struct SettingsView {
   // Flow 8, this round.
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
-  @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
+  @State motion: string = AppSettings.motionChoice();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -227,6 +232,8 @@ export struct SettingsView {
   @State shortcutsSheet: boolean = false;
   @State licensesSheet: boolean = false;
   @State lockPreview: boolean = false;
+  /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
+  @State assistantShows: boolean = true;
   /**
    * The open group's id ('' for none: the list on a phone, General beside the list); Index owns it
    * so Back steps back.
@@ -267,6 +274,24 @@ export struct SettingsView {
     this.reloadEncryption();
     this.reloadLocation();
     this.reloadLock();
+    this.readAssistant();
+  }
+
+  private readAssistant(): void {
+    try {
+      this.assistantShows = appLibrary(getContext(this)).assistantShowsNotes();
+    } catch (e) {
+      this.assistantShows = true;
+    }
+  }
+
+  private setAssistantShows(on: boolean): void {
+    try {
+      appLibrary(getContext(this)).setAssistantShowsNotes(on);
+      this.assistantShows = on;
+    } catch (e) {
+      this.readAssistant();
+    }
   }
 
   reloadLock(): void {
@@ -508,7 +533,7 @@ export struct SettingsView {
       .width(28)
       .height(28)
       .borderRadius(8)
-      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent)
+      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent) // selected-edge: the icon tile; its row has the edge
       Text(group.title)
         .fontSize(TypeSize.subhead)
         .fontWeight(this.isOpen(group.id) ? FontWeights.headline : FontWeights.body)
@@ -525,6 +550,7 @@ export struct SettingsView {
     .padding({ left: 10, right: 10 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.isOpen(group.id)))
     .shadow(inkPanelShadow(!this.isOpen(group.id), 2))
     .accessibilityGroup(true)
     .accessibilitySelected(this.isOpen(group.id))
@@ -1418,6 +1444,23 @@ export struct SettingsView {
     .backgroundColor(this.groupBackground('preview'))
     .id('preview')
 
+    // ORG-20: what Celia and shortcuts may find (titles and first lines, on this device); encrypted
+    // notes and locked notebooks never.
+    SettingsSectionHeader({ title: $r('app.string.assistant_section') })
+    Column() {
+      InkSwitchRow({
+        title: $r('app.string.assistant_show'),
+        hint: $r('app.string.assistant_show_hint'),
+        isOn: this.assistantShows,
+        controlId: 'assistantShowsNotes',
+        onToggle: (on: boolean) => this.setAssistantShows(on)
+      })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('assistant'))
+    .id('assistant')
+
     SettingsSectionHeader({ title: $r('app.string.privacy_collects') })
     Column() {
       Row({ space: Spacing.s3 }) {
@@ -1703,7 +1746,7 @@ export struct SettingsView {
     .layoutWeight(1)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outline })
+    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.pressureCurve === c ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1731,7 +1774,7 @@ export struct SettingsView {
     .justifyContent(FlexAlign.Center)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outline })
+    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.hand === value ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1791,7 +1834,7 @@ export struct SettingsView {
 
   private toast(message: Resource): void {
     try {
-      promptAction.showToast({ message: message });
+      inkToast({ message: message });
     } catch (e) {
       // The toast is only a confirmation.
     }
@@ -1801,7 +1844,7 @@ export struct SettingsView {
   @Builder
   restoreLink(group: string, name: Resource) {
     Row({ space: 6 }) {
-      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent })
+      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent, directional: true })
       Text($r('app.string.settings_restore_defaults', this.resText(name)))
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
@@ -1882,7 +1925,7 @@ export struct SettingsView {
     this.editorMode = AppSettings.editorModes().deviceDefault();
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
-    this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
+    this.motion = AppSettings.motionChoice();
     this.announceTool = AppSettings.announceToolChanges();
     this.announceRemote = AppSettings.announceRemoteChanges();
     this.theme = AppSettings.theme();
@@ -1905,7 +1948,7 @@ export struct SettingsView {
       }, 0);
     }
     try {
-      promptAction.showToast({ message: getContext(this).resourceManager.getStringSync(
+      inkToast({ message: getContext(this).resourceManager.getStringSync(
         $r('app.string.settings_restored').id, this.resText(name)) });
     } catch (e) {
       // The toast is only a confirmation.
@@ -1975,26 +2018,18 @@ export struct SettingsView {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      Row({ space: 2 }) {
-        ForEach(choices, (choice: Choice) => {
-          Text(choice.label)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.selectedIn(key, choice.id) ? this.c().onAccentContainer : this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(Size.hitTarget - 8)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
-            .accessibilitySelected(this.selectedIn(key, choice.id))
-            .onClick(() => this.choose(key, choice.id))
-            .id(`${key}-${choice.id}`)
-        }, (choice: Choice) => choice.id)
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      // The element's segmented control (InkSegmentedControl): the selected pill passes 3:1 on
+      // the track, where the old accentContainer fill was 1.15:1 (harmony-contrast.md).
+      InkSegmentedControl({
+        segments: choices.map((choice: Choice): InkSegment => new InkSegment(choice.label)),
+        selected: this.indexIn(key, choices),
+        onSelect: (index: number) => {
+          if (index >= 0 && index < choices.length) {
+            this.choose(key, choices[index].id);
+          }
+        }
+      })
+      .id(`${key}-segments`)
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -2017,6 +2052,11 @@ export struct SettingsView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
     .onClick(() => this.choose('language', choice.id))
     .id(`language-${choice.id}`)
+  }
+
+  private indexIn(key: string, choices: Choice[]): number {
+    const index = choices.findIndex((choice: Choice) => this.selectedIn(key, choice.id));
+    return index < 0 ? 0 : index;
   }
 
   private selectedIn(key: string, id: string): boolean {
@@ -2093,7 +2133,7 @@ export struct SettingsView {
         break;
       case 'motion':
         this.motion = id;
-        AppSettings.setReduceMotion(id === 'on');
+        AppSettings.setMotionChoice(id);
         break;
       default:
         if (this.language !== id) {

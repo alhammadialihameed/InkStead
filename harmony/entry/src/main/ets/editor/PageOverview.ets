@@ -32,10 +32,11 @@ import {
   InkButtonVariant,
   InkPageStripLook,
   InkPageThumb,
-  inkPanelShadow,
+  InkSelection,
   InkSettingsRow,
   InkSettingsRowKind,
-  InkSwitch
+  InkSwitch,
+  inkPanelShadow
 } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
@@ -192,7 +193,7 @@ export struct PageOverview {
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
       .borderRadius(14)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outlineStrong })
       .backgroundColor(this.c().surfaceRaised)
       .margin({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
       .accessibilityText($r('app.string.add_page'))
@@ -223,6 +224,9 @@ export struct PageOverview {
       .height(Size.tabHeight - Spacing.s2)
       .borderRadius(Radius.s)
       .backgroundColor(this.tab === index ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.tab === index))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.tab === index)
       .shadow(inkPanelShadow(this.tab !== index, 3))
       .onClick(() => {
         this.tab = index;
@@ -261,7 +265,7 @@ export struct PageOverview {
       .aspectRatio(p.width > 0 && p.height > 0 ? p.width / p.height : 0.707)
       .borderRadius(Radius.s)
       .clip(true)
-      .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outline })
+      .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outlineStrong })
 
       Text(`${i + 1}`)
         .fontSize(TypeSize.caption)
@@ -376,6 +380,8 @@ export struct PageOverview {
               .padding({ left: Spacing.s4, right: Spacing.s4 })
               .borderRadius(Radius.m)
               .backgroundColor(i === this.currentIndex ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), i === this.currentIndex))
+              .accessibilitySelected(i === this.currentIndex)
               .onClick(() => this.onOpen(i))
             }
           }
@@ -580,7 +586,7 @@ export struct DeletedPagesRow {
     .constraintSize({ minHeight: Size.hitTarget })
     .padding({ left: 14, right: 14 })
     .borderRadius(12)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outlineStrong })
     .backgroundColor(this.c().surface)
     .accessibilityGroup(true)
     .onClick(() => {
@@ -646,7 +652,7 @@ export struct DeletedPagesRow {
       .opacity(0.45)
       .borderRadius(Radius.s)
       .clip(true)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outline }) // outline-ok: a deleted page picture
       Text(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, d.page.index + 1))
         .fontSize(TypeSize.footnote)
         .fontWeight(FontWeights.headline)
@@ -827,10 +833,10 @@ export struct PaperSheet {
                 .fontColor(this.c().onSurface)
             }
             .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-            .constraintSize({ minHeight: 44 })
+            .constraintSize({ minHeight: Size.hitTarget })
             .margin({ start: LengthMetrics.vp(Spacing.s2) })
             .borderRadius(Radius.full)
-            .border({ width: 1, color: this.c().outline, radius: Radius.full })
+            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
             .accessibilityGroup(true)
             .accessibilityText($r('app.string.sc_scan_pages'))
             .onClick(() => this.onScan())
@@ -915,7 +921,7 @@ export struct PaperSheet {
             TemplatePreview({ template: t, previewWidth: 104, paperColor: this.chosenColor })
               .borderRadius(6)
               .padding(this.selected === t ? 3 : 0)
-              .border({ width: this.selected === t ? 3 : 1, color: this.selected === t ? this.c().accent : this.c().outline })
+              .border({ width: this.selected === t ? 3 : 1, color: this.selected === t ? this.c().accent : this.c().outlineStrong })
             Text(templateLabel(t))
               .fontSize(TypeSize.footnote)
               .fontWeight(FontWeights.callout)
@@ -1063,9 +1069,10 @@ export struct PaperSheet {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
-      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })
       .accessibilitySelected(on)
       .onClick(() => pick())
       .id(id)

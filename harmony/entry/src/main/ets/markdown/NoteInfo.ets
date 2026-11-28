@@ -269,7 +269,7 @@ export struct NoteInfo {
             .padding(edges(7, 7, 2, 2))
             .borderRadius(6)
             .border({ width: 1, color: this.c().outline, radius: 6 })
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
+            .responseRegion({ x: 0, y: -10, width: '100%', height: 48 })
             .accessibilityGroup(true)
             .onClick(() => {
               this.newTag = '';
@@ -293,7 +293,8 @@ export struct NoteInfo {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-              .constraintSize({ minHeight: 38 })
+              // Stacked rows: a full 48 vp row, not overlapping touch regions.
+              .constraintSize({ minHeight: Size.hitTarget })
               .padding(edges((h.level - 1) * Spacing.s3, 0, Spacing.s1 + 2, Spacing.s1 + 2))
               .onClick(() => this.onJump(h.offset))
           }, (h: OutlineEntry) => `${h.offset}|${h.text}`)

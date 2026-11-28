@@ -43,6 +43,8 @@ struct MinimapView: View {
                     .frame(width: max(6, view.width), height: max(6, view.height))
                     .offset(x: view.minX, y: view.minY)
             }
+            // The board, as it is: the minimap never mirrors in Arabic (its offsets are the board's own x).
+            .environment(\.layoutDirection, .leftToRight)
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the minimap's frame, a picture

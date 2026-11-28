@@ -75,7 +75,8 @@
   ],
   "variants": [
     {"name": "Welcome", "use": "One line in Literata, three promises and Get started, beside a page of ink on the dot grid; the language button opens the language list. Below 900 pt the page moves above the words; below 640 pt the button is full width."},
-    {"name": "Step count", "use": "Each step: Back, Step N of 3 in words, a title, one line, what to choose (choice cards), the dots and Continue. A step with a recommended answer has no Skip; Choose how to sync has Not now as a full-size button instead."}
+    {"name": "Step count", "use": "Each step: Back, Step N of 3 in words, a title, one line, what to choose (choice cards), the dots and Continue. A step with a recommended answer has no Skip; Choose how to sync has Not now as a full-size button instead."},
+    {"name": "Hand and pen", "use": "Which hand, the practice strip, and on iPad what an Apple Pencil double-tap does: Follow system (the default, the Pencil's own setting), Switch to eraser, Switch to previous tool, Show color palette, Undo, Nothing. The same list as Settings › Pen and handwriting (decision O2, 27 Nov)."}
   ],
   "rtl": "The steps mirror: Back on the right pointing right, Skip on the left; the dots fill from the right; the column slides in from the left (the trailing edge). The drawing is not mirrored.",
   "large_text": "Title and line grow and wrap; the column scrolls and the foot with the dots and Continue stays pinned. At the largest sizes Continue is full width and the dots sit above it.",

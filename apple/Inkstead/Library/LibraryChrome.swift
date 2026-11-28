@@ -139,6 +139,12 @@ private struct LibraryChrome: ViewModifier {
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
             }
+            // Flow 11: what the first run left to say, once the library is there.
+            .onChange(of: FirstRun.shared.pendingToast, initial: true) { _, message in
+                guard let message else { return }
+                FirstRun.shared.pendingToast = nil
+                store.toast = LibraryToast(message: message)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     store.reindex()
@@ -156,7 +162,7 @@ private struct LibraryChrome: ViewModifier {
             .encryptionPrompts(store)
             .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
-            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); store.openItemsClosed(); FocusMode.shared.isActive = false }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
                     // The zoom from the tile would also close on a swipe down,
                     // and a finger stroke down the page is one: the open items

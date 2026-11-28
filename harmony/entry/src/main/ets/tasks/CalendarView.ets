@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
@@ -14,6 +15,7 @@ import {
   addMonths,
   firstDayFor,
   isoOfMs,
+  isoWeekOf,
   longDateLabel,
   monthOf,
   shortDateLabel,
@@ -28,7 +30,18 @@ import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSegment,
+  InkSegmentedControl,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
+import { IconPaths } from '../design/IconPaths';
+
+/** The views on the segments (T8); 'text' is in More. */
+const CAL_VIEWS: string[] = ['list', 'week', 'month'];
 
 class ItemRow {
   item: CalendarItem;
@@ -159,10 +172,18 @@ export struct CalendarView {
                 this.dayBlock(d)
               }, (d: CalendarDay) => `${d.date}:${d.items.length}`)
             } else {
-              ForEach(this.days.filter((d: CalendarDay) => d.items.length > 0 || d.date === this.today),
-                (d: CalendarDay) => {
-                  this.dayBlock(d)
-                }, (d: CalendarDay) => `${d.date}:${d.items.length}`)
+              // T8: readable day blocks under a header per week.
+              ForEach(this.listDays(), (d: CalendarDay, i: number) => {
+                if (i === 0 || isoWeekOf(d.date).week !== isoWeekOf(this.listDays()[i - 1].date).week) {
+                  Text($r('app.string.t9_week_n', isoWeekOf(d.date).week))
+                    .fontSize(TypeSize.footnote)
+                    .fontWeight(FontWeights.headline)
+                    .fontColor(this.c().onSurfaceMuted)
+                    .width('100%')
+                    .padding({ top: i === 0 ? 0 : Spacing.s2 })
+                }
+                this.dayBlock(d)
+              }, (d: CalendarDay) => `${d.date}:${d.items.length}`)
             }
           }
           .width('100%')
@@ -180,15 +201,28 @@ export struct CalendarView {
   @Builder
   toolBar() {
     Row({ space: Spacing.s2 }) {
-      Row() {
-        this.segment('list', $r('app.string.kn_list'))
-        this.segment('week', $r('app.string.kn_week'))
-        this.segment('month', $r('app.string.kn_month'))
-        this.segment('text', $r('app.string.kn_text'))
+      // T8 (Ali 2026-11-27): List, Week and Month are the segments; the file as text is a More item.
+      if (this.view !== 'text') {
+        Column() {
+          InkSegmentedControl({
+            segments: [new InkSegment($r('app.string.kn_list')), new InkSegment($r('app.string.kn_week')),
+              new InkSegment($r('app.string.kn_month'))],
+            selected: Math.max(0, CAL_VIEWS.indexOf(this.view)),
+            onSelect: (index: number) => this.setView(CAL_VIEWS[index])
+          })
+        }
+        .layoutWeight(1)
+        .constraintSize({ maxWidth: 360 })
+        .id('calendarViews')
+      } else {
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.kn_list'),
+          directional: true,
+          controlId: 'calendarBackToList',
+          onTap: () => this.setView('list')
+        })
       }
-      .borderRadius(Radius.full)
-      .backgroundColor(this.c().surfaceSunken)
-      .padding(2)
       Blank()
       InkToolbarButton({
         icon: KIcons.today,
@@ -200,10 +234,11 @@ export struct CalendarView {
         }
       })
       InkToolbarButton({
-        icon: KIcons.calendar,
-        label: $r('app.string.kn_generate_year'),
+        icon: IconPaths.more,
+        label: $r('app.string.t9_more'),
+        controlId: 'calendarMore',
         hasMenu: true,
-        menu: (): void => this.yearMenu()
+        menu: (): void => this.moreMenu()
       })
     }
     .width('100%')
@@ -211,8 +246,13 @@ export struct CalendarView {
   }
 
   @Builder
-  yearMenu() {
+  moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.kn_text') })
+        .selected(this.view === 'text')
+        .selectIcon(true)
+        .onClick(() => this.setView(this.view === 'text' ? 'list' : 'text'))
+        .id('calendarTextView')
       MenuItem({ content: $r('app.string.kn_generate_year_n', new Date().getFullYear()) })
         .onClick(() => this.generate(new Date().getFullYear()))
       MenuItem({ content: $r('app.string.kn_generate_year_n', new Date().getFullYear() + 1) })
@@ -220,20 +260,14 @@ export struct CalendarView {
     }
   }
 
-  @Builder
-  segment(id: string, label: Resource) {
-    Text(label)
-      .fontSize(TypeSize.subhead)
-      .fontColor(this.view === id ? this.c().onSurface : this.c().onSurfaceMuted)
-      .fontWeight(this.view === id ? FontWeights.title : FontWeights.body)
-      .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
-      .borderRadius(Radius.full)
-      .backgroundColor(this.view === id ? this.c().surfaceRaised : Color.Transparent)
-      .onClick(() => {
-        this.view = id;
-        DeviceStore.put(getContext(this), 'calendar.view', id);
-        this.reload();
-      })
+  private listDays(): CalendarDay[] {
+    return this.days.filter((d: CalendarDay) => d.items.length > 0 || d.date === this.today);
+  }
+
+  private setView(id: string): void {
+    this.view = id;
+    DeviceStore.put(getContext(this), 'calendar.view', id);
+    this.reload();
   }
 
   @Builder
@@ -296,7 +330,8 @@ export struct CalendarView {
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
     .backgroundColor(d.date === this.selected ? this.c().surfaceRaised : Color.Transparent)
-    .border({ width: 1, color: d.date === this.today ? this.c().accent : this.c().outline })
+    .border({ width: d.date === this.selected ? 1.5 : 1,
+      color: d.date === this.today || d.date === this.selected ? this.c().accent : this.c().outlineStrong })
     .onClick(() => {
       this.selected = d.date;
     })
@@ -389,7 +424,7 @@ export struct CalendarView {
       Knowledge.of(getContext(this)).calendarGenerateYear(this.path, year);
       bumpLibrary();
       this.reload();
-      promptAction.showToast({ message: $r('app.string.kn_year_generated', year), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_year_generated', year), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -398,7 +433,7 @@ export struct CalendarView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'calendar.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

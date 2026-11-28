@@ -19,6 +19,7 @@ final class FirstRunUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOpensTheLibraryAndComesBackFromSettings() throws {
+        // (Settings is in the sidebar on an iPad, which portrait keeps collapsed: settingsButton opens it.)
         let app = XCUIApplication()
         // No hand chosen before (a run before this one may have picked one).
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
@@ -43,8 +44,7 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(app.buttons["onboarding.continue"].firstMatch.exists)
         notNow.tap()
 
-        let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the library did not open")
+        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
         XCTAssertFalse(app.buttons["onboarding.start"].exists)
 
         // Not again on the next launch.
@@ -53,7 +53,7 @@ final class FirstRunUITests: XCTestCase {
             app.launchArguments.removeSubrange(i...i + 1)
         }
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(settingsButton(app, timeout: 15), "the library did not open again")
         XCTAssertFalse(app.buttons["onboarding.start"].waitForExistence(timeout: 2))
 
         // Settings › General › Show the welcome again.
@@ -63,7 +63,7 @@ final class FirstRunUITests: XCTestCase {
         if general.waitForExistence(timeout: 5) { general.tap() }
         // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
         let again = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
-                                                     "settings.welcome", "Start the welcome tour again")).firstMatch
+                                                     "settings.welcome", "Show the welcome again")).firstMatch
         // Swipe the General list itself (two columns on an iPad); the list makes a row only when it scrolls into view.
         let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
         for _ in 0..<6 where !(again.exists && again.isHittable) {
@@ -176,8 +176,32 @@ final class FirstRunUITests: XCTestCase {
         next.tap()
 
         // Settings opens on Sync and devices › Same Wi-Fi, with its own button.
+        let name = app.textFields["sync.lan.deviceName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
+        // On the closed Duo's small screen the button is below the fold, and the page's list makes it only once
+        // scrolled to (run e5: the page was open with its name field, the button not yet in the tree).
         let use = app.buttons["sync.lan.start"].firstMatch
-        XCTAssertTrue(use.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
-        XCTAssertTrue(app.textFields["sync.lan.deviceName"].firstMatch.exists)
+        // Scroll the page's own list (a collection view) with a press-and-drag on its empty middle, not on the name
+        // field (run e6: swiping the first "sync.lan." element left the button unmade).
+        let list = app.collectionViews.containing(.textField, identifier: "sync.lan.deviceName").firstMatch
+        for _ in 0..<6 where !(use.exists && use.isHittable) {
+            let target = list.exists ? list : app.collectionViews.firstMatch
+            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            from.press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            _ = use.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(use.exists, "no Use Same Wi-Fi button on the Same Wi-Fi page")
+    }
+}
+
+extension FirstRunUITests {
+    /// Settings, in the library: on an iPad in portrait the sidebar that holds it starts collapsed (E3, iPad Air 11:
+    /// the library was open with only Show Sidebar in the bar), so the sidebar is shown when Settings isn't there.
+    @MainActor
+    func settingsButton(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let settings = app.buttons["settings.open"].firstMatch
+        if settings.waitForExistence(timeout: timeout), settings.isHittable { return true }
+        LibraryTestSteps.showSidebar(app)
+        return settings.waitForExistence(timeout: 5) && settings.isHittable
     }
 }
