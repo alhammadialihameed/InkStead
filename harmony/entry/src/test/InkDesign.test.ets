@@ -60,6 +60,8 @@ import {
   InkFilterMenuChipLook,
   InkSearchFieldLook,
   InkSegmentedLook,
+  SEGMENTED_MENU_SCALE,
+  segmentsAsMenu,
   InkSliderLook,
   InkSliderReport,
   InkStepperLook,
@@ -289,6 +291,16 @@ export default function inkDesignTest() {
         expect(off.label).assertEqual(c.onSurfaceDisabled);   // segmented-control-label-disabled
         expect(off.labelOnPill).assertEqual(c.surfaceRaised); // segmented-control-label-on-pill-disabled
       });
+    });
+
+    it('segmentedControlBecomesAMenuAtAccessibilitySizes', 0, () => {
+      // segmented-control.json large_text (#741): three or more segments at accessibility sizes.
+      expect(segmentsAsMenu(3, SEGMENTED_MENU_SCALE + 0.25)).assertTrue();
+      expect(segmentsAsMenu(4, 2)).assertTrue();
+      // Two segments always fit; below accessibility sizes the segments stay.
+      expect(segmentsAsMenu(2, 2)).assertFalse();
+      expect(segmentsAsMenu(3, SEGMENTED_MENU_SCALE)).assertFalse();
+      expect(segmentsAsMenu(4, 1)).assertFalse();
     });
 
     it('tabsTakeTheirElementTokens', 0, () => {
