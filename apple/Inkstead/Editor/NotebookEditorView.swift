@@ -159,7 +159,8 @@ struct NotebookEditorView: View {
                     guard let status = RecordingController.shared.status else { return }
                     askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
                                                      recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
-                                                     recordingID: status.id)
+                                                     recordingID: status.id,
+                                                     isPrivate: (try? model.library.item(model.notebookPath)).map { $0.encrypted || $0.locked } ?? true)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,

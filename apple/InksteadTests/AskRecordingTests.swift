@@ -48,4 +48,36 @@ final class AskRecordingTests: XCTestCase {
         PendingRecordingQuestions.remove(id)
         XCTAssertNil(PendingRecordingQuestions.load(id))
     }
+
+    func testNoPlainFileRemainsAfterTheQuestionsAreWritten() throws {
+        let id = "flush-\(UUID().uuidString)"
+        let audio = "Lab.ink/audio/\(id).m4a"
+        let q = PendingRecordingQuestions.Question(question: "Deadline?", answer: "Friday.", atMs: 492_000)
+        PendingRecordingQuestions.record(recordingID: id, notebookPath: "Lab.ink", questions: [q])
+        PendingRecordingQuestions.recordingSaved(recordingID: id, audioPath: audio)
+        let file = PendingRecordingQuestions.file(id)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "the questions are not kept until the transcript")
+        XCTAssertEqual(try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+
+        var written: [AIRecordingQuestion] = []
+        PendingRecordingQuestions.transcriptMade(audioPath: audio, kept: { _ in [] }) { path, questions in
+            XCTAssertEqual(path, "Lab.ink/audio/\(id).vtt")
+            written = questions
+        }
+        XCTAssertEqual(written, [AIRecordingQuestion(question: "Deadline?", answer: "Friday.", atMs: 492_000)])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "a plain file stayed after the flush")
+        XCTAssertNil(PendingRecordingQuestions.load(id))
+    }
+
+    func testAnEncryptedNotebooksQuestionsNeverReachTheDisk() {
+        let id = "private-\(UUID().uuidString)"
+        defer { PendingRecordingQuestions.remove(id) }
+        let q = PendingRecordingQuestions.Question(question: "Diagnosis?", answer: "Private.", atMs: nil)
+        PendingRecordingQuestions.record(recordingID: id, notebookPath: "Journal.ink", questions: [q], private: true)
+        PendingRecordingQuestions.recordingSaved(recordingID: id, audioPath: "Journal.ink/audio/\(id).m4a")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: PendingRecordingQuestions.file(id).path), "written to disk")
+        XCTAssertEqual(PendingRecordingQuestions.load(id)?.questions, [q], "not kept in memory")
+        XCTAssertEqual(PendingRecordingQuestions.load(id)?.inMemoryOnly, true)
+    }
 }
+
