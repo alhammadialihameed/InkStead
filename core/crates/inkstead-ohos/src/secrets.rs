@@ -39,8 +39,11 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::ptr;
     use std::sync::{Arc, Mutex, Once};
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use inkstead_core::secrets::{SecretRead, SecretStore, set_secret_store};
+
+    use crate::key_guard::{KeyAnswer, KeyStep, key_step, orphaned_name};
 
     #[allow(non_camel_case_types, non_snake_case, dead_code)]
     mod ffi {
@@ -257,25 +260,35 @@ mod imp {
         ]
     }
 
-    /// Makes the key the first time an item is written.
-    fn ensure_key() -> Result<(), i32> {
+    /// Whether the key exists, as HUKS answers.
+    fn key_answer() -> Result<KeyAnswer, i32> {
         let alias = blob(ALIAS);
         let query = ParamSet::new(&[uint(
             OH_HUKS_TAG_AUTH_STORAGE_LEVEL,
             OH_HUKS_AUTH_STORAGE_LEVEL_CE,
         )])?;
         // SAFETY: valid alias and set.
-        match check(unsafe { OH_Huks_IsKeyItemExist(&alias, query.0) }) {
-            Ok(()) => Ok(()),
-            Err(OH_HUKS_ERR_CODE_ITEM_NOT_EXIST) => {
-                let set = ParamSet::new(&key_params(
-                    OH_HUKS_KEY_PURPOSE_ENCRYPT | OH_HUKS_KEY_PURPOSE_DECRYPT,
-                ))?;
-                // SAFETY: a symmetric key needs no output set.
-                check(unsafe { OH_Huks_GenerateKeyItem(&alias, set.0, ptr::null_mut()) })
-            }
-            Err(e) => Err(e),
-        }
+        Ok(
+            match check(unsafe { OH_Huks_IsKeyItemExist(&alias, query.0) }) {
+                Ok(()) => KeyAnswer::Exists,
+                Err(OH_HUKS_ERR_CODE_ITEM_NOT_EXIST) => KeyAnswer::Missing,
+                Err(_) => KeyAnswer::Failed,
+            },
+        )
+    }
+
+    fn generate_key() -> Result<(), i32> {
+        let alias = blob(ALIAS);
+        let set = ParamSet::new(&key_params(
+            OH_HUKS_KEY_PURPOSE_ENCRYPT | OH_HUKS_KEY_PURPOSE_DECRYPT,
+        ))?;
+        // SAFETY: a symmetric key needs no output set.
+        check(unsafe { OH_Huks_GenerateKeyItem(&alias, set.0, ptr::null_mut()) })
+    }
+
+    /// Flushes a folder's entries (a rename in it) to storage.
+    fn sync_dir(dir: &Path) -> io::Result<()> {
+        File::open(dir)?.sync_all()
     }
 
     /// One AES-GCM pass under the key. Encrypting returns the ciphertext with the tag after it; decrypting takes the
@@ -361,8 +374,56 @@ mod imp {
             .map_err(fail_of)
         }
 
+        /// Whether sealed items are in the folder; `None` when it cannot be listed.
+        fn items_present(&self) -> Option<bool> {
+            match fs::read_dir(&self.dir) {
+                Ok(entries) => Some(
+                    entries
+                        .flatten()
+                        .any(|e| e.file_name().to_string_lossy().ends_with(".item")),
+                ),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
+                Err(_) => None,
+            }
+        }
+
+        /// The key, made the first time an item is written (key_guard.rs decides when that is safe). A new key never
+        /// replaces one silently: items sealed under an earlier key are moved to `secrets-orphaned-<ms>` first, kept.
+        fn ensure_key(&self) -> bool {
+            let Ok(answer) = key_answer() else {
+                return false;
+            };
+            let step = if answer == KeyAnswer::Missing {
+                key_step(
+                    answer,
+                    fs::read_dir(&self.keys_dir).is_ok(),
+                    self.items_present(),
+                )
+            } else {
+                key_step(answer, true, Some(false))
+            };
+            match step {
+                KeyStep::Use => true,
+                KeyStep::NotNow => false,
+                KeyStep::Make => generate_key().is_ok(),
+                KeyStep::SetAsideThenMake => self.set_aside() && generate_key().is_ok(),
+            }
+        }
+
+        /// Moves the folder of items no key opens to `secrets-orphaned-<ms>` beside it.
+        fn set_aside(&self) -> bool {
+            let ms = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or_default();
+            fs::rename(&self.dir, self.keys_dir.join(orphaned_name(ms))).is_ok()
+                && sync_dir(&self.keys_dir).is_ok()
+        }
+
         fn seal(&self, name: &str, value: &[u8]) -> Option<Vec<u8>> {
-            ensure_key().ok()?;
+            if !self.ensure_key() {
+                return None;
+            }
             let nonce = random_nonce().ok()?;
             let cipher = crypt(
                 OH_HUKS_KEY_PURPOSE_ENCRYPT,
@@ -383,7 +444,7 @@ mod imp {
         }
     }
 
-    /// Writes `bytes` whole or not at all: a `.part` file, flushed, then renamed over the item.
+    /// Writes `bytes` whole or not at all: a `.part` file, flushed, renamed over the item, and the folder flushed.
     fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let part = path.with_extension("part");
         let written = (|| {
@@ -395,7 +456,11 @@ mod imp {
             let _ = fs::remove_file(&part);
             return Err(e);
         }
-        Ok(())
+        // The rename itself reaches storage.
+        match path.parent() {
+            Some(dir) => sync_dir(dir),
+            None => Ok(()),
+        }
     }
 
     impl SecretStore for HuksStore {
