@@ -762,6 +762,10 @@ extension CoreAIService {
         try ai { try assistant.listenScript(path: path) }.map(ListenUtterance.init)
     }
 
+    func listenScript(markdown: String, noteLang: String) -> [ListenUtterance] {
+        aiListenScriptOf(markdown: markdown, noteLang: noteLang).map(ListenUtterance.init)
+    }
+
     func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
         CoreAIPlan(try ai { try assistant.prepareListenConversation(path: path, key: key) })
     }
@@ -769,6 +773,16 @@ extension CoreAIService {
     func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] {
         guard let plan = plan as? CoreAIPlan else { return [] }
         return assistant.conversationScript(plan: plan.plan, noteLang: noteLang).map(ListenUtterance.init)
+    }
+
+    func pickVoice(lang: String, voices: [ListenVoice], chosen: String?, region: String) -> String? {
+        aiPickVoice(lang: lang, voices: voices.map { AiVoice(id: $0.id, lang: $0.lang, quality: $0.quality) },
+                    chosen: chosen, region: region)
+    }
+
+    func conversationVoices(lang: String, voices: [ListenVoice], region: String) -> [String] {
+        aiConversationVoices(lang: lang, voices: voices.map { AiVoice(id: $0.id, lang: $0.lang, quality: $0.quality) },
+                             region: region)
     }
 }
 #endif

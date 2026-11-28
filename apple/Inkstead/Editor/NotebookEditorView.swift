@@ -89,6 +89,8 @@ struct NotebookEditorView: View {
     @State private var showsViews = false
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
+    /// AUD-26: Listen to the notebook.
+    @State private var listenModel: ListenModel?
     /// AUD-25: Ask during the recording.
     @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
@@ -147,6 +149,11 @@ struct NotebookEditorView: View {
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
+                },
+                onListen: { service in
+                    model.flushSaves()
+                    listenModel = ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                              title: model.title, notebookID: model.notebookID)
                 },
                 onAskRecording: { service in
                     guard let status = RecordingController.shared.status else { return }
@@ -279,8 +286,14 @@ struct NotebookEditorView: View {
             guard open else { return }
             model.flushSaves()
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
-                viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                views.noteTitle = model.title
+                views.notebookID = model.notebookID
+                viewsModel = views
             }
+        }
+        .sheet(item: $listenModel) { listen in
+            ListenPanel(model: listen) { listenModel = nil }
         }
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
@@ -715,6 +728,8 @@ private struct EditorTitleBar: View {
     let onViews: () -> Void
     // M8
     let onHistory: () -> Void
+    /// AUD-26: Listen to the notebook.
+    let onListen: (AIService) -> Void
     /// AUD-25: Ask during the recording.
     let onAskRecording: (AIService) -> Void
     // M9
@@ -1123,6 +1138,11 @@ private struct EditorTitleBar: View {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
             }
+        }
+        // AUD-26: the note read aloud with the device's voices (not an AI feature; "As a conversation" is).
+        if let service = aiService {
+            work.append(MoreRow(id: "editor.listen", title: Text(audio: "Listen"), symbol: "speaker.wave.2",
+                                kind: .action { onListen(service) }))
         }
         // Between Recordings and Read mode, as `e2-more` has it.
         work.append(MoreRow(id: "editor.replay", title: Text("Replay strokes"), symbol: "play.circle",
