@@ -83,6 +83,10 @@ final class NoteViewsModel {
     @ObservationIgnored var onCopied: (AIViewCopy) -> Void = { _ in }
     /// Undo in the toast: the page's own undo, the one step the core added.
     @ObservationIgnored var onUndoCopy: (AIViewCopy) -> Void = { _ in }
+    /// A Markdown note: the core appended the view as a callout (one undo step in the note); the editor takes the text.
+    @ObservationIgnored var onNoteCopied: () -> Void = {}
+    /// Undo in the toast on a Markdown note: the note's own undo.
+    @ObservationIgnored var onUndoNoteCopy: () -> Void = {}
 
     init(service: AIService, library: LibraryBackend, path: String) {
         self.service = service
@@ -150,7 +154,16 @@ final class NoteViewsModel {
                 try service.copyViewToNote(viewPath: view.path, targetPath: path, pageId: page, part: nil)
             }
             copying = false
-            guard let copy else { return }
+            guard let copy else {
+                // A Markdown note: appended at its end.
+                onNoteCopied()
+                let undo = onUndoNoteCopy
+                let shown = EditorToast(message: AIL10n.format("%@ copied to the note.", view.name),
+                                        actionTitle: AIL10n.tr("Undo")) { undo() }
+                copyToastID = shown.id
+                toast = shown
+                return
+            }
             onCopied(copy)
             let number = pageNumber(copy.pageId) ?? 1
             let undo = onUndoCopy

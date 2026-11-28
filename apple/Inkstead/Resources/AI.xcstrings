@@ -24,6 +24,29 @@
         }
       }
     },
+    "%@ copied to the note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُسخ %@ إلى الملاحظة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ copied to the note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gekopieerd naar de notitie."
+          }
+        }
+      }
+    },
     "%@ stays on this device." : {
       "extractionState" : "manual",
       "localizations" : {
