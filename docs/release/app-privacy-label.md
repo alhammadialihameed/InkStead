@@ -92,3 +92,25 @@ manifest needs the same three linked types added in that release.
    protects the person's own data is usually exempt, but the answer should be checked before 1.0.
 5. **Google Play Data safety and AppGallery:** these need their own forms. On the Google Play build, ML Kit downloads
    models from Google and may send Google its own diagnostics; that belongs on the Play form. Shall I draft those next?
+
+## Device-sealed data on Apple (checked 28 November 2026)
+
+Spec 08 privacy point 6, ORG-08 and SYN-03: secrets and device state stay on the device, and a backup restored to
+another device must not carry them. Checked by reading main 53315cc0; the one gap is fixed in #879.
+
+| What | Where it is kept | Leaves the device in a backup? | Source |
+|---|---|---|---|
+| AI API keys | Keychain, `WhenUnlockedThisDeviceOnly`, not synchronizable | No | `apple/Inkstead/AI/AIBasics.swift`:46, 69 |
+| Backup credentials (WebDAV, Nextcloud) | Keychain, `AfterFirstUnlockThisDeviceOnly`, not synchronizable | No | `apple/Inkstead/Core/BackupTypes.swift`:104, 129 |
+| PDF and document passwords | Keychain, `WhenUnlockedThisDeviceOnly`, not synchronizable | No | `apple/Inkstead/Documents/DocumentReaderScreen.swift`:350, 369 |
+| Biometric unlock key (encrypted notes, locked notebooks) | Keychain with access control `WhenUnlockedThisDeviceOnly` + `.biometryCurrentSet`, not synchronizable | No | `apple/Inkstead/Encryption/BiometricKey.swift`:44, 53-55 |
+| Sync device keys, `crdt-cache.sqlite`, downloaded models | `Application Support/Sync` with `isExcludedFromBackup` | No; before #879 the flag was set only when the folder was first made | `apple/Inkstead/Core/CoreBridge.swift`:240-249; `core/crates/inkstead-core/src/library.rs`:116 |
+| **Sync device id** | **`UserDefaults` (`sync.deviceId`): restored onto a new device** | **Yes, the gap**: a restored device wrote as the old one without its keys. #879 moves it beside the keys, out of backups, and gives a restored device its own id | `apple/Inkstead/Core/CoreBridge.swift`:190-200 |
+| Search index | `Caches/Index-…` | No (Caches is never backed up) | `apple/Inkstead/Library/LibraryStore.swift`:223-226 |
+| Crash reports | `Caches/crash-reports` | No | `apple/Inkstead/App/CrashReporting.swift`:34 |
+| Pending questions of a recording (#870) | `Application Support`, Data Protection complete, `isExcludedFromBackup`; memory only for encrypted notebooks | No | `apple/Inkstead/AI/AskRecording.swift` (in #870) |
+| Shared libraries (collaboration) | `Application Support/Shared libraries` | Yes: the person's copies of notes shared with them, like the library itself | `apple/Inkstead/Core/CoreBridge+Collab.swift`:11 |
+
+Still open (not a backup leak): the sync device keys are files in that folder rather than Keychain items
+(`CoreBridge.swift`:238, "moving them into the Keychain is still open"). They have the default Data Protection class
+of Application Support. Question for Ali: move them into the Keychain (ThisDeviceOnly) before 1.0?
