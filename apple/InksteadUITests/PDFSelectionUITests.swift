@@ -57,6 +57,14 @@ final class PDFSelectionUITests: XCTestCase {
         XCTAssertTrue(pink.exists, "no Pink on the bar")
         pink.tap()
         XCTAssertTrue(editor(app).waitForExistence(timeout: 5), "the editor did not open after a color")
+        // On an iPhone the editor is a half-height sheet whose Form makes only the rows on screen: the colors below
+        // the fold were not in the tree (r21 iPhone: "no named color rows"). Full height first.
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        if grabber.exists, (grabber.value as? String) == "Half screen" {
+            grabber.tap()
+            let full = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Half screen"), object: grabber)
+            _ = XCTWaiter().wait(for: [full], timeout: 3)
+        }
         let chosen = app.buttons["pdf.highlight.color.pink"].firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 3), "no named color rows")
         XCTAssertTrue(chosen.isSelected, "Pink is not the chosen color")
