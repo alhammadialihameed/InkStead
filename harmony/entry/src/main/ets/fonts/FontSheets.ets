@@ -16,7 +16,6 @@ import {
   DOWNLOAD_OFFLINE,
   DOWNLOAD_OK,
   DOWNLOAD_WIFI,
-  filterCatalog,
   FontOption,
   keptOptions,
   menuOptions,
@@ -153,7 +152,6 @@ export struct MoreFontsSheet {
   @State private total: number = 0;
   @State private downloading: string = '';
   @State private block: string = DOWNLOAD_OK;
-  private all: CatalogFont[] = [];
   private source: CatalogSource = new CatalogSource();
   private fonts: FontLibrary = new FontLibrary(undefined);
 
@@ -276,14 +274,15 @@ export struct MoreFontsSheet {
     this.block = FontsNetwork.now().block(this.fonts.overMobileData());
   }
 
+  /** The catalog's size, for "Search 1,200 open fonts", and the list shown. */
   private load(): void {
-    this.all = this.fonts.catalog();
-    this.total = this.all.length;
+    this.total = this.fonts.catalog().length;
     this.filter();
   }
 
+  /** The core searches and filters by group (`fontCatalog(query, group)`). */
   private filter(): void {
-    this.source.setItems(filterCatalog(this.all, this.query, this.group));
+    this.source.setItems(this.fonts.catalog(this.query, this.group));
   }
 
   private get(f: CatalogFont): void {

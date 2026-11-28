@@ -118,15 +118,12 @@ export function noteFontOf(props: NoteProperty[]): string {
 
 // The catalog (f3-m12 "More fonts")
 
-/** The catalog's groups as the design lists them, by the core's group ids; '' is All. */
+/**
+ * The group chips: All ('') and the core's group ids in the core's order (fonts.rs `GROUPS`, which the bindings
+ * don't expose). The core searches and filters (`fontCatalog(query, group)`). The core also has `display`; the
+ * board's More fonts (f3-m12) has no Display chip, so it is left out here (a display font shows under All).
+ */
 export const CATALOG_GROUPS: string[] = ['', 'serif', 'sans', 'handwriting', 'mono', 'arabic', 'cjk'];
-
-/** The families whose name holds `query` (any case), in `group` ('' for all). */
-export function filterCatalog(all: CatalogFont[], query: string, group: string): CatalogFont[] {
-  const q = query.trim().toLocaleLowerCase();
-  return all.filter((f: CatalogFont) =>
-    (group.length === 0 || f.group === group) && (q.length === 0 || f.name.toLocaleLowerCase().indexOf(q) >= 0));
-}
 
 /** A line in Arabic and one in Japanese, for fonts of those scripts when the person's words have none. */
 export const ARABIC_SAMPLE: string = 'البندول البسيط';

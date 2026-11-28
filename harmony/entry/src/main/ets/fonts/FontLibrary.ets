@@ -26,12 +26,12 @@ export class FontLibrary {
     return lib !== undefined && lib.fontCatalog !== undefined;
   }
 
-  /** The whole catalog (search and groups are filtered in the app); empty without one. */
-  catalog(): CatalogFont[] {
+  /** The core's search: the families matching `query` in `group` (all when ''); empty without a catalog. */
+  catalog(query: string = '', group: string = ''): CatalogFont[] {
     const lib = this.lib;
     try {
       if (lib !== undefined && lib.fontCatalog !== undefined) {
-        return lib.fontCatalog('', '');
+        return lib.fontCatalog(query, group);
       }
     } catch (e) {
       // No catalog yet: the list is empty.

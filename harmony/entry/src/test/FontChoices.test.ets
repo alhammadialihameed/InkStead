@@ -6,13 +6,11 @@ import {
   ARABIC_SAMPLE,
   builtInOptions,
   canRemove,
-  CATALOG_GROUPS,
   CJK_SAMPLE,
   DOWNLOAD_OFFLINE,
   DOWNLOAD_OK,
   DOWNLOAD_WIFI,
   downloadBlock,
-  filterCatalog,
   FontOption,
   fontStylePatch,
   isMobileOnly,
@@ -108,22 +106,6 @@ export default function fontChoicesTest() {
       expect(previewWords('- [ ] measure each length')).assertEqual('measure each length');
       expect(previewWords('   ')).assertEqual('');
       expect(previewWords('x'.repeat(80)).length).assertEqual(60);
-    });
-
-    it('searchFiltersByNameAndGroup', 0, () => {
-      const all = [
-        catalogFont('fraunces', 'Fraunces', 'serif', ['latin']),
-        catalogFont('nunito', 'Nunito', 'sans', ['latin']),
-        catalogFont('caveat', 'Caveat', 'handwriting', ['latin']),
-        catalogFont('noto-naskh-arabic', 'Noto Naskh Arabic', 'arabic', ['arabic'])
-      ];
-      expect(filterCatalog(all, '', '').length).assertEqual(4);
-      expect(filterCatalog(all, 'NUN', '')[0].id).assertEqual('nunito');
-      expect(filterCatalog(all, ' noto ', '').length).assertEqual(1);
-      expect(filterCatalog(all, '', 'serif').length).assertEqual(1);
-      expect(filterCatalog(all, 'caveat', 'serif').length).assertEqual(0);
-      // The design's groups, by the core's ids; '' is All.
-      expect(CATALOG_GROUPS.join(',')).assertEqual(',serif,sans,handwriting,mono,arabic,cjk');
     });
 
     it('theMenuListsBuiltInFontsThenKeptOnesByName', 0, () => {
