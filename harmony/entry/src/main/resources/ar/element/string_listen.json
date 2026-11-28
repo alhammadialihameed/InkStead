@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "listen_title",
+      "value": "استماع"
+    },
+    {
+      "name": "listen_speed",
+      "value": "السرعة"
+    },
+    {
+      "name": "listen_conversation",
+      "value": "كمحادثة"
+    },
+    {
+      "name": "listen_conversation_hint",
+      "value": "صوتان يتحدثان عن الملاحظة"
+    },
+    {
+      "name": "listen_voice",
+      "value": "الصوت"
+    },
+    {
+      "name": "listen_voice_system",
+      "value": "النظام، %s"
+    },
+    {
+      "name": "listen_speaker",
+      "value": "الصوت %d"
+    },
+    {
+      "name": "listen_playing",
+      "value": "قيد التشغيل · %1$s من %2$s"
+    },
+    {
+      "name": "listen_of",
+      "value": "%1$s من %2$s"
+    },
+    {
+      "name": "listen_footnote",
+      "value": "كُتب من ملاحظاتك على هذا الجهاز، ثم قُرئ بصوتين من النظام."
+    },
+    {
+      "name": "listen_save",
+      "value": "حفظ كتسجيل"
+    },
+    {
+      "name": "listen_saved",
+      "value": "حُفظ كتسجيل."
+    },
+    {
+      "name": "listen_writing",
+      "value": "تُكتب المحادثة…"
+    },
+    {
+      "name": "listen_nothing",
+      "value": "لا يوجد في هذه الملاحظة ما يُقرأ بعد."
+    },
+    {
+      "name": "listen_no_voice",
+      "value": "لا يوجد على هذا الجهاز صوت لهذه اللغة. يمكنك إضافة صوت من إعدادات النظام."
+    }
+  ]
+}
