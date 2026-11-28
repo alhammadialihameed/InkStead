@@ -5,6 +5,12 @@ import XCTest
 
 /// AUD-25, Ask during a recording: the answer's moment, the core's "live transcript is off" and the footer.
 final class AskRecordingTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     func testTheMomentReadsAsAClock() {
         XCTAssertEqual(AskRecordingText.moment(492_000), "at 8:12")
         XCTAssertEqual(AskRecordingText.moment(0), "at 0:00")
