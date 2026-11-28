@@ -35,16 +35,17 @@ final class TrashFlow13UITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 15), "no note in All notes")
         let name = Self.name(fromLabel: note.label)
         note.press(forDuration: 1.2)
-        let moveToTrash = app.buttons["item.trash"].firstMatch
-        // On a short screen (the closed Duo's cover) the menu is taller than the room above its preview: Move to
-        // trash is below the fold until the menu scrolls (E5).
-        let menuRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item.'"))
-        XCTAssertTrue(menuRows.firstMatch.waitForExistence(timeout: 5), "the item menu did not open")
+        // By its identifier, or by its name where the menu's rows carry none (the closed Duo's cover, E6).
+        let moveToTrash = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                           "item.trash", "Move to trash")).firstMatch
+        // On a short screen the menu can be taller than the room above its preview: Move to trash is below the
+        // fold until the menu scrolls (E5). A swipe scrolls it; a press and drag would pick the row it ends on.
+        let menuRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item.' OR label IN %@",
+                                                        ["Open", "Pin", "Move to…", "Rename", "Share…"]))
+        XCTAssertTrue(moveToTrash.waitForExistence(timeout: 5) || menuRows.firstMatch.exists, "the item menu did not open")
         var tries = 0
         while !(moveToTrash.exists && moveToTrash.isHittable), tries < 6 {
-            let visible = menuRows.allElementsBoundByIndex.last { $0.exists && $0.isHittable }
-            guard let visible else { break }
-            // A swipe scrolls the menu; a press and drag would pick the row it ends on.
+            guard let visible = menuRows.allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable }) else { break }
             visible.swipeUp(velocity: .slow)
             tries += 1
         }
