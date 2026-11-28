@@ -596,6 +596,9 @@ private struct PageGrid: View {
                             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
                     }
+                    // Its own 44 pt, not squeezed by the number beside it in a narrow tile (r18b iPhone: 42.25 pt).
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .layoutPriority(1)
                     .accessibilityLabel(Text("Page \(model.pageLabel(index)) menu"))
                     .accessibilityIdentifier("pdf.pages.menu")
                 }
@@ -1152,6 +1155,9 @@ struct DocumentSearchPanel: View {
             } description: {
                 Text("This form has one page and the word isn't on it. Your notes are the other place to look.")
             }
+            // A container with the id: set on the view alone, the id went to every child, Search for "…" included
+            // (r18b iPhone: the suggestion read as pdf.search.none).
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pdf.search.none")
         } else {
             ContentUnavailableView {
@@ -1170,6 +1176,9 @@ struct DocumentSearchPanel: View {
                     .accessibilityIdentifier("pdf.search.suggestion")
                 }
             }
+            // A container with the id: set on the view alone, the id went to every child, Search for "…" included
+            // (r18b iPhone: the suggestion read as pdf.search.none).
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pdf.search.none")
         }
     }
