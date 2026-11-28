@@ -520,7 +520,8 @@ private fun ColorWheelButton(selected: Boolean, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(org.inkstead.app.design.InkTokens.Size.swatch + 8.dp)
+            // Phase 5 (M3 sizes, 4.1): a 48 dp touch box.
+            .size(maxOf(org.inkstead.app.design.InkTokens.Size.swatch + 8.dp, org.inkstead.app.design.InkTokens.Size.hitTarget))
             .clip(androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label; role = Role.Button; this.selected = selected }

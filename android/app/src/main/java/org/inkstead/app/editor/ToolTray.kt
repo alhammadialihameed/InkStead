@@ -151,7 +151,8 @@ fun ToolTray(
         }
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
+            // The 48 dp slots carry the gap the 34 dp pens had (M3 sizes, 4.2).
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
         ) {
             trayTools(tools, state.tool).forEach { tool ->
@@ -166,7 +167,8 @@ fun ToolTray(
             if (compact) moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // 48 dp swatches carry their own gap (M3 sizes, 4.1).
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .height(86.dp)
                     .padding(start = 4.dp),
@@ -305,19 +307,16 @@ private fun ToolButton(
                 }
             }
         } else {
-            Box(
-                modifier = modifier
-                    .width(34.dp)
-                    .height(78.dp)
-                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    .then(touch),
-            ) {
-                Canvas(
-                    Modifier
-                        .offset(y = rise)
-                        .size(width = 34.dp, height = 100.dp),
-                ) {
-                    scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
+            // Phase 5 (M3 sizes, 4.2): a 48 dp wide slot takes the tap; the pen stays 34 dp wide inside it.
+            Box(contentAlignment = Alignment.BottomCenter, modifier = modifier.width(InkTokens.Size.hitTarget).height(78.dp).then(touch)) {
+                Box(Modifier.width(34.dp).height(78.dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))) {
+                    Canvas(
+                        Modifier
+                            .offset(y = rise)
+                            .size(width = 34.dp, height = 100.dp),
+                    ) {
+                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
+                    }
                 }
             }
         }
@@ -373,7 +372,8 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(size + 8.dp)
+            // Phase 5 (M3 sizes, 4.1): a 48 dp touch box; the dot keeps its size.
+            .size(maxOf(size + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
@@ -400,7 +400,7 @@ internal fun MoreColorsButton(onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(InkTokens.Size.swatch + 8.dp)
+            .size(maxOf(InkTokens.Size.swatch + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {

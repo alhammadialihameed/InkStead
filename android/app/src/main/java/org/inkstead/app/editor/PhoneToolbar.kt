@@ -150,7 +150,8 @@ fun PhoneDockedToolbar(
     ) {
         PenFanButton(state, onTool, onOpenPenBox, onRuler, onMoreTools)
         Separator()
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.selectableGroup()) {
+        // The 48 dp swatches carry their own gap (M3 sizes, 4.1).
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.selectableGroup()) {
             PenDefaults.trayColors(pen).take(3).forEach { c ->
                 ColorSwatch(color = c, selected = state.tool.pen != null && c.equals(current, ignoreCase = true), onClick = { onColor(c) })
             }
