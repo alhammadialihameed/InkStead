@@ -283,7 +283,9 @@ public struct InkPairingWords: View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Tokens.Spacing.s2) {
             ForEach(Array(words.enumerated()), id: \.offset) { i, word in
                 HStack(spacing: Tokens.Spacing.s2) {
-                    Text(verbatim: "\(i + 1)").font(.caption.monospacedDigit()).foregroundStyle(QrPairingTokens.number(colors))
+                    // Semibold: the thin caption digit read just under 4.5:1 in the iPad audit (light, paper: anti-aliasing),
+                    // though on-surface-muted on the word fill is 6.0:1 or more.
+                    Text(verbatim: "\(i + 1)").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(QrPairingTokens.number(colors))
                     Text(verbatim: word).font(.body.weight(.semibold)).foregroundStyle(QrPairingTokens.text(colors))
                     Spacer(minLength: 0)
                 }
