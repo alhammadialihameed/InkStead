@@ -280,8 +280,8 @@ private fun QuickDays(today: LocalDate, firstDay: DayOfWeek, selected: LocalDate
         days.forEachIndexed { i, d ->
             Option(selected = selected == d, tag = tags[i], modifier = Modifier.widthIn(min = 92.dp), onClick = { onPick(d) }) { color ->
                 Column {
-                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
-                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1)
+                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

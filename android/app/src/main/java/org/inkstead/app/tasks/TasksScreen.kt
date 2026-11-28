@@ -696,7 +696,7 @@ private fun BarButton(text: String, icon: Int?, prominent: Boolean, tag: String,
     ) {
         val color = if (prominent) ink.onAccent else ink.onSurface
         if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -979,7 +979,7 @@ private fun whereLabel(task: TaskItem, crop: TaskInk.Crop?): String {
 private fun Label(icon: Int, text: String?, color: Color, iconModifier: Modifier = Modifier, iconColor: Color = color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(painterResource(icon), contentDescription = null, tint = iconColor, modifier = iconModifier.size(14.dp))
-        if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

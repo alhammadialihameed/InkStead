@@ -249,7 +249,7 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
             .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

@@ -217,7 +217,7 @@ private fun Tile(title: String, value: String, note: String, modifier: Modifier)
     val ink = LocalInkColors.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier.studyCard()) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = ink.onSurface, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(note, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
     }
 }
