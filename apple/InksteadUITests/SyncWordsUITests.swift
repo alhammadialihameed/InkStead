@@ -22,7 +22,9 @@ final class SyncWordsUITests: XCTestCase {
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 15), "app did not start")
+        // On the sidebar's card, which an iPad in portrait keeps hidden until shown (K6 iPad: "app did not start").
+        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         settings.tap()
         let syncGroup = app.buttons["settings.group.sync"].firstMatch
         XCTAssertTrue(syncGroup.waitForExistence(timeout: 5))
@@ -76,7 +78,9 @@ final class SyncWordsUITests: XCTestCase {
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 15), "app did not start")
+        // On the sidebar's card, which an iPad in portrait keeps hidden until shown (K6 iPad: "app did not start").
+        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
         settings.tap()
         let syncGroup = app.buttons["settings.group.sync"].firstMatch
         XCTAssertTrue(syncGroup.waitForExistence(timeout: 5))
