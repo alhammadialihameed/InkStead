@@ -33,6 +33,8 @@ struct EditorMoreMenu: View {
     /// Two columns (a wide iPad) or one.
     var columns = 1
     var asSheet = false
+    /// A line above the rows of the phone's sheet (flow 14: what AI features do, while they are off).
+    var note: Text?
     let onPick: (MoreRow) -> Void
     var onDone: () -> Void = {}
 
@@ -91,6 +93,21 @@ struct EditorMoreMenu: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Tokens.Spacing.s3) {
+                    if let note {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+                            Image(systemName: "info.circle")
+                                .foregroundStyle(colors.accent)
+                                .accessibilityHidden(true)
+                            note
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onAccentContainer)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(Tokens.Spacing.s4)
+                        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("editor.more.aiNote")
+                    }
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         VStack(spacing: 0) {
                             ForEach(Array(group.enumerated()), id: \.element.id) { index, row in
