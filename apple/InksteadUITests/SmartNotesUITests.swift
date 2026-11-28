@@ -12,9 +12,9 @@ final class SmartNotesUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(card: Bool) -> XCUIApplication {
+    private func launch(card: Bool, _ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = UITestLaunch.fresh()
+        var arguments = extra + UITestLaunch.fresh()
         if card, let at = arguments.firstIndex(of: "-library.aiCard"), at + 1 < arguments.count { arguments[at + 1] = "YES" }
         app.launchArguments += arguments
         UITestLaunch.silenceLogs(app)
@@ -69,6 +69,23 @@ final class SmartNotesUITests: XCTestCase {
         turnOn.tap()
         turnOnInSettings(app)
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card stayed after AI was turned on")
+    }
+
+    /// At the largest text size the card is the short form with a capped height, so All notes shows under it (it was
+    /// 897 pt tall on an iPhone and hid the library).
+    @MainActor
+    func testAtTheLargestTextSizeTheCardIsShortAndAllNotesShows() {
+        let app = launch(card: true, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let card = element(app, "library.aiCard")
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "no Turn on AI features card on the library home")
+        XCTAssertLessThanOrEqual(card.frame.height, 241, "the card is \(card.frame.height) pt tall at the largest text size")
+        XCTAssertTrue(card.buttons["Turn on"].firstMatch.exists, "no Turn on in the short card")
+        XCTAssertTrue(card.buttons["Not now"].firstMatch.exists, "no close button in the short card")
+        // All notes shows: its first tile starts on screen, under the card.
+        let tile = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "no tile in All notes")
+        XCTAssertLessThan(tile.frame.minY, app.windows.firstMatch.frame.maxY, "All notes starts below the screen")
+        XCTAssertGreaterThanOrEqual(tile.frame.minY, card.frame.maxY - 0.5, "a tile is under the card")
     }
 
     @MainActor
