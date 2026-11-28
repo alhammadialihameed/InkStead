@@ -45,6 +45,7 @@ import aiTest from './Ai.test';
 import viewsKeeperTest from './ViewsKeeper.test';
 import recognizeFirstTest from './RecognizeFirst.test';
 import listenTest, { wavTest } from './Listen.test';
+import listenTextTest from './ListenText.test';
 import aiSwitchesTest from './AiSwitches.test';
 import libraryMemoryTest from './LibraryMemory.test';
 import syncDevicesTest from './SyncDevices.test';
@@ -133,6 +134,7 @@ export default function testsuite() {
   viewsKeeperTest();
   recognizeFirstTest();
   listenTest();
+  listenTextTest();
   wavTest();
   aiSwitchesTest();
   libraryMemoryTest();
