@@ -46,6 +46,7 @@ import viewsKeeperTest from './ViewsKeeper.test';
 import recognizeFirstTest from './RecognizeFirst.test';
 import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
+import syncDevicesTest from './SyncDevices.test';
 import trayFitTest from './TrayFit.test';
 import noteViewTextTest from './NoteViewText.test';
 import notebookImportTest from './NotebookImport.test';
@@ -132,6 +133,7 @@ export default function testsuite() {
   listenTest();
   wavTest();
   aiSwitchesTest();
+  syncDevicesTest();
   trayFitTest();
   noteViewTextTest();
   notebookImportTest();

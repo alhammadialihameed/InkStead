@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { addDeviceWay } from './AddDeviceWay';
+import { providerName } from '../core/LanModel';
 import { bundleManager } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
@@ -259,6 +261,10 @@ export struct PairingPanel {
   @State addedName: string = '';
   @State declinedName: string = '';
   @Prop answersOnly: boolean = false;
+  /** A library that syncs only through a cloud folder: the cloud a device joins through ('' = the code). */
+  @State cloud: string = '';
+  /** "Same Wi-Fi? Scan a code instead" was chosen. */
+  @State usesCode: boolean = false;
   onDone: () => void = () => {
   };
   private expiresMs: number = 0;
@@ -270,6 +276,12 @@ export struct PairingPanel {
       return;
     }
     SyncCenter.addDeviceOpen = true;
+    // Without a server the code works over the same Wi-Fi only: with only a cloud folder, its steps.
+    this.cloud = addDeviceWay(SyncCenter.status().transports);
+    if (this.cloud.length > 0) {
+      this.checkRequest();
+      return;
+    }
     this.newOffer();
   }
 
@@ -298,6 +310,8 @@ export struct PairingPanel {
             $r('app.string.pair_declined', isolate(this.declinedName)),
             this.answersOnly ? $r('app.string.pair_not_added_body') : $r('app.string.pair_declined_body'),
             !this.answersOnly)
+        } else if (!this.answersOnly && this.cloud.length > 0 && !this.usesCode) {
+          this.cloudBody()
         } else if (!this.answersOnly) {
           this.offerBody()
         }
@@ -318,6 +332,69 @@ export struct PairingPanel {
     .width('100%')
     .height('100%')
     .align(Alignment.Top)
+  }
+
+  /**
+   * Through your own cloud (design/sync.md, provisional): the provider named, three steps, and the
+   * code as a choice for the same Wi-Fi. The new device's request comes in here (checkRequest).
+   */
+  @Builder
+  cloudBody() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.sync_add_cloud_title', providerName(this.cloud)))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .id('addDeviceCloudTitle')
+      Text($r('app.string.sync_add_cloud_line', providerName(this.cloud)))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      this.cloudStep(1, $r('app.string.sync_add_cloud_step1', providerName(this.cloud)),
+        $r('app.string.sync_add_cloud_step1_body'))
+      this.cloudStep(2, $r('app.string.sync_add_cloud_step2'),
+        $r('app.string.sync_add_cloud_step2_body', providerName(this.cloud)))
+      this.cloudStep(3, $r('app.string.sync_add_cloud_step3'), $r('app.string.sync_add_cloud_step3_body'))
+      InkButton({
+        label: $r('app.string.sync_add_cloud_same_wifi'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'addDeviceSameWifi',
+        onTap: () => {
+          this.usesCode = true;
+          this.newOffer();
+        }
+      })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  cloudStep(n: number, title: Resource, body: Resource) {
+    Row({ space: Spacing.s3 }) {
+      Text(`${n}`)
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.callout)
+        .fontColor(this.c().onAccentContainer)
+        .textAlign(TextAlign.Center)
+        .width(24)
+        .height(24)
+        .borderRadius(12)
+        .backgroundColor(this.c().accentContainer)
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+        Text(body)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .accessibilityGroup(true)
   }
 
   /**
@@ -663,7 +740,8 @@ export struct PairingPanel {
 
   /** A new device answered, or went away: the core says so with a status change. */
   checkRequest(): void {
-    if (this.addedName.length > 0 || this.declinedName.length > 0 || (this.code.length === 0 && !this.answersOnly)) {
+    if (this.addedName.length > 0 || this.declinedName.length > 0 ||
+      (this.code.length === 0 && !this.answersOnly && this.cloud.length === 0)) {
       return;
     }
     const r = SyncCenter.pairingRequest();
