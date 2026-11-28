@@ -30,6 +30,21 @@ final class CoreGapsUITests: XCTestCase {
         return app
     }
 
+    /// Undo or Redo while annotating: the bar's button in the iPad layout, the first rows of More in the iPhone's (P2).
+    @MainActor
+    private func readerHistory(_ app: XCUIApplication, _ name: String, id: String) {
+        let bar = app.buttons[id].firstMatch
+        if bar.exists, bar.isHittable {
+            bar.tap()
+            return
+        }
+        app.buttons["pdf.more"].firstMatch.tap()
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(name) in More while annotating")
+        item.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 3), "More stayed open after \(name)")
+    }
+
     @MainActor
     private func openSidebar(_ id: String, _ app: XCUIApplication) {
         // The iPhone has no sidebar: Study and Tasks are tabs there (r16 iPhone: "sidebar.tasks not in the sidebar").
@@ -229,16 +244,20 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["pdf.undo"].firstMatch.exists, "Undo shows while reading")
         annotate.tap()
         XCTAssertTrue(annotate.waitForSelection(true), "Annotate did not turn on")
-        XCTAssertTrue(app.buttons["pdf.undo"].firstMatch.waitForExistence(timeout: 3), "no Undo while annotating")
+        // In the bar in the iPad layout; first in More in the iPhone's (P2, r23 iPhone: "no Undo while annotating").
+        // There the taps below go through More, which is the check.
+        if app.windows.firstMatch.frame.width >= 560 {
+            XCTAssertTrue(app.buttons["pdf.undo"].firstMatch.waitForExistence(timeout: 3), "no Undo while annotating")
+        }
         let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
             .press(forDuration: 0.1, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35)))
         XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "the stroke is not on the inserted page")
         shot("pdf-inserted-page-ink", app)
-        app.buttons["pdf.undo"].firstMatch.tap()
+        readerHistory(app, "Undo", id: "pdf.undo")
         XCTAssertNotEqual(paper.value as? String, "Ink strokes: 1", "undo did not take the stroke off")
-        app.buttons["pdf.redo"].firstMatch.tap()
+        readerHistory(app, "Redo", id: "pdf.redo")
         XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "redo did not bring the stroke back")
         app.buttons["pdf.annotate"].firstMatch.tap()
         app.buttons["pdf.inserted.delete"].firstMatch.tap()
