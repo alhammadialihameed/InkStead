@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { InkLibrary } from 'libinkstead_ohos.so';
 import { InkBlockInfo } from '../canvas/CanvasApi';
@@ -107,7 +108,7 @@ export struct InkBlockScratch {
       const info = lib.createInkBlock(SCRATCH_NOTE, 600, 200, 'blank');
       this.blocks = this.blocks.concat([info]);
     } catch (e) {
-      promptAction.showToast({ message: (e as Error).message, duration: Motion.toastHold });
+      inkToast({ message: (e as Error).message, duration: Motion.toastHold });
     }
   }
 

@@ -8,6 +8,7 @@ import UIKit
 struct EditorAudioOverlay: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
+    @Environment(\.layoutDirection) private var audioDirection
 
     private var player: AudioPlayer { .shared }
     private var recorder: RecordingController { .shared }
@@ -29,7 +30,10 @@ struct EditorAudioOverlay: View {
                         onMakeCard: model.canMakeCardFromMenu ? model.makeCardFromMenu : nil
                     )
                     .position(
-                        x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
+                        // The tapped ink's point is the screen's; `position` mirrors in Arabic, so it is mirrored
+                        // back and the menu opens at the ink.
+                        x: { let x = min(max(menu.point.x, 150), max(150, geo.size.width - 150))
+                             return audioDirection == .rightToLeft ? geo.size.width - x : x }(),
                         y: StrokeAudioMenu.centerY(at: menu.point.y, height: height, in: geo.size.height)
                     )
                     .transition(.inkPop(anchor: .top))

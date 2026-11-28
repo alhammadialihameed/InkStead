@@ -54,7 +54,8 @@ export type SettingScope = '' | 'follows' | 'device';
 export struct ScopeLabel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** The phone's words ("This phone"): from the breakpoint; nothing sets an 'inkstead.phone' key. */
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @Prop scope: string = 'device';
 
   build() {
