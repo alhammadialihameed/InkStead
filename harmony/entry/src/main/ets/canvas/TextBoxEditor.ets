@@ -11,6 +11,8 @@ import { CanvasObject } from './CanvasApi';
 import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { SelectionTool } from '../selection/SelectionText';
+import { SelectionTextMenu } from '../selection/SelectionTools';
 import { InkButton, InkButtonVariant, InkFormatTool } from 'inkdesign';
 
 /** Restyle this long after the last keystroke. */
@@ -40,6 +42,9 @@ export struct TextBoxEditor {
   };
   onToast: (message: ResourceStr) => void = () => {
   };
+  /** Look up, Translate or Search the web from the text menu (UI-28); the editor shows it. */
+  onSelectionTool: (tool: SelectionTool, text: string) => void = () => {
+  };
 
   @State private isTable: boolean = false;
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
@@ -48,8 +53,13 @@ export struct TextBoxEditor {
   private applying: boolean = false;
   private restyleTimer: number = -1;
   private fontSize: number = 14;
+  /** The text menu: the system's, with Look up, Translate and Search the web (UI-28). */
+  private textMenu: EditMenuOptions = aiTextMenu();
 
   aboutToAppear(): void {
+    this.textMenu = new SelectionTextMenu('text-box', () => this.selectedText(),
+      (start: number, end: number) => this.textIn(start, end),
+      (tool: SelectionTool, text: string) => this.onSelectionTool(tool, text)).options();
     this.load();
   }
 
@@ -71,7 +81,7 @@ export struct TextBoxEditor {
     Column({ space: Spacing.s1 }) {
       this.formatBar()
       RichEditor({ controller: this.rich })
-        .editMenuOptions(aiTextMenu())
+        .editMenuOptions(this.textMenu)
         .width('100%')
         .constraintSize({ minHeight: 44, maxHeight: 280 })
         .padding(Spacing.s2)
@@ -351,6 +361,25 @@ export struct TextBoxEditor {
     } catch (e) {
       this.onToast($r('app.string.toast_failed'));
     }
+  }
+
+  /** The box's text between two offsets, as shown (UI-28). */
+  private textIn(start: number, end: number): string {
+    if (!this.richReady || end <= start) {
+      return '';
+    }
+    return this.rich.getStyledString().getString().substring(start, end);
+  }
+
+  private selectedText(): string {
+    if (!this.richReady) {
+      return '';
+    }
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    const a = sel.start ?? caret;
+    const b = sel.end ?? caret;
+    return this.textIn(Math.min(a, b), Math.max(a, b));
   }
 
   private object(): CanvasObject | undefined {
