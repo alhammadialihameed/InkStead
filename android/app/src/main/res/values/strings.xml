@@ -741,4 +741,5 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="settings_language_footer">The app changes language at once. Menus from the system follow after the next launch.</string>
 </resources>
