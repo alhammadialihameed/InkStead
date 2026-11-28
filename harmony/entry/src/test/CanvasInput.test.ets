@@ -856,8 +856,15 @@ export default function canvasInputTest() {
       const fresh = host.canvas.objectById(table?.id ?? '-');
       expect(fresh === undefined).assertFalse();
       expect(host.canvas.objectText(table?.id ?? '-', 'r2:c2')).assertEqual('Hi');
-      // A point on no cell opens the first one.
+      // A point on no cell opens the nearest one: above and left of the table, the first one.
       expect(tableCellAt(fresh as CanvasObject, 0, 0)).assertEqual('r1:c1');
+      // Ali's iPad beta notes (2026-11-27): a tap on a line or just outside opens the nearest cell.
+      const t = fresh as CanvasObject;
+      expect(tableCellAt(t, 100 + 96 * 3 + 12, 200 + 10)).assertEqual('r1:c3');
+      expect(tableCellAt(t, 100 + 10, 200 + 28 * 3 + 6)).assertEqual('r3:c1');
+      expect(tableCellAt(t, 100 + 96 * 3 + 12, 200 + 28 * 3 + 6)).assertEqual('r3:c3');
+      // On the cross of two inner lines: the cell before both lines.
+      expect(tableCellAt(t, 100 + 96 * 2, 200 + 28 * 2)).assertEqual('r2:c2');
     });
 
     it('theTableBarKeepsEditingInTheNewRowOrColumn', 0, () => {

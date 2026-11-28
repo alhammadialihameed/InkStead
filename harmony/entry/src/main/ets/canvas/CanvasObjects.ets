@@ -205,14 +205,15 @@ export class TableModel {
 
 /**
  * The key of the table cell under a page point, for a tap that opens the table (#173): the cell
- * tapped, the first cell when the point is on no cell, '' for a table without cells.
+ * tapped, or the nearest cell for a tap on a line or just outside the table (Ali's iPad beta notes
+ * 2026-11-27, as on Apple); '' for a table without cells.
  */
 export function tableCellAt(o: CanvasObject, x: number, y: number): string {
   const t = tableOf(parseJson(o.json));
   if (t.rows.length === 0 || t.cols.length === 0) {
     return '';
   }
-  const at = t.cellAt(x - o.x, y - o.y);
+  const at = t.cellAt(Math.max(0, Math.min(x - o.x, t.width())), Math.max(0, Math.min(y - o.y, t.height())));
   return at === undefined ? t.cellKey(0, 0) : t.cellKey(at[0], at[1]);
 }
 
