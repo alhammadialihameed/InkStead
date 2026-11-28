@@ -75,6 +75,70 @@
     {
       "name": "ask_put_done",
       "value": "Op de pagina gezet. Ongedaan maken haalt het weg."
+    },
+    {
+      "name": "ai_views",
+      "value": "Weergaven"
+    },
+    {
+      "name": "ai_views_making",
+      "value": "%1$s wordt gemaakt…"
+    },
+    {
+      "name": "ai_views_meta",
+      "value": "Gemaakt met %1$s · %2$s"
+    },
+    {
+      "name": "ai_views_stale",
+      "value": "De notities zijn veranderd sinds deze weergave is gemaakt."
+    },
+    {
+      "name": "ai_views_update",
+      "value": "Bijwerken"
+    },
+    {
+      "name": "ai_views_add",
+      "value": "Weergave toevoegen"
+    },
+    {
+      "name": "ai_views_add_a_view",
+      "value": "Een weergave toevoegen"
+    },
+    {
+      "name": "ai_views_empty",
+      "value": "Nog geen weergaven van deze notitie. Voeg er een toe om haar te zien als kernpunten, actiepunten, een Cornell-blad of een mindmap."
+    },
+    {
+      "name": "ai_views_yours",
+      "value": "Jouw weergaven"
+    },
+    {
+      "name": "ai_views_new",
+      "value": "Nieuwe weergave…"
+    },
+    {
+      "name": "ai_views_new_title",
+      "value": "Nieuwe weergave"
+    },
+    {
+      "name": "ai_views_name",
+      "value": "Naam"
+    },
+    {
+      "name": "ai_views_what",
+      "value": "Wat moet deze weergave laten zien?"
+    },
+    {
+      "name": "ai_views_template_note",
+      "value": "Bewaard in je bibliotheek als een klein sjabloon, zodat het op elk apparaat en in elke notitie werkt."
+    },
+    {
+      "name": "ai_views_save",
+      "value": "Weergave bewaren"
+    },
+    {
+      "name": "ai_views_has",
+      "value": "In deze notitie"
     }
   ]
 }

@@ -64,7 +64,8 @@ import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
-import { aiIsOn, aiOf, askSelectionShows } from '../ai/AiDevice';
+import { aiIsOn, aiOf, askSelectionShows, noteViewsShow } from '../ai/AiDevice';
+import { NoteViewsPanel } from '../ai/NoteViews';
 import { AskSelectionCard } from '../ai/AskSelection';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
@@ -383,6 +384,8 @@ export struct NotebookEditor {
   /** Flow 14 S2-S4: Ask in the lasso bar, its card, and the chat Continue in Ask carries on. */
   @State askShown: boolean = false;
   @State askOpen: boolean = false;
+  @State viewsShown: boolean = false;
+  @State viewsOpen: boolean = false;
   private askText: string = '';
   private askChat: AiChat | undefined = undefined;
   @StorageProp('inkstead.aiSwitched') @Watch('readAsk') aiSwitched: number = 0;
@@ -1714,6 +1717,13 @@ export struct NotebookEditor {
         this.aiSheet = false;
       }
     }))
+    .bindSheet($$this.viewsOpen, this.viewsContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.viewsOpen = false;
+      }
+    }))
     .bindSheet($$this.askOpen, this.askContent(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
@@ -2372,6 +2382,22 @@ export struct NotebookEditor {
 
   private readAsk(): void {
     this.askShown = askSelectionShows(aiOf(this.library));
+    this.viewsShown = noteViewsShow(aiOf(this.library));
+  }
+
+  /** Note views (flow 14 S5, S6): the note's views as tabs, in a sheet. */
+  @Builder
+  viewsContent() {
+    Column() {
+      NoteViewsPanel({
+        path: this.notebookPath,
+        onClose: () => {
+          this.viewsOpen = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   /** Ask on the lasso: the words read in the selection's strokes, in reading order. */
@@ -2507,6 +2533,13 @@ export struct NotebookEditor {
           controlId: 'editorInsert',
           hasMenu: true,
           menu: (): void => this.insertMenu()
+        })
+      }
+      // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
+      if (this.viewsShown && this.notebookPath.length > 0) {
+        this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
         })
       }
       // Notebook info, then More (flow 2, Writing).

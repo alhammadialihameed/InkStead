@@ -75,6 +75,70 @@
     {
       "name": "ask_put_done",
       "value": "وُضع على الصفحة. التراجع يزيله."
+    },
+    {
+      "name": "ai_views",
+      "value": "العروض"
+    },
+    {
+      "name": "ai_views_making",
+      "value": "جارٍ إنشاء %s…"
+    },
+    {
+      "name": "ai_views_meta",
+      "value": "أُنشئ باستخدام %1$s · %2$s"
+    },
+    {
+      "name": "ai_views_stale",
+      "value": "تغيّرت الملاحظات منذ إنشاء هذا العرض."
+    },
+    {
+      "name": "ai_views_update",
+      "value": "تحديث"
+    },
+    {
+      "name": "ai_views_add",
+      "value": "إضافة عرض"
+    },
+    {
+      "name": "ai_views_add_a_view",
+      "value": "أضف عرضًا"
+    },
+    {
+      "name": "ai_views_empty",
+      "value": "لا عروض لهذه الملاحظة بعد. أضف عرضًا لتراها كنقاط رئيسية أو مهام أو ورقة كورنيل أو خريطة ذهنية."
+    },
+    {
+      "name": "ai_views_yours",
+      "value": "عروضك"
+    },
+    {
+      "name": "ai_views_new",
+      "value": "عرض جديد…"
+    },
+    {
+      "name": "ai_views_new_title",
+      "value": "عرض جديد"
+    },
+    {
+      "name": "ai_views_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "ai_views_what",
+      "value": "ماذا يجب أن يعرض هذا العرض؟"
+    },
+    {
+      "name": "ai_views_template_note",
+      "value": "يُحفظ في مكتبتك كقالب صغير، فيعمل على كل جهاز وفي كل ملاحظة."
+    },
+    {
+      "name": "ai_views_save",
+      "value": "حفظ العرض"
+    },
+    {
+      "name": "ai_views_has",
+      "value": "في هذه الملاحظة"
     }
   ]
 }

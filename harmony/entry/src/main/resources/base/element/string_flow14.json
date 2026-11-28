@@ -75,6 +75,70 @@
     {
       "name": "ask_put_done",
       "value": "Put on the page. Undo takes it off."
+    },
+    {
+      "name": "ai_views",
+      "value": "Views"
+    },
+    {
+      "name": "ai_views_making",
+      "value": "Making %s…"
+    },
+    {
+      "name": "ai_views_meta",
+      "value": "Made with %1$s · %2$s"
+    },
+    {
+      "name": "ai_views_stale",
+      "value": "The notes changed since this view was made."
+    },
+    {
+      "name": "ai_views_update",
+      "value": "Update"
+    },
+    {
+      "name": "ai_views_add",
+      "value": "Add view"
+    },
+    {
+      "name": "ai_views_add_a_view",
+      "value": "Add a view"
+    },
+    {
+      "name": "ai_views_empty",
+      "value": "No views of this note yet. Add one to see it as key points, action items, a Cornell sheet or a mind map."
+    },
+    {
+      "name": "ai_views_yours",
+      "value": "Your views"
+    },
+    {
+      "name": "ai_views_new",
+      "value": "New view…"
+    },
+    {
+      "name": "ai_views_new_title",
+      "value": "New view"
+    },
+    {
+      "name": "ai_views_name",
+      "value": "Name"
+    },
+    {
+      "name": "ai_views_what",
+      "value": "What should this view show?"
+    },
+    {
+      "name": "ai_views_template_note",
+      "value": "Saved in your library as a small template, so it works on every device and in every note."
+    },
+    {
+      "name": "ai_views_save",
+      "value": "Save view"
+    },
+    {
+      "name": "ai_views_has",
+      "value": "In this note"
     }
   ]
 }
