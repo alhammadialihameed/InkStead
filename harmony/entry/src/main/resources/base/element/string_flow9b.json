@@ -1,8 +1,264 @@
 {
   "string": [
     {
+      "name": "t9_new_task",
+      "value": "New task"
+    },
+    {
+      "name": "t9_what",
+      "value": "What needs doing?"
+    },
+    {
+      "name": "t9_new_hint",
+      "value": "Goes to todo.txt in your library. To add a task to a note, write a checkbox in the note."
+    },
+    {
+      "name": "t9_add_task",
+      "value": "Add task"
+    },
+    {
+      "name": "t9_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "t9_today",
+      "value": "Today"
+    },
+    {
+      "name": "t9_tomorrow",
+      "value": "Tomorrow"
+    },
+    {
+      "name": "t9_no_date",
+      "value": "No date"
+    },
+    {
+      "name": "t9_next_week",
+      "value": "Next week"
+    },
+    {
+      "name": "t9_save_view",
+      "value": "Save view"
+    },
+    {
+      "name": "t9_view_name",
+      "value": "Name"
+    },
+    {
+      "name": "t9_saved_sidebar",
+      "value": "Saved. “%s” is now under Tasks in the sidebar"
+    },
+    {
+      "name": "t9_all_sources",
+      "value": "All sources"
+    },
+    {
+      "name": "t9_source_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "t9_from",
+      "value": "From %s"
+    },
+    {
+      "name": "t9_n_sources",
+      "value": "%d sources"
+    },
+    {
+      "name": "t9_n_folders",
+      "value": "%d folders"
+    },
+    {
+      "name": "t9_n_tags",
+      "value": "%d tags"
+    },
+    {
+      "name": "t9_n_priorities",
+      "value": "%d priorities"
+    },
+    {
+      "name": "t9_priority_named",
+      "value": "%s priority"
+    },
+    {
+      "name": "t9_show_from",
+      "value": "Show tasks from"
+    },
+    {
+      "name": "t9_tags_projects",
+      "value": "Tags and projects"
+    },
+    {
+      "name": "t9_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "t9_n_of_m",
+      "value": "%d of %d"
+    },
+    {
+      "name": "t9_remove_filter",
+      "value": "Remove filter"
+    },
+    {
+      "name": "t9_show_done",
+      "value": "Show done"
+    },
+    {
+      "name": "t9_change_sort",
+      "value": "Change sort order"
+    },
+    {
+      "name": "t9_nothing_here",
+      "value": "Nothing here yet"
+    },
+    {
+      "name": "t9_notif_title",
+      "value": "Notifications are off for Inkstead"
+    },
+    {
+      "name": "t9_notif_body",
+      "value": "Your tasks and dates still work. Reminders will not ring until you allow notifications."
+    },
+    {
+      "name": "t9_turn_on",
+      "value": "Turn on"
+    },
+    {
+      "name": "t9_missed_title",
+      "value": "%d missed reminders"
+    },
+    {
+      "name": "t9_missed_body",
+      "value": "Your tablet was off when these were due."
+    },
+    {
+      "name": "t9_all_later",
+      "value": "All later, 1 hour"
+    },
+    {
+      "name": "t9_remind_me",
+      "value": "Remind me"
+    },
+    {
+      "name": "t9_other",
+      "value": "Other"
+    },
+    {
+      "name": "t9_custom",
+      "value": "Custom"
+    },
+    {
+      "name": "t9_steps",
+      "value": "Steps of 15 minutes"
+    },
+    {
+      "name": "t9_written_file",
+      "value": "Written to the file as"
+    },
+    {
+      "name": "t9_written_todo",
+      "value": "Written to todo.txt as"
+    },
+    {
+      "name": "t9_add_date",
+      "value": "Add date"
+    },
+    {
+      "name": "t9_change_date",
+      "value": "Change date"
+    },
+    {
+      "name": "t9_earlier",
+      "value": "15 minutes earlier"
+    },
+    {
+      "name": "t9_later_time",
+      "value": "15 minutes later"
+    },
+    {
+      "name": "t9_fewer",
+      "value": "Fewer"
+    },
+    {
+      "name": "t9_more",
+      "value": "More"
+    },
+    {
+      "name": "t9_every_day",
+      "value": "Every day"
+    },
+    {
+      "name": "t9_every_week",
+      "value": "Every week"
+    },
+    {
+      "name": "t9_every_month",
+      "value": "Every month"
+    },
+    {
+      "name": "t9_every_year",
+      "value": "Every year"
+    },
+    {
+      "name": "t9_every_n_days",
+      "value": "Every %d days"
+    },
+    {
+      "name": "t9_every_n_weeks",
+      "value": "Every %d weeks"
+    },
+    {
+      "name": "t9_every_n_months",
+      "value": "Every %d months"
+    },
+    {
+      "name": "t9_every_n_years",
+      "value": "Every %d years"
+    },
+    {
+      "name": "t9_unit_day",
+      "value": "days"
+    },
+    {
+      "name": "t9_unit_week",
+      "value": "weeks"
+    },
+    {
+      "name": "t9_unit_month",
+      "value": "months"
+    },
+    {
+      "name": "t9_unit_year",
+      "value": "years"
+    },
+    {
+      "name": "t9_close",
+      "value": "Close"
+    },
+    {
+      "name": "t9_reminder_at",
+      "value": "Reminder at %s"
+    },
+    {
+      "name": "t9_handwritten",
+      "value": "Handwritten, shown as its recognized text: the list cannot cut the ink from the page here."
+    },
+    {
       "name": "t9_views",
       "value": "Views"
+    },
+    {
+      "name": "t9_in_an_hour",
+      "value": "In an hour"
+    },
+    {
+      "name": "t9_pick_date",
+      "value": "Pick a date…"
+    },
+    {
+      "name": "t9_reminder_moved",
+      "value": "Reminder moved"
     }
   ]
 }
