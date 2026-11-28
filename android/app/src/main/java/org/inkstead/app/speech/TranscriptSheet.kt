@@ -188,6 +188,7 @@ private fun ColumnScope.TranscriptBody(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { SpeechPrefs(context).load() }
     val audio = remember(recording.id, controller.notebookPath) { audioLibraryPath(controller.notebookPath, recording) }
@@ -234,7 +235,7 @@ private fun ColumnScope.TranscriptBody(
         }
         if (wasRunning && job?.state != SpeechJobState.Running && transcript?.complete == true) {
             wasRunning = false
-            show(context.getString(R.string.transcript_ready))
+            show(uiResources.getString(R.string.transcript_ready))
         }
     }
     LaunchedEffect(query) {
@@ -250,12 +251,12 @@ private fun ColumnScope.TranscriptBody(
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { lib.block() } }
                 .onSuccess { transcript = it; done(it) }
-                .onFailure { show(it.message ?: context.getString(R.string.toast_action_failed)) }
+                .onFailure { show(it.message ?: uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
     fun insert(text: String, fromMs: Long, toMs: Long) {
-        val page = controller.canvasPage ?: return show(context.getString(R.string.transcript_no_canvas))
+        val page = controller.canvasPage ?: return show(uiResources.getString(R.string.transcript_no_canvas))
         val x = controller.state.currentPage.width / 2 - 160f
         val json = Json.write(
             linkedMapOf(
@@ -265,8 +266,8 @@ private fun ColumnScope.TranscriptBody(
             ),
         )
         runCatching { page.addObject(json) }
-            .onSuccess { controller.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(it))); show(context.getString(R.string.transcript_inserted)) }
-            .onFailure { show(it.message ?: context.getString(R.string.toast_action_failed)) }
+            .onSuccess { controller.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(it))); show(uiResources.getString(R.string.transcript_inserted)) }
+            .onFailure { show(it.message ?: uiResources.getString(R.string.toast_action_failed)) }
     }
 
     fun queue(again: Boolean) = SpeechQueue.queue(audio, settings.jobOptions(again = again), user = true)
@@ -348,7 +349,7 @@ private fun ColumnScope.TranscriptBody(
                                         val dir = File(context.cacheDir, "export").apply { mkdirs() }
                                         File(dir, SpeechLogic.exportName(recording.title, f)).apply { writeText(lib.exportTranscript(audio, f, settings.pauseMs)) }
                                     }.getOrNull()
-                                } ?: return@launch show(context.getString(R.string.toast_action_failed))
+                                } ?: return@launch show(uiResources.getString(R.string.toast_action_failed))
                                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                                 val send = Intent(Intent.ACTION_SEND).setType(f.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 context.startActivity(Intent.createChooser(send, null))
@@ -370,7 +371,7 @@ private fun ColumnScope.TranscriptBody(
                 recording.title,
                 false,
                 { pick = true },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = context.getString(R.string.transcript_choose_recording) + ", " + recording.title }.testTag("transcriptRecording"),
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = uiResources.getString(R.string.transcript_choose_recording) + ", " + recording.title }.testTag("transcriptRecording"),
             )
             InkDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
                 recordings.forEach { r ->
@@ -538,7 +539,7 @@ private fun ColumnScope.TranscriptBody(
                 passages = selected.size,
                 onInsert = {
                     val words = SpeechLogic.wordsBetween(t.cues, range.first, range.last).joinToString(" ") { it.text }
-                    if (words.isNotEmpty()) insert(words, range.first, range.last) else show(context.getString(R.string.transcript_nothing_said))
+                    if (words.isNotEmpty()) insert(words, range.first, range.last) else show(uiResources.getString(R.string.transcript_nothing_said))
                 },
                 onCopy = {
                     val text = selected.joinToString("\n\n") { p -> paragraphs[p].joinToString(" ") { t.cues[it].text } }
@@ -904,5 +905,5 @@ private fun recordingDay(r: Recording): String {
     val day = runCatching { java.time.OffsetDateTime.parse(r.started).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull()
         ?: return ""
     if (day == java.time.LocalDate.now()) return stringResource(R.string.kb_today)
-    return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM")).format(day)
+    return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], "dMMM")).format(day)
 }

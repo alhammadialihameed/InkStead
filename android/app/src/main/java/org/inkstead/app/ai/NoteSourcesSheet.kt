@@ -69,6 +69,7 @@ fun NoteSourcesSheet(
     undoScope: CoroutineScope = rememberCoroutineScope(),
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     var sources by remember { mutableStateOf<List<NoteSource>?>(null) }
@@ -94,7 +95,7 @@ fun NoteSourcesSheet(
                 url = ""
                 reload()
             } catch (e: RuntimeException) {
-                addError = context.getString(
+                addError = uiResources.getString(
                     if (e.message.orEmpty().contains("no-readable-part")) R.string.ai_sources_unreadable else R.string.ai_sources_unreachable,
                 )
             } finally {
@@ -107,13 +108,13 @@ fun NoteSourcesSheet(
         scope.launch {
             val removed = withContext(Dispatchers.IO) { runCatching { service.removeSource(notePath, source.id) }.isSuccess }
             if (!removed) {
-                show(context.getString(R.string.toast_edit_failed), null)
+                show(uiResources.getString(R.string.toast_edit_failed), null)
                 return@launch
             }
             reload()
             show(
-                context.getString(R.string.ai_sources_removed),
-                context.getString(R.string.undo) to {
+                uiResources.getString(R.string.ai_sources_removed),
+                uiResources.getString(R.string.undo) to {
                     undoScope.launch {
                         withContext(Dispatchers.IO) { runCatching { restoreFromTrash(library, source.path) } }
                         reload()

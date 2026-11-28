@@ -55,7 +55,7 @@ object CalendarTxt {
 
     /** The days in [text], in file order. Lines without a leading date are left out. */
     fun days(text: String): List<CalendarDay> =
-        text.removePrefix("﻿").split('\n').mapIndexedNotNull { i, l ->
+        text.removePrefix("\uFEFF").split('\n').mapIndexedNotNull { i, l ->
             val m = dayLine.find(l.removeSuffix("\r")) ?: return@mapIndexedNotNull null
             val date = runCatching { LocalDate.parse(m.groupValues[1]) }.getOrNull() ?: return@mapIndexedNotNull null
             CalendarDay(

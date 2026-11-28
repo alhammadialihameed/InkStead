@@ -261,7 +261,7 @@ object TimerSignals {
             val left = if (s.paused) s.remainingMs else (s.endsAtMs - System.currentTimeMillis()).coerceAtLeast(0)
             builder.setProgress(1000, (1000 * (s.durationMs - left) / s.durationMs).toInt(), false)
         }
-        runCatching { manager.notify(ID_COUNTDOWN, builder.build()) }
+        org.inkstead.app.notify.PostNotification.post(context, ID_COUNTDOWN, builder.build())
     }
 
     /** The end of a block or a break, with sound unless turned off. */
@@ -280,7 +280,7 @@ object TimerSignals {
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(ID_END, notification) }
+        org.inkstead.app.notify.PostNotification.post(context, ID_END, notification)
     }
 
     private fun canNotify(context: Context): Boolean =

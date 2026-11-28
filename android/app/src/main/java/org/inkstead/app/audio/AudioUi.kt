@@ -791,7 +791,7 @@ fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
     val s = state ?: return
     if (s.notebookPath.isEmpty() || s.missing) return
     val ink = LocalInkColors.current
-    val arabic = AudioTime.wantsArabicDigits(java.util.Locale.getDefault())
+    val arabic = AudioTime.wantsArabicDigits(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
     val duration = s.durationMs.takeIf { it > 0 } ?: s.recording.durationMs
     Surface(
         shape = RoundedCornerShape(16.dp),

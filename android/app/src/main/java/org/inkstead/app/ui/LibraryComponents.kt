@@ -145,7 +145,7 @@ fun folderLabel(context: Context, parent: String): String =
     if (parent.isEmpty()) context.getString(R.string.all_notes) else LibraryPaths.fileName(parent)
 
 /** Wraps an inserted name in Unicode isolates so it does not reorder the sentence around it (UI-08). */
-fun isolate(name: String): String = "⁨$name⁩"
+fun isolate(name: String): String = "\u2068$name\u2069"
 
 /** Right-click (or a stylus button click) opens the context menu, as a long press does (UI-01). */
 fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = this.then(

@@ -131,6 +131,7 @@ import org.inkstead.inkdesign.InkTextField
 fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier, sidebarViews: Boolean = true) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val snackbar = remember { SnackbarHostState() }
@@ -379,7 +380,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 TaskViews.store(context, TaskViews.saved.filter { it.name != name } + TaskGroups.SavedView(name, filter, sources, icon))
                 TaskViews.current = name
                 scope.launch {
-                    snackbar.showSnackbar(context.getString(if (sidebarViews) R.string.kb_view_saved_sidebar else R.string.kb_view_saved_menu, name))
+                    snackbar.showSnackbar(uiResources.getString(if (sidebarViews) R.string.kb_view_saved_sidebar else R.string.kb_view_saved_menu, name))
                 }
             },
         )
@@ -1004,6 +1005,7 @@ private fun TaskPickerFor(
     onDone: (TaskFields, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val kind = when (task.source) {
         "notebook" -> TaskPickerModel.Kind.Notebook
         "todotxt" -> TaskPickerModel.Kind.Todo
@@ -1040,11 +1042,11 @@ private fun TaskPickerFor(
             val day = fields.due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val time = TaskDates.splitReminder(fields.reminder, "09:00")?.second
             val summary = when {
-                day == null -> context.getString(R.string.kb_no_date)
-                time != null -> context.getString(R.string.kb_date_reminder_at, TaskDisplay.due(context, day), TaskDates.clock(time))
+                day == null -> uiResources.getString(R.string.kb_no_date)
+                time != null -> uiResources.getString(R.string.kb_date_reminder_at, TaskDisplay.due(context, day), TaskDates.clock(time))
                 else -> TaskDisplay.due(context, day)
             }
-            onDone(fields, context.getString(R.string.kb_saved_in, summary, name))
+            onDone(fields, uiResources.getString(R.string.kb_saved_in, summary, name))
         },
     )
 }

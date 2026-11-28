@@ -186,6 +186,7 @@ fun Modifier.notebookDropTarget(screen: CanvasScreenState?, onFailed: () -> Unit
 @Composable
 fun Modifier.noteDropTarget(repository: InkRepository, notePath: String, onInsert: (String) -> Unit, onFailed: () -> Unit = {}): Modifier {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val insert by rememberUpdatedState(onInsert)
     val failed by rememberUpdatedState(onFailed)
@@ -204,7 +205,7 @@ fun Modifier.noteDropTarget(repository: InkRepository, notePath: String, onInser
                     runCatching {
                         val dir = File(context.cacheDir, "drop").apply { deleteRecursively(); mkdirs() }
                         val files = if (svg != null) {
-                            listOf(File(dir, context.getString(R.string.ws_drop_handwriting_name) + ".svg").apply { writeText(svg) })
+                            listOf(File(dir, uiResources.getString(R.string.ws_drop_handwriting_name) + ".svg").apply { writeText(svg) })
                         } else {
                             dropped.images.mapIndexed { i, uri -> copyToFile(context, uri, dir, i) }
                         }

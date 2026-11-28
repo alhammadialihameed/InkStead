@@ -348,6 +348,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
 private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val r = radiusDp(node)
     val hit = maxOf(2 * r, 32f)
     var details by remember { mutableStateOf(false) }
@@ -355,8 +356,8 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
     // The column is LABEL_WIDTH wide with the circle at its top centre, on the node's point.
     val links = context.resources.getQuantityString(R.plurals.graph_links, node.links, node.links)
     val state = when {
-        node.kind == GraphNodeKind.Missing -> context.getString(R.string.graph_missing) + ", " + links
-        node.locked -> context.getString(R.string.graph_locked) + ", " + links
+        node.kind == GraphNodeKind.Missing -> uiResources.getString(R.string.graph_missing) + ", " + links
+        node.locked -> uiResources.getString(R.string.graph_locked) + ", " + links
         else -> links
     }
     Column(

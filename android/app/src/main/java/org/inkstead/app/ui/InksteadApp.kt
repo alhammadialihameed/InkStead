@@ -291,6 +291,7 @@ private fun AppFrameBody(
     encryption: org.inkstead.app.encryption.EncryptionActions?,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -382,7 +383,7 @@ private fun AppFrameBody(
     LaunchedEffect(indexing) {
         if (!indexing || settings.indexHintShown) return@LaunchedEffect
         settings.markIndexHintShown()
-        snackbar.showSnackbar(context.getString(R.string.lib_indexing_hint), withDismissAction = true)
+        snackbar.showSnackbar(uiResources.getString(R.string.lib_indexing_hint), withDismissAction = true)
     }
     // Recordings repaired at launch (AUD-01): say which ones.
     val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
@@ -391,9 +392,9 @@ private fun AppFrameBody(
         if (list.isEmpty()) return@LaunchedEffect
         org.inkstead.app.audio.AudioRecorder.consumeRepaired()
         val text = if (list.size == 1) {
-            context.getString(R.string.audio_repaired_one, list[0].recording.title, list[0].notebookPath.substringAfterLast('/').removeSuffix(".ink"))
+            uiResources.getString(R.string.audio_repaired_one, list[0].recording.title, list[0].notebookPath.substringAfterLast('/').removeSuffix(".ink"))
         } else {
-            context.getString(R.string.audio_repaired_many, list.size)
+            uiResources.getString(R.string.audio_repaired_many, list.size)
         }
         snackbar.showSnackbar(text, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
     }
@@ -484,7 +485,7 @@ private fun AppFrameBody(
             } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
             } else {
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
             }
         }
     }
@@ -522,7 +523,7 @@ private fun AppFrameBody(
                     }
                     open(item, line)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
         }
     }
 
@@ -545,7 +546,7 @@ private fun AppFrameBody(
                         .onSuccess { item ->
                             if (item.notebookId != null) openNotebook(item, target.pageId) else open(item)
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
                 }
             }
             is org.inkstead.app.search.SearchTarget.Recording -> {
@@ -558,15 +559,15 @@ private fun AppFrameBody(
     }
 
     fun newNote(folder: String) {
-        val name = context.getString(R.string.new_note_name)
+        val name = uiResources.getString(R.string.new_note_name)
         if (org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(org.inkstead.app.knowledge.KnowledgeSettings.forApp(context), folder, name)) return
         scope.launch {
-            runCatching { repository.io { createNote(folder, context.getString(R.string.new_note_name)) } }
+            runCatching { repository.io { createNote(folder, uiResources.getString(R.string.new_note_name)) } }
                 .onSuccess {
                     repository.changed()
                     open(it)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -582,7 +583,7 @@ private fun AppFrameBody(
                         open(item)
                     }
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
         }
     }
 
@@ -602,7 +603,7 @@ private fun AppFrameBody(
         // Clearing the pending link restarts this effect, which would cancel the saving, so it
         // runs in the frame's scope.
         scope.launch {
-            launch { snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page)) }
+            launch { snackbar.showSnackbar(uiResources.getString(R.string.doc_saving_web_page)) }
             val result = runCatching { WebClipper.save(context, repository, url) }
             // Off the disk only now that the save has finished; the next link's turn comes.
             PendingShare.done(url)
@@ -611,7 +612,7 @@ private fun AppFrameBody(
                     repository.changed()
                     workspace.open(OpenDoc.Document(saved.path))
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed)) }
         }
     }
 
@@ -638,7 +639,7 @@ private fun AppFrameBody(
             }
             if (closing.isNotEmpty()) {
                 closing.forEach { workspace.close(it.path) }
-                snackbar.showSnackbar(context.getString(R.string.applock_toast_locked))
+                snackbar.showSnackbar(uiResources.getString(R.string.applock_toast_locked))
             }
         }
         val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks }
@@ -661,7 +662,7 @@ private fun AppFrameBody(
             }
             if (encrypted.isNotEmpty()) {
                 encrypted.forEach { workspace.close(it.path) }
-                snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
+                snackbar.showSnackbar(uiResources.getString(R.string.enc_toast_locked))
             }
         }
     }
@@ -791,7 +792,7 @@ private fun AppFrameBody(
                                 repository.changed()
                                 open(it)
                             }
-                            .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
                     }
                 },
             )

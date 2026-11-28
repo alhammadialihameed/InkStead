@@ -237,6 +237,7 @@ fun LibraryScreen(
     onOpenSync: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
     var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
@@ -280,7 +281,7 @@ fun LibraryScreen(
     val looks = org.inkstead.app.looks.LocalLooks.current
 
     fun showError() {
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
     }
 
     fun setView(new: FolderView) {
@@ -322,8 +323,8 @@ fun LibraryScreen(
             val item = runCatching { repository.io { listFolder(LibraryPaths.parentOf(path), SortOrder.Default) } }
                 .getOrNull()?.firstOrNull { it.path == path } ?: return@launch
             val result = snackbar.showSnackbar(
-                context.getString(R.string.first_notebook_saved_as, isolate(LibraryPaths.stem(path))),
-                actionLabel = context.getString(R.string.action_rename),
+                uiResources.getString(R.string.first_notebook_saved_as, isolate(LibraryPaths.stem(path))),
+                actionLabel = uiResources.getString(R.string.action_rename),
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,
             )

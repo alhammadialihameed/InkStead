@@ -417,13 +417,14 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
 @Composable
 private fun LiveMathAnswerNodes(ui: LiveMathUi, t: ViewTransform) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize()) {
         for (l in ui.page.lines) {
             if (!ui.visible(l)) continue
             val r = ui.answerRect(l)
             // A problem is read as what is wrong ("V isn't on this page"), not "Answer ?".
-            val label = if (l.isError) problemTitle(context, l) else context.getString(R.string.live_math_answer, l.answer)
+            val label = if (l.isError) problemTitle(context, l) else uiResources.getString(R.string.live_math_answer, l.answer)
             Box(
                 Modifier
                     .absoluteOffset { t.toScreenRect(r).let { s -> IntOffset(s.x.roundToInt(), s.y.roundToInt()) } }
@@ -469,6 +470,7 @@ private fun LiveMathCard(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val density = LocalDensity.current
     val answerX = t.toScreenX(line.answerX)
     val lineTop = t.toScreenY(line.bbox.y)
@@ -486,7 +488,7 @@ private fun LiveMathCard(
             shadowElevation = 8.dp,
             modifier = Modifier
                 .widthIn(max = 360.dp)
-                .semantics { paneTitle = context.getString(if (line.isError) R.string.live_math_problem else R.string.live_math_answer_title) }
+                .semantics { paneTitle = uiResources.getString(if (line.isError) R.string.live_math_problem else R.string.live_math_answer_title) }
                 .testTag("liveMathCard"),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,7 +545,7 @@ private fun LiveMathCard(
                             val strokes = keepAsInk(controller, line)
                             ui.kept = ui.kept + key
                             ui.card = null
-                            onToast(context.getString(R.string.live_math_kept_toast), undo to {
+                            onToast(uiResources.getString(R.string.live_math_kept_toast), undo to {
                                 repeat(strokes) { controller.undo() }
                                 ui.kept = ui.kept - key
                             })
@@ -551,13 +553,13 @@ private fun LiveMathCard(
                         InkButton(stringResource(R.string.live_math_copy), {
                             copy(context, line.answer)
                             ui.card = null
-                            onToast(context.getString(R.string.live_math_copied_toast), null)
+                            onToast(uiResources.getString(R.string.live_math_copied_toast), null)
                         }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("liveMathCopy"))
                         InkButton(stringResource(R.string.live_math_hide), {
                             val key = ui.key(line)
                             ui.hidden = ui.hidden + key
                             ui.card = null
-                            onToast(context.getString(R.string.live_math_hidden_toast), undo to { ui.hidden = ui.hidden - key })
+                            onToast(uiResources.getString(R.string.live_math_hidden_toast), undo to { ui.hidden = ui.hidden - key })
                         }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("liveMathHide"))
                     }
                 }

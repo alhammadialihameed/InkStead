@@ -646,6 +646,7 @@ fun GuidesMenu(screen: CanvasScreenState, expanded: Boolean, onDismiss: () -> Un
 @Composable
 fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     when (screen.dialog) {
@@ -684,7 +685,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
                 shareFile(context, dest, "application/pdf")
             } else {
-                onDone(context.getString(R.string.toast_edit_failed))
+                onDone(uiResources.getString(R.string.toast_edit_failed))
             }
         }
         CanvasDialog.EraseAll -> {

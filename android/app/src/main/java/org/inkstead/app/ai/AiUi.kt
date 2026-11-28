@@ -494,6 +494,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
 fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: ((String) -> Unit)?, onOpen: (Passage) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     val showRefs = remember { runCatching { state.service.settings.showSourceRefs }.getOrDefault(true) }
@@ -576,20 +577,20 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                         InkButton(stringResource(R.string.ai_copy), {
                             val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clip.setPrimaryClip(ClipData.newPlainText("summary", outcome.text))
-                            message = context.getString(R.string.ai_copied)
+                            message = uiResources.getString(R.string.ai_copied)
                         }, style = InkButtonStyle.Secondary)
                         Spacer(Modifier.weight(1f))
                         InkButton(stringResource(R.string.ai_insert_new), {
                             scope.launch {
                                 message = runCatching {
-                                    val path = state.insertAsNote(context.getString(R.string.ai_summary_of, AiLogic.stem(state.path)))
-                                    context.getString(R.string.ai_saved_as, AiLogic.stem(path))
+                                    val path = state.insertAsNote(uiResources.getString(R.string.ai_summary_of, AiLogic.stem(state.path)))
+                                    uiResources.getString(R.string.ai_saved_as, AiLogic.stem(path))
                                 }.getOrElse { aiFailureText(context, it) }
                             }
                         }, style = InkButtonStyle.Secondary)
                         if (state.isMarkdownNote) {
                             InkButton(stringResource(R.string.ai_insert), {
-                                    val title = context.getString(R.string.ai_summary)
+                                    val title = uiResources.getString(R.string.ai_summary)
                                     if (insertInEditor != null) {
                                         state.markdown(title)?.let(insertInEditor)
                                         onDismiss()
@@ -630,6 +631,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
 fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val showRefs = remember { runCatching { state.service.settings.showSourceRefs }.getOrDefault(true) }
@@ -647,7 +649,7 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                 InkButton(stringResource(R.string.ai_new_chat), state::newChat, style = InkButtonStyle.Quiet)
                 InkButton(stringResource(R.string.ai_save_as_note), {
                         scope.launch {
-                            state.savedPath = runCatching { state.save(context.getString(R.string.ai_not_in_notes)) }
+                            state.savedPath = runCatching { state.save(uiResources.getString(R.string.ai_not_in_notes)) }
                                 .onFailure { state.error = it }
                                 .getOrNull()
                         }

@@ -278,14 +278,15 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
 fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val hits = SettingsSearch.hits(
         query,
         SETTINGS_INDEX,
         text = { e ->
-            listOfNotNull(context.getString(e.title), context.getString(e.target.place), e.synonyms?.let { context.getString(it) }).joinToString(" ")
+            listOfNotNull(uiResources.getString(e.title), uiResources.getString(e.target.place), e.synonyms?.let { uiResources.getString(it) }).joinToString(" ")
         },
-        title = { e -> context.getString(e.title) },
-        others = { e -> listOfNotNull(e.synonyms?.let { context.getString(it) }, context.getString(e.target.place)).joinToString(", ") },
+        title = { e -> uiResources.getString(e.title) },
+        others = { e -> listOfNotNull(e.synonyms?.let { uiResources.getString(it) }, uiResources.getString(e.target.place)).joinToString(", ") },
     )
     if (hits.isEmpty()) {
         val words = listOf(R.string.settings_search_try_1, R.string.settings_search_try_2, R.string.settings_search_try_3).map { stringResource(it) }

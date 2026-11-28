@@ -130,6 +130,7 @@ val LocalEncryption = staticCompositionLocalOf<EncryptionActions?> { null }
 @Composable
 fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val model = actions.model
     LaunchedEffect(model, repository.encryptionRevision, repository.ready, repository.revision) { model.refresh() }
     LaunchedEffect(model.message) {
@@ -140,7 +141,7 @@ fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, sna
             EncryptionMessage.NotebookLocked -> R.string.applock_toast_locked
             EncryptionMessage.LockRemoved -> R.string.applock_toast_removed
         }
-        snackbar.showSnackbar(context.getString(text))
+        snackbar.showSnackbar(uiResources.getString(text))
     }
 }
 
@@ -456,6 +457,7 @@ private fun SetUpSheet(actions: EncryptionActions, fromMenu: Boolean) {
 private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var copied by remember { mutableStateOf(false) }
     // Only Done leaves: tapping outside must not lose a code that is never shown again.
     InkDialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
@@ -485,7 +487,7 @@ private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s6),
                 ) {
                     InkButton(stringResource(if (copied) R.string.ai_copied else R.string.enc_copy), {
-                            DeviceAuth.copy(context, context.getString(R.string.enc_recovery_code), code, sensitive = true)
+                            DeviceAuth.copy(context, uiResources.getString(R.string.enc_recovery_code), code, sensitive = true)
                             copied = true
                         }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("recoveryCodeCopy"))
                     Spacer(Modifier.size(Spacing.s2))

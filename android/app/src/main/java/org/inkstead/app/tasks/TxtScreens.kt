@@ -224,6 +224,7 @@ private fun ViewToggle(text: Boolean, onToggle: () -> Unit) {
 fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val snackbar = remember { SnackbarHostState() }
@@ -268,7 +269,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     TodoMenu(menu, { menu = it }) {
                         change {
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(context.getString(R.string.kb_archived, n))
+                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
                     }
                 }
@@ -279,7 +280,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     TodoMenu(menu, { menu = it }) {
                         change {
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(context.getString(R.string.kb_archived, n))
+                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
                     }
                 }
@@ -496,7 +497,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val snackbar = remember { SnackbarHostState() }
     val today = LocalDate.now()
     var view by remember { mutableStateOf(settings[KnowledgeSettings.CALENDAR_VIEW]) }

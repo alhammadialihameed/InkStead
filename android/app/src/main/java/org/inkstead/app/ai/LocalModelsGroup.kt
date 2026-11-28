@@ -55,6 +55,7 @@ import org.inkstead.inkdesign.InkButtonStyle
 @Composable
 fun LocalModelsGroup(service: AiService, chosen: String, onUse: (String) -> Unit, onStatus: (LocalStatus) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val ram = remember(context) { deviceRamMb(context) * 1024 * 1024 }
@@ -91,7 +92,7 @@ fun LocalModelsGroup(service: AiService, chosen: String, onUse: (String) -> Unit
 
     fun download(m: LocalModel) {
         if (SpeechPrefs(context).load().wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.ai_local_wifi_needed)
+            message = uiResources.getString(R.string.ai_local_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.size, ModelDownloadState.Downloading, ""))

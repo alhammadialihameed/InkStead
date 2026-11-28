@@ -386,6 +386,7 @@ class CloudSignInState internal constructor(
 @Composable
 fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String?) -> Unit, onFailed: (Throwable) -> Unit): CloudSignInState {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     // "connect:GoogleDrive" or "join:Dropbox" while the browser is open; survives rotation.
     val pending = rememberSaveable { mutableStateOf<String?>(null) }
@@ -394,7 +395,7 @@ fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String
             repository = repository,
             scope = scope,
             openPage = { url -> CloudSignIn.open(context, url) },
-            noBrowser = { context.getString(R.string.cloud_no_browser) },
+            noBrowser = { uiResources.getString(R.string.cloud_no_browser) },
             pendingState = pending,
         )
     }
@@ -460,7 +461,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (server != null) {
             TransportRow(
                 icon = R.drawable.ic_server,
-                title = "⁦${hostOf(server)}⁩",
+                title = "\u2066${hostOf(server)}\u2069",
                 detail = stringResource(if (Transport.Server in active) R.string.server_reachable else R.string.server_unreachable),
                 tag = "transport-Server",
             )
@@ -496,7 +497,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             detail = if (webDavNeedsHttps) {
                 stringResource(R.string.wd_use_https)
             } else {
-                webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint)
+                webDavLine?.let { "\u2066$it\u2069" } ?: stringResource(R.string.sync_webdav_hint)
             },
             tag = "transport-WebDav",
         ) {
@@ -620,7 +621,7 @@ fun transportsSummary(status: SyncStatus): String {
     if (labels.isNotEmpty()) return labels.joinToString(" · ")
     val server = TransportText.serverOf(status)
     return when {
-        server != null -> "⁦${hostOf(server)}⁩"
+        server != null -> "\u2066${hostOf(server)}\u2069"
         status.state == SyncState.Off -> ""
         else -> stringResource(R.string.transports_none)
     }
@@ -628,7 +629,7 @@ fun transportsSummary(status: SyncStatus): String {
 
 @Composable
 fun transportLabel(transport: Transport, status: SyncStatus): String = when (transport) {
-    Transport.Server -> "⁦${hostOf(TransportText.serverOf(status))}⁩"
+    Transport.Server -> "\u2066${hostOf(TransportText.serverOf(status))}\u2069"
     Transport.Lan -> stringResource(R.string.lan_title)
     Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox ->
         TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)

@@ -183,11 +183,12 @@ fun MarkdownEditorScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val opened = remember(path) {
         runCatching {
-            repository.openNote(path) { scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_note_save_failed)) } }
+            repository.openNote(path) { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } }
         }.getOrNull()
     }
     if (opened == null) {
@@ -205,7 +206,7 @@ fun MarkdownEditorScreen(
             // Closing the note saves a version when it changed (ORG-12).
             HistoryBridge.checkpointLater(repository.library, session.path)
             // "Untitled" becomes the first heading once the note has one.
-            repository.nameFromHeading(session.path, context.getString(R.string.new_note_name))
+            repository.nameFromHeading(session.path, uiResources.getString(R.string.new_note_name))
         }
     }
     LaunchedEffect(session) {
@@ -237,6 +238,8 @@ private fun NoteEditor(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -494,11 +497,11 @@ private fun NoteEditor(
                     repository.changed()
                     val notes = refs.map { it.sourcePath }.distinct().size
                     val text = if (refs.isEmpty()) {
-                        context.getString(R.string.md_renamed)
+                        uiResources.getString(R.string.md_renamed)
                     } else {
                         context.resources.getQuantityString(R.plurals.md_renamed_links, refs.size, refs.size, notes)
                     }
-                    NoteNotices.post(Notice(item.path, text, context.getString(R.string.undo)) {
+                    NoteNotices.post(Notice(item.path, text, uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { renameItem(item.path, oldName) } }.onSuccess { back ->
                             repository.changed()
                             navigation.onOpenPath(back.path, null)
@@ -506,7 +509,7 @@ private fun NoteEditor(
                     })
                     navigation.onOpenPath(item.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -518,8 +521,8 @@ private fun NoteEditor(
             runCatching { repository.io { moveItem(path, target) } }
                 .onSuccess { item ->
                     repository.changed()
-                    val place = if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
-                    NoteNotices.post(Notice(item.path, context.getString(R.string.toast_moved_to, isolate(title), isolate(place)), context.getString(R.string.undo)) {
+                    val place = if (target.isEmpty()) uiResources.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
+                    NoteNotices.post(Notice(item.path, uiResources.getString(R.string.toast_moved_to, isolate(title), isolate(place)), uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { moveItem(item.path, from) } }.onSuccess { back ->
                             repository.changed()
                             navigation.onOpenPath(back.path, null)
@@ -527,7 +530,7 @@ private fun NoteEditor(
                     })
                     navigation.onOpenPath(item.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -538,13 +541,13 @@ private fun NoteEditor(
             runCatching { repository.io { trashItem(path) } }
                 .onSuccess { entry ->
                     repository.changed()
-                    AppNotices.post(Notice(path, context.getString(R.string.toast_moved_to_trash, isolate(title)), context.getString(R.string.undo)) {
+                    AppNotices.post(Notice(path, uiResources.getString(R.string.toast_moved_to_trash, isolate(title)), uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { restoreTrash(entry.id) } }
                         repository.changed()
                     })
                     navigation.onBack()
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -606,7 +609,7 @@ private fun NoteEditor(
                     repository.changed()
                     navigation.onOpenPath(it.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -654,7 +657,7 @@ private fun NoteEditor(
                         other.save()
                     }
                 }
-            }.onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+            }.onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
             repository.changed()
         }
     }
@@ -733,7 +736,7 @@ private fun NoteEditor(
                 }.getOrNull()
             }
             if (embed == null) {
-                snackbar.showSnackbar(context.getString(R.string.toast_action_failed))
+                snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed))
             } else {
                 repository.changed()
                 val c = current()
@@ -755,7 +758,7 @@ private fun NoteEditor(
     fun cycleStatus(current: String) {
         val next = BaseLook.nextStatus(current)
         setProperty("status", next)
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_toast, next)) }
+        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.f3_status_toast, next)) }
     }
 
     /** "Edit as YAML": the source view, at the front matter. */
@@ -929,7 +932,7 @@ private fun NoteEditor(
                                     val start = minOf(value.selection.start, value.selection.end)
                                     val end = maxOf(value.selection.start, value.selection.end)
                                     apply(TextEdit(t.substring(0, start) + insert + t.substring(end), start + insert.length, start + insert.length))
-                                }) { scope.launch { snackbar.showSnackbar(context.getString(R.string.ws_drop_failed)) } }
+                                }) { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.ws_drop_failed)) } }
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
@@ -1132,11 +1135,11 @@ private fun NoteEditor(
                     val text = session.reload()
                     value = TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length)))
                     refreshHistory()
-                    val moment = versionMoment(version.timeMs, context.resources.configuration.locales[0])
+                    val moment = versionMoment(version.timeMs, uiLocale)
                     scope.launch {
                         val result = snackbar.showSnackbar(
-                            context.getString(R.string.history_restored_toast, moment),
-                            actionLabel = context.getString(R.string.undo),
+                            uiResources.getString(R.string.history_restored_toast, moment),
+                            actionLabel = uiResources.getString(R.string.undo),
                         )
                         if (result == SnackbarResult.ActionPerformed) undo()
                     }

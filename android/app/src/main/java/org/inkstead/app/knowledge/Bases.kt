@@ -317,6 +317,7 @@ fun BaseScreen(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var revision by remember { mutableIntStateOf(0) }
     val state = rememberBaseState(repository, path, revision)
     val snackbar = remember { SnackbarHostState() }
@@ -344,7 +345,7 @@ fun BaseScreen(
                         scope.launch {
                             val text = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
                             if (text == null) {
-                                snackbar.showSnackbar(context.getString(R.string.kb_action_failed))
+                                snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed))
                             } else {
                                 org.inkstead.app.markdown.shareText(context, text, LibraryPaths.fileName(path), "text/plain")
                             }
@@ -405,6 +406,7 @@ private fun BaseBody(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val result = state.result
     var newIn by remember { mutableStateOf<String?>(null) }
@@ -438,7 +440,7 @@ private fun BaseBody(
                             repository.changed()
                             onChanged()
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.kb_action_failed)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
                 }
             }
         }
@@ -473,7 +475,7 @@ private fun BaseBody(
             // As Main's table: a tap moves the status on (Planned, Draft, In review, Done).
             val next = BaseLook.nextStatus(row.cells.getOrNull(col).orEmpty())
             write { setNoteProperty(row.path, BaseLook.key(column), next) }
-            scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_set, row.cells.firstOrNull().orEmpty(), next)) }
+            scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.f3_status_set, row.cells.firstOrNull().orEmpty(), next)) }
             return
         }
         editing = row to col
@@ -588,7 +590,7 @@ private fun BaseBody(
                             onChanged()
                             onOpen(it.path)
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.kb_action_failed)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
                 }
             },
         )
@@ -1255,6 +1257,7 @@ private fun BaseKanban(
     val groups = BaseLook.orderGroups(result.groups.ifEmpty { rows.map { it.group }.distinct() }, view.groupBy)
     val noValue = stringResource(R.string.kb_base_no_value)
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val columnWidth = 272.dp
@@ -1313,7 +1316,7 @@ private fun BaseKanban(
                         val lifted = dragging == row
                         val moves = if (canMove) {
                             groups.filter { !BaseLook.inGroup(it, group) }.map { to ->
-                                CustomAccessibilityAction(context.getString(R.string.kb_base_move_to, to.ifEmpty { noValue })) {
+                                CustomAccessibilityAction(uiResources.getString(R.string.kb_base_move_to, to.ifEmpty { noValue })) {
                                     onMove(row, to)
                                     true
                                 }

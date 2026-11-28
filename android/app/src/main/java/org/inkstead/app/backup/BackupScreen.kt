@@ -239,7 +239,7 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
                     Text(settings.folderLabel.ifBlank { stringResource(R.string.backup_folder_title) }, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 } else {
                     // Isolated, so an address reads left to right in Arabic too.
-                    Text("⁦${BackupText.serverLine(settings)}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text("\u2066${BackupText.serverLine(settings)}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 }
                 Text(
                     if (settings.lastBackupMs > 0) {
@@ -480,7 +480,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
                     Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
                         Text(dates.format(Date(entry.createdMs)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                         Text(
-                            "⁨${entry.library}⁩ · ${Formatter.formatShortFileSize(context, entry.size)}",
+                            "\u2068${entry.library}\u2069 · ${Formatter.formatShortFileSize(context, entry.size)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
                         )

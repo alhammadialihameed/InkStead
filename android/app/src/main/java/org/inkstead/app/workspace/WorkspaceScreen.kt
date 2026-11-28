@@ -284,6 +284,7 @@ fun WorkspaceScreen(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val w = state.workspace
     val active = w.activeTab ?: return
     val split = if (compact) null else w.splitTab
@@ -342,7 +343,7 @@ fun WorkspaceScreen(
                                 reverseDirection = rtl,
                                 onDragStopped = { state.update(state.workspace.withRatio(ratio)) },
                             )
-                            .semantics { contentDescription = context.getString(R.string.ws_divider) }
+                            .semantics { contentDescription = uiResources.getString(R.string.ws_divider) }
                             .testTag("wsDivider"),
                     ) {
                         Box(Modifier.width(4.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(ink.outlineStrong))

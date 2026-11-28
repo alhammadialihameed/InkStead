@@ -44,7 +44,7 @@ object TodoTxt {
     private val priority = Regex("^\\(([A-Z])\\) ")
 
     fun parse(text: String): List<TodoTask> =
-        text.removePrefix("﻿").split('\n').mapIndexedNotNull { i, l ->
+        text.removePrefix("\uFEFF").split('\n').mapIndexedNotNull { i, l ->
             val raw = l.removeSuffix("\r")
             if (raw.isBlank()) null else parseLine(raw, i)
         }
@@ -96,7 +96,7 @@ object TodoTxt {
         var start = 0
         for (l in text.split('\n')) {
             val raw = l.removeSuffix("\r")
-            val bom = if (start == 0 && raw.startsWith("﻿")) 1 else 0
+            val bom = if (start == 0 && raw.startsWith("\uFEFF")) 1 else 0
             val line = raw.substring(bom)
             val base = start + bom
             if (line.isNotBlank()) {

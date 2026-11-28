@@ -406,6 +406,7 @@ fun ReviewSession(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
     // "Review the cards you missed" starts a practice round over them in the same window.
@@ -506,7 +507,7 @@ fun ReviewSession(
                         onStar = {
                             scope.launch {
                                 val on = model.toggleStar() ?: return@launch
-                                org.inkstead.app.a11y.Announcer.say(view, context.getString(if (on) R.string.study_star_on else R.string.study_star_off))
+                                org.inkstead.app.a11y.Announcer.say(view, uiResources.getString(if (on) R.string.study_star_on else R.string.study_star_off))
                             }
                         },
                     ) {

@@ -68,6 +68,7 @@ private val dismissed = HashSet<String>()
 @Composable
 fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val library = session.repository.library
     val api = remember(library) { OcrBridge.of(library) } ?: return
@@ -81,7 +82,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         offer = false
         ScanOcr.start(library, path, session.currentPage, langs) { pages ->
             when {
-                pages == null -> showNow(context.getString(R.string.scan_ocr_failed))
+                pages == null -> showNow(uiResources.getString(R.string.scan_ocr_failed))
                 pages > 0 -> showNow(context.resources.getQuantityString(R.plurals.scan_ocr_done, pages, pages))
             }
         }
@@ -173,7 +174,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
             InkButton(stringResource(R.string.scan_not_now), {
                     dismissed += path
                     offer = false
-                    show(context.getString(R.string.scan_later))
+                    show(uiResources.getString(R.string.scan_later))
                 }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskNotNow"))
             InkButton(stringResource(R.string.scan_bar_recognize), ::start, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskRecognize"))
         }

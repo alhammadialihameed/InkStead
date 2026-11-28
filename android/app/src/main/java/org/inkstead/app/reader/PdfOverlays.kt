@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.absoluteOffset
@@ -129,6 +128,7 @@ internal fun SelectionOverlay(
     onLookUpWords: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val text = session.pageText
     val page = session.currentPage
@@ -247,9 +247,9 @@ internal fun SelectionOverlay(
                 },
                 // The quote goes with a link back to its page (`f4_pdf_copied`).
                 onCopy = {
-                    val source = context.getString(R.string.reader_source_page, session.doc.title(), page + 1)
+                    val source = uiResources.getString(R.string.reader_source_page, session.doc.title(), page + 1)
                     copyText(context, "$quote\n\n${org.inkstead.app.document.DocFiles.pageLink(session.doc.path, page, source)}")
-                    onMessage(context.getString(R.string.reader_copied_link, source))
+                    onMessage(uiResources.getString(R.string.reader_copied_link, source))
                     clear()
                 },
                 onLookUp = if (!canLookUp) null else {
@@ -257,7 +257,7 @@ internal fun SelectionOverlay(
                         if (onLookUpWords != null) {
                             onLookUpWords(quote)
                         } else if (!lookUp(context, quote)) {
-                            onMessage(context.getString(R.string.toast_action_failed))
+                            onMessage(uiResources.getString(R.string.toast_action_failed))
                         }
                         clear()
                     }
@@ -577,7 +577,7 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
     LaunchedEffect(focusIndex, order) {
         order.getOrNull(focusIndex)?.let { f -> if (f.kind == FieldKind.Text) runCatching { requesters[f.id]?.requestFocus() } }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("formOverlay"), contentAlignment = AbsoluteAlignment.TopLeft) {
+    Box(Modifier.fillMaxSize().testTag("formOverlay"), contentAlignment = AbsoluteAlignment.TopLeft) {
         fields.forEach { f ->
             val (o, s) = transform.toView(f.rect)
             val w = with(density) { s.width.toDp() }

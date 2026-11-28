@@ -101,8 +101,9 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var dialog by remember { mutableStateOf<Pair<String, LibraryItem>?>(null) }
-    val failed: () -> Unit = { scope.launch { snackbar?.showSnackbar(context.getString(R.string.toast_action_failed)) } }
+    val failed: () -> Unit = { scope.launch { snackbar?.showSnackbar(uiResources.getString(R.string.toast_action_failed)) } }
     val actions = ItemActions(
         onOpen = onOpen,
         onRename = { dialog = "rename" to it },
@@ -224,6 +225,7 @@ fun TagItemsScreen(repository: InkRepository, tag: String, onOpen: (LibraryItem)
 @Composable
 fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val entries = rememberLoaded<TrashEntry>(repository) { repository.io { listTrash() } } ?: return
     var confirmEmpty by remember { mutableStateOf(false) }
@@ -236,7 +238,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
         scope.launch {
             val result = runCatching { action() }
             repository.changed()
-            val message = result.getOrElse { context.getString(R.string.toast_action_failed) }
+            val message = result.getOrElse { uiResources.getString(R.string.toast_action_failed) }
             if (message != null) snackbar.showSnackbar(message)
         }
     }
@@ -268,7 +270,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
                     onRestore = {
                         perform {
                             val item = repository.io { restoreTrash(e.id) }
-                            context.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
+                            uiResources.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
                         }
                     },
                     onDelete = { confirmDelete = e },
@@ -305,6 +307,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
 private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -320,7 +323,7 @@ private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> U
             Text(
                 listOf(
                     folderLabel(context, entry.originalParent),
-                    context.getString(R.string.trashed_on, formatDate(context, entry.trashedMs)),
+                    uiResources.getString(R.string.trashed_on, formatDate(context, entry.trashedMs)),
                     context.resources.getQuantityString(R.plurals.days_left, entry.daysLeft, entry.daysLeft),
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
