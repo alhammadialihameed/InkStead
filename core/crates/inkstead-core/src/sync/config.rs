@@ -2,9 +2,10 @@
 
 //! What a device keeps to sync a library: `<app-data>/libraries/<id>/sync.json`.
 //!
-//! It holds the device's secret seeds, so it must never be inside the
-//! library. Moving the seeds into the platform keychain (Keychain, Android
-//! Keystore, HUKS) is still open.
+//! With the app's keystore registered ([`crate::secrets`]), the secret seeds,
+//! the library keys and the recovery secret live there as `sync/<library id>`
+//! and the file keeps only the rest. Without one they stay in the file, which
+//! must therefore never be inside the library.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -72,6 +73,20 @@ pub(crate) struct SyncConfig {
     pub created_ms: i64,
 }
 
+/// The secret part of `sync.json`, kept in the keystore as one item.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Secrets {
+    #[serde(with = "b64")]
+    identity_seed: Vec<u8>,
+    keys: BTreeMap<u32, String>,
+    #[serde(with = "b64")]
+    recovery_secret: Vec<u8>,
+    #[serde(with = "b64")]
+    device_seed: Vec<u8>,
+    #[serde(with = "b64")]
+    box_seed: Vec<u8>,
+}
+
 fn seed(bytes: &[u8]) -> [u8; 32] {
     let mut out = [0u8; 32];
     if bytes.len() == 32 {
@@ -131,17 +146,109 @@ impl SyncConfig {
     }
 
     pub fn load(data_dir: &Path) -> Result<Option<Self>> {
-        let path = Self::path(data_dir);
-        match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map(Some)
-                .map_err(|source| Error::Json { path, source }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e).at(&path),
-        }
+        Self::load_with(data_dir, crate::secrets::current().as_deref())
     }
 
     pub fn save(&self, data_dir: &Path) -> Result<()> {
+        self.save_with(data_dir, crate::secrets::current().as_deref())
+    }
+
+    /// The device's secrets are in this file (not yet moved, or no keystore).
+    fn has_file_secrets(&self) -> bool {
+        !self.device_seed.is_empty()
+    }
+
+    fn secrets(&self) -> Secrets {
+        Secrets {
+            identity_seed: self.shared.identity_seed.clone(),
+            keys: self.shared.keys.clone(),
+            recovery_secret: self.shared.recovery_secret.clone(),
+            device_seed: self.device_seed.clone(),
+            box_seed: self.box_seed.clone(),
+        }
+    }
+
+    fn apply(&mut self, s: Secrets) {
+        self.shared.identity_seed = s.identity_seed;
+        self.shared.keys = s.keys;
+        self.shared.recovery_secret = s.recovery_secret;
+        self.device_seed = s.device_seed;
+        self.box_seed = s.box_seed;
+    }
+
+    /// The file's copy once the secrets are in the keystore: the same, with the secret fields empty.
+    fn stripped(&self) -> Self {
+        let mut c = self.clone();
+        c.apply(Secrets {
+            identity_seed: Vec::new(),
+            keys: BTreeMap::new(),
+            recovery_secret: Vec::new(),
+            device_seed: Vec::new(),
+            box_seed: Vec::new(),
+        });
+        c
+    }
+
+    /// Loads `sync.json`, with its secrets from `store` when there is one.
+    ///
+    /// - Secrets in the file (an earlier version, or a keystore that refused): they are used, and moved into the
+    ///   keystore when there is one: written, read back and compared, and only then taken out of the file. Any
+    ///   failure leaves the file as it was, to try again next time.
+    /// - No secrets in the file: they come from the keystore. When it has none (it was reset) this is
+    ///   [`Error::SecretsMissing`]: new keys are never made here, they would orphan the library.
+    pub(crate) fn load_with(
+        data_dir: &Path,
+        store: Option<&dyn crate::secrets::SecretStore>,
+    ) -> Result<Option<Self>> {
+        let path = Self::path(data_dir);
+        let mut cfg: Self = match fs::read(&path) {
+            Ok(bytes) => {
+                serde_json::from_slice(&bytes).map_err(|source| Error::Json {
+                    path: path.clone(),
+                    source,
+                })?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e).at(&path),
+        };
+        let name = crate::secrets::name("sync", data_dir);
+        if cfg.has_file_secrets() {
+            if let Some(store) = store {
+                let blob = to_json(&path, &cfg.secrets())?;
+                if crate::secrets::put_verified(store, &name, &blob) {
+                    // Moved: the file keeps the rest. A failed write leaves the secrets in it for next time.
+                    let _ = cfg.stripped().write_file(data_dir);
+                }
+            }
+            return Ok(Some(cfg));
+        }
+        let blob = store.and_then(|s| s.get(&name)).ok_or(Error::SecretsMissing)?;
+        let secrets: Secrets = serde_json::from_slice(&blob).map_err(|source| Error::Json {
+            path: path.clone(),
+            source,
+        })?;
+        cfg.apply(secrets);
+        Ok(Some(cfg))
+    }
+
+    /// Saves `sync.json`: the secrets into `store` (verified) and the rest into the file. When the keystore refuses,
+    /// the secrets go into the file rather than be lost; the next load moves them.
+    pub(crate) fn save_with(
+        &self,
+        data_dir: &Path,
+        store: Option<&dyn crate::secrets::SecretStore>,
+    ) -> Result<()> {
+        if let Some(store) = store {
+            let name = crate::secrets::name("sync", data_dir);
+            let blob = to_json(&Self::path(data_dir), &self.secrets())?;
+            if crate::secrets::put_verified(store, &name, &blob) {
+                return self.stripped().write_file(data_dir);
+            }
+        }
+        self.write_file(data_dir)
+    }
+
+    fn write_file(&self, data_dir: &Path) -> Result<()> {
         fs::create_dir_all(data_dir).at(data_dir)?;
         let path = Self::path(data_dir);
         let json = serde_json::to_vec_pretty(self).map_err(|source| Error::Json {
@@ -159,11 +266,202 @@ impl SyncConfig {
     }
 
     pub fn remove(data_dir: &Path) -> Result<()> {
+        Self::remove_with(data_dir, crate::secrets::current().as_deref())
+    }
+
+    /// Sync turned off: the file and the keystore's item go.
+    pub(crate) fn remove_with(data_dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> Result<()> {
+        if let Some(store) = store {
+            store.remove(&crate::secrets::name("sync", data_dir));
+        }
         let path = Self::path(data_dir);
         match fs::remove_file(&path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e).at(&path),
         }
+    }
+}
+
+fn to_json<T: Serialize>(path: &Path, value: &T) -> Result<Vec<u8>> {
+    serde_json::to_vec(value).map_err(|source| Error::Json {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+#[cfg(test)]
+mod secret_store_tests {
+    //! The sync keys in the app's keystore (ADR 0002): moved from the file only once read back, a failure leaves the
+    //! file as it was, moving twice changes nothing, and a reset keystore is SecretsMissing, never new keys.
+
+    use std::sync::atomic::Ordering;
+
+    use super::*;
+    use crate::secrets::{MemoryStore, SecretStore};
+
+    fn config() -> SyncConfig {
+        let mut keys = BTreeMap::new();
+        keys.insert(1, b64_encode(&[7u8; 32]));
+        SyncConfig {
+            shared: Shared {
+                server_url: "https://sync.example".into(),
+                identity_seed: vec![1; 32],
+                space_id: vec![2; 16],
+                library_id: "lib-1".into(),
+                library_name: "School".into(),
+                keys,
+                recovery_secret: vec![3; 28],
+            },
+            device_seed: vec![4; 32],
+            box_seed: vec![5; 32],
+            device_name: "iPad".into(),
+            platform: "ipados".into(),
+            registered: true,
+            invite: None,
+            created_ms: 1,
+        }
+    }
+
+    /// `<tmp>/libraries/lib-1`, as the core names a library's data folder.
+    fn data_dir() -> (tempfile::TempDir, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("libraries").join("lib-1");
+        (tmp, dir)
+    }
+
+    fn file_json(dir: &Path) -> serde_json::Value {
+        serde_json::from_slice(&fs::read(SyncConfig::path(dir)).unwrap()).unwrap()
+    }
+
+    fn same_secrets(a: &SyncConfig, b: &SyncConfig) -> bool {
+        a.secrets() == b.secrets()
+    }
+
+    #[test]
+    fn an_old_file_moves_into_the_keystore_once_read_back() {
+        let (_tmp, dir) = data_dir();
+        let cfg = config();
+        cfg.save_with(&dir, None).unwrap();
+        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed));
+
+        let store = MemoryStore::default();
+        let loaded = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert!(same_secrets(&loaded, &cfg), "the keys changed on the way");
+        assert!(store.get("sync/lib-1").is_some(), "not in the keystore");
+        let file = file_json(&dir);
+        assert_eq!(file["device_seed"], "", "the file still holds the device seed");
+        assert_eq!(file["box_seed"], "");
+        assert_eq!(file["shared"]["identity_seed"], "");
+        assert_eq!(file["shared"]["recovery_secret"], "", "the recovery secret stayed in the file");
+        assert!(file["shared"]["keys"].as_object().unwrap().is_empty(), "the library keys stayed in the file");
+        assert_eq!(file["shared"]["library_id"], "lib-1", "the rest of the file went");
+    }
+
+    #[test]
+    fn moving_twice_changes_nothing() {
+        let (_tmp, dir) = data_dir();
+        let cfg = config();
+        cfg.save_with(&dir, None).unwrap();
+        let store = MemoryStore::default();
+        let first = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        let file = fs::read(SyncConfig::path(&dir)).unwrap();
+        let item = store.get("sync/lib-1").unwrap();
+
+        let second = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert!(same_secrets(&first, &second));
+        assert_eq!(fs::read(SyncConfig::path(&dir)).unwrap(), file, "the file changed on a second load");
+        assert_eq!(store.get("sync/lib-1").unwrap(), item, "the item changed on a second load");
+    }
+
+    #[test]
+    fn a_keystore_that_refuses_leaves_the_file_for_next_time() {
+        let (_tmp, dir) = data_dir();
+        let cfg = config();
+        cfg.save_with(&dir, None).unwrap();
+        let store = MemoryStore::default();
+        store.refuse.store(true, Ordering::SeqCst);
+        let loaded = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert!(same_secrets(&loaded, &cfg));
+        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed), "the file lost its keys");
+
+        // Next launch the keystore takes them.
+        store.refuse.store(false, Ordering::SeqCst);
+        SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert_eq!(file_json(&dir)["device_seed"], "");
+    }
+
+    #[test]
+    fn a_write_that_does_not_read_back_leaves_the_file() {
+        let (_tmp, dir) = data_dir();
+        let cfg = config();
+        cfg.save_with(&dir, None).unwrap();
+        let store = MemoryStore::default();
+        store.forget.store(true, Ordering::SeqCst);
+        SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed), "moved without reading back");
+    }
+
+    #[test]
+    fn a_reset_keystore_is_secrets_missing_never_new_keys() {
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        config().save_with(&dir, Some(&store)).unwrap();
+        // The Keychain was reset: the file says the library syncs, but its keys are gone.
+        store.remove("sync/lib-1");
+        let err = SyncConfig::load_with(&dir, Some(&store)).unwrap_err();
+        assert!(matches!(err, Error::SecretsMissing), "{err}");
+        // The file is untouched: the recovery code can still rejoin this library.
+        assert_eq!(file_json(&dir)["shared"]["library_id"], "lib-1");
+        assert!(store.get("sync/lib-1").is_none(), "keys were made up");
+    }
+
+    #[test]
+    fn a_restore_onto_a_new_device_has_nothing_to_load() {
+        // Neither the file (left out of backups) nor the item (this device only) came back.
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        assert!(SyncConfig::load_with(&dir, Some(&store)).unwrap().is_none());
+    }
+
+    #[test]
+    fn saving_with_a_keystore_keeps_the_keys_out_of_the_file() {
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        let cfg = config();
+        cfg.save_with(&dir, Some(&store)).unwrap();
+        assert_eq!(file_json(&dir)["device_seed"], "");
+        let loaded = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
+        assert!(same_secrets(&loaded, &cfg));
+    }
+
+    #[test]
+    fn a_refused_save_keeps_the_keys_in_the_file_rather_than_lose_them() {
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        store.refuse.store(true, Ordering::SeqCst);
+        let cfg = config();
+        cfg.save_with(&dir, Some(&store)).unwrap();
+        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed));
+    }
+
+    #[test]
+    fn turning_sync_off_removes_the_item() {
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        config().save_with(&dir, Some(&store)).unwrap();
+        SyncConfig::remove_with(&dir, Some(&store)).unwrap();
+        assert!(store.get("sync/lib-1").is_none());
+        assert!(!SyncConfig::path(&dir).exists());
+    }
+
+    #[test]
+    fn without_a_keystore_the_file_is_as_before() {
+        let (_tmp, dir) = data_dir();
+        let cfg = config();
+        cfg.save_with(&dir, None).unwrap();
+        let loaded = SyncConfig::load_with(&dir, None).unwrap().unwrap();
+        assert!(same_secrets(&loaded, &cfg));
+        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed));
     }
 }

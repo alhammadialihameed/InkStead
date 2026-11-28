@@ -89,11 +89,17 @@ impl Fail {
 }
 
 /// `cloud.json`: the accounts this device syncs a library through. Holds
-/// refresh tokens, so it lives next to `sync.json` (mode 0600).
+/// refresh tokens and app passwords: with the app's keystore registered
+/// ([`crate::secrets`]) the whole list lives there as `cloud/<library id>` and
+/// the file only says so; without one it stays in the file (mode 0600), next
+/// to `sync.json`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct CloudFile {
     #[serde(default)]
     pub accounts: Vec<AccountConfig>,
+    /// The accounts are in the keystore (the file's copy only).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_store: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -117,13 +123,64 @@ pub(crate) struct AccountConfig {
 
 impl CloudFile {
     pub(crate) fn load(dir: &Path) -> CloudFile {
-        std::fs::read(dir.join(CLOUD_FILE))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+        Self::load_with(dir, crate::secrets::current().as_deref())
     }
 
     pub(crate) fn save(&self, dir: &Path) -> Result<()> {
+        self.save_with(dir, crate::secrets::current().as_deref())
+    }
+
+    /// The accounts: moved from the file into `store` when they are still in the file (written, read back and
+    /// compared before the file loses them), or read from `store`. A keystore without them (it was reset) gives no
+    /// accounts: the person signs in to the cloud again; the library's keys are not here.
+    pub(crate) fn load_with(dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> CloudFile {
+        let file: CloudFile = std::fs::read(dir.join(CLOUD_FILE))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let name = crate::secrets::name("cloud", dir);
+        if !file.in_store {
+            if let Some(store) = store
+                && !file.accounts.is_empty()
+                && let Ok(blob) = serde_json::to_vec(&file)
+                && crate::secrets::put_verified(store, &name, &blob)
+            {
+                let _ = CloudFile::marker().write_file(dir);
+            }
+            return file;
+        }
+        store
+            .and_then(|s| s.get(&name))
+            .and_then(|b| serde_json::from_slice::<CloudFile>(&b).ok())
+            .map(|mut f| {
+                f.in_store = false;
+                f
+            })
+            .unwrap_or_default()
+    }
+
+    /// The accounts into `store` (verified) and a marker into the file; into the file when the keystore refuses.
+    pub(crate) fn save_with(&self, dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> Result<()> {
+        let mut full = self.clone();
+        full.in_store = false;
+        if let Some(store) = store
+            && let Ok(blob) = serde_json::to_vec(&full)
+            && crate::secrets::put_verified(store, &crate::secrets::name("cloud", dir), &blob)
+        {
+            return CloudFile::marker().write_file(dir);
+        }
+        full.write_file(dir)
+    }
+
+    /// What the file says once the accounts are in the keystore.
+    fn marker() -> CloudFile {
+        CloudFile {
+            accounts: Vec::new(),
+            in_store: true,
+        }
+    }
+
+    fn write_file(&self, dir: &Path) -> Result<()> {
         std::fs::create_dir_all(dir).at(dir)?;
         let path = dir.join(CLOUD_FILE);
         let json = serde_json::to_vec_pretty(self).map_err(|source| Error::Json {

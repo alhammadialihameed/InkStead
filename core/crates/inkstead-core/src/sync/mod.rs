@@ -483,6 +483,9 @@ impl Library {
             SyncConfig::remove(&dir)?;
             store::remove(&dir);
             let _ = std::fs::remove_file(dir.join(cloud::CLOUD_FILE));
+            if let Some(store) = crate::secrets::current() {
+                store.remove(&crate::secrets::name("cloud", &dir));
+            }
         }
         self.notify(ChangeKind::Status, None);
         Ok(())
