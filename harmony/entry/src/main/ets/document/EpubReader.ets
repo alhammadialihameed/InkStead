@@ -44,7 +44,7 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -1432,7 +1432,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

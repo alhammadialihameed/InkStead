@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { clearOfCrease } from '../common/Folds';
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
@@ -92,6 +93,7 @@ export struct ImportSheet {
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @StorageProp('inkstead.folds') foldsJson: string = '';
   /** Where Import was pressed; plain files go there. */
   @Prop folderPath: string = '';
   @Prop apps: ImportApp[] = [];
@@ -192,7 +194,10 @@ export struct ImportSheet {
         }
       }
       .width(this.onPhone() ? '100%' : '92%')
-      .constraintSize({ maxWidth: this.onPhone() ? '100%' : HDS_CENTRE_SHEET_WIDTH, maxHeight: '90%' })
+      // HDS foldables: half-folded, the centre sheet sits wholly in one half.
+      .constraintSize({ maxWidth: this.onPhone() ? '100%' : clearOfCrease(this.foldsJson, HDS_CENTRE_SHEET_WIDTH)[1],
+        maxHeight: '90%' })
+      .offset({ x: this.onPhone() ? 0 : clearOfCrease(this.foldsJson, HDS_CENTRE_SHEET_WIDTH)[0] })
       .borderRadius(this.onPhone() ?
         { topLeft: Radius.xl, topRight: Radius.xl, bottomLeft: 0, bottomRight: 0 } : Radius.xl)
       .backgroundColor(this.c().surfaceRaised)

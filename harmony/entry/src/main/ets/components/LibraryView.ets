@@ -58,7 +58,7 @@ import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
-import { inkContextMenu, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import {
   InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, inkPanelShadow, InkToolbarButton
 } from 'inkdesign';
@@ -457,7 +457,7 @@ export struct LibraryView {
     const path = this.mountPath(m);
     if (path.length === 0) {
       try {
-        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }
@@ -2807,7 +2807,7 @@ export struct LibraryView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

@@ -77,3 +77,27 @@ export function boxOf(area: Area): FoldRect {
   const y = area.globalPosition.y as number;
   return { left: x, top: y, right: x + (area.width as number), bottom: y + (area.height as number) };
 }
+
+/**
+ * HDS foldables: a centred card `width` vp wide (a dialog, a centre sheet, a toast) on a half-folded
+ * screen: how far to move it so it sits wholly in one half, and the width it may take there
+ * ([shift, maxWidth]). No crease, or none under it: [0, width].
+ */
+export function clearOfCrease(foldsJson: string, width: number): number[] {
+  const state = FoldState.parse(foldsJson);
+  const w = state.windowWidth;
+  if (state.folds.length === 0 || w <= 0) {
+    return [0, width];
+  }
+  const box: FoldRect = { left: (w - width) / 2, right: (w + width) / 2, top: 0, bottom: 100000 };
+  const shift = state.shift(box);
+  if (shift !== 0 || !state.splits(box)) {
+    return [shift, width];
+  }
+  // Too wide for either half: as wide as the larger half allows, then moved into it.
+  const room = state.largerHalf({ left: 0, right: w, top: 0, bottom: 100000 }) - 2 * 16;
+  const narrow = Math.max(240, Math.min(width, room));
+  const box2: FoldRect = { left: (w - narrow) / 2, right: (w + narrow) / 2, top: 0, bottom: 100000 };
+  return [state.shift(box2), narrow];
+}
+

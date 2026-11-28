@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { bundleManager } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
@@ -40,7 +41,7 @@ export function copyText(value: string, done: ResourceStr): void {
   try {
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
     pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: done, duration: Motion.toastHold });
+      inkToast({ message: done, duration: Motion.toastHold });
     }).catch((err: BusinessError) => {
       hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
     });
@@ -83,7 +84,7 @@ export function copySecret(value: string, done: ResourceStr): void {
     data.setProperty(props);
     const board = pasteboard.getSystemPasteboard();
     board.setData(data).then(() => {
-      promptAction.showToast({ message: done, duration: Motion.toastHold });
+      inkToast({ message: done, duration: Motion.toastHold });
       // Something else copied after it: leave the clipboard alone.
       const watch = (): void => stopSecretWatch();
       secretWatch = watch;
