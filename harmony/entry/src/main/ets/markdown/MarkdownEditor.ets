@@ -120,6 +120,8 @@ import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { SelectionTool } from '../selection/SelectionText';
+import { SelectionTextMenu, SelectionToolsPresenter } from '../selection/SelectionTools';
 import {
   InkButton,
   InkButtonVariant,
@@ -342,6 +344,8 @@ export struct MarkdownEditor {
 
   private session: NoteSession = new NoteSession();
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
+  /** The text menu: the system's, with Look up, Translate and Search the web (UI-28). */
+  private textMenu: EditMenuOptions = aiTextMenu();
   private web: webview.WebviewController = new webview.WebviewController();
   private richReady: boolean = false;
   private webReady: boolean = false;
@@ -378,6 +382,9 @@ export struct MarkdownEditor {
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
+    this.textMenu = new SelectionTextMenu('markdown', () => this.shownSelection(),
+      (start: number, end: number) => this.shownText(start, end),
+      (tool: SelectionTool, text: string) => this.selectionTool(tool, text)).options();
     this.live.onChip = (index: number) => this.tapChip(index);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
@@ -955,7 +962,7 @@ export struct MarkdownEditor {
   @Builder
   textEditor() {
     RichEditor({ controller: this.rich })
-      .editMenuOptions(aiTextMenu())
+      .editMenuOptions(this.textMenu)
       .width('100%')
       .constraintSize({ maxWidth: READABLE_WIDTH })
       .layoutWeight(1)
@@ -2984,6 +2991,32 @@ export struct MarkdownEditor {
     } catch (e) {
       return '';
     }
+  }
+
+  // UI-28: Look up, Translate and Search the web from the text menu (f3-m12 "Text selection: translate").
+
+  /** The text the editor shows between two offsets (folded blocks are pictures there, not Markdown). */
+  private shownText(start: number, end: number): string {
+    if (!this.richReady || end <= start) {
+      return '';
+    }
+    return this.rich.getStyledString().getString().substring(start, end);
+  }
+
+  private shownSelection(): string {
+    if (!this.richReady) {
+      return '';
+    }
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    const a = sel.start ?? caret;
+    const b = sel.end ?? caret;
+    return this.shownText(Math.min(a, b), Math.max(a, b));
+  }
+
+  private selectionTool(tool: SelectionTool, text: string): void {
+    new SelectionToolsPresenter(getContext(this) as common.UIAbilityContext, this.c().accent,
+      (message: ResourceStr) => this.toast(message)).run(tool, text);
   }
 
   private toast(message: ResourceStr): void {
