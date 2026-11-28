@@ -46,22 +46,33 @@ struct LassoBar: View {
         }
         .readsAIState(aiService, into: $aiState)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { barFrame = $0 }
-        .popover(item: $askCard,
-                 attachmentAnchor: askAnchor.map { PopoverAttachmentAnchor.rect(.rect($0)) } ?? .rect(.bounds),
-                 // Beside the selection (the arrow on the card's leading edge), above the bar otherwise.
-                 arrowEdge: askAnchor == nil ? Edge.bottom : Edge.leading) { card in
-            AIAskSelectionCard(
-                model: card,
-                onClose: closeAsk,
-                onPutOnPage: { answer in
-                    askCard = nil
-                    model.putAnswerOnPage(answer, compact: sizeClass == .compact)
-                },
-                onContinue: { continueInAsk(card) }
-            )
-            .presentationCompactAdaptation(.sheet)
-            .presentationDetents([.medium, .large])
-            .inkThemed()
+        // A14-1: the popover hangs from a clear view over the selection itself, so its anchor is that view's own
+        // bounds. An anchor rect outside the bar (the selection on the page) is outside the view the popover is
+        // attached to, where its arrow isn't placed reliably. With no selection on screen the clear view covers the bar.
+        .overlay(alignment: .topLeading) {
+            GeometryReader { bar in
+                let anchor = askAnchor ?? CGRect(origin: .zero, size: bar.size)
+                Color.clear
+                    .frame(width: max(anchor.width, 1), height: max(anchor.height, 1))
+                    .position(x: anchor.midX, y: anchor.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    // Beside the selection (the arrow on the card's leading edge), above the bar otherwise.
+                    .popover(item: $askCard, arrowEdge: askAnchor == nil ? Edge.bottom : Edge.leading) { card in
+                        AIAskSelectionCard(
+                            model: card,
+                            onClose: closeAsk,
+                            onPutOnPage: { answer in
+                                askCard = nil
+                                model.putAnswerOnPage(answer, compact: sizeClass == .compact)
+                            },
+                            onContinue: { continueInAsk(card) }
+                        )
+                        .presentationCompactAdaptation(.sheet)
+                        .presentationDetents([.medium, .large])
+                        .inkThemed()
+                    }
+            }
         }
         .sheet(item: $sharedImage) { file in
             ShareSheet(items: file.items) { done in
