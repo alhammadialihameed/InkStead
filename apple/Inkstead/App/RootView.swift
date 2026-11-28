@@ -15,19 +15,34 @@ struct RootView: View {
     /// The window's own size class: compact for an iPad in Slide Over or a third of Split View.
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// UI tests only: an iPad window this wide, drawn in the middle of the screen with the size class such a window
+    /// has (`-ui.windowWidth 375`: Slide Over or a third of Split View; 700: a narrow regular window). The sheets the
+    /// app presents still come up as the screen's.
+    static let testWindowWidth: CGFloat? = {
+        #if DEBUG
+        let width = UserDefaults.standard.double(forKey: "ui.windowWidth")
+        return width > 0 && UIDevice.current.userInterfaceIdiom == .pad ? CGFloat(width) : nil
+        #else
+        return nil
+        #endif
+    }()
+
     var body: some View {
         let idiom = UIDevice.current.userInterfaceIdiom
+        let width = Self.testWindowWidth ?? windowWidth
+        let shownClass = Self.testWindowWidth.map { FoldLayout.iPadSizeClass(width: $0) } ?? sizeClass
         Group {
             if let window, windowWidth > 0 {
                 Group {
-                    if FoldLayout.usesTabletShell(idiom: idiom, windowWidth: windowWidth, sizeClass: sizeClass) {
+                    if FoldLayout.usesTabletShell(idiom: idiom, windowWidth: width, sizeClass: shownClass) {
                         TabletRootView()
-                            .environment(\.foldOffset, FoldLayout.foldOffset(idiom: idiom, windowWidth: windowWidth))
+                            .environment(\.foldOffset, FoldLayout.foldOffset(idiom: idiom, windowWidth: width))
                     } else {
                         PhoneRootView()
                     }
                 }
                 .environment(\.inksteadWindow, window)
+                .modifier(TestWindowWidth(width: Self.testWindowWidth, sizeClass: shownClass))
             } else {
                 Color.clear
             }
@@ -81,4 +96,22 @@ struct RootView: View {
 
 #Preview {
     RootView()
+}
+
+/// A test window's width and size class (`RootView.testWindowWidth`); nothing outside UI tests.
+private struct TestWindowWidth: ViewModifier {
+    let width: CGFloat?
+    let sizeClass: UserInterfaceSizeClass?
+
+    func body(content: Content) -> some View {
+        if let width {
+            content
+                .environment(\.horizontalSizeClass, sizeClass)
+                .frame(width: width)
+                .frame(maxWidth: .infinity)
+                .overlay { Rectangle().strokeBorder(.secondary, lineWidth: 1).frame(width: width).allowsHitTesting(false) }
+        } else {
+            content
+        }
+    }
 }

@@ -152,7 +152,8 @@ struct LayersPanel: View {
                     InkMenuItemButton(CanvasL10n.tr("Delete layer"), systemImage: "trash", role: .destructive) { model.deleteLayer(layer.id) }
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .frame(width: 32, height: 32)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(CanvasL10n.tr("Layer menu"))
             }
