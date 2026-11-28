@@ -19,9 +19,11 @@
 //!   after the nearest kept paragraph: it may be the person's own writing, a
 //!   handwriting block or a comment, or a removed paragraph they marked.
 //!
-//! Provisional (DOC-16 refresh merge): without the page as it was when it
-//! was saved, a removed page paragraph the person never marked can't be told
-//! from their own writing, so it stays too; the app reports it as kept.
+//! The page's paragraphs as fetched last time are kept as short hashes per
+//! note ([`fetch_hashes`]). A note paragraph that left the page is dropped
+//! only when its hash is among them (it came from the page) and it has no
+//! highlight, comment or ink. Notes saved before the hashes existed keep
+//! every such paragraph: their own writing can't be told from page text.
 
 /// What a refresh would change; the note itself is not changed here.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,8 +35,10 @@ pub struct WebRefresh {
     /// New paragraphs from the page.
     pub added: u32,
     /// Note paragraphs no longer on the page that were kept (the person's
-    /// own writing, or removed paragraphs).
+    /// own writing, or removed paragraphs they marked).
     pub kept: u32,
+    /// Paragraphs the page dropped that the person never marked: removed.
+    pub removed: u32,
     /// Highlights whose words left the page: their old paragraph was kept
     /// next to the new one.
     pub unplaced_highlights: u32,
@@ -44,8 +48,29 @@ impl WebRefresh {
     /// Whether the refresh would change anything in the body ("N paragraphs
     /// differ" when it does).
     pub fn paragraphs_differ(&self) -> u32 {
-        self.changed + self.added
+        self.changed + self.added + self.removed
     }
+}
+
+/// A paragraph's short hash, on its words (highlight marks left out).
+fn hash(p: &str) -> String {
+    blake3::hash(key(p).as_bytes()).to_hex()[..12].to_owned()
+}
+
+/// The hashes of a fetched note's body paragraphs, to keep with the note.
+pub fn fetch_hashes(fetched: &str) -> Vec<String> {
+    let (_, body) = split_front(fetched);
+    blocks(body)
+        .iter()
+        .filter(|b| !key(b.text).is_empty())
+        .map(|b| hash(b.text))
+        .collect()
+}
+
+/// Whether the person marked or added to a paragraph: a highlight, a
+/// comment, an embed (handwriting) or a callout.
+fn marked(p: &str) -> bool {
+    !highlights(p).is_empty() || p.contains("%%") || p.contains("![[") || p.contains("> [!")
 }
 
 /// A paragraph and the blank lines after it, as written.
@@ -213,7 +238,12 @@ const SAME_PARAGRAPH: f64 = 0.5;
 /// Merges a fresh fetch of the page into the note (see the module notes).
 /// `current` is the note as it is; `fresh` is the note "Save as note"
 /// would make now.
-pub fn merge(current: &str, fresh: &str) -> WebRefresh {
+///
+/// `fetched` holds the hashes of the page's paragraphs as fetched last
+/// time ([`fetch_hashes`]); `None` for a note saved before they were kept.
+pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefresh {
+    let fetched: Option<std::collections::HashSet<&str>> =
+        fetched.map(|f| f.iter().map(String::as_str).collect());
     let (front, body) = split_front(current);
     let (fresh_front, fresh_body) = split_front(fresh);
     let front = refreshed_front(front, fresh_front);
@@ -230,6 +260,7 @@ pub fn merge(current: &str, fresh: &str) -> WebRefresh {
         changed: 0,
         added: 0,
         kept: 0,
+        removed: 0,
         unplaced_highlights: 0,
     };
     let fresh_gap = |out: &mut String, text: &str| {
@@ -267,9 +298,16 @@ pub fn merge(current: &str, fresh: &str) -> WebRefresh {
                     next_page = q + 1;
                 }
                 None => {
-                    out.push_str(b.text);
-                    out.push_str(b.gap);
-                    r.kept += 1;
+                    let from_page = fetched
+                        .as_ref()
+                        .is_some_and(|f| f.contains(hash(b.text).as_str()));
+                    if from_page && !marked(b.text) {
+                        r.removed += 1;
+                    } else {
+                        out.push_str(b.text);
+                        out.push_str(b.gap);
+                        r.kept += 1;
+                    }
                 }
             }
         }
@@ -326,6 +364,11 @@ mod tests {
     const FRESH_FRONT: &str =
         "---\nsource: https://example.org/a\nsite: example.org\nsaved: 2026-11-28\n---\n";
 
+    /// A note saved before the fetch hashes were kept.
+    fn m(current: &str, fresh: &str) -> WebRefresh {
+        merge(current, fresh, None)
+    }
+
     fn note(body: &str) -> String {
         format!("{FRONT}{body}")
     }
@@ -337,7 +380,8 @@ mod tests {
     #[test]
     fn an_unchanged_page_changes_nothing_but_the_date() {
         let body = "# Cells\n\nThe ==nucleus== holds DNA.\n\nMitochondria make energy.\n";
-        let r = merge(
+        let r = m(
+            None,
             &note(body),
             &page("# Cells\n\nThe nucleus holds DNA.\n\nMitochondria make energy.\n"),
         );
@@ -350,7 +394,8 @@ mod tests {
 
     #[test]
     fn only_the_rewritten_paragraph_is_updated() {
-        let r = merge(
+        let r = m(
+            None,
             &note(
                 "# Cells\n\nThe ==nucleus== holds DNA.\n\nMitochondria make energy for the cell.\n",
             ),
@@ -370,7 +415,8 @@ mod tests {
 
     #[test]
     fn highlights_move_with_their_words_into_the_new_version() {
-        let r = merge(
+        let r = m(
+            None,
             &note("Ribosomes ==build proteins== from amino acids in the cytoplasm.\n"),
             &page("Ribosomes build proteins from amino acids in the cell's cytoplasm.\n"),
         );
@@ -384,7 +430,8 @@ mod tests {
 
     #[test]
     fn a_highlight_whose_words_left_keeps_its_old_paragraph_next_to_the_new_one() {
-        let r = merge(
+        let r = m(
+            None,
             &note("Ribosomes build proteins from ==amino acids== in the cytoplasm today.\n"),
             &page("Ribosomes build proteins from peptides in the cytoplasm today.\n"),
         );
@@ -401,7 +448,8 @@ mod tests {
 
     #[test]
     fn new_paragraphs_go_in_at_their_place() {
-        let r = merge(
+        let r = m(
+            None,
             &note("# Cells\n\nFirst part.\n\nLast part.\n"),
             &page("# Cells\n\nFirst part.\n\nA new middle part.\n\nLast part.\n"),
         );
@@ -415,7 +463,8 @@ mod tests {
     #[test]
     fn the_persons_own_writing_and_ink_stay_after_their_paragraph() {
         let body = "# Cells\n\nFirst part.\n\nMy own note about it.\n\n![[_ink/Cells-k7f3a2.svg]]\n\nLast part.\n";
-        let r = merge(
+        let r = m(
+            None,
             &note(body),
             &page("# Cells\n\nFirst part, now longer.\n\nLast part.\n"),
         );
@@ -433,7 +482,8 @@ mod tests {
 
     #[test]
     fn a_removed_marked_paragraph_stays() {
-        let r = merge(
+        let r = m(
+            None,
             &note("Intro.\n\nThis ==whole paragraph== is gone from the page.\n\nOutro.\n"),
             &page("Intro.\n\nOutro.\n"),
         );
@@ -444,17 +494,57 @@ mod tests {
     #[test]
     fn blank_lines_and_the_end_stay_as_written() {
         let body = "One.\n\n\n\nTwo.";
-        let r = merge(&note(body), &page("One.\n\nTwo.\n"));
+        let r = m(&note(body), &page("One.\n\nTwo.\n"));
         assert_eq!(r.text, note(body).replace("2026-11-01", "2026-11-28"));
     }
 
     #[test]
     fn arabic_paragraphs_compare_on_their_words() {
-        let r = merge(
+        let r = m(
+            None,
             &note("تحتوي ==النواة== على الحمض النووي.\n"),
             &page("تحتوي النواة على الحمض النووي.\n"),
         );
         assert_eq!(r.paragraphs_differ(), 0);
         assert!(r.text.contains("==النواة=="));
+    }
+
+    #[test]
+    fn a_paragraph_the_page_dropped_goes_when_it_came_from_the_page_and_is_unmarked() {
+        let old_page = page("Intro.\n\nA paragraph the page later dropped.\n\nOutro.\n");
+        let hashes = fetch_hashes(&old_page);
+        assert_eq!(hashes.len(), 3);
+        let current =
+            note("Intro.\n\nA paragraph the page later dropped.\n\nMy own words here.\n\nOutro.\n");
+        let r = merge(&current, &page("Intro.\n\nOutro.\n"), Some(&hashes));
+        assert_eq!((r.removed, r.kept), (1, 1));
+        assert_eq!(r.paragraphs_differ(), 1);
+        assert_eq!(
+            r.text,
+            note("Intro.\n\nMy own words here.\n\nOutro.\n").replace("2026-11-01", "2026-11-28")
+        );
+    }
+
+    #[test]
+    fn a_dropped_paragraph_with_a_highlight_or_ink_stays() {
+        let old_page = page("Intro.\n\nGone from the page now.\n\nOutro.\n");
+        let hashes = fetch_hashes(&old_page);
+        // Highlighted: same words, so the hash matches, but it is marked.
+        let r = merge(
+            &note("Intro.\n\nGone from the ==page== now.\n\nOutro.\n"),
+            &page("Intro.\n\nOutro.\n"),
+            Some(&hashes),
+        );
+        assert_eq!((r.removed, r.kept), (0, 1));
+        assert!(r.text.contains("Gone from the ==page== now."));
+    }
+
+    #[test]
+    fn without_stored_hashes_a_dropped_paragraph_stays() {
+        let r = m(
+            &note("Intro.\n\nGone from the page now.\n\nOutro.\n"),
+            &page("Intro.\n\nOutro.\n"),
+        );
+        assert_eq!((r.removed, r.kept), (0, 1));
     }
 }

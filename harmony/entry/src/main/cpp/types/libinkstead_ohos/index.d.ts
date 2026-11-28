@@ -96,9 +96,11 @@ export interface WebRefresh {
   added: number;
   /** Note paragraphs no longer on the page that were kept. */
   kept: number;
+  /** Unmarked paragraphs the page dropped: removed. */
+  removed: number;
   /** Highlights whose words left the page (their old paragraph was kept). */
   unplacedHighlights: number;
-  /** "N paragraphs differ": changed + added. */
+  /** "N paragraphs differ": changed + added + removed. */
   paragraphsDiffer: number;
 }
 

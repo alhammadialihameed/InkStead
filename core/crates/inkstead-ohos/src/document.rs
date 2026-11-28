@@ -762,8 +762,10 @@ pub struct WebRefresh {
     pub changed: u32,
     pub added: u32,
     pub kept: u32,
+    /// Unmarked paragraphs the page dropped: removed.
+    pub removed: u32,
     pub unplaced_highlights: u32,
-    /// "N paragraphs differ": changed + added.
+    /// "N paragraphs differ": changed + added + removed.
     pub paragraphs_differ: u32,
 }
 
@@ -790,6 +792,7 @@ impl napi_ohos::Task for WebMergeTask {
             changed: r.changed,
             added: r.added,
             kept: r.kept,
+            removed: r.removed,
             unplaced_highlights: r.unplaced_highlights,
         })
     }

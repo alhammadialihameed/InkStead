@@ -813,6 +813,10 @@ pub fn note_text(article: &Article, url: &str, saved: &str, body: &str) -> Strin
     format!("{props}# {}\n\n{}\n", article.title, body.trim_end())
 }
 
+/// Synced setting per web note: its paragraphs as fetched last time
+/// (`web-fetch:<item id>`, a JSON list of short hashes).
+const FETCH_KEY_PREFIX: &str = "web-fetch:";
+
 /// What "Save as note" made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WebNote {
@@ -939,6 +943,7 @@ impl Library {
         };
         let item = self.create_note(&parent, &crate::util::safe_file_stem(&title))?;
         self.edit_text(&item.path, |_| Some(text.clone()))?;
+        self.keep_fetch_hashes(&item.path, &text)?;
         Ok(WebNote {
             path: item.path,
             title,
@@ -987,7 +992,35 @@ impl Library {
         let rel = paths::normalize(path)?;
         let fresh = self.refresh_web_note(&rel, pictures, fetcher)?;
         let current = self.current_text(&rel)?;
-        Ok(super::webmerge::merge(&current, &fresh))
+        let fetched = self.fetch_hashes(&rel);
+        let merged = super::webmerge::merge(&current, &fresh, fetched.as_deref());
+        // Kept now: should the person not put the update in, a later one
+        // only keeps more, never drops their writing.
+        self.keep_fetch_hashes(&rel, &fresh)?;
+        Ok(merged)
+    }
+
+    fn fetch_key(&self, rel: &str) -> Option<String> {
+        self.item_id(rel)
+            .map(|id| format!("{FETCH_KEY_PREFIX}{id}"))
+    }
+
+    /// The page's paragraphs as fetched last time, as short hashes; `None`
+    /// for a note saved before they were kept. A synced setting per note.
+    fn fetch_hashes(&self, rel: &str) -> Option<Vec<String>> {
+        let key = self.fetch_key(rel)?;
+        let value = self.setting(&key).ok()??;
+        serde_json::from_str(&value).ok()
+    }
+
+    fn keep_fetch_hashes(&self, rel: &str, fetched: &str) -> Result<()> {
+        let Some(key) = self.fetch_key(rel) else {
+            return Ok(());
+        };
+        let hashes = super::webmerge::fetch_hashes(fetched);
+        let value =
+            serde_json::to_string(&hashes).map_err(|e| Error::InvalidArgument(e.to_string()))?;
+        self.set_setting(&key, &value)
     }
 
     /// "Download pictures": on unless turned off. Synced.

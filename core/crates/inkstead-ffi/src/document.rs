@@ -677,9 +677,11 @@ pub struct WebRefresh {
     pub added: u32,
     /// Note paragraphs no longer on the page that were kept.
     pub kept: u32,
+    /// Unmarked paragraphs the page dropped: removed.
+    pub removed: u32,
     /// Highlights whose words left the page (their old paragraph was kept).
     pub unplaced_highlights: u32,
-    /// "N paragraphs differ": changed + added.
+    /// "N paragraphs differ": changed + added + removed.
     pub paragraphs_differ: u32,
 }
 
@@ -691,6 +693,7 @@ impl From<doc::webmerge::WebRefresh> for WebRefresh {
             changed: r.changed,
             added: r.added,
             kept: r.kept,
+            removed: r.removed,
             unplaced_highlights: r.unplaced_highlights,
         }
     }
