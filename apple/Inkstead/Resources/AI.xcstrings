@@ -829,6 +829,29 @@
         }
       }
     },
+    "Ask about what was said" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسأل عمّا قيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about what was said"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag over wat er gezegd is"
+          }
+        }
+      }
+    },
     "Ask about your notes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -894,6 +917,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vragen tijdens een opname"
+          }
+        }
+      }
+    },
+    "Ask during the recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسأل أثناء التسجيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask during the recording"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vragen tijdens de opname"
           }
         }
       }
@@ -1772,6 +1818,52 @@
         }
       }
     },
+    "From the transcript so far · on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من النص المكتوب حتى الآن · على هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the transcript so far · on this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit het transcript tot nu toe · op dit apparaat"
+          }
+        }
+      }
+    },
+    "From the transcript so far · sent to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من النص المكتوب حتى الآن · أُرسل إلى %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the transcript so far · sent to %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit het transcript tot nu toe · naar %@ gestuurd"
+          }
+        }
+      }
+    },
     "Gathering the text" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2550,6 +2642,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niet klaar"
+          }
+        }
+      }
+    },
+    "Not in what was said so far." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليس فيما قيل حتى الآن."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in what was said so far."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet in wat er tot nu toe gezegd is."
           }
         }
       }
@@ -4072,6 +4187,29 @@
         }
       }
     },
+    "The live transcript is on. Ask again in a few seconds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص المباشر مُشغَّل. اسأل مجددًا بعد بضع ثوانٍ."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The live transcript is on. Ask again in a few seconds."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het live transcript staat aan. Vraag het over een paar seconden opnieuw."
+          }
+        }
+      }
+    },
     "The log lists every request to an external engine on this device. It does not sync." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4509,6 +4647,29 @@
         }
       }
     },
+    "Turn on live transcript" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل النص المباشر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on live transcript"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript aanzetten"
+          }
+        }
+      }
+    },
     "Update" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4827,6 +4988,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Samenvatten en vragen"
+          }
+        }
+      }
+    },
+    "at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "at %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "om %@"
           }
         }
       }

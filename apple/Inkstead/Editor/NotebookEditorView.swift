@@ -89,6 +89,8 @@ struct NotebookEditorView: View {
     @State private var showsViews = false
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
+    /// AUD-25: Ask during the recording.
+    @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
     /// Flow 2: the notebook's PDF on its way to the share sheet.
@@ -145,6 +147,11 @@ struct NotebookEditorView: View {
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
+                },
+                onAskRecording: { service in
+                    guard let status = RecordingController.shared.status else { return }
+                    askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
+                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
@@ -274,6 +281,10 @@ struct NotebookEditorView: View {
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
                 viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
             }
+        }
+        // Opened once the recording card's popover has gone.
+        .sheet(item: $askRecording) { ask in
+            AskRecordingPanel(model: ask) { askRecording = nil }
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
@@ -704,6 +715,8 @@ private struct EditorTitleBar: View {
     let onViews: () -> Void
     // M8
     let onHistory: () -> Void
+    /// AUD-25: Ask during the recording.
+    let onAskRecording: (AIService) -> Void
     // M9
     let onLockNow: (() -> Void)?
     // Flow 2: Share and Find in notebook.
@@ -790,7 +803,11 @@ private struct EditorTitleBar: View {
                             onMark: model.recordingMarked,
                             onRename: { model.nameMark($0, number: $1) },
                             onStop: { Task { await model.stopRecording() } },
-                            onClose: { model.audio.showsRecordingCard = false }
+                            onClose: { model.audio.showsRecordingCard = false },
+                            onAsk: askRecordingAllowed.map { service -> () -> Void in {
+                                model.audio.showsRecordingCard = false
+                                onAskRecording(service)
+                            } }
                         )
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
@@ -1064,6 +1081,12 @@ private struct EditorTitleBar: View {
     private func pick(_ run: @escaping () -> Void) {
         pendingMore = run
         showsMore = false
+    }
+
+    /// AUD-25: the service while AI and its "Ask during a recording" switch are on.
+    private var askRecordingAllowed: AIService? {
+        guard let aiService, aiState.enabled, aiState.features[.askRecording] ?? true else { return nil }
+        return aiService
     }
 
     private var moreGroups: [[MoreRow]] {
