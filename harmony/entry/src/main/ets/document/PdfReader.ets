@@ -574,7 +574,7 @@ export struct PdfReader {
     InkToolbarButton({
       icon: icon,
       label: label,
-      directional: id === 'docBack',
+      directional: id === 'docBack' || id === 'docUndo' || id === 'docRedo',
       on: this.barActive(id) ? true : undefined,
       available: this.barEnabled(id),
       controlId: id,

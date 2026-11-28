@@ -3261,7 +3261,10 @@ export interface AiAssistant {
   addWebSource(path: string, url: string): Promise<AiNoteSource>;
   /** Takes a web source off the note's views (to the trash); the note's own sources can't be removed. */
   removeSource(path: string, id: string): void;
-  /** The legend of a view and the numbers each of its lines cites. */
+  /**
+   * The legend of a view and the numbers each of its lines cites: numbered 1, 2, 3… in the order the view first
+   * cites its sources, with no gaps, as in the view's text. Older views keep the numbers their links have.
+   */
   viewSources(viewPath: string): AiViewSources;
   /**
    * "Copy to notes": the view, or `part` of it, as a callout. A Markdown note gets it at the end (one undo step)

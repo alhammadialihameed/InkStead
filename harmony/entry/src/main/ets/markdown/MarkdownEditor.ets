@@ -772,6 +772,8 @@ export struct MarkdownEditor {
     InkToolbarButton({
       icon: icon,
       label: label,
+      // Phase 5 RTL (Ali 2026-11-27): Undo and Redo point the other way in right to left.
+      directional: icon === IconPaths.undo || icon === IconPaths.redo,
       available: enabled,
       controlId: id,
       onTap: action

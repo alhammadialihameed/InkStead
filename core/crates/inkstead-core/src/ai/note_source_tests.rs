@@ -258,6 +258,8 @@ fn a_view_keeps_its_legend_and_the_numbers_per_line() {
     let (_d, lib, a, path) = setup();
     let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     let text = read(&lib, &view);
+    // The legend is the view's own numbering: 1, 2, 3… in order of first use, even though
+    // the note's title section (passage 1 of the plan) has nothing to cite.
     assert!(
         text.contains("\nengine: test\nsources: [{\"n\":1,"),
         "{text}"
@@ -265,19 +267,74 @@ fn a_view_keeps_its_legend_and_the_numbers_per_line() {
 
     let s = a.view_sources(&view).unwrap();
     assert!(!s.legend.is_empty());
-    assert_eq!(s.legend[0].n, 1);
     assert_eq!(s.legend[0].path, path);
     assert!(s.legend[0].title.starts_with("Cells"), "{:?}", s.legend);
     assert!(!s.lines.is_empty());
     let body: Vec<&str> = body_of(&text).lines().collect();
     assert_eq!(body[0], "# Key points");
+    let mut cited: Vec<u32> = Vec::new();
     for l in &s.lines {
         let line = body[l.line as usize];
         for n in &l.refs {
             assert!(line.contains(&format!("|{n}]]")), "{line}");
             assert!(s.legend.iter().any(|x| x.n == *n));
+            cited.push(*n);
         }
     }
+    // Exactly the cited numbers, 1 to the last with no gaps, each once.
+    cited.sort_unstable();
+    cited.dedup();
+    let legend: Vec<u32> = s.legend.iter().map(|x| x.n).collect();
+    assert_eq!(legend, cited);
+    assert_eq!(
+        legend,
+        (1..=u32::try_from(legend.len()).unwrap()).collect::<Vec<_>>()
+    );
+}
+
+fn item(n: u32, heading: &str) -> super::plan::PlanItem {
+    super::plan::PlanItem {
+        id: format!("p{n}"),
+        n,
+        path: "Biology/Cells.md".into(),
+        kind: super::sources::SourceKind::Note,
+        anchor: super::sources::Anchor::Line {
+            line: n,
+            heading: Some(heading.into()),
+        },
+        label: format!("Cells › {heading}"),
+        text: String::new(),
+        tokens: 1,
+        included: true,
+    }
+}
+
+#[test]
+fn a_view_numbers_its_sources_in_order_of_first_use() {
+    let sources = [item(2, "Nucleus"), item(3, "Energy"), item(5, "Cycle")];
+    let (text, cited) = super::views::renumber_refs(
+        "- Energy [3] and more [3]\n- Nucleus [2]\n```mermaid\n  a [5]\n```\n- Gone [9], cycle [5]",
+        &sources,
+    );
+    assert_eq!(
+        text,
+        "- Energy [1] and more [1]\n- Nucleus [2]\n```mermaid\n  a [5]\n```\n- Gone [9], cycle [3]"
+    );
+    let got: Vec<(u32, &str)> = cited.iter().map(|s| (s.n, s.label.as_str())).collect();
+    assert_eq!(
+        got,
+        vec![
+            (1, "Cells › Energy"),
+            (2, "Cells › Nucleus"),
+            (3, "Cells › Cycle")
+        ]
+    );
+    // The links follow the new numbers; numbers in code and that cite nothing go.
+    let linked = super::views::link_refs(&text, &cited);
+    assert_eq!(
+        linked,
+        "- Energy [[Biology/Cells#Energy|1]] and more [[Biology/Cells#Energy|1]]\n- Nucleus [[Biology/Cells#Nucleus|2]]\n```mermaid\n  a \n```\n- Gone , cycle [[Biology/Cells#Cycle|3]]"
+    );
 }
 
 #[test]
@@ -393,9 +450,8 @@ fn notebook(lib: &Library) -> (String, crate::ids::NotebookId) {
 }
 
 fn page_count(lib: &Library, id: &crate::ids::NotebookId) -> usize {
-    super::lock(&lib.open_notebook_shared(id).unwrap())
-        .pages()
-        .len()
+    let book = lib.open_notebook_shared(id).unwrap();
+    super::lock(&book).pages().len()
 }
 
 #[test]
@@ -440,7 +496,8 @@ fn copy_to_a_notebook_without_a_page_adds_a_last_page() {
         .unwrap();
     assert!(copy.new_page);
     assert_eq!(page_count(&lib, &id), before + 1);
-    let last = super::lock(&lib.open_notebook_shared(&id).unwrap())
+    let shared = lib.open_notebook_shared(&id).unwrap();
+    let last = super::lock(&shared)
         .pages()
         .last()
         .unwrap()
@@ -459,10 +516,8 @@ fn copy_to_a_page_puts_the_box_on_that_page() {
     let (_d, lib, a, path) = setup();
     let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     let (book, id) = notebook(&lib);
-    let first = super::lock(&lib.open_notebook_shared(&id).unwrap()).pages()[0]
-        .id
-        .as_str()
-        .to_owned();
+    let shared = lib.open_notebook_shared(&id).unwrap();
+    let first = super::lock(&shared).pages()[0].id.as_str().to_owned();
     let before = page_count(&lib, &id);
     let copy = a
         .copy_view_to_note(&view, &book, Some(&first), Some("- One point"))
