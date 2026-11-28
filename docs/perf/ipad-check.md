@@ -76,6 +76,7 @@ cannot be traced (Apple does not let Instruments attach to it), so this uses a R
    | d | Write three lines with the Pencil | 15 s | #182 |
    | e | Back to the library, open the notebook again; three times | 20 s | #183 |
    | f | Put the iPad down and touch nothing | 10 s | #261 |
+   | g | Write ten short words with the Pencil, pausing about half a second between them; then scroll with one finger and, while it scrolls, touch the Pencil to the page; three times | 40 s | #182 |
 
 7. Click stop. **File › Save As…** and save it as `ipad-no-keyboard.trace` on the Desktop.
 8. Attach the keyboard (Magic Keyboard or Smart Keyboard) and do steps 6 and 7 again; save as `ipad-keyboard.trace`.
@@ -97,3 +98,14 @@ That is all. Say where the files are; they are read with `xcrun xctrace export` 
 - **#183, Back and opening a notebook.** `open notebook took` and `back took` in the log; the budgets are 200 ms and
   100 ms. On the simulator they take 35 and 32 ms, and the worst frame while a notebook opens is 67 to 90 ms.
 - **#182, writing.** The ink latency in the log (`ink latency p50`), per 2 s; the budget is a median of one frame.
+- **#182 with and without `-perf.strokeSplits`.** Trace step g twice on the same build, once as is and once with the
+  launch argument `-perf.strokeSplits` (it can go in the same run as the other `-perf.` flags, one trace each way). It
+  turns on three fixes, which stay off until these numbers show they help:
+  - the page list is read again after an autosave once the pen has rested a second, not in the middle of the next word
+    (the save lands 0.5 s after a pen-up; compare the late frames between the words);
+  - can undo, can redo and the stroke count are set only when they change, so a pen-up doesn't run the bars again
+    for nothing;
+  - a finger the scroll view is already panning with is never the held finger, so a pen touching down during a scroll
+    gives no "Straight line" chip and draws no straight line. Watch for the chip in the screen recording.
+  Also read the `pen-up: dry image` and `pen-up: render all` signposts: every pen-up copies the page's bitmap (the
+  likely next fix, not in this flag yet).

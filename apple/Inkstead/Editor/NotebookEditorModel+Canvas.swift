@@ -158,7 +158,8 @@ extension NotebookEditorModel {
 
     /// Book-keeping after the core changed the page; the canvas draws `change` itself.
     func noteEdited(_ change: InkPageChange) {
-        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+        let count = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+        if !StrokeSplits.on || strokeCount != count { strokeCount = count }
         refreshUndoState()
         if !change.isEmpty { markEdited() }
     }

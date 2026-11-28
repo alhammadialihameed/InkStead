@@ -319,6 +319,8 @@ final class NotebookEditorModel {
     @ObservationIgnored weak var canvas: InkCanvasView?
     @ObservationIgnored private(set) var appearance: CanvasAppearance?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
+    /// With `-perf.strokeSplits`: the page list read again after an autosave, once the pen has rested a second.
+    @ObservationIgnored private var restingReload: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
     /// Page saves sent to the save queue whose result hasn't come back to the main thread yet.
     @ObservationIgnored private var savesInFlight = 0
@@ -472,8 +474,12 @@ final class NotebookEditorModel {
     }
 
     func refreshUndoState() {
-        canUndo = page?.canUndo() ?? false
-        canRedo = page?.canRedo() ?? false
+        let undo = page?.canUndo() ?? false
+        let redo = page?.canRedo() ?? false
+        // With `-perf.strokeSplits` only a change is set: every set of an observed property runs the bars that read it
+        // again, also with the same value, and this runs at every pen-up (#182).
+        if !StrokeSplits.on || canUndo != undo { canUndo = undo }
+        if !StrokeSplits.on || canRedo != redo { canRedo = redo }
     }
 
     func report(_ error: Error) {
@@ -1048,7 +1054,11 @@ final class NotebookEditorModel {
                 DispatchQueue.main.async {
                     self?.savesInFlight -= 1
                     if let pageID { self?.thumbnails.invalidate(pageID) }
-                    try? self?.reloadPages()
+                    if StrokeSplits.on {
+                        self?.reloadPagesWhenThePenRests()
+                    } else {
+                        try? self?.reloadPages()
+                    }
                     Announcer.saved()
                 }
             } catch {
@@ -1058,6 +1068,24 @@ final class NotebookEditorModel {
                 }
             }
         }
+    }
+
+    /// With `-perf.strokeSplits`: after an autosave the page list (previews, modified times, the flow's layout) is read
+    /// again once the pen has rested a second, not in the middle of the next word: the save lands 0.5 s after a pen-up,
+    /// while writing goes on, and reading the list again lays the page flow out again (#182).
+    private func reloadPagesWhenThePenRests() {
+        restingReload?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.canvas?.pageView.isPenDown == true {
+                self.reloadPagesWhenThePenRests()
+            } else {
+                self.restingReload = nil
+                try? self.reloadPages()
+            }
+        }
+        restingReload = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
     }
 
     /// Waits for pending writes, for tests and for closing the editor.

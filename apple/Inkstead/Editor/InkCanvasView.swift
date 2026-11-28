@@ -2487,6 +2487,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// same with !penIsFinger).
     private func noticeRestingFinger(wasHeld: Bool) {
         guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown) else { return }
+        // With `-perf.strokeSplits`: a finger the scroll view is already panning with is scrolling, not resting. The
+        // touch model still counts it resting (it moved less than 10 pt), so a pen landing then gave "Straight line"
+        // and a straight stroke (Ali: "every time I want to scroll, it says straight line and touches the page").
+        if StrokeSplits.on, let pan = canvas?.scrollView.panGestureRecognizer, pan.state == .began || pan.state == .changed {
+            return
+        }
         if !wasHeld, let at = touchState.model.heldFinger { fingerHeld(above: at) }
     }
 
