@@ -940,7 +940,7 @@ fun NotebookEditorScreen(
                         }
                     }
                 },
-                recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
+                recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a, compact = compact) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
                 insertGroup = if (cv != null || audio != null) {
                     {
