@@ -108,7 +108,13 @@ fun SettingsScreen(
         val split = maxWidth >= 720.dp && LocalDensity.current.fontScale < 1.5f
         BackHandler(enabled = !split && open != null) { open = null }
         fun select(next: SettingsGroup) {
-            if (split) group = next else open = next
+            when {
+                split -> group = next
+                // Flow 8 on phones: Sync and Backup go straight to their own screens.
+                next == SettingsGroup.Sync -> onOpenSync()
+                next == SettingsGroup.Backup -> onOpenBackup()
+                else -> open = next
+            }
         }
         fun pick(target: SettingsTarget) {
             query = ""
