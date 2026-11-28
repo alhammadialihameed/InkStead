@@ -58,11 +58,30 @@ final class TasksUITests: XCTestCase {
         XCTAssertTrue(line.label.hasPrefix("- [ ] Measure each length three times"), line.label)
         // The picker's own Today, by its id: a label search can find another "Today, …" first (r7 iPhone: the line
         // kept no date). The line is waited for, not read right after the tap.
-        app.buttons["tasks.picker.today"].firstMatch.tap()
+        // The sheet settles first: in r11 it was still moving when Today was tapped, and the tap chose nothing.
+        let todayChip = app.buttons["tasks.picker.today"].firstMatch
+        var last = CGRect.null
+        for _ in 0..<10 where todayChip.frame != last {
+            last = todayChip.frame
+            _ = todayChip.waitForNonExistence(timeout: 0.3)
+        }
         // Any picker line with the date: on the iPhone the first match kept the old text while the screen showed
         // "📅 2026-11-27" (r8 recording), so the line is found by what it says, not by being first.
         let dated = app.staticTexts.matching(identifier: "tasks.picker.line")
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "📅", "📅")).firstMatch
+        todayChip.tap()
+        if !dated.waitForExistence(timeout: 3) {
+            // Kept for the run's report: what the screen and the tree showed, then one more tap.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "after Today"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree after Today"
+            tree.lifetime = .keepAlways
+            add(tree)
+            todayChip.tap()
+        }
         XCTAssertTrue(dated.waitForExistence(timeout: 5), "no date in the line: \(line.label)")
         app.buttons["tasks.picker.done"].firstMatch.tap()
 
