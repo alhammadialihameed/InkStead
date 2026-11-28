@@ -279,7 +279,10 @@ struct NotebookEditorView: View {
             guard open else { return }
             model.flushSaves()
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
-                viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                views.noteTitle = model.title
+                views.notebookID = model.notebookID
+                viewsModel = views
             }
         }
         .sheet(item: $listenModel) { listen in

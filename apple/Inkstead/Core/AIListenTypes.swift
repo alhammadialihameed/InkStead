@@ -9,6 +9,8 @@ import Foundation
 protocol AIListenService: AnyObject {
     /// Blocking: the script of a note, notebook or PDF.
     func listenScript(_ path: String) throws -> [ListenUtterance]
+    /// The script of a Markdown text (a note view, a summary).
+    func listenScript(markdown: String, noteLang: String) -> [ListenUtterance]
     /// "Listen as a conversation": run the plan, then `conversationScript`.
     func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend
     func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance]

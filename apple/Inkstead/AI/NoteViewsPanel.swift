@@ -60,11 +60,15 @@ final class NoteViewsModel {
     /// Items checked in this panel; the check lives in the view only, never in the note.
     var checked: Set<String> = []
     @ObservationIgnored private var cancel: AICancelToken?
+    /// For Listen: the note's title and notebook (set by the editor; the file's name otherwise).
+    @ObservationIgnored var noteTitle: String
+    @ObservationIgnored var notebookID: String?
 
     init(service: AIService, library: LibraryBackend, path: String) {
         self.service = service
         self.library = library
         self.path = path
+        noteTitle = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
     }
 
     var specs: [AIViewSpec] { service.viewSpecs() }
@@ -151,6 +155,7 @@ struct NoteViewsPanel: View {
 
     @Environment(\.inkColors) private var colors
     @State private var showsNewView = false
+    @State private var listen: ListenModel?
     @State private var newName = ""
     @State private var newInstruction = ""
 
@@ -185,11 +190,28 @@ struct NoteViewsPanel: View {
                         .accessibilityIdentifier("views.close")
                 }
                 ToolbarItem(placement: .primaryAction) { addMenu }
+                // AUD-26: the view shown, read aloud (f5-m12 "Listen to a note": "Key points · Pendulum lab").
+                ToolbarItem(placement: .primaryAction) {
+                    InkBarButton {
+                        guard let view = model.current, model.making == nil else { return }
+                        listen = ListenModel(service: model.service, library: model.library, path: model.path,
+                                             title: model.noteTitle, notebookID: model.notebookID,
+                                             markdown: model.body, viewName: view.name)
+                    } label: {
+                        Image(systemName: "speaker.wave.2")
+                    }
+                    .disabled(model.current == nil || model.making != nil)
+                    .accessibilityLabel(Text(audio: "Listen"))
+                    .accessibilityIdentifier("views.listen")
+                }
             }
         }
         .accessibilityIdentifier("views.panel")
         .task { model.reload() }
         .sheet(isPresented: $showsNewView) { newViewSheet }
+        .sheet(item: $listen) { listen in
+            ListenPanel(model: listen) { self.listen = nil }
+        }
     }
 
     private var tabs: some View {

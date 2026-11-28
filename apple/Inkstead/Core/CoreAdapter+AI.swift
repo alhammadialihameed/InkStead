@@ -762,6 +762,10 @@ extension CoreAIService {
         try ai { try assistant.listenScript(path: path) }.map(ListenUtterance.init)
     }
 
+    func listenScript(markdown: String, noteLang: String) -> [ListenUtterance] {
+        aiListenScriptOf(markdown: markdown, noteLang: noteLang).map(ListenUtterance.init)
+    }
+
     func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
         CoreAIPlan(try ai { try assistant.prepareListenConversation(path: path, key: key) })
     }

@@ -28,6 +28,11 @@ final class ListenTests: XCTestCase {
         XCTAssertEqual(ListenText.speaker(script[1]), "Voice 2")
     }
 
+    func testAViewIsReadParagraphByParagraphWithoutTheCore() {
+        let script = StubAIService.shared.listenScript(markdown: "# Key points\n\nThe period depends on length.\n\n", noteLang: "en")
+        XCTAssertEqual(script.map(\.text), ["# Key points", "The period depends on length."])
+    }
+
     func testTheBestVoiceOfTheLanguageIsPicked() {
         let voices = [
             ListenVoice(id: "en-basic", lang: "en-US", quality: 1),

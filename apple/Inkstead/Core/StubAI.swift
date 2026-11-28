@@ -478,6 +478,13 @@ extension StubAIService {
             .map { ListenUtterance(text: $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), lang: "") }
     }
 
+    func listenScript(markdown: String, noteLang: String) -> [ListenUtterance] {
+        markdown.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .map { ListenUtterance(text: $0, lang: "") }
+    }
+
     func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
         throw AIFailure.notAvailable("This build of the core writes no conversations.")
     }

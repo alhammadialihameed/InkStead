@@ -44,6 +44,10 @@ final class ListenModel: Identifiable {
     let path: String
     let title: String
     let notebookID: String?
+    /// A note view to read instead of the whole note (Listen in the Views panel): its Markdown.
+    let markdown: String?
+    /// "Key points · Pendulum lab" for a view, else the note's title.
+    let subtitle: String
     /// The language of the note's own text, for utterances without one.
     let noteLang: String
 
@@ -63,12 +67,15 @@ final class ListenModel: Identifiable {
     @ObservationIgnored private var startIndex = 0
     @ObservationIgnored private var voiceCache: [String: [String]] = [:]
 
-    init(service: AIService, library: LibraryBackend, path: String, title: String, notebookID: String?) {
+    init(service: AIService, library: LibraryBackend, path: String, title: String, notebookID: String?,
+         markdown: String? = nil, viewName: String? = nil) {
         self.service = service
         self.library = library
         self.path = path
         self.title = title
         self.notebookID = notebookID
+        self.markdown = markdown
+        subtitle = viewName.map { "\($0) · \(title)" } ?? title
         noteLang = AppSettings.shared.locale.language.languageCode?.identifier ?? "en"
         speaker.onUtterance = { [weak self] i in
             Task { @MainActor in self?.spoke(i) }
@@ -80,6 +87,8 @@ final class ListenModel: Identifiable {
 
     /// "As a conversation" shows only while AI and its Listen switch are on.
     var conversationAllowed: Bool {
+        // A view is read as it is; the conversation is written from the whole note.
+        guard markdown == nil else { return false }
         let state = service.aiState
         return state.enabled && (state.features[.listen] ?? true)
     }
@@ -118,9 +127,12 @@ final class ListenModel: Identifiable {
     private func load() async {
         preparing = true
         defer { preparing = false }
-        let service = service, path = path
+        let service = service, path = path, markdown = markdown, lang = noteLang
         do {
-            script = try await AIWork.run { try service.listenScript(path) }
+            script = try await AIWork.run {
+                if let markdown { return service.listenScript(markdown: markdown, noteLang: lang) }
+                return try service.listenScript(path)
+            }
             index = 0
         } catch {
             failure = AIWork.message(error)
@@ -256,7 +268,7 @@ struct ListenPanel: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                    Text(verbatim: model.title)
+                    Text(verbatim: model.subtitle)
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .accessibilityIdentifier("listen.title")
