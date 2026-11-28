@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
 
 /// Flow 10 on the iPad: New › Scan with sample pages (the simulator has no
@@ -12,6 +13,9 @@ final class ScanUITests: XCTestCase {
 
     @MainActor
     func testReviewSaveAndRecognizeAScan() throws {
+        // The page strip (move, pick a page) is the iPad's review; the iPhone's review has none yet (scan to-do 1:
+        // the page strip with an Add tile), so there is no scan.thumb to tap (r13 iPhone).
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone's review has no page strip yet")
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
@@ -248,10 +252,9 @@ final class ScanUITests: XCTestCase {
 
         // Search finds it as a scan, and opens its page.
         app.buttons["editor.back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["sidebar.search"].firstMatch.waitForExistence(timeout: 10), "library not shown")
         sleep(1)
         try capture("library-tile", app)
-        app.buttons["sidebar.search"].firstMatch.tap()
+        openSearch(app)
         let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
@@ -290,7 +293,7 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 20), "notebook not opened")
         app.buttons["editor.back"].firstMatch.tap()
 
-        app.buttons["sidebar.search"].firstMatch.tap()
+        openSearch(app)
         let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
@@ -345,6 +348,24 @@ final class ScanUITests: XCTestCase {
         try capture("camera-off", app)
         app.buttons["scan.denied.notNow"].tap()
         XCTAssertTrue(app.buttons["library.new"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Search: the sidebar's row in the iPad layout; on an iPhone the Notes tab's Search button, back at the top of
+    /// its stack (r13 iPhone: "Failed to tap sidebar.search").
+    @MainActor
+    private func openSearch(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        if PhoneLibrary.usesTabletShell(app) {
+            let row = app.buttons["sidebar.search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "library not shown", file: file, line: line)
+            row.tap()
+            return
+        }
+        let search = app.buttons["notes.search"].firstMatch
+        for _ in 0..<3 where !search.waitForExistence(timeout: 2) {
+            PhoneLibrary.back(app, file: file, line: line)
+        }
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "no Search on the Notes tab", file: file, line: line)
+        search.tap()
     }
 
     /// New › More › Scan document (decision 3). An iPhone opens on its Notes tab, where New isn't: All notes first
