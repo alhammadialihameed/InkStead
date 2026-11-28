@@ -27,6 +27,9 @@ final class Flow14E2EUITests: XCTestCase {
         scrollTo(ai, in: app, near: "settings.speech")
         XCTAssertTrue(ai.exists, "no AI in Audio and AI")
         ai.tap()
+        turnOnAI(app)
+        // The engines are on their own page, behind Language model.
+        app.descendants(matching: .any)["ai.settings.engine"].firstMatch.tap()
         let local = app.descendants(matching: .any)["ai.engine.local"].firstMatch
         XCTAssertTrue(local.waitForExistence(timeout: 5), "the AI page lists no engines")
         guard local.isEnabled else {
@@ -76,6 +79,22 @@ final class Flow14E2EUITests: XCTestCase {
         }
         XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) is not in Settings")
         group.tap()
+    }
+
+    /// AI features is off on a fresh library, and Language model (the way to the engines) shows only once it is on: the switch first, as
+    /// SmartNotesUITests.turnOnInSettings (its inner Switch can have a zero frame; then the row, then its switch end).
+    @MainActor
+    private func turnOnAI(_ app: XCUIApplication) {
+        let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch on the AI page")
+        if (toggle.value as? String) == "1" { return }
+        let inner = toggle.switches.firstMatch
+        if inner.exists && inner.isHittable { inner.tap() } else { toggle.tap() }
+        let engine = app.descendants(matching: .any)["ai.settings.engine"].firstMatch
+        if !engine.waitForExistence(timeout: 2) {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(engine.waitForExistence(timeout: 5), "no Language model once AI features is on")
     }
 
     /// Scrolls the detail list until `element` is hittable, swiping on the row `near` (a row of that same list).
