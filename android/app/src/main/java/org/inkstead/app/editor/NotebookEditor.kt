@@ -2330,7 +2330,7 @@ private fun TipBubble(
                             Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = fg)
                             Text(line, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 2.dp))
                         }
-                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.tip_dismiss), onGotIt, modifier = Modifier.size(40.dp).testTag("tipClose"), tint = muted, iconModifier = Modifier.size(16.dp))
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.tip_dismiss), onGotIt, modifier = Modifier.testTag("tipClose"), tint = muted, iconModifier = Modifier.size(16.dp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Spacing.s2)) {
                         InkButton(stringResource(R.string.tip_got_it), onGotIt, modifier = Modifier.testTag("tipGotIt"))

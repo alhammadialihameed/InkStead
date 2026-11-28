@@ -356,7 +356,8 @@ private fun FolderNode(
     ) {
         if (hasChildren) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(32.dp)) {
+            // Phase 5 (M3 sizes, 4.3): the 48 dp target of IconButton, not 32 dp.
+            IconButton(onClick = { expanded = !expanded }) {
                 Icon(
                     painterResource(R.drawable.ic_chevron_down),
                     contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),

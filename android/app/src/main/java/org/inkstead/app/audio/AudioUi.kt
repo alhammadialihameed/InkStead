@@ -238,7 +238,7 @@ fun RecordingCard(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier.size(34.dp), tint = ink.onSurfaceMuted)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier, tint = ink.onSurfaceMuted)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -930,8 +930,8 @@ fun RecordingsPanel(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.size(36.dp).testTag("importAudio"), tint = ink.onSurface)
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.size(36.dp), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.testTag("importAudio"), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier, tint = ink.onSurface)
             }
             HorizontalDivider(color = ink.outline)
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(10.dp)) {
