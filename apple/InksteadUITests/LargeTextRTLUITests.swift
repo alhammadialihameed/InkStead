@@ -385,6 +385,20 @@ final class LargeTextRTLUITests: XCTestCase {
         assertLaidOut(rows, in: menu.frame.intersection(window(app)), "More menu", scrolls: .vertically)
     }
 
+    /// Picks a tool from the tray, or from More tools when the tray moved it there.
+    @MainActor
+    private func pickTool(_ app: XCUIApplication, _ id: String, _ name: String) {
+        let onTray = app.buttons[id].firstMatch
+        if onTray.exists, onTray.isHittable {
+            onTray.tap()
+            return
+        }
+        app.buttons["tool.more"].firstMatch.tap()
+        let tile = MoreToolsPanel.tile(app, id)
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "\(name): \(id) is neither on the tray nor in More tools")
+        tile.tap()
+    }
+
     /// The eraser's, the lasso's and the tape's options in an iPad's tray, at the largest size
     /// and in Arabic (where the eraser's modes sit right of its filter).
     @MainActor
@@ -401,7 +415,9 @@ final class LargeTextRTLUITests: XCTestCase {
             } else {
                 XCTAssertLessThan(mode.frame.midX, filter.frame.midX, "\(name): the eraser options are out of order")
             }
-            app.buttons["tool.lasso"].firstMatch.tap()
+            // At the largest size the tray's row overflows, and the last tools are in More tools
+            // (`-tray.narrowMode more`).
+            pickTool(app, "tool.lasso", name)
             XCTAssertTrue(element(app, "lasso.filter").waitForExistence(timeout: 5), "\(name): no lasso options")
             checkTray(app, "\(name) lasso")
             app.buttons["tool.more"].firstMatch.tap()
