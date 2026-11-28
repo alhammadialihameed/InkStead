@@ -36,6 +36,39 @@ final class AssistantTests: XCTestCase {
     }
 }
 
+/// ORG-20: New notebook from Siri and Shortcuts.
+final class AssistantNotebookTests: XCTestCase {
+    func testANewNotebookHasTheTitleSaid() throws {
+        let library = StubLibraryBackend.shared
+        let path = try library.assistantNewNotebook(title: "  Lab book ", lock: .open)
+        let entry = try library.item(path)
+        XCTAssertEqual(entry.kind, .notebook)
+        XCTAssertEqual(entry.name, "Lab book")
+        XCTAssertEqual(entry.parent, "")
+    }
+
+    func testANotebookWithoutATitleIsUntitled() {
+        XCTAssertEqual(AssistantLibrary.notebookTitle(""), L10n.tr("Untitled notebook"))
+        XCTAssertEqual(AssistantLibrary.notebookTitle(" \n"), L10n.tr("Untitled notebook"))
+        XCTAssertEqual(AssistantLibrary.notebookTitle("Physics"), "Physics")
+    }
+
+    /// Not while the app is locked, also not with quick capture while locked: a notebook isn't quick capture.
+    func testNoNotebookWhileLocked() {
+        let library = StubLibraryBackend.shared
+        XCTAssertThrowsError(try library.assistantNewNotebook(title: "x", lock: AssistantLock(appLocked: true, capturesWhileLocked: false)))
+        XCTAssertThrowsError(try library.assistantNewNotebook(title: "x", lock: AssistantLock(appLocked: true, capturesWhileLocked: true)))
+    }
+}
+
+/// ORG-20: the App Shortcuts Siri offers; the system takes at most ten.
+final class AppShortcutsTests: XCTestCase {
+    func testThereAreAtMostTenShortcuts() {
+        XCTAssertLessThanOrEqual(InksteadShortcuts.appShortcuts.count, 10)
+        XCTAssertGreaterThanOrEqual(InksteadShortcuts.appShortcuts.count, 6)
+    }
+}
+
 /// ORG-20: requests from Siri and Shortcuts wait until the app takes them.
 final class AssistantRequestTests: XCTestCase {
     @MainActor
