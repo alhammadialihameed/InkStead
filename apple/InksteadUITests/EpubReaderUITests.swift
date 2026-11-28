@@ -26,9 +26,8 @@ final class EpubReaderUITests: XCTestCase {
     /// Opens the demo book and waits for its text.
     @MainActor
     private func openBook(_ app: XCUIApplication) throws {
-        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Timekeeping")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 20), "the book is not in the library")
-        item.tap()
+        // The book, from All notes on either shell (r16: the iPhone starts on the Notes home).
+        XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Timekeeping"), "the book is not in the library")
         let title = app.descendants(matching: .any)["epub.title"].firstMatch
         let opened = title.waitForExistence(timeout: 20)
         if app.descendants(matching: .any)["epub.unavailable"].exists {
