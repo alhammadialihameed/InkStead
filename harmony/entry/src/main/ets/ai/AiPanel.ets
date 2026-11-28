@@ -157,7 +157,11 @@ export struct AiPanel {
       }
       .width('100%')
 
-      this.engineChip()
+      // Flow 5 R13 (Ali, 26 Nov 2026): the engine shows only when a key or server is set up (the work leaves the
+      // device); on-device answers need no chip.
+      if (this.external) {
+        this.engineChip()
+      }
 
       if (this.ai === undefined || this.off) {
         this.banner($r('app.string.ai_is_off'), false)
@@ -599,7 +603,8 @@ export struct AiPanel {
     Row({ space: Spacing.s2 }) {
       this.secondaryButton($r('app.string.ai_cancel'), true, 'aiConsentCancel', () => this.decline())
       Blank()
-      this.secondaryButton($r('app.string.ai_do_locally'), false, 'aiConsentLocal', () => this.decline())
+      // Flow 5 R12 (Ali, 26 Nov 2026): no "Do it locally" until the core can run this one locally on request; it
+      // did the same as Cancel.
       this.primaryButton($r('app.string.ai_send'), this.left.length < this.passages.length || this.passages.length === 0,
         'aiConsentSend', () => this.send())
     }

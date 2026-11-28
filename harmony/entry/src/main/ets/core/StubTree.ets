@@ -246,7 +246,8 @@ class StubQuery {
       }
       if (token.startsWith('tag:')) {
         q.tags.push(token.substring(4).replace(/^#/, ''));
-      } else if (token.startsWith('kind:')) {
+      } else if (token.startsWith('kind:') || token.startsWith('type:')) {
+        // Flow 5 R10: type: is written, kind: still read (as the core).
         q.kinds.push(token.substring(5));
       } else if (token.startsWith('path:')) {
         q.paths.push(token.substring(5));
