@@ -2,6 +2,7 @@
 
 package org.inkstead.app.canvas
 
+import org.inkstead.app.ink.FontNames
 import org.inkstead.inkdesign.InkListRow
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -452,12 +453,15 @@ fun linkTargetOf(typed: String): String {
     return if (t.startsWith("www.", ignoreCase = true) && ' ' !in t) "https://$t" else t
 }
 
-/** The text box fonts (PAG-15) as stored in `style.font`, with their names; the same ids as on iPad. */
+/**
+ * The text box fonts (PAG-15) as stored in `style.font`, with their names; the same ids as on iPad.
+ * Older notes may say `mono` or `caveat`: read them through [FontNames.of] (UI-27).
+ */
 val TextBoxFonts: List<Pair<String, Int>> = listOf(
     "system" to R.string.cv_font_system,
     "serif" to R.string.cv_font_serif,
-    "mono" to R.string.cv_font_mono,
-    "caveat" to R.string.cv_font_handwriting,
+    "monospace" to R.string.cv_font_mono,
+    "handwriting" to R.string.cv_font_handwriting,
     "naskh" to R.string.cv_font_naskh,
     "sans-arabic" to R.string.cv_font_sans_arabic,
 )
@@ -468,7 +472,7 @@ private fun FontMenu(canvas: CanvasController, objectId: String) {
     val ink = LocalInkColors.current
     var menu by remember { mutableStateOf(false) }
     val style = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json)["style"] as? Map<*, *> }.getOrNull() }
-    var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f ?: "system" }) }
+    var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f?.let(FontNames::of) ?: "system" }) }
     val description = stringResource(R.string.cv_font)
     Box {
         InkButton(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont"))
