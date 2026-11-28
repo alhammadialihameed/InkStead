@@ -125,7 +125,7 @@ final class StudyTimer {
                 let content = UNMutableNotificationContent()
                 content.title = state.phase == "focus" ? SL.tr("Focus block done") : SL.tr("Break is over")
                 content.body = state.phase == "focus" ? SL.tr("Time for a break.") : SL.tr("Ready for the next block?")
-                content.sound = UserDefaults.standard.object(forKey: "study.timer.sound") as? Bool ?? true ? .default : nil
+                content.sound = UserDefaults.standard.flag("study.timer.sound", default: true) ? .default : nil
                 content.interruptionLevel = .timeSensitive
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
                 center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))

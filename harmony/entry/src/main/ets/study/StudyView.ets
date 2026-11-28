@@ -27,7 +27,7 @@ import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
 import { NewCardSheet } from './NewCardSheet';
@@ -679,7 +679,7 @@ export struct StudyView {
       this.onOpenItem(item);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'new deck failed: %{public}s', errorText(e));
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
   }
 

@@ -17,7 +17,7 @@ enum AIEntryRules {
 
     /// `-library.aiCard NO` keeps the card off this device's library (UI tests, as `-library.readyCard`).
     static var cardAllowed: Bool {
-        UserDefaults.standard.object(forKey: "library.aiCard") as? Bool ?? true
+        UserDefaults.standard.flag("library.aiCard", default: true)
     }
 
     /// The More row "Turn on AI features" stays while AI is off, even after the library's Not now
@@ -201,16 +201,44 @@ struct AIFeaturesSection: View {
 
 /// The library's quiet card (flow 14, `f14_library_turn_on_ai_features`; S1): what AI does and where it
 /// runs, Turn on, and Not now (the close button), which hides it for good.
+///
+/// At the accessibility text sizes it is the short form, "Turn on AI features" with Turn on and the close button:
+/// the whole sentence was 897 pt tall at the largest size on an iPhone and hid the library under it. The text
+/// still grows (not capped, as the HIG prefers); the card's height is capped instead, and scrolls inside past that.
 struct LibraryAICard: View {
     let onTurnOn: () -> Void
     let onNotNow: () -> Void
 
+    /// The tallest the card gets at the accessibility sizes.
+    static let accessibilityMaxHeight: CGFloat = 240
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var contentHeight: CGFloat = 0
+
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                ScrollView(.vertical) {
+                    banner(short: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: contentHeight > 0 ? min(contentHeight, Self.accessibilityMaxHeight) : nil)
+            } else {
+                banner(short: false)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("library.aiCard")
+    }
+
+    private func banner(short: Bool) -> some View {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
-        InkBanner(.quiet, title: LocalizedStringResource(String.LocalizationValue(AIEntryRules.cardSentenceKey(pad: pad))),
-                  actionLabel: Text("Turn on"), action: onTurnOn,
-                  closeLabel: Text("Not now"), onClose: onNotNow)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
-            .accessibilityIdentifier("library.aiCard")
+        let title = short
+            ? LocalizedStringResource("Turn on AI features", table: "AI")
+            : LocalizedStringResource(String.LocalizationValue(AIEntryRules.cardSentenceKey(pad: pad)))
+        return InkBanner(.quiet, title: title, actionLabel: Text("Turn on"), action: onTurnOn,
+                         closeLabel: Text("Not now"), onClose: onNotNow)
     }
 }

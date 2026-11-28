@@ -14,7 +14,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from './LibraryLocation';
 import { DEFAULT_LIBRARY_NAME, FolderStatusLine, LocationView } from './LocationModel';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** The status line: "Up to date", "Waiting for N files from <provider>" or "Checking N changes". */
@@ -381,7 +381,7 @@ export struct LocationSettingsView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

@@ -13,6 +13,18 @@ export default function aiSwitchesTest() {
       AI_SWITCHES.forEach((s) => expect(aiShows(state, s)).assertFalse());
     });
 
+    it('aFreshInstallRunsNothingUntilAiIsTurnedOn', 0, () => {
+      // AUD-22: the master switch is off on a fresh install (the core's ai_features_are_off_by_default);
+      // every feature's own switch is on under it, and still nothing shows until AI is turned on.
+      const state = aiStateOff();
+      expect(state.enabled).assertFalse();
+      state.features.forEach((v) => expect(v.on).assertTrue());
+      AI_SWITCHES.forEach((s) => expect(aiShows(state, s)).assertFalse());
+      expect(aiWriterShows(state)).assertFalse();
+      state.enabled = true;
+      expect(aiShows(state, 'summaries')).assertTrue();
+    });
+
     it('oneSwitchHidesExactlyItsFeature', 0, () => {
       const state: AiState = aiStateOff();
       state.enabled = true;
