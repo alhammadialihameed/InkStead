@@ -170,7 +170,9 @@ final class Phase5JourneysUITests: XCTestCase {
         tap(app.buttons["library.new"], "no New in the library")
         tap(app.buttons["new.note"], "no Note in New")
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "the note did not open")
-        XCTAssertTrue(app.descendants(matching: .any)["markdown.simpleBar"].firstMatch.exists, "not the Simple editor")
+        // The bar comes in with the editor's bottom inset, a moment after the note opens (M12e iPhone: checked too soon).
+        XCTAssertTrue(app.descendants(matching: .any)["markdown.simpleBar"].firstMatch.waitForExistence(timeout: 5),
+                      "not the Simple editor")
 
         // Simple to Advanced.
         tap(app.buttons["markdown.more"], "no More in the note")
@@ -199,8 +201,10 @@ final class Phase5JourneysUITests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo after moving the note to the trash")
         undo.tap()
         showAllNotes(app)
-        let back = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.note",
-                                                    String(noteName.prefix(12)))).firstMatch
+        // By the title read in the editor or by its first line: the file can take the first line's name after the
+        // title was read (M12e iPad: "Undo did not bring the note back").
+        let back = app.buttons.matching(NSPredicate(format: "identifier == %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
+                                                    "library.note", String(noteName.prefix(12)), "Journey note")).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10), "Undo did not bring the note back")
     }
 
