@@ -69,6 +69,7 @@ import {
   InkSelection,
   InkSlider,
   InkSwitch,
+  InkSwitchRow,
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
@@ -231,6 +232,8 @@ export struct SettingsView {
   @State shortcutsSheet: boolean = false;
   @State licensesSheet: boolean = false;
   @State lockPreview: boolean = false;
+  /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
+  @State assistantShows: boolean = true;
   /**
    * The open group's id ('' for none: the list on a phone, General beside the list); Index owns it
    * so Back steps back.
@@ -271,6 +274,24 @@ export struct SettingsView {
     this.reloadEncryption();
     this.reloadLocation();
     this.reloadLock();
+    this.readAssistant();
+  }
+
+  private readAssistant(): void {
+    try {
+      this.assistantShows = appLibrary(getContext(this)).assistantShowsNotes();
+    } catch (e) {
+      this.assistantShows = true;
+    }
+  }
+
+  private setAssistantShows(on: boolean): void {
+    try {
+      appLibrary(getContext(this)).setAssistantShowsNotes(on);
+      this.assistantShows = on;
+    } catch (e) {
+      this.readAssistant();
+    }
   }
 
   reloadLock(): void {
@@ -1422,6 +1443,23 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.groupBackground('preview'))
     .id('preview')
+
+    // ORG-20: what Celia and shortcuts may find (titles and first lines, on this device); encrypted
+    // notes and locked notebooks never.
+    SettingsSectionHeader({ title: $r('app.string.assistant_section') })
+    Column() {
+      InkSwitchRow({
+        title: $r('app.string.assistant_show'),
+        hint: $r('app.string.assistant_show_hint'),
+        isOn: this.assistantShows,
+        controlId: 'assistantShowsNotes',
+        onToggle: (on: boolean) => this.setAssistantShows(on)
+      })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('assistant'))
+    .id('assistant')
 
     SettingsSectionHeader({ title: $r('app.string.privacy_collects') })
     Column() {
