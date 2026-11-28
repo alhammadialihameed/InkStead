@@ -19,7 +19,8 @@ import {
   TaskFields,
   TemplateResult,
   AiPassage,
-  LinkRef
+  LinkRef,
+  WebRefresh
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -118,7 +119,7 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
-import { WebNoteChange, webNoteChanges, webNoteFailureOf, webNoteSource, webProperty } from '../document/WebNoteModel';
+import { webNoteFailureOf, webNoteSource, webProperty } from '../document/WebNoteModel';
 import { WebNoteSaver } from '../document/WebNoteSaver';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -344,10 +345,12 @@ export struct MarkdownEditor {
   @State webSource: string = '';
   @State webRefreshing: boolean = false;
   @State webChangesSheet: boolean = false;
-  @State webChanges: WebNoteChange[] = [];
+  /** "N paragraphs differ", from the core's merge. */
+  @State webDiffer: number = 0;
   /** The `saved:` date of the note as shown ("16 Nov"), '' when it has none. */
   @State webSavedOn: string = '';
-  private webFresh: string = '';
+  /** The note's text with the page's changes merged in (the core's), for "Update the note". */
+  private webMerged: string = '';
   // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
   @State infoTab: string = 'info';
   @State graphCover: boolean = false;
@@ -2194,30 +2197,11 @@ export struct MarkdownEditor {
       Scroll() {
         Column({ space: Spacing.s3 }) {
           Text(this.webSavedOn.length > 0 ?
-            $r('app.plural.web_note_changed_on', this.webChanges.length, this.webChanges.length, this.webSavedOn) :
-            $r('app.plural.web_note_changed', this.webChanges.length, this.webChanges.length))
+            $r('app.plural.web_note_changed_on', this.webDiffer, this.webDiffer, this.webSavedOn) :
+            $r('app.plural.web_note_changed', this.webDiffer, this.webDiffer))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .width('100%')
-          ForEach(this.webChanges, (change: WebNoteChange) => {
-            Column({ space: Spacing.s1 }) {
-              if (change.removed.length > 0) {
-                Text(`− ${change.removed}`)
-                  .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().danger)
-                  .width('100%')
-                  .accessibilityText($r('app.string.web_note_was', change.removed))
-              }
-              if (change.added.length > 0) {
-                Text(`+ ${change.added}`)
-                  .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().success)
-                  .width('100%')
-                  .accessibilityText($r('app.string.web_note_now', change.added))
-              }
-            }
-            .width('100%')
-          }, (change: WebNoteChange, i: number) => `${i}:${change.removed}:${change.added}`)
           Text($r('app.string.web_note_changed_note'))
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
@@ -2261,7 +2245,10 @@ export struct MarkdownEditor {
     .id('webChanges')
   }
 
-  /** "Refresh from the web": the page fetched again (the person's own tap) and compared before anything changes. */
+  /**
+   * "Refresh from the web": the page fetched again (the person's own tap) and merged by the core into the note's
+   * text, only the paragraphs the page changed; nothing changes until "Update the note".
+   */
   private refreshFromWeb(): void {
     if (this.webRefreshing || !this.loaded) {
       return;
@@ -2271,42 +2258,48 @@ export struct MarkdownEditor {
     this.session.saveNow();
     const saved = this.session.text;
     const path = this.session.path;
-    WebNoteSaver.refreshed(appLibrary(getContext(this)), path).then((now: string) => {
+    WebNoteSaver.merged(appLibrary(getContext(this)), path).then((result: WebRefresh) => {
       this.webRefreshing = false;
       if (path !== this.session.path) {
         return;
       }
-      const changes = webNoteChanges(saved, now);
-      if (changes.length === 0) {
+      if (result.paragraphsDiffer <= 0) {
         this.toast($r('app.string.web_note_unchanged'));
         return;
       }
       const savedOn = webProperty(saved, 'saved');
       this.webSavedOn = savedOn.length > 0 ? shortDateLabel(savedOn, langOf(AppSettings.languageTag())) : '';
-      this.webFresh = now;
-      this.webChanges = changes;
+      this.webMerged = result.text;
+      this.webDiffer = result.paragraphsDiffer;
       this.webChangesSheet = true;
     }).catch((e: Error) => {
       this.webRefreshing = false;
       const message = errorText(e);
-      hilog.warn(0x0000, 'Inkstead', 'refreshWebNote failed: %{public}s', message);
+      hilog.warn(0x0000, 'Inkstead', 'mergeWebNote failed: %{public}s', message);
       this.toast(webNoteFailureOf(message) === 'offline' ? $r('app.string.web_note_refresh_offline') :
         $r('app.string.web_import_load_failed'));
     });
   }
 
-  /** "Update the note": the page's text replaces the note's, as one step to undo; the old text stays in history. */
+  /**
+   * "Update the note": the merged text goes in as one step to undo, each changed paragraph its own edit, so the
+   * highlights and handwriting in the others stay where they are; the old text becomes a version first.
+   */
   private updateFromWeb(): void {
     this.webChangesSheet = false;
-    const fresh = this.webFresh;
-    this.webFresh = '';
-    if (fresh.length === 0) {
+    const merged = this.webMerged;
+    this.webMerged = '';
+    if (merged.length === 0) {
       return;
     }
     // The text as it was becomes a version first (ORG-12), then the new one after the change.
     this.session.saveNow();
     this.checkpoint(this.session.path);
-    this.setNoteText(fresh);
+    const caret = this.richReady ? this.caretText() : 0;
+    this.session.setTextInParts(merged);
+    this.spans = markdownSpans(this.session.text);
+    this.refresh(false);
+    this.applyStyledText(Math.min(caret, this.session.text.length));
     this.session.saveNow();
     this.checkpoint(this.session.path);
   }

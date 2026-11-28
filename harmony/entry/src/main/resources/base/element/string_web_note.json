@@ -83,14 +83,6 @@
     {
       "name": "web_note_refresh_offline",
       "value": "No connection. Try again when you're online."
-    },
-    {
-      "name": "web_note_was",
-      "value": "Saved: %s"
-    },
-    {
-      "name": "web_note_now",
-      "value": "Now: %s"
     }
   ]
 }
