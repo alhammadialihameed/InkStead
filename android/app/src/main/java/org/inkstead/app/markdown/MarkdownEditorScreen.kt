@@ -270,6 +270,9 @@ private fun NoteEditor(
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
     var outlineOpen by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
+    // AUD-23: the note's views, and whether the Copy to notes toast's Undo still applies (until the next edit).
+    var viewsOpen by remember { mutableStateOf(false) }
+    var copyUndoOpen by remember { mutableStateOf(false) }
     // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
     var infoTab by remember { mutableStateOf(InfoTab.Info) }
     var graphFullScreen by remember { mutableStateOf(false) }
@@ -457,6 +460,11 @@ private fun NoteEditor(
 
     fun onValueChange(new: TextFieldValue) {
         var next = new
+        if (new.text != value.text && copyUndoOpen) {
+            // AUD-23: the copy's Undo goes at the next edit.
+            copyUndoOpen = false
+            snackbar.currentSnackbarData?.dismiss()
+        }
         if (new.text != value.text) {
             val change = MarkdownEditing.diff(value.text, new.text)
             // M9 (Ali 2026-11-26): "/" at the start of a line opens Insert, in the Advanced editor; the "/" isn't kept.
@@ -661,6 +669,7 @@ private fun NoteEditor(
 
     BackHandler {
         when {
+            viewsOpen -> viewsOpen = false
             infoOpen -> infoOpen = false
             outlineOpen -> outlineOpen = false
             else -> navigation.onBack()
@@ -696,6 +705,36 @@ private fun NoteEditor(
 
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+    // AUD-23 (provisional, not on a board: as the notebook has them): the note's views beside the text on a tablet,
+    // a sheet on a phone. Note info and the views share the place beside the text: opening one closes the other.
+    val noteViews = remember(aiSheets, path) { aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, repository.library, path) } }
+
+    /** Copy to notes appended the view as a callout, one undo step in the note: the editor takes the text. */
+    fun viewCopied(done: org.inkstead.app.ai.CopiedView) {
+        if (session.reload()) {
+            val t = session.text
+            value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
+        }
+        copyUndoOpen = true
+        scope.launch {
+            val r = snackbar.showSnackbar(
+                context.getString(R.string.ai_views_copied_note, done.viewName),
+                actionLabel = context.getString(R.string.undo),
+                duration = androidx.compose.material3.SnackbarDuration.Long,
+            )
+            // The toast's Undo is the note's own: it goes at the next edit, so it only ever takes back the copy.
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed && copyUndoOpen) undo()
+            copyUndoOpen = false
+        }
+    }
+
+    /** A source in another note opens it; one in this note is here already. */
+    fun openViewSource(sourcePath: String) {
+        if (sourcePath.isEmpty() || sourcePath == path) return
+        session.saveNow()
+        viewsOpen = false
+        navigation.onOpenPath(sourcePath, null)
+    }
 
     val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
@@ -791,7 +830,10 @@ private fun NoteEditor(
                 infoOpen = infoOpen,
                 onBack = navigation.onBack,
                 onOutline = { outlineOpen = !outlineOpen },
-                onInfo = { infoOpen = !infoOpen },
+                onInfo = {
+                    infoOpen = !infoOpen
+                    if (infoOpen) viewsOpen = false
+                },
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
@@ -817,6 +859,16 @@ private fun NoteEditor(
                     }
                 },
                 extra = {
+                    // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+                    if (noteViews != null && aiSheets.showsNoteViews) {
+                        org.inkstead.app.ai.ViewsBarButton(viewsOpen, phoneBar) {
+                            viewsOpen = !viewsOpen
+                            if (viewsOpen) {
+                                session.saveNow()
+                                infoOpen = false
+                            }
+                        }
+                    }
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
@@ -1094,6 +1146,18 @@ private fun NoteEditor(
                         )
                     }
                 }
+                if (wide && viewsOpen && noteViews != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(
+                        noteViews,
+                        sheet = false,
+                        onClose = { viewsOpen = false },
+                        modifier = Modifier.width(380.dp).fillMaxHeight(),
+                        onCopied = ::viewCopied,
+                        onOpenSource = { ref -> openViewSource(ref.path) },
+                        show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+                    )
+                }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight()) {
@@ -1205,6 +1269,16 @@ private fun NoteEditor(
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
                 OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
+        }
+        if (!wide && viewsOpen && noteViews != null) {
+            org.inkstead.app.ai.NoteViewsPanel(
+                noteViews,
+                sheet = true,
+                onClose = { viewsOpen = false },
+                onCopied = ::viewCopied,
+                onOpenSource = { ref -> openViewSource(ref.path) },
+                show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+            )
         }
         if (!wide && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).
