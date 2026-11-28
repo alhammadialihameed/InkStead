@@ -75,6 +75,43 @@ final class LibraryUITypesTests: XCTestCase {
         XCTAssertEqual(reloaded.layoutDirectionOverride, .leftToRight)
     }
 
+    /// L10n asks for the strings bundle on every string: it is made once per language, and again after a change.
+    func testTheStringsBundleIsMadeOncePerLanguage() {
+        let cache = StringsBundleCache()
+        var made: [AppLanguage] = []
+        let make = { (language: AppLanguage) -> Bundle in
+            made.append(language)
+            return AppSettings.stringsBundle(code: language.resolvedCode)
+        }
+        let first = cache.bundle(for: .nl, make: make)
+        XCTAssertTrue(cache.bundle(for: .nl, make: make) === first, "a new bundle for the same language")
+        XCTAssertEqual(made, [.nl])
+        _ = cache.bundle(for: .ar, make: make)
+        _ = cache.bundle(for: .ar, make: make)
+        XCTAssertEqual(made, [.nl, .ar], "made again only after the language changed")
+
+        let settings = AppSettings(defaults: defaults)
+        settings.setLanguage(.nl)
+        let dutch = settings.stringsBundle
+        XCTAssertTrue(settings.stringsBundle === dutch)
+        XCTAssertTrue(dutch.bundlePath.hasSuffix("nl.lproj"), dutch.bundlePath)
+        settings.setLanguage(.ar)
+        XCTAssertTrue(settings.stringsBundle.bundlePath.hasSuffix("ar.lproj"), "the old language's bundle after a change")
+        settings.setLanguage(.system)
+    }
+
+    /// Strings are read from any thread: many readers at once get the one bundle.
+    func testTheStringsBundleCacheIsSafeAcrossThreads() {
+        let cache = StringsBundleCache()
+        let first = cache.bundle(for: .en) { AppSettings.stringsBundle(code: $0.resolvedCode) }
+        DispatchQueue.concurrentPerform(iterations: 200) { i in
+            let language: AppLanguage = i % 2 == 0 ? .en : .nl
+            let bundle = cache.bundle(for: language) { AppSettings.stringsBundle(code: $0.resolvedCode) }
+            XCTAssertTrue(bundle.bundlePath.hasSuffix("\(language.rawValue).lproj"), bundle.bundlePath)
+        }
+        XCTAssertTrue(cache.bundle(for: .en) { AppSettings.stringsBundle(code: $0.resolvedCode) }.bundlePath == first.bundlePath)
+    }
+
     func testRecentSearches() {
         var list: [String] = []
         for query in ["cells", "plants", "cells", "  "] {

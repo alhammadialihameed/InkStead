@@ -110,6 +110,8 @@ final class AppSettings {
     private static let eyeComfortKey = "ui.eyeComfort"
 
     private let defaults: UserDefaults
+    /// The strings bundle per language (`stringsBundle`).
+    @ObservationIgnored private let bundleCache = StringsBundleCache()
     private(set) var theme: AppTheme
     private(set) var language: AppLanguage
     /// Pages turn dark with the dark theme. Off: pages stay white.
@@ -388,15 +390,36 @@ final class AppSettings {
         return isRightToLeft ? .rightToLeft : .leftToRight
     }
 
-    /// The bundle with the strings of the language in use.
+    /// The bundle with the strings of the language in use. Every L10n.tr asks for it, thousands of times a render, so
+    /// it is made once per language (the .lproj lookup and, for System, the preferred-language match) and kept.
     var stringsBundle: Bundle {
-        if let path = Bundle.main.path(forResource: languageCode, ofType: "lproj"), let bundle = Bundle(path: path) {
+        bundleCache.bundle(for: language) { Self.stringsBundle(code: $0.resolvedCode) }
+    }
+
+    static func stringsBundle(code: String) -> Bundle {
+        if let path = Bundle.main.path(forResource: code, ofType: "lproj"), let bundle = Bundle(path: path) {
             return bundle
         }
         return .main
     }
 
     var locale: Locale { localeOverride ?? .current }
+}
+
+/// The strings bundle of one language, kept until the language changes. Read from any thread (L10n runs off the
+/// main actor too), so the check and the swap happen under a lock.
+final class StringsBundleCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cached: (language: AppLanguage, bundle: Bundle)?
+
+    func bundle(for language: AppLanguage, make: (AppLanguage) -> Bundle) -> Bundle {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, cached.language == language { return cached.bundle }
+        let bundle = make(language)
+        cached = (language, bundle)
+        return bundle
+    }
 }
 
 /// The synced setting keys this app reads and writes, shared with the
