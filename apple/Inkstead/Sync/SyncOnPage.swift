@@ -44,6 +44,13 @@ struct SyncOnPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        // On the List, not on the Devices section: a sheet on a section inside a List is not presented (K6: the
+        // Waiting for you row opened nothing, on the iPhone and the iPad).
+        .sheet(isPresented: $answersWaiting) {
+            AddDeviceView(answersOnly: true)
+                .environment(store)
+                .inkThemed()
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -128,11 +135,6 @@ struct SyncOnPage: View {
             } else {
                 Text("Swipe a device or touch and hold it to revoke it, for example when it is lost or sold.")
             }
-        }
-        .sheet(isPresented: $answersWaiting) {
-            AddDeviceView(answersOnly: true)
-                .environment(store)
-                .inkThemed()
         }
     }
 
