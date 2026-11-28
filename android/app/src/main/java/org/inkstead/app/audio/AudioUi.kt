@@ -754,7 +754,8 @@ fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> St
  */
 @Composable
 fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
-    val state by AudioPlayer.state.collectAsState()
+    // Whole seconds are all it shows (Phase 5, late frames).
+    val state by PlayerReaders.state(1000)
     val s = state ?: return
     if (s.notebookPath.isEmpty() || s.missing) return
     val ink = LocalInkColors.current

@@ -259,7 +259,8 @@ fun NotebookEditorScreen(
     var beforeTape by remember { mutableStateOf(EditorTool.Ballpoint) }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { text, action -> show(text, action) }
-    val audioPlayer by org.inkstead.app.audio.AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): the editor needs which recording is loaded, not its position 30 times a second.
+    val audioPlayer by org.inkstead.app.audio.PlayerReaders.state(0)
     // Flow 5: "Make flashcard" in the long-press menu on recorded ink makes a card from that ink.
     if (audio != null) {
         audio.makeCard = cards?.let { c ->
