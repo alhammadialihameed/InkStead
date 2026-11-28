@@ -151,10 +151,10 @@ final class AppSettings {
         // A launch argument such as `-ui.language ar` lands in the defaults too,
         // which the UI tests use for the Arabic screenshots.
         language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
-        darkPages = defaults.object(forKey: Self.darkPagesKey) as? Bool ?? false
+        darkPages = defaults.flag(Self.darkPagesKey, default: false)
         eyeComfort = DisplayRules.parseEyeComfort(defaults.string(forKey: Self.eyeComfortKey))
         startup = StartupChoice(rawValue: defaults.string(forKey: SyncedSetting.startup) ?? "") ?? .lastNotebook
-        func flag(_ key: String, _ fallback: Bool) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
+        func flag(_ key: String, _ fallback: Bool) -> Bool { defaults.flag(key, default: fallback) }
         resume = flag(SyncedSetting.resume, true)
         reduceMotion = flag(SyncedSetting.reduceMotion, false)
         twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
@@ -472,5 +472,13 @@ enum L10n {
     /// A color name from the ink palette ("Blue", "Light blue").
     static func color(_ name: String) -> String {
         AppSettings.shared.stringsBundle.localizedString(forKey: name, value: name, table: nil)
+    }
+}
+
+extension UserDefaults {
+    /// A yes/no setting, or `fallback` when it was never set. Unlike `object(forKey:) as? Bool`, this reads a
+    /// launch argument too: `-library.aiCard NO` arrives as the string "NO", which `bool(forKey:)` understands.
+    func flag(_ key: String, default fallback: Bool) -> Bool {
+        object(forKey: key) == nil ? fallback : bool(forKey: key)
     }
 }

@@ -17,7 +17,7 @@ enum AIEntryRules {
 
     /// `-library.aiCard NO` keeps the card off this device's library (UI tests, as `-library.readyCard`).
     static var cardAllowed: Bool {
-        UserDefaults.standard.object(forKey: "library.aiCard") as? Bool ?? true
+        UserDefaults.standard.flag("library.aiCard", default: true)
     }
 
     /// The More row "Turn on AI features" stays while AI is off, even after the library's Not now
