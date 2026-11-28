@@ -4,7 +4,8 @@ import { intl } from '@kit.LocalizationKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeckCount, LibraryItem, Quiz, StudyCard, StudyOverview, StudyStats } from 'libinkstead_ohos.so';
-import { bumpLibrary } from '../common/Breakpoints';
+import { aiOf, cardsFromNoteShows } from '../ai/AiDevice';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { EmptyState, NamePrompt } from '../components/Overlays';
@@ -31,6 +32,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet, inkToast } from '../desi
 import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
 import { NewCardSheet } from './NewCardSheet';
+import { CardsFromNoteSheet } from './CardsFromNoteSheet';
 
 class UpNext {
   card: StudyCard;
@@ -64,6 +66,8 @@ export struct StudyView {
   @StorageProp('inkstead.showStreak') showStreak: boolean = true;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reload') settingsVersion: number = 0;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   onOpenItem: (item: LibraryItem) => void = () => {
   };
   onOpenHit: (path: string, line: number) => void = () => {
@@ -98,6 +102,15 @@ export struct StudyView {
    */
   private cardDraft: string[] = [];
   private cardClosedOnPurpose: boolean = false;
+  /** LRN-16: AI and its card switch are on, so Make cards also offers "Make cards from a note". */
+  @State cardsFromNote: boolean = false;
+  @State makeMenuShown: boolean = false;
+  @State cardsShown: boolean = false;
+  @State cardsDecks: string[] = [];
+  private cardsNames: Map<string, string> = new Map<string, string>();
+  private cardsFirstDeck: string = '';
+  /** Study now after keeping: the deck file and its name; the session starts once the sheet has gone. */
+  private studyAfterCards: string[] = [];
 
   aboutToAppear(): void {
     this.reload();
@@ -105,6 +118,11 @@ export struct StudyView {
 
   reload(): void {
     const study = Study.of(getContext(this));
+    try {
+      this.cardsFromNote = cardsFromNoteShows(aiOf(appLibrary(getContext(this))));
+    } catch (e) {
+      this.cardsFromNote = false;
+    }
     const now = Date.now();
     try {
       const o = study.overview(now);
@@ -191,6 +209,22 @@ export struct StudyView {
           this.newCard = undefined;
           bumpLibrary();
           this.reload();
+        }
+      }))
+      .bindSheet($$this.cardsShown, this.cardsSheet(), inkSheet({
+        // f6-m12-phone: a bottom sheet on a phone; a centred sheet on a tablet.
+        preferType: Breakpoints.isPhone(this.breakpoint) ? SheetType.BOTTOM : SheetType.CENTER,
+        height: SheetSize.LARGE,
+        dragBar: Breakpoints.isPhone(this.breakpoint),
+        onDisappear: () => {
+          this.cardsShown = false;
+          bumpLibrary();
+          this.reload();
+          const after = this.studyAfterCards;
+          this.studyAfterCards = [];
+          if (after.length === 2) {
+            this.startSession(this.deckOfFile(after[0], after[1]), after[1], false);
+          }
         }
       }))
       .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), inkSheet({
@@ -290,35 +324,66 @@ export struct StudyView {
     }
   }
 
+  @Builder
+  cardsSheet() {
+    if (this.cardsShown) {
+      CardsFromNoteSheet({
+        phone: Breakpoints.isPhone(this.breakpoint),
+        decks: this.cardsDecks,
+        deckNames: this.cardsNames,
+        firstDeck: this.cardsFirstDeck,
+        onStudy: (deckFile: string, deckName: string) => {
+          this.studyAfterCards = [deckFile, deckName];
+          this.cardsShown = false;
+        },
+        onClose: () => {
+          this.cardsShown = false;
+        }
+      })
+    }
+  }
+
+  /** "Make cards from a note" (LRN-16): the decks as New flashcard lists them, the one it used last first. */
+  private openCardsFromNote(): void {
+    const ctx = getContext(this);
+    const names = new Map<string, string>();
+    this.cardsDecks = this.deckFiles(names);
+    this.cardsNames = names;
+    this.cardsFirstDeck = new StoredNewCardPrefs(ctx).deck();
+    this.studyAfterCards = [];
+    this.cardsShown = true;
+  }
+
+  /**
+   * The deck a deck file holds: by the file of its first card, else by its name; all decks when it is not on the
+   * shelf.
+   */
+  private deckOfFile(file: string, name: string): string {
+    try {
+      const study = Study.of(getContext(this));
+      const now = Date.now();
+      const shelf = shelfOf(study.overview(now));
+      for (const d of shelf) {
+        const cards = study.practice(d.deck, 1, now);
+        if (cards.length > 0 && cards[0].path === file) {
+          return d.deck;
+        }
+      }
+      const named = shelf.find((d: DeckCount) => d.name === name);
+      if (named !== undefined) {
+        return named.deck;
+      }
+    } catch (e) {
+      // All decks.
+    }
+    return '';
+  }
+
   /** Opens the New flashcard sheet with the deck files of `Flashcards/`. */
   openNewCard(): void {
     const ctx = getContext(this);
-    let files: string[] = [];
-    try {
-      files = LibraryApi.of(ctx).list(DECK_FOLDER, { field: 'name', ascending: true, foldersFirst: true })
-        .map((i: LibraryItem) => i.path)
-        .filter((p: string) => p.endsWith('.md'));
-    } catch (e) {
-      files = [];
-    }
-    // F8 (Ali 2026-11-26): the shelf decks first, each by the note that holds its cards (any tagged
-    // note), then Flashcards/.
     const names = new Map<string, string>();
-    const shelf: string[] = [];
-    try {
-      const study = Study.of(ctx);
-      const now = Date.now();
-      for (const d of shelfOf(study.overview(now))) {
-        const cards = study.practice(d.deck, 1, now);
-        if (cards.length > 0 && shelf.indexOf(cards[0].path) < 0) {
-          shelf.push(cards[0].path);
-          names.set(cards[0].path, d.name);
-        }
-      }
-    } catch (e) {
-      // Flashcards/ only.
-    }
-    files = shelf.concat(files.filter((f: string) => shelf.indexOf(f) < 0));
+    const files = this.deckFiles(names);
     const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
     model.names = names;
     // A card swiped away half typed comes back as it was (F11).
@@ -333,6 +398,36 @@ export struct StudyView {
     this.cardClosedOnPurpose = false;
     this.newCard = model;
     this.newCardShown = true;
+  }
+
+  /** The deck files cards can go into, with the shelf decks' names by file in `names`. */
+  private deckFiles(names: Map<string, string>): string[] {
+    const ctx = getContext(this);
+    let files: string[] = [];
+    try {
+      files = LibraryApi.of(ctx).list(DECK_FOLDER, { field: 'name', ascending: true, foldersFirst: true })
+        .map((i: LibraryItem) => i.path)
+        .filter((p: string) => p.endsWith('.md'));
+    } catch (e) {
+      files = [];
+    }
+    // F8 (Ali 2026-11-26): the shelf decks first, each by the note that holds its cards (any tagged
+    // note), then Flashcards/.
+    const shelf: string[] = [];
+    try {
+      const study = Study.of(ctx);
+      const now = Date.now();
+      for (const d of shelfOf(study.overview(now))) {
+        const cards = study.practice(d.deck, 1, now);
+        if (cards.length > 0 && shelf.indexOf(cards[0].path) < 0) {
+          shelf.push(cards[0].path);
+          names.set(cards[0].path, d.name);
+        }
+      }
+    } catch (e) {
+      // Flashcards/ only.
+    }
+    return shelf.concat(files.filter((f: string) => shelf.indexOf(f) < 0));
   }
 
   @Builder
@@ -525,7 +620,21 @@ export struct StudyView {
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
         this.startButton($r('app.string.study_start'), 'studyStart', 40)
         this.actionButton($r('app.string.timer_study_timer'), KIcons.timer, 'studyTimer', () => StudyTimer.start('focus', ''))
-        this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => this.makeCards())
+        if (this.cardsFromNote) {
+          // LRN-16 (f6-m12): from a whole note as drafts first, or with the lasso as before.
+          Column() {
+            this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => {
+              this.makeMenuShown = true;
+            })
+          }
+          .bindMenu(this.makeMenuShown, this.makeCardsMenu(), inkMenu({
+            onDisappear: () => {
+              this.makeMenuShown = false;
+            }
+          }))
+        } else {
+          this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => this.makeCards())
+        }
         if (waitingToday(this.overview) === 0) {
           this.actionButton($r('app.string.study_practice_more'), KIcons.repeat, 'studyPractice',
             () => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
@@ -597,6 +706,37 @@ export struct StudyView {
       HeatmapCard({ counts: this.months, heading: $r('app.string.study_last_3_months') })
     }
     .width('100%')
+  }
+
+  @Builder
+  makeCardsMenu() {
+    Menu() {
+      MenuItem((): void => this.twoLineMenuRow($r('app.string.study_cards_from_note'),
+        $r('app.string.study_cards_drafts_first')))
+        .onClick(() => this.openCardsFromNote())
+        .id('studyCardsFromNote')
+      MenuItem((): void => this.twoLineMenuRow($r('app.string.study_from_handwriting'), undefined))
+        .onClick(() => this.makeCards())
+        .id('studyCardsLasso')
+    }
+  }
+
+  @Builder
+  twoLineMenuRow(label: Resource, detail: Resource | undefined) {
+    Column({ space: 2 }) {
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+      if (detail !== undefined) {
+        Text(detail)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.Center)
+    .constraintSize({ minWidth: 200, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
   }
 
   @Builder
