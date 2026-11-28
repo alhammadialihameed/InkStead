@@ -217,6 +217,8 @@ fun NoteViewsPanel(
     onCopied: (CopiedView) -> Unit = {},
     onOpenSource: (ViewSourceRef) -> Unit = {},
     show: (String, Pair<String, () -> Unit>?) -> Unit = { _, _ -> },
+    /** AUD-26: the view shown, read aloud ("Key points · Pendulum lab"): its Markdown and its name. */
+    onListen: ((String, String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(state) { state.load() }
@@ -245,7 +247,15 @@ fun NoteViewsPanel(
             },
             add = InkAssistAction(stringResource(R.string.ai_views_add)) { state.adding = true },
             moreLabel = stringResource(R.string.more),
-            more = listOf(InkMenuItem.Action(stringResource(R.string.ai_sources), { state.sourcesOpen = true })),
+            more = listOfNotNull(
+                InkMenuItem.Action(stringResource(R.string.ai_sources), { state.sourcesOpen = true }),
+                // AUD-26: Listen reads the view shown, through the core's script of a Markdown text.
+                onListen?.let { listen ->
+                    val shown = view?.takeIf { state.making == null }
+                    val text = state.text
+                    if (shown != null && text != null) InkMenuItem.Action(stringResource(R.string.listen_title), { listen(text, shown.name) }) else null
+                },
+            ),
             modifier = m.testTag("noteViews"),
         ) {
             state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.danger) }

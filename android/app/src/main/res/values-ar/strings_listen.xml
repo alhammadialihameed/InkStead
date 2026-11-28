@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- AUD-26: listen to a note, also as a conversation (f5-m12), as Apple #868 and HarmonyOS #883. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="listen_title">استماع</string>
+    <string name="listen_close">إغلاق</string>
+    <string name="listen_play">تشغيل</string>
+    <string name="listen_pause">إيقاف مؤقت</string>
+    <string name="listen_speed">السرعة</string>
+    <string name="listen_voice">الصوت</string>
+    <string name="listen_save">حفظ كتسجيل</string>
+    <string name="listen_conversation">كمحادثة</string>
+    <string name="listen_conversation_line">صوتان يتحدثان عن الملاحظة</string>
+    <string name="listen_system_voice">النظام، %1$s</string>
+    <string name="listen_voice_n">الصوت %1$d</string>
+    <string name="listen_playing">قيد التشغيل · %1$s من %2$s</string>
+    <string name="listen_of">%1$s من %2$s</string>
+    <string name="listen_written">كُتب من ملاحظاتك على هذا الجهاز، ثم قُرئ بصوتين من النظام.</string>
+    <string name="listen_saved">حُفظ كتسجيل.</string>
+    <string name="listen_nothing">لا يوجد في هذه الملاحظة ما يُقرأ بعد.</string>
+    <string name="listen_no_voice">لا يوجد صوت مثبّت للغة %1$s.</string>
+    <string name="listen_voice_settings">إعدادات الصوت</string>
+    <string name="listen_not_saved">تعذّر حفظ النسخة المنطوقة.</string>
+</resources>
