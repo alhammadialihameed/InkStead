@@ -388,7 +388,9 @@ export struct AskRecordingPanel {
   }
 
   private scrollToEnd(): void {
-    setTimeout(() => this.scroller.scrollEdge(Edge.Bottom), 0);
+    setTimeout(() => {
+      this.scroller.scrollEdge(Edge.Bottom);
+    }, 0);
   }
 
   private c(): ThemeColors {
