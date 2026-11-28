@@ -119,6 +119,7 @@ import { AudioPlayer } from '../audio/AudioPlayer';
 import { NowPlaying } from '../audio/NowPlaying';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
+import { ListenPanel } from '../listen/ListenPanel';
 import { PlayerCapsule } from '../audio/PlayerCapsule';
 import { TranscriptView } from '../speech/TranscriptView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
@@ -422,6 +423,13 @@ export struct NotebookEditor {
 
   // Audio (M5, AUD-01 to AUD-06)
   @State audioPanelOpen: boolean = false;
+  /** AUD-26 Listen (f5-m12): beside the page from md up, a sheet on a phone; one flag, as the audio panel. */
+  @State listenOpen: boolean = false;
+  /** A note view's Markdown and name for Listen from the Views panel; empty for the notebook. */
+  @State listenMarkdown: string = '';
+  @State listenView: string = '';
+  /** Bumped each time Listen opens, so it starts over with what it reads now. */
+  @State listenCount: number = 0;
   @State recordings: RecordingInfo[] = [];
   @State selectedRec: string = '';
   @State audioPlaying: boolean = false;
@@ -1248,6 +1256,39 @@ export struct NotebookEditor {
     })
   }
 
+  /** AUD-26: Listen to the notebook, or to the note view chosen in the Views panel. */
+  @Builder
+  listenBody() {
+    ListenPanel({
+      path: this.notebookPath,
+      title: this.title,
+      notebookId: this.notebookId,
+      markdown: this.listenMarkdown,
+      viewName: this.listenView,
+      openCount: this.listenCount,
+      onClose: () => {
+        this.listenOpen = false;
+      },
+      onSaved: () => this.reloadRecordings()
+    })
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(this.library);
+    return this.notebookPath.length > 0 && ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  /** Listen to the notebook (More › Listen) or to a view (`markdown` and its name, from the Views panel). */
+  private openListen(markdown: string, viewName: string): void {
+    this.controller?.saveNow();
+    this.listenMarkdown = markdown;
+    this.listenView = viewName;
+    this.listenCount++;
+    this.listenOpen = true;
+    this.onePanel('listen');
+  }
+
   /** The audio capsule above the pen tray, or the pill that shows it again (flow 5 R3). */
   @Builder
   playerOverlay() {
@@ -1633,6 +1674,18 @@ export struct NotebookEditor {
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
 
+          // AUD-26 (f5-m12 "Listen to a note"): Listen beside the page from md up; a phone gets it as a sheet.
+          if (this.listenOpen && this.breakpoint !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.listenBody()
+            }
+            .width(AUDIO_PANEL_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
           if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
             this.breakpoint !== Breakpoints.SM) {
             Column() {
@@ -1808,6 +1861,16 @@ export struct NotebookEditor {
         // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
         if (this.breakpoint === Breakpoints.SM && this.audioPanelOpen) {
           this.toggleAudioPanel();
+        }
+      }
+    }))
+    .bindSheet(this.listenOpen && this.breakpoint === Breakpoints.SM, this.listenBody(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.breakpoint === Breakpoints.SM) {
+          this.listenOpen = false;
         }
       }
     }))
@@ -2498,6 +2561,10 @@ export struct NotebookEditor {
           if (copy !== null) {
             this.controller?.applyViewCopy(copy);
           }
+        },
+        onListen: (markdown: string, viewName: string) => {
+          this.viewsOpen = false;
+          this.openListen(markdown, viewName);
         }
       })
     }
@@ -2921,6 +2988,11 @@ export struct NotebookEditor {
           this.controller?.saveNow();
           this.viewsOpen = true;
         } });
+    }
+    // AUD-26 (f5-m12): the notebook read aloud with the device's voices; "As a conversation" is inside, behind AI.
+    if (this.listenShows()) {
+      work.push({ id: 'moreListen', label: $r('app.string.listen_title'), icon: IconPaths.speaker, danger: false,
+        shortcut: '', action: () => this.openListen('', '') });
     }
     // Between Recordings and Read mode, as `e2-more` has it.
     work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
@@ -4860,6 +4932,9 @@ export struct NotebookEditor {
     }
     if (keep !== 'audio' && this.audioPanelOpen) {
       this.audioPanelOpen = false;
+    }
+    if (keep !== 'listen' && this.listenOpen) {
+      this.listenOpen = false;
     }
   }
 
