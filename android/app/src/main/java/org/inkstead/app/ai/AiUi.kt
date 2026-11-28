@@ -119,6 +119,17 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore) {
             runCatching { s.aiState.shows(AiSwitch.NoteViews) && s.engineConfig(null).engine != EngineKind.Off }.getOrDefault(false)
         } == true
 
+    /** Whether "Make cards from a note" shows (LRN-16: AI on, its card switch on, an engine chosen for cards). */
+    val makesCards: Boolean
+        get() = service?.let { s ->
+            AiSwitchEvents.version
+            runCatching { s.aiState.shows(AiSwitch.GenerateCards) && s.engineConfig(AiFeature.Quiz).engine != EngineKind.Off }.getOrDefault(false)
+        } == true
+
+    /** The key of the engine chosen for [feature] on this device, or null (the local model needs none). */
+    fun keyFor(feature: AiFeature): String? =
+        service?.let { s -> runCatching { keys.key(s.keyId(s.engineConfig(feature))) }.getOrNull() }
+
     /** Whether Ask about a selection shows (AUD-22: AI on, its switch on, an engine chosen). */
     val asksAboutSelections: Boolean
         get() = service?.let { s ->
