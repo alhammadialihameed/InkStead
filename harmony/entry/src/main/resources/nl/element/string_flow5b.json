@@ -55,6 +55,94 @@
     {
       "name": "search_show_results",
       "value": "%s resultaten tonen"
+    },
+    {
+      "name": "audio_options",
+      "value": "Afspeelopties"
+    },
+    {
+      "name": "audio_hide_player",
+      "value": "Speler verbergen"
+    },
+    {
+      "name": "audio_show_player",
+      "value": "Speler tonen"
+    },
+    {
+      "name": "audio_show_ink",
+      "value": "Inkt tijdens het afspelen"
+    },
+    {
+      "name": "audio_hint_follow",
+      "value": "Wat je in de laatste 3 seconden schreef, licht op."
+    },
+    {
+      "name": "audio_hint_dim",
+      "value": "Inkt die je nog niet had geschreven, is vaag."
+    },
+    {
+      "name": "audio_hint_build",
+      "value": "Alleen de inkt tot nu toe is te zien, de pagina vult zich."
+    },
+    {
+      "name": "audio_hint_off",
+      "value": "Alleen geluid, de pagina blijft zoals ze is."
+    },
+    {
+      "name": "audio_skip_silence",
+      "value": "Stiltes overslaan"
+    },
+    {
+      "name": "audio_position",
+      "value": "Positie"
+    },
+    {
+      "name": "audio_mark_at",
+      "value": "Gemarkeerd moment %d op %s"
+    },
+    {
+      "name": "transcript_close",
+      "value": "Transcript sluiten"
+    },
+    {
+      "name": "transcript_made",
+      "value": "Op dit apparaat · %s · %s"
+    },
+    {
+      "name": "transcript_still",
+      "value": "Nog bezig met uitschrijven, %s klaar"
+    },
+    {
+      "name": "transcript_speakers",
+      "value": "Sprekers"
+    },
+    {
+      "name": "transcript_tap_to_name",
+      "value": "Tik om te benoemen"
+    },
+    {
+      "name": "transcript_name_speaker",
+      "value": "Geef deze spreker een naam"
+    },
+    {
+      "name": "transcript_speaker_name",
+      "value": "Naam van de spreker"
+    },
+    {
+      "name": "transcript_suggest_teacher",
+      "value": "Docent"
+    },
+    {
+      "name": "transcript_suggest_me",
+      "value": "Ik"
+    },
+    {
+      "name": "transcript_suggest_guest",
+      "value": "Gast"
+    },
+    {
+      "name": "transcript_speaker_talks",
+      "value": "%s praat in %s van deze opname."
     }
   ]
 }
