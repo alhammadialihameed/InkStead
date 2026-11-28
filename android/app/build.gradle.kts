@@ -408,7 +408,8 @@ val copyRenderAssets = tasks.register<Sync>("copyRenderAssets") {
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
-    compileSdk = 36
+    // 37: androidx.appfunctions 1.0.0 (ORG-20) asks for it (developer.android.com/ai/appfunctions/add-appfunctions). targetSdk stays 36.
+    compileSdk = 37
     // The NDK that strips the native libraries of a release (scripts/bundle-release.sh passes the
     // one the core was built with); without it AGP looks for its own default and packs them
     // unstripped.
