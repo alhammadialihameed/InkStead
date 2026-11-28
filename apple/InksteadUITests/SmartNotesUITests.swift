@@ -19,7 +19,8 @@ final class SmartNotesUITests: XCTestCase {
         app.launchArguments += arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        // The open Duo is phone idiom with the tablet shell: no Notes tab there, the library home is the card's place.
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
