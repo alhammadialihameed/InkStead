@@ -22,6 +22,7 @@ import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
+import { Breakpoints } from '../common/Breakpoints';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C'; // ink-content: the camera view: dark desk and labels over the live picture
@@ -53,6 +54,7 @@ export struct ScanView {
   @State stageH: number = 0;
   @State saveOpen: boolean = false;
   @State discardOpen: boolean = false;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   /** The crop corner the nudge bar moves (-1: none). */
   @State nudgeCorner: number = -1;
   @State dest: ScanDestination = 'pdf';
@@ -354,21 +356,9 @@ export struct ScanView {
     .height('100%')
   }
 
+  /** Flow 10 C8 (Ali, 27 Nov 2026): the review subtitle is the page count only ("4 pages"). */
   private subtitle(): string {
-    const pages = this.plural($r('app.plural.sc_pages'), this.pages.length);
-    if (this.target !== undefined) {
-      try {
-        return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_notebook').id, pages, isolate(this.target.title));
-      } catch (e) {
-        return pages;
-      }
-    }
-    const folder = this.folder.length > 0 ? this.folder : this.text($r('app.string.sc_all_notes'), 'All notes');
-    try {
-      return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_pdf').id, pages, isolate(folder));
-    } catch (e) {
-      return pages;
-    }
+    return this.plural($r('app.plural.sc_pages'), this.pages.length);
   }
 
   private plural(res: Resource, n: number): string {
@@ -1151,6 +1141,7 @@ export struct ScanView {
 
   @Builder
   discardDialog() {
+    // Flow 10 C7 (Ali, 27 Nov 2026): a bottom sheet with Discard first on phones; a dialog on tablets.
     Column() {
       Column({ space: Spacing.s3 }) {
         Text(this.plural($r('app.plural.sc_discard_title'), this.pages.length))
@@ -1158,37 +1149,64 @@ export struct ScanView {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
         Text($r('app.string.sc_discard_body')).fontSize(TypeSize.body).fontColor(this.c().onSurfaceMuted)
-        Row({ space: Spacing.s3 }) {
-          Blank()
-          InkButton({
-            label: $r('app.string.sc_keep'),
-            variant: InkButtonVariant.QUIET,
-            onTap: () => {
-              this.discardOpen = false;
-            }
-          })
-          InkButton({
-            label: $r('app.string.sc_discard'),
-            variant: InkButtonVariant.QUIET_DANGER,
-            controlId: 'scanDiscardConfirm',
-            onTap: () => {
-              this.discardOpen = false;
-              this.onClose();
-            }
-          })
+        if (Breakpoints.isPhone(this.breakpoint)) {
+          Column({ space: Spacing.s2 }) {
+            InkButton({
+              label: $r('app.string.sc_discard'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              fill: true,
+              controlId: 'scanDiscardConfirm',
+              onTap: () => {
+                this.discardOpen = false;
+                this.onClose();
+              }
+            })
+            InkButton({
+              label: $r('app.string.sc_keep'),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'scanDiscardKeep',
+              onTap: () => {
+                this.discardOpen = false;
+              }
+            })
+          }
+          .width('100%')
+        } else {
+          Row({ space: Spacing.s3 }) {
+            Blank()
+            InkButton({
+              label: $r('app.string.sc_keep'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'scanDiscardKeep',
+              onTap: () => {
+                this.discardOpen = false;
+              }
+            })
+            InkButton({
+              label: $r('app.string.sc_discard'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              controlId: 'scanDiscardConfirm',
+              onTap: () => {
+                this.discardOpen = false;
+                this.onClose();
+              }
+            })
+          }
+          .width('100%')
         }
-        .width('100%')
       }
       .width('100%')
-      .constraintSize({ maxWidth: 440 })
+      .constraintSize({ maxWidth: Breakpoints.isPhone(this.breakpoint) ? '100%' : 440 })
       .padding(Spacing.s6)
       .backgroundColor(this.c().surfaceRaised)
-      .borderRadius(24)
+      .borderRadius(Breakpoints.isPhone(this.breakpoint) ?
+        { topLeft: 24, topRight: 24, bottomLeft: 0, bottomRight: 0 } : 24)
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center)
+    .justifyContent(Breakpoints.isPhone(this.breakpoint) ? FlexAlign.End : FlexAlign.Center)
     .backgroundColor(this.c().scrim)
   }
 }
