@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import GameController
 import UIKit
 
 /// What the canvas asks of the editor. The editor model implements it and
@@ -293,6 +294,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     private var timedFocusContainer: UIFocusItemContainer?
 
     override var focusItemContainer: UIFocusItemContainer? {
+        // With `-perf.pinchSplits`: with no hardware keyboard nothing on the canvas can take the focus, so UIKit's
+        // focus pass (every ~2 s after a scroll or a pinch, #261) doesn't search it. A keyboard brings it back.
+        if PinchSplits.on, GCKeyboard.coalesced == nil { return nil }
         guard FrameClock.shared.isMeasuring, let own = super.focusItemContainer else { return super.focusItemContainer }
         if timedFocusContainer == nil { timedFocusContainer = FrameClock.shared.timedFocusItems(own) }
         return timedFocusContainer
@@ -680,6 +684,13 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         pageView.refreshSharp()
     }
 
+    /// The scroll view's insets, set only when they change with `-perf.pinchSplits`: centerPage runs on every frame of
+    /// a pinch, and each set lays the scroll view out again even with the same insets (#181).
+    private func setInsets(_ insets: UIEdgeInsets) {
+        if PinchSplits.on, scrollView.contentInset == insets { return }
+        scrollView.contentInset = insets
+    }
+
     private func centerPage() {
         guard !isWhiteboard else { return }
         if isHorizontalFlow, let slots = flow?.slots, let leftmost = slots.min(by: { $0.minX < $1.minX }),
@@ -688,10 +699,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // pages centred above the tool tray.
             let zoom = scrollView.zoomScale
             let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
-            scrollView.contentInset = UIEdgeInsets(
+            setInsets(UIEdgeInsets(
                 top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
                 bottom: vertical + bottomClearance + keyboardOverlap, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
-            )
+            ))
             return
         }
         let content = CGSize(width: contentSize.width * scrollView.zoomScale, height: contentSize.height * scrollView.zoomScale)
@@ -699,7 +710,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
+        setInsets(UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal))
     }
 
     /// Scrolls so the page point is in the middle of the view.
@@ -1980,6 +1991,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func updateResolution(zoom: CGFloat) {
         zoomDidChange(zoom)
         let wanted = scale(forZoom: zoom, size: whiteboard ? wantedRenderRect.size : bounds.size)
+        // With `-perf.pinchSplits` the selection is drawn with the sharp part, in a later frame.
+        var selectionLater = false
         if whiteboard {
             renderScale = wanted
             renderRect = wantedRenderRect
@@ -2002,10 +2015,21 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 self.renderScale = self.scale(forZoom: self.zoom, size: self.bounds.size)
                 Perf.measure("render: after the zoom") { self.renderAll(sharpAfterFrame: true) }
             }
+        } else if PinchSplits.on {
+            selectionLater = true
+            // With `-perf.pinchSplits`: a small zoom change keeps its bitmap for the frame the pinch ends in; the
+            // sharp part and the selection come in the next (#181).
+            sharpTicket += 1
+            let ticket = sharpTicket
+            FrameClock.shared.inFrameAfterNext { [weak self] in
+                guard let self, self.sharpTicket == ticket else { return }
+                Perf.measure("render: sharp after the zoom") { self.renderSharp() }
+                if !self.selection.isEmpty { self.renderSelectionContent() }
+            }
         } else {
             renderSharp()
         }
-        if !selection.isEmpty { renderSelectionContent() }
+        if !selection.isEmpty, !selectionLater { renderSelectionContent() }
         updateSelectionBox()
         textEditor?.contentScaleFactor = max(traitCollection.displayScale, 1) * max(zoom, 1)
     }

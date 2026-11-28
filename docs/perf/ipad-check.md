@@ -97,3 +97,13 @@ That is all. Say where the files are; they are read with `xcrun xctrace export` 
 - **#183, Back and opening a notebook.** `open notebook took` and `back took` in the log; the budgets are 200 ms and
   100 ms. On the simulator they take 35 and 32 ms, and the worst frame while a notebook opens is 67 to 90 ms.
 - **#182, writing.** The ink latency in the log (`ink latency p50`), per 2 s; the budget is a median of one frame.
+- **#181 with and without `-perf.pinchSplits`.** Trace step c twice on the same build, once as is and once with the
+  launch argument `-perf.pinchSplits`; it can go with `-perf.pageSplits` (#180, step b) in the same run, one trace each
+  way. The flag turns on three splits, which stay off until these numbers show they help:
+  - a small zoom change keeps its bitmap for the frame the pinch ends in; the sharp part and the selection come in the
+    next frame (`render: sharp after the zoom` in the log);
+  - the scroll view's insets are set only when they change, not on every frame of the pinch;
+  - with no hardware keyboard the canvas leaves UIKit's focus search, so the focus pass (#261) skips it. Compare the
+    `updateFocusIfNeeded` time in the Time Profiler with and without, and check keyboard navigation with a keyboard
+    attached (it should be unchanged: the canvas joins the search again).
+  Compare the late frames in Animation Hitches over the three pinches and the few seconds after each.
