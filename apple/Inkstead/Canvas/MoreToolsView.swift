@@ -23,6 +23,18 @@ struct MoreToolsView: View {
     private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                // The toolbar's tools that don't fit a narrow window's tray
+                // (`-tray.narrowMode more`), unless a section below has them already.
+                if !overflow.isEmpty {
+                    section(DL.tr("On the toolbar")) {
+                        ForEach(overflow) { item in
+                            tile(icon: item.icon, title: item.title, id: item.accessibilityID, selected: model.tool == item.editorTool) {
+                                if let tool = item.editorTool { model.selectTool(tool) }
+                                onDone()
+                            }
+                        }
+                    }
+                }
                 section(CanvasL10n.tr("Pens")) {
                     ForEach([InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape]) { pen in
                         tile(icon: InkIcon.forTool(pen), title: pen.name, id: "tool.\(pen.rawValue)", selected: model.tool == .pen(pen)) {
@@ -110,7 +122,16 @@ struct MoreToolsView: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    /// The pens and tools this panel lists in its own sections.
+    private static let ownTools: [EditorTool] =
+        [InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape].map { EditorTool.pen($0) }
+        + [.shape, .text, .connector, .space, .laser]
+
+    private var overflow: [ToolbarTool] {
+        model.trayOverflow.filter { item in item.editorTool.map { !Self.ownTools.contains($0) } ?? false }
+    }
+
+        private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             Text(verbatim: title)
                 .font(.footnote.weight(.semibold))

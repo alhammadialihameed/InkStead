@@ -86,7 +86,7 @@ extension NotebookEditorModel {
     /// Whether the active tool is not on the toolbar, so the "More tools"
     /// slot stands for it.
     var toolIsOffBar: Bool {
-        !toolbarTools.contains { $0.editorTool == tool }
+        !toolbarTools.contains { $0.editorTool == tool } || trayOverflow.contains { $0.editorTool == tool }
     }
 
     /// The icon of the active tool, for the slot standing in for it.

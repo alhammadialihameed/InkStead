@@ -287,6 +287,9 @@ final class NotebookEditorModel {
     var showsZoomWindow = false
     var canvasSheet: CanvasSheet?
     var showsMoreTools = false
+    /// The toolbar's tools that don't fit a narrow window's tray, shown in More tools
+    /// (`-tray.narrowMode more`).
+    var trayOverflow: [ToolbarTool] = []
     var showsSqueezePalette = false
     var squeezePoint: CGPoint?
     var measurement: InkMeasurement?

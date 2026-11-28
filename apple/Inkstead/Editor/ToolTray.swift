@@ -17,6 +17,8 @@ struct ToolTray: View {
     /// The rail's own height, so a side rail hugs its tools.
     @State private var railHeight: CGFloat = 0
     @State private var showsCustomize = false
+    /// How many tools of the row are in More tools now (`-tray.narrowMode more`).
+    @State private var hiddenCount = 0
 
     private var display: DisplaySettings { DisplaySettings.shared }
 
@@ -31,17 +33,23 @@ struct ToolTray: View {
                 .scrollBounceBehavior(.basedOnSize, axes: .vertical)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxHeight: railHeight > 0 ? railHeight : nil)
-            } else {
-                // The row scrolls sideways when it doesn't fit (the page panel open, a
-                // narrow window, the eraser or tape options). With a fixed width it
-                // pushed the whole editor wider than the screen.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    row
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+            } else if TrayNarrowMode.current == .more {
+                // A narrow window (Split View, Slide Over): the last tools move into More
+                // tools until the row fits (HIG, Toolbars). Only when it doesn't fit with
+                // every tool in More (the eraser's or tape's options) does the row scroll.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(0..<max(barTools.count, 1), id: \.self) { hidden in
+                        row(hiding: hidden)
+                            .fixedSize()
+                            .onAppear { showOverflow(hidden) }
+                    }
+                    scrollingRow(hiding: barTools.count)
+                        .onAppear { showOverflow(barTools.count) }
                 }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
+                .onChange(of: barTools) { showOverflow(hiddenCount) }
+                .onDisappear { model.trayOverflow = [] }
+            } else {
+                scrollingRow(hiding: 0)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -97,11 +105,39 @@ struct ToolTray: View {
         }
     }
 
+    /// The row scrolls sideways when it doesn't fit (the page panel open, a narrow window, the
+    /// eraser or tape options). With a fixed width it pushed the whole editor wider than the
+    /// screen.
+    private func scrollingRow(hiding hidden: Int) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            row(hiding: hidden)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
+    }
+
+    /// The tools on the bar, without the More tools slot.
+    private var barTools: [ToolbarTool] { model.toolbarTools.filter { $0.editorTool != nil } }
+
+    /// The last `hidden` tools of the bar go into More tools (`-tray.narrowMode more`).
+    private func showOverflow(_ hidden: Int) {
+        hiddenCount = hidden
+        let overflow = Array(barTools.suffix(hidden))
+        if model.trayOverflow != overflow { model.trayOverflow = overflow }
+    }
+
     /// The tools of the tray; More tools comes last, after the colors (e2-write), so `more` picks
-    /// either the tools or that one slot.
+    /// either the tools or that one slot. `hidden` leaves the last tools out: they are in More
+    /// tools, which then shows even when the toolbar has no slot for it.
     @ViewBuilder
-    private func toolButtons(vertical: Bool, more: Bool = false) -> some View {
-        ForEach(model.toolbarTools.filter { ($0.editorTool == nil) == more }) { item in
+    private func toolButtons(vertical: Bool, more: Bool = false, hiding hidden: Int = 0) -> some View {
+        let slots = model.toolbarTools.filter { $0.editorTool == nil }
+        let items = more
+            ? (slots.isEmpty && hidden > 0 ? [ToolbarTool.more] : slots)
+            : Array(barTools.dropLast(hidden))
+        ForEach(items) { item in
             if item.editorTool == nil {
                 // The editor-specific slot: the M4 pens and tools, and any tool
                 // left off the toolbar (design/app-frame.md).
@@ -129,9 +165,9 @@ struct ToolTray: View {
         }
     }
 
-    private var row: some View {
+    private func row(hiding hidden: Int) -> some View {
         HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
-            toolButtons(vertical: false)
+            toolButtons(vertical: false, hiding: hidden)
 
             Rectangle()
                 .fill(colors.outline)
@@ -141,7 +177,7 @@ struct ToolTray: View {
             trailing
                 .frame(height: 60)
 
-            toolButtons(vertical: false, more: true)
+            toolButtons(vertical: false, more: true, hiding: hidden)
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.bottom, Tokens.Spacing.s2)
