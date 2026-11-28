@@ -10,7 +10,12 @@ final class EpubReaderUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    /// The reader in its iPhone layout: below 560 pt wide. Not the device: the open Duo's reader spans both halves in
+    /// the iPad layout (as the PDF reader, r20b).
+    @MainActor
+    private func isPhone(_ app: XCUIApplication) -> Bool {
+        app.windows.firstMatch.frame.width < 560
+    }
 
     @MainActor
     private func launch() -> XCUIApplication {
@@ -125,8 +130,8 @@ final class EpubReaderUITests: XCTestCase {
 
     @MainActor
     func testTheIPhoneBookHasTheBottomBar() throws {
-        guard isPhone else { throw XCTSkip("the Reader tools bar is the iPhone layout") }
         let app = launch()
+        guard isPhone(app) else { throw XCTSkip("the Reader tools bar is the iPhone layout") }
         try openBook(app)
         let window = app.windows.firstMatch.frame
         for id in ["epub.contents", "epub.search", "epub.typography", "epub.bookmark", "epub.more"] {
