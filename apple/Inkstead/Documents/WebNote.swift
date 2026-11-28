@@ -144,11 +144,11 @@ enum WebNoteSaver {
         }.value
     }
 
-    /// "Refresh from the web": the page's text now, to compare before replacing.
-    static func refreshed(_ path: String, backend: LibraryBackend) async throws -> String {
+    /// "Refresh from the web": the note's text with the page's changes merged in, to show before applying.
+    static func merged(_ path: String, backend: LibraryBackend) async throws -> WebNoteMerge {
         guard let documents = backend.documents else { throw DocumentImportError.invalidAddress }
         return try await Task.detached(priority: .userInitiated) {
-            try documents.refreshWebNote(path)
+            try documents.mergeWebNote(path)
         }.value
     }
 }
@@ -179,6 +179,8 @@ struct WebNoteRefreshBar: View {
 /// "The page changed" (`f4-m12` "Refresh from the web"): what differs, Keep mine or Update the note.
 struct WebNoteChangesSheet: View {
     let savedOn: String?
+    /// "N paragraphs differ", as the core counted them.
+    let count: Int
     let changes: [WebNoteText.Change]
     let onKeep: () -> Void
     let onUpdate: () -> Void
@@ -236,7 +238,6 @@ struct WebNoteChangesSheet: View {
     }
 
     private var summary: String {
-        let count = changes.count
         if let savedOn {
             return L10n.tr("\(count) paragraphs differ from what you saved on \(savedOn).")
         }

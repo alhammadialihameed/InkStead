@@ -467,12 +467,10 @@ struct MarkdownEditorView: View {
                 // Inside the inset, so the toast sits above the formatting bar.
                 .libraryToast(store)
                 .sheet(item: $webRefresh) { refresh in
-                    WebNoteChangesSheet(savedOn: WebNoteText.saved(model.text), changes: refresh.changes,
-                                        onKeep: { webRefresh = nil }) {
-                        // The old text stays in version history.
-                        let all = NSRange(location: 0, length: (model.text as NSString).length)
-                        model.replaceQuietly(range: all, with: refresh.text)
-                        model.saveNow()
+                    WebNoteChangesSheet(savedOn: WebNoteText.saved(model.text), count: refresh.count,
+                                        changes: refresh.changes, onKeep: { webRefresh = nil }) {
+                        // Merged by the core; the old text stays in version history.
+                        model.applyWebUpdate(refresh.text)
                         webRefresh = nil
                     }
                 }
@@ -513,12 +511,12 @@ struct MarkdownEditorView: View {
         Task { @MainActor in
             defer { refreshingWeb = false }
             do {
-                let now = try await WebNoteSaver.refreshed(path, backend: library)
-                let changes = WebNoteText.changes(saved: saved, now: now)
-                if changes.isEmpty {
+                let merged = try await WebNoteSaver.merged(path, backend: library)
+                if merged.paragraphsDiffer == 0 || merged.text == saved {
                     store.show(L10n.tr("The page has not changed since you saved it."))
                 } else {
-                    webRefresh = WebRefresh(text: now, changes: changes)
+                    webRefresh = WebRefresh(text: merged.text, count: merged.paragraphsDiffer,
+                                            changes: WebNoteText.changes(saved: saved, now: merged.text))
                 }
             } catch {
                 store.show(WebNoteText.failure("\(error) \(error.userMessage)") == .offline
@@ -1435,6 +1433,9 @@ extension MarkdownEditorView {
 /// The page's text now and what differs from the saved note (DOC-16 "Refresh from the web").
 struct WebRefresh: Identifiable {
     let id = UUID()
+    /// The note's text with the page's changes merged in.
     var text: String
+    /// "N paragraphs differ", as the core counted them.
+    var count: Int
     var changes: [WebNoteText.Change]
 }

@@ -663,6 +663,10 @@ final class CoreNoteBackend: NoteBackend {
         note.setText(text: text)
     }
 
+    func setTextInParts(_ text: String) throws {
+        note.setTextInParts(text: text)
+    }
+
     @discardableResult
     func undo() throws -> Bool {
         note.undo()

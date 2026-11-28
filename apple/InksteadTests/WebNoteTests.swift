@@ -41,6 +41,33 @@ final class WebNoteTests: XCTestCase {
         XCTAssertEqual(WebNoteText.changes(saved: saved, now: now), [WebNoteText.Change(removed: "", added: "A new paragraph.")])
     }
 
+    /// "Update the note" applies the core's merge part by part: the note
+    /// takes the merged text, it is saved, and one Undo brings back what was there.
+    @MainActor
+    func testUpdateTheNoteIsOneUndoStep() throws {
+        let library = StubLibraryBackend()
+        let entry = try library.createNote(in: "", title: "Pendulum")
+        let note = try library.openNote(entry.path)
+        try note.setText(saved)
+        try note.save()
+        let model = try MarkdownEditorModel(library: library, path: entry.path)
+        let merged = saved.replacingOccurrences(of: "For small swings", with: "For swings under about 15°")
+        model.applyWebUpdate(merged)
+        XCTAssertEqual(model.text, merged)
+        XCTAssertEqual(try library.openNote(entry.path).text(), merged, "saved at once")
+        model.undo()
+        XCTAssertEqual(model.text, saved)
+    }
+
+    /// Without the core nothing is fetched: the merge fails as offline, and the note is untouched.
+    func testTheStubMergeIsOffline() throws {
+        let library = StubLibraryBackend()
+        let documents = try XCTUnwrap(library.documents)
+        XCTAssertThrowsError(try documents.mergeWebNote("Web/Pendulum.md")) {
+            XCTAssertEqual(WebNoteText.failure("\($0) \($0.userMessage)"), .offline)
+        }
+    }
+
     func testTheCoresFailuresAreTold() {
         XCTAssertEqual(WebNoteText.failure("no-readable-part: mostly script"), .noReadablePart)
         XCTAssertEqual(WebNoteText.failure("network: timed out"), .offline)
