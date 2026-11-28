@@ -195,19 +195,18 @@ impl SyncConfig {
     ///   keystore when there is one: written, read back and compared, and only then taken out of the file. Any
     ///   failure leaves the file as it was, to try again next time.
     /// - No secrets in the file: they come from the keystore. When it has none (it was reset) this is
-    ///   [`Error::SecretsMissing`]: new keys are never made here, they would orphan the library.
+    ///   [`Error::SecretsMissing`]: new keys are never made here, they would orphan the library. A keystore that
+    ///   cannot be read yet (before the first unlock) is [`Error::SecretsUnavailable`], to try again later.
     pub(crate) fn load_with(
         data_dir: &Path,
         store: Option<&dyn crate::secrets::SecretStore>,
     ) -> Result<Option<Self>> {
         let path = Self::path(data_dir);
         let mut cfg: Self = match fs::read(&path) {
-            Ok(bytes) => {
-                serde_json::from_slice(&bytes).map_err(|source| Error::Json {
-                    path: path.clone(),
-                    source,
-                })?
-            }
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|source| Error::Json {
+                path: path.clone(),
+                source,
+            })?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e).at(&path),
         };
@@ -222,7 +221,11 @@ impl SyncConfig {
             }
             return Ok(Some(cfg));
         }
-        let blob = store.and_then(|s| s.get(&name)).ok_or(Error::SecretsMissing)?;
+        let blob = match store.map(|s| s.get(&name)) {
+            Some(crate::secrets::SecretRead::Found(blob)) => blob,
+            Some(crate::secrets::SecretRead::Unavailable) => return Err(Error::SecretsUnavailable),
+            Some(crate::secrets::SecretRead::NotFound) | None => return Err(Error::SecretsMissing),
+        };
         let secrets: Secrets = serde_json::from_slice(&blob).map_err(|source| Error::Json {
             path: path.clone(),
             source,
@@ -270,7 +273,10 @@ impl SyncConfig {
     }
 
     /// Sync turned off: the file and the keystore's item go.
-    pub(crate) fn remove_with(data_dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> Result<()> {
+    pub(crate) fn remove_with(
+        data_dir: &Path,
+        store: Option<&dyn crate::secrets::SecretStore>,
+    ) -> Result<()> {
         if let Some(store) = store {
             store.remove(&crate::secrets::name("sync", data_dir));
         }
@@ -330,6 +336,11 @@ mod secret_store_tests {
         (tmp, dir)
     }
 
+    /// The keystore's copy of the library's secrets, read directly.
+    fn item(store: &MemoryStore) -> Option<Vec<u8>> {
+        store.items.lock().unwrap().get("sync/lib-1").cloned()
+    }
+
     fn file_json(dir: &Path) -> serde_json::Value {
         serde_json::from_slice(&fs::read(SyncConfig::path(dir)).unwrap()).unwrap()
     }
@@ -348,14 +359,26 @@ mod secret_store_tests {
         let store = MemoryStore::default();
         let loaded = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
         assert!(same_secrets(&loaded, &cfg), "the keys changed on the way");
-        assert!(store.get("sync/lib-1").is_some(), "not in the keystore");
+        assert!(item(&store).is_some(), "not in the keystore");
         let file = file_json(&dir);
-        assert_eq!(file["device_seed"], "", "the file still holds the device seed");
+        assert_eq!(
+            file["device_seed"], "",
+            "the file still holds the device seed"
+        );
         assert_eq!(file["box_seed"], "");
         assert_eq!(file["shared"]["identity_seed"], "");
-        assert_eq!(file["shared"]["recovery_secret"], "", "the recovery secret stayed in the file");
-        assert!(file["shared"]["keys"].as_object().unwrap().is_empty(), "the library keys stayed in the file");
-        assert_eq!(file["shared"]["library_id"], "lib-1", "the rest of the file went");
+        assert_eq!(
+            file["shared"]["recovery_secret"], "",
+            "the recovery secret stayed in the file"
+        );
+        assert!(
+            file["shared"]["keys"].as_object().unwrap().is_empty(),
+            "the library keys stayed in the file"
+        );
+        assert_eq!(
+            file["shared"]["library_id"], "lib-1",
+            "the rest of the file went"
+        );
     }
 
     #[test]
@@ -366,12 +389,20 @@ mod secret_store_tests {
         let store = MemoryStore::default();
         let first = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
         let file = fs::read(SyncConfig::path(&dir)).unwrap();
-        let item = store.get("sync/lib-1").unwrap();
+        let kept = item(&store).unwrap();
 
         let second = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
         assert!(same_secrets(&first, &second));
-        assert_eq!(fs::read(SyncConfig::path(&dir)).unwrap(), file, "the file changed on a second load");
-        assert_eq!(store.get("sync/lib-1").unwrap(), item, "the item changed on a second load");
+        assert_eq!(
+            fs::read(SyncConfig::path(&dir)).unwrap(),
+            file,
+            "the file changed on a second load"
+        );
+        assert_eq!(
+            item(&store).unwrap(),
+            kept,
+            "the item changed on a second load"
+        );
     }
 
     #[test]
@@ -383,7 +414,11 @@ mod secret_store_tests {
         store.refuse.store(true, Ordering::SeqCst);
         let loaded = SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
         assert!(same_secrets(&loaded, &cfg));
-        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed), "the file lost its keys");
+        assert_eq!(
+            file_json(&dir)["device_seed"],
+            b64_encode(&cfg.device_seed),
+            "the file lost its keys"
+        );
 
         // Next launch the keystore takes them.
         store.refuse.store(false, Ordering::SeqCst);
@@ -399,7 +434,11 @@ mod secret_store_tests {
         let store = MemoryStore::default();
         store.forget.store(true, Ordering::SeqCst);
         SyncConfig::load_with(&dir, Some(&store)).unwrap().unwrap();
-        assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed), "moved without reading back");
+        assert_eq!(
+            file_json(&dir)["device_seed"],
+            b64_encode(&cfg.device_seed),
+            "moved without reading back"
+        );
     }
 
     #[test]
@@ -413,7 +452,7 @@ mod secret_store_tests {
         assert!(matches!(err, Error::SecretsMissing), "{err}");
         // The file is untouched: the recovery code can still rejoin this library.
         assert_eq!(file_json(&dir)["shared"]["library_id"], "lib-1");
-        assert!(store.get("sync/lib-1").is_none(), "keys were made up");
+        assert!(item(&store).is_none(), "keys were made up");
     }
 
     #[test]
@@ -451,7 +490,7 @@ mod secret_store_tests {
         let store = MemoryStore::default();
         config().save_with(&dir, Some(&store)).unwrap();
         SyncConfig::remove_with(&dir, Some(&store)).unwrap();
-        assert!(store.get("sync/lib-1").is_none());
+        assert!(item(&store).is_none());
         assert!(!SyncConfig::path(&dir).exists());
     }
 
@@ -478,11 +517,72 @@ mod secret_store_tests {
         let dir = lib.data_dir().unwrap();
         drop(lib);
         // Saved through a keystore that has since been reset: the file holds no keys, and no keystore has them.
-        config().save_with(&dir, Some(&MemoryStore::default())).unwrap();
+        config()
+            .save_with(&dir, Some(&MemoryStore::default()))
+            .unwrap();
 
         let lib = crate::library::Library::open_shared(&root, options()).unwrap();
-        assert!(lib.sync_secrets_missing(), "the app is not told to offer the recovery code");
+        assert!(
+            lib.sync_secrets_missing(),
+            "the app is not told to offer the recovery code"
+        );
         assert_eq!(lib.sync_status().state, crate::sync::SyncState::Error);
         assert_eq!(file_json(&dir)["device_seed"], "", "keys were made up");
+
+        // Turning sync on again would make new keys and orphan the library: refused, and the file stays as it was.
+        let before = fs::read(SyncConfig::path(&dir)).unwrap();
+        let err = lib.enable_sync("", "iPad", "ipados").unwrap_err();
+        assert!(matches!(err, Error::SecretsMissing), "{err}");
+        assert_eq!(
+            fs::read(SyncConfig::path(&dir)).unwrap(),
+            before,
+            "new keys were saved over the lost ones"
+        );
+        assert!(lib.sync_engine().is_none());
+    }
+
+    #[test]
+    fn a_locked_keystore_is_not_lost_keys() {
+        let (_tmp, dir) = data_dir();
+        let store = MemoryStore::default();
+        config().save_with(&dir, Some(&store)).unwrap();
+        let kept = item(&store);
+
+        // Before the first unlock: unavailable, not missing (no recovery code offered, sync tries again later).
+        store.locked.store(true, Ordering::SeqCst);
+        let err = SyncConfig::load_with(&dir, Some(&store)).unwrap_err();
+        assert!(matches!(err, Error::SecretsUnavailable), "{err}");
+
+        store.locked.store(false, Ordering::SeqCst);
+        assert_eq!(
+            SyncConfig::load_with(&dir, Some(&store))
+                .unwrap()
+                .unwrap()
+                .device_seed,
+            vec![4; 32]
+        );
+        assert_eq!(item(&store), kept);
+    }
+
+    #[test]
+    fn a_config_change_is_saved_and_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = crate::library::OpenOptions {
+            app_data_dir: Some(tmp.path().join("app")),
+            ..Default::default()
+        };
+        let lib =
+            crate::library::Library::open_shared(tmp.path().join("library"), options).unwrap();
+        lib.enable_sync("", "iPad", "ipados").unwrap();
+        let engine = lib.sync_engine().unwrap();
+
+        engine
+            .update_config(|c| c.device_name = "Study iPad".into())
+            .unwrap();
+        assert_eq!(engine.config().device_name, "Study iPad");
+        let saved = SyncConfig::load(&lib.data_dir().unwrap()).unwrap().unwrap();
+        assert_eq!(saved.device_name, "Study iPad");
+        assert_eq!(saved.device_seed, engine.config().device_seed);
+        lib.disable_sync().unwrap();
     }
 }

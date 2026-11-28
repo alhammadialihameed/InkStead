@@ -109,6 +109,10 @@ pub enum InksteadError {
     /// code. The core never makes new keys here.
     #[error("{detail}")]
     SecretsMissing { detail: String },
+    /// This device's sync keys cannot be read yet (the device was not unlocked since it started): sync starts once
+    /// they can, at the next `retry_sync_if_unavailable`.
+    #[error("{detail}")]
+    SecretsUnavailable { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -128,6 +132,7 @@ impl From<core::Error> for InksteadError {
             core::Error::WrongPassword => InksteadError::WrongPassword { detail },
             core::Error::WeakPassword => InksteadError::WeakPassword { detail },
             core::Error::SecretsMissing => InksteadError::SecretsMissing { detail },
+            core::Error::SecretsUnavailable => InksteadError::SecretsUnavailable { detail },
         }
     }
 }

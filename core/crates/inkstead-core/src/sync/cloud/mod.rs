@@ -122,7 +122,9 @@ pub(crate) struct AccountConfig {
 }
 
 impl CloudFile {
-    pub(crate) fn load(dir: &Path) -> CloudFile {
+    /// The accounts. `Err(SecretsMissing)` when the keystore lost them and `Err(SecretsUnavailable)` when it cannot be
+    /// read yet: a caller that changes the list and saves it must stop there, or it would wipe the other accounts.
+    pub(crate) fn load(dir: &Path) -> Result<CloudFile> {
         Self::load_with(dir, crate::secrets::current().as_deref())
     }
 
@@ -131,9 +133,13 @@ impl CloudFile {
     }
 
     /// The accounts: moved from the file into `store` when they are still in the file (written, read back and
-    /// compared before the file loses them), or read from `store`. A keystore without them (it was reset) gives no
-    /// accounts: the person signs in to the cloud again; the library's keys are not here.
-    pub(crate) fn load_with(dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> CloudFile {
+    /// compared before the file loses them), or read from `store`. A keystore without them (it was reset) is
+    /// `SecretsMissing`, one that cannot be read yet `SecretsUnavailable`: the person signs in to the cloud again, but
+    /// nothing saves over them meanwhile.
+    pub(crate) fn load_with(
+        dir: &Path,
+        store: Option<&dyn crate::secrets::SecretStore>,
+    ) -> Result<CloudFile> {
         let file: CloudFile = std::fs::read(dir.join(CLOUD_FILE))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
@@ -147,20 +153,29 @@ impl CloudFile {
             {
                 let _ = CloudFile::marker().write_file(dir);
             }
-            return file;
+            return Ok(file);
         }
-        store
-            .and_then(|s| s.get(&name))
-            .and_then(|b| serde_json::from_slice::<CloudFile>(&b).ok())
-            .map(|mut f| {
+        match store.map(|s| s.get(&name)) {
+            Some(crate::secrets::SecretRead::Found(blob)) => {
+                let mut f: CloudFile =
+                    serde_json::from_slice(&blob).map_err(|source| Error::Json {
+                        path: dir.join(CLOUD_FILE),
+                        source,
+                    })?;
                 f.in_store = false;
-                f
-            })
-            .unwrap_or_default()
+                Ok(f)
+            }
+            Some(crate::secrets::SecretRead::Unavailable) => Err(Error::SecretsUnavailable),
+            Some(crate::secrets::SecretRead::NotFound) | None => Err(Error::SecretsMissing),
+        }
     }
 
     /// The accounts into `store` (verified) and a marker into the file; into the file when the keystore refuses.
-    pub(crate) fn save_with(&self, dir: &Path, store: Option<&dyn crate::secrets::SecretStore>) -> Result<()> {
+    pub(crate) fn save_with(
+        &self,
+        dir: &Path,
+        store: Option<&dyn crate::secrets::SecretStore>,
+    ) -> Result<()> {
         let mut full = self.clone();
         full.in_store = false;
         if let Some(store) = store
@@ -204,7 +219,10 @@ impl CloudFile {
 
 fn persist_tokens(dir: PathBuf, provider: CloudProvider) -> Box<dyn Fn(&Tokens) + Send + Sync> {
     Box::new(move |tokens: &Tokens| {
-        let mut file = CloudFile::load(&dir);
+        // Tokens that cannot be read now are not saved over (that would drop the other accounts).
+        let Ok(mut file) = CloudFile::load(&dir) else {
+            return;
+        };
         if let Some(a) = file
             .accounts
             .iter_mut()
@@ -851,7 +869,11 @@ fn start_link(engine: &Arc<Engine>, account: &AccountConfig) {
 
 /// Starts a link for every account in `cloud.json`.
 pub(crate) fn start_links(engine: &Arc<Engine>) {
-    for account in CloudFile::load(&engine.data_dir).accounts {
+    // Read only: accounts that cannot be read now are simply not started.
+    for account in CloudFile::load(&engine.data_dir)
+        .unwrap_or_default()
+        .accounts
+    {
         start_link(engine, &account);
     }
 }
@@ -916,7 +938,7 @@ impl Library {
             user: String::new(),
             password: String::new(),
         };
-        let mut file = CloudFile::load(&engine.data_dir);
+        let mut file = CloudFile::load(&engine.data_dir)?;
         file.upsert(account.clone());
         file.save(&engine.data_dir)?;
         engine
@@ -966,7 +988,7 @@ impl Library {
             self.enable_sync("", name, platform)?;
         }
         let engine = self.engine_for_transports()?;
-        let mut file = CloudFile::load(&engine.data_dir);
+        let mut file = CloudFile::load(&engine.data_dir)?;
         let known = file
             .accounts
             .iter()
@@ -1042,7 +1064,7 @@ impl Library {
         }
         let engine = self.engine_for_transports()?;
         let provider = CloudProvider::WebDav;
-        let mut file = CloudFile::load(&engine.data_dir);
+        let mut file = CloudFile::load(&engine.data_dir)?;
         let same = file
             .accounts
             .iter()
@@ -1074,6 +1096,7 @@ impl Library {
     pub fn webdav_sync_account(&self) -> Option<(String, String)> {
         let engine = self.sync_engine()?;
         CloudFile::load(&engine.data_dir)
+            .ok()?
             .accounts
             .into_iter()
             .find(|a| a.provider == CloudProvider::WebDav.key())
@@ -1097,7 +1120,13 @@ impl Library {
                 }
             });
         }
-        let mut file = CloudFile::load(&engine.data_dir);
+        let mut file = match CloudFile::load(&engine.data_dir) {
+            Ok(file) => file,
+            // The keystore lost the accounts: disconnecting starts the list over, so they can be connected again.
+            // (Not when it is only unreadable for now: that would overwrite accounts that are still there.)
+            Err(Error::SecretsMissing) => CloudFile::default(),
+            Err(e) => return Err(e),
+        };
         file.accounts.retain(|a| a.provider != provider.key());
         file.save(&engine.data_dir)?;
         engine
@@ -1446,5 +1475,76 @@ mod tests {
         assert!(file.starts_with(b"IKL1"));
         assert_eq!(decode_batch(&file).len(), 2);
         assert!(decode_batch(b"nope").is_empty());
+    }
+
+    fn account(provider: &str) -> AccountConfig {
+        AccountConfig {
+            provider: provider.to_owned(),
+            client_id: String::new(),
+            redirect_uri: String::new(),
+            endpoints: Endpoints::default(),
+            tokens: Tokens::default(),
+            folder: "/Inkstead".into(),
+            user: String::new(),
+            password: "app-password".into(),
+        }
+    }
+
+    /// The keystore's copy of the accounts, read directly.
+    fn item(store: &crate::secrets::MemoryStore) -> Option<Vec<u8>> {
+        store.items.lock().unwrap().get("cloud/lib-1").cloned()
+    }
+
+    #[test]
+    fn accounts_the_keystore_cannot_give_are_never_saved_over() {
+        use std::sync::atomic::Ordering;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("libraries").join("lib-1");
+        let store = crate::secrets::MemoryStore::default();
+        let mut file = CloudFile::default();
+        file.upsert(account("gdrive"));
+        file.upsert(account("webdav"));
+        file.save_with(&dir, Some(&store)).unwrap();
+        let kept = item(&store).expect("the accounts are in the keystore");
+        assert_eq!(
+            CloudFile::load_with(&dir, Some(&store))
+                .unwrap()
+                .accounts
+                .len(),
+            2
+        );
+
+        // What connecting a third account does: load, add, save.
+        let connect = || -> Result<()> {
+            let mut file = CloudFile::load_with(&dir, Some(&store))?;
+            file.upsert(account("dropbox"));
+            file.save_with(&dir, Some(&store))
+        };
+
+        store.forget.store(true, Ordering::SeqCst);
+        assert!(matches!(connect(), Err(Error::SecretsMissing)));
+        store.forget.store(false, Ordering::SeqCst);
+        assert_eq!(
+            item(&store).as_ref(),
+            Some(&kept),
+            "the other accounts were wiped"
+        );
+
+        store.locked.store(true, Ordering::SeqCst);
+        assert!(matches!(connect(), Err(Error::SecretsUnavailable)));
+        store.locked.store(false, Ordering::SeqCst);
+        assert_eq!(
+            item(&store).as_ref(),
+            Some(&kept),
+            "the other accounts were wiped"
+        );
+        assert_eq!(
+            CloudFile::load_with(&dir, Some(&store))
+                .unwrap()
+                .accounts
+                .len(),
+            2
+        );
     }
 }

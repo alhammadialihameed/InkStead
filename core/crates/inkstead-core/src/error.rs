@@ -59,6 +59,10 @@ pub enum Error {
     /// sync: the person rejoins with the recovery code. New keys are never made: they would orphan the library.
     #[error("sync keys missing: rejoin with the recovery code")]
     SecretsMissing,
+
+    /// The platform's keystore cannot be read yet (before the first unlock): sync waits and tries again.
+    #[error("sync keys not readable yet: unlock the device")]
+    SecretsUnavailable,
 }
 
 impl From<rusqlite::Error> for Error {
