@@ -54,6 +54,11 @@ pub enum Error {
     /// A new password for encrypted notes is too easy to guess.
     #[error("the password is too weak")]
     WeakPassword,
+
+    /// This device's sync keys are gone from the platform's keystore (it was reset) while the library is set up to
+    /// sync: the person rejoins with the recovery code. New keys are never made: they would orphan the library.
+    #[error("sync keys missing: rejoin with the recovery code")]
+    SecretsMissing,
 }
 
 impl From<rusqlite::Error> for Error {

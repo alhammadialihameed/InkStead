@@ -14,7 +14,7 @@ extension Error {
         if let error = self as? InksteadError {
             switch error {
             case .Io(let detail), .Format(let detail), .NewerVersion(let detail),
-                 .NotFound(let detail), .InvalidArgument(let detail):
+                 .NotFound(let detail), .InvalidArgument(let detail), .SecretsMissing(let detail):
                 return detail
             case .Locked, .WrongPassword, .WeakPassword:
                 return EncryptionFailure(error).message

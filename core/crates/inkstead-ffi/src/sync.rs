@@ -346,6 +346,11 @@ impl InkLibrary {
         self.inner.sync_status().into()
     }
 
+    /// Set up to sync, but this device's keys are gone from the keystore: offer to rejoin with the recovery code.
+    pub fn sync_secrets_missing(&self) -> bool {
+        self.inner.sync_secrets_missing()
+    }
+
     /// Turns sync on with this library as the first device. Needs
     /// `open_library_with`. `platform` is `ios`, `ipados`, `android` or
     /// `harmonyos`.

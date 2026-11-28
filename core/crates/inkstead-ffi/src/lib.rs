@@ -39,6 +39,7 @@ mod paper;
 mod planner;
 mod recognize;
 mod search;
+mod secrets;
 mod selection;
 mod shapes;
 mod slides;
@@ -104,6 +105,10 @@ pub enum InksteadError {
     /// A new password for encrypted notes is too easy to guess.
     #[error("{detail}")]
     WeakPassword { detail: String },
+    /// This device's sync keys are gone from the keystore while the library is set up to sync: offer the recovery
+    /// code. The core never makes new keys here.
+    #[error("{detail}")]
+    SecretsMissing { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -122,6 +127,7 @@ impl From<core::Error> for InksteadError {
             core::Error::Locked => InksteadError::Locked { detail },
             core::Error::WrongPassword => InksteadError::WrongPassword { detail },
             core::Error::WeakPassword => InksteadError::WeakPassword { detail },
+            core::Error::SecretsMissing => InksteadError::SecretsMissing { detail },
         }
     }
 }
