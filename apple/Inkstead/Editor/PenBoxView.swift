@@ -29,9 +29,10 @@ struct PenBoxView: View {
     var body: some View {
         if asPanel {
             // The panel above the floating tray (flow 2, Pen settings A2): 620
-            // wide with 22 corners, raised and outlined like the tray.
+            // wide with 22 corners, raised and outlined like the tray; narrower
+            // in a narrower window (Split View, Stage Manager), never past it.
             content
-                .frame(width: 620)
+                .frame(maxWidth: 620)
                 .background(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .fill(colors.surfaceRaised)

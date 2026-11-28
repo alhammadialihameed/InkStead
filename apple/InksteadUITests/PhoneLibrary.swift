@@ -54,7 +54,11 @@ enum PhoneLibrary {
     /// width alone could be read just after launch, before the open Duo's window has its wide size, and sent a
     /// test down the phone path there (run 1 on the open Duo: "no All notes", "Pinned is not on the Notes tab").
     static func usesTabletShell(_ app: XCUIApplication) -> Bool {
-        if UIDevice.current.userInterfaceIdiom == .pad { return true }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // An iPad window narrowed for a test (`-ui.windowWidth`, IPadSizesUITests) has the tab bar when compact.
+            guard let width = testWindowWidth(app) else { return true }
+            return width >= 640
+        }
         let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar.allNotes").firstMatch
         let today = app.buttons.matching(identifier: PhoneTabs.symbols[0]).firstMatch
         for _ in 0..<20 {
@@ -63,6 +67,14 @@ enum PhoneLibrary {
             _ = sidebar.waitForExistence(timeout: 0.5)
         }
         return isWideWindow(app)
+    }
+
+    /// The width an iPad test window was narrowed to with `-ui.windowWidth`, if any.
+    static func testWindowWidth(_ app: XCUIApplication) -> Double? {
+        guard let index = app.launchArguments.firstIndex(of: "-ui.windowWidth"), index + 1 < app.launchArguments.count else {
+            return nil
+        }
+        return Double(app.launchArguments[index + 1])
     }
 
     /// Whether the window is as wide as the open Duo's (700 pt and more): for a test that is already past the
