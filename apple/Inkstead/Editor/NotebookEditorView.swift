@@ -248,10 +248,14 @@ struct NotebookEditorView: View {
             model.checkpointVersions()
             model.audioEditorClosed()
         }
-        // Free up space (A5-2): back to the library, on its Trash.
+        // Free up space (A5-2): back to the library, on its Trash. The request waits until the open items have closed:
+        // set while the cover was still going, it could be lost.
         .modifier(EditorAudioModifiers(model: model, onFreeUpSpace: {
-            store?.sectionRequest = .trash
-            onClose()
+            if let store {
+                store.showAfterClosing(.trash, close: onClose)
+            } else {
+                onClose()
+            }
         }))
         // In a modifier of its own: reading the page here would rebuild the
         // whole editor on every page change.

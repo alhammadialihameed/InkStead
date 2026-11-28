@@ -91,6 +91,10 @@ final class LibraryStore {
     /// A place to show (flow 1: Record opens Voice notes); the shell
     /// navigates to it.
     var sectionRequest: LibrarySection?
+    /// A place asked for while the open items cover the library (A5-2: Free up space leaves a notebook for the
+    /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
+    /// closing.
+    private(set) var sectionAfterClose: LibrarySection?
     /// The import sheet of flow 1, while it shows.
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
@@ -544,6 +548,26 @@ final class LibraryStore {
     /// its 400 ms. In e-ink mode, and after a launch on the open items, at once
     /// without the system's slide down, which took no touches for about half a
     /// second (item C5).
+    /// Shows `section` after `close` and the open items are gone (A5-2). With nothing covering the library the
+    /// request goes out at once; otherwise it waits for `openItemsClosed`, the cover's dismissal.
+    func showAfterClosing(_ section: LibrarySection, close: () -> Void) {
+        let covered = presented != nil
+        if covered { sectionAfterClose = section }
+        close()
+        if covered {
+            closePresented()
+        } else {
+            sectionRequest = section
+        }
+    }
+
+    /// The open items' cover has gone: a place asked for while it closed is shown now.
+    func openItemsClosed() {
+        guard let section = sectionAfterClose else { return }
+        sectionAfterClose = nil
+        sectionRequest = section
+    }
+
     func closePresented() {
         guard InkMotion.isOff || presentedAtLaunch else {
             presented = nil
