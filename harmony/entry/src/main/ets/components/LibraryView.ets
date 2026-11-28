@@ -24,6 +24,8 @@ import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
 import { WebPageSheet } from '../document/WebPageSheet';
 import { WebNoteSaver } from '../document/WebNoteSaver';
+import { nextAfterNoteFailure, rememberedChoice, WebSaveChoice } from '../document/WebNoteModel';
+import { SHARED_WEB_PAGE, takeSharedWebPage } from '../document/SharedWebPage';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
@@ -212,6 +214,8 @@ export struct LibraryView {
   @State plannerOpen: boolean = false;
   @State webImportUrl: string = '';
   @State webImportParent: string = '';
+  /** DOC-16: a link shared from another app (EntryAbility), taken once. */
+  @StorageProp(SHARED_WEB_PAGE) @Watch('onSharedWebPage') sharedWebPage: string = '';
   /** DOC-16: back in the app, links kept while offline are saved as notes. */
   @StorageProp('inkstead.foregroundAt') @Watch('saveKeptWebPages') foregroundAt: number = 0;
   /** M6 "+" entries: 'checklist', 'template' or 'base' while its sheet is open. */
@@ -258,6 +262,7 @@ export struct LibraryView {
     this.onImportTick();
     this.restoreAfterSwap();
     this.saveKeptWebPages();
+    this.onSharedWebPage();
   }
 
   /**
@@ -2808,6 +2813,42 @@ export struct LibraryView {
       if (saved > 0) {
         bumpLibrary();
         this.toastPlural('web_notes_saved', saved);
+      }
+    });
+  }
+
+  /**
+   * DOC-16: a link shared from another app opens "Save this web page" with its address; with Remember my choice it is
+   * saved at once, with a toast. The page is fetched only then.
+   */
+  onSharedWebPage(): void {
+    const url = takeSharedWebPage();
+    if (url.length === 0) {
+      return;
+    }
+    const remembered: WebSaveChoice | undefined = rememberedChoice(DeviceSettings.webSaveChoice());
+    if (remembered === undefined) {
+      this.openWebSheet(url);
+    } else if (remembered === 'pdf') {
+      this.startWebPdf(url);
+    } else {
+      this.saveSharedAsNote(url);
+    }
+  }
+
+  private saveSharedAsNote(url: string): void {
+    const lib = appLibrary(getContext(this));
+    WebNoteSaver.save(lib, url).then(() => {
+      bumpLibrary();
+      this.toast($r('app.string.web_note_saved_note'));
+    }).catch((e: Error) => {
+      const message = errorText(e);
+      hilog.warn(0x0000, 'Inkstead', 'shared web page: saveWebNote failed: %{public}s', message);
+      if (nextAfterNoteFailure(message) === 'keepForLater' && WebNoteSaver.keepForLater(lib, url)) {
+        this.toast($r('app.string.web_note_offline'));
+      } else {
+        // Asked instead: the sheet says what went wrong and offers the other way.
+        this.openWebSheet(url);
       }
     });
   }

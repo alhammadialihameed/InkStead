@@ -22,6 +22,7 @@ import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { WindowCenter } from '../workspace/WindowCenter';
 import { CrashCenter } from '../crash/CrashCenter';
+import { receiveSharedWebPage } from '../document/SharedWebPage';
 import { InkMotion } from '../design/Motion';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PerfTrace } from '../perf/PerfTrace';
@@ -60,6 +61,8 @@ export default class EntryAbility extends UIAbility {
     this.route(want.uri);
     // M6: quick capture, shortcuts, inkstead:// links and reminder actions.
     IntentRouter.handle(want);
+    // DOC-16: a web link shared from another app waits for the library's "Save this web page".
+    receiveSharedWebPage(want);
     // M4: handwriting blocks in Markdown notes (MD-18).
     InkBlockSetup.register(this.context);
     // M9: with the app lock on, Inkstead starts locked (UI-26).
@@ -78,6 +81,7 @@ export default class EntryAbility extends UIAbility {
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     this.route(want.uri);
     IntentRouter.handle(want);
+    receiveSharedWebPage(want);
   }
 
   /** A OneNote sign-in goes to the import sheet (ORG-19), the others to sync (SYN-29). */
