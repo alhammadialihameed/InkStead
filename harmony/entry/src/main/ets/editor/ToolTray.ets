@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { TrayFit, trayFit } from './TrayFit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { PenPreset } from 'libinkstead_ohos.so';
 import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
@@ -54,13 +55,15 @@ const NO_SHADOW: ShadowOptions = { radius: 0 };
 @Component
 export struct ToolTray {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  @StorageProp('inkstead.toolbar') @Watch('reportHidden') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop vertical: boolean = false;
-  @Prop tool: string = 'ballpoint';
+  @Prop @Watch('reportHidden') tool: string = 'ballpoint';
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
-  @Prop compact: boolean = false;
+  @Prop @Watch('reportHidden') compact: boolean = false;
+  /** HDS sizes: the width the phone's floating tray may take; 0 = no limit. What doesn't fit goes into More. */
+  @Prop @Watch('reportHidden') room: number = 0;
   /** The M4 tools: art pen slot, ruler and the tools button. Off in the PDF reader. */
   @Prop canvasTools: boolean = false;
   @Prop artPen: string = 'calligraphy';
@@ -75,6 +78,9 @@ export struct ToolTray {
   };
   onTools: () => void = () => {
   };
+  /** The tools left out of the tray (they show in More). */
+  onHidden: (tools: string[]) => void = () => {
+  };
   onOpenPenBox: () => void = () => {
   };
 
@@ -88,7 +94,7 @@ export struct ToolTray {
         .width(this.side() + Spacing.s3)
       } else if (this.objects()) {
         // The prototype's tray (flow 2, Writing A2): 86 high, the tools standing in it.
-        Row({ space: this.compact ? 8 : 14 }) {
+        Row({ space: this.compact ? this.fit().gap : 14 }) {
           this.trayItems()
         }
         .alignItems(VerticalAlign.Bottom)
@@ -115,29 +121,32 @@ export struct ToolTray {
 
   @Builder
   trayItems() {
-    ForEach(this.trayTools(), (tool: string) => {
+    ForEach(this.fit().tools, (tool: string) => {
       this.toolButton(tool)
     }, (tool: string) => tool)
 
     if (this.canvasTools) {
-      this.toggleButton('ruler')
+      if (this.fit().ruler) {
+        this.toggleButton('ruler')
+      }
       this.toggleButton('tools')
     }
 
-    Divider()
-      .vertical(!this.vertical)
-      .width(this.vertical ? 24 : 1)
-      .height(this.vertical ? 1 : 24)
-      .color(this.c().outline)
-      .margin({
-        top: this.vertical ? Spacing.s1 : 0,
-        bottom: this.vertical ? Spacing.s1 : 0,
-        left: this.vertical ? 0 : Spacing.s1,
-        right: this.vertical ? 0 : Spacing.s1
-      })
-      .alignSelf(ItemAlign.Center)
-
-    ForEach(TRAY_COLORS, (color: string) => {
+    if (this.fit().colors > 0) {
+      Divider()
+        .vertical(!this.vertical)
+        .width(this.vertical ? 24 : 1)
+        .height(this.vertical ? 1 : 24)
+        .color(this.c().outline)
+        .margin({
+          top: this.vertical ? Spacing.s1 : 0,
+          bottom: this.vertical ? Spacing.s1 : 0,
+          left: this.vertical ? 0 : Spacing.s1,
+          right: this.vertical ? 0 : Spacing.s1
+        })
+        .alignSelf(ItemAlign.Center)
+    }
+    ForEach(TRAY_COLORS.slice(0, this.fit().colors), (color: string) => {
       this.colorDot(color)
     }, (color: string) => color)
     // The color wheel: more colors and the pen's settings (the pen box).
@@ -146,6 +155,23 @@ export struct ToolTray {
       controlId: 'tool-penBox',
       onTap: () => this.onOpenPenBox()
     })
+  }
+
+  /**
+   * HDS sizes (28 Nov): on the phone's floating tray, tools that don't fit at 48 vp go into More
+   * (the Tools button) and colours into the pen box, instead of shrinking or scrolling away.
+   */
+  private fit(): TrayFit {
+    const fitted = this.compact && this.objects() && this.canvasTools && !this.vertical;
+    return trayFit(fitted ? this.room : 0, this.trayTools(), this.tool, TRAY_COLORS.length);
+  }
+
+  aboutToAppear(): void {
+    this.reportHidden();
+  }
+
+  private reportHidden(): void {
+    this.onHidden(this.fit().hidden);
   }
 
   /** The floating row shows the tools as the prototype's objects; e-ink and the rails keep icons. */

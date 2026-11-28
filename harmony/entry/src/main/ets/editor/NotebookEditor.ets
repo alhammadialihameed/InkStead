@@ -450,6 +450,8 @@ export struct NotebookEditor {
   @State playerShown: boolean = true;
   /** A lasso selection with its bar is showing: the player tucks into its pill at the top (flow 5 R3). */
   @State selectionShown: boolean = false;
+  /** Tools the phone's tray left out (HDS sizes): More shows them first. */
+  @State trayHidden: string[] = [];
   /** Flow 5: the transcript beside the page. */
   @State transcriptOpen: boolean = false;
   /** Skip silence in the player's options (flow 5, Main). */
@@ -3625,9 +3627,16 @@ export struct NotebookEditor {
           MoreToolsPanel({
             settings: this.settings,
             tool: this.tool,
+            trayHidden: this.trayHidden,
             pageW: this.currentPageSize()[0],
             pageH: this.currentPageSize()[1],
             onPick: (t: string) => {
+              if (this.trayHidden.indexOf(t) >= 0) {
+                // A pen from the tray's overflow: picked as on the tray (its colour and width come along).
+                this.toolPanel = '';
+                this.pickTool(t);
+                return;
+              }
               this.tool = t;
               this.toolPanel = t === 'tape' || t === 'laser' ? t : '';
             },
@@ -4000,6 +4009,11 @@ export struct NotebookEditor {
       penColors: this.penColors,
       // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
       compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
+      // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
+      room: Math.max(0, this.viewW - 24),
+      onHidden: (tools: string[]) => {
+        this.trayHidden = tools;
+      },
       canvasTools: this.canvasTools,
       artPen: this.artPen,
       rulerOn: this.rulerOn,
