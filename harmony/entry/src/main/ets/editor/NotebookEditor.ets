@@ -114,6 +114,7 @@ import { convertedPath, keptAsIs, placeholderBars } from '../audio/AudioDecodeMo
 import { hasSpeech, SpeechCenter, SpeechPrefs } from '../speech/SpeechCenter';
 import { recordingAudioPath } from '../speech/SpeechModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
+import { NowPlaying } from '../audio/NowPlaying';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
 import { PlayerCapsule } from '../audio/PlayerCapsule';
@@ -599,7 +600,13 @@ export struct NotebookEditor {
     CollabCenter.view(null, null);
     // A recording keeps going with the continuous task; the notebook closing only releases the
     // editor-side player, not the recorder (it may be bound to a recovered notebook elsewhere).
-    this.player?.close();
+    // Flow 5 R11: a recording that plays goes on, with the library's mini player.
+    const player = this.player;
+    if (player !== undefined && player.playing && AudioPrefs.keepPlaying()) {
+      NowPlaying.keep(player, this.notebookPath, this.selectedTitle());
+    } else {
+      player?.close();
+    }
     this.controller?.close();
   }
 
@@ -636,12 +643,22 @@ export struct NotebookEditor {
     recorder.onError = (message: string) => this.toast(message);
     this.recorder = recorder;
 
-    const player = new AudioPlayer();
+    // Flow 5 R11: back in the notebook whose recording played on, its player comes back.
+    const kept = NowPlaying.take(this.notebookPath);
+    const player = kept ?? new AudioPlayer();
+    player.onEnded = () => {
+    };
     player.onState = () => this.onPlayerState();
     player.onError = (message: string) => this.toast(message);
-    player.setSpeed(AudioPrefs.speed());
+    if (kept === undefined) {
+      player.setSpeed(AudioPrefs.speed());
+    }
     this.skipSilence = AudioPrefs.skipSilence();
     this.player = player;
+    if (kept !== undefined) {
+      this.selectedRec = kept.currentRec;
+      this.onPlayerState();
+    }
 
     this.reloadRecordings();
     this.reloadReplay();
