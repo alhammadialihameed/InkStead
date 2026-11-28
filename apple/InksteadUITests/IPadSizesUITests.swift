@@ -27,6 +27,34 @@ final class IPadSizesUITests: XCTestCase {
         try editorFits(width: 700)
     }
 
+    /// The tray in a narrow regular window (`-tray.narrowMode more`, the default): the tools that
+    /// don't fit are in More tools, whose button is inside the window and opens it.
+    @MainActor
+    func testTheTrayMovesToolsIntoMoreTools() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad windows")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let width: CGFloat = 700
+        let app = XCUIApplication()
+        app.launchArguments += ["-ui.windowWidth", "\(Int(width))", "-tray.narrowMode", "more"] + UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        PhoneLibrary.openNotebook(app)
+
+        let screen = app.windows.firstMatch.frame
+        let left = screen.midX - width / 2, right = screen.midX + width / 2
+        let tray = app.otherElements["toolTray"].firstMatch
+        XCTAssertTrue(tray.waitForExistence(timeout: 10), "no tray")
+        let more = tray.buttons["tool.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
+        XCTAssertTrue(more.isHittable, "More tools can't be tapped")
+        XCTAssertGreaterThanOrEqual(more.frame.minX, left - 0.5, "More tools starts left of the window")
+        XCTAssertLessThanOrEqual(more.frame.maxX, right + 0.5, "More tools runs past the window")
+        more.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["moreTools.panel"].firstMatch.waitForExistence(timeout: 5),
+                      "More tools did not open")
+        try capture("tray-more-\(Int(width))", app)
+    }
+
     @MainActor
     private func editorFits(width: CGFloat) throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad windows")
