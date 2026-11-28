@@ -54,6 +54,11 @@ pub enum Error {
     /// A new password for encrypted notes is too easy to guess.
     #[error("the password is too weak")]
     WeakPassword,
+
+    /// A WebDAV or Nextcloud address uses plain http to a server outside the
+    /// person's own network (#877): the apps offer to edit the address.
+    #[error("Use an https:// address. Plain http:// works only for a server on your own network.")]
+    InsecureTransport,
 }
 
 impl From<rusqlite::Error> for Error {

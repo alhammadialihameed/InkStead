@@ -73,6 +73,8 @@ pub(crate) enum Fail {
     Net(String),
     /// The storage is full.
     Full,
+    /// A plain-http address outside the person's own network (#877).
+    Insecure,
     Other(String),
 }
 
@@ -83,6 +85,7 @@ impl Fail {
             Fail::Busy(m) => format!("{} is busy ({m}); try again soon.", provider.label()),
             Fail::Net(m) => format!("Can't reach {} ({m}).", provider.label()),
             Fail::Full => format!("Your {} is full.", provider.label()),
+            Fail::Insecure => return Error::InsecureTransport,
             Fail::Other(m) => format!("{}: {m}", provider.label()),
         })
     }
@@ -183,6 +186,9 @@ pub(crate) struct CloudLink {
     space: String,
     me: String,
     state: Mutex<(SyncState, Option<String>)>,
+    /// The last round failed on a plain-http address outside the person's
+    /// own network (#877): the apps offer to edit the address.
+    insecure: AtomicBool,
     active: AtomicBool,
     delivered: AtomicU64,
     wake: Notify,
@@ -279,10 +285,12 @@ impl CloudLink {
                     }
                     first = false;
                     backoff = Duration::from_secs(1);
+                    self.insecure.store(false, Ordering::SeqCst);
                     self.set_state(&engine, SyncState::Online, None);
                     engine.mark_synced();
                 }
                 Err(Fail::Auth(_)) => {
+                    self.insecure.store(false, Ordering::SeqCst);
                     self.set_state(
                         &engine,
                         SyncState::Error,
@@ -296,6 +304,7 @@ impl CloudLink {
                     continue;
                 }
                 Err(fail) => {
+                    let insecure = matches!(fail, Fail::Insecure);
                     let (state, message) = match fail {
                         Fail::Busy(_) => {
                             (SyncState::Online, "Syncing slower than usual.".to_owned())
@@ -305,9 +314,14 @@ impl CloudLink {
                             SyncState::Error,
                             format!("Your {label} is full. Changes stay on this device."),
                         ),
+                        Fail::Insecure => (
+                            SyncState::Error,
+                            format!("{label}: {}", Error::InsecureTransport),
+                        ),
                         Fail::Other(m) => (SyncState::Error, format!("{label}: {m}")),
                         Fail::Auth(_) => unreachable!(),
                     };
+                    self.insecure.store(insecure, Ordering::SeqCst);
                     self.set_state(&engine, state, Some(message));
                     self.active.store(false, Ordering::SeqCst);
                     drop(engine);
@@ -766,6 +780,7 @@ fn start_link(engine: &Arc<Engine>, account: &AccountConfig) {
         space: hex(&cfg.shared.space_id),
         me: hex(&cfg.device().public),
         state: Mutex::new((SyncState::Connecting, None)),
+        insecure: AtomicBool::new(false),
         active: AtomicBool::new(false),
         delivered: AtomicU64::new(0),
         wake: Notify::new(),
@@ -1010,6 +1025,17 @@ impl Library {
         }
         start_link(&engine, &account);
         Ok(self.sync_status())
+    }
+
+    /// Whether folder sync over WebDAV stopped on a plain-http address
+    /// outside the person's own network (#877): the apps show "Edit address"
+    /// on this rather than on the status message.
+    pub fn webdav_needs_https(&self) -> bool {
+        self.sync_engine().is_some_and(|engine| {
+            engine.mesh.clouds().iter().any(|link| {
+                link.provider == CloudProvider::WebDav && link.insecure.load(Ordering::SeqCst)
+            })
+        })
     }
 
     /// The WebDAV address and user name this library syncs through, when

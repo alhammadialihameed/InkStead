@@ -80,7 +80,8 @@ pub(crate) fn redirects() -> reqwest::redirect::Policy {
     })
 }
 
-/// Plain http would carry the sign-in and the notes unencrypted (#877).
+/// Plain http would carry the sign-in and the notes unencrypted (#877). The text of [`Error::InsecureTransport`],
+/// also what a refused redirect or name lookup carries inside reqwest's error.
 pub(crate) const USE_HTTPS: &str =
     "Use an https:// address. Plain http:// works only for a server on your own network.";
 
@@ -96,7 +97,7 @@ pub(crate) fn check_transport(url: &str) -> Result<()> {
     let host = parsed.host_str().unwrap_or_default();
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     match bare.parse::<std::net::IpAddr>() {
-        Ok(ip) if is_public_ip(ip) => Err(Error::Sync(USE_HTTPS.into())),
+        Ok(ip) if is_public_ip(ip) => Err(Error::InsecureTransport),
         _ => Ok(()),
     }
 }
@@ -146,7 +147,7 @@ pub(crate) fn net(e: reqwest::Error) -> Error {
     let mut source: Option<&dyn std::error::Error> = Some(&e);
     while let Some(err) = source {
         if err.to_string().contains(USE_HTTPS) {
-            return Error::Sync(USE_HTTPS.into());
+            return Error::InsecureTransport;
         }
         source = err.source();
     }
@@ -628,15 +629,21 @@ mod tests {
     fn a_public_plain_http_server_is_refused_before_sending() {
         let dav = Dav::new("http://8.8.8.8/dav", "ali", "secret").unwrap();
         let err = crate::sync::runtime().block_on(dav.check()).unwrap_err();
-        assert!(matches!(&err, Error::Sync(m) if m == USE_HTTPS), "{err}");
+        assert!(matches!(&err, Error::InsecureTransport), "{err}");
         let err = crate::sync::runtime()
             .block_on(dav.put("a.txt", b"notes".to_vec()))
             .unwrap_err();
-        assert!(matches!(&err, Error::Sync(m) if m == USE_HTTPS), "{err}");
+        assert!(matches!(&err, Error::InsecureTransport), "{err}");
         let err = crate::sync::runtime()
             .block_on(resolve("http://8.8.8.8/", "ali", "secret"))
             .unwrap_err();
-        assert!(matches!(&err, Error::Sync(m) if m == USE_HTTPS), "{err}");
+        assert!(matches!(&err, Error::InsecureTransport), "{err}");
+    }
+
+    /// The error's text is the sentence a refused redirect or lookup carries, so both read the same (#877).
+    #[test]
+    fn the_insecure_transport_error_says_use_https() {
+        assert_eq!(Error::InsecureTransport.to_string(), USE_HTTPS);
     }
 
     /// A name on plain http resolves to local addresses only.

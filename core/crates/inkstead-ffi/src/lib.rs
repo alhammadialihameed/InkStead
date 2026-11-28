@@ -104,6 +104,10 @@ pub enum InksteadError {
     /// A new password for encrypted notes is too easy to guess.
     #[error("{detail}")]
     WeakPassword { detail: String },
+    /// A WebDAV or Nextcloud address uses plain http outside the person's own
+    /// network (#877): offer "Edit address".
+    #[error("{detail}")]
+    InsecureTransport { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -122,6 +126,7 @@ impl From<core::Error> for InksteadError {
             core::Error::Locked => InksteadError::Locked { detail },
             core::Error::WrongPassword => InksteadError::WrongPassword { detail },
             core::Error::WeakPassword => InksteadError::WeakPassword { detail },
+            core::Error::InsecureTransport => InksteadError::InsecureTransport { detail },
         }
     }
 }
