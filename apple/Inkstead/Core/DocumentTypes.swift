@@ -174,6 +174,9 @@ struct WebNoteMerge: Equatable {
     var text: String
     /// "N paragraphs differ": paragraphs the page changed, added or dropped.
     var paragraphsDiffer: Int
+    /// The paragraphs that differ, in the note's order, as "− old / + new" rows; at most 100 (the core's limit),
+    /// so `paragraphsDiffer` can be larger.
+    var changes: [WebNoteText.Change] = []
 }
 
 // MARK: - Backends

@@ -51,41 +51,16 @@ enum WebNoteText {
         return nil
     }
 
-    /// The text after the properties.
-    static func body(_ text: String) -> String {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
-              let end = lines.dropFirst().firstIndex(where: { ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces)) })
-        else { return text }
-        return lines[(end + 1)...].joined(separator: "\n")
-    }
-
-    /// One paragraph that differs: what was saved and what the page has now (either can be empty).
+    /// One paragraph that differs, from the core's merge: what the note had and what the page has now (either can
+    /// be empty: added or removed).
     struct Change: Equatable {
         var removed: String
         var added: String
     }
 
-    /// The paragraphs that differ between what was saved and the page now, in order: "2 paragraphs differ".
-    /// Paragraphs are split at blank lines; one only on one side pairs with the next one only on the other side.
-    static func changes(saved old: String, now new: String) -> [Change] {
-        func paragraphs(_ text: String) -> [String] {
-            body(text).components(separatedBy: "\n\n")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-        }
-        let before = paragraphs(old), after = paragraphs(new)
-        let diff = after.difference(from: before)
-        var removed: [String] = [], added: [String] = []
-        for change in diff {
-            switch change {
-            case .remove(_, let element, _): removed.append(element)
-            case .insert(_, let element, _): added.append(element)
-            }
-        }
-        return (0..<max(removed.count, added.count)).map { i in
-            Change(removed: i < removed.count ? removed[i] : "", added: i < added.count ? added[i] : "")
-        }
+    /// The paragraphs that differ but aren't listed: the core lists at most 100 ("And 20 more paragraphs.").
+    static func unlisted(differ: Int, listed: Int) -> Int {
+        max(0, differ - listed)
     }
 
     /// Why saving as a note failed: the core's errors start with `no-readable-part` or `network:`.
@@ -209,6 +184,14 @@ struct WebNoteChangesSheet: View {
                         }
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // The core lists at most 100; the rest are counted.
+                    let more = WebNoteText.unlisted(differ: count, listed: changes.count)
+                    if more > 0 {
+                        Text(verbatim: L10n.tr("And \(more) more paragraphs."))
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityIdentifier("web.changes.more")
                     }
                     Text("Your highlights and handwriting stay where they are. The old text stays in version history.")
                         .font(.footnote)

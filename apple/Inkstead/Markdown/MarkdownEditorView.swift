@@ -516,7 +516,7 @@ struct MarkdownEditorView: View {
                     store.show(L10n.tr("The page has not changed since you saved it."))
                 } else {
                     webRefresh = WebRefresh(text: merged.text, count: merged.paragraphsDiffer,
-                                            changes: WebNoteText.changes(saved: saved, now: merged.text))
+                                            changes: merged.changes)
                 }
             } catch {
                 store.show(WebNoteText.failure("\(error) \(error.userMessage)") == .offline
