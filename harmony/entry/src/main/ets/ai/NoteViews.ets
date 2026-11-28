@@ -42,7 +42,8 @@ import {
 @Component
 export struct NoteViewsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   path: string = '';
   /** The page in view, where Copy to notes puts a notebook's copy. */
   pageId: string = '';

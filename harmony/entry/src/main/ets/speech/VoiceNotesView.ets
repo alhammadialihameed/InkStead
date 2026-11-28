@@ -77,7 +77,8 @@ export struct VoiceNotesView {
   @State editing: string = '';
   @State editText: string = '';
   @State waveVersion: number = 0;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   /** Flow 5 R15 (Ali 2026-11-27): on a phone, a message's player, text and actions in one sheet. */
   @State sheetOpen: boolean = false;
   @State sheetMsg: VoiceMessage | null = null;

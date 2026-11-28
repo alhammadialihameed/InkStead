@@ -105,7 +105,8 @@ function priorityTitle(p: number): Resource {
 @Component
 export struct TasksView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   onOpenHit: (path: string, line: number) => void = () => {
   };
