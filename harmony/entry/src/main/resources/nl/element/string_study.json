@@ -723,6 +723,98 @@
     {
       "name": "study_shape_others_stay",
       "value": "Vorm %d van %d · de andere stroken blijven erop"
+    },
+    {
+      "name": "study_newcard_mode",
+      "value": "Modus"
+    },
+    {
+      "name": "study_newcard_simple",
+      "value": "Eenvoudig"
+    },
+    {
+      "name": "study_newcard_advanced",
+      "value": "Uitgebreid"
+    },
+    {
+      "name": "study_newcard_front",
+      "value": "Voorkant"
+    },
+    {
+      "name": "study_newcard_front_hint",
+      "value": "Vraag of woord"
+    },
+    {
+      "name": "study_newcard_back",
+      "value": "Achterkant"
+    },
+    {
+      "name": "study_newcard_return_hint",
+      "value": "Enter gaat naar de achterkant en voegt daarna de kaart toe"
+    },
+    {
+      "name": "study_newcard_card_type",
+      "value": "Soort kaart"
+    },
+    {
+      "name": "study_newcard_type_qa",
+      "value": "Vraag en antwoord"
+    },
+    {
+      "name": "study_newcard_type_qa_detail",
+      "value": "Eerst de voorkant, dan de achterkant"
+    },
+    {
+      "name": "study_newcard_type_both_detail",
+      "value": "Vraagt ook naar de achterkant"
+    },
+    {
+      "name": "study_newcard_type_blank",
+      "value": "Vul het gat in"
+    },
+    {
+      "name": "study_newcard_type_typed",
+      "value": "Typ het antwoord"
+    },
+    {
+      "name": "study_newcard_type_picture",
+      "value": "Afbeelding met afdekking"
+    },
+    {
+      "name": "study_newcard_type_picture_detail",
+      "value": "Tape op een pagina"
+    },
+    {
+      "name": "study_newcard_type_ink",
+      "value": "Uit handschrift"
+    },
+    {
+      "name": "study_newcard_type_ink_detail",
+      "value": "Selecteer inkt met de lasso op een pagina"
+    },
+    {
+      "name": "study_newcard_not_yet",
+      "value": "Nog niet beschikbaar"
+    },
+    {
+      "name": "study_newcard_add_card",
+      "value": "Kaart toevoegen"
+    },
+    {
+      "name": "study_newcard_added_count",
+      "value": "%s toegevoegd aan %s"
+    },
+    {
+      "name": "study_newcard_none_yet",
+      "value": "Nog geen kaarten in %s"
+    },
+    {
+      "name": "study_newcard_in_deck",
+      "value": "%s in %s"
+    },
+    {
+      "name": "study_newcard_added_to",
+      "value": "Toegevoegd aan %s"
     }
   ]
 }

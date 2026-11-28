@@ -56,4 +56,10 @@
     <string name="recovery_copied_clears">نُسخ رمز الاسترداد. تُمسح الحافظة بعد دقيقة واحدة.</string>
     <string name="sync_revoke_asks_lock">يطلب الإلغاء بصمتك أو وجهك أو قفل الشاشة أولًا.</string>
     <string name="sync_revoke_set_lock">عيّن قفلًا للشاشة ليطلبه Inkstead هنا.</string>
+    <string name="recovery_save_pdf">حفظ بصيغة PDF</string>
+    <string name="recovery_pdf_name">رمز استرداد Inkstead</string>
+    <string name="recovery_pdf_saved">حُفظ رمز الاسترداد.</string>
+    <string name="recovery_pdf_failed">تعذّر حفظ الملف. جرّب مكانًا آخر.</string>
+    <string name="diag_share">مشاركة</string>
+    <string name="sync_add_another_way">إضافة طريقة أخرى</string>
 </resources>

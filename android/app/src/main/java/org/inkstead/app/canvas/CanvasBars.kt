@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -184,6 +185,8 @@ fun CanvasSelectionBar(
                         }
                     }
                     LabeledAction(R.drawable.ic_trash, R.string.delete, tint = ink.danger, tag = "deleteSelection", onClick = actions.onDelete)
+                }
+                val moreButton: @Composable () -> Unit = {
                     LabeledAction(R.drawable.ic_more, R.string.more, on = more, tag = "selectionMore") { more = !more }
                 }
                 if (twoRows) {
@@ -193,11 +196,17 @@ fun CanvasSelectionBar(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         mode()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        ) { actionButtons() }
+                        // On a phone the actions scroll, but More stays in view at the end, so the rest of the
+                        // selection's actions are always one tap away (a formula's "Edit formula" would push it off).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                            ) { actionButtons() }
+                            Spacer(Modifier.width(2.dp))
+                            moreButton()
+                        }
                     }
                 } else {
                     Row(
@@ -210,6 +219,7 @@ fun CanvasSelectionBar(
                         mode()
                         Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
                         actionButtons()
+                        moreButton()
                     }
                 }
             }

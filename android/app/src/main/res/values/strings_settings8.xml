@@ -9,7 +9,7 @@
     <string name="settings_resume">Resume where you left off</string>
     <string name="settings_resume_detail">Same notebooks, same page</string>
     <string name="settings_switch_library">Switch library…</string>
-    <string name="settings_welcome_tour">Start the welcome tour again</string>
+    <string name="settings_welcome_tour">Show the welcome again</string>
     <string name="settings_restore_defaults">Restore %1$s defaults</string>
     <string name="settings_restored">%1$s is back to its defaults</string>
     <string name="dark_pages_keep_light">Keep light</string>

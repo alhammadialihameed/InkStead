@@ -246,6 +246,9 @@ class AppFrameTest {
         // The stub always sees one device nearby, and there is no server.
         waitForTag("lanPeer-d-stub-nearby")
         assertTrue(compose.onAllNodesWithTag("transport-Server").fetchSemanticsNodes().isEmpty())
+        // Y4: ways not in use wait behind "Add another way".
+        assertTrue(compose.onAllNodesWithText("Not configured in this build").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("transportsMore").performScrollTo().performClick()
         // Without client ids in this build the clouds cannot be connected.
         assertTrue(compose.onAllNodesWithText("Not configured in this build").fetchSemanticsNodes().isNotEmpty())
 

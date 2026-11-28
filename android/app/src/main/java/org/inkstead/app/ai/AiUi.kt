@@ -660,7 +660,8 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                 modifier = Modifier.padding(vertical = Spacing.s2),
                 tags = state.scopes.map { "aiScope-${it.name}" },
             )
-            AiEngineChip(null, state.config)
+            // R13: the engine chip only when an own key or server is set up; the on-device model needs no label.
+            if (state.config.engine.isExternal) AiEngineChip(null, state.config)
             LazyColumn(
                 state = list,
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
