@@ -20,6 +20,8 @@ export struct RecordingCapsule {
   @Prop paused: boolean = false;
   /** The marks so far, as times in ms. */
   @Prop marks: number[] = [];
+  /** Flow 5 R1 (Ali 2026-11-27): on a phone, the bar above the home bar with Mark moment, Pause and Stop. */
+  @Prop phoneBar: boolean = false;
   @State cardOpen: boolean = false;
   onMark: () => void = () => {
   };
@@ -29,6 +31,61 @@ export struct RecordingCapsule {
   };
 
   build() {
+    if (this.phoneBar) {
+      this.bottomBar()
+    } else {
+      this.capsule()
+    }
+  }
+
+  /** The phone's recording bar: the dot, the time and the level, then Mark moment, Pause and Stop. */
+  @Builder
+  bottomBar() {
+    Row({ space: Spacing.s1 }) {
+      Circle()
+        .width(10)
+        .height(10)
+        .fill(this.bar().dot)
+        .margin({ left: Spacing.s2 })
+      Text(mmss(this.elapsedMs))
+        .fontSize(TypeSize.callout)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+        .constraintSize({ minWidth: 52 })
+      this.levelBars(this.c().danger, 2, 20)
+      Blank()
+      InkToolbarButton({
+        icon: IconPaths.flag,
+        label: $r('app.string.audio_mark'),
+        controlId: 'recordingMark',
+        onTap: () => this.onMark()
+      })
+      InkToolbarButton({
+        icon: this.paused ? IconPaths.play : IconPaths.pause,
+        label: this.paused ? $r('app.string.audio_resume') : $r('app.string.audio_pause'),
+        controlId: 'recordingPause',
+        onTap: () => this.onTogglePause()
+      })
+      InkToolbarButton({
+        icon: IconPaths.stop,
+        label: $r('app.string.audio_stop'),
+        controlId: 'recordingStop',
+        onTap: () => this.onStop()
+      })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s2, right: Spacing.s1 })
+    .borderRadius(Size.hitTarget / 2 + 4)
+    .backgroundColor(this.paused ? this.bar().paused : this.c().surfaceRaised)
+    .border({ width: 1, color: this.paused ? this.bar().pausedEdge : this.bar().capsuleEdge })
+    .shadow(inkPanelShadow(false, 12))
+    .accessibilityGroup(false)
+    .id('recordingBar')
+  }
+
+  @Builder
+  capsule() {
     Column({ space: Spacing.s2 }) {
       Row({ space: 8 }) {
         Circle()
@@ -51,14 +108,20 @@ export struct RecordingCapsule {
       .onClick(() => {
         this.cardOpen = !this.cardOpen;
       })
+      // Flow 5 R3: the capsule sits in the title bar, so its card opens as a popover under it.
+      .bindPopup(this.cardOpen, {
+        builder: this.card(),
+        placement: Placement.BottomRight,
+        popupColor: this.c().surfaceRaised,
+        onStateChange: (e) => {
+          if (!e.isVisible) {
+            this.cardOpen = false;
+          }
+        }
+      })
       .id('recordingCapsule')
-
-      if (this.cardOpen) {
-        this.card()
-      }
     }
     .alignItems(HorizontalAlign.End)
-    .width('100%')
   }
 
   private bar(): InkRecordingBarLook {

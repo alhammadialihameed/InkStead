@@ -181,6 +181,7 @@ export struct InkBlockEditor {
       InkToolbarButton({
         icon: IconPaths.undo,
         label: $r('app.string.undo'),
+        directional: true,
         onTap: () => this.model.undo()
       })
     }

@@ -639,6 +639,94 @@
     {
       "name": "ai_writing",
       "value": "جارٍ كتابة الملخص"
+    },
+    {
+      "name": "ai_views_page_changed",
+      "value": "تغيّرت الصفحة %1$d منذ إنشاء هذا العرض."
+    },
+    {
+      "name": "ai_views_page_added",
+      "value": "أُضيفت الصفحة %1$d منذ إنشاء هذا العرض."
+    },
+    {
+      "name": "ai_views_page_removed",
+      "value": "حُذفت الصفحة %1$d منذ إنشاء هذا العرض."
+    },
+    {
+      "name": "ai_views_page_changed_short",
+      "value": "تغيّرت الصفحة %1$d."
+    },
+    {
+      "name": "ai_views_page_added_short",
+      "value": "أُضيفت الصفحة %1$d."
+    },
+    {
+      "name": "ai_views_page_removed_short",
+      "value": "حُذفت الصفحة %1$d."
+    },
+    {
+      "name": "ai_sources_remove",
+      "value": "إزالة المصدر"
+    },
+    {
+      "name": "ai_sources_removed",
+      "value": "أُزيل."
+    },
+    {
+      "name": "ai_sources_recording_sub",
+      "value": "نصّ مكتوب على هذا الجهاز"
+    },
+    {
+      "name": "ai_sources_pictures_sub",
+      "value": "النص المقروء منها"
+    },
+    {
+      "name": "ai_sources_web_sub",
+      "value": "صفحة ويب محفوظة"
+    },
+    {
+      "name": "ai_sources_add_web",
+      "value": "إضافة صفحة ويب"
+    },
+    {
+      "name": "ai_sources_add",
+      "value": "إضافة"
+    },
+    {
+      "name": "ai_sources_footnote",
+      "value": "تقرأ العروض كل المصادر: خط اليد والتسجيلات والصور وملفات PDF وصفحات الويب المحفوظة."
+    },
+    {
+      "name": "ai_sources_page",
+      "value": "الصفحة %1$d"
+    },
+    {
+      "name": "ai_sources_pages",
+      "value": "الصفحات %1$d–%2$d"
+    },
+    {
+      "name": "ai_sources_pages_sub",
+      "value": "خط اليد، بعد التعرّف عليه"
+    },
+    {
+      "name": "ai_sources_unreadable",
+      "value": "لا يحتوي هذا الموقع على جزء يمكن قراءته."
+    },
+    {
+      "name": "ai_sources_unreachable",
+      "value": "تعذّر الوصول إلى الصفحة."
+    },
+    {
+      "name": "ai_views_copy",
+      "value": "نسخ إلى الملاحظات"
+    },
+    {
+      "name": "ai_views_copied_page",
+      "value": "نُسخ %1$s إلى الصفحة %2$d."
+    },
+    {
+      "name": "ai_views_copied_note",
+      "value": "نُسخ %1$s إلى الملاحظة."
     }
   ]
 }

@@ -436,7 +436,8 @@ export struct TasksView {
       }
       .width('100%')
     }
-    .width(360)
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
     .padding(Spacing.s4)
     .alignItems(HorizontalAlign.Start)
   }
