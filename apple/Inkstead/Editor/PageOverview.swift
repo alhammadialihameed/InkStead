@@ -60,17 +60,12 @@ struct PageOverviewView: View {
                     .padding(Tokens.Spacing.s4)
                     if !model.deletedPages.isEmpty, !selecting {
                         DeletedPagesRow(count: model.deletedPages.count) { showsDeleted = true }
-                            .appDirection()
                             .padding(.horizontal, Tokens.Spacing.s4)
                             .padding(.bottom, Tokens.Spacing.s4)
                     }
                     // Room for the selection bar.
                     if selecting { Color.clear.frame(height: 96) }
                 }
-                // The scroll view takes the notebook's direction too: a lazy grid in a scroll view
-                // laid out in the app's direction kept the app's order in Arabic (page 1 on the right
-                // of a left-to-right notebook, LargeTextRTL). Its tiles and rows switch back.
-                .notebookPageOrder(rightToLeft: model.isRightToLeft)
                 .onAppear {
                     if let id = model.currentPage?.id { proxy.scrollTo(id, anchor: .center) }
                 }
