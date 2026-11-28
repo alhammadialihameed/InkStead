@@ -68,6 +68,8 @@ final class NoteViewsModel {
     var changes: [AIViewChange] = []
     var copying = false
     var toast: EditorToast?
+    /// The Copy to notes toast, which goes at the next edit.
+    @ObservationIgnored private var copyToastID: UUID?
     @ObservationIgnored private var cancel: AICancelToken?
 
     // What the editor around the panel does (NotebookEditorView); without an editor, nothing.
@@ -129,6 +131,12 @@ final class NoteViewsModel {
     /// A number the open view cites: its legend entry.
     func legend(_ n: UInt32) -> AIViewLegendEntry? { sources.legend.first { $0.n == n } }
 
+    /// The person edited after Copy to notes: Undo would no longer take back exactly the copy, so its toast goes.
+    func copyEdited() {
+        if let id = copyToastID, toast?.id == id { toast = nil }
+        copyToastID = nil
+    }
+
     /// Copy to notes: the view on the page in view, below what is there (on a new page after it when there is no
     /// room), as one undo step; then "Key points copied to page 2." with Undo.
     @MainActor
@@ -146,8 +154,10 @@ final class NoteViewsModel {
             onCopied(copy)
             let number = pageNumber(copy.pageId) ?? 1
             let undo = onUndoCopy
-            toast = EditorToast(message: AIL10n.format("%@ copied to page %lld.", view.name, number),
-                                actionTitle: AIL10n.tr("Undo")) { undo(copy) }
+            let shown = EditorToast(message: AIL10n.format("%@ copied to page %lld.", view.name, number),
+                                    actionTitle: AIL10n.tr("Undo")) { undo(copy) }
+            copyToastID = shown.id
+            toast = shown
         } catch {
             copying = false
             errorMessage = AIWork.message(error)

@@ -186,6 +186,9 @@ final class NotebookEditorModel {
     // Presentation the pencil can trigger.
     var showsPenBox = false
     var toast: EditorToast?
+    /// Called once at the next edit, then cleared: the views' Copy to notes toast goes then, so its Undo only ever
+    /// takes back the copy (flow 14).
+    @ObservationIgnored var onNextEdit: (() -> Void)?
     /// The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26).
     var stickyOpenedByTap: String?
     /// The video playing in place on this page (PAG-27).
@@ -979,6 +982,10 @@ final class NotebookEditorModel {
     // MARK: - Saving
 
     func markEdited() {
+        if let next = onNextEdit {
+            onNextEdit = nil
+            next()
+        }
         strokesWithoutCanvas = nil
         if !hasEdits { hasEdits = true }
         dirty = true
@@ -1556,8 +1563,9 @@ struct ReadAheadPage {
 
 extension NotebookEditorModel {
     /// A note view went on a page (`copyViewToNote`): the core added a text box as one undo step on that page and
-    /// saved it. Redraw it when the page is in view; a new page joins the pages and is shown.
-    func viewCopied(_ copy: AIViewCopy) {
+    /// saved it. Redraw it when the page is in view; a new page joins the pages and is shown. `onEdit` runs at the
+    /// next edit after the copy (the toast with Undo goes then).
+    func viewCopied(_ copy: AIViewCopy, onEdit: @escaping () -> Void) {
         thumbnails.invalidate(copy.pageId)
         if copy.newPage {
             pullRemoteChanges()
@@ -1567,10 +1575,18 @@ extension NotebookEditorModel {
         } else {
             go(toPage: copy.pageId)
         }
+        // Set after the redraw, which counts as an edit itself.
+        onNextEdit = onEdit
     }
 
-    /// Undo in the views' toast: that page's own undo takes the copy off again.
+    /// Undo in the views' toast, offered only until the next edit: the page's own undo takes the copy off again; a
+    /// page made for the copy goes to Deleted pages, as on Android, so no empty page is left.
     func undoViewCopy(_ copy: AIViewCopy) {
+        onNextEdit = nil
+        if copy.newPage {
+            deletePage(copy.pageId)
+            return
+        }
         if copy.pageId != currentPage?.id { go(toPage: copy.pageId) }
         guard copy.pageId == currentPage?.id else { return }
         undo()

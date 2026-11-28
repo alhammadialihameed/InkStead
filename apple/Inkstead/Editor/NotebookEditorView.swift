@@ -277,7 +277,9 @@ struct NotebookEditorView: View {
                 let editor = model
                 views.currentPageID = { [weak editor] in editor?.currentPage?.id }
                 views.pageNumber = { [weak editor] id in editor?.pages.firstIndex(where: { $0.id == id }).map { $0 + 1 } }
-                views.onCopied = { [weak editor] copy in editor?.viewCopied(copy) }
+                views.onCopied = { [weak editor, weak views] copy in
+                    editor?.viewCopied(copy) { views?.copyEdited() }
+                }
                 views.onUndoCopy = { [weak editor] copy in editor?.undoViewCopy(copy) }
                 views.onOpenSource = { path, pageID in openViewSource(path: path, pageID: pageID) }
                 viewsModel = views
