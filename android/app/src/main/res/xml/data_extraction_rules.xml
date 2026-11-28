@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Android 12 and later: what Google backup and a device-to-device transfer may copy.
+  docs/spec: caches, the index, the CRDT cache, models and keys never go into a system backup
+  (07 ORG-08, 08 SYN-03, 05 models, 08 privacy point 6). They already live in noBackupFilesDir
+  (index/ and sync/, the core's app data folder), which Android never copies. Left out here as well:
+  the preferences that hold secrets sealed by this device's Android Keystore (API keys, backup
+  passwords, the biometric unlock of encrypted libraries). Another device cannot open them, and a
+  restored copy would only stand in the way. The library itself may be copied: the core handles a
+  restored device ID (SYN-03 edge cases).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="ai_keys.xml" />
+        <exclude domain="sharedpref" path="backup_passwords.xml" />
+        <exclude domain="sharedpref" path="inkstead-encryption-biometric.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="ai_keys.xml" />
+        <exclude domain="sharedpref" path="backup_passwords.xml" />
+        <exclude domain="sharedpref" path="inkstead-encryption-biometric.xml" />
+    </device-transfer>
+</data-extraction-rules>

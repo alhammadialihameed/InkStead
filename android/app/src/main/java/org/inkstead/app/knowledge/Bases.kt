@@ -691,6 +691,8 @@ private fun BaseToolbar(
                         modifier = Modifier
                             .heightIn(min = 36.dp)
                             .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                            // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen view.
+                            .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                             .clip(shape)
                             .selectable(selected = selected, role = Role.Tab) { onView(v.name) }
                             .padding(horizontal = Spacing.s3)

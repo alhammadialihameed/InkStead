@@ -134,6 +134,8 @@ struct ShowPlayerCapsule: View {
         .accessibilityLabel(Text(audio: "Show player"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))
         .accessibilityIdentifier("audio.showPlayer")
+        // Its name large on a long press: the capsule stops growing at xxxLarge (Large Content Viewer).
+        .largeToolbarLabel(Text(audio: "Show player"))
     }
 }
 
@@ -301,7 +303,7 @@ struct LibraryMiniPlayer: View {
                         Text(verbatim: "\(player.notebookTitle) · \(recording.title)")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         ProgressView(value: progress)
                             .tint(colors.accent)
                             .environment(\.layoutDirection, .leftToRight)
@@ -310,7 +312,7 @@ struct LibraryMiniPlayer: View {
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())

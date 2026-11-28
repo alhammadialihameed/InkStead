@@ -151,6 +151,11 @@ internal fun SettingSegmentedRow(
 
 @Composable
 internal fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, tag: String) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (options.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(options.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(options, selected, onSelect, tags = options.indices.map { "$tag-$it" })
+        return
+    }
     val ink = LocalInkColors.current
     Row(
         modifier = Modifier
