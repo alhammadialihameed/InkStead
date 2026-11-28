@@ -175,6 +175,8 @@ import {
 } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
+/** Flow 5 R3: the player's lift off the page's bottom edge, clear of the floating pen tray. */
+const PLAYER_ABOVE_TRAY = 86 + Spacing.s4;
 const STICKER_SIZE_PT = 96;
 /** How often the open page looks for strokes from other devices while sync is on. */
 const REMOTE_POLL_MS = 1000;
@@ -1332,7 +1334,8 @@ export struct NotebookEditor {
           PeerAvatars({ item: this.notebookPath })
         }
 
-        if (this.recording) {
+        // Flow 5 R1: the card under the title bar on tablets; phones get the bar at the bottom.
+        if (this.recording && this.breakpoint !== Breakpoints.SM) {
           Column() {
             RecordingCapsule({
               elapsedMs: this.recordingElapsed,
@@ -1451,15 +1454,17 @@ export struct NotebookEditor {
                 .position({ x: Spacing.s4, y: Spacing.s4 })
             }
 
-            // Flow 5: the audio capsule under the title bar, at the top of the page.
+            // Flow 5 R3 (Ali 2026-11-27): the player at the bottom of the page, above the pen tray.
             if (this.hasAudio() && this.recordings.length > 0 && !this.recording && !this.focus && !this.readMode) {
               Column() {
                 this.playerOverlay()
               }
               .width('100%')
               .alignItems(HorizontalAlign.Center)
-              .padding({ left: Spacing.s4, right: Spacing.s4, top: 8 })
-              .position({ x: 0, y: 0 })
+              .padding({ left: Spacing.s4, right: Spacing.s4, bottom: 8 })
+              .position({ x: 0, y: '100%' })
+              .markAnchor({ x: 0, y: '100%' })
+              .offset({ y: -PLAYER_ABOVE_TRAY })
               .zIndex(3)
             }
 
@@ -1612,6 +1617,26 @@ export struct NotebookEditor {
             this.overviewSheet = false;
           }
         }))
+        // Flow 5 R1 (Ali 2026-11-27): on a phone, the recording bar above the home bar.
+        if (this.recording && this.breakpoint === Breakpoints.SM) {
+          Column() {
+            RecordingCapsule({
+              phoneBar: true,
+              elapsedMs: this.recordingElapsed,
+              level: this.recordingLevel,
+              paused: this.recordingPaused,
+              marks: this.recordingMarks,
+              onMark: () => this.markMoment(),
+              onTogglePause: () => this.togglePause(),
+              onStop: () => {
+                this.stopRecording();
+              }
+            })
+          }
+          .width('100%')
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+          .transition(InkMotion.slide(TransitionEdge.BOTTOM))
+        }
       }
       .width('100%')
       .height('100%')
