@@ -141,6 +141,8 @@ export class NewCardModel {
   focus: string = FIELD_FRONT;
   /** Deck files to choose from, the chosen one among them. */
   decks: string[] = [];
+  /** F8: a shelf deck's name by the file that holds its cards; Flashcards/ files show their own name. */
+  names: Map<string, string> = new Map<string, string>();
   deckFile: string = FIRST_DECK;
   /** Cards added to the chosen deck since the sheet opened. */
   added: number = 0;
@@ -166,7 +168,11 @@ export class NewCardModel {
   }
 
   deckName(): string {
-    return deckFileName(this.deckFile);
+    return this.nameOf(this.deckFile);
+  }
+
+  nameOf(file: string): string {
+    return this.names.get(file) ?? deckFileName(file);
   }
 
   /** Both sides have words, and the type can be made here. */

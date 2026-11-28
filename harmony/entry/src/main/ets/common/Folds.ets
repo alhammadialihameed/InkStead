@@ -45,6 +45,20 @@ export class FoldState {
     return InkFold.across(box, this.folds) !== undefined;
   }
 
+  /**
+   * HDS sizes: the width of the larger part of `box` beside an up-and-down crease (half-folded), or
+   * the box's own width when no crease splits it. A bar sized to it fits wholly in one half.
+   */
+  largerHalf(box: FoldRect): number {
+    let best = box.right - box.left;
+    for (const f of this.folds) {
+      if (f.left > box.left && f.right < box.right && f.bottom - f.top >= f.right - f.left) {
+        best = Math.min(best, Math.max(f.left - box.left, box.right - f.right));
+      }
+    }
+    return best;
+  }
+
   /** How far a floating bar at `box` moves to be wholly in one half. */
   shift(box: FoldRect): number {
     return InkFold.shiftFor(box, this.folds, this.windowWidth);

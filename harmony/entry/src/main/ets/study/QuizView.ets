@@ -2,7 +2,9 @@
 
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
-import { fileIo as fs, picker } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
+import { systemShare } from '@kit.ShareKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeckCount, LibraryItem, Quiz, QuizAnswer, QuizOptions, QuizQuestion } from 'libinkstead_ohos.so';
@@ -370,6 +372,36 @@ export function confirmQuizClose(context: common.Context, model: QuizModel, colo
   }).catch(() => {
     // Dismissed: keep going.
   });
+}
+
+/** A quiz as one HTML file in the cache, handed to the system share sheet. */
+function shareHtml(context: common.UIAbilityContext, name: string, html: string): void {
+  try {
+    const dir = `${context.cacheDir}/quiz-export`;
+    if (!fs.accessSync(dir)) {
+      fs.mkdirSync(dir);
+    }
+    const path = `${dir}/${name.replace(/[\/\\:]/g, '-')}.html`;
+    const f = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(f.fd, html);
+    } finally {
+      fs.closeSync(f);
+    }
+    const data = new systemShare.SharedData({
+      utd: utd.UniformDataType.HTML,
+      uri: fileUri.getUriFromPath(path),
+      title: `${name}.html`
+    });
+    new systemShare.ShareController(data).show(context, {
+      selectionMode: systemShare.SelectionMode.SINGLE,
+      previewMode: systemShare.SharePreviewMode.DEFAULT
+    }).catch(() => {
+      promptAction.showToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
+    });
+  } catch (e) {
+    promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+  }
 }
 
 /** A quiz as one HTML file, saved where the person picks; false when cancelled or failed. */
@@ -843,8 +875,23 @@ export struct QuizRun {
       promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
       return;
     }
-    saveHtml(ctx, quizTitle(ctx, this.model.quiz), html).catch((e: Error) => {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+    // F7 (Ali 2026-11-26): the share sheet, with Save to Files beside it.
+    const name = quizTitle(ctx, this.model.quiz);
+    promptAction.showActionMenu({
+      buttons: [
+        { text: str(ctx, $r('app.string.study_quiz_share')), color: this.c().accent },
+        { text: str(ctx, $r('app.string.study_quiz_save_files')), color: this.c().accent }
+      ]
+    }).then((r: promptAction.ActionMenuSuccessResponse) => {
+      if (r.index === 0) {
+        shareHtml(ctx, name, html);
+      } else {
+        saveHtml(ctx, name, html).catch((e: Error) => {
+          promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+        });
+      }
+    }).catch(() => {
+      // Dismissed.
     });
   }
 

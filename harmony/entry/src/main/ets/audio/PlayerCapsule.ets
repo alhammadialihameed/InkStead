@@ -296,7 +296,8 @@ export struct PlayerCapsule {
       this.switchRow($r('app.string.audio_follow_page'), this.replay.followPage, 'capsuleFollowPage',
         (on: boolean) => this.onFollowPage(on))
     }
-    .width(360)
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
     .alignItems(HorizontalAlign.Start)
     .padding(16)
     .borderRadius(18)

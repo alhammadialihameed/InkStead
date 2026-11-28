@@ -2,48 +2,32 @@
 
 import SwiftUI
 
-// Recording in the notebook's title bar (AUD-01, flow 5 variant A3): a red
-// capsule with the time and the level that opens a card with Mark, Pause and
-// Stop and the timeline so far. In right-to-left layouts SwiftUI mirrors the
-// row, so Stop sits on the left and the time on the right.
+// Recording in the notebook (AUD-01, flow 5 `rec-ipad`): the Recording bar
+// element. The capsule in the title bar (InkRecordingCapsule) opens the card
+// (InkRecordingCard) with the time, the timeline so far with its numbered
+// marks, Mark moment, Pause and Stop. On a phone the same controls sit in a
+// bar above the tool bar (flow 5 `rec-phone`, R1). In right-to-left layouts
+// SwiftUI mirrors the rows; the timeline stays left to right, as iOS media
+// controls do.
 
 /// The capsule in the title bar while recording.
 struct RecordingCapsule: View {
     let recorder: RecordingController
-    var compact = false
+    var isOpen = false
     let action: () -> Void
 
-    @Environment(\.inkColors) private var colors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// White on the red in light themes; the dark themes' red is light, so
-    /// the text there is dark.
-    private var ink: Color { recorder.isPaused ? colors.surface : colors.onDanger }
-
     var body: some View {
-        InkTapArea(action: action) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                PulsingDot(color: ink, size: 8, pulses: !recorder.isPaused && !reduceMotion && !AppSettings.shared.reduceMotion)
-                Text(verbatim: AudioTime.clock(recorder.elapsedMs))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                if !compact {
-                    LevelBars(levels: Array(recorder.levels.suffix(8)), color: ink.opacity(0.9), width: 2, maxHeight: 16, minHeight: 4)
-                        .frame(height: 16)
-                }
-            }
-            .foregroundStyle(ink)
-            .padding(.leading, 10)
-            .padding(.trailing, 12)
-            .frame(height: 36)
-            .background(Capsule().fill(recorder.isPaused ? colors.outlineStrong : colors.danger))
-            .contentShape(Capsule())
-            .fixedSize()
-        }
+        InkRecordingCapsule(
+            time: Text(verbatim: AudioTime.clock(recorder.elapsedMs)),
+            isPaused: recorder.isPaused,
+            isOpen: isOpen,
+            pausedLabel: Text(audio: "Paused"),
+            spoken: Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"),
+            action: action
+        )
         // It lives in the title bar, which keeps its height.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .layoutPriority(1)
-        .accessibilityLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
         .accessibilityIdentifier("audio.capsule")
     }
@@ -55,6 +39,36 @@ enum MarkLabel {
     static func text(index: Int, label: String) -> String {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? AudioL10n.format("Marked moment %lld", index + 1) : trimmed
+    }
+}
+
+/// The copy of the recording controls, shared by the card and the phone bar.
+enum RecordingCopy {
+    /// "Moment 3 marked at 12:48. Long press it later to rename it." (`rec-marked`).
+    static func marked(number: Int, atMs: UInt64) -> String {
+        AudioL10n.format("Moment %1$lld marked at %2$@. Long press it later to rename it.", number, AudioTime.clock(atMs))
+    }
+
+    /// Under the timeline: what recording does, or why it paused (`rec-interrupted`).
+    static func body(_ recorder: RecordingController) -> String {
+        if recorder.isPaused, recorder.interrupted {
+            return AudioL10n.format("A call took the microphone. Everything up to %@ is saved.", AudioTime.clock(recorder.elapsedMs))
+        }
+        return AudioL10n.tr("Strokes you write now are linked to this moment. Recording goes on in the background and with the screen off, up to 8 hours.")
+    }
+
+    /// The line under "Recording": the microphone, or the paused state.
+    static func state(_ recorder: RecordingController) -> String {
+        if recorder.isPaused {
+            return AudioL10n.tr(recorder.interrupted ? "Paused by another app · tap Resume to go on" : "Paused · tap Resume to go on")
+        }
+        return recorder.routeTitle
+    }
+
+    /// Where the marks sit on the timeline so far, 0 to 1.
+    static func marks(_ recorder: RecordingController) -> [Double] {
+        let total = max(1, Double(recorder.elapsedMs))
+        return recorder.marks.map { min(1, Double($0.atMs) / total) }
     }
 }
 
@@ -99,16 +113,18 @@ struct LevelBars: View {
     }
 }
 
-/// The card under the capsule: time, level, Mark, Pause, Stop and the
-/// timeline so far.
+/// The card that grows from the capsule (`rec-ipad`, `rec-paused`,
+/// `rec-interrupted`): "Recording" and the microphone, the time, the
+/// timeline so far with its numbered marks, what recording does, and Mark
+/// moment, Pause and Stop. Paused, Resume and Stop.
 struct RecordingCard: View {
     let recorder: RecordingController
+    /// A new mark, with its number; `name` when a long press asked to name it.
+    let onMark: (_ mark: RecordingController.Mark, _ number: Int, _ name: Bool) -> Void
+    /// Rename a mark that is there (an accessibility action; the toast's Rename).
+    let onRename: (_ mark: RecordingController.Mark, _ number: Int) -> Void
     let onStop: () -> Void
     let onClose: () -> Void
-
-    @State private var naming: RecordingController.Mark?
-    @State private var newMark = false
-    @State private var name = ""
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -123,163 +139,146 @@ struct RecordingCard: View {
             card
             ScrollView { card }
         }
-        .frame(width: large ? 520 : 380)
-        .inkAlert(
-            Text(audio: "Name this moment"),
-            isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } }),
-            actions: [
-                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
-                // The alert clears `naming` as it closes, before the action runs: the mark is taken here.
-                InkAlertAction(Text(verbatim: AudioL10n.tr("Save"))) { [mark = naming] in
-                    let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let mark {
-                        recorder.rename(mark, to: label)
-                    } else {
-                        _ = recorder.mark(label: label)
-                    }
-                },
-            ],
-            field: AnyView(InkTextField(Text(verbatim: AudioL10n.tr("Name")), text: $name))
-        )
+        .frame(width: large ? 520 : 400)
+        .accessibilityIdentifier("audio.card")
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack(spacing: Tokens.Spacing.s2) {
                 PulsingDot(color: colors.danger, size: 10, pulses: !recorder.isPaused)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: recorder.status?.title ?? "")
+                    Text(audio: "Recording")
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(wrappingAtLargeSizes: 1)
-                        .fixedSize(horizontal: false, vertical: large)
-                    Text(verbatim: stateLine)
+                        .foregroundStyle(colors.onSurface)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(verbatim: RecordingCopy.state(recorder))
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("audio.state")
                 }
                 Spacer(minLength: 0)
-                InkTapArea(action: onClose) {
-                    Image(systemName: "chevron.up")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 34, height: 34)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(audio: "Hide"))
+                InkIconButton(Text(audio: "Hide"), systemImage: "chevron.up", action: onClose)
             }
-            .padding([.horizontal, .top], 4)
-            .padding(.bottom, 12)
-
-            HStack(spacing: 12) {
-                Text(verbatim: AudioTime.clock(recorder.elapsedMs))
-                    .font(.system(size: 26, weight: .semibold))
-                    .monospacedDigit()
-                    .frame(minWidth: 76, alignment: .leading)
-                    .accessibilityIdentifier("audio.elapsed")
-                // The level bars in the recording red at 45 %.
-                LevelBars(levels: recorder.levels, color: colors.danger, width: 3, maxHeight: 34, minHeight: 6)
-                    .opacity(0.45)
-                    .frame(height: 34)
-                    .opacity(recorder.isPaused ? 0.3 : 1)
-                Spacer(minLength: 0)
+            InkRecordingCard(
+                time: Text(verbatim: AudioTime.clock(recorder.elapsedMs)),
+                timelineLabel: Text(verbatim: "\(AudioTime.clock(0)) · \(AudioL10n.tr("Timeline so far")) · \(AudioTime.clock(recorder.elapsedMs))"),
+                recorded: 1,
+                marks: RecordingCopy.marks(recorder),
+                live: Text(verbatim: RecordingCopy.body(recorder))
+            ) {
+                buttons
             }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surface))
-
-            (large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))) {
-                cardButton(AudioL10n.tr("Mark"), icon: "flag.fill", fill: colors.dangerContainer, ink: colors.danger, id: "audio.mark") {
-                    if let mark = recorder.mark() {
-                        recorder.notice = AudioL10n.format("Moment marked at %@. Long press it later to rename it.", AudioTime.clock(mark.atMs))
+            .accessibilityElement(children: .contain)
+            // The marks by their numbers: VoiceOver renames them here, as a long press does on the flags.
+            .accessibilityActions {
+                ForEach(Array(recorder.marks.enumerated()), id: \.element.id) { index, mark in
+                    Button(AudioL10n.format("Rename %@", MarkLabel.text(index: index, label: mark.label))) { // ink-native: an accessibility action, which SwiftUI takes only as a Button
+                        onRename(mark, index + 1)
                     }
                 }
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
-                    name = ""
-                    newMark = true
-                })
-                cardButton(
-                    AudioL10n.tr(recorder.isPaused ? "Resume" : "Pause"), icon: nil,
-                    fill: colors.surfaceSunken, ink: colors.onSurface, id: "audio.pause"
-                ) {
+            }
+        }
+        .padding(Tokens.Spacing.s3)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        let layout = large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
+        layout {
+            if recorder.isPaused {
+                InkRecordingButton(systemImage: "record.circle", label: Text(audio: "Resume")) { recorder.resume() }
+                    .accessibilityIdentifier("audio.pause")
+            } else {
+                InkRecordingButton(systemImage: "flag.fill", label: Text(audio: "Mark moment")) { mark(name: false) }
+                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in mark(name: true) })
+                    .accessibilityIdentifier("audio.mark")
+                InkRecordingButton(systemImage: "pause.fill", label: Text(audio: "Pause")) { recorder.pause() }
+                    .accessibilityIdentifier("audio.pause")
+            }
+            InkRecordingButton(systemImage: "stop.fill", label: Text(audio: "Stop"), isStop: true, action: onStop)
+                .disabled(recorder.isStopping)
+                .accessibilityIdentifier("audio.stop")
+        }
+    }
+
+    private func mark(name: Bool) {
+        guard let mark = recorder.mark() else { return }
+        onMark(mark, recorder.marks.count, name)
+    }
+}
+
+/// The recording bar on a phone (flow 5 `rec-phone`, R1): the dot and the
+/// time, then Mark moment, Pause and Stop, above the tool bar. A call that
+/// took the microphone says so above it, with Resume (`rec-interrupted-phone`).
+struct PhoneRecordingBar: View {
+    let recorder: RecordingController
+    let onMark: (_ mark: RecordingController.Mark, _ number: Int, _ name: Bool) -> Void
+    let onStop: () -> Void
+    let onOpen: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            if recorder.isPaused, recorder.interrupted {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(colors.warning)
+                        .accessibilityHidden(true)
+                    Text(verbatim: AudioL10n.format("Paused by another app. Everything up to %@ is saved.", AudioTime.clock(recorder.elapsedMs)))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    InkButton(AudioL10n.tr("Resume"), variant: .secondary) { recorder.resume() }
+                        .accessibilityIdentifier("audio.bar.resume")
+                }
+                .padding(Tokens.Spacing.s3)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.warningContainer))
+                .accessibilityElement(children: .contain)
+            }
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkTapArea(action: onOpen) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        PulsingDot(color: colors.danger, size: 8, pulses: !recorder.isPaused)
+                        Text(verbatim: AudioTime.clock(recorder.elapsedMs))
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(colors.onSurface)
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
+                .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
+                Spacer(minLength: 0)
+                InkRecordingButton(systemImage: "flag.fill", label: Text(audio: "Mark moment")) {
+                    if let mark = recorder.mark() { onMark(mark, recorder.marks.count, false) }
+                }
+                .labelStyle(.iconOnly)
+                .disabled(recorder.isPaused)
+                .accessibilityIdentifier("audio.bar.mark")
+                InkRecordingButton(systemImage: recorder.isPaused ? "record.circle" : "pause.fill",
+                                   label: Text(audio: recorder.isPaused ? "Resume" : "Pause")) {
                     recorder.isPaused ? recorder.resume() : recorder.pause()
                 }
-                cardButton(AudioL10n.tr("Stop"), icon: "stop.fill", fill: colors.danger, ink: colors.onDanger, id: "audio.stop", action: onStop)
+                .labelStyle(.iconOnly)
+                .accessibilityIdentifier("audio.bar.pause")
+                InkRecordingButton(systemImage: "stop.fill", label: Text(audio: "Stop"), isStop: true, action: onStop)
+                    .labelStyle(.iconOnly)
                     .disabled(recorder.isStopping)
+                    .accessibilityIdentifier("audio.bar.stop")
             }
-            .padding(.top, 12)
-            .padding(.bottom, 10)
-
-            Divider()
-            VStack(alignment: .leading, spacing: 0) {
-                Text(audio: "Timeline so far")
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(.vertical, 4)
-                timelineRow(time: 0, label: AudioL10n.tr("Recording started"), weight: .regular, color: colors.onSurface)
-                ForEach(Array(recorder.marks.enumerated()), id: \.element.id) { index, mark in
-                    InkTapArea {
-                        name = mark.label
-                        naming = mark
-                    } label: {
-                        timelineRow(
-                            time: mark.atMs, label: MarkLabel.text(index: index, label: mark.label),
-                            weight: .semibold, color: colors.danger
-                        )
-                    }
-                    .accessibilityHint(Text(audio: "Rename"))
-                }
-                timelineRow(
-                    time: recorder.elapsedMs, label: AudioL10n.tr(recorder.isPaused ? "Paused" : "Now"), weight: .semibold,
-                    color: colors.danger
-                )
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .background(Capsule().fill(colors.surfaceRaised))
+            .overlay(Capsule().strokeBorder(colors.outline))
         }
-        .padding(14)
-    }
-
-    private var stateLine: String {
-        if recorder.isPaused {
-            return AudioL10n.tr(recorder.interrupted ? "Paused by another app · tap Resume to go on" : "Paused · tap Resume to go on")
-        }
-        return "\(recorder.routeTitle) · \(recorder.quality.shortTitle)"
-    }
-
-    private func cardButton(
-        _ title: String, icon: String?, fill: Color, ink: Color, id: String, action: @escaping () -> Void
-    ) -> some View {
-        InkTapArea(action: action) {
-            HStack(spacing: 6) {
-                if let icon { Image(systemName: icon).accessibilityHidden(true) }
-                Text(verbatim: title).lineLimit(wrappingAtLargeSizes: 1)
-            }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.vertical, large ? 6 : 0)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
-                .contentShape(Rectangle())
-        }
-        .accessibilityIdentifier(id)
-    }
-
-    private func timelineRow(time: UInt64, label: String, weight: Font.Weight, color: Color) -> some View {
-        HStack(spacing: 10) {
-            Text(verbatim: AudioTime.clock(time))
-                .font(.caption.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: large ? 96 : 44, alignment: .leading)
-            Text(verbatim: label)
-                .font(.subheadline.weight(weight))
-                .foregroundStyle(color)
-                .lineLimit(wrappingAtLargeSizes: 1)
-                .fixedSize(horizontal: false, vertical: large)
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 32)
-        .contentShape(Rectangle())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(audio: "Recording controls"))
+        .accessibilityIdentifier("audio.bar")
     }
 }

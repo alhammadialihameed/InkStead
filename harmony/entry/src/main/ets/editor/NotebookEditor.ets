@@ -31,6 +31,7 @@ import {
   PagePaper,
   StrokeView,
   AiChat,
+  AiViewCopy,
   RecognizedWord
 } from 'libinkstead_ohos.so';
 import { paperColorName, plainPaper, withHandwriting } from './Paper';
@@ -107,6 +108,7 @@ import {
 } from './PenState';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
+import { PhoneToolBar } from './PhoneToolBar';
 import { hasNativeInkTools } from './InkTools';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
@@ -220,7 +222,7 @@ interface MoreRow {
 @Component
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string = Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
@@ -450,6 +452,8 @@ export struct NotebookEditor {
   @State playerShown: boolean = true;
   /** A lasso selection with its bar is showing: the player tucks into its pill at the top (flow 5 R3). */
   @State selectionShown: boolean = false;
+  /** Tools the phone's tray left out (HDS sizes): More shows them first. */
+  @State trayHidden: string[] = [];
   /** Flow 5: the transcript beside the page. */
   @State transcriptOpen: boolean = false;
   /** Skip silence in the player's options (flow 5, Main). */
@@ -1138,6 +1142,7 @@ export struct NotebookEditor {
   private toggleAudioPanel(): void {
     this.audioPanelOpen = !this.audioPanelOpen;
     if (this.audioPanelOpen) {
+      this.onePanel('audio');
       this.reloadRecordings();
       this.refreshStamped();
     } else if (!this.audioActive()) {
@@ -1212,6 +1217,32 @@ export struct NotebookEditor {
       this.playerShown = true;
     })
     .id('playbackCapsule')
+  }
+
+  @Builder
+  audioPanelBody() {
+    AudioPanel({
+      recordings: this.recordings,
+      selectedRec: this.selectedRec,
+      notebookPath: this.notebookPath,
+      playing: this.audioPlaying,
+      positionMs: this.audioPositionMs,
+      durationMs: this.audioDurationMs,
+      speed: this.audioSpeed,
+      skipMs: AudioPrefs.skipMs(),
+      replay: this.replay,
+      onSelect: (rec: string) => this.selectRecording(rec),
+      onTogglePlay: () => this.togglePlay(),
+      onSkip: (deltaMs: number) => this.skip(deltaMs),
+      onSpeed: (speed: number) => this.setSpeed(speed),
+      onSeek: (ms: number) => this.seek(ms),
+      onImport: () => this.importAudio(),
+      onRename: (rec: string) => this.renameRecording(rec),
+      onDelete: (rec: string) => this.deleteRecording(rec),
+      onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
+      onFollowPage: (on: boolean) => this.setFollowPage(on),
+      onClose: () => this.toggleAudioPanel()
+    })
   }
 
   /** The audio capsule above the pen tray, or the pill that shows it again (flow 5 R3). */
@@ -1588,31 +1619,11 @@ export struct NotebookEditor {
             this.transcriptPanel()
           }
 
-          if (this.audioPanelOpen) {
+          // HDS sizes: beside the page from md up; a phone gets the same panel as a sheet (one flag, so a fold keeps it open).
+          if (this.audioPanelOpen && this.breakpoint !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
-              AudioPanel({
-                recordings: this.recordings,
-                selectedRec: this.selectedRec,
-                notebookPath: this.notebookPath,
-                playing: this.audioPlaying,
-                positionMs: this.audioPositionMs,
-                durationMs: this.audioDurationMs,
-                speed: this.audioSpeed,
-                skipMs: AudioPrefs.skipMs(),
-                replay: this.replay,
-                onSelect: (rec: string) => this.selectRecording(rec),
-                onTogglePlay: () => this.togglePlay(),
-                onSkip: (deltaMs: number) => this.skip(deltaMs),
-                onSpeed: (speed: number) => this.setSpeed(speed),
-                onSeek: (ms: number) => this.seek(ms),
-                onImport: () => this.importAudio(),
-                onRename: (rec: string) => this.renameRecording(rec),
-                onDelete: (rec: string) => this.deleteRecording(rec),
-                onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
-                onFollowPage: (on: boolean) => this.setFollowPage(on),
-                onClose: () => this.toggleAudioPanel()
-              })
+              this.audioPanelBody()
             }
             .width(AUDIO_PANEL_WIDTH)
             .height('100%')
@@ -1782,6 +1793,16 @@ export struct NotebookEditor {
       dragBar: true,
       onDisappear: () => {
         this.aiSheet = false;
+      }
+    }))
+    .bindSheet(this.audioPanelOpen && this.breakpoint === Breakpoints.SM, this.audioPanelBody(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.breakpoint === Breakpoints.SM && this.audioPanelOpen) {
+          this.toggleAudioPanel();
+        }
       }
     }))
     .bindSheet($$this.viewsOpen, this.viewsContent(), inkSheet({
@@ -2459,8 +2480,18 @@ export struct NotebookEditor {
     Column() {
       NoteViewsPanel({
         path: this.notebookPath,
+        pageId: this.currentPageId(),
         onClose: () => {
           this.viewsOpen = false;
+        },
+        onOpenSource: (path: string, pageId: string) => {
+          this.viewsOpen = false;
+          this.openPath(path, pageId);
+        },
+        onCopied: (copy: AiViewCopy | null) => {
+          if (copy !== null) {
+            this.controller?.applyViewCopy(copy);
+          }
         }
       })
     }
@@ -2518,6 +2549,7 @@ export struct NotebookEditor {
   titleBar() {
     Row({ space: Spacing.s1 }) {
       this.barButton(IconPaths.back, $r('app.string.back'), 'editorBack', () => this.close())
+      // e2-phone-write: a phone's bar is Back, Pages, the title, Undo, Redo and More; the rest is in More.
       this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
 
       Column() {
@@ -2541,7 +2573,7 @@ export struct NotebookEditor {
       .layoutWeight(1)
       .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
-      if (this.canvasTools) {
+      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
         this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
       }
       if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
@@ -2563,9 +2595,10 @@ export struct NotebookEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
       // What goes onto the page on a sunken track (flow 2, Writing): text box, shapes and image
       // with the canvas, then the microphone. The bookmark and Add page are in More.
-      if ((this.canvasTools && !this.readMode) || this.hasAudio()) {
+      if (((this.canvasTools && !this.readMode) || this.hasAudio()) && this.breakpoint !== Breakpoints.SM) {
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
-        Row({ space: 2 }) {
+        // 38 vp buttons 10 vp apart: each gets a full 48 vp target without overlapping the next.
+        Row({ space: 10 }) {
           if (this.canvasTools && !this.readMode) {
             this.insertButton(IconPaths.text, $r('app.string.tool_text'), 'insertText', () => this.pickTool('text'))
             this.insertButton(CanvasIcons.shapes, $r('app.string.tool_shapes'), 'insertShapes', () => {
@@ -2609,11 +2642,14 @@ export struct NotebookEditor {
         if (this.hasAudio() && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
           this.barButton(IconPaths.transcript, $r('app.string.transcript_title'), 'transcriptButton', () => {
             this.transcriptOpen = !this.transcriptOpen;
+            if (this.transcriptOpen) {
+              this.onePanel('transcript');
+            }
           })
         }
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
-      if (this.canvasTools && !this.readMode) {
+      if (this.canvasTools && !this.readMode && this.breakpoint !== Breakpoints.SM) {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.canvas_insert'),
@@ -2623,7 +2659,7 @@ export struct NotebookEditor {
         })
       }
       // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
-      if (this.viewsShown && this.notebookPath.length > 0) {
+      if (this.viewsShown && this.notebookPath.length > 0 && this.breakpoint !== Breakpoints.SM) {
         this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
           this.controller?.saveNow();
           this.viewsOpen = true;
@@ -2714,7 +2750,7 @@ export struct NotebookEditor {
     .backgroundColor(this.insertActive(id) ? (id === 'audioRecord' ? this.c().dangerContainer : this.c().accentContainer) :
       Color.Transparent)
     // A 48 vp touch target around the smaller visual (design/accessibility.md).
-    .responseRegion({ x: -2, y: -5, width: 42, height: 48 })
+    .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
     .accessibilityText(label)
     .id(id)
     .onClick(action)
@@ -2819,6 +2855,36 @@ export struct NotebookEditor {
     }
 
     const work: MoreRow[] = [];
+    if (phone && this.canvasTools && !this.readMode) {
+      // The phone's bar has no Insert (e2-phone-write): what goes onto the page is here.
+      work.push({ id: 'moreText', label: $r('app.string.tool_text'), icon: IconPaths.text, danger: false,
+        shortcut: '', action: () => this.pickTool('text') });
+      work.push({ id: 'moreShapes', label: $r('app.string.tool_shapes'), icon: CanvasIcons.shapes, danger: false,
+        shortcut: '', action: () => {
+          this.pickTool('shape');
+          this.toolPanel = 'shapes';
+        } });
+      work.push({ id: 'moreImage', label: $r('app.string.canvas_insert_image'), icon: IconPaths.image, danger: false,
+        shortcut: '', action: () => this.insertImage() });
+      work.push({ id: 'moreSticky', label: $r('app.string.m12_insert_sticky'), icon: IconPaths.note, danger: false,
+        shortcut: '', action: () => this.insertStickyNote() });
+    }
+    if (phone && this.hasAudio()) {
+      // HDS sizes: the phone's bar has no room for these, so More holds them.
+      if (!this.recording) {
+        work.push({ id: 'moreRecord', label: $r('app.string.audio_record'), icon: IconPaths.mic, danger: false,
+          shortcut: '', action: () => this.onMicPress() });
+      }
+      work.push({ id: 'moreRecordings', label: $r('app.string.audio_panel_title'), icon: IconPaths.waveform,
+        danger: false, shortcut: '', action: () => this.toggleAudioPanel() });
+    }
+    if (phone && this.viewsShown && this.notebookPath.length > 0) {
+      work.push({ id: 'moreViews', label: $r('app.string.ai_views'), icon: IconPaths.sparkle, danger: false,
+        shortcut: '', action: () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
+        } });
+    }
     // Between Recordings and Read mode, as `e2-more` has it.
     work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
       shortcut: '', action: () => this.startReplay() });
@@ -3488,7 +3554,8 @@ export struct NotebookEditor {
   penBox() {
     Column() {
       PenBox({
-        panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 620,
+        // Never wider than the window (split screen, floating window): HDS sizes.
+        panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 620, this.viewW - 24)),
         tool: this.penToolForBox(),
         color: this.currentColor(),
         penWidth: this.currentWidth(),
@@ -3603,9 +3670,16 @@ export struct NotebookEditor {
           MoreToolsPanel({
             settings: this.settings,
             tool: this.tool,
+            trayHidden: this.trayHidden,
             pageW: this.currentPageSize()[0],
             pageH: this.currentPageSize()[1],
             onPick: (t: string) => {
+              if (this.trayHidden.indexOf(t) >= 0) {
+                // A pen from the tray's overflow: picked as on the tray (its colour and width come along).
+                this.toolPanel = '';
+                this.pickTool(t);
+                return;
+              }
               this.tool = t;
               this.toolPanel = t === 'tape' || t === 'laser' ? t : '';
             },
@@ -3619,8 +3693,8 @@ export struct NotebookEditor {
           })
         }
       }
-      .width(this.breakpoint === Breakpoints.SM ? 328 : 400)
-      .constraintSize({ maxHeight: 420 })
+      .width('100%')
+      .constraintSize({ maxWidth: this.breakpoint === Breakpoints.SM ? 328 : 400, maxHeight: 420 })
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
@@ -3945,7 +4019,8 @@ export struct NotebookEditor {
       this.replayButton(IconPaths.close, $r('app.string.close'), 'replayClose', () => this.stopReplay())
     }
     .padding({ left: Spacing.s3, right: Spacing.s3 })
-    .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
+    .width('100%')
+    .constraintSize({ maxWidth: 640 })
     // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
     .direction(Direction.Ltr)
     .borderRadius(30)
@@ -3972,25 +4047,54 @@ export struct NotebookEditor {
 
   @Builder
   tray(vertical: boolean) {
-    ToolTray({
-      tool: this.tool,
-      penColors: this.penColors,
-      // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
-      compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
-      canvasTools: this.canvasTools,
-      artPen: this.artPen,
-      rulerOn: this.rulerOn,
-      vertical: vertical,
-      onPick: (t: string) => this.pickTool(t),
-      onColor: (color: string) => this.setColor(color),
-      onRuler: () => this.toggleRuler(),
-      onTools: () => this.togglePanel('tools'),
-      onOpenPenBox: () => {
-        this.penBoxOpen = !this.penBoxOpen;
-        this.eraserOpen = false;
-        this.toolPanel = '';
-      }
-    })
+    if (this.breakpoint === Breakpoints.SM && !vertical) {
+      // A phone (and a folded foldable) never shows the many-pen tray (e2-phone-write): the phone bar.
+      PhoneToolBar({
+        tool: this.tool,
+        penColors: this.penColors,
+        canvasTools: this.canvasTools,
+        fingerOn: this.fingerDraws,
+        room: Math.max(0, this.viewW - 24),
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        },
+        onFinger: () => this.toggleFingerDrawing(),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        }
+      })
+    } else {
+      ToolTray({
+        tool: this.tool,
+        penColors: this.penColors,
+        // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
+        compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
+        // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
+        // Half-folded: the larger half, so the tray sits wholly beside the crease.
+        room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        },
+        canvasTools: this.canvasTools,
+        artPen: this.artPen,
+        rulerOn: this.rulerOn,
+        vertical: vertical,
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onRuler: () => this.toggleRuler(),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        }
+      })
+    }
   }
 
   /** Whether a fold splits the page area: the tray then takes its phone form. */
@@ -4680,9 +4784,31 @@ export struct NotebookEditor {
     this.overviewShown = true;
   }
 
+  /**
+   * HDS sizes: below lg (a 600–840 vp window, a split screen) one side panel at a time, so the
+   * page keeps its room; lg holds them side by side.
+   */
+  private onePanel(keep: string): void {
+    if (this.breakpoint === Breakpoints.LG) {
+      return;
+    }
+    if (keep !== 'pages') {
+      this.panelOpen = false;
+    }
+    if (keep !== 'transcript') {
+      this.transcriptOpen = false;
+    }
+    if (keep !== 'audio' && this.audioPanelOpen) {
+      this.audioPanelOpen = false;
+    }
+  }
+
   private togglePages(): void {
     if (this.usesPanel()) {
       this.panelOpen = !this.panelOpen;
+      if (this.panelOpen) {
+        this.onePanel('pages');
+      }
     } else {
       this.overviewSheet = true;
     }
@@ -5166,6 +5292,28 @@ export struct NotebookEditor {
 
   private usesPanel(): boolean {
     return this.breakpoint !== Breakpoints.SM;
+  }
+
+  /**
+   * HDS sizes: a fold, unfold or rotation keeps what was open. The pages panel and its sheet, and
+   * More's popover and sheet, are the same thing in two forms; the open one changes form.
+   */
+  private keepPanels(): void {
+    if (!this.usesPanel() && this.panelOpen) {
+      this.panelOpen = false;
+      this.overviewSheet = true;
+    } else if (this.usesPanel() && this.overviewSheet) {
+      this.overviewSheet = false;
+      this.panelOpen = true;
+    }
+    const phone = this.breakpoint === Breakpoints.SM;
+    if (phone && this.moreOpen) {
+      this.moreOpen = false;
+      this.moreSheet = true;
+    } else if (!phone && this.moreSheet) {
+      this.moreSheet = false;
+      this.moreOpen = true;
+    }
   }
 
   private text(res: Resource, fallback: string): string {
