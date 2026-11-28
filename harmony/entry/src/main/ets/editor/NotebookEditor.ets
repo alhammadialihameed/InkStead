@@ -31,6 +31,7 @@ import {
   PagePaper,
   StrokeView,
   AiChat,
+  AiViewCopy,
   RecognizedWord
 } from 'libinkstead_ohos.so';
 import { paperColorName, plainPaper, withHandwriting } from './Paper';
@@ -2410,8 +2411,18 @@ export struct NotebookEditor {
     Column() {
       NoteViewsPanel({
         path: this.notebookPath,
+        pageId: this.currentPageId(),
         onClose: () => {
           this.viewsOpen = false;
+        },
+        onOpenSource: (path: string, pageId: string) => {
+          this.viewsOpen = false;
+          this.openPath(path, pageId);
+        },
+        onCopied: (copy: AiViewCopy | null) => {
+          if (copy !== null) {
+            this.controller?.applyViewCopy(copy);
+          }
         }
       })
     }

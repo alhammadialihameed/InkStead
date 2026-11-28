@@ -46,6 +46,7 @@ import viewsKeeperTest from './ViewsKeeper.test';
 import recognizeFirstTest from './RecognizeFirst.test';
 import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
+import noteViewTextTest from './NoteViewText.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
@@ -130,6 +131,7 @@ export default function testsuite() {
   listenTest();
   wavTest();
   aiSwitchesTest();
+  noteViewTextTest();
   notebookImportTest();
   importFlowTest();
   importOptionsTest();
