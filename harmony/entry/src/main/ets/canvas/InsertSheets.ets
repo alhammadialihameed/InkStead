@@ -9,7 +9,15 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -64,7 +72,7 @@ export struct TablePicker {
                 .height(this.cell * 0.7)
                 .borderRadius(3)
                 .backgroundColor(r < this.rows && col < this.cols ? this.c().accentContainer : this.c().surface)
-                .border({ width: 1, color: r < this.rows && col < this.cols ? this.c().accent : this.c().outline })
+                .border(InkSelection.controlEdge(this.c(), r < this.rows && col < this.cols))
                 .onClick(() => {
                   this.rows = r + 1;
                   this.cols = col + 1;
@@ -151,7 +159,7 @@ export struct StickerSheet {
               .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.pack === p.id ? this.c().accentContainer : this.c().surface)
-              .border({ width: 1, color: this.c().outline })
+              .border(InkSelection.controlEdge(this.c(), this.pack === p.id))
               .onClick(() => {
                 this.pack = p.id;
                 this.load();
@@ -289,7 +297,7 @@ export struct LinkSheet {
                 .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
                 .borderRadius(Radius.full)
                 .backgroundColor(this.c().surface)
-                .border({ width: 1, color: this.c().outline })
+                .border({ width: 1, color: this.c().outlineStrong })
                 .onClick(() => this.onLink(`[[${this.notebookPath}#${p.id}]]`))
             }, (p: PageSummary) => p.id)
           }
@@ -392,7 +400,7 @@ export struct PdfExportSheet {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.chosen.indexOf(l.id) >= 0 ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.chosen.indexOf(l.id) >= 0))
             .onClick(() => {
               const at = this.chosen.indexOf(l.id);
               this.chosen = at >= 0 ? this.chosen.filter((id: string) => id !== l.id) : this.chosen.concat([l.id]);
@@ -442,7 +450,7 @@ export struct PdfExportSheet {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.allPages === all ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.allPages === all))
       .onClick(() => {
         this.allPages = all;
       })

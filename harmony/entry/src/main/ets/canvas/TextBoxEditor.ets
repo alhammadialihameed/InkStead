@@ -102,7 +102,7 @@ export struct TextBoxEditor {
     .padding(Spacing.s1)
     .borderRadius(Radius.m)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a toolbar container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
   }
 

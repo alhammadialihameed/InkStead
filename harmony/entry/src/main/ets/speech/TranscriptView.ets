@@ -227,7 +227,7 @@ export struct TranscriptView {
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(14)
             .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.naming !== null && this.naming.key === sp.key ? this.c().accent : this.c().outline })
+            .border({ width: 1, color: this.naming !== null && this.naming.key === sp.key ? this.c().accent : this.c().outlineStrong })
             .accessibilityGroup(true)
             .id(`speakerChip-${sp.key}`)
             .onClick(() => {

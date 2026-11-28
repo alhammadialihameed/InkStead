@@ -79,14 +79,15 @@ import {
   InkButton,
   InkButtonVariant,
   InkSearchField,
-  InkToolbarButton,
-  inkPanelShadow,
+  InkSelection,
   InkSettingsRow,
   InkSettingsRowKind,
   InkSlider,
   InkSwitch,
   InkTextField,
-  InkTextFieldKind
+  InkTextFieldKind,
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
@@ -976,6 +977,8 @@ export struct PdfReader {
               .fontWeight(this.editKind === kind ? FontWeights.headline : FontWeights.footnote)
               .fontColor(this.editKind === kind ? this.c().accent : this.c().onSurface)
               .backgroundColor(this.editKind === kind ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), this.editKind === kind))
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.s)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
               .accessibilitySelected(this.editKind === kind)
@@ -1380,6 +1383,7 @@ export struct PdfReader {
                 .padding(Spacing.s2)
                 .borderRadius(Radius.m)
                 .backgroundColor(i === this.activeHit ? this.c().accentContainer : Color.Transparent)
+                .border(InkSelection.edge(this.c(), i === this.activeHit))
                 .onClick(() => this.showHit(i))
               }
             }
@@ -2417,7 +2421,7 @@ export struct PdfReader {
       .fontSize(TypeSize.footnote)
       .fontColor(this.searchScope === scope ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.searchScope === scope ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.searchScope === scope ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.searchScope === scope))
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
       .accessibilitySelected(this.searchScope === scope)

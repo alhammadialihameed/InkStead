@@ -84,6 +84,11 @@ export function inkTimePicker(options: TimePickerDialogOptions): TimePickerDialo
   return InkOverlay.timePicker(options);
 }
 
+/** DatePickerDialog.show options in the Dialog's colors. */
+export function inkDatePicker(options: DatePickerDialogOptions): DatePickerDialogOptions {
+  return InkOverlay.datePicker(options);
+}
+
 /**
  * The eye comfort tint as a layer that takes no touches: the last child of a Stack that fills a
  * window (Index, WindowPage) or a full-screen cover, which ArkUI draws above the page's tint.

@@ -187,22 +187,25 @@ internal fun StrokeReplayBar(
         ) {
             val playLabel = stringResource(if (state.playing) R.string.replay_pause else R.string.replay_play)
             BarIcon(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, playLabel, "replayPlay", onPlayPause)
-            if (!compact) Text(clock(state.time), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             val timeline = stringResource(R.string.replay_timeline)
-            Slider(
-                value = state.time.toFloat(),
-                onValueChange = { onSeek(it.toDouble()) },
-                valueRange = 0f..maxOf(state.timeline.total.toFloat(), 0.01f),
-                colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent),
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics {
-                        contentDescription = timeline
-                        stateDescription = "${clock(state.time)} / ${clock(state.timeline.total)}"
-                    }
-                    .testTag("replayTimeline"),
-            )
-            if (!compact) Text(clock(state.timeline.total), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            // Phase 5 (Ali 2026-11-27): the replay timeline, with its start and end times, runs left to right in every language.
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                if (!compact) Text(clock(state.time), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                Slider(
+                    value = state.time.toFloat(),
+                    onValueChange = { onSeek(it.toDouble()) },
+                    valueRange = 0f..maxOf(state.timeline.total.toFloat(), 0.01f),
+                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            contentDescription = timeline
+                            stateDescription = "${clock(state.time)} / ${clock(state.timeline.total)}"
+                        }
+                        .testTag("replayTimeline"),
+                )
+                if (!compact) Text(clock(state.timeline.total), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
             val speedLabel = stringResource(R.string.replay_speed)
             Box(
                 contentAlignment = Alignment.Center,
