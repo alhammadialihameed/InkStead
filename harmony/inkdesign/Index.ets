@@ -15,7 +15,9 @@ export { InkSwitch, InkSwitchLook, InkSwitchRow } from './src/main/ets/controls/
 export { InkSelection } from './src/main/ets/controls/InkSelection';
 export { InkButton, InkButtonLook, InkButtonVariant } from './src/main/ets/controls/InkButton';
 export { InkCheckbox, InkCheckboxLook, InkCheckboxRow } from './src/main/ets/controls/InkCheckbox';
-export { InkSegment, InkSegmentedControl, InkSegmentedLook } from './src/main/ets/controls/InkSegmentedControl';
+export {
+  InkSegment, InkSegmentedControl, InkSegmentedLook, SEGMENTED_MENU_SCALE, segmentsAsMenu
+} from './src/main/ets/controls/InkSegmentedControl';
 export { InkTabs, InkTabsLook } from './src/main/ets/controls/InkTabs';
 export { InkSlider, InkSliderLook, InkSliderReport, InkSliderRow } from './src/main/ets/controls/InkSlider';
 export { InkStepper, InkStepperLook, InkStepperRepeat, InkStepperRow } from './src/main/ets/controls/InkStepper';
