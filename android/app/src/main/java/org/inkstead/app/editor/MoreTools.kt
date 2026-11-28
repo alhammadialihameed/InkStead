@@ -71,6 +71,8 @@ internal fun MoreToolsPanel(
     onTool: (EditorTool) -> Unit,
     onEditTray: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Tools of the tray that a narrow window had no room for: first, under "On the toolbar" (M3 sizes). */
+    overflow: List<EditorTool> = emptyList(),
 ) {
     if (compact) {
         if (open) {
@@ -85,7 +87,7 @@ internal fun MoreToolsPanel(
                         )
                         InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsDone"))
                     }
-                    MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = true)
+                    MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = true, overflow = overflow)
                 }
             }
         }
@@ -93,7 +95,7 @@ internal fun MoreToolsPanel(
         InkDropdownMenu(expanded = open, onDismissRequest = onDismiss) {
             // The menu scrolls itself.
             Box(Modifier.width(360.dp).testTag("moreToolsMenu")) {
-                MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = false)
+                MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = false, overflow = overflow)
             }
         }
     }
@@ -108,6 +110,7 @@ private fun MoreToolsContent(
     onEditTray: (() -> Unit)?,
     onDismiss: () -> Unit,
     scrolls: Boolean,
+    overflow: List<EditorTool> = emptyList(),
 ) {
     val canvas = screen.canvas
     val editor = canvas.editor
@@ -127,6 +130,11 @@ private fun MoreToolsContent(
             .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
+        // The tray's own tools a narrow window had no room for, first (as on the iPad).
+        if (overflow.isNotEmpty()) Group(R.string.cv_on_the_toolbar) {
+            // Drawn as on the tray (the eraser and lasso too).
+            overflow.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
+        }
         val pens = listOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor, EditorTool.Tape).filter { it !in trayTools }
         if (pens.isNotEmpty()) Group(R.string.cv_more_pens) {
             pens.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }

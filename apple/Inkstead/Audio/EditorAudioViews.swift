@@ -8,6 +8,7 @@ import UIKit
 struct EditorAudioOverlay: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
+    @Environment(\.layoutDirection) private var audioDirection
 
     private var player: AudioPlayer { .shared }
     private var recorder: RecordingController { .shared }
@@ -29,7 +30,10 @@ struct EditorAudioOverlay: View {
                         onMakeCard: model.canMakeCardFromMenu ? model.makeCardFromMenu : nil
                     )
                     .position(
-                        x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
+                        // The tapped ink's point is the screen's; `position` mirrors in Arabic, so it is mirrored
+                        // back and the menu opens at the ink.
+                        x: { let x = min(max(menu.point.x, 150), max(150, geo.size.width - 150))
+                             return audioDirection == .rightToLeft ? geo.size.width - x : x }(),
                         y: StrokeAudioMenu.centerY(at: menu.point.y, height: height, in: geo.size.height)
                     )
                     .transition(.inkPop(anchor: .top))
@@ -130,6 +134,8 @@ struct ShowPlayerCapsule: View {
         .accessibilityLabel(Text(audio: "Show player"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))
         .accessibilityIdentifier("audio.showPlayer")
+        // Its name large on a long press: the capsule stops growing at xxxLarge (Large Content Viewer).
+        .largeToolbarLabel(Text(audio: "Show player"))
     }
 }
 
@@ -297,7 +303,7 @@ struct LibraryMiniPlayer: View {
                         Text(verbatim: "\(player.notebookTitle) · \(recording.title)")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         ProgressView(value: progress)
                             .tint(colors.accent)
                             .environment(\.layoutDirection, .leftToRight)
@@ -306,7 +312,7 @@ struct LibraryMiniPlayer: View {
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())

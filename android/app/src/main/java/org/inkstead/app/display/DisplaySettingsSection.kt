@@ -167,7 +167,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                 }
                 Label(stringResource(R.string.display_position))
                 // M9: a phone keeps the floating tray, so the position would do nothing there.
-                if (WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact) {
+                if (org.inkstead.app.ui.currentWidthClass().isCompact) {
                     Text(
                         stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
                         style = MaterialTheme.typography.bodyMedium,

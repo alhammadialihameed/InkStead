@@ -41,7 +41,7 @@ final class InkFeedbackTests: XCTestCase {
             try image.assert(x: image.width / 2, y: 3, is: ToastTokens.container(theme.colors), "toast, \(theme.rawValue)")
         }
         XCTAssertEqual(InkToast.hold(hasAction: false), 4)
-        XCTAssertEqual(InkToast.hold(hasAction: true), 6)
+        XCTAssertEqual(InkToast.hold(hasAction: true), 10)
         XCTAssertEqual(InkToast.backGestureHold, 1.5)
     }
 

@@ -577,7 +577,7 @@ struct ToastBar: View {
                 } label: {
                     Text(verbatim: title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accentContainer)
+                        .foregroundStyle(ToastTokens.action(colors))
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
@@ -607,7 +607,11 @@ private struct LibraryToastHost: View {
                 .task(id: toast.id) {
                     // Several screens can host the toast (each tab, an editor);
                     // one that goes away cancels its wait and leaves the toast.
-                    guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+                    // A plain toast 4 s, one with Undo or Reopen 10 s (flow 13), then as long as the pen is down.
+                    let hold = InkToast.hold(hasAction: toast.action != nil)
+                    guard (try? await Task.sleep(for: .seconds(hold))) != nil else { return }
+                    await InkMotion.penLifted()
+                    guard !Task.isCancelled else { return }
                     if store.toast?.id == toast.id {
                         withInkExit(Tokens.Motion.toast) { store.toast = nil }
                     }

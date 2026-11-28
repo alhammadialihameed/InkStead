@@ -143,6 +143,62 @@
     {
       "name": "pair_works_once_words",
       "value": "يعمل مرة واحدة خلال الدقائق الخمس القادمة · بانتظار الكلمات…"
+    },
+    {
+      "name": "sync_add_cloud_title",
+      "value": "إضافة جهاز عبر %s"
+    },
+    {
+      "name": "sync_add_cloud_line",
+      "value": "تصل ملاحظاتك إلى أجهزتك الأخرى عبر %s. ينضم الجهاز من هناك، وتوافق أنت هنا."
+    },
+    {
+      "name": "sync_add_cloud_step1",
+      "value": "سجّل الدخول إلى %s على الجهاز الآخر"
+    },
+    {
+      "name": "sync_add_cloud_step1_body",
+      "value": "بالحساب نفسه الموجود على هذا الجهاز."
+    },
+    {
+      "name": "sync_add_cloud_step2",
+      "value": "افتح Inkstead هناك واضغط ”الانضمام عبر سحابتك الخاصة“"
+    },
+    {
+      "name": "sync_add_cloud_step2_body",
+      "value": "في الإعدادات › المزامنة والأجهزة، ثم اختر %s."
+    },
+    {
+      "name": "sync_add_cloud_step3",
+      "value": "اضغط إضافة هنا عندما يُطلب ذلك"
+    },
+    {
+      "name": "sync_add_cloud_step3_body",
+      "value": "يعرض هذا الجهاز اسم الجهاز الآخر مع ستة أرقام. تحقّق من أن الشاشتين تعرضان الأرقام نفسها."
+    },
+    {
+      "name": "sync_add_cloud_same_wifi",
+      "value": "شبكة Wi-Fi نفسها؟ امسح رمزًا بدلًا من ذلك"
+    },
+    {
+      "name": "sync_waiting_for_you",
+      "value": "بانتظارك"
+    },
+    {
+      "name": "sync_wants_to_join",
+      "value": "يريد %s الانضمام"
+    },
+    {
+      "name": "sync_only_this_phone",
+      "value": "هذا الهاتف فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو حاسوبك."
+    },
+    {
+      "name": "sync_only_this_tablet",
+      "value": "هذا الجهاز اللوحي فقط حتى الآن. أضف جهازًا للمزامنة مع هاتفك أو حاسوبك."
+    },
+    {
+      "name": "sync_only_this_computer",
+      "value": "هذا الحاسوب فقط حتى الآن. أضف جهازًا للمزامنة مع جهازك اللوحي أو هاتفك."
     }
   ]
 }

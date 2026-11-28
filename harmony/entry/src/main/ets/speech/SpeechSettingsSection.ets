@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { i18n } from '@kit.LocalizationKit';
 import { connection } from '@kit.NetworkKit';
@@ -460,7 +461,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -474,7 +475,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadMathModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -486,7 +487,7 @@ export struct SpeechSettingsSection {
     try {
       this.lib?.deleteMathModel(m.id);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
   }
@@ -522,7 +523,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -536,7 +537,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadSpeakerModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -552,7 +553,7 @@ export struct SpeechSettingsSection {
     try {
       lib.deleteSpeakerModel(m.id);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
     if (!this.speakerInstalled()) {
@@ -630,7 +631,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -648,7 +649,7 @@ export struct SpeechSettingsSection {
       }
       SpeechCenter.kick(getContext(this), lib, false);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -687,7 +688,7 @@ export struct SpeechSettingsSection {
         DeviceStore.put(getContext(this), SpeechKeys.MODEL, '');
       }
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
   }

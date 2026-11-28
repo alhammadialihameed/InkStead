@@ -150,7 +150,7 @@ struct NewCardSheet: View {
             }
             .background(colors.surfaceRaised, in: shape)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(field == .front ? "newCard.frontInk" : "newCard.backInk")
     }

@@ -221,7 +221,7 @@ internal fun ReaderOpening(path: String, onBack: () -> Unit) {
 internal fun ReaderOpenFailed(path: String, onBack: () -> Unit, onRetry: () -> Unit) {
     val ink = LocalInkColors.current
     val name = LibraryPaths.fileName(path)
-    val compact = org.inkstead.app.ui.WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     ReaderStateFrame(path, onBack) {
         Text(
             stringResource(R.string.reader_cant_open_title, name),

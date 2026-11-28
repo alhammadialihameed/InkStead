@@ -373,7 +373,7 @@ struct FolderScreen: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                        .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                     .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
                 }
                 .accessibilityIdentifier("library.newFolderTile")
