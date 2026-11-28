@@ -262,22 +262,34 @@ enum PenTrayLayout {
 
 /// Regular glass on iOS 26; the solid raised fill with its edge under Reduce Transparency, Increase Contrast, e-ink
 /// and before iOS 26.
-private struct PenTrayGlass<S: Shape>: ViewModifier {
-    let shape: S
+private struct PenTrayGlass: ViewModifier {
+    /// The tray's own rounded rectangle. Not a generic Shape: strokeBorder needs an InsettableShape, and the generic
+    /// version crashed the type checker ("failed to produce diagnostic", r20).
+    let shape: RoundedRectangle
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    private var solid: Bool { reduceTransparency || eink || contrast == .increased }
+
     func body(content: Content) -> some View {
-        if #available(iOS 26, *), !reduceTransparency, !eink, contrast != .increased {
+        if #available(iOS 26, *), !solid {
             content.glassEffect(.regular, in: shape)
         } else {
             content
-                .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 18, y: 10))
-                .overlay(shape.strokeBorder(colors.outline, lineWidth: contrast == .increased ? 2 : 1))
+                .background { raisedFill }
+                .overlay { edge }
         }
+    }
+
+    private var raisedFill: some View {
+        shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 18, y: 10)
+    }
+
+    private var edge: some View {
+        shape.strokeBorder(colors.outline, lineWidth: contrast == .increased ? 2 : 1)
     }
 }
 
