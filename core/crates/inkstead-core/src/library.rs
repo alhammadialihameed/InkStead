@@ -717,6 +717,11 @@ impl Library {
             .set_value(&self.log, key, value)
     }
 
+    /// Removes a synced setting.
+    pub(crate) fn remove_setting(&self, key: &str) -> Result<()> {
+        self.settings.get(&self.log)?.remove_value(&self.log, key)
+    }
+
     /// The synced eye comfort choices (M9); off until set.
     pub fn eye_comfort(&self) -> Result<crate::display::EyeComfort> {
         Ok(crate::display::EyeComfort::parse(

@@ -219,6 +219,18 @@ impl Settings {
         self.state.flush(log)
     }
 
+    /// Removes a synced setting; nothing when it isn't set.
+    pub fn remove_value(&self, log: &CrdtLog, key: &str) -> Result<()> {
+        if self.value(key).is_none() {
+            return Ok(());
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.values.remove(&mut txn, key);
+        }
+        self.state.flush(log)
+    }
+
     /// Every device's last position.
     pub fn positions(&self) -> Vec<Position> {
         let txn = self.state.doc.transact();

@@ -87,6 +87,23 @@ export interface Affine {
   ty: number;
 }
 
+/** DOC-16 "Update the note": the note with only the changed paragraphs updated. */
+export interface WebRefresh {
+  text: string;
+  /** Paragraphs the page rewrote. */
+  changed: number;
+  /** New paragraphs from the page. */
+  added: number;
+  /** Note paragraphs no longer on the page that were kept. */
+  kept: number;
+  /** Unmarked paragraphs the page dropped: removed. */
+  removed: number;
+  /** Highlights whose words left the page (their old paragraph was kept). */
+  unplacedHighlights: number;
+  /** "N paragraphs differ": changed + added + removed. */
+  paragraphsDiffer: number;
+}
+
 /** DOC-16: what "Save as note" made. */
 export interface WebNote {
   path: string;
@@ -403,6 +420,8 @@ export interface InkLibrary {
   saveWebNote(url: string, parent: string): Promise<WebNote>;
   /** "Refresh from the web": the note's new text, compared before replacing. */
   refreshWebNote(path: string): Promise<string>;
+  /** "Update the note": only the paragraphs the page changed, merged in; the note is not changed here. */
+  mergeWebNote?(path: string): Promise<WebRefresh>;
   /** No network: keeps the link to save later (device data). */
   queueWebPage(url: string, parent: string): void;
   pendingWebPages(): PendingWebPage[];
@@ -783,6 +802,8 @@ export interface InkNote {
   replace(start: number, len: number, text: string): void;
   /** Whole-text replace, diffed into minimal edits. */
   setText(text: string): void;
+  /** Whole-text replace, each changed part its own edit: one undo step (DOC-16 "Update the note"). */
+  setTextInParts?(text: string): void;
   undo(): boolean;
   redo(): boolean;
   canUndo(): boolean;
