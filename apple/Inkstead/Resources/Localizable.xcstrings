@@ -37233,6 +37233,52 @@
         }
       }
     },
+    "Web page saved as a PDF." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظت صفحة الويب كملف PDF."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web page saved as a PDF."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webpagina als pdf bewaard."
+          }
+        }
+      }
+    },
+    "Web page saved as a note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظت صفحة الويب كملاحظة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web page saved as a note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webpagina als notitie bewaard."
+          }
+        }
+      }
+    },
     "Your highlights and handwriting stay where they are. The old text stays in version history." : {
       "extractionState" : "manual",
       "localizations" : {

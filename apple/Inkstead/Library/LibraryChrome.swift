@@ -19,6 +19,10 @@ private struct LibraryChrome: ViewModifier {
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
+    /// DOC-16: links shared to Inkstead from other apps, waiting for "Save this web page".
+    @State private var sharedPages: [String] = []
+    @State private var sharedPage: SharedPage?
+    @State private var savedShared: LibraryEntry?
 
     /// The tabs of this device (M9).
     @State private var workspace = WorkspaceModel()
@@ -118,6 +122,46 @@ private struct LibraryChrome: ViewModifier {
         )
     }
 
+    /// DOC-16: the links the share extension left. The page is fetched only on Save, or at once when the person chose
+    /// "Remember my choice" before.
+    private func takeSharedPages() {
+        guard window?.id == WorkspaceState.mainWindow || window == nil else { return }
+        let taken = SharedWebPages.take()
+        guard !taken.isEmpty else { return }
+        sharedPages += taken
+        if sharedPage == nil { showNextSharedPage() }
+    }
+
+    private func showNextSharedPage() {
+        guard !sharedPages.isEmpty, let backend = store.backend else { return }
+        let address = sharedPages.removeFirst()
+        guard let choice = WebSaveChoice.remembered() else {
+            sharedPage = SharedPage(address: address)
+            return
+        }
+        Task { @MainActor in
+            do {
+                if choice == .note {
+                    _ = try await WebNoteSaver.save(address, backend: backend)
+                } else {
+                    _ = try await DocumentImporter.saveWebPage(address, paper: PaperSize.forLocale, readerView: false, backend: backend)
+                }
+                store.changed()
+                store.show(choice == .note ? L10n.tr("Web page saved as a note.") : L10n.tr("Web page saved as a PDF."))
+            } catch {
+                if choice == .note, WebNoteText.failure("\(error) \(error.userMessage)") == .offline {
+                    try? await WebNoteSaver.keepForLater(address, backend: backend)
+                    store.show(L10n.tr("No connection. The page is saved as a note once you're online."))
+                } else {
+                    // Asked instead: the sheet says what went wrong and offers the other way.
+                    sharedPage = SharedPage(address: address)
+                    return
+                }
+            }
+            showNextSharedPage()
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             // Hidden in UIKit, not taken out of the tree: Back and the zoom back to the tile need the
@@ -135,12 +179,14 @@ private struct LibraryChrome: ViewModifier {
             .environment(store)
             .task {
                 store.load()
+                takeSharedPages()
                 AppLockController.shared.store = store
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
+                    takeSharedPages()
                     store.reindex()
                     BackupScheduler.shared.runIfDue()
                 }
@@ -245,6 +291,18 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .importSheet(store)
+            // DOC-16 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
+            .sheet(item: $sharedPage, onDismiss: {
+                if let entry = savedShared {
+                    savedShared = nil
+                    store.open(entry)
+                }
+                showNextSharedPage()
+            }) { page in
+                WebPageImportSheet(address: page.address) { savedShared = $0 }
+                    .environment(store)
+                    .inkThemed()
+            }
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
             // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
@@ -313,4 +371,10 @@ struct LibraryCover: Equatable {
     mutating func shownChanged(_ shown: Bool) {
         if !shown { isCovered = false }
     }
+}
+
+/// A link shared to Inkstead, for "Save this web page".
+struct SharedPage: Identifiable {
+    let id = UUID()
+    var address: String
 }
