@@ -28,9 +28,18 @@ import {
   newestFirst,
   PASSWORD_NOT_KEPT
 } from './BackupModel';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSegment,
+  InkSegmentedControl,
+  InkSwitch,
+  InkTextField,
+  InkTextFieldKind,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -283,25 +292,12 @@ export struct BackupSettingsView {
 
     this.groupTitle($r('app.string.backup_automatic'))
     Column() {
-      Row({ space: 2 }) {
-        ForEach(BACKUP_SCHEDULES, (s: BackupSchedule) => {
-          Text(scheduleLabel(s))
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.view.schedule === s ? this.c().onAccentContainer : this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(Size.hitTarget - 8)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.view.schedule === s ? this.c().accentContainer : Color.Transparent)
-            .onClick(() => this.setSchedule(s))
-            .id(`backupSchedule-${s}`)
-        }, (s: BackupSchedule) => `${s}`)
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      InkSegmentedControl({
+        segments: BACKUP_SCHEDULES.map((s: BackupSchedule): InkSegment => new InkSegment(scheduleLabel(s))),
+        selected: Math.max(0, BACKUP_SCHEDULES.indexOf(this.view.schedule)),
+        onSelect: (index: number) => this.setSchedule(BACKUP_SCHEDULES[index])
+      })
+      .id('backupSchedule')
       Text($r('app.string.backup_keeps'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
@@ -780,7 +776,7 @@ export struct BackupSettingsView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

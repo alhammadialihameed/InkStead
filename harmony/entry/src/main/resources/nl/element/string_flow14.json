@@ -1,0 +1,208 @@
+{
+  "string": [
+    {
+      "name": "ai_features",
+      "value": "AI-functies"
+    },
+    {
+      "name": "ai_features_hint",
+      "value": "Notitieweergaven, samenvattingen en vragen. Ze draaien op dit apparaat, tenzij je een andere engine kiest."
+    },
+    {
+      "name": "ai_card_tablet",
+      "value": "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze draaien op deze tablet."
+    },
+    {
+      "name": "ai_card_phone",
+      "value": "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze draaien op deze telefoon."
+    },
+    {
+      "name": "ai_turn_on",
+      "value": "Aanzetten"
+    },
+    {
+      "name": "ai_not_now",
+      "value": "Nu niet"
+    },
+    {
+      "name": "ai_turn_on_row",
+      "value": "AI-functies aanzetten"
+    },
+    {
+      "name": "ai_turned_on",
+      "value": "AI-functies staan aan. Kies een model in Instellingen › Spraak en AI."
+    },
+    {
+      "name": "ask_sel_title",
+      "value": "Vragen over de selectie"
+    },
+    {
+      "name": "ask_sel_placeholder",
+      "value": "Vraag hierover…"
+    },
+    {
+      "name": "ask_explain",
+      "value": "Uitleggen"
+    },
+    {
+      "name": "ask_check_working",
+      "value": "Mijn uitwerking nakijken"
+    },
+    {
+      "name": "ask_summarize",
+      "value": "Samenvatten"
+    },
+    {
+      "name": "ask_reads",
+      "value": "Leest: %1$s · %2$s"
+    },
+    {
+      "name": "ask_the_selection",
+      "value": "de selectie"
+    },
+    {
+      "name": "ask_on_device",
+      "value": "op dit apparaat"
+    },
+    {
+      "name": "ask_put_on_page",
+      "value": "Op de pagina zetten"
+    },
+    {
+      "name": "ask_continue",
+      "value": "Verder in Vragen"
+    },
+    {
+      "name": "ask_put_done",
+      "value": "Op de pagina gezet. Ongedaan maken haalt het weg."
+    },
+    {
+      "name": "ai_views",
+      "value": "Weergaven"
+    },
+    {
+      "name": "ai_views_making",
+      "value": "%1$s wordt gemaakt…"
+    },
+    {
+      "name": "ai_views_meta",
+      "value": "Gemaakt met %1$s · %2$s"
+    },
+    {
+      "name": "ai_views_stale",
+      "value": "De notities zijn veranderd sinds deze weergave is gemaakt."
+    },
+    {
+      "name": "ai_views_update",
+      "value": "Bijwerken"
+    },
+    {
+      "name": "ai_views_add",
+      "value": "Weergave toevoegen"
+    },
+    {
+      "name": "ai_views_add_a_view",
+      "value": "Een weergave toevoegen"
+    },
+    {
+      "name": "ai_views_empty",
+      "value": "Nog geen weergaven van deze notitie. Voeg er een toe om haar te zien als kernpunten, actiepunten, een Cornell-blad of een mindmap."
+    },
+    {
+      "name": "ai_views_yours",
+      "value": "Jouw weergaven"
+    },
+    {
+      "name": "ai_views_new",
+      "value": "Nieuwe weergave…"
+    },
+    {
+      "name": "ai_views_new_title",
+      "value": "Nieuwe weergave"
+    },
+    {
+      "name": "ai_views_name",
+      "value": "Naam"
+    },
+    {
+      "name": "ai_views_what",
+      "value": "Wat moet deze weergave laten zien?"
+    },
+    {
+      "name": "ai_views_template_note",
+      "value": "Bewaard in je bibliotheek als een klein sjabloon, zodat het op elk apparaat en in elke notitie werkt."
+    },
+    {
+      "name": "ai_views_save",
+      "value": "Weergave bewaren"
+    },
+    {
+      "name": "ai_views_has",
+      "value": "In deze notitie"
+    },
+    {
+      "name": "ai_features_what",
+      "value": "Wat het doet"
+    },
+    {
+      "name": "ai_features_what_footer",
+      "value": "Zet er een uit en die verdwijnt uit menu’s en panelen."
+    },
+    {
+      "name": "ai_feature_summaries",
+      "value": "Samenvattingen"
+    },
+    {
+      "name": "ai_feature_summaries_hint",
+      "value": "Kort, kernpunten, uitgebreid, actiepunten"
+    },
+    {
+      "name": "ai_feature_ask",
+      "value": "Vragen over je notities"
+    },
+    {
+      "name": "ai_feature_ask_hint",
+      "value": "Antwoorden met hun bronnen"
+    },
+    {
+      "name": "ai_feature_views",
+      "value": "Notitieweergaven"
+    },
+    {
+      "name": "ai_feature_views_hint",
+      "value": "Kernpunten, Cornell, mindmap en je eigen"
+    },
+    {
+      "name": "ai_feature_ask_selection",
+      "value": "Vragen over een selectie"
+    },
+    {
+      "name": "ai_feature_ask_selection_hint",
+      "value": "Vanuit de lasso en geselecteerde tekst"
+    },
+    {
+      "name": "ai_feature_ask_recording",
+      "value": "Vragen tijdens een opname"
+    },
+    {
+      "name": "ai_feature_ask_recording_hint",
+      "value": "Heeft het live-transcript nodig"
+    },
+    {
+      "name": "ai_feature_listen",
+      "value": "Luisteren als gesprek"
+    },
+    {
+      "name": "ai_feature_listen_hint",
+      "value": "Twee stemmen bespreken een notitie"
+    },
+    {
+      "name": "ai_feature_cards",
+      "value": "Kaarten en quizvragen"
+    },
+    {
+      "name": "ai_feature_cards_hint",
+      "value": "Altijd een concept dat je eerst doorloopt"
+    }
+  ]
+}

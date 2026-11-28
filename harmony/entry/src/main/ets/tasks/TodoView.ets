@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -30,7 +31,14 @@ import {
   uncompleteTodo
 } from './TodoTxt';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkTextField, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkSelection,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -204,6 +212,9 @@ export struct TodoView {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), on))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(on)
       .onClick(action)
   }
 
@@ -421,7 +432,7 @@ export struct TodoView {
       const done = settingString(k.library(), KnowledgeKeys.TODO_DONE_PATH, KnowledgeDefaults.DONE_PATH);
       const n = k.todoArchive(this.path, done);
       this.changed();
-      promptAction.showToast({ message: $r('app.string.kn_archived', n), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_archived', n), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -436,7 +447,7 @@ export struct TodoView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'todo.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

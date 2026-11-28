@@ -130,6 +130,20 @@ and updating the AI index (`launch: ai models`), the titles for Spotlight or sys
 `launch: system search titles`) and, on iPad, emptying old trash (`launch: purge trash`). None of it should show
 before `launch: first frame`.
 
+## Playback on Android (Phase 5 late frames, 28 Nov 2026)
+
+Debug build, `--ez demo.perf true` (the performance notebook with its 90 s "Performance recording"), 20 s of playback
+on page 1, `dumpsys gfxinfo` reset before and read after, 3 runs each. "Before" is `--ez perf.playerEveryFrame true`
+(every reader follows every player tick), "after" is the default.
+
+| Emulator | Slow UI-thread frames, before | after | Frames in 20 s |
+|---|---|---|---|
+| Inkstead_Phone | 75 / 22 / 14 (median 22) | 24 / 9 / 9 (median 9) | ~600 both (p50 17 ms, p90 32 ms) |
+| Inkstead_Tablet | 121 / 84 / 39 (median 84) | 11 / 7 / 3 (median 7) | ~130 both (p50 250 → 200 ms) |
+
+The window still draws each tick, because the player's timeline moves on purpose. Both emulators are bound by the GPU
+(the tablet's 4K emulator draws about 7 frames a second), so frame times count only on a real device ("Before release").
+
 ## Flags
 
 | Flag | Apple launch argument | Android extra | HarmonyOS parameter |

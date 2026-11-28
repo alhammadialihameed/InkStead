@@ -79,6 +79,8 @@ export class SyncedKeys {
   static readonly TEXT_SCALE: string = 'md.fontScale';
   static readonly TAP_TIMEOUT: string = 'ui.gestures.tapTimeout';
   static readonly REDUCE_MOTION: string = 'a11y.reduceMotion';
+  /** Flow 8 (Apple's, 27 Nov): Reduce motion "Off" overrides the system. */
+  static readonly REDUCE_MOTION_OFF: string = 'a11y.reduceMotionOff';
   static readonly SHOW_STREAK: string = 'study.showStreak';
   /** UI-20, JSON booleans as on the iPad and Android: say the tool, and "New content from …". */
   static readonly ANNOUNCE_TOOL: string = 'a11y.announceToolChanges';
@@ -127,6 +129,7 @@ export class AppSettings {
   private static textScalePercent: number = DEFAULT_TEXT_SCALE;
   private static tapTimeoutMs: number = DEFAULT_TAP_TIMEOUT;
   private static reduceMotionOn: boolean = false;
+  private static motionOffOn: boolean = false;
   private static showStreakOn: boolean = true;
   private static announceToolOn: boolean = true;
   private static announceRemoteOn: boolean = true;
@@ -159,6 +162,7 @@ export class AppSettings {
       AppSettings.textScalePercent = cleanTextScale(store.getSync('ui.textScale', DEFAULT_TEXT_SCALE) as number);
       AppSettings.tapTimeoutMs = cleanTapTimeout(store.getSync('gestures.tapTimeout', DEFAULT_TAP_TIMEOUT) as number);
       AppSettings.reduceMotionOn = store.getSync('a11y.reduceMotion', false) as boolean;
+      AppSettings.motionOffOn = store.getSync('a11y.reduceMotionOff', false) as boolean;
       AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
       AppSettings.announceToolOn = store.getSync(SyncedKeys.ANNOUNCE_TOOL, true) as boolean;
       AppSettings.announceRemoteOn = store.getSync(SyncedKeys.ANNOUNCE_REMOTE, true) as boolean;
@@ -178,6 +182,7 @@ export class AppSettings {
   /** Publishes the settings of this round of flow 8 to the screens and applies them. */
   private static applyMore(): void {
     InkMotion.reduce = AppSettings.reduceMotionOn;
+    InkMotion.forceOn = !AppSettings.reduceMotionOn && AppSettings.motionOffOn;
     AppStorage.setOrCreate<boolean>('inkstead.showStreak', AppSettings.showStreakOn);
     AppStorage.setOrCreate<number>('inkstead.tapTimeout', AppSettings.tapTimeoutMs);
     AppSettings.applyTextScale();
@@ -234,10 +239,25 @@ export class AppSettings {
   }
 
   static setReduceMotion(on: boolean): void {
+    AppSettings.setMotionChoice(on ? 'on' : 'system');
+  }
+
+  /** 'system', 'on' or 'off' (flow 8): the choice from a11y.reduceMotion and a11y.reduceMotionOff. */
+  static motionChoice(): string {
+    return AppSettings.reduceMotionOn ? 'on' : AppSettings.motionOffOn ? 'off' : 'system';
+  }
+
+  static setMotionChoice(choice: string): void {
+    const on = choice === 'on';
+    const off = choice === 'off';
     AppSettings.reduceMotionOn = on;
+    AppSettings.motionOffOn = off;
     AppSettings.write('a11y.reduceMotion', on);
+    AppSettings.write('a11y.reduceMotionOff', off);
     AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION, on ? 'true' : 'false');
+    AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION_OFF, off ? 'true' : 'false');
     InkMotion.reduce = on;
+    InkMotion.forceOn = off;
   }
 
   // Screen reader (UI-20): saying the tool, and "New content from …".
@@ -636,6 +656,11 @@ export class AppSettings {
       AppSettings.reduceMotionOn = motion;
       AppSettings.write('a11y.reduceMotion', motion);
     }
+    const motionOff = syncedBool(AppSettings.remoteRaw(SyncedKeys.REDUCE_MOTION_OFF));
+    if (motionOff !== undefined) {
+      AppSettings.motionOffOn = motionOff;
+      AppSettings.write('a11y.reduceMotionOff', motionOff);
+    }
     const streak = syncedBool(AppSettings.remoteRaw(SyncedKeys.SHOW_STREAK));
     if (streak !== undefined) {
       AppSettings.showStreakOn = streak;
@@ -690,6 +715,9 @@ export class AppSettings {
       }
       if (AppSettings.remoteRaw(SyncedKeys.REDUCE_MOTION).length === 0) {
         AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION, AppSettings.reduceMotionOn ? 'true' : 'false');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.REDUCE_MOTION_OFF).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION_OFF, AppSettings.motionOffOn ? 'true' : 'false');
       }
       if (AppSettings.remoteRaw(SyncedKeys.SHOW_STREAK).length === 0) {
         AppSettings.pushRaw(SyncedKeys.SHOW_STREAK, AppSettings.showStreakOn ? 'true' : 'false');

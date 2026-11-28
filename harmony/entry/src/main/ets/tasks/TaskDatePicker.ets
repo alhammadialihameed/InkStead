@@ -14,7 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { TaskFields } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { rewriteTaskLine, stepTime } from './TaskLine';
-import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkToolbarButton } from 'inkdesign';
 import {
   clockOf,
   dueLabelOf,
@@ -68,7 +68,8 @@ const TIMES: string[] = ['09:00', '13:00', '18:00'];
 @Component
 export struct TaskDatePicker {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @Prop fields: TaskFields = { priority: 0 };
   /** The task's words, for the head. */
   @Prop title: string = '';
@@ -307,7 +308,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(this.date === d ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.date === d ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), this.date === d))
     .accessibilityChecked(this.date === d)
     .onClick(() => {
       this.date = d;
@@ -345,7 +346,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(on ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: on ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), on))
     .accessibilityChecked(on)
     .onClick(action)
   }
@@ -365,6 +366,9 @@ export struct TaskDatePicker {
           .height(40)
           .borderRadius(Radius.s)
           .backgroundColor(c.id === selected ? this.c().surfaceRaised : Color.Transparent)
+          .border(InkSelection.edge(this.c(), c.id === selected))
+          .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+          .accessibilitySelected(c.id === selected)
           .accessibilityChecked(c.id === selected)
           .onClick(() => onPick(c.id))
       }, (c: Choice) => `${c.id}:${c.id === selected}`)

@@ -639,6 +639,94 @@
     {
       "name": "ai_writing",
       "value": "Samenvatting schrijven"
+    },
+    {
+      "name": "ai_views_page_changed",
+      "value": "Pagina %1$d is veranderd sinds deze weergave is gemaakt."
+    },
+    {
+      "name": "ai_views_page_added",
+      "value": "Pagina %1$d is toegevoegd sinds deze weergave is gemaakt."
+    },
+    {
+      "name": "ai_views_page_removed",
+      "value": "Pagina %1$d is verwijderd sinds deze weergave is gemaakt."
+    },
+    {
+      "name": "ai_views_page_changed_short",
+      "value": "Pagina %1$d is veranderd."
+    },
+    {
+      "name": "ai_views_page_added_short",
+      "value": "Pagina %1$d is toegevoegd."
+    },
+    {
+      "name": "ai_views_page_removed_short",
+      "value": "Pagina %1$d is verwijderd."
+    },
+    {
+      "name": "ai_sources_remove",
+      "value": "Bron verwijderen"
+    },
+    {
+      "name": "ai_sources_removed",
+      "value": "Verwijderd."
+    },
+    {
+      "name": "ai_sources_recording_sub",
+      "value": "Transcript op dit apparaat"
+    },
+    {
+      "name": "ai_sources_pictures_sub",
+      "value": "Tekst die erin is gelezen"
+    },
+    {
+      "name": "ai_sources_web_sub",
+      "value": "Bewaarde webpagina"
+    },
+    {
+      "name": "ai_sources_add_web",
+      "value": "Een webpagina toevoegen"
+    },
+    {
+      "name": "ai_sources_add",
+      "value": "Toevoegen"
+    },
+    {
+      "name": "ai_sources_footnote",
+      "value": "Weergaven lezen elke bron: handschrift, opnamen, afbeeldingen, pdf's en bewaarde webpagina's."
+    },
+    {
+      "name": "ai_sources_page",
+      "value": "Pagina %1$d"
+    },
+    {
+      "name": "ai_sources_pages",
+      "value": "Pagina's %1$d–%2$d"
+    },
+    {
+      "name": "ai_sources_pages_sub",
+      "value": "Handschrift, herkend"
+    },
+    {
+      "name": "ai_sources_unreadable",
+      "value": "Deze pagina heeft geen deel dat gelezen kan worden."
+    },
+    {
+      "name": "ai_sources_unreachable",
+      "value": "De pagina kon niet worden bereikt."
+    },
+    {
+      "name": "ai_views_copy",
+      "value": "Naar notities kopiëren"
+    },
+    {
+      "name": "ai_views_copied_page",
+      "value": "%1$s gekopieerd naar pagina %2$d."
+    },
+    {
+      "name": "ai_views_copied_note",
+      "value": "%1$s gekopieerd naar de notitie."
     }
   ]
 }

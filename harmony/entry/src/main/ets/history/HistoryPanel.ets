@@ -21,9 +21,15 @@ import {
   VersionDay,
   VersionSource
 } from './HistoryLogic';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTagChip, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkTagChip,
+  InkTextField
+} from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -266,6 +272,7 @@ export struct HistoryPanel {
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
     .borderRadius(Radius.m)
     .backgroundColor(v.id === this.selected ? this.c().accentContainer : this.c().surface)
+    .border(InkSelection.edge(this.c(), v.id === this.selected))
     .onClick(() => this.select(v.id))
     .id('historyVersion')
   }
@@ -350,7 +357,7 @@ export struct HistoryPanel {
           Image(this.pixels)
             .objectFit(ImageFit.Contain)
             .width('100%')
-            .border({ width: 1, color: this.c().outline })
+            .border({ width: 1, color: this.c().outline }) // outline-ok: a picture's frame
             .margin(Spacing.s6)
             .accessibilityText($r('app.string.history_page_image'))
             .id('historyPage')
@@ -480,7 +487,7 @@ export struct HistoryPanel {
         this.onRestored(v);
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'restoreVersion failed: %{public}s', errorText(e));
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       }
     }).catch(() => {
       // Dismissed.

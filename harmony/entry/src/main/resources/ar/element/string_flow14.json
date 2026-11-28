@@ -1,0 +1,208 @@
+{
+  "string": [
+    {
+      "name": "ai_features",
+      "value": "ميزات الذكاء الاصطناعي"
+    },
+    {
+      "name": "ai_features_hint",
+      "value": "عروض الملاحظات والملخصات والأسئلة. تعمل على هذا الجهاز ما لم تختر محركًا آخر."
+    },
+    {
+      "name": "ai_card_tablet",
+      "value": "شغّل ميزات الذكاء الاصطناعي لعروض الملاحظات والملخصات والأسئلة. تعمل على هذا الجهاز اللوحي."
+    },
+    {
+      "name": "ai_card_phone",
+      "value": "شغّل ميزات الذكاء الاصطناعي لعروض الملاحظات والملخصات والأسئلة. تعمل على هذا الهاتف."
+    },
+    {
+      "name": "ai_turn_on",
+      "value": "تشغيل"
+    },
+    {
+      "name": "ai_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "ai_turn_on_row",
+      "value": "شغّل ميزات الذكاء الاصطناعي"
+    },
+    {
+      "name": "ai_turned_on",
+      "value": "تم تشغيل ميزات الذكاء الاصطناعي. اختر نموذجًا في الإعدادات › الكلام والذكاء الاصطناعي."
+    },
+    {
+      "name": "ask_sel_title",
+      "value": "اسأل عن التحديد"
+    },
+    {
+      "name": "ask_sel_placeholder",
+      "value": "اسأل عن هذا…"
+    },
+    {
+      "name": "ask_explain",
+      "value": "اشرح"
+    },
+    {
+      "name": "ask_check_working",
+      "value": "راجع حلّي"
+    },
+    {
+      "name": "ask_summarize",
+      "value": "لخّص"
+    },
+    {
+      "name": "ask_reads",
+      "value": "يقرأ: %1$s · %2$s"
+    },
+    {
+      "name": "ask_the_selection",
+      "value": "التحديد"
+    },
+    {
+      "name": "ask_on_device",
+      "value": "على هذا الجهاز"
+    },
+    {
+      "name": "ask_put_on_page",
+      "value": "ضعه على الصفحة"
+    },
+    {
+      "name": "ask_continue",
+      "value": "تابع في اسأل"
+    },
+    {
+      "name": "ask_put_done",
+      "value": "وُضع على الصفحة. التراجع يزيله."
+    },
+    {
+      "name": "ai_views",
+      "value": "العروض"
+    },
+    {
+      "name": "ai_views_making",
+      "value": "جارٍ إنشاء %s…"
+    },
+    {
+      "name": "ai_views_meta",
+      "value": "أُنشئ باستخدام %1$s · %2$s"
+    },
+    {
+      "name": "ai_views_stale",
+      "value": "تغيّرت الملاحظات منذ إنشاء هذا العرض."
+    },
+    {
+      "name": "ai_views_update",
+      "value": "تحديث"
+    },
+    {
+      "name": "ai_views_add",
+      "value": "إضافة عرض"
+    },
+    {
+      "name": "ai_views_add_a_view",
+      "value": "أضف عرضًا"
+    },
+    {
+      "name": "ai_views_empty",
+      "value": "لا عروض لهذه الملاحظة بعد. أضف عرضًا لتراها كنقاط رئيسية أو مهام أو ورقة كورنيل أو خريطة ذهنية."
+    },
+    {
+      "name": "ai_views_yours",
+      "value": "عروضك"
+    },
+    {
+      "name": "ai_views_new",
+      "value": "عرض جديد…"
+    },
+    {
+      "name": "ai_views_new_title",
+      "value": "عرض جديد"
+    },
+    {
+      "name": "ai_views_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "ai_views_what",
+      "value": "ماذا يجب أن يعرض هذا العرض؟"
+    },
+    {
+      "name": "ai_views_template_note",
+      "value": "يُحفظ في مكتبتك كقالب صغير، فيعمل على كل جهاز وفي كل ملاحظة."
+    },
+    {
+      "name": "ai_views_save",
+      "value": "حفظ العرض"
+    },
+    {
+      "name": "ai_views_has",
+      "value": "في هذه الملاحظة"
+    },
+    {
+      "name": "ai_features_what",
+      "value": "ما الذي تفعله"
+    },
+    {
+      "name": "ai_features_what_footer",
+      "value": "أوقف إحداها فتختفي من القوائم واللوحات."
+    },
+    {
+      "name": "ai_feature_summaries",
+      "value": "الملخصات"
+    },
+    {
+      "name": "ai_feature_summaries_hint",
+      "value": "قصير، نقاط رئيسية، مفصل، مهام"
+    },
+    {
+      "name": "ai_feature_ask",
+      "value": "اسأل عن ملاحظاتك"
+    },
+    {
+      "name": "ai_feature_ask_hint",
+      "value": "إجابات مع مصادرها"
+    },
+    {
+      "name": "ai_feature_views",
+      "value": "عروض الملاحظات"
+    },
+    {
+      "name": "ai_feature_views_hint",
+      "value": "نقاط رئيسية، كورنيل، خريطة ذهنية وعروضك الخاصة"
+    },
+    {
+      "name": "ai_feature_ask_selection",
+      "value": "اسأل عن تحديد"
+    },
+    {
+      "name": "ai_feature_ask_selection_hint",
+      "value": "من الحبل والنص المحدد"
+    },
+    {
+      "name": "ai_feature_ask_recording",
+      "value": "اسأل أثناء التسجيل"
+    },
+    {
+      "name": "ai_feature_ask_recording_hint",
+      "value": "يحتاج إلى النص المباشر"
+    },
+    {
+      "name": "ai_feature_listen",
+      "value": "استمع كمحادثة"
+    },
+    {
+      "name": "ai_feature_listen_hint",
+      "value": "صوتان يتحدثان عن الملاحظة"
+    },
+    {
+      "name": "ai_feature_cards",
+      "value": "بطاقات وأسئلة اختبار"
+    },
+    {
+      "name": "ai_feature_cards_hint",
+      "value": "دائمًا مسودة تراجعها أولًا"
+    }
+  ]
+}

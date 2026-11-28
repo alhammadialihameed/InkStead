@@ -875,17 +875,42 @@ export struct InkAskCard {
   @Prop streaming: boolean = false;
   @Prop source: string = '';
   @Prop primaryLabel: ResourceStr = '';
+  /** "Continue in Ask": a text button beside the filled action, once there is an answer. */
+  @Prop secondaryLabel: ResourceStr = '';
+  /** "Stop", shown while the answer streams in. */
+  @Prop stopLabel: ResourceStr = '';
+  /** The close button's name; no close button when empty. */
+  @Prop closeLabel: ResourceStr = '';
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   @State question: string = '';
   onAsk: (question: string) => void = () => {};
   onPrimary: () => void = () => {};
+  onSecondary: () => void = () => {};
+  onStop: () => void = () => {};
+  onClose: () => void = () => {};
   onSource: () => void = () => {};
 
   build() {
     Column({ space: Spacing.s3 }) {
-      Text(this.title).fontSize(TypeSize.headline).fontWeight(FontWeights.headline).fontColor(this.look().title)
+      Row({ space: Spacing.s2 }) {
+        Text(this.title).fontSize(TypeSize.headline).fontWeight(FontWeights.headline).fontColor(this.look().title)
+          .layoutWeight(1)
+        if (InkAskCard.isSet(this.closeLabel)) {
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: InkGlyphs.close, color: this.look().meta, iconSize: 18 })
+          }
+          .width(InkTheme.hitTarget(this.mode()))
+          .height(InkTheme.hitTarget(this.mode()))
+          .backgroundColor('#00000000')
+          .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
+          .accessibilityText(inkString(this.getUIContext().getHostContext(), this.closeLabel))
+          .id(`${this.controlId}Close`)
+          .onClick(() => this.onClose())
+        }
+      }
+      .width('100%')
       if (this.answer.length === 0 && this.suggestions.length > 0) {
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
           ForEach(this.suggestions, (q: string, i: number) => {
@@ -945,12 +970,20 @@ export struct InkAskCard {
             .fontSize(TypeSize.footnote)
             .fontColor(this.look().source)
             .decoration({ type: TextDecorationType.Underline })
-            .responseRegion({ x: 0, y: -12, width: '100%', height: 44 })
+            .responseRegion({ x: 0, y: -14, width: '100%', height: 48 })
             .onClick(() => this.onSource())
         }
-        InkPrimaryAction({ label: this.primaryLabel, fill: this.look().primary, labelColor: this.look().primaryLabel,
-          disabledFill: this.look().sendDisabled, disabledLabel: this.look().sendDisabledIcon, available: !this.streaming,
-          controlId: `${this.controlId}Primary`, onTap: () => this.onPrimary() })
+        if (this.streaming && InkAskCard.isSet(this.stopLabel)) {
+          this.textAction(this.stopLabel, `${this.controlId}Stop`, () => this.onStop())
+        }
+        Row({ space: Spacing.s2 }) {
+          InkPrimaryAction({ label: this.primaryLabel, fill: this.look().primary, labelColor: this.look().primaryLabel,
+            disabledFill: this.look().sendDisabled, disabledLabel: this.look().sendDisabledIcon, available: !this.streaming,
+            controlId: `${this.controlId}Primary`, onTap: () => this.onPrimary() })
+          if (InkAskCard.isSet(this.secondaryLabel) && !this.streaming) {
+            this.textAction(this.secondaryLabel, `${this.controlId}Secondary`, () => this.onSecondary())
+          }
+        }
       }
     }
     .width('100%')
@@ -962,6 +995,24 @@ export struct InkAskCard {
     .id(this.controlId)
   }
 
+  /** A text button in the card's accent (Stop, Continue in Ask), 48 vp tall. */
+  @Builder
+  textAction(label: ResourceStr, id: string, action: () => void) {
+    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+      Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.look().caret)
+        .padding({ left: Spacing.s3, right: Spacing.s3 })
+    }
+    .height(InkTheme.hitTarget(this.mode()))
+    .backgroundColor('#00000000')
+    .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
+    .id(id)
+    .onClick(action)
+  }
+
+  private static isSet(s: ResourceStr): boolean {
+    return typeof s !== 'string' || s.length > 0;
+  }
+
   private ready(): boolean {
     return this.question.trim().length > 0;
   }
@@ -969,6 +1020,7 @@ export struct InkAskCard {
   private send(): void {
     if (this.ready()) {
       this.onAsk(this.question.trim());
+      this.question = '';
     }
   }
 

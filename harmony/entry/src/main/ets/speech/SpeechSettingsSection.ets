@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { i18n } from '@kit.LocalizationKit';
 import { connection } from '@kit.NetworkKit';
@@ -13,8 +14,9 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
+import { transcribeWhen } from './SpeechModel';
 import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkSwitch } from 'inkdesign';
 
 // Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
 // language, translate, vocabulary, transcript times, the model list with download, progress,
@@ -71,6 +73,15 @@ export struct SpeechSettingsSection {
   private timer: number = -1;
 
   aboutToAppear(): void {
+    // Flow 5 R2: the choices before it read as Ask / Always / Never now.
+    const ctx = getContext(this);
+    const when = DeviceStore.get(ctx, SpeechKeys.WHEN, 'ask');
+    if (when === 'charging') {
+      DeviceStore.put(ctx, SpeechKeys.WHILE_CHARGING, 'true');
+    }
+    if (transcribeWhen(when) !== when) {
+      DeviceStore.put(ctx, SpeechKeys.WHEN, transcribeWhen(when));
+    }
     const lib = appLibrary(getContext(this));
     if (!hasSpeech(lib)) {
       return;
@@ -108,11 +119,16 @@ export struct SpeechSettingsSection {
 
       this.groupTitle($r('app.string.speech_settings_transcription'))
       Column() {
-        this.choiceRow($r('app.string.speech_set_when'), SpeechKeys.WHEN, 'now', [
-          new Choice('now', $r('app.string.speech_when_now')),
-          new Choice('charging', $r('app.string.speech_when_charging')),
-          new Choice('manual', $r('app.string.speech_when_manual'))
+        // Flow 5 R2: Ask (default), Always (with While charging under it), Never.
+        this.choiceRow($r('app.string.speech_set_when'), SpeechKeys.WHEN, 'ask', [
+          new Choice('ask', $r('app.string.speech_when_ask')),
+          new Choice('always', $r('app.string.speech_when_always')),
+          new Choice('never', $r('app.string.speech_when_never'))
         ])
+        if (this.stored(SpeechKeys.WHEN, 'ask', this.epoch) === 'always') {
+          Divider().color(this.c().outline)
+          this.toggleRow($r('app.string.speech_when_charging'), SpeechKeys.WHILE_CHARGING, false)
+        }
         Divider().color(this.c().outline)
         this.choiceRow($r('app.string.speech_set_language'), SpeechKeys.LANGUAGE, 'auto', this.languages())
         Divider().color(this.c().outline)
@@ -269,6 +285,9 @@ export struct SpeechSettingsSection {
               .fontColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().onAccentContainer : this.c().onSurface)
               .backgroundColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().accentContainer :
                 this.c().surfaceSunken)
+              .border(InkSelection.controlEdge(this.c(), this.stored(key, fallback, this.epoch) === ch.id))
+              .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+              .accessibilitySelected(this.stored(key, fallback, this.epoch) === ch.id)
               .borderRadius(Radius.full)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
               .onClick(() => {
@@ -442,7 +461,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -456,7 +475,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadMathModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -468,7 +487,7 @@ export struct SpeechSettingsSection {
     try {
       this.lib?.deleteMathModel(m.id);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
   }
@@ -504,7 +523,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -518,7 +537,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadSpeakerModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -534,7 +553,7 @@ export struct SpeechSettingsSection {
     try {
       lib.deleteSpeakerModel(m.id);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
     if (!this.speakerInstalled()) {
@@ -612,7 +631,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -630,7 +649,7 @@ export struct SpeechSettingsSection {
       }
       SpeechCenter.kick(getContext(this), lib, false);
     } catch (e) {
-      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+      inkToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -669,7 +688,7 @@ export struct SpeechSettingsSection {
         DeviceStore.put(getContext(this), SpeechKeys.MODEL, '');
       }
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
   }

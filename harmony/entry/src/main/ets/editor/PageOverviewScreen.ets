@@ -391,7 +391,7 @@ export struct PageOverviewScreen {
     .padding({ left: Spacing.s2, right: Spacing.s2 })
     .borderRadius(28)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a bar container
     .shadow(inkPanelShadow(false, 12))
     .id('overviewBar')
   }

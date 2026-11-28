@@ -22,7 +22,8 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { Breakpoints } from '../common/Breakpoints';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkPlayButton, InkTextField, InkToolbarButton } from 'inkdesign';
 
@@ -76,6 +77,11 @@ export struct VoiceNotesView {
   @State editing: string = '';
   @State editText: string = '';
   @State waveVersion: number = 0;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /** Flow 5 R15 (Ali 2026-11-27): on a phone, a message's player, text and actions in one sheet. */
+  @State sheetOpen: boolean = false;
+  @State sheetMsg: VoiceMessage | null = null;
 
   private lib: InkLibrary | undefined = undefined;
   private recorder: VoiceRecorder | undefined = undefined;
@@ -168,6 +174,17 @@ export struct VoiceNotesView {
 
   build() {
     Column() {
+      // The phone's actions sheet (R15) hangs off an empty node so the list keeps its layout.
+      Column()
+        .width(0)
+        .height(0)
+        .bindSheet($$this.sheetOpen, this.actionsSheet(), inkSheet({
+          height: SheetSize.MEDIUM,
+          dragBar: true,
+          onDisappear: () => {
+            this.sheetOpen = false;
+          }
+        }))
       if (!this.available) {
         Text($r('app.string.voice_unavailable'))
           .fontSize(TypeSize.body)
@@ -267,9 +284,10 @@ export struct VoiceNotesView {
           }
             .height(34)
             .padding(edges(10, 12, 0, 0))
+            .responseRegion([{ x: 0, y: -7, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
-            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outline })
+            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outlineStrong })
             .accessibilitySelected(c.path === this.current)
             .onClick(() => {
               this.player.close();
@@ -336,7 +354,7 @@ export struct VoiceNotesView {
       .width(m.kind === 'voice' ? '100%' : undefined)
       .padding(m.kind === 'voice' ? edges(12, 16, 12, 12) : edges(16, 16, 10, 10))
       .borderRadius(18)
-      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
+      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: a message bubble, not a state
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
       .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')
@@ -371,13 +389,22 @@ export struct VoiceNotesView {
       Text(this.playingId === m.id && this.positionMs > 0 ? `${mmss(this.positionMs)} / ${mmss(m.durationMs)}` : mmss(m.durationMs))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      InkToolbarButton({
-        icon: IconPaths.more,
-        label: $r('app.string.voice_more'),
-        controlId: 'voiceMore',
-        hasMenu: true,
-        menu: (): void => this.messageMenu(m)
-      })
+      if (this.onPhone()) {
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.voice_more'),
+          controlId: 'voiceMore',
+          onTap: () => this.openActions(m)
+        })
+      } else {
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.voice_more'),
+          controlId: 'voiceMore',
+          hasMenu: true,
+          menu: (): void => this.messageMenu(m)
+        })
+      }
     }
     .width('100%')
     if (m.transcript === 'queued' || m.transcript === 'running' || m.transcript === 'paused') {
@@ -447,6 +474,100 @@ export struct VoiceNotesView {
       }
       MenuItem({ content: $r('app.string.voice_delete') }).onClick(() => this.remove(m))
     }
+  }
+
+  /** R15: the message's player, its text, then its actions, as one sheet on a phone. */
+  @Builder
+  actionsSheet() {
+    Scroll() {
+      Column({ space: Spacing.s3 }) {
+        if (this.sheetMsg !== null) {
+          if ((this.sheetMsg as VoiceMessage).kind === 'voice') {
+            Row({ space: Spacing.s3 }) {
+              InkPlayButton({
+                playing: this.playingId === (this.sheetMsg as VoiceMessage).id && this.playing,
+                playLabel: $r('app.string.voice_play'),
+                pauseLabel: $r('app.string.voice_pause'),
+                controlId: 'voiceSheetPlay',
+                onPlay: () => this.togglePlay(this.sheetMsg as VoiceMessage)
+              })
+              Text(this.playingId === (this.sheetMsg as VoiceMessage).id && this.positionMs > 0 ?
+                `${mmss(this.positionMs)} / ${mmss((this.sheetMsg as VoiceMessage).durationMs)}` :
+                mmss((this.sheetMsg as VoiceMessage).durationMs))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .width('100%')
+          }
+          if ((this.sheetMsg as VoiceMessage).text.length > 0) {
+            Text((this.sheetMsg as VoiceMessage).text)
+              .fontSize(TypeSize.body)
+              .fontFamily(ReadingFont.REGULAR)
+              .fontColor(this.c().onSurface)
+              .direction(isRtl((this.sheetMsg as VoiceMessage).text) ? Direction.Rtl : Direction.Ltr)
+              .width('100%')
+              .maxLines(8)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          Column() {
+            if ((this.sheetMsg as VoiceMessage).text.length > 0) {
+              this.sheetAction($r('app.string.voice_copy'), false, 'voiceSheetCopy', (m: VoiceMessage) => this.copy(m))
+            }
+            this.sheetAction((this.sheetMsg as VoiceMessage).kind === 'voice' ? $r('app.string.voice_edit_transcript') :
+              $r('app.string.voice_edit'), false, 'voiceSheetEdit', (m: VoiceMessage) => {
+              this.editing = m.id;
+              this.editText = m.text;
+            })
+            if ((this.sheetMsg as VoiceMessage).kind === 'voice' && (this.sheetMsg as VoiceMessage).audioPath !== null) {
+              this.sheetAction($r('app.string.voice_transcribe_again'), false, 'voiceSheetAgain',
+                (m: VoiceMessage) => this.transcribeAgain(m))
+              if ((this.sheetMsg as VoiceMessage).transcript === 'done' && this.speakerLabels()) {
+                this.sheetAction($r('app.string.speech_set_speakers'), false, 'voiceSheetSpeakers',
+                  (m: VoiceMessage) => this.identifySpeakers(m))
+              }
+            }
+            this.sheetAction($r('app.string.voice_move_to_note'), false, 'voiceSheetMove',
+              (m: VoiceMessage) => this.moveToNewNote(m))
+            if ((this.sheetMsg as VoiceMessage).text.length > 0) {
+              this.sheetAction($r('app.string.voice_make_task'), false, 'voiceSheetTask', (m: VoiceMessage) => this.makeTask(m))
+            }
+            this.sheetAction($r('app.string.voice_delete'), true, 'voiceSheetDelete', (m: VoiceMessage) => this.remove(m))
+          }
+          .width('100%')
+        }
+      }
+      .width('100%')
+      .padding(Spacing.s4)
+    }
+    .scrollBar(BarState.Auto)
+  }
+
+  @Builder
+  sheetAction(label: Resource, danger: boolean, id: string, action: (m: VoiceMessage) => void) {
+    Row() {
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(danger ? this.c().danger : this.c().onSurface)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .onClick(() => {
+      const m = this.sheetMsg;
+      this.sheetOpen = false;
+      if (m !== null) {
+        action(m);
+      }
+    })
+    .id(id)
+  }
+
+  private onPhone(): boolean {
+    return this.breakpoint === Breakpoints.SM;
+  }
+
+  private openActions(m: VoiceMessage): void {
+    this.sheetMsg = m;
+    this.sheetOpen = true;
   }
 
   /** The live transcript: stable text, then the text that may still change, lighter. */
@@ -665,13 +786,35 @@ export struct VoiceNotesView {
       const message = await recorder.finish();
       if (message === null) {
         this.toast($r('app.string.voice_too_short'));
-      } else if (message.audioPath !== null && SpeechPrefs.load(getContext(this)).whenToRun !== 'manual') {
-        SpeechCenter.queue(getContext(this), lib, message.audioPath, false, false, '');
+      } else if (message.audioPath !== null) {
+        const when = SpeechPrefs.load(getContext(this)).whenToRun;
+        if (when === 'always') {
+          SpeechCenter.queue(getContext(this), lib, message.audioPath, false, false, '');
+        } else if (when === 'ask') {
+          // Flow 5 R2: Ask offers it after Stop (HarmonyOS toasts carry no buttons, so a short question).
+          this.offerTranscribe(lib, message.audioPath);
+        }
       }
     } catch (e) {
       this.toast(errorText(e));
     }
     this.reload();
+  }
+
+  private offerTranscribe(lib: InkLibrary, audioPath: string): void {
+    promptAction.showDialog(inkDialog({
+      title: $r('app.string.speech_ask_title'),
+      message: $r('app.string.speech_ask_line'),
+      buttons: [
+        { text: $r('app.string.speech_ask_not_now'), color: this.c().accent },
+        { text: $r('app.string.speech_ask_transcribe'), color: this.c().accent }
+      ]
+    })).then((r: promptAction.ShowDialogSuccessResponse) => {
+      if (r.index === 1) {
+        SpeechCenter.queue(getContext(this), lib, audioPath, false, true, '');
+      }
+    }).catch(() => {
+    });
   }
 
   private cancelRecording(): void {
@@ -926,7 +1069,7 @@ export struct VoiceNotesView {
   }
 
   private toast(message: ResourceStr): void {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   }
 
   private c(): ThemeColors {
