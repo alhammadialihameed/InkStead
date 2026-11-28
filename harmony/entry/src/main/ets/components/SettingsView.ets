@@ -63,13 +63,14 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
-  inkPanelShadow,
   InkSearchField,
   InkSegment,
   InkSegmentedControl,
+  InkSelection,
   InkSlider,
   InkSwitch,
-  InkToolbarButton
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 function readAppVersion(): string {
@@ -527,6 +528,7 @@ export struct SettingsView {
     .padding({ left: 10, right: 10 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.isOpen(group.id)))
     .shadow(inkPanelShadow(!this.isOpen(group.id), 2))
     .accessibilityGroup(true)
     .accessibilitySelected(this.isOpen(group.id))

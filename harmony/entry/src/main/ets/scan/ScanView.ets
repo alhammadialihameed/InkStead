@@ -434,6 +434,8 @@ export struct ScanView {
             .padding(Spacing.s2)
             .borderRadius(12)
             .backgroundColor(i === this.sel ? this.c().surfaceRaised : Color.Transparent)
+            .border({ width: i === this.sel ? 2 : 0, color: this.c().accent })
+            .accessibilitySelected(i === this.sel)
             .accessibilityText(this.fmt($r('app.string.sc_scanned_page'), i + 1, 0))
             .onClick(() => {
               this.sel = i;
@@ -651,6 +653,8 @@ export struct ScanView {
                 .fontWeight(this.selected()?.filter === f ? FontWeights.headline : FontWeight.Medium)
                 .fontColor(this.selected()?.filter === f ? this.c().accent : this.c().onSurface)
                 .backgroundColor(this.selected()?.filter === f ? this.c().surfaceRaised : this.c().surfaceSunken)
+                .border(InkSelection.edge(this.c(), this.selected()?.filter === f))
+                .accessibilitySelected(this.selected()?.filter === f)
                 .borderRadius(10)
                 .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
                 .accessibilityChecked(this.selected()?.filter === f)
@@ -876,9 +880,11 @@ export struct ScanView {
             .fontWeight(this.insertAt === at ? FontWeights.headline : FontWeight.Medium)
             .fontColor(this.insertAt === at ? this.c().accent : this.c().onSurface)
             .backgroundColor(this.insertAt === at ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), this.insertAt === at))
+            .accessibilitySelected(this.insertAt === at)
             .borderRadius(10)
             .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
-            .constraintSize({ minHeight: 44 })
+            .constraintSize({ minHeight: Size.hitTarget })
             .accessibilityRole(AccessibilityRoleType.RADIO)
             .accessibilityChecked(this.insertAt === at)
             .onClick(() => {

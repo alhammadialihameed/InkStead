@@ -7,7 +7,16 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
-import { InkButton, InkButtonVariant, InkPlayButton, InkSkipButton, InkSwitch, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkPlayButton,
+  InkSelection,
+  InkSkipButton,
+  InkSwitch,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -265,6 +274,9 @@ export struct PlayerCapsule {
             .padding({ top: 6, bottom: 6, left: 2, right: 2 })
             .borderRadius(8)
             .backgroundColor(this.replay.mode === m ? this.c().surfaceRaised : Color.Transparent)
+            .border(InkSelection.edge(this.c(), this.replay.mode === m))
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(this.replay.mode === m)
             .id(`capsuleMode-${m}`)
             .onClick(() => this.onReplayMode(m))
         }, (m: ReplayMode) => m)

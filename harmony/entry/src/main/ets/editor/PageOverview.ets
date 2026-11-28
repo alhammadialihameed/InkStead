@@ -32,10 +32,11 @@ import {
   InkButtonVariant,
   InkPageStripLook,
   InkPageThumb,
-  inkPanelShadow,
+  InkSelection,
   InkSettingsRow,
   InkSettingsRowKind,
-  InkSwitch
+  InkSwitch,
+  inkPanelShadow
 } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
@@ -223,6 +224,9 @@ export struct PageOverview {
       .height(Size.tabHeight - Spacing.s2)
       .borderRadius(Radius.s)
       .backgroundColor(this.tab === index ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.tab === index))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.tab === index)
       .shadow(inkPanelShadow(this.tab !== index, 3))
       .onClick(() => {
         this.tab = index;
@@ -376,6 +380,8 @@ export struct PageOverview {
               .padding({ left: Spacing.s4, right: Spacing.s4 })
               .borderRadius(Radius.m)
               .backgroundColor(i === this.currentIndex ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), i === this.currentIndex))
+              .accessibilitySelected(i === this.currentIndex)
               .onClick(() => this.onOpen(i))
             }
           }

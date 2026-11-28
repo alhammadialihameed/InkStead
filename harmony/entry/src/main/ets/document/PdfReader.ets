@@ -977,6 +977,8 @@ export struct PdfReader {
               .fontWeight(this.editKind === kind ? FontWeights.headline : FontWeights.footnote)
               .fontColor(this.editKind === kind ? this.c().accent : this.c().onSurface)
               .backgroundColor(this.editKind === kind ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), this.editKind === kind))
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.s)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
               .accessibilitySelected(this.editKind === kind)

@@ -136,7 +136,15 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkLiveMathAnswerLook, InkZoomWindowLook } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCardMarkLook,
+  InkEditBarLook,
+  InkLiveMathAnswerLook,
+  InkSelection,
+  InkZoomWindowLook
+} from 'inkdesign';
 import { ZOOM_HANDLE_VP, ZoomFrame, zoomFrameHit, ZoomWindow } from '../canvas/ZoomWindow';
 
 interface ScreenPoint {
@@ -971,6 +979,8 @@ export struct PageCanvas {
       .padding({ left: 10, right: 10, top: 7, bottom: 7 })
       .borderRadius(8)
       .backgroundColor(this.lassoRect === rect ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.lassoRect === rect))
+      .accessibilitySelected(this.lassoRect === rect)
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .id(rect ? 'lassoRect' : 'lassoFree')

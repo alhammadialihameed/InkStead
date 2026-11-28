@@ -36,7 +36,14 @@ import {
   viewY
 } from './MathModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSlider, InkSwitch, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkSlider,
+  InkSwitch,
+  InkTextField
+} from 'inkdesign';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -355,6 +362,9 @@ export struct MathSheet {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
       .borderRadius(Radius.full)
       .backgroundColor(this.degrees === degrees ? this.c().accentContainer : this.c().surfaceSunken)
+      .border(InkSelection.controlEdge(this.c(), this.degrees === degrees))
+      .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.degrees === degrees)
       .onClick(() => {
         this.degrees = degrees;
         MathPrefs.save(this.decimals, degrees);
