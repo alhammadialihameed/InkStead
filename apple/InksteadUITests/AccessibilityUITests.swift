@@ -261,3 +261,223 @@ final class AccessibilityUITests: XCTestCase {
         return element.id.hasPrefix("UIStatusBar") || element.type == .key || element.type == .keyboard
     }
 }
+
+// MARK: - Phase 5: the M12 sheets and panels
+
+/// The M12 sheets and panels (#866 to #873) through the same audit: English at the largest text size, Arabic at the
+/// default size, and Arabic at the largest size. At the largest size every text grows and none is clipped; every
+/// control has a VoiceOver label and can be reached. Making views, cards or answers needs a model, which the simulator
+/// doesn't have: each panel is audited as it opens.
+extension AccessibilityUITests {
+    private static let largestArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    @MainActor
+    func testM12SheetsAtTheLargestTextSize() throws {
+        try walkM12(language: "en", largest: true)
+    }
+
+    @MainActor
+    func testM12SheetsInArabic() throws {
+        try walkM12(language: "ar", largest: false)
+    }
+
+    @MainActor
+    func testM12SheetsInArabicAtTheLargestTextSize() throws {
+        try walkM12(language: "ar", largest: true)
+    }
+
+    @MainActor
+    private func walkM12(language: String, largest: Bool) throws {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo.seed", "-audio.noticeShown", "YES"] + (largest ? Self.largestArguments : [])
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
+            let buttons = alert.buttons
+            guard buttons.count > 0 else { return false }
+            buttons.element(boundBy: buttons.count - 1).tap()
+            return true
+        }
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let settings = app.buttons["settings.open"].firstMatch
+        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "app did not start")
+        let types: XCUIAccessibilityAuditType = largest ? Self.defaultSize.union([.dynamicType, .textClipped]) : Self.defaultSize
+        let size = (largest ? "largest text, " : "") + language
+        var issues: [String] = []
+        func check(_ screen: String) {
+            Thread.sleep(forTimeInterval: 0.5)
+            audit(app, "\(screen) (\(size))", types: types, into: &issues)
+        }
+        m12TurnOnAI(app)
+
+        // Save this web page (DOC-16).
+        m12AllNotes(app)
+        LibraryTestSteps.newItem(app, "new.webPage").tap()
+        if app.buttons["web.save"].firstMatch.waitForExistence(timeout: 5) {
+            check("Save this web page")
+            m12Close(app, ["Cancel", "إلغاء", "Annuleren"])
+        }
+
+        // Make cards from a note (LRN-16), from Study.
+        m12OpenStudy(app)
+        let make = app.buttons["study.makeCards"].firstMatch
+        if make.waitForExistence(timeout: 10) {
+            make.tap()
+            let fromNote = app.buttons["study.cardsFromNote"].firstMatch
+            if fromNote.waitForExistence(timeout: 5) {
+                fromNote.tap()
+                if app.descendants(matching: .any)["cards.fromNote"].firstMatch.waitForExistence(timeout: 5) {
+                    check("Make cards from a note")
+                    app.buttons["cards.close"].firstMatch.tap()
+                }
+            }
+        }
+
+        // A notebook: Listen and Cards from this note in the side panel, Views and Sources, Ask during a recording.
+        PhoneLibrary.openNotebook(app)
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the notebook")
+        more.tap()
+        if app.buttons["editor.listen"].firstMatch.waitForExistence(timeout: 5) {
+            app.buttons["editor.listen"].firstMatch.tap()
+            if app.descendants(matching: .any)["listen.panel"].firstMatch.waitForExistence(timeout: 5) {
+                check("Listen")
+                app.buttons["listen.close"].firstMatch.tap()
+            }
+        } else {
+            app.swipeDown(velocity: .fast)
+        }
+        more.tap()
+        if app.buttons["editor.cardsFromNote"].firstMatch.waitForExistence(timeout: 5) {
+            app.buttons["editor.cardsFromNote"].firstMatch.tap()
+            if app.descendants(matching: .any)["cards.fromNote"].firstMatch.waitForExistence(timeout: 10) {
+                check("Cards from this note")
+                app.buttons["cards.close"].firstMatch.tap()
+            }
+        } else {
+            app.swipeDown(velocity: .fast)
+        }
+        let views = app.buttons["editor.views"].firstMatch
+        if views.waitForExistence(timeout: 5) {
+            views.tap()
+            if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
+                check("Views")
+                let sources = app.buttons["views.sourcesButton"].firstMatch
+                if sources.exists {
+                    sources.tap()
+                    if app.descendants(matching: .any)["views.sources"].firstMatch.waitForExistence(timeout: 5) {
+                        check("Sources")
+                        app.buttons["views.sources.done"].firstMatch.tap()
+                    }
+                }
+                app.buttons["views.close"].firstMatch.tap()
+            }
+        }
+        // Ask during a recording (AUD-25).
+        let record = app.buttons["editor.record"].firstMatch
+        if !record.waitForExistence(timeout: 3) { more.tap() }
+        if record.waitForExistence(timeout: 5) {
+            record.tap()
+            let capsule = app.buttons["audio.capsule"].firstMatch
+            if !capsule.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
+            if capsule.waitForExistence(timeout: 10) {
+                capsule.tap()
+                let ask = app.buttons["audio.ask"].firstMatch
+                if ask.waitForExistence(timeout: 5) {
+                    ask.tap()
+                    if app.descendants(matching: .any)["askRec.panel"].firstMatch.waitForExistence(timeout: 5) {
+                        check("Ask during the recording")
+                        app.buttons["askRec.close"].firstMatch.tap()
+                    }
+                    capsule.tap()
+                }
+                let stop = app.buttons["audio.stop"].firstMatch
+                if stop.waitForExistence(timeout: 5) { stop.tap() }
+            }
+        }
+        app.buttons["editor.back"].firstMatch.tap()
+
+        // A Markdown note's views (AUD-23).
+        m12AllNotes(app)
+        let note = app.buttons["library.note"].firstMatch
+        if note.waitForExistence(timeout: 10) {
+            note.tap()
+            let mdViews = app.buttons["markdown.views"].firstMatch
+            if mdViews.waitForExistence(timeout: 10) {
+                mdViews.tap()
+                if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
+                    check("Markdown views")
+                    app.buttons["views.close"].firstMatch.tap()
+                }
+            }
+        }
+        XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
+    }
+
+    @MainActor
+    private func m12AllNotes(_ app: XCUIApplication) {
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showAllNotes(app)
+        } else {
+            PhoneLibrary.showNotes(app)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    private func m12OpenStudy(_ app: XCUIApplication) {
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showSidebar(app)
+            SidebarList.row(app, "sidebar.study").tap()
+        } else {
+            PhoneTabs.tab(app, 2).tap()
+        }
+    }
+
+    /// A sheet's Cancel by its label in the three languages (the system's own bar item has no identifier).
+    @MainActor
+    private func m12Close(_ app: XCUIApplication, _ labels: [String]) {
+        for label in labels where app.buttons[label].firstMatch.exists {
+            app.buttons[label].firstMatch.tap()
+            return
+        }
+        app.swipeDown(velocity: .fast)
+    }
+
+    /// Settings › Speech and AI › AI › AI features on, then Done; by identifiers, so in every language.
+    @MainActor
+    private func m12TurnOnAI(_ app: XCUIApplication) {
+        app.buttons["settings.open"].firstMatch.tap()
+        let group = app.buttons["settings.group.audio"].firstMatch
+        for _ in 0..<6 where !(group.exists && group.isHittable) {
+            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            _ = group.waitForExistence(timeout: 1)
+        }
+        group.tap()
+        let ai = app.buttons["settings.ai"].firstMatch
+        for _ in 0..<8 where !(ai.exists && ai.isHittable) {
+            let near = app.descendants(matching: .any)["settings.speech"].firstMatch
+            if near.exists && near.isHittable { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            _ = ai.waitForExistence(timeout: 1)
+        }
+        ai.tap()
+        let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
+        let isOn = { (toggle.value as? String) == "1" || (toggle.value as? NSNumber) == 1 }
+        if !isOn() {
+            let inner = toggle.switches.firstMatch
+            if inner.exists && inner.isHittable { inner.tap() } else { toggle.tap() }
+            let end = Date().addingTimeInterval(2)
+            while !isOn(), Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+            // The switch end of the row: trailing, so on the left in Arabic.
+            if !isOn() {
+                let rtl = app.launchArguments.contains("ar")
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.07 : 0.93, dy: 0.5)).tap()
+            }
+        }
+        app.buttons["settings.done"].firstMatch.tap()
+    }
+}

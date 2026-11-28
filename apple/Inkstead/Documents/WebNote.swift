@@ -159,9 +159,14 @@ struct WebNoteRefreshBar: View {
     let onRefresh: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
+        // At the accessibility sizes the button and the line stack, so neither is squeezed.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+        layout {
             InkButton(Text("Refresh from the web"), variant: .secondary, action: onRefresh)
                 .disabled(refreshing)
                 .accessibilityIdentifier("web.refresh")

@@ -374,6 +374,7 @@ struct ListenPanel: View {
                 Text(verbatim: AudioL10n.format("Playing · %@ of %@", ListenText.clock(model.elapsed), ListenText.clock(model.total)))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(model.script.enumerated()), id: \.offset) { i, line in
                 VStack(alignment: .leading, spacing: 2) {

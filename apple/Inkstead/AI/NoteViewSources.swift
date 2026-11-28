@@ -251,6 +251,7 @@ struct NoteSourcesSheet: View {
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var addressFocused: Bool
 
     var body: some View {
@@ -293,14 +294,17 @@ struct NoteSourcesSheet: View {
                         .onSubmit { Task { await model.add() } }
                         .accessibilityIdentifier("views.sources.address")
                         .listRowBackground(colors.surface)
-                    HStack(spacing: Tokens.Spacing.s3) {
+                    // Stacked at the accessibility sizes, so Add keeps its whole label.
+                    (typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+                        : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))) {
                         if model.adding {
                             ProgressView()
                             Text(ai: "Adding the page…")
                                 .font(.footnote)
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
-                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         InkButton(Text(ai: "Add"), variant: .secondary) { Task { await model.add() } }
                             .disabled(!model.canAdd)
                             .accessibilityIdentifier("views.sources.add")

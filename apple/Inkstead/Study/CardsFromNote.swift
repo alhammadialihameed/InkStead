@@ -210,7 +210,15 @@ struct CardsFromNoteSheet: View {
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing: Int?
+
+    /// Side by side, or stacked at the accessibility sizes so no label is cut.
+    private var row: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+    }
 
     var body: some View {
         NavigationStack {
@@ -326,11 +334,11 @@ struct CardsFromNoteSheet: View {
 
     private var draftList: some View {
         VStack(spacing: 0) {
-            HStack {
+            row {
                 Text(verbatim: CardDraftText.count(model.drafts))
                     .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityIdentifier("cards.count")
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 InkButton(Text(s: "Keep all"), variant: .quiet) { model.keepAll() }
                     .accessibilityIdentifier("cards.keepAll")
             }
@@ -366,7 +374,7 @@ struct CardsFromNoteSheet: View {
                 Text(verbatim: failure).font(.footnote).foregroundStyle(colors.danger)
                     .padding(.horizontal, Tokens.Spacing.s4)
             }
-            HStack(spacing: Tokens.Spacing.s3) {
+            row {
                 InkButton(Text(s: "Drop the rest"), variant: .secondary, action: onClose)
                     .accessibilityIdentifier("cards.drop")
                 InkButton(Text(verbatim: CardDraftText.keepButton(model.drafts, deck: model.deckName))) { model.keep() }

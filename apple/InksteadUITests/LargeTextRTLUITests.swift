@@ -352,3 +352,57 @@ final class LargeTextRTLUITests: XCTestCase {
         }
     }
 }
+
+// MARK: - Phase 5: the M12 panels in Arabic
+
+extension LargeTextRTLUITests {
+    /// The M12 panels mirror in Arabic and fit at the largest text size: Listen in the notebook's side panel (Close on
+    /// the right, the play button's row right to left) and Save this web page (Save on the left, Cancel on the right).
+    @MainActor
+    func testTheM12PanelsInArabicAtTheLargestTextSize() {
+        let app = openNotebook(Self.largest, language: "ar")
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the notebook")
+        more.tap()
+        let listen = app.buttons["editor.listen"].firstMatch
+        XCTAssertTrue(listen.waitForExistence(timeout: 5), "no Listen in More")
+        listen.tap()
+        let panel = app.descendants(matching: .any)["listen.panel"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "Listen did not open")
+        let close = app.buttons["listen.close"].firstMatch
+        let play = app.buttons["listen.play"].firstMatch
+        let save = app.buttons["listen.save"].firstMatch
+        XCTAssertTrue(close.exists && play.exists, "Listen's controls are missing")
+        // Cancellation sits at the leading edge: the right in Arabic.
+        XCTAssertGreaterThan(close.frame.midX, panel.frame.midX, "Close is not on the right in Arabic")
+        // Every control reachable at the largest size: on screen, or reached by scrolling the panel.
+        for _ in 0..<4 where !save.isHittable { panel.swipeUp(velocity: .slow) }
+        XCTAssertTrue(save.isHittable, "Save as recording cannot be reached at the largest text size")
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+
+        // Save this web page, from the library.
+        app.buttons["editor.back"].firstMatch.tap()
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showAllNotes(app)
+        } else {
+            PhoneLibrary.showNotes(app)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        app.buttons["library.new"].firstMatch.tap()
+        let more2 = app.buttons["new.more"].firstMatch
+        if more2.waitForExistence(timeout: 5) { more2.tap() }
+        let web = app.buttons["new.webPage"].firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 5), "no Web page in New")
+        web.tap()
+        let saveWeb = app.buttons["web.save"].firstMatch
+        XCTAssertTrue(saveWeb.waitForExistence(timeout: 5), "Save this web page did not open")
+        let window = app.windows.firstMatch.frame
+        // The confirmation is trailing: the left in Arabic.
+        XCTAssertLessThan(saveWeb.frame.midX, window.midX, "Save is not on the left in Arabic")
+        let remember = app.descendants(matching: .any)["web.remember"].firstMatch
+        let choice = app.descendants(matching: .any)["web.choice"].firstMatch
+        for _ in 0..<4 where !remember.isHittable { choice.swipeUp(velocity: .slow) }
+        XCTAssertTrue(remember.isHittable, "Remember my choice cannot be reached at the largest text size")
+    }
+}
