@@ -606,7 +606,7 @@ struct PhoneToolBar: View {
     }
 
     private func barIcon(_ icon: InkIcon, label: String, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
@@ -621,7 +621,7 @@ struct PhoneToolBar: View {
     }
 
     private func barSymbol(_ symbol: String, label: Text, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
