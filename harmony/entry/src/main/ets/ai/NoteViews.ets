@@ -16,7 +16,7 @@ import { Breakpoints } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { aiOf } from './AiDevice';
@@ -42,7 +42,8 @@ import {
 @Component
 export struct NoteViewsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   path: string = '';
   /** The page in view, where Copy to notes puts a notebook's copy. */
   pageId: string = '';
@@ -53,6 +54,9 @@ export struct NoteViewsPanel {
   };
   /** Copy to notes went on a page (null for a Markdown note): the editor redraws and goes there. */
   onCopied: (copy: AiViewCopy | null) => void = () => {
+  };
+  /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
+  onListen: (markdown: string, viewName: string) => void = () => {
   };
 
   @State views: AiSavedView[] = [];
@@ -98,6 +102,15 @@ export struct NoteViewsPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
+        if (!this.naming && !this.adding && !this.showingSources && this.current() !== undefined &&
+          this.making.length === 0) {
+          InkToolbarButton({
+            icon: IconPaths.speaker,
+            label: $r('app.string.listen_title'),
+            controlId: 'viewsListen',
+            onTap: () => this.listen()
+          })
+        }
         if (!this.naming && !this.adding && !this.showingSources) {
           InkToolbarButton({
             icon: IconPaths.more,
@@ -660,7 +673,7 @@ export struct NoteViewsPanel {
       const copy = ai.copyViewToNote(v.path, this.path, this.pageId.length > 0 ? this.pageId : null, null);
       this.onCopied(copy);
       const ctx = getContext(this);
-      promptAction.showToast({
+      inkToast({
         message: copy === null ? ctx.resourceManager.getStringByNameSync('ai_views_copied_note', v.name) :
           ctx.resourceManager.getStringByNameSync('ai_views_copied_page', v.name, this.pageNumberOf(copy.pageId)),
         duration: Motion.toastHold
@@ -682,6 +695,22 @@ export struct NoteViewsPanel {
     } catch (e) {
       return [];
     }
+  }
+
+  /** Listen to the view shown, as it is (not the whole note): its text without the properties. */
+  private listen(): void {
+    const v = this.current();
+    if (v === undefined || this.making.length > 0) {
+      return;
+    }
+    let text = '';
+    try {
+      text = viewBody(appLibrary(getContext(this)).openNote(v.path).text());
+    } catch (e) {
+      this.fail(e as Object);
+      return;
+    }
+    this.onListen(text, v.name);
   }
 
   private openSources(): void {
@@ -721,7 +750,7 @@ export struct NoteViewsPanel {
       this.addingWeb = false;
       const ctx = getContext(this);
       const m = e.message ?? '';
-      promptAction.showToast({
+      inkToast({
         message: m.startsWith('no-readable-part') ? ctx.resourceManager.getStringByNameSync('ai_sources_unreadable') :
           m.startsWith('network:') ? ctx.resourceManager.getStringByNameSync('ai_sources_unreachable') :
             ctx.resourceManager.getStringByNameSync('toast_failed'),
@@ -734,7 +763,7 @@ export struct NoteViewsPanel {
     try {
       this.ai?.removeSource(this.path, id);
       this.sources = this.sourcesOf();
-      promptAction.showToast({ message: $r('app.string.ai_sources_removed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_sources_removed'), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e as Object);
     }
@@ -812,7 +841,7 @@ export struct NoteViewsPanel {
     this.making = '';
     plan.run('cancel', null).catch(() => {
     });
-    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
+    inkToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
   }
 
   private run(plan: AiPlan, spec: AiViewSpec): void {
@@ -834,7 +863,7 @@ export struct NoteViewsPanel {
   private fail(e: Object): void {
     this.making = '';
     const f = failureOf(e);
-    promptAction.showToast({
+    inkToast({
       message: f.kind === 'noConsent' ? getContext(this).resourceManager.getStringByNameSync('ai_nothing_sent') :
         (f.detail.length > 0 ? f.detail : getContext(this).resourceManager.getStringByNameSync('toast_failed')),
       duration: Motion.toastHold

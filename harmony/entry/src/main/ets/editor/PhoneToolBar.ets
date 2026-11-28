@@ -14,10 +14,13 @@ import { InkPenSwatch, InkToolButton, InkTrayColorWheel, InkTrayPen, InkTrayPenS
 /** The tools in the fan: six, then More tools (e2-phone-write, as on the iPhone's fan). */
 const FAN_TOOLS: number = 6;
 
-/** How many of the three quick colours fit beside the pen, More colours, More tools and Draw with finger. Pure. */
-export function phoneBarColors(room: number, colorCount: number): number {
+/**
+ * How many of the three quick colours fit beside the pen, More colours, More tools and Draw with
+ * finger; `item` is 48 vp, or 56 in e-ink. Pure.
+ */
+export function phoneBarColors(room: number, colorCount: number, item: number = Size.hitTarget): number {
   const fixed = 4;
-  const fits = Math.floor((room - 2 * Spacing.s2) / Size.hitTarget) - fixed;
+  const fits = Math.floor((room - 2 * Spacing.s2) / item) - fixed;
   return Math.max(0, Math.min(colorCount, fits));
 }
 
@@ -31,6 +34,8 @@ export function phoneBarColors(room: number, colorCount: number): number {
 export struct PhoneToolBar {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.toolbar') @Watch('reportHidden') toolbarJson: string = '';
+  /** E-ink keeps the glyphs (pen.md T8), 56 vp controls, no shadow and a 2 vp edge. */
+  @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop tool: string = 'ballpoint';
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
@@ -83,7 +88,8 @@ export struct PhoneToolBar {
           }
         }
       })
-      ForEach(TRAY_COLORS.slice(0, phoneBarColors(this.room, TRAY_COLORS.length)), (color: string) => {
+      ForEach(TRAY_COLORS.slice(0, phoneBarColors(this.room, TRAY_COLORS.length,
+        this.eink ? Size.hitTargetEink : Size.hitTarget)), (color: string) => {
         InkPenSwatch({
           color: rgbPart(color),
           label: colorLabel(getContext(this), color),
@@ -118,8 +124,8 @@ export struct PhoneToolBar {
     .alignItems(VerticalAlign.Center)
     .borderRadius(Radius.full)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline }) // outline-ok: the bar's container
-    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+    .border({ width: this.eink ? 2 : 1, color: this.c().outline }) // outline-ok: the bar's container
+    .shadow(this.eink ? { radius: 0 } : ShadowStyle.OUTER_DEFAULT_SM)
     .id('phoneToolBar')
   }
 
@@ -152,7 +158,7 @@ export struct PhoneToolBar {
   /** A tool as the tray draws it: the pen object where it has one, else its icon. */
   @Builder
   toolSlot(tool: string, action: () => void, id: string) {
-    if (hasTrayObject(tool)) {
+    if (hasTrayObject(tool) && !this.eink) {
       InkTrayPenSlot({
         label: toolLabel(tool),
         inkName: isPenTool(tool) ? colorLabel(getContext(this), this.colorOf(tool)) : '',

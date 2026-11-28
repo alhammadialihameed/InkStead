@@ -65,8 +65,8 @@ done
 # Bindings come from a host build of the same crate; its metadata is identical.
 cargo build -p inkstead-ffi
 case "$(uname -s)" in
-  Darwin) host_lib="target/debug/libinkstead_ffi.dylib" ;;
-  *) host_lib="target/debug/libinkstead_ffi.so" ;;
+  Darwin) host_lib="${CARGO_TARGET_DIR:-target}/debug/libinkstead_ffi.dylib" ;;
+  *) host_lib="${CARGO_TARGET_DIR:-target}/debug/libinkstead_ffi.so" ;;
 esac
 rm -rf "$bindings_dir"
 cargo run -q -p uniffi-bindgen -- generate --library "$host_lib" \

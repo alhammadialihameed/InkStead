@@ -1,0 +1,44 @@
+{
+  "string": [
+    {
+      "name": "ask_rec_title",
+      "value": "Vragen tijdens de opname"
+    },
+    {
+      "name": "ask_rec_placeholder",
+      "value": "Vraag over wat er gezegd is"
+    },
+    {
+      "name": "ask_rec_footer_device",
+      "value": "Uit het transcript tot nu toe · op dit apparaat"
+    },
+    {
+      "name": "ask_rec_footer_sent",
+      "value": "Uit het transcript tot nu toe · naar %s gestuurd"
+    },
+    {
+      "name": "ask_rec_at",
+      "value": "om %s"
+    },
+    {
+      "name": "ask_rec_play_at",
+      "value": "De opname afspelen vanaf %s"
+    },
+    {
+      "name": "ask_rec_answering",
+      "value": "Bezig met antwoorden"
+    },
+    {
+      "name": "ask_rec_turn_on_live",
+      "value": "Live transcript aanzetten"
+    },
+    {
+      "name": "ask_rec_live_on",
+      "value": "Het live transcript staat aan. Vraag het over een paar seconden opnieuw."
+    },
+    {
+      "name": "ask_rec_not_found",
+      "value": "Niet in wat er tot nu toe gezegd is."
+    }
+  ]
+}

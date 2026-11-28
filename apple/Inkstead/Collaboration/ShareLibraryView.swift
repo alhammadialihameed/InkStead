@@ -104,7 +104,7 @@ struct ShareLibraryView: View {
                 Text(errorText ?? "")
             }
             .confirmationDialog(
-                CLB.tr("Remove this person?"),
+                CLB.tr("Remove \(removing?.name ?? "")?"),
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                 presenting: removing
             ) { member in
@@ -141,13 +141,13 @@ struct ShareLibraryView: View {
             .accessibilityIdentifier("collab.createInvite")
             if let created, !created.link.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    if overLan {
-                        // In the same room: the other iPad scans it.
-                        QRCodeImage(payload: created.link)
-                            .frame(maxWidth: 220)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel(CLB.tr("Invite QR code"))
-                    }
+                    // Its QR code, for someone in the same room (share-library); on a white tile in every theme.
+                    QRCodeImage(payload: created.link)
+                        .padding(Tokens.Spacing.s2)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(Color.white)) // ink-content: a QR code is scanned on a white tile in every theme
+                        .frame(maxWidth: 220)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(CLB.tr("Invite QR code"))
                     Text(verbatim: created.link)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
@@ -160,7 +160,7 @@ struct ShareLibraryView: View {
                         Spacer()
                         Button {
                             UIPasteboard.general.string = created.link
-                            store.toast = LibraryToast(message: CLB.tr("Link copied"))
+                            store.toast = LibraryToast(message: CLB.tr("Invite link copied. It works for 7 days."))
                         } label: {
                             Label(CLB.tr("Copy"), systemImage: "doc.on.doc")
                         }

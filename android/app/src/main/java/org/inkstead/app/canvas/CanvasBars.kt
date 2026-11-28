@@ -129,7 +129,7 @@ fun CanvasSelectionBar(
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
         // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
         // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
-        val phoneMore = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        val phoneMore = org.inkstead.app.ui.currentWidthClass().isCompact
         if (more && phoneMore) {
             SelectionMoreSheet(onDismiss = { more = false }) {
                 MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
@@ -243,6 +243,8 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
             .widthIn(min = 58.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (on) ink.accentContainer else Color.Transparent)
+            // Phase 5 (M3 sizes, 5.1): the fill alone is 1.2:1; the accent edge carries the state (6:1 and more).
+            .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.Button; selected = on }
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)

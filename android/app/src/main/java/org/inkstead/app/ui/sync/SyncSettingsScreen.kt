@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -100,6 +102,7 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
 import org.inkstead.inkdesign.QrPairingTokens
+import org.inkstead.app.library.isInsecureTransport
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -185,7 +188,10 @@ fun SyncSettingsScreen(
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
-                    SyncPage.Main -> if (status.isOn) {
+                    // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
+                    SyncPage.Main -> if (status.secretsMissing) {
+                        KeysMissing(onRecover = { page = SyncPage.Recover })
+                    } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
                             onAddDevice = { addDevice = true },
@@ -347,6 +353,8 @@ private fun SyncOn(
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    var askPairing by remember { mutableStateOf(false) }
+    if (askPairing) PairingRequestDialog(repository) { askPairing = false }
     // "Last seen" changes with every contact, over the server or the same Wi-Fi, and not every
     // contact announces a status change: read the list again on each status and every little while.
     LaunchedEffect(status, reload) {
@@ -370,6 +378,11 @@ private fun SyncOn(
                 Column(m) {
                     SectionTitle(stringResource(R.string.sync_devices))
                     Card {
+                        // A device that asked to join and still waits comes first; it opens the same question.
+                        repository.pairingRequest?.let { request ->
+                            WaitingDeviceRow(request.deviceName) { askPairing = true }
+                            HorizontalDivider(color = ink.outline)
+                        }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
                             DeviceListRow(device, now) {
@@ -380,6 +393,14 @@ private fun SyncOn(
                         }
                         if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                    }
+                    if (org.inkstead.app.library.AddDeviceWay.onlyThisDevice(devices)) {
+                        Text(
+                            stringResource(onlyThisLine()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("syncOnlyThis"),
+                        )
                     }
                 }
             }
@@ -594,7 +615,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     // tick as they happen.
     val left: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            if (failure != null && !connecting && !added && waiting == null) {
+            // #877: a plain-http WebDAV address shows under its form, with "Edit address".
+            if (failure != null && !failure.isInsecureTransport() && !connecting && !added && waiting == null) {
                 val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
                     org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
                     org.inkstead.app.library.SyncErrors.Kind.WrongWords -> stringResource(R.string.join_words_wrong)
@@ -789,14 +811,29 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         modifier = Modifier.padding(top = Spacing.s3),
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
-    JoinThroughWebDav(onSignedIn = ::joinThroughWebDav)
+    JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
+}
+
+/** The sync keys are gone from the Keystore (ADR 0002): the notes stay; the recovery code syncs the library again. */
+@Composable
+private fun KeysMissing(onRecover: () -> Unit) {
+    org.inkstead.inkdesign.InkBanner(
+        title = stringResource(R.string.sync_keys_missing_title),
+        kind = org.inkstead.inkdesign.InkBannerKind.Warning,
+        message = stringResource(R.string.sync_keys_missing_body),
+        actionLabel = stringResource(R.string.sync_recover_title),
+        onAction = onRecover,
+        modifier = Modifier.fillMaxWidth().testTag("syncKeysMissing"),
+    )
 }
 
 /** "Continue with WebDAV or Nextcloud" on the join page (SYN-19). */
 @Composable
-private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
+private fun JoinThroughWebDav(needsHttps: Boolean, onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
     val ink = LocalInkColors.current
     var open by remember { mutableStateOf(false) }
+    // Refused for plain http (#877): the form opens again, with "Edit address".
+    LaunchedEffect(needsHttps) { if (needsHttps) open = true }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
         InkButton(stringResource(R.string.join_webdav_button), { open = !open }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("joinWebdav"))
         if (open) {
@@ -811,6 +848,7 @@ private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredent
                 busy = false,
                 problem = null,
                 tagPrefix = "joinWebdav",
+                needsHttps = needsHttps,
                 onSignedIn = onSignedIn,
             )
         }
@@ -937,6 +975,51 @@ private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onCli
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Waiting for you" over "<name> wants to join" (design/sync.md, provisional): first under Devices, a tap answers it. */
+@Composable
+private fun WaitingDeviceRow(name: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("syncWaitingDevice"),
+    ) {
+        Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(stringResource(R.string.sync_waiting_for_you), style = MaterialTheme.typography.labelMedium, color = ink.accent)
+            Text(
+                stringResource(R.string.sync_wants_to_join, "\u2068$name\u2069"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Only this phone (tablet, computer) so far…": a Chromebook or desktop window is a computer. */
+@Composable
+private fun onlyThisLine(): Int {
+    val context = LocalContext.current
+    val smallest = LocalConfiguration.current.smallestScreenWidthDp
+    val computer = remember(context) {
+        val pm = context.packageManager
+        pm.hasSystemFeature("android.hardware.type.pc") || pm.hasSystemFeature("org.chromium.arc.device_management")
+    }
+    return when (org.inkstead.app.library.AddDeviceWay.form(smallest, computer)) {
+        org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.sync_only_this_phone
+        org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.sync_only_this_tablet
+        org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.sync_only_this_computer
     }
 }
 

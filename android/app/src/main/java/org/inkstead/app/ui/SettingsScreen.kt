@@ -447,6 +447,14 @@ private fun GroupContent(
                     scope = SettingScope.ThisDevice,
                 )
             }
+            // UI-27 (f8-m12): the fonts this library keeps, the catalog and "Download over mobile data".
+            org.inkstead.app.editor.LocalInkRepository.current?.takeIf { it.core.isNative }?.let { repo ->
+                org.inkstead.app.fonts.FontsInLibrarySection(
+                    repo.library,
+                    header = { SettingsSectionHeader(it) },
+                    card = { content -> Card { content() } },
+                )
+            }
             // M9: eye comfort and e-ink mode; flow 8: Text size, on top of the system's font size.
             Column(mark(SettingsTarget.EyeComfort)) {
                 org.inkstead.app.display.DisplaySettingsSection(

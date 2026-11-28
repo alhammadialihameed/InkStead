@@ -530,6 +530,29 @@
         }
       }
     },
+    "Invite link copied. It works for 7 days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم نسخ رابط الدعوة. يعمل لمدة ٧ أيام."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link copied. It works for 7 days."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitnodigingslink gekopieerd. Hij werkt 7 dagen."
+          }
+        }
+      }
+    },
     "Invite people": {
       "extractionState": "manual",
       "localizations": {
@@ -963,6 +986,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ verwijderen"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة %@؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ verwijderen?"
           }
         }
       }

@@ -83,6 +83,29 @@ export class NoteSession {
     this.scheduleSave();
   }
 
+  /**
+   * Replaces the text with `text`, each changed part its own edit but one undo step (DOC-16 "Update the note"), so
+   * marks in unchanged paragraphs stay put. A core without it replaces the whole text.
+   */
+  setTextInParts(text: string): void {
+    const note = this.note;
+    if (note === undefined || text === this.text) {
+      return;
+    }
+    try {
+      if (typeof note.setTextInParts === 'function') {
+        note.setTextInParts(text);
+      } else {
+        note.setText(text);
+      }
+      this.text = note.text();
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'note setTextInParts failed: %{public}s', errorText(e));
+      this.text = note.text();
+    }
+    this.scheduleSave();
+  }
+
   undo(): boolean {
     return this.step(true);
   }

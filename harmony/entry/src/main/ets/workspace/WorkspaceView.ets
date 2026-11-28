@@ -97,7 +97,8 @@ function chipOf(api: LibraryApi, path: string): TabChip {
 export struct WorkspaceView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @Prop @Watch('onTabs') workspace: Workspace = emptyWorkspace();
   @Prop @Watch('onHint') hint: OpenHint = new OpenHint('', -1, '', 0);
   onChange: (w: Workspace) => void = () => {
@@ -109,6 +110,9 @@ export struct WorkspaceView {
   onOpenPath: (path: string, pageId: string, line: number) => void = () => {
   };
   onOpenTag: (tag: string) => void = () => {
+  };
+  /** Study now from a notebook's Make cards from this note. */
+  onOpenStudy: () => void = () => {
   };
   onRenamed: (from: string, to: string) => void = () => {
   };
@@ -302,6 +306,7 @@ export struct WorkspaceView {
       onClose: () => this.closePath(this.pathAt(index)),
       onOpenPath: (path: string, pageId: string, line: number) => this.onOpenPath(path, pageId, line),
       onOpenTag: (tag: string) => this.onOpenTag(tag),
+      onOpenStudy: () => this.onOpenStudy(),
       onRenamed: (path: string) => this.onRenamed(this.pathAt(index), path)
     })
   }

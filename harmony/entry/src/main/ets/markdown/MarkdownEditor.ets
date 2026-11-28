@@ -19,7 +19,8 @@ import {
   TaskFields,
   TemplateResult,
   AiPassage,
-  LinkRef
+  LinkRef,
+  WebRefresh
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -107,13 +108,27 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import {
+  ComfortTintLayer,
+  inkCover,
+  inkMenu,
+  inkSheet,
+  inkToast
+} from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
+import { webNoteFailureOf, webNoteSource, webProperty } from '../document/WebNoteModel';
+import { WebNoteSaver } from '../document/WebNoteSaver';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { SelectionTool } from '../selection/SelectionText';
+import { SelectionTextMenu, SelectionToolsPresenter } from '../selection/SelectionTools';
+import { selectionToolsOf } from '../selection/SelectionActions';
+import { CatalogFonts } from '../canvas/CatalogFonts';
+import { FontOption, normalizedFont, noteFontFamily, noteFontOf, optionFor, previewWords } from '../fonts/FontChoices';
+import { fontMenuOptions, MoreFontsSheet } from '../fonts/FontSheets';
 import {
   InkButton,
   InkButtonVariant,
@@ -255,7 +270,8 @@ function headingLevelOf(line: string): number {
 export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -286,6 +302,11 @@ export struct MarkdownEditor {
   /** #184: Simple (the default) or Advanced; Simple always shows the live view, without marks. */
   @State editorMode: MdEditorMode = 'simple';
   @State modeSheet: boolean = false;
+  /** UI-27: the note's font menu's rows, and More fonts. */
+  @State noteFontRows: FontOption[] = [];
+  @State moreFontsSheet: boolean = false;
+  /** UI-27: the note's `font` property ('' without one: the reading font). */
+  @State noteFont: string = '';
   @State simpleStyle: SimpleTextStyle = 'body';
   @State title: string = '';
   @State contextLine: string = '';
@@ -328,6 +349,19 @@ export struct MarkdownEditor {
   @State aiSheet: boolean = false;
   // M8: version history (ORG-12).
   @State historySheet: boolean = false;
+  /**
+   * DOC-16 (f4-m12 "Web page as a note", "Refresh from the web"): the page a note was saved from ('' for other notes),
+   * a refresh under way, and "The page changed" with the paragraphs that differ and the page's text now.
+   */
+  @State webSource: string = '';
+  @State webRefreshing: boolean = false;
+  @State webChangesSheet: boolean = false;
+  /** "N paragraphs differ", from the core's merge. */
+  @State webDiffer: number = 0;
+  /** The `saved:` date of the note as shown ("16 Nov"), '' when it has none. */
+  @State webSavedOn: string = '';
+  /** The note's text with the page's changes merged in (the core's), for "Update the note". */
+  private webMerged: string = '';
   // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
   @State infoTab: string = 'info';
   @State graphCover: boolean = false;
@@ -335,6 +369,8 @@ export struct MarkdownEditor {
 
   private session: NoteSession = new NoteSession();
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
+  /** The text menu: the system's, with Look up, Translate and Search the web (UI-28). */
+  private textMenu: EditMenuOptions = aiTextMenu();
   private web: webview.WebviewController = new webview.WebviewController();
   private richReady: boolean = false;
   private webReady: boolean = false;
@@ -371,12 +407,19 @@ export struct MarkdownEditor {
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
+    this.textMenu = new SelectionTextMenu(
+      (text: string) => selectionToolsOf(appLibrary(getContext(this)), this.session.path, text, 'markdown'),
+      () => this.shownSelection(),
+      (start: number, end: number) => this.shownText(start, end),
+      (tool: SelectionTool, text: string) => this.selectionTool(tool, text)).options();
     this.live.onChip = (index: number) => this.tapChip(index);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'keyboard avoid mode: %{public}s', errorText(e));
     }
+    // UI-27: the fonts this library keeps, registered, so a note in one of them draws in it.
+    this.noteFontRows = fontMenuOptions(getContext(this), this.getUIContext());
     this.load();
     this.loadCardMarks();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
@@ -495,8 +538,14 @@ export struct MarkdownEditor {
               }
               if (this.mode === 'reading') {
                 this.readingView()
+                if (this.webSource.length > 0) {
+                  this.webNoteBar()
+                }
               } else {
                 this.textEditor()
+                if (this.webSource.length > 0 && !this.pickerOpen) {
+                  this.webNoteBar()
+                }
                 if (this.pickerOpen) {
                   // Link suggestions: a bar (design/motion.md).
                   Column() {
@@ -571,6 +620,14 @@ export struct MarkdownEditor {
           this.historySheet = false;
         }
       }))
+      .bindSheet($$this.moreFontsSheet, this.moreFontsContent(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        title: { title: $r('app.string.fonts_more_title') },
+        onDisappear: () => {
+          this.moreFontsSheet = false;
+        }
+      }))
       .bindSheet($$this.modeSheet, this.modeSheetContent(), inkSheet({
         height: SheetSize.MEDIUM,
         dragBar: true,
@@ -583,6 +640,14 @@ export struct MarkdownEditor {
         dragBar: true,
         onDisappear: () => {
           this.aiSheet = false;
+        }
+      }))
+      .bindSheet($$this.webChangesSheet, this.webChangesContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        title: { title: $r('app.string.web_note_changed_title') },
+        onDisappear: () => {
+          this.webChangesSheet = false;
         }
       }))
 
@@ -835,6 +900,9 @@ export struct MarkdownEditor {
         })
       MenuItem({ content: $r('app.string.kn_present') })
         .onClick(() => this.present())
+      // UI-27 (f3-m12 "Markdown: font"; provisional: the design has it in "Text and display").
+      MenuItem({ content: $r('app.string.fonts_font'), builder: (): void => this.noteFontMenu() })
+        .id('noteFont')
       if (this.isDaily()) {
         MenuItem({ content: $r('app.string.kn_previous_daily') })
           .onClick(() => this.openAdjacentDaily(-1))
@@ -863,6 +931,79 @@ export struct MarkdownEditor {
         .onClick(() => this.trashNote())
         .id('noteTrash')
     }
+  }
+
+  /** The note's font menu: System, Monospace, Handwriting, the fonts this library keeps, More fonts…. */
+  @Builder
+  noteFontMenu() {
+    Menu() {
+      MenuItemGroup() {
+        ForEach(this.noteFontRows.filter((o: FontOption) => o.builtIn), (o: FontOption) => {
+          this.noteFontItem(o)
+        }, (o: FontOption) => o.id)
+      }
+      if (this.noteFontRows.some((o: FontOption) => !o.builtIn)) {
+        MenuItemGroup() {
+          ForEach(this.noteFontRows.filter((o: FontOption) => !o.builtIn), (o: FontOption) => {
+            this.noteFontItem(o)
+          }, (o: FontOption) => o.id)
+        }
+      }
+      MenuItem({ content: $r('app.string.fonts_more_menu') })
+        .onClick(() => {
+          this.moreFontsSheet = true;
+        })
+        .id('noteMoreFonts')
+    }
+  }
+
+  @Builder
+  noteFontItem(o: FontOption) {
+    MenuItem({ content: o.name })
+      .selected(this.noteFont.length > 0 && optionFor(this.noteFontRows, this.noteFont)?.id === o.id)
+      .selectIcon(true)
+      .contentFont({ family: o.family, size: TypeSize.body })
+      .onClick(() => this.setNoteFont(o.id))
+  }
+
+  @Builder
+  moreFontsContent() {
+    if (this.moreFontsSheet) {
+      MoreFontsSheet({
+        preview: this.title.length > 0 ? this.title : previewWords(this.session.text),
+        onPick: (id: string) => {
+          this.moreFontsSheet = false;
+          this.setNoteFont(id);
+        }
+      })
+    }
+  }
+
+  /** UI-27: the pick goes into the note's `font` property, one undoable edit; the editor draws the note in it. */
+  private setNoteFont(id: string): void {
+    // A font just downloaded joins the menu, registered.
+    this.noteFontRows = fontMenuOptions(getContext(this), this.getUIContext());
+    if (this.noteFont.length > 0 && normalizedFont(this.noteFont) === normalizedFont(id)) {
+      return;
+    }
+    const text = this.session.text;
+    const next = setFrontmatterValue(text, 'font', id);
+    if (next === text) {
+      return;
+    }
+    const caret = this.caretText();
+    const change: TextChange = diffText(text, next);
+    const shifted = caret >= change.start ? caret + change.insert.length - change.removed : caret;
+    this.noteFont = id;
+    this.applyEdit(new LineEdit(change.start, change.removed, change.insert,
+      Math.max(0, Math.min(shifted, next.length))));
+  }
+
+  /** The family the note's text draws in: its `font` property's, else the reading face for the weight. */
+  private bodyFamily(weight: number, italic: boolean): string {
+    const reading = ReadingFont.family(weight, italic);
+    return this.noteFont.length > 0 ?
+      noteFontFamily(this.noteFont, (id: string) => CatalogFonts.isRegistered(id), reading) : reading;
   }
 
   @Builder
@@ -948,7 +1089,7 @@ export struct MarkdownEditor {
   @Builder
   textEditor() {
     RichEditor({ controller: this.rich })
-      .editMenuOptions(aiTextMenu())
+      .editMenuOptions(this.textMenu)
       .width('100%')
       .constraintSize({ maxWidth: READABLE_WIDTH })
       .layoutWeight(1)
@@ -1791,7 +1932,7 @@ export struct MarkdownEditor {
         fontSize: LengthMetrics.fp(size),
         fontWeight: weight,
         fontStyle: style.italic ? FontStyle.Italic : FontStyle.Normal,
-        fontFamily: style.code ? 'monospace' : ReadingFont.family(weight, style.italic === true)
+        fontFamily: style.code ? 'monospace' : this.bodyFamily(weight, style.italic === true)
       })
     };
   }
@@ -2121,6 +2262,152 @@ export struct MarkdownEditor {
     this.restyleTimer = setTimeout(() => this.refresh(false), RESTYLE_DELAY_MS);
   }
 
+  // DOC-16: Refresh from the web
+
+  /** Under a note saved from the web (f4-m12 "Web page as a note"): Refresh from the web, and how the page was kept. */
+  @Builder
+  webNoteBar() {
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center,
+      space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
+      InkButton({
+        label: $r('app.string.web_note_refresh'),
+        variant: InkButtonVariant.SECONDARY,
+        available: !this.webRefreshing,
+        controlId: 'webRefresh',
+        onTap: () => this.refreshFromWeb()
+      })
+      if (this.webRefreshing) {
+        LoadingProgress()
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .color(this.c().accent)
+          .accessibilityText($r('app.string.web_import_saving'))
+      }
+      Text($r('app.string.web_note_kept_as'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .flexShrink(1)
+    }
+    .width('100%')
+    .constraintSize({ maxWidth: READABLE_WIDTH })
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
+    .id('webNoteBar')
+  }
+
+  /** "The page changed" (f4-m12 "Refresh from the web"): what differs, Keep mine or Update the note. */
+  @Builder
+  webChangesContent() {
+    Column({ space: Spacing.s3 }) {
+      Scroll() {
+        Column({ space: Spacing.s3 }) {
+          Text(this.webSavedOn.length > 0 ?
+            $r('app.plural.web_note_changed_on', this.webDiffer, this.webDiffer, this.webSavedOn) :
+            $r('app.plural.web_note_changed', this.webDiffer, this.webDiffer))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .width('100%')
+          Text($r('app.string.web_note_changed_note'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+        }
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.None)
+
+      Row({ space: Spacing.s3 }) {
+        Column() {
+          InkButton({
+            label: $r('app.string.web_note_keep_mine'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'webKeepMine',
+            onTap: () => {
+              this.webChangesSheet = false;
+            }
+          })
+        }
+        .layoutWeight(1)
+        Column() {
+          InkButton({
+            label: $r('app.string.web_note_update'),
+            variant: InkButtonVariant.PRIMARY,
+            fill: true,
+            controlId: 'webUpdateNote',
+            onTap: () => this.updateFromWeb()
+          })
+        }
+        .layoutWeight(1)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s4))
+    .id('webChanges')
+  }
+
+  /**
+   * "Refresh from the web": the page fetched again (the person's own tap) and merged by the core into the note's
+   * text, only the paragraphs the page changed; nothing changes until "Update the note".
+   */
+  private refreshFromWeb(): void {
+    if (this.webRefreshing || !this.loaded) {
+      return;
+    }
+    this.webRefreshing = true;
+    // The core reads the note from its file.
+    this.session.saveNow();
+    const saved = this.session.text;
+    const path = this.session.path;
+    WebNoteSaver.merged(appLibrary(getContext(this)), path).then((result: WebRefresh) => {
+      this.webRefreshing = false;
+      if (path !== this.session.path) {
+        return;
+      }
+      if (result.paragraphsDiffer <= 0) {
+        this.toast($r('app.string.web_note_unchanged'));
+        return;
+      }
+      const savedOn = webProperty(saved, 'saved');
+      this.webSavedOn = savedOn.length > 0 ? shortDateLabel(savedOn, langOf(AppSettings.languageTag())) : '';
+      this.webMerged = result.text;
+      this.webDiffer = result.paragraphsDiffer;
+      this.webChangesSheet = true;
+    }).catch((e: Error) => {
+      this.webRefreshing = false;
+      const message = errorText(e);
+      hilog.warn(0x0000, 'Inkstead', 'mergeWebNote failed: %{public}s', message);
+      this.toast(webNoteFailureOf(message) === 'offline' ? $r('app.string.web_note_refresh_offline') :
+        $r('app.string.web_import_load_failed'));
+    });
+  }
+
+  /**
+   * "Update the note": the merged text goes in as one step to undo, each changed paragraph its own edit, so the
+   * highlights and handwriting in the others stay where they are; the old text becomes a version first.
+   */
+  private updateFromWeb(): void {
+    this.webChangesSheet = false;
+    const merged = this.webMerged;
+    this.webMerged = '';
+    if (merged.length === 0) {
+      return;
+    }
+    // The text as it was becomes a version first (ORG-12), then the new one after the change.
+    this.session.saveNow();
+    this.checkpoint(this.session.path);
+    const caret = this.richReady ? this.caretText() : 0;
+    this.session.setTextInParts(merged);
+    this.spans = markdownSpans(this.session.text);
+    this.refresh(false);
+    this.applyStyledText(Math.min(caret, this.session.text.length));
+    this.session.saveNow();
+    this.checkpoint(this.session.path);
+  }
+
   @Builder
   historySheetContent() {
     if (this.historySheet) {
@@ -2139,7 +2426,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(this.session.text);
     this.refresh(false);
     this.applyStyledText(Math.min(caret, this.session.text.length));
-    promptAction.showToast({
+    inkToast({
       message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
       duration: Motion.toastHold
     });
@@ -2871,6 +3158,8 @@ export struct MarkdownEditor {
   /** Reads the note's properties and the chips the live view draws under the title. */
   private readProps(text: string): void {
     this.props = noteProperties(text);
+    this.webSource = webNoteSource(text);
+    this.noteFont = noteFontOf(this.props);
     this.chipItems = propertyChips(this.props);
     const dark = this.isDark();
     // #184: Simple has no chips; the properties stay in Note info.
@@ -2979,9 +3268,35 @@ export struct MarkdownEditor {
     }
   }
 
+  // UI-28: Look up, Translate and Search the web from the text menu (f3-m12 "Text selection: translate").
+
+  /** The text the editor shows between two offsets (folded blocks are pictures there, not Markdown). */
+  private shownText(start: number, end: number): string {
+    if (!this.richReady || end <= start) {
+      return '';
+    }
+    return this.rich.getStyledString().getString().substring(start, end);
+  }
+
+  private shownSelection(): string {
+    if (!this.richReady) {
+      return '';
+    }
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    const a = sel.start ?? caret;
+    const b = sel.end ?? caret;
+    return this.shownText(Math.min(a, b), Math.max(a, b));
+  }
+
+  private selectionTool(tool: SelectionTool, text: string): void {
+    new SelectionToolsPresenter(getContext(this) as common.UIAbilityContext, this.c().accent,
+      (message: ResourceStr) => this.toast(message)).run(tool, text);
+  }
+
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

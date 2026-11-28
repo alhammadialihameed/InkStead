@@ -30,7 +30,7 @@ struct DeletedPagesRow: View {
             .padding(.horizontal, Tokens.Spacing.s3 + 2)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surface))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)
@@ -93,7 +93,7 @@ private struct DeletedPageCell: View {
         VStack(spacing: Tokens.Spacing.s1) {
             PageThumbnail(model: model, page: deleted.page)
                 .opacity(0.45)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.outline, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.outlineStrong, lineWidth: 1))
                 .accessibilityHidden(true)
             Text("Page \(deleted.number)")
                 .font(.footnote.weight(.semibold))

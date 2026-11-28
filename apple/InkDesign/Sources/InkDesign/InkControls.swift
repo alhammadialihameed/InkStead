@@ -95,15 +95,19 @@ public struct InkIconButton: View {
 public struct InkTapArea<Label: View>: View {
     private let role: ButtonRole?
     private let inList: Bool
+    private let pressedFill: Bool
     private let action: () -> Void
     private let label: Label
 
     /// - Parameter inList: a row of a List or Form. There the system's plain style keeps the row a button for
     ///   VoiceOver and UI tests (a row whose button has a style of its own becomes the cell, and its identifier is
     ///   lost); the row's content draws its own disabled colors.
-    public init(role: ButtonRole? = nil, inList: Bool = false, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    /// - Parameter pressedFill: a bar button: the pressed highlight fills behind the label while it is pressed.
+    public init(role: ButtonRole? = nil, inList: Bool = false, pressedFill: Bool = false, action: @escaping () -> Void,
+                @ViewBuilder label: () -> Label) {
         self.role = role
         self.inList = inList
+        self.pressedFill = pressedFill
         self.action = action
         self.label = label()
     }
@@ -114,7 +118,7 @@ public struct InkTapArea<Label: View>: View {
                 .buttonStyle(.plain)
         } else {
             Button(role: role, action: action) { label }
-                .buttonStyle(InkPressButtonStyle())
+                .buttonStyle(InkPressButtonStyle(pressedFill: pressedFill))
         }
     }
 }

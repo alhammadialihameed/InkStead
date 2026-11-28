@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- UI-27 More fonts (f2-m12, f3-m12, f8-m12): the font menu, the catalog and the fonts in this library; wording as on Apple (#865). -->
+<resources>
+    <string name="fonts_font">Font</string>
+    <string name="fonts_more_ellipsis">More fonts…</string>
+    <string name="fonts_more">More fonts</string>
+    <string name="fonts_needs_connection">Needs a connection</string>
+    <string name="fonts_needs_wifi">Needs Wi-Fi</string>
+    <string name="fonts_search">Search %1$s open fonts</string>
+    <string name="fonts_group_all">All</string>
+    <string name="fonts_group_serif">Serif</string>
+    <string name="fonts_group_sans">Sans</string>
+    <string name="fonts_group_mono">Mono</string>
+    <string name="fonts_group_arabic">Arabic</string>
+    <string name="fonts_group_cjk">CJK</string>
+    <string name="fonts_group_handwriting">Handwriting</string>
+    <string name="fonts_group_display">Display</string>
+    <string name="fonts_catalog_footer">Open fonts from Inkstead\'s own catalog. A font you use travels with the library.</string>
+    <string name="fonts_download_failed">The font could not be downloaded.</string>
+    <string name="fonts_downloaded">Downloaded</string>
+    <string name="fonts_download">Download</string>
+    <string name="fonts_none_yet">No fonts from the catalog yet.</string>
+    <string name="fonts_remove">Remove</string>
+    <string name="fonts_in_library">Fonts in this library</string>
+    <string name="fonts_in_library_footer">A font used in a note stays here, so other devices and exported PDFs show the same font.</string>
+    <string name="fonts_catalog_count">%1$s open fonts from Inkstead\'s own catalog</string>
+    <string name="fonts_mobile_data">Download over mobile data</string>
+    <string name="fonts_catalog">Font catalog</string>
+    <string name="fonts_not_used">Not used</string>
+    <string name="fonts_clear">Clear</string>
+    <string name="fonts_ok">OK</string>
+    <string name="fonts_went_wrong">Something went wrong</string>
+    <plurals name="fonts_used_in">
+        <item quantity="one">Used in %d note</item>
+        <item quantity="other">Used in %d notes</item>
+    </plurals>
+</resources>

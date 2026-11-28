@@ -501,11 +501,12 @@ struct NotebookEditorView: View {
             // M9: the toolbar docked at the top or on a side.
             if !model.isReadOnly, model.strokeReplay == nil, placement != .floating {
                 ToolTray(model: model, placement: placement)
-                    .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
+                    // Left and right are the screen's, in Arabic too (UI-06).
+                    .padding(placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
                     .frame(
                         maxWidth: .infinity, maxHeight: .infinity,
-                        alignment: placement == .top ? .top : placement == .left ? .leading : .trailing
+                        alignment: placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing
                     )
             }
             if model.isPlanner {
@@ -518,9 +519,14 @@ struct NotebookEditorView: View {
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { model.showsSqueezePalette = false }
-                SqueezePalette(model: model)
-                    .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
-                    .transition(.inkPop())
+                // The squeeze point is the screen's; `position` mirrors in Arabic, so the point is mirrored back
+                // and the palette opens at the pen (as the tool fan does).
+                GeometryReader { geo in
+                    let point = model.squeezePoint ?? CGPoint(x: 200, y: 200)
+                    SqueezePalette(model: model)
+                        .position(direction == .rightToLeft ? CGPoint(x: geo.size.width - point.x, y: point.y) : point)
+                }
+                .transition(.inkPop())
             }
 
             VStack(spacing: Tokens.Spacing.s3) {
@@ -684,6 +690,36 @@ struct InkCanvas: UIViewRepresentable {
 
 // MARK: - Title bar
 
+/// The title bar's two lines: "School · Page 2 of 5" and the notebook's title.
+private struct EditorTitleLines: View {
+    let model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: model.contextLine)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.pageNumber")
+            // The bar doesn't grow: a long title ends in "…", and
+            // VoiceOver reads it whole.
+            Text(model.title)
+                .font(.reading(.headline))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.title")
+        }
+        // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
+        // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
+        // 4" clipped).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
+    }
+}
+
 private struct EditorTitleBar: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
@@ -706,6 +742,7 @@ private struct EditorTitleBar: View {
     let onHistory: () -> Void
     // M9
     let onLockNow: (() -> Void)?
+    @Environment(\.layoutDirection) private var titleDirection
     // Flow 2: Share and Find in notebook.
     let onShare: () -> Void
     let onFind: () -> Void
@@ -745,33 +782,21 @@ private struct EditorTitleBar: View {
             // Back, Pages and the title; on the open Duo they end before the hinge.
             HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
+                // language (HandLayout); the drawn icon has its bar on the left.
                 InkIconView(icon: .sidebar, size: 20)
+                    .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
+                                                            rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.contextLine)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("editor.pageNumber")
-                // The bar doesn't grow: a long title ends in "…", and
-                // VoiceOver reads it whole.
-                Text(model.title)
-                    .font(.reading(.headline))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("editor.title")
-            }
-            .padding(.leading, Tokens.Spacing.s1)
-            // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
-            // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
-            // 4" clipped).
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
-            .layoutPriority(1)
+            // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
+            // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
+            EditorTitleLines(model: model)
+                .padding(.leading, Tokens.Spacing.s1)
+                .layoutPriority(1)
             }
             .beforeFold()
             .layoutPriority(1)
@@ -888,7 +913,7 @@ private struct EditorTitleBar: View {
     /// The microphone (AUD-01): starts a recording, or opens its card.
     private var recordButton: some View {
         let here = recorder.isRecording(in: model.notebookID)
-        return InkTapArea {
+        return InkTapArea(pressedFill: true) {
             if here {
                 model.audio.showsRecordingCard.toggle()
             } else {
@@ -953,11 +978,11 @@ private struct EditorTitleBar: View {
     }
 
     private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             InkIconView(icon: icon, size: 21)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -1201,14 +1226,11 @@ private struct BarButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1252,7 +1274,7 @@ private struct StudyBarPill: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        InkTapArea(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             // At the accessibility sizes the bar has no room for the name:
             // the symbol alone, read by its name.
             Group {
@@ -1266,10 +1288,8 @@ private struct StudyBarPill: View {
             .foregroundStyle(isOn ? (tint == .tape ? Tokens.Ink.inkBlack : colors.onAccentContainer) : colors.onSurface)
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isOn ? (tint == .tape ? TapeStripTokens.fill(colors) : colors.accentContainer) : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous),
+                         selectedFill: tint == .tape ? TapeStripTokens.fill(colors) : nil)
             // Tapped in 44 pt; the pill stays 36 pt.
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
@@ -1352,7 +1372,7 @@ private struct SelectionBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the edge of a floating card; its controls have their own
         )
     }
 }

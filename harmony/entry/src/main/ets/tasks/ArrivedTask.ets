@@ -14,7 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { laterTimes } from './TaskLine';
 import { msOf } from '../knowledge/Dates';
-import { inkDatePicker, inkMenu } from '../design/SheetStyle';
+import { inkDatePicker, inkMenu, inkToast } from '../design/SheetStyle';
 import { taskPlace } from './TaskInk';
 import { appLibrary } from '../core/CoreBridge';
 import { AppSettings } from '../common/AppSettings';
@@ -168,7 +168,7 @@ export struct ArrivedTaskBar {
       completeTask(ctx, a.task);
       bumpLibrary();
       ReminderScheduler.sync(ctx);
-      promptAction.showToast({ message: $r('app.string.r2_opened_done_toast') });
+      inkToast({ message: $r('app.string.r2_opened_done_toast') });
     } catch (e) {
       // The task may have changed meanwhile; the bar goes either way.
     }
@@ -242,7 +242,7 @@ export struct ArrivedTaskBar {
     k.snoozeTask(task, at);
     bumpLibrary();
     ReminderScheduler.sync(ctx);
-    promptAction.showToast({ message: $r('app.string.t9_reminder_moved') });
+    inkToast({ message: $r('app.string.t9_reminder_moved') });
   }
 }
 

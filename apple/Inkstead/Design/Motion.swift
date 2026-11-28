@@ -13,7 +13,8 @@ import UIKit
 enum InkMotion {
     /// Reduce Motion in the system's accessibility settings, or Inkstead's
     /// own in Settings › Accessibility (flow 8).
-    static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled || AppSettings.shared.reduceMotion }
+    /// System, On or Off: Off keeps Inkstead's own movement (flow 8).
+    static var isReduced: Bool { AppSettings.shared.motionChoice.resolve(system: UIAccessibility.isReduceMotionEnabled) }
 
     /// E-ink mode: every change shows at once.
     static var isOff: Bool { DisplaySettings.shared.eink }

@@ -399,7 +399,9 @@ impl InkLibrary {
 
     #[napi]
     pub fn resume(&self) -> Result<()> {
-        self.inner.resume().map_err(to_js_error)
+        self.inner.resume().map_err(to_js_error)?;
+        // Keys that could not be read at the open (the device was still locked) may be readable now.
+        self.inner.retry_sync_if_unavailable().map_err(to_js_error)
     }
 
     #[napi]

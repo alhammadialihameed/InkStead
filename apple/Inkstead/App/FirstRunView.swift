@@ -18,6 +18,8 @@ final class FirstRun {
     /// The page to open once the library shows: the folder picker, or Sync
     /// and devices. The root view takes it and clears it.
     var requestedPage: SettingsPage?
+    /// What the library says once it shows after the first run (flow 11: Not now on sync); it takes it and clears it.
+    var pendingToast: String?
 
     private init() {
         let seeded = ProcessInfo.processInfo.arguments.contains("-demo.seed")
@@ -67,6 +69,8 @@ struct FirstRunView: View {
     @State private var step: Step = .welcome
     @State private var place: Place = .device
     @State private var choice = SyncChoice.current
+    /// The welcome's language list on an iPhone (O1).
+    @State private var choosesLanguage = false
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -117,7 +121,7 @@ struct FirstRunView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.accent)
-                    .accessibilityHint(Text("Not set, so right"))
+                    .accessibilityHint(Text("Right hand is used."))
                     .accessibilityIdentifier("onboarding.skip")
                 }
             }
@@ -163,16 +167,79 @@ struct FirstRunView: View {
             }
             .accessibilityIdentifier("onboarding.promises")
             primary("Get started", identifier: "onboarding.start") { step = .place }
+            languageButton
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Tokens.Spacing.s12)
     }
 
+    /// The languages the app speaks, each in itself.
+    private var languages: [AppLanguage] { AppLanguage.allCases.filter { $0 != .system } }
+
+    /// The language in use, named in itself.
+    private var currentLanguage: AppLanguage {
+        AppLanguage(rawValue: AppSettings.shared.language.resolvedCode) ?? .en
+    }
+
+    /// The welcome's quiet language button (Ali, O1): the app's own language setting, as in Settings › General.
+    /// A menu on an iPad; on an iPhone a short sheet with the list.
+    @ViewBuilder private var languageButton: some View {
+        let label = Label { Text(currentLanguage.title) } icon: { Image(systemName: "globe") }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            InkMenuButton {
+                ForEach(languages) { language in
+                    InkMenuItemButton { AppSettings.shared.setLanguage(language) } label: {
+                        if language == currentLanguage {
+                            Label { Text(language.title) } icon: { Image(systemName: "checkmark") }
+                        } else {
+                            Text(language.title)
+                        }
+                    }
+                }
+            } label: { label }
+            .accessibilityIdentifier("onboarding.language")
+        } else {
+            InkButton(variant: .quiet) { choosesLanguage = true } label: { label }
+                .accessibilityIdentifier("onboarding.language")
+                .sheet(isPresented: $choosesLanguage) {
+                    NavigationStack {
+                        List(languages) { language in
+                            InkTapArea {
+                                AppSettings.shared.setLanguage(language)
+                                choosesLanguage = false
+                            } label: {
+                                HStack {
+                                    Text(language.title).foregroundStyle(colors.onSurface)
+                                    Spacer()
+                                    if language == currentLanguage {
+                                        Image(systemName: "checkmark").foregroundStyle(colors.accent)
+                                    }
+                                }
+                                .frame(minHeight: Tokens.Size.hitTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(language == currentLanguage ? .isSelected : [])
+                        }
+                        .navigationTitle(Text("Language"))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                InkButton(variant: .quiet) { choosesLanguage = false } label: { Text("Done") }
+                            }
+                        }
+                    }
+                    .presentationDetents([.medium])
+                    .inkThemed()
+                }
+        }
+    }
+
     private var places: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
             heading("Where should your notes live?")
+            lead("You can move the library later in Settings › General › Library.")
             VStack(spacing: Tokens.Spacing.s2) {
-                choice(.device, icon: "ipad", title: "On this device", detail: "A new library. You can turn on sync later.")
+                choice(.device, icon: UIDevice.current.userInterfaceIdiom == .phone ? "iphone" : "ipad", title: "On this device", detail: "A new library. You can turn on sync later.")
                 choice(.folder, icon: "folder", title: "In a folder you choose", detail: "Such as an Obsidian vault, or a folder in iCloud Drive or another cloud.")
                 choice(.pair, icon: "qrcode.viewfinder", title: "From another device", detail: "Pair with it, and its library comes here.")
             }
@@ -182,7 +249,9 @@ struct FirstRunView: View {
 
     private var stepLabel: String {
         switch step {
-        case .welcome, .place: L10n.tr("Step 1 of 3")
+        // The welcome has no count (QA-11-5); the steps start at Where.
+        case .welcome: ""
+        case .place: L10n.tr("Step 1 of 3")
         case .hand: L10n.tr("Step 2 of 3")
         case .sync: L10n.tr("Step 3 of 3")
         }
@@ -204,6 +273,9 @@ struct FirstRunView: View {
     private var sync: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             heading("Choose how to sync")
+            lead(UIDevice.current.userInterfaceIdiom == .phone
+                 ? "Your notes stay on this iPhone either way. Sync copies them to your other devices."
+                 : "Your notes stay on this iPad either way. Sync copies them to your other devices.")
             VStack(spacing: Tokens.Spacing.s3) {
                 ForEach(SyncWay.allCases) { way in
                     SyncWayCard(way: way, choice: $choice)
@@ -239,7 +311,17 @@ struct FirstRunView: View {
 
     private func notNow() {
         FirstRun.shared.newLibraryReady()
+        // Said, not only read out (library-ready: the toast).
+        FirstRun.shared.pendingToast = L10n.tr("Sync stays off. Settings › Sync and devices turns it on later.")
         onFinish(nil)
+    }
+
+    /// The line under a step's heading.
+    private func lead(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func heading(_ text: LocalizedStringKey) -> some View {

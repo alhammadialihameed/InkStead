@@ -389,4 +389,6 @@
     <string name="kb_show_in_todo">Show in todo.txt</string>
     <string name="kb_mark_done">Mark as done</string>
     <string name="kb_mark_open">Mark as not done</string>
+    <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
+    <string name="assistant_functions_description">Make, find and open notes, and start a recording</string>
 </resources>
