@@ -19,6 +19,7 @@ final class FirstRunUITests: XCTestCase {
 
     @MainActor
     func testFirstRunOpensTheLibraryAndComesBackFromSettings() throws {
+        // (Settings is in the sidebar on an iPad, which portrait keeps collapsed: settingsButton opens it.)
         let app = XCUIApplication()
         // No hand chosen before (a run before this one may have picked one).
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
@@ -43,8 +44,7 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(app.buttons["onboarding.continue"].firstMatch.exists)
         notNow.tap()
 
-        let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the library did not open")
+        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
         XCTAssertFalse(app.buttons["onboarding.start"].exists)
 
         // Not again on the next launch.
@@ -53,7 +53,7 @@ final class FirstRunUITests: XCTestCase {
             app.launchArguments.removeSubrange(i...i + 1)
         }
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(settingsButton(app, timeout: 15), "the library did not open again")
         XCTAssertFalse(app.buttons["onboarding.start"].waitForExistence(timeout: 2))
 
         // Settings › General › Show the welcome again.
@@ -179,5 +179,17 @@ final class FirstRunUITests: XCTestCase {
         let use = app.buttons["sync.lan.start"].firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
         XCTAssertTrue(app.textFields["sync.lan.deviceName"].firstMatch.exists)
+    }
+}
+
+extension FirstRunUITests {
+    /// Settings, in the library: on an iPad in portrait the sidebar that holds it starts collapsed (E3, iPad Air 11:
+    /// the library was open with only Show Sidebar in the bar), so the sidebar is shown when Settings isn't there.
+    @MainActor
+    func settingsButton(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let settings = app.buttons["settings.open"].firstMatch
+        if settings.waitForExistence(timeout: timeout), settings.isHittable { return true }
+        LibraryTestSteps.showSidebar(app)
+        return settings.waitForExistence(timeout: 5) && settings.isHittable
     }
 }

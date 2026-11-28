@@ -27,9 +27,13 @@ final class TrashFlow13UITests: XCTestCase {
 
         // A note to the trash, from its item menu.
         LibraryTestSteps.showAllNotes(app)
-        let note = app.buttons.matching(NSPredicate(format: "identifier IN %@", noteKinds)).firstMatch
+        // A Markdown note when there is one: with -demo.seed the first tile can be a file whose label starts with
+        // its type badge ("BASE, Lab notes.base, 323 bytes", E3).
+        let markdown = app.buttons["library.note"].firstMatch
+        let note = markdown.waitForExistence(timeout: 15)
+            ? markdown : app.buttons.matching(NSPredicate(format: "identifier IN %@", noteKinds)).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 15), "no note in All notes")
-        let name = String(note.label.prefix(while: { $0 != "," }))
+        let name = Self.name(fromLabel: note.label)
         note.press(forDuration: 1.2)
         let moveToTrash = app.buttons["item.trash"].firstMatch
         XCTAssertTrue(moveToTrash.waitForExistence(timeout: 5), "no Move to trash in the item menu")
@@ -54,6 +58,13 @@ final class TrashFlow13UITests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 3), "no Undo in the toast")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Undo didn't put \(name) back in the trash")
+    }
+
+    /// The item's name from its tile's label: the first part that isn't a type badge (BASE, PDF, TXT).
+    static func name(fromLabel label: String) -> String {
+        let parts = label.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        let isBadge = { (part: String) in part.count <= 5 && part.allSatisfy { $0.isUppercase && $0.isLetter } }
+        return parts.first { !$0.isEmpty && !isBadge($0) } ?? parts.first ?? label
     }
 
     /// The Trash: the sidebar's row in the iPad layout, the Notes tab's row on an iPhone.
