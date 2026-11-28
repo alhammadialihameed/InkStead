@@ -7,7 +7,8 @@ import XCTest
 /// from launch to the end of the path, on an iPad (landscape) and on an iPhone (the open iPhone Duo takes the iPad
 /// path, `PhoneLibrary.usesTabletShell`). Flows walked elsewhere are listed in the Phase 4 e2e table: 3 Markdown
 /// Simple, 6 Flashcards Simple and 11 First run have their tests in MarkdownModesUITests, StudyNewCardUITests and
-/// FirstRunUITests; 5 Recording and 14 Smart notes in Flow5E2EUITests and Flow14E2EUITests, with their branches.
+/// FirstRunUITests; 5 Recording, 7 Sync, 8 Settings and 14 Smart notes in Flow5/7/8/14E2EUITests, with their
+/// branches.
 ///
 /// The simulator has no Apple Pencil (finger drawing is forced with `-pen.fingerDrawing always`), no document camera
 /// (`-scan.samples`), a microphone that records silence, no Face ID or passcode, and no AI engine: where a step needs
@@ -107,78 +108,6 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertTrue(kind.buttons["Highlight"].isSelected, "the mark is not a highlight")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(kind.waitForNonExistence(timeout: 5), "the mark's menu stayed open")
-    }
-
-    // MARK: Flow 7, Sync
-
-    /// Settings › Sync and devices → Same Wi-Fi only → Turn on → sync is on (status and Turn off) → Turn off again,
-    /// so the next test starts with sync off. Own server, own cloud and pairing need a server or an account.
-    @MainActor
-    func testFlow7TurnSyncOnOverTheSameWiFi() {
-        // The local network alert, if the system asks: Allow is its last button.
-        addUIInterruptionMonitor(withDescription: "Local network") { alert in
-            let buttons = alert.buttons
-            guard buttons.count > 0 else { return false }
-            buttons.element(boundBy: buttons.count - 1).tap()
-            return true
-        }
-        let app = launch()
-        openSettingsGroup(app, "settings.group.sync")
-
-        let lan = app.buttons["sync.choose.lan"].firstMatch
-        scrollTo(lan, in: app, anchor: "sync.")
-        XCTAssertTrue(lan.waitForExistence(timeout: 5), "no Same Wi-Fi only: is sync off?")
-        lan.tap()
-        let start = app.buttons["sync.lan.start"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 5), "the Same Wi-Fi page did not open")
-        XCTAssertTrue(start.isEnabled, "Turn on waits for a device name")
-        start.tap()
-
-        let headline = app.staticTexts["sync.status.headline"].firstMatch
-        XCTAssertTrue(headline.waitForExistence(timeout: 20), "sync did not turn on")
-        XCTAssertFalse(headline.label.isEmpty)
-        let turnOff = app.descendants(matching: .any)["sync.turnOff"].firstMatch
-        scrollTo(turnOff, in: app, anchor: "sync.")
-        XCTAssertTrue(turnOff.exists, "no Turn off sync on the sync page")
-
-        // Off again: it asks first.
-        turnOff.tap()
-        let confirm = app.buttons["Turn off sync"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Turn off did not ask first")
-        confirm.tap()
-        XCTAssertTrue(headline.waitForNonExistence(timeout: 15), "sync stayed on")
-    }
-
-    // MARK: Flow 8, Settings and app lock
-
-    /// Settings › Privacy → App lock is there → Preview lock screen and back → launched with the lock on, the lock
-    /// screen covers the library. Turning the lock on and unlocking need a passcode or Face ID, which the simulator
-    /// does not have.
-    @MainActor
-    func testFlow8SettingsAppLockPreviewAndLockScreen() {
-        let app = launch()
-        openSettingsGroup(app, "settings.group.privacy")
-
-        let toggle = app.descendants(matching: .any)["applock.toggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Lock Inkstead in Privacy")
-        let preview = app.buttons["settings.lockPreview"].firstMatch
-        scrollTo(preview, in: app, anchor: "applock.")
-        XCTAssertTrue(preview.exists, "no Preview lock screen")
-        preview.tap()
-        let back = app.descendants(matching: .any)["lockPreview.back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "the lock screen preview did not open")
-        back.tap()
-        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "the preview stayed")
-        app.buttons["settings.done"].firstMatch.tap()
-
-        // The lock on (as the switch would leave it): the lock screen at launch, and nothing behind it reachable.
-        app.terminate()
-        app.launchArguments += ["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#]
-        app.launch()
-        let unlock = app.buttons["applock.unlock"].firstMatch
-        XCTAssertTrue(unlock.waitForExistence(timeout: 15), "the lock screen did not show")
-        XCTAssertFalse(unlock.label.isEmpty, "Unlock has no label")
-        // Unlock itself asks for the passcode or Face ID: not on the simulator.
     }
 
     // MARK: Flow 9, Tasks
