@@ -266,7 +266,7 @@ export struct TasksView {
     }))
     .bindSheet($$this.correctSheet, this.correctContent(), inkSheet({
       height: SheetSize.MEDIUM,
-      title: { title: $r('app.string.cg_correct') },
+      title: { title: $r('app.string.cg_correct_title') },
       onDisappear: () => {
         this.correctSheet = false;
       }
@@ -962,10 +962,16 @@ export struct TasksView {
   @Builder
   correctContent() {
     Column({ space: Spacing.s3 }) {
-      Text($r('app.string.cg_correct_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .width('100%')
+      // T3 (Ali 2026-11-27): the ink on top, as written, so the reading can be checked against it.
+      if (this.detail !== undefined && this.inkOf(this.detail) !== null) {
+        TaskInkView({
+          shape: this.inkOf(this.detail) as TaskInkShape,
+          lineHeight: 40,
+          label: ''
+        })
+          .accessibilityText($r('app.string.cg_correct_ink'))
+          .id('taskCorrectInk')
+      }
       if (this.correctWords.length === 0) {
         Text($r('app.string.cg_correct_unknown'))
           .fontSize(TypeSize.body)
@@ -990,11 +996,21 @@ export struct TasksView {
           })
             .width('100%')
         }, (w: TaskWord, i: number) => `${i}/${w.strokes.join(',')}`)
+        Text($r('app.string.cg_correct_was', this.correctWords.map((w: TaskWord) => w.text).join(' ')))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .id('taskCorrectWas')
         Text($r('app.string.cg_correct_empty'))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .width('100%')
       }
+      // The design's hint under the fields.
+      Text($r('app.string.cg_correct_hint'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
       if (this.correctFailed) {
         Text($r('app.string.toast_failed'))
           .fontSize(TypeSize.caption)
