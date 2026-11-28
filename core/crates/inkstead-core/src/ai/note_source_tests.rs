@@ -258,26 +258,31 @@ fn a_view_keeps_its_legend_and_the_numbers_per_line() {
     let (_d, lib, a, path) = setup();
     let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     let text = read(&lib, &view);
-    assert!(
-        text.contains("\nengine: test\nsources: [{\"n\":1,"),
-        "{text}"
-    );
+    // The legend lists the numbers the view cites, which need not start at 1: here the
+    // note's title section has no text of its own to cite.
+    assert!(text.contains("\nengine: test\nsources: [{\"n\":"), "{text}");
 
     let s = a.view_sources(&view).unwrap();
     assert!(!s.legend.is_empty());
-    assert_eq!(s.legend[0].n, 1);
     assert_eq!(s.legend[0].path, path);
     assert!(s.legend[0].title.starts_with("Cells"), "{:?}", s.legend);
     assert!(!s.lines.is_empty());
     let body: Vec<&str> = body_of(&text).lines().collect();
     assert_eq!(body[0], "# Key points");
+    let mut cited: Vec<u32> = Vec::new();
     for l in &s.lines {
         let line = body[l.line as usize];
         for n in &l.refs {
             assert!(line.contains(&format!("|{n}]]")), "{line}");
             assert!(s.legend.iter().any(|x| x.n == *n));
+            cited.push(*n);
         }
     }
+    // Exactly the cited numbers, in order, each once.
+    cited.sort_unstable();
+    cited.dedup();
+    let legend: Vec<u32> = s.legend.iter().map(|x| x.n).collect();
+    assert_eq!(legend, cited);
 }
 
 #[test]
