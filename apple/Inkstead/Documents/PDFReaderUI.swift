@@ -25,7 +25,7 @@ struct PDFReaderView: View {
     @State private var showsHistory = false
     @State private var showsSearch = false
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
-    @State private var sidePanel: NoteSidePanelItem?
+    @State private var notePanel: NoteSidePanelItem?
     @State private var showsInfo = false
     /// More › Recognize text… asks before it starts.
     @State private var askingRecognize = false
@@ -104,7 +104,7 @@ struct PDFReaderView: View {
                 .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
                 .modifier(ReaderBarFill(color: colors.surface))
                 .statusBarHidden(barsHidden)
-                .noteSidePanel($sidePanel, isCompact: isNarrow)
+                .noteSidePanel($notePanel, isCompact: isNarrow)
                 // The side-panel element: from the trailing edge on iPad, a sheet on iPhone by itself.
                 .inspector(isPresented: $showsSearch) {
                     DocumentSearchPanel(model: model) {
@@ -895,7 +895,7 @@ struct PDFReaderView: View {
                     model.flushSaves()
                     showsSearch = false
                     let title = ((model.path as NSString).lastPathComponent as NSString).deletingPathExtension
-                    sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: title, notebookID: nil))
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: title, notebookID: nil))
                 } label: {
                     Label { Text(audio: "Listen") } icon: { Image(systemName: "speaker.wave.2") }
                 }
@@ -906,7 +906,7 @@ struct PDFReaderView: View {
                         showsSearch = false
                         guard let entry = try? model.library.item(model.path) else { return }
                         Task { @MainActor in
-                            sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                            notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
                         }
                     } label: {
                         Label { Text(s: "Make cards from this note") } icon: { Image(systemName: "rectangle.on.rectangle.angled") }

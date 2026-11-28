@@ -90,7 +90,7 @@ struct NotebookEditorView: View {
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
     /// The side panel: Cards from this note (LRN-16) or Listen (AUD-26).
-    @State private var sidePanel: NoteSidePanelItem?
+    @State private var notePanel: NoteSidePanelItem?
     /// AUD-25: Ask during the recording.
     @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
@@ -152,14 +152,14 @@ struct NotebookEditorView: View {
                 },
                 onListen: { service in
                     model.flushSaves()
-                    sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
                                                     title: model.title, notebookID: model.notebookID))
                 },
                 onCardsFromNote: { service in
                     model.flushSaves()
                     guard let entry = try? model.library.item(model.notebookPath) else { return }
                     Task { @MainActor in
-                        sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                        notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
                     }
                 },
                 onAskRecording: { service in
@@ -302,7 +302,7 @@ struct NotebookEditorView: View {
             }
         }
         // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note").
-        .noteSidePanel($sidePanel, isCompact: isCompact)
+        .noteSidePanel($notePanel, isCompact: isCompact)
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
             AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
