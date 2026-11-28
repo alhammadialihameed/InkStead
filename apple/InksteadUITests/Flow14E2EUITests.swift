@@ -90,11 +90,21 @@ final class Flow14E2EUITests: XCTestCase {
         if (toggle.value as? String) == "1" { return }
         let inner = toggle.switches.firstMatch
         if inner.exists && inner.isHittable { inner.tap() } else { toggle.tap() }
-        let engine = app.descendants(matching: .any)["ai.settings.engine"].firstMatch
-        if !engine.waitForExistence(timeout: 2) {
+        // Decided on the switch's own value: Language model can be below the fold, and a second tap would turn AI off.
+        if !waitForOn(toggle) {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
-        XCTAssertTrue(engine.waitForExistence(timeout: 5), "no Language model once AI features is on")
+        XCTAssertTrue(waitForOn(toggle), "AI features did not turn on")
+        let engine = app.descendants(matching: .any)["ai.settings.engine"].firstMatch
+        scrollTo(engine, in: app, near: "ai.settings.enabled")
+        XCTAssertTrue(engine.exists, "no Language model once AI features is on")
+    }
+
+    /// Whether `toggle` reads on ("1") within `timeout`.
+    @MainActor
+    private func waitForOn(_ toggle: XCUIElement, timeout: TimeInterval = 2) -> Bool {
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1' OR value == 1"), object: toggle)
+        return XCTWaiter().wait(for: [on], timeout: timeout) == .completed
     }
 
     /// Scrolls the detail list until `element` is hittable, swiping on the row `near` (a row of that same list).

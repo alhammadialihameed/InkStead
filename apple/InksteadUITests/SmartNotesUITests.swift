@@ -46,7 +46,9 @@ final class SmartNotesUITests: XCTestCase {
             toggle.tap()
         }
         // A tap on the row's label does not flip every Toggle: then the switch end of the row (trailing in English).
-        if !element(app, "ai.settings.feature.askSelection").waitForExistence(timeout: 2) {
+        // Decided on the switch's own value, not on a row below it: a second tap would turn AI off again.
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1' OR value == 1"), object: toggle)
+        if XCTWaiter().wait(for: [on], timeout: 2) != .completed {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
         XCTAssertTrue(element(app, "ai.settings.feature.askSelection").waitForExistence(timeout: 5), "no feature switches once AI is on")
