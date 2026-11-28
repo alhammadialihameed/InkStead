@@ -192,4 +192,15 @@ enum AssistantRequests {
         defer { pending = nil }
         return pending
     }
+
+    /// What the app's frame takes. Nothing while the app only hosts the unit
+    /// tests: they post and take the request themselves, and the running
+    /// app took it first (AssistantTests failed on both devices).
+    @MainActor
+    static func takeForApp() -> AssistantRequest? {
+        guard !hostsUnitTests else { return nil }
+        return take()
+    }
+
+    private static let hostsUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 }
