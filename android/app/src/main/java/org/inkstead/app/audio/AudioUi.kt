@@ -718,7 +718,39 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
     }
 }
 
-/** The small pill when the player is hidden: title and time; tap to show the player. */
+/**
+ * Flow 5 R3 (tablets): the title bar's one capsule while the player is tucked away, where the recording capsule sits
+ * while recording: play or pause and the time; a tap brings the player back.
+ */
+@Composable
+fun PlaybackCapsule(rec: Recording, state: AudioPlayer.State?, time: (Long) -> String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
+    val shown = "${time(state?.positionMs ?: 0)} / ${time(duration)}"
+    val label = stringResource(R.string.audio_show_player) + ", " + rec.title + ", " + shown
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = ink.accentContainer,
+        contentColor = ink.onAccentContainer,
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag("playbackCapsule"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 10.dp, end = 12.dp)) {
+            Icon(
+                painterResource(if (state?.playing == true) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = null,
+                tint = ink.accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(shown, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        }
+    }
+}
+
+/** The small pill when the player is hidden (phones; tablets have [PlaybackCapsule]): title and time; tap to show the player. */
 @Composable
 fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> String, onClick: () -> Unit) {
     val ink = LocalInkColors.current

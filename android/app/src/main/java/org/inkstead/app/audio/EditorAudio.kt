@@ -105,13 +105,25 @@ fun rememberNotebookAudio(controller: EditorController, show: (String, Pair<Stri
     return audio
 }
 
-/** The red capsule in the title bar while recording (A3); tapping it opens the recording card. */
+/**
+ * The title bar's capsule (A3, flow 5 R3): red while recording, a tap opens the recording card; on tablets, while the
+ * player is tucked away, the playback capsule with the time, a tap brings the player back. Phones keep the pill.
+ */
 @Composable
-fun AudioCapsuleItem(audio: NotebookAudio) {
+fun AudioCapsuleItem(audio: NotebookAudio, compact: Boolean = false) {
     val live by AudioRecorder.live.collectAsState()
     val level by AudioRecorder.level.collectAsState()
-    // It pops in when a recording starts, like the iPad's capsule slides into the title bar.
-    live?.let { l -> PopsIn { RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } } }
+    val l = live
+    if (l != null) {
+        // It pops in when a recording starts, like the iPad's capsule slides into the title bar.
+        PopsIn { RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } }
+        return
+    }
+    if (compact || audio.panelOpen) return
+    // Whole seconds are all it shows (Phase 5 late frames).
+    val seconds by PlayerReaders.state(1000)
+    val rec = audio.ownPlayer(seconds)?.recording ?: audio.selected ?: return
+    PopsIn { PlaybackCapsule(rec, audio.ownPlayer(seconds), audio::time) { audio.panelOpen = true } }
 }
 
 /** The microphone button for the title bar. */
@@ -393,7 +405,8 @@ fun BoxScope.AudioOverlays(
                         audio.panelOpen = true
                         audio.load(saidRec, AudioTimeline.playFrom(at, org.inkstead.app.search.SearchTarget.LEAD_MS), play = true)
                     })
-                } else {
+                } else if (compact) {
+                    // Tablets show it in the title bar's capsule instead (R3, AudioCapsuleItem).
                     val seconds by PlayerReaders.state(1000)
                     MiniPlayerPill(rec, audio.ownPlayer(seconds), audio::time) { audio.panelOpen = true }
                 }
