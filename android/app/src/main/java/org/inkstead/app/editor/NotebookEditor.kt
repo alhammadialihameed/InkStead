@@ -188,11 +188,12 @@ fun NotebookEditorScreen(
             newsRepository?.let { repo -> org.inkstead.app.library.SyncWays.lastChangeFrom(repo.syncStatus, repo.io { devices() })?.name }
         })
     }
-    var penBoxOpen by remember { mutableStateOf(false) }
-    var panelOpen by remember { mutableStateOf(false) }
+    // Phase 5 (M3 sizes, 3.1): open panels survive a fold, a split or a rotation (each recreates the activity).
+    var penBoxOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var panelOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Flow 2: Notebook info and Find in notebook open beside the page, on the trailing side.
-    var infoOpen by remember { mutableStateOf(false) }
-    var findOpen by remember { mutableStateOf(false) }
+    var infoOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var findOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Flow 5: what the find bar found; its matches are boxed on the page and counted in the strip.
     val find = remember(controller) { NotebookFind() }
     // A page recognized from More goes into search at once, so find sees it without a restart.
@@ -209,12 +210,12 @@ fun NotebookEditorScreen(
         onDispose { controller.removeRecognitionListener(l) }
     }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
-    var notebookSettings by remember { mutableStateOf(false) }
-    var showsHistory by remember { mutableStateOf(false) }
+    var notebookSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showsHistory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The page overview (PAG-08, `e2-overview`), full screen.
-    var showsOverview by remember { mutableStateOf(false) }
+    var showsOverview by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Live math settings from the page menu (A1).
-    var mathSettingsOpen by remember { mutableStateOf(false) }
+    var mathSettingsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Replay strokes (flow 2 `e2-replay`): null when not replaying.
     var strokeReplay by remember { mutableStateOf<StrokeReplayState?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -279,7 +280,7 @@ fun NotebookEditorScreen(
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val askScope = rememberCoroutineScope()
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
-    var viewsOpen by remember { mutableStateOf(false) }
+    var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val noteViews = remember(aiSheets, controller.notebookPath) {
         aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, controller.libraryHandle, controller.notebookPath) }
     }
