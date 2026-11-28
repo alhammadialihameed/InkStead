@@ -692,8 +692,6 @@ struct PDFReaderView: View {
                 shareButton
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pdf.titleBar")
     }
 
     /// Back names where it goes: the folder, or Library from the root (A4-4).

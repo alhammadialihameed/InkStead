@@ -66,13 +66,13 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     private func openPDF(_ arguments: [String] = [], language: String = "en") -> XCUIApplication? {
         let app = launch(arguments, language: language, seed: ["-demo.coreGaps"])
         showAllNotes(app)
-        let pdf = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
-        reveal(pdf, in: app)
-        XCTAssertTrue(pdf.exists, "the PDF is not in the library")
-        guard pdf.exists else { return nil }
-        pdf.tap()
+        // The file, from All notes on either shell; a note can carry the same word (LibraryTestSteps.openFile).
+        guard LibraryTestSteps.openFile(app, named: "Mechanics") else {
+            XCTFail("the PDF is not in the library")
+            return nil
+        }
         // A build without PDFium opens no PDF (apple/scripts/fetch-pdfium.sh, then generate.sh).
-        XCTAssertTrue(element(app, "pdf.titleBar").waitForExistence(timeout: 20), "the PDF did not open")
+        XCTAssertTrue(element(app, "pdf.title").waitForExistence(timeout: 20), "the PDF did not open")
         return app
     }
 
@@ -191,6 +191,23 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         XCTAssertGreaterThan(text.frame.width, 44, "\(name): the title was squeezed out: \(text.frame)", file: file, line: line)
     }
 
+    /// The PDF reader's bar, a native toolbar since batch 7 (no container of its own): its buttons inside the window
+    /// and at least 44 pt, the title one line inside the bar's height, not squeezed out at the largest sizes.
+    @MainActor
+    private func assertReaderBar(_ app: XCUIApplication, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let ids = ["pdf.back", "pdf.sidebar", "pdf.search", "pdf.more", "pdf.annotate", "pdf.bookmark", "pdf.share"]
+        let buttons = ids.map { app.buttons[$0].firstMatch }
+        assertInside(buttons, window(app), "\(name) bar", file: file, line: line)
+        let title = element(app, "pdf.title")
+        XCTAssertTrue(title.exists, "\(name): no title", file: file, line: line)
+        let back = app.buttons["pdf.back"].firstMatch
+        if back.exists {
+            // The title shares the top bar's row with Back.
+            XCTAssertLessThan(abs(title.frame.midY - back.frame.midY), max(back.frame.height, 44), "\(name): the title left the bar's row: \(title.frame)", file: file, line: line)
+        }
+        XCTAssertGreaterThan(title.frame.width, 44, "\(name): the title was squeezed out: \(title.frame)", file: file, line: line)
+    }
+
     /// In Arabic `first` (leading in English) is to the right of `last`.
     private func assertMirrored(_ app: XCUIApplication, _ first: String, _ last: String, _ name: String,
                                 file: StaticString = #filePath, line: UInt = #line) {
@@ -204,7 +221,7 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     func testThePDFReaderAtTheLargestTextSize() throws {
         guard let app = openPDF(Self.largest) else { return }
-        assertBar(app, bar: "pdf.titleBar", title: "pdf.title", "PDF")
+        assertReaderBar(app, "PDF")
         element(app, "pdf.sidebar").tap()
         let contents = app.buttons["pdf.sidebar.contents"].firstMatch
         XCTAssertTrue(contents.waitForExistence(timeout: 5), "the side panel did not open")
@@ -216,7 +233,7 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     func testThePDFReaderInArabic() throws {
         guard let app = openPDF(language: "ar") else { return }
-        assertBar(app, bar: "pdf.titleBar", title: "pdf.title", "PDF in Arabic")
+        assertReaderBar(app, "PDF in Arabic")
         assertMirrored(app, "pdf.back", "pdf.more", "PDF bar")
         element(app, "pdf.sidebar").tap()
         let contents = app.buttons["pdf.sidebar.contents"].firstMatch, pages = app.buttons["pdf.sidebar.pages"].firstMatch
