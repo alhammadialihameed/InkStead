@@ -661,6 +661,7 @@ private fun NoteEditor(
 
     BackHandler {
         when {
+            noteSide != null -> noteSide = null
             infoOpen -> infoOpen = false
             outlineOpen -> outlineOpen = false
             else -> navigation.onBack()
@@ -696,6 +697,47 @@ private fun NoteEditor(
 
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+    // #873: the note's side panel (Listen, Make cards from this note): beside the text on a tablet (sharing the place
+    // with Note info), a sheet on a phone.
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
+    fun openSide(side: org.inkstead.app.study.NoteSide) {
+        infoOpen = false
+        noteSide = side
+    }
+
+    /** Listen to this note (AUD-26); a recording of it is kept next to the note. */
+    fun listenToNote() {
+        val service = aiSheets.service ?: return
+        session.saveNow()
+        openSide(
+            org.inkstead.app.study.NoteSide.Listen(
+                org.inkstead.app.listen.ListenModel(
+                    context = context,
+                    service = service,
+                    audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(repository.library) }.getOrNull(),
+                    path = path,
+                    title = title,
+                    notebookId = null,
+                    conversationOn = runCatching {
+                        service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
+                            service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+                    }.getOrDefault(false),
+                    key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize))) }.getOrNull() },
+                ),
+            ),
+        )
+    }
+
+    /** "Make cards from this note" (LRN-16): the deck named like its folder, the drafts made at once. */
+    fun makeCardsFromThisNote() {
+        val service = aiSheets.service ?: return
+        session.saveNow()
+        scope.launch {
+            val item = runCatching { repository.io { item(path) } }.getOrNull() ?: return@launch
+            val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
+            openSide(org.inkstead.app.study.NoteSide.Cards(org.inkstead.app.study.CardsFromNoteModel(service, repository, org.inkstead.app.study.cardDecks(repository), key, note = item, startAtOnce = true)))
+        }
+    }
 
     val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
@@ -791,7 +833,10 @@ private fun NoteEditor(
                 infoOpen = infoOpen,
                 onBack = navigation.onBack,
                 onOutline = { outlineOpen = !outlineOpen },
-                onInfo = { infoOpen = !infoOpen },
+                onInfo = {
+                    infoOpen = !infoOpen
+                    if (infoOpen) noteSide = null
+                },
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
@@ -821,7 +866,26 @@ private fun NoteEditor(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
                         // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
-                        aiItems = { close -> org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close) },
+                        aiItems = { close ->
+                            org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close)
+                            // #873: Listen (not an AI feature) and Make cards from this note (AI and its card switch on).
+                            if (aiSheets.service != null) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.listen_title)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null) },
+                                    onClick = { close(); listenToNote() },
+                                    modifier = Modifier.testTag("noteListen"),
+                                )
+                            }
+                            if (aiSheets.makesCards) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cfn_from_this_note)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lasso), contentDescription = null) },
+                                    onClick = { close(); makeCardsFromThisNote() },
+                                    modifier = Modifier.testTag("noteCardsFromNote"),
+                                )
+                            }
+                        },
                         onHistory = {
                             session.saveNow()
                             showsHistory = true
@@ -1094,6 +1158,10 @@ private fun NoteEditor(
                         )
                     }
                 }
+                noteSide?.takeIf { wide }?.let { side ->
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight()) {
@@ -1205,6 +1273,9 @@ private fun NoteEditor(
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
                 OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
+        }
+        noteSide?.takeIf { !wide }?.let { side ->
+            org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
         }
         if (!wide && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).

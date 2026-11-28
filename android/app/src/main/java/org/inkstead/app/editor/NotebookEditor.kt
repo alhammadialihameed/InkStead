@@ -283,9 +283,9 @@ fun NotebookEditorScreen(
     val askScope = rememberCoroutineScope()
     // AUD-26: Listen to the notebook (f5-m12), with the device's voices.
     var listen by remember { mutableStateOf<org.inkstead.app.listen.ListenModel?>(null) }
-    fun openListen(markdown: String? = null, viewName: String? = null) {
-        val service = aiSheets.service ?: return
-        listen = org.inkstead.app.listen.ListenModel(
+    fun listenModel(markdown: String? = null, viewName: String? = null): org.inkstead.app.listen.ListenModel? {
+        val service = aiSheets.service ?: return null
+        return org.inkstead.app.listen.ListenModel(
             context = context,
             service = service,
             audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(controller.libraryHandle) }.getOrNull(),
@@ -303,6 +303,27 @@ fun NotebookEditorScreen(
     }
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
     var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // #873: the note's side panel (Listen, Make cards from this note): beside the page on a tablet, a sheet on a phone.
+    // One panel at a time: it and the views close each other.
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
+    fun openSide(side: org.inkstead.app.study.NoteSide) {
+        viewsOpen = false
+        noteSide = side
+    }
+
+    /** "Make cards from this note" (LRN-16 from the note): the deck named like its folder, the drafts at once. */
+    fun makeCardsFromThisNote() {
+        val service = aiSheets.service ?: return
+        val repo = repository ?: return
+        askScope.launch {
+            runCatching { controller.flush() }
+            val item = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { controller.libraryHandle.item(controller.notebookPath) }.getOrNull()
+            } ?: return@launch
+            val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
+            openSide(org.inkstead.app.study.NoteSide.Cards(org.inkstead.app.study.CardsFromNoteModel(service, repo, org.inkstead.app.study.cardDecks(repo), key, note = item, startAtOnce = true)))
+        }
+    }
     // The panel on top while the end panels lie over the page (600–839 dp): the last one opened.
     var overlayTop by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val noteViews = remember(aiSheets, controller.notebookPath) {
@@ -977,8 +998,13 @@ fun NotebookEditorScreen(
                     if (aiSheets.service != null) {
                         MoreItem(R.drawable.ic_play, stringResource(R.string.listen_title), "moreListen", close) {
                             guarded { controller.flush() }
-                            openListen()
+                            // #873: beside the page, not a sheet.
+                            listenModel()?.let { openSide(org.inkstead.app.study.NoteSide.Listen(it)) }
                         }
+                    }
+                    // #873 (f6-m12 "Cards from this note"): while AI and its card switch are on.
+                    if (aiSheets.makesCards) {
+                        MoreItem(R.drawable.ic_lasso, stringResource(R.string.cfn_from_this_note), "moreCardsFromNote", close) { makeCardsFromThisNote() }
                     }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                     cards?.let { c ->
@@ -1029,7 +1055,12 @@ fun NotebookEditorScreen(
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
                 // Flow 14: "Views" in the title bar while note views are on (labelled on a tablet).
                 viewsButton = if (noteViews != null && aiSheets.showsNoteViews) {
-                    { org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) { viewsOpen = !viewsOpen } }
+                    {
+                        org.inkstead.app.ai.ViewsBarButton(viewsOpen, compact) {
+                            viewsOpen = !viewsOpen
+                            if (viewsOpen) noteSide = null
+                        }
+                    }
                 } else {
                     null
                 },
@@ -1109,6 +1140,11 @@ fun NotebookEditorScreen(
                         foot = if (playerInPanel) ({ org.inkstead.app.audio.AudioPlayerFoot(audio) }) else null,
                     )
                 }
+                // #873: the note's side panel beside the page (Listen, Cards from this note).
+                noteSide?.takeIf { !compact && !reading }?.let { side ->
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
                 if (!compact && !reading && viewsOpen && noteViews != null && shows("views")) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     org.inkstead.app.ai.NoteViewsPanel(
@@ -1120,7 +1156,7 @@ fun NotebookEditorScreen(
                         onCopied = ::viewCopied,
                         onOpenSource = ::openViewSource,
                         show = { t, a -> show(t, a) },
-                        onListen = { md, name -> openListen(md, name) },
+                        onListen = { md, name -> listen = listenModel(md, name) },
                     )
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
@@ -1911,7 +1947,7 @@ fun NotebookEditorScreen(
                 onListen = { md, name ->
                     // On a phone one sheet at a time: the Views sheet closes for Listen.
                     viewsOpen = false
-                    openListen(md, name)
+                    listen = listenModel(md, name)
                 },
             )
         }
@@ -1943,6 +1979,10 @@ fun NotebookEditorScreen(
             )
         }
         listen?.let { model -> org.inkstead.app.listen.ListenPanel(model) { listen = null } }
+        // #873: on a phone (or while reading) the side panel is a sheet.
+        noteSide?.takeIf { org.inkstead.app.ui.currentWidthClass().isCompact || reading }?.let { side ->
+            org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
+        }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.
             val target = org.inkstead.app.ai.AiLogic.linkOf(p)
