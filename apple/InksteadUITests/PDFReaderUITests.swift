@@ -38,7 +38,12 @@ final class PDFReaderUITests: XCTestCase {
         XCTAssertTrue(opened, "PDF not opened")
     }
 
-    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    /// The reader in its iPhone layout: below 560 pt wide (A4-1). Not the device: the open Duo is a phone whose
+    /// reader spans both halves in the iPad layout (r20b Duo open).
+    @MainActor
+    private func isPhone(_ app: XCUIApplication) -> Bool {
+        app.windows.firstMatch.frame.width < 560
+    }
 
     /// P2: Undo and Redo are in the bar only while Annotate is on (iPad), and first in More on iPhone.
     @MainActor
@@ -50,7 +55,7 @@ final class PDFReaderUITests: XCTestCase {
         XCTAssertTrue(annotate.waitForExistence(timeout: 5), "no Annotate")
         XCTAssertFalse(undo.exists, "Undo shows while reading")
         annotate.tap()
-        if isPhone {
+        if isPhone(app) {
             app.buttons["pdf.more"].firstMatch.tap()
             XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "no Undo in More while annotating")
             XCTAssertTrue(app.buttons["Redo"].firstMatch.exists, "no Redo in More while annotating")
@@ -99,7 +104,7 @@ final class PDFReaderUITests: XCTestCase {
         XCTAssertLessThan(goTo.frame.minY, export.frame.minY)
         XCTAssertLessThan(export.frame.minY, info.frame.minY)
         XCTAssertLessThan(info.frame.minY, finger.frame.minY)
-        if isPhone {
+        if isPhone(app) {
             XCTAssertFalse(app.buttons["pdf.more.split"].exists, "Note side by side on iPhone")
             XCTAssertFalse(app.buttons["pdf.more.margin"].exists, "Extra margin on iPhone")
         } else {
@@ -120,8 +125,8 @@ final class PDFReaderUITests: XCTestCase {
     /// page, which opens the contents.
     @MainActor
     func testTheIPhoneReaderHasTheBottomBarAndThePagePill() throws {
-        try XCTSkipIf(!isPhone, "the iPhone layout is checked on an iPhone")
         let app = launch()
+        try XCTSkipIf(!isPhone(app), "the iPhone layout is checked where the reader has it")
         try openMechanics(app)
         let title = app.descendants(matching: .any)["pdf.title"].firstMatch
         for id in ["pdf.sidebar", "pdf.annotate", "pdf.bookmark", "pdf.share"] {
