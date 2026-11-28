@@ -48,6 +48,7 @@ import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
 import libraryMemoryTest from './LibraryMemory.test';
 import syncDevicesTest from './SyncDevices.test';
+import intentRunTest from './IntentRun.test';
 import trayFitTest from './TrayFit.test';
 import noteViewTextTest from './NoteViewText.test';
 import notebookImportTest from './NotebookImport.test';
@@ -136,6 +137,7 @@ export default function testsuite() {
   aiSwitchesTest();
   libraryMemoryTest();
   syncDevicesTest();
+  intentRunTest();
   trayFitTest();
   noteViewTextTest();
   notebookImportTest();

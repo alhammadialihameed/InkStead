@@ -11,6 +11,7 @@
 import { insightIntent, InsightIntentExecutor } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { AssistantNote, InkLibrary } from 'libinkstead_ohos.so';
+import { AssistantActions, NewNoteResult, runBackgroundIntent } from './IntentRun';
 import { openedLibrary } from '../core/CoreBridge';
 import { AppIntent, encodeIntent, INTENT_KEY } from '../capture/IntentRouter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
@@ -38,6 +39,33 @@ function request(kind: string, value: string): void {
   AppStorage.setOrCreate<string>(INTENT_KEY, encodeIntent(intent));
 }
 
+/** The open library as the background intents use it (ArkTS has no structural typing). */
+class LibraryActions implements AssistantActions {
+  private lib: InkLibrary;
+
+  constructor(lib: InkLibrary) {
+    this.lib = lib;
+  }
+
+  assistantNewNote(text: string, appLocked: boolean, capturesWhileLocked: boolean): NewNoteResult {
+    const item = this.lib.assistantNewNote(text, appLocked, capturesWhileLocked);
+    const r: NewNoteResult = { path: item.path };
+    return r;
+  }
+
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void {
+    this.lib.assistantAddToNote(path, text, appLocked, capturesWhileLocked);
+  }
+
+  assistantFindNotes(query: string, limit: number, appLocked: boolean): AssistantNote[] {
+    return this.lib.assistantFindNotes(query, limit, appLocked);
+  }
+
+  assistantAddTask(text: string, due: string | null, appLocked: boolean, capturesWhileLocked: boolean): string {
+    return this.lib.assistantAddTask(text, due, appLocked, capturesWhileLocked);
+  }
+}
+
 export default class NoteIntents extends InsightIntentExecutor {
   private library(): InkLibrary {
     const lib = openedLibrary();
@@ -48,30 +76,16 @@ export default class NoteIntents extends InsightIntentExecutor {
   }
 
   onExecuteInUIAbilityBackgroundMode(name: string, param: Record<string, Object>): insightIntent.ExecuteResult {
+    let lib: InkLibrary;
     try {
-      const lib = this.library();
-      const locked = AppLockCenter.isLockedNow();
-      const captures = AppLockCenter.capturesWhileLocked();
-      switch (name) {
-        case 'NewNote':
-          return done({ 'path': lib.assistantNewNote(str(param, 'text'), locked, captures).path });
-        case 'AddToNote':
-          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), locked, captures);
-          return done({});
-        case 'FindNotes': {
-          const notes: AssistantNote[] = lib.assistantFindNotes(str(param, 'query'), 20, locked);
-          return done({ 'notes': notes.map((n: AssistantNote) => `${n.title}\n${n.firstLine}`) });
-        }
-        case 'AddTask': {
-          const due = str(param, 'due');
-          return done({ 'path': lib.assistantAddTask(str(param, 'text'), due.length > 0 ? due : null, locked, captures) });
-        }
-        default:
-          return failed(`unknown intent ${name}`);
-      }
+      lib = this.library();
     } catch (e) {
       return failed((e as Error).message);
     }
+    const o = runBackgroundIntent(new LibraryActions(lib), name, param, AppLockCenter.isLockedNow(),
+      AppLockCenter.capturesWhileLocked());
+    const r: insightIntent.ExecuteResult = { code: o.code, result: o.result };
+    return r;
   }
 
   onExecuteInUIAbilityForegroundMode(name: string, param: Record<string, Object>,
