@@ -310,7 +310,9 @@ struct NoteSourcesSheet: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        InkButton(Text(ai: "Add"), variant: .secondary) { Task { await model.add() } }
+                        // The accent label straight on the row's surface, a token pair the contrast check covers: the
+                        // raised fill read as low contrast on the list row (M12f iPhone, Arabic, full height).
+                        InkButton(Text(ai: "Add"), variant: .quiet) { Task { await model.add() } }
                             .disabled(model.adding)
                             .accessibilityIdentifier("views.sources.add")
                     }
