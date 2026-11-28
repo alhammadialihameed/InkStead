@@ -107,7 +107,8 @@ final class PDFPanelsUITests: XCTestCase {
             let full = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Half screen"), object: grabber)
             _ = XCTWaiter().wait(for: [full], timeout: 3)
         }
-        XCTAssertGreaterThanOrEqual(chevron.frame.width, 44, "the chevron is under 44 pt")
+        // 44 within float rounding (r22: 43.99999999999999), as InkGalleryUITests compares.
+        XCTAssertGreaterThanOrEqual(chevron.frame.width, 44 - 0.001, "the chevron is under 44 pt")
         chevron.tap()
         XCTAssertTrue(app.buttons["Bookmark page"].firstMatch.waitForExistence(timeout: 5), "no Bookmark page")
         XCTAssertTrue(app.buttons["Copy page as image"].firstMatch.exists, "no Copy page as image")
