@@ -64,7 +64,7 @@
     <string name="shortcut_link">Link</string>
     <string name="shortcut_wikilink">Wikilink</string>
     <string name="shortcut_reading">Leesweergave</string>
-    <string name="privacy_lock_footer">De vergrendeling dekt de app af, niet je bestanden. Gebruik voor notitieboeken die onleesbaar moeten blijven een vergrendeld notitieboek.</string>
+    <string name="privacy_lock_footer">Het slot dekt de hele app, de inhoud van de widgets en het scherm Recent. Bestanden blijven leesbaar in andere apps; versleutel notities daarvoor. Zonder schermvergrendeling kan het slot niet aan.</string>
     <string name="privacy_preview">Voorbeeld</string>
     <string name="privacy_see_what">Zien wat anderen zien</string>
     <string name="privacy_see_what_detail">Hetzelfde lege scherm staat in het overzicht van apps</string>
@@ -115,4 +115,15 @@
     <string name="settings_pressure_footer">Geldt alleen voor nieuwe streken. Elk apparaat toont ze zoals je ze schreef.</string>
     <string name="settings_pressure_now">Druk nu: %1$s</string>
     <string name="syn_pressure">druk, licht, stevig, gevoeligheid, curve</string>
+    <string name="applock_toggle_detail">Vingerafdruk of gezicht, met je schermvergrendeling als reserve</string>
+    <string name="privacy_what_leaves">Wat dit apparaat verlaat</string>
+    <string name="privacy_leaves_intro">Inkstead heeft geen analyse en geen tracking. Dit is alles wat dit apparaat kan verlaten, en wanneer.</string>
+    <string name="privacy_leaves_sync_title">Synchronisatie</string>
+    <string name="privacy_leaves_sync">Versleutelde stukjes, alleen naar de manier die je koos</string>
+    <string name="privacy_leaves_ai_title">AI</string>
+    <string name="privacy_leaves_ai">Met je eigen sleutel: alleen de tekst waarover je iets vraagt</string>
+    <string name="privacy_leaves_crash_title">Crashrapporten</string>
+    <string name="privacy_leaves_crash">Alleen als je er een verstuurt</string>
+    <string name="privacy_leaves_speech_title">Spraak</string>
+    <string name="privacy_leaves_speech">Nooit: transcripten worden op dit apparaat gemaakt</string>
 </resources>
