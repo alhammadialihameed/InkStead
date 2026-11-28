@@ -166,7 +166,9 @@ fun BoxScope.AudioOverlays(
     val prefs = remember { AudioPrefs(context) }
     val live by AudioRecorder.live.collectAsState()
     val stopping by AudioRecorder.stopping.collectAsState()
-    val player by AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): the overlay itself follows which recording plays, not its position; the canvas effect,
+    // the player capsule and the pill read the position each on its own (perf.playerEveryFrame turns this off).
+    val player by PlayerReaders.state(0)
     var dialog by remember { mutableStateOf<AudioDialog?>(null) }
     var exporting by remember { mutableStateOf<Recording?>(null) }
 
@@ -225,11 +227,14 @@ fun BoxScope.AudioOverlays(
     // The canvas follows the player: replay frame, Follow page, write-along, and the dotted marks.
     val accent = ink.accent.toArgb()
     LaunchedEffect(player, audio.panelOpen, audio.replaySettings, live, view) {
-        val frame = audio.replayFrame(player, accent)
-        view?.replay = frame
-        view?.tapMarks = audio.tapMarks(accent, frame)
-        audio.followPage(player)
-        audio.writeAlongTick(player)
+        // Every position, without recomposing the overlay for it.
+        AudioPlayer.state.collect { now ->
+            val frame = audio.replayFrame(now, accent)
+            view?.replay = frame
+            view?.tapMarks = audio.tapMarks(accent, frame)
+            audio.followPage(now)
+            audio.writeAlongTick(now)
+        }
     }
     val sceneVersion = remember { mutableStateOf(0) }
     DisposableEffect(audio.controller) {
@@ -323,10 +328,12 @@ fun BoxScope.AudioOverlays(
                     onClose = { audio.listOpen = false },
                 )
             }
+            // The capsule's timeline moves with every position; only this part recomposes for it.
+            val fine by PlayerReaders.state(1)
             PlayerCapsule(
                 rec = rec,
-                state = audio.ownPlayer(player),
-                speed = audio.ownPlayer(player)?.speed ?: audio.settings.defaultSpeed,
+                state = audio.ownPlayer(fine),
+                speed = audio.ownPlayer(fine)?.speed ?: audio.settings.defaultSpeed,
                 skipS = audio.settings.skipS,
                 time = audio::time,
                 optionsOpen = audio.optionsOpen,
@@ -387,7 +394,8 @@ fun BoxScope.AudioOverlays(
                         audio.load(saidRec, AudioTimeline.playFrom(at, org.inkstead.app.search.SearchTarget.LEAD_MS), play = true)
                     })
                 } else {
-                    MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
+                    val seconds by PlayerReaders.state(1000)
+                    MiniPlayerPill(rec, audio.ownPlayer(seconds), audio::time) { audio.panelOpen = true }
                 }
             }
         }
