@@ -93,6 +93,9 @@ struct ScanReviewView: View {
         .task(id: session.toast) {
             guard session.toast != nil else { return }
             await InkMotion.toastHold()
+            // A newer toast cancels this wait, and the wait ends at once then: without this it cleared the newer
+            // toast too (iPad r12: "Page 3 deleted" and its Undo gone the moment they came, after "Page 3 rotated").
+            guard !Task.isCancelled else { return }
             withInkExit(Tokens.Motion.toast) { session.toast = nil }
         }
     }

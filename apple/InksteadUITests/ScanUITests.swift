@@ -21,7 +21,7 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
         // New › More › Scan document (decision 3).
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        newScan(app)
 
         // Review scan: three pages, each with its edges found.
         let save = app.buttons["scan.save"].firstMatch
@@ -106,7 +106,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        newScan(app)
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -148,9 +148,14 @@ final class ScanUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 15), "sample notebook not shown")
-        notebook.tap()
+        if PhoneLibrary.usesTabletShell(app) {
+            let notebook = app.buttons["library.notebook"].firstMatch
+            XCTAssertTrue(notebook.waitForExistence(timeout: 15), "sample notebook not shown")
+            notebook.tap()
+        } else {
+            // An iPhone opens on its Notes tab: the sample notebook is in All notes.
+            PhoneLibrary.openNotebook(app)
+        }
         let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
         XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
         let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
@@ -191,7 +196,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        newScan(app)
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -272,7 +277,7 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        newScan(app)
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         save.tap()
@@ -306,9 +311,9 @@ final class ScanUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh(language: "ar")
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let new = app.buttons["library.new"].firstMatch
-        XCTAssertTrue(new.waitForExistence(timeout: 15), "app did not start")
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        // Started: Settings is on the first screen of both layouts (an iPhone opens on its Notes tab, without New).
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        newScan(app)
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertTrue(save.label.hasPrefix("احفظ"), save.label)
@@ -333,13 +338,26 @@ final class ScanUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        LibraryTestSteps.newItem(app, "new.scan").tap()
+        newScan(app)
         XCTAssertTrue(app.staticTexts["Camera access is off"].waitForExistence(timeout: 10), "camera off screen not shown")
         XCTAssertTrue(app.buttons["scan.denied.settings"].exists)
         XCTAssertTrue(app.buttons["scan.denied.import"].exists)
         try capture("camera-off", app)
         app.buttons["scan.denied.notNow"].tap()
         XCTAssertTrue(app.buttons["library.new"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// New › More › Scan document (decision 3). An iPhone opens on its Notes tab, where New isn't: All notes first
+    /// (r12 iPhone: "Failed to tap library.new").
+    @MainActor
+    private func newScan(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let new = app.buttons["library.new"].firstMatch
+        if !PhoneLibrary.usesTabletShell(app), !new.waitForExistence(timeout: 2) {
+            PhoneLibrary.showNotes(app, file: file, line: line)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+            XCTAssertTrue(new.waitForExistence(timeout: 10), "no New in All notes", file: file, line: line)
+        }
+        LibraryTestSteps.newItem(app, "new.scan", file: file, line: line).tap()
     }
 
     /// A screenshot kept with the results, for the review of the screens.
