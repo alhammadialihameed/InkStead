@@ -58,6 +58,8 @@ export struct AskRecordingPanel {
   @State running: boolean = false;
   @State failure: string = '';
   @State offerLive: boolean = false;
+  /** The line under the questions is news, not a failure ("The live transcript is on…"). */
+  @State lineIsNote: boolean = false;
   @State footer: string = '';
   private ai: AiAssistant | undefined = undefined;
   private plan: AiPlan | undefined = undefined;
@@ -109,7 +111,7 @@ export struct AskRecordingPanel {
           if (this.failure.length > 0) {
             Text(this.failure)
               .fontSize(TypeSize.footnote)
-              .fontColor(this.offerLive ? this.c().onSurfaceMuted : this.c().danger)
+              .fontColor(this.offerLive || this.lineIsNote ? this.c().onSurfaceMuted : this.c().danger)
               .width('100%')
               .id('askRecFailure')
           }
@@ -260,6 +262,7 @@ export struct AskRecordingPanel {
     }
     this.question = '';
     this.failure = '';
+    this.lineIsNote = false;
     this.offerLive = false;
     this.running = true;
     this.entries = this.entries.concat([new AskEntry(text, '', null)]);
@@ -367,6 +370,7 @@ export struct AskRecordingPanel {
       return;
     }
     this.offerLive = needsLiveTranscript(f);
+    this.lineIsNote = false;
     this.failure = f.detail.length > 0 ? f.detail :
       getContext(this).resourceManager.getStringByNameSync('toast_failed');
   }
@@ -375,8 +379,10 @@ export struct AskRecordingPanel {
   private turnOnLive(): void {
     this.offerLive = false;
     if (this.onTurnOnLive()) {
+      this.lineIsNote = true;
       this.failure = getContext(this).resourceManager.getStringByNameSync('ask_rec_live_on');
     } else {
+      this.lineIsNote = false;
       this.failure = getContext(this).resourceManager.getStringByNameSync('toast_failed');
     }
   }
