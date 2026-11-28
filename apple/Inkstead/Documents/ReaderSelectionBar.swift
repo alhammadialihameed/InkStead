@@ -60,7 +60,7 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
         }
         .padding(Tokens.Spacing.s1)
         .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.16), radius: 22, y: 12))
-        .overlay(shape.strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Selection"))
         .accessibilityIdentifier("\(model.selectionIDPrefix).selectionBar")
@@ -105,7 +105,7 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
                 Circle()
                     .fill(entry.color)
                     .frame(width: 26, height: 26)
-                    .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                    .overlay(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .frame(maxWidth: spread ? .infinity : nil)
                     .contentShape(Rectangle())
