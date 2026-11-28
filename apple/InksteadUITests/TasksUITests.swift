@@ -43,7 +43,12 @@ final class TasksUITests: XCTestCase {
         markdown.tap()
         XCTAssertTrue(app.buttons["tasks.saveView"].waitForExistence(timeout: 5), "Save view not shown while filtering")
         XCTAssertTrue(app.staticTexts["tasks.filterCount"].exists, "count of the filter not shown")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        // Close the menu by a tap beside it, not at the window's middle: on the open Duo that is the hinge, the menu
+        // stayed open and its dismiss region covered Clear (r20b: "Not hittable" at 737, 153).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.95)).tap()
+        let closed = NSPredicate(format: "exists == false")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: closed, object: markdown)], timeout: 5),
+                       .completed, "the sources menu did not close")
         // Clear ends the row of chips, which scrolls sideways: in a narrow column (the open Duo's half beside the
         // hinge) it starts out of view, and XCUITest can't scroll it there itself (r18 open Duo: hit point {-1, -1}).
         let clear = app.buttons["tasks.clear"].firstMatch
