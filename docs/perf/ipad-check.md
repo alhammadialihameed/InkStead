@@ -74,7 +74,7 @@ cannot be traced (Apple does not let Instruments attach to it), so this uses a R
    | b | Scroll down ten pages with one finger: five slow scrolls, then five flicks; let each come to rest | 30 s | #180, #261 |
    | c | Pinch in, hold a second, pinch out; three times | 15 s | #181 |
    | d | Write three lines with the Pencil | 15 s | #182 |
-   | e | Back to the library, open the notebook again; three times | 20 s | #183 |
+   | e | Back to the library, open the notebook again; three times. Then three more, each right after writing a word (a page just written) | 40 s | #183 |
    | f | Put the iPad down and touch nothing | 10 s | #261 |
 
 7. Click stop. **File › Save As…** and save it as `ipad-no-keyboard.trace` on the Desktop.
@@ -96,4 +96,9 @@ That is all. Say where the files are; they are read with `xcrun xctrace export` 
   one frame of about 34 ms.
 - **#183, Back and opening a notebook.** `open notebook took` and `back took` in the log; the budgets are 200 ms and
   100 ms. On the simulator they take 35 and 32 ms, and the worst frame while a notebook opens is 67 to 90 ms.
+  Back with a page just written (the second three of step e) waits for that page's save; with a clean page it doesn't
+  wait. Compare `back took` for the two. Then run step e once more with the launch argument `-perf.backOwnSave`: this
+  notebook's saves go on a queue of their own, so Back waits for its own save only and not also for another
+  notebook's work on the shared queue. It stays off until these numbers show it helps; the page is still on disk
+  before the library shows (EditorModelTests.testBackSavesItsPageWithoutWaitingForOtherNotebooks).
 - **#182, writing.** The ink latency in the log (`ink latency p50`), per 2 s; the budget is a median of one frame.

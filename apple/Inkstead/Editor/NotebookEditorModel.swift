@@ -342,7 +342,15 @@ final class NotebookEditorModel {
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
     @ObservationIgnored private var windowFollow: DispatchWorkItem?
-    private static let saveQueue = DispatchQueue(label: "org.inkstead.save", qos: .utility)
+    static let saveQueue = DispatchQueue(label: "org.inkstead.save", qos: .utility)
+    /// With `-perf.backOwnSave` (off by default, #183): this notebook's saves and its version checkpoint go on a
+    /// serial queue of its own, in the same order, so Back waits for them only and not also for another notebook's
+    /// work on the shared queue. Not to be turned on for everyone without a device measurement of Back with a page
+    /// just written (docs/perf/ipad-check.md, step e). A var for the tests.
+    static var backOwnSave = ProcessInfo.processInfo.arguments.contains("-perf.backOwnSave")
+    @ObservationIgnored private lazy var ownSaveQueue = DispatchQueue(label: "org.inkstead.save.notebook", qos: .utility)
+    /// Where this notebook's saves go: the shared queue, or with `-perf.backOwnSave` its own.
+    private var saveTarget: DispatchQueue { Self.backOwnSave ? ownSaveQueue : Self.saveQueue }
 
     init(library: LibraryBackend, notebookID: String) throws {
         self.library = library
@@ -1042,7 +1050,7 @@ final class NotebookEditorModel {
         dirty = false
         let pageID = currentPage?.id
         savesInFlight += 1
-        Self.saveQueue.async { [weak self] in
+        saveTarget.async { [weak self] in
             do {
                 try page.save()
                 DispatchQueue.main.async {
@@ -1063,7 +1071,7 @@ final class NotebookEditorModel {
     /// Waits for pending writes, for tests and for closing the editor.
     func flushSaves() {
         saveNow()
-        Self.saveQueue.sync {}
+        saveTarget.sync {}
     }
 
     /// Back: writes what is unsaved and waits only for that. With nothing unsaved it doesn't wait at all, so Back
@@ -1109,7 +1117,8 @@ final class NotebookEditorModel {
     /// the pending writes. Called when the editor closes.
     func checkpointVersions() {
         guard let history = notebook.history else { return }
-        Self.saveQueue.async { _ = try? history.checkpointPages() }
+        // After this notebook's pending writes: the same queue as its saves.
+        saveTarget.async { _ = try? history.checkpointPages() }
     }
 
     // MARK: - Remote changes (M2b)

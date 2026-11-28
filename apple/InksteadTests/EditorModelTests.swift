@@ -34,6 +34,38 @@ final class EditorModelTests: XCTestCase {
         XCTAssertFalse(model.flushSavesForClosing(), "Back waited again after the save")
     }
 
+    /// `-perf.backOwnSave` (#183): a page written just before Back is on disk when Back's wait returns, and that wait
+    /// doesn't sit behind another notebook's work on the shared save queue (a checkpoint held up there).
+    func testBackSavesItsPageWithoutWaitingForOtherNotebooks() throws {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the linked core, to read the page back from disk")
+        let was = NotebookEditorModel.backOwnSave
+        NotebookEditorModel.backOwnSave = true
+        defer { NotebookEditorModel.backOwnSave = was }
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let core = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try core.createNotebook(title: "Back")
+        let editor = try NotebookEditorModel(library: core, notebookID: item.id)
+        let pageID = try XCTUnwrap(editor.pages.first?.id)
+
+        // Another notebook's checkpoint holds the shared queue; let go of it after 5 s at the latest, so a wait
+        // behind it shows as a slow Back rather than a test that never ends.
+        let held = DispatchSemaphore(value: 0)
+        NotebookEditorModel.saveQueue.async { _ = held.wait(timeout: .now() + 5) }
+        defer { held.signal() }
+
+        _ = editor.canvasCommitStroke(style: editor.activeStyle, points: scribble())
+        let start = Date()
+        XCTAssertTrue(editor.flushSavesForClosing(), "Back didn't save the page just written")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2, "Back waited behind the other notebook's work")
+
+        // On disk: a second library on the same folder reads the stroke.
+        let again = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let strokes = try again.openNotebook(id: item.id).openPage(id: pageID).strokes()
+        XCTAssertEqual(strokes.count, 1, "the stroke written before Back is not on disk")
+    }
+
     /// Draw with finger applies to the open notebook at once, from the bar
     /// and from Settings, and stays on this device (#195).
     func testDrawWithFingerAppliesAtOnce() {
