@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- UI-27 More fonts (f2-m12, f3-m12, f8-m12): the font menu, the catalog and the fonts in this library; wording as on Apple (#865). -->
+<resources>
+    <string name="fonts_font">Lettertype</string>
+    <string name="fonts_more_ellipsis">Meer lettertypen…</string>
+    <string name="fonts_more">Meer lettertypen</string>
+    <string name="fonts_needs_connection">Heeft verbinding nodig</string>
+    <string name="fonts_needs_wifi">Wifi nodig</string>
+    <string name="fonts_search">Zoek in %1$s open lettertypen</string>
+    <string name="fonts_group_all">Alles</string>
+    <string name="fonts_group_serif">Schreef</string>
+    <string name="fonts_group_sans">Schreefloos</string>
+    <string name="fonts_group_mono">Mono</string>
+    <string name="fonts_group_arabic">Arabisch</string>
+    <string name="fonts_group_cjk">CJK</string>
+    <string name="fonts_group_handwriting">Handschrift</string>
+    <string name="fonts_group_display">Display</string>
+    <string name="fonts_catalog_footer">Open lettertypen uit de eigen catalogus van Inkstead. Een lettertype dat je gebruikt, reist mee met de bibliotheek.</string>
+    <string name="fonts_download_failed">Het lettertype kon niet worden gedownload.</string>
+    <string name="fonts_downloaded">Gedownload</string>
+    <string name="fonts_download">Downloaden</string>
+    <string name="fonts_none_yet">Nog geen lettertypen uit de catalogus.</string>
+    <string name="fonts_remove">Verwijderen</string>
+    <string name="fonts_in_library">Lettertypen in deze bibliotheek</string>
+    <string name="fonts_in_library_footer">Een lettertype dat in een notitie wordt gebruikt, blijft hier, zodat andere apparaten en geëxporteerde pdf\'s hetzelfde lettertype tonen.</string>
+    <string name="fonts_catalog_count">%1$s open lettertypen uit de eigen catalogus van Inkstead</string>
+    <string name="fonts_mobile_data">Downloaden via mobiele data</string>
+    <string name="fonts_catalog">Lettertypecatalogus</string>
+    <string name="fonts_not_used">Niet gebruikt</string>
+    <string name="fonts_clear">Wissen</string>
+    <string name="fonts_ok">OK</string>
+    <string name="fonts_went_wrong">Er ging iets mis</string>
+    <plurals name="fonts_used_in">
+        <item quantity="one">Gebruikt in %d notitie</item>
+        <item quantity="other">Gebruikt in %d notities</item>
+    </plurals>
+</resources>
