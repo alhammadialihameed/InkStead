@@ -14,6 +14,7 @@ import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
@@ -27,7 +28,7 @@ import { exportDocument, shareCopy } from './DocExport';
 import { systemShare } from '@kit.ShareKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { fileUri } from '@kit.CoreFileKit';
-import { common } from '@kit.AbilityKit';
+import { common, Want } from '@kit.AbilityKit';
 import {
   arkColor,
   excerptNoteTitle,
@@ -43,7 +44,7 @@ import {
   sortHighlights
 } from './DocModel';
 import { DocSidebar } from './DocSidebar';
-import { PdfCanvas } from './PdfCanvas';
+import { PdfCanvas, pdfFieldId } from './PdfCanvas';
 import {
   insertedAfter, insertedLabel, isLineMark, MARK_HIGHLIGHT, MARK_STRIKETHROUGH, MARK_UNDERLINE, markKindOf, SWITCHABLE_KINDS
 } from './MarkKinds';
@@ -96,8 +97,12 @@ enum Popup {
   None,
   Selection,
   Excerpt,
-  Highlight
+  Highlight,
+  LookUp
 }
+
+/** Flow 4 P5: the web search Look up opens, after asking (HarmonyOS has no system web search action). */
+const WEB_SEARCH = 'https://www.bing.com/search?q=';
 
 /**
  * The PDF reader (flow 4): title bar with page number, sidebar, search, the continuous page view
@@ -130,6 +135,12 @@ export struct PdfReader {
   @State highlights: Highlight[] = [];
   @State outlineEntries: OutlineEntry[] = [];
   @State hasForm: boolean = false;
+  /** Flow 4 P8: a field changed (the count follows); the field Previous / Next is on (-1 before the first). */
+  @State formTick: number = 0;
+  @State fieldAt: number = -1;
+  /** Flow 4 P5: the words Look up is about, and whether the web is offered (not for protected PDFs). */
+  @State lookUpText: string = '';
+  @State webLookUp: boolean = false;
   @State showFields: boolean = true;
 
   // Tools
@@ -225,6 +236,7 @@ export struct PdfReader {
       this.outlineEntries = s.outline();
       this.reloadOwnPages();
       this.hasForm = s.hasForm();
+      this.webLookUp = !this.protectedDoc();
       this.loaded = s.pageCount > 0;
       if (!this.loaded) {
         this.failed = 'empty';
@@ -322,7 +334,10 @@ export struct PdfReader {
               onTapHighlight: (h: Highlight, x: number, y: number) => this.editHighlight(h, x, y),
               onInkChanged: () => this.inkChanged(),
               onPointerDown: () => this.closePanels(),
-              onFieldValue: (field: FormField, value: string) => this.session?.setFormValue(field, value)
+              onFieldValue: (field: FormField, value: string) => {
+                this.session?.setFormValue(field, value);
+                this.formTick++;
+              }
             })
           } else {
             this.failure()
@@ -669,9 +684,32 @@ export struct PdfReader {
   formBar() {
     Row({ space: Spacing.s3 }) {
       InkIcon({ path: DocIcons.form, color: this.c().onAccentContainer, iconSize: 20 })
-      Text($r('app.string.doc_has_form'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onAccentContainer)
+      Column({ space: 2 }) {
+        Text($r('app.string.doc_has_form'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onAccentContainer)
+        // Flow 4 P8 (Ali, 26 Nov 2026): Fill in field by field, with the count.
+        Text($r('app.string.doc_fields_filled', this.filledCount(this.formTick), this.fillable().length))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onAccentContainer)
+          .id('docFieldsFilled')
+      }
+      .alignItems(HorizontalAlign.Start)
+      InkToolbarButton({
+        icon: IconPaths.chevronUp,
+        label: $r('app.string.doc_field_previous'),
+        available: this.fillable().length > 0,
+        controlId: 'docFieldPrevious',
+        onTap: () => this.goField(-1)
+      })
+      InkToolbarButton({
+        icon: IconPaths.chevronDown,
+        label: $r('app.string.doc_field_next'),
+        available: this.fillable().length > 0,
+        controlId: 'docFieldNext',
+        onTap: () => this.goField(1)
+      })
+      Blank()
         .layoutWeight(1)
       Text($r('app.string.doc_highlight_fields'))
         .fontSize(TypeSize.footnote)
@@ -884,8 +922,27 @@ export struct PdfReader {
           this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
           this.menuButton($r('app.string.doc_clip_to_note'), 'selClip', () => this.clipSelection())
           this.menuButton($r('app.string.reader_flashcard'), 'selFlashcard', () => this.openFlashcard())
+          this.menuButton($r('app.string.reader_look_up'), 'selLookUp', () => this.openLookUp())
           this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismissPopup(true))
         }
+      } else if (this.popup === Popup.LookUp) {
+        // Flow 4 P5 (Ali, 26 Nov 2026): Look up as a card: this book, my notes, and the web after asking.
+        Text(`“${this.lookUpText}”`)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: 320 })
+        Column() {
+          this.menuButton($r('app.string.reader_search_book'), 'lookUpBook', () => this.lookUpInBook())
+          this.menuButton($r('app.string.reader_search_notes'), 'lookUpNotes', () => this.lookUpInNotes())
+          if (this.webLookUp) {
+            this.menuButton($r('app.string.reader_search_web'), 'lookUpWeb', () => this.lookUpOnWeb())
+          }
+          this.menuButton($r('app.string.cancel'), 'lookUpCancel', () => this.dismissPopup(true))
+        }
+        .alignItems(HorizontalAlign.Start)
       } else if (this.popup === Popup.Excerpt) {
         // Margin A3: Copy and Add to collection, and the link the excerpt keeps.
         Row({ space: Spacing.s1 }) {
@@ -2000,6 +2057,118 @@ export struct PdfReader {
     }
     this.editing = undefined;
     this.popup = Popup.None;
+  }
+
+  /** The form's fields that can be filled, page by page in the form's order. */
+  private fillable(): FormField[] {
+    const s = this.session;
+    if (s === undefined) {
+      return [];
+    }
+    const out: FormField[] = [];
+    for (let p = 0; p < this.pageCount; p++) {
+      s.formFields(p).filter((f: FormField) => !f.readOnly).forEach((f: FormField) => out.push(f));
+    }
+    return out;
+  }
+
+  /** How many are filled (`tick` only makes the bar read it again after a change). */
+  private filledCount(tick: number): number {
+    return this.fillable().filter((f: FormField) => f.value.length > 0 && f.value !== 'false').length;
+  }
+
+  /** Previous / Next: the field before or after, on its page, with the keyboard on it. */
+  private goField(step: number): void {
+    const list = this.fillable();
+    if (list.length === 0) {
+      return;
+    }
+    const at = this.fieldAt < 0 ? (step > 0 ? 0 : list.length - 1) :
+      (this.fieldAt + step + list.length) % list.length;
+    this.fieldAt = at;
+    const field = list[at];
+    let page = 0;
+    for (let p = 0; p < this.pageCount; p++) {
+      if (this.session?.formFields(p).some((f: FormField) => f.id === field.id)) {
+        page = p;
+        break;
+      }
+    }
+    this.view.goToPage(page, Math.max(0, field.rect.y - 40));
+    setTimeout(() => focusControl.requestFocus(pdfFieldId(field)), 250);
+  }
+
+  private openLookUp(): void {
+    const sel = this.selection;
+    if (sel === undefined || sel.quote.trim().length === 0) {
+      return;
+    }
+    this.lookUpText = sel.quote.trim();
+    this.popup = Popup.LookUp;
+  }
+
+  private lookUpInBook(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    this.query = q;
+    this.searchOpen = true;
+    this.runSearch();
+  }
+
+  /** My notes: the library's Search with the words (Index opens it; the reader closes). */
+  private lookUpInNotes(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    AppStorage.setOrCreate<string>('inkstead.searchFor', `${Date.now()}\n${q}`);
+  }
+
+  /** The web, only after asking: the words leave the device for the search engine (P5). */
+  private lookUpOnWeb(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    promptAction.showDialog(inkDialog({
+      title: $r('app.string.reader_web_title'),
+      message: $r('app.string.reader_web_line', q),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.reader_open_browser'), color: this.c().accent }
+      ]
+    })).then((r: promptAction.ShowDialogSuccessResponse) => {
+      if (r.index !== 1) {
+        return;
+      }
+      const want: Want = { action: 'ohos.want.action.viewData', uri: WEB_SEARCH + encodeURIComponent(q) };
+      (getContext(this) as common.UIAbilityContext).startAbility(want).catch((err: BusinessError) => {
+        hilog.warn(0x0000, 'Inkstead', 'browser failed: %{public}d', err.code);
+        this.toast($r('app.string.toast_failed'));
+      });
+    }).catch(() => {
+    });
+  }
+
+  /**
+   * No web Look up for a PDF in an encrypted folder or a locked notebook (as on Android): its words stay on the
+   * device.
+   */
+  private protectedDoc(): boolean {
+    try {
+      const api = LibraryApi.of(getContext(this));
+      let path = this.docPath;
+      while (path.length > 0) {
+        const item = api.find(path);
+        if (item !== undefined && item.encrypted === true) {
+          return true;
+        }
+        if (AppLockCenter.access(path) !== 'open') {
+          return true;
+        }
+        const cut = path.lastIndexOf('/');
+        path = cut < 0 ? '' : path.substring(0, cut);
+      }
+    } catch (e) {
+      return true;
+    }
+    return false;
   }
 
   private copySelection(): void {

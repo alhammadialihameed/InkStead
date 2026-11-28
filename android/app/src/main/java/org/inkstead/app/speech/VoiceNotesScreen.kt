@@ -690,6 +690,17 @@ private fun Bars(progress: Float, seed: Int, modifier: Modifier) {
 @Composable
 private fun LiveCard(live: LiveTranscript?) {
     val ink = LocalInkColors.current
+    // Flow 5: "Live transcript · 0:08", the time recorded so far.
+    val recording by VoiceNoteRecorder.live.collectAsState()
+    var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(recording?.startedAt) {
+        while (recording != null) {
+            now = android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val elapsed = recording?.let { (now - it.startedAt).coerceAtLeast(0) } ?: 0L
+    val clock = org.inkstead.app.audio.AudioTime.format(elapsed, org.inkstead.app.audio.AudioTime.wantsArabicDigits(java.util.Locale.getDefault()))
     val shape = RoundedCornerShape(18.dp)
     val label = stringResource(R.string.voice_live_label)
     Column(
@@ -706,7 +717,7 @@ private fun LiveCard(live: LiveTranscript?) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PulseDot(ink.accent)
-            Text(stringResource(R.string.voice_live_final), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
+            Text(stringResource(R.string.voice_live_header, clock), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
         }
         if (live != null) LiveTranscriptText(live) else Text(stringResource(R.string.voice_live_listening), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp), color = ink.onSurfaceMuted)
     }
