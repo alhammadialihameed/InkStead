@@ -275,7 +275,11 @@ extension InkCanvasView {
 
     func setUpFlowPageNumber() {
         let label = flowPageNumber
-        label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        // 13 pt at the standard size, growing with the text size up to 20 (DS-4): a chip over the page, so it stops
+        // there rather than cover the writing.
+        label.font = UIFontMetrics(forTextStyle: .footnote)
+            .scaledFont(for: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), maximumPointSize: 20)
+        label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.backgroundColor = .secondarySystemBackground.withAlphaComponent(0.92)
         label.textAlignment = .center
@@ -308,16 +312,20 @@ extension InkCanvasView {
         let text = "\((number + 1).formatted(.number.locale(locale))) / \(all.count.formatted(.number.locale(locale)))"
         // Called on every scroll frame: the label is measured and placed only when its text or the view's size
         // changed (#180: no layout work per frame while scrolling).
+        // The height follows the font (24 at the standard size), so a larger text size isn't cut off.
+        let height = max(24, ceil(flowPageNumber.font.lineHeight) + 8)
         let placement = CGSize(width: bounds.width, height: bounds.height)
-        if text != flowPageNumber.text || placement != flowNumberPlacement {
+        if text != flowPageNumber.text || placement != flowNumberPlacement || height != flowNumberHeight {
             flowPageNumber.text = text
             flowNumberPlacement = placement
-            let size = flowPageNumber.sizeThatFits(CGSize(width: 200, height: 24))
+            flowNumberHeight = height
+            let size = flowPageNumber.sizeThatFits(CGSize(width: 240, height: height))
             let width = size.width + 20
             let rtl = AppSettings.shared.isRightToLeft
+            flowPageNumber.layer.cornerRadius = height / 2
             // Above the tool tray at the bottom.
             flowPageNumber.frame = CGRect(
-                x: rtl ? 16 : bounds.width - width - 16, y: bounds.height - 24 - Self.trayClearance, width: width, height: 24
+                x: rtl ? 16 : bounds.width - width - 16, y: bounds.height - height - Self.trayClearance, width: width, height: height
             )
         }
         bringSubviewToFront(flowPageNumber)

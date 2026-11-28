@@ -107,10 +107,10 @@ struct MathSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
+                    InkBarButton(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
                         guard let latex else { return }
                         model.insertFormula(latex, source: source)
                         dismiss()
@@ -221,7 +221,7 @@ struct MathSheet: View {
         if !others.isEmpty, recognition != nil {
             Section {
                 ForEach(others.prefix(2), id: \.self) { candidate in
-                    Button {
+                    InkMenuItemButton {
                         formula = candidate.latex
                     } label: {
                         Text(verbatim: (try? engine.displayText(candidate.latex, settings: settings)) ?? candidate.latex)
@@ -299,7 +299,7 @@ struct MathSheet: View {
         return Section {
             // Evaluate is always offered; with unknowns it says what to use instead (f12-recognize-error).
             if latex != nil {
-                Button(MathL10n.tr("Evaluate"), systemImage: "equal") {
+                InkMenuItemButton(MathL10n.tr("Evaluate"), systemImage: "equal") {
                     if can.evaluate {
                         evaluate()
                     } else {
@@ -311,14 +311,14 @@ struct MathSheet: View {
                 .accessibilityIdentifier("math.evaluate")
             }
             if can.solve, let unknown = can.unknowns.first {
-                Button(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
+                InkMenuItemButton(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
                     .accessibilityIdentifier("math.solve")
             }
             if can.graph {
-                Button(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
+                InkMenuItemButton(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
                     .accessibilityIdentifier("math.graph")
             }
-            Button(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
+            InkMenuItemButton(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
                 guard let latex else { return }
                 UIPasteboard.general.string = latex
                 copied = true
@@ -339,18 +339,19 @@ struct MathSheet: View {
 
     private var settingsSection: some View {
         Section {
-            Stepper(value: Binding(get: { Int(settings.decimals) }, set: { value in
-                settings.decimals = UInt32(value)
-                InkMathSettings.setDecimals(value)
-            }), in: 0...10) {
-                Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals)))
-            }
-            Picker(MathL10n.tr("Angles"), selection: Binding(get: { settings.degrees }, set: { on in
+            InkStepper(Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals))),
+                       value: Binding(get: { Int(settings.decimals) }, set: { value in
+                           settings.decimals = UInt32(value)
+                           InkMathSettings.setDecimals(value)
+                       }), in: 0...10)
+            InkPicker(selection: Binding(get: { settings.degrees }, set: { on in
                 settings.degrees = on
                 InkMathSettings.setDegrees(on)
             })) {
                 Text(math: "Radians").tag(false)
                 Text(math: "Degrees").tag(true)
+            } label: {
+                Text(verbatim: MathL10n.tr("Angles"))
             }
         } header: {
             Text(math: "Settings")

@@ -13,6 +13,8 @@
 #                                          the core loads @rpath/PDFium.framework/PDFium
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Cargo's output: a shared CARGO_TARGET_DIR when one is set.
+cargo_out="${CARGO_TARGET_DIR:-target}"
 
 export IPHONEOS_DEPLOYMENT_TARGET=18.0
 profile="${PROFILE:-release}"
@@ -48,8 +50,8 @@ mkdir -p "$out/sim" "$out/headers" "$out/swift"
 
 # One fat simulator library (Apple silicon and Intel Macs).
 lipo -create \
-  "target/aarch64-apple-ios-sim/$profile/libinkstead_ffi.a" \
-  "target/x86_64-apple-ios/$profile/libinkstead_ffi.a" \
+  "$cargo_out/aarch64-apple-ios-sim/$profile/libinkstead_ffi.a" \
+  "$cargo_out/x86_64-apple-ios/$profile/libinkstead_ffi.a" \
   -output "$out/sim/libinkstead_ffi.a"
 
 # Bindings from a host build; the API is the same on every target.
@@ -59,7 +61,7 @@ cp target/bindings/swift/InksteadFFI.h "$out/headers/"
 cp target/bindings/swift/InksteadFFI.modulemap "$out/headers/module.modulemap"
 
 xcodebuild -create-xcframework \
-  -library "target/aarch64-apple-ios/$profile/libinkstead_ffi.a" -headers "$out/headers" \
+  -library "$cargo_out/aarch64-apple-ios/$profile/libinkstead_ffi.a" -headers "$out/headers" \
   -library "$out/sim/libinkstead_ffi.a" -headers "$out/headers" \
   -output "$out/InksteadFFI.xcframework"
 

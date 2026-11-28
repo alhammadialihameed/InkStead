@@ -441,7 +441,7 @@ private struct VersionPreview: View {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(maxWidth: image.size.width)
-                    .overlay(Rectangle().stroke(colors.outline, lineWidth: 1))
+                    .overlay(Rectangle().stroke(colors.outline, lineWidth: 1)) // outline-ok: the page picture's frame
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text(history: "The page as it was"))
                     .accessibilityIdentifier("history.page")

@@ -91,11 +91,11 @@ struct SourcePageView: View {
                     Text(info.map { SL.tr("\($0.title), page \($0.number)") } ?? SL.tr("Source"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     Text(s: "The card was made from the marked strokes")
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 }
                 Spacer(minLength: 0)
                 InkIconButton(Text(s: "Open source"), systemImage: "arrow.up.right.square", action: onOpen)

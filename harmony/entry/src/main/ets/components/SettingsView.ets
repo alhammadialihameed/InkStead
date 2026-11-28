@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { DisplaySettingsSection } from './DisplaySettingsSection';
+import { FontsSettingsSection } from '../fonts/FontsSettingsSection';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { componentUtils } from '@kit.ArkUI';
 import { searchSettings, SettingsHit, settingsIndex, targetGroup, targetPart } from './SettingsSearch';
@@ -1032,6 +1033,14 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.searchMark === 'display' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('display')
+    // UI-27: the fonts this library keeps, and the catalog (f8-m12).
+    Column() {
+      FontsSettingsSection()
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.searchMark === 'fonts' ? this.searchHighlight(0.25) : Color.Transparent)
+    .id('fonts')
     this.restoreLink('appearance', $r('app.string.settings_appearance'))
   }
 

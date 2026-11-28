@@ -247,7 +247,7 @@ struct ExcerptCollectionPane: View {
             }
             .padding(Tokens.Spacing.s2)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)

@@ -13,17 +13,29 @@ import {
   RecordingStatus
 } from 'libinkstead_ohos.so';
 import { LiveRecordings } from '../common/LiveRecordings';
+import { lowPower } from '../speech/SpeechCenter';
+import { downsample48to16 } from '../speech/SpeechModel';
 import { peakOf } from './AudioModel';
 
 // The recording side of AUD-01 and AUD-04. The core owns the clock, the chunk file names and the
 // metadata; this class owns the microphone and the AAC encoder. Audio Kit captures PCM (48 kHz
 // mono) for the level meter and the interrupt event, and AVRecorder encodes AAC-LC to ADTS and
 // writes the core's chunk file. A continuous task keeps the recording going when the app is in
-// the background.
+// the background. For "Ask during the recording" (AUD-25) the same PCM can feed the core's live
+// transcript at 16 kHz, as for a voice note (AUD-08 step 8); it only hears what is recorded, so a
+// pause pauses it too.
 
 const TAG = 'Inkstead';
 /** Samples read per level tick: 3200 bytes of S16LE mono is about 33 ms at 48 kHz. */
 const LEVEL_READ_BYTES = 3200;
+/** 2400 samples of S16LE mono, 50 ms at 48 kHz, a multiple of three for the 16 kHz step. */
+const LIVE_READ_BYTES = 4800;
+
+function wait(ms: number): Promise<void> {
+  return new Promise<void>((resolve: () => void) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 function describe(e: Object): string {
   return e instanceof Error ? e.message : JSON.stringify(e);
@@ -82,6 +94,13 @@ export class AudioRecorder {
   private elapsedTimer: number = -1;
   private reading: boolean = false;
   private running: boolean = false;
+  private liveTimer: number = -1;
+  private liveBusy: boolean = false;
+
+  /** AUD-25: the core's live transcript runs for this recording. */
+  liveOn: boolean = false;
+  /** Where in the recording the live transcript started: its times count from there. */
+  liveOffsetMs: number = 0;
 
   /** Current input level 0..1, for the capsule's meter. */
   level: number = 0;
@@ -104,8 +123,12 @@ export class AudioRecorder {
     return this.active === undefined ? '' : this.active.start.id;
   }
 
-  /** Starts (or resumes) a recording in `notebookId`, writing the chunk the core names. */
-  async start(notebookId: string, title: string, bitrate: number, pageId: string): Promise<boolean> {
+  /**
+   * Starts (or resumes) a recording in `notebookId`, writing the chunk the core names. With `liveLang` the live
+   * transcript runs too (Ask during the recording).
+   */
+  async start(notebookId: string, title: string, bitrate: number, pageId: string,
+    liveLang: string | null = null): Promise<boolean> {
     if (this.active !== undefined) {
       return false;
     }
@@ -131,6 +154,9 @@ export class AudioRecorder {
       await this.startCapturer();
       this.startBackground();
       this.startTimers();
+      if (liveLang !== null) {
+        this.startLive(liveLang);
+      }
       this.onState();
       return true;
     } catch (e) {
@@ -201,6 +227,7 @@ export class AudioRecorder {
     }
     this.active = undefined;
     LiveRecordings.ended(this);
+    this.stopLive();
     this.stopTimers();
     this.stopBackground();
     await this.teardownDevices();
@@ -220,6 +247,7 @@ export class AudioRecorder {
     }
     this.active = undefined;
     LiveRecordings.ended(this);
+    this.stopLive();
     this.stopTimers();
     this.stopBackground();
     await this.teardownDevices();
@@ -248,6 +276,87 @@ export class AudioRecorder {
     } else if (this.active.paused) {
       // Resume automatically after an interruption (AUD-04 default).
       this.resume();
+    }
+  }
+
+  // Live transcript (AUD-25)
+
+  /**
+   * The core's live transcript for "Ask during the recording", from now on: true when it runs. Quietly false
+   * without a speech model, a core without it, or no microphone PCM.
+   */
+  startLive(lang: string): boolean {
+    const capturer = this.capturer;
+    if (this.liveOn) {
+      return true;
+    }
+    if (this.active === undefined || capturer === undefined ||
+      typeof this.library.startLiveTranscript !== 'function') {
+      return false;
+    }
+    try {
+      this.library.startLiveTranscript(lang, 16000);
+    } catch (e) {
+      // No speech model is installed.
+      this.report(e);
+      return false;
+    }
+    this.liveOn = true;
+    this.liveOffsetMs = this.elapsedMs;
+    this.liveLoop(capturer);
+    this.liveTimer = setInterval(() => {
+      if (this.liveBusy || !this.liveOn) {
+        return;
+      }
+      this.liveBusy = true;
+      this.library.setLiveLowPower(lowPower());
+      this.library.stepLiveTranscript().then(() => {
+        this.liveBusy = false;
+      }).catch((e: Error) => {
+        // The model did not load: no live text this time.
+        this.liveBusy = false;
+        this.report(e);
+        this.stopLive();
+      });
+    }, 1000);
+    return true;
+  }
+
+  private stopLive(): void {
+    if (this.liveTimer >= 0) {
+      clearInterval(this.liveTimer);
+      this.liveTimer = -1;
+    }
+    if (!this.liveOn) {
+      return;
+    }
+    this.liveOn = false;
+    try {
+      this.library.stopLiveTranscript();
+    } catch (e) {
+      // Already stopped.
+    }
+  }
+
+  /** Reads all of the microphone's PCM while the live transcript runs; the level meter reads from it too. */
+  private async liveLoop(capturer: audio.AudioCapturer): Promise<void> {
+    while (this.capturer === capturer && this.liveOn) {
+      if (this.reading) {
+        // A level read is still out.
+        await wait(10);
+        continue;
+      }
+      try {
+        const buffer = await capturer.read(LIVE_READ_BYTES, true);
+        const samples = new Int16Array(buffer);
+        this.level = peakOf(samples);
+        if (!this.paused && this.liveOn) {
+          const out = downsample48to16(samples);
+          this.library.pushLiveAudio(new Uint8Array(out.buffer), 16000);
+        }
+      } catch (e) {
+        break;
+      }
     }
   }
 
@@ -412,7 +521,8 @@ export class AudioRecorder {
 
   private async readLevel(): Promise<void> {
     const capturer = this.capturer;
-    if (capturer === undefined || this.reading || this.active === undefined) {
+    // With the live transcript on, its loop reads the microphone and sets the level.
+    if (capturer === undefined || this.reading || this.active === undefined || this.liveOn) {
       return;
     }
     this.reading = true;

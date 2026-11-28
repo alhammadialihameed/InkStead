@@ -55,6 +55,9 @@ export struct NoteViewsPanel {
   /** Copy to notes went on a page (null for a Markdown note): the editor redraws and goes there. */
   onCopied: (copy: AiViewCopy | null) => void = () => {
   };
+  /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
+  onListen: (markdown: string, viewName: string) => void = () => {
+  };
 
   @State views: AiSavedView[] = [];
   @State selected: number = 0;
@@ -99,6 +102,15 @@ export struct NoteViewsPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
+        if (!this.naming && !this.adding && !this.showingSources && this.current() !== undefined &&
+          this.making.length === 0) {
+          InkToolbarButton({
+            icon: IconPaths.speaker,
+            label: $r('app.string.listen_title'),
+            controlId: 'viewsListen',
+            onTap: () => this.listen()
+          })
+        }
         if (!this.naming && !this.adding && !this.showingSources) {
           InkToolbarButton({
             icon: IconPaths.more,
@@ -683,6 +695,22 @@ export struct NoteViewsPanel {
     } catch (e) {
       return [];
     }
+  }
+
+  /** Listen to the view shown, as it is (not the whole note): its text without the properties. */
+  private listen(): void {
+    const v = this.current();
+    if (v === undefined || this.making.length > 0) {
+      return;
+    }
+    let text = '';
+    try {
+      text = viewBody(appLibrary(getContext(this)).openNote(v.path).text());
+    } catch (e) {
+      this.fail(e as Object);
+      return;
+    }
+    this.onListen(text, v.name);
   }
 
   private openSources(): void {

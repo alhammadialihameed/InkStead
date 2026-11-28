@@ -30,9 +30,9 @@ class Piece {
 }
 
 /** Synthesizes one piece to PCM without playing it. */
-function synthesize(tag: string, text: string, speed: number): Promise<Piece> {
+function synthesize(tag: string, person: number, text: string, speed: number): Promise<Piece> {
   return new Promise<Piece>((resolve, reject) => {
-    const params: textToSpeech.CreateEngineParams = { language: tag, person: 0, online: 1 };
+    const params: textToSpeech.CreateEngineParams = { language: tag, person: person, online: 1 };
     textToSpeech.createEngine(params).then((engine: textToSpeech.TextToSpeechEngine) => {
       const piece = new Piece();
       engine.setListener({
@@ -69,16 +69,20 @@ function synthesize(tag: string, text: string, speed: number): Promise<Piece> {
   });
 }
 
-/** Writes the spoken version of `script` and hands it to the core. Returns the recording's id or the file's path. */
+/**
+ * Writes the spoken version of `script` and hands it to the core. Returns the recording's id or the file's path.
+ * `person(piece)` is the engine's voice for a piece (a conversation's two voices); 0, the default, when not given.
+ */
 export async function saveSpoken(lib: InkLibrary, script: ListenUtterance[], speed: number,
-  language: (lang: string) => string, target: SpokenTarget, cacheDir: string): Promise<string> {
+  language: (lang: string) => string, target: SpokenTarget, cacheDir: string,
+  person?: (u: ListenUtterance) => number): Promise<string> {
   if (!hasAudioDecoder()) {
     throw new Error('This build cannot encode audio.');
   }
   let format: PcmFormat | undefined = undefined;
   const chunks: ArrayBuffer[] = [];
   for (const u of script) {
-    const piece = await synthesize(language(u.lang), u.text, speed);
+    const piece = await synthesize(language(u.lang), person !== undefined ? person(u) : 0, u.text, speed);
     if (piece.format === undefined) {
       continue;
     }

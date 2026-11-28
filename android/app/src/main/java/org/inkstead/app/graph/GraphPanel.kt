@@ -202,7 +202,7 @@ private fun GraphControls(
         Box(Modifier.weight(1f))
         Box {
             val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
-            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
@@ -234,9 +234,9 @@ private fun GraphControls(
                 }
             }
         }
-        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.size(40.dp).testTag("graphFit"), tint = ink.onSurface)
+        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.testTag("graphFit"), tint = ink.onSurface)
         if (onExpand != null) {
-            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand"), tint = ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.testTag("graphExpand"), tint = ink.onSurface)
         }
     }
 }

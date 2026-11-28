@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -347,6 +349,8 @@ private fun SyncOn(
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    var askPairing by remember { mutableStateOf(false) }
+    if (askPairing) PairingRequestDialog(repository) { askPairing = false }
     // "Last seen" changes with every contact, over the server or the same Wi-Fi, and not every
     // contact announces a status change: read the list again on each status and every little while.
     LaunchedEffect(status, reload) {
@@ -370,6 +374,11 @@ private fun SyncOn(
                 Column(m) {
                     SectionTitle(stringResource(R.string.sync_devices))
                     Card {
+                        // A device that asked to join and still waits comes first; it opens the same question.
+                        repository.pairingRequest?.let { request ->
+                            WaitingDeviceRow(request.deviceName) { askPairing = true }
+                            HorizontalDivider(color = ink.outline)
+                        }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
                             DeviceListRow(device, now) {
@@ -380,6 +389,14 @@ private fun SyncOn(
                         }
                         if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                    }
+                    if (org.inkstead.app.library.AddDeviceWay.onlyThisDevice(devices)) {
+                        Text(
+                            stringResource(onlyThisLine()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("syncOnlyThis"),
+                        )
                     }
                 }
             }
@@ -937,6 +954,51 @@ private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onCli
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Waiting for you" over "<name> wants to join" (design/sync.md, provisional): first under Devices, a tap answers it. */
+@Composable
+private fun WaitingDeviceRow(name: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("syncWaitingDevice"),
+    ) {
+        Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(stringResource(R.string.sync_waiting_for_you), style = MaterialTheme.typography.labelMedium, color = ink.accent)
+            Text(
+                stringResource(R.string.sync_wants_to_join, "\u2068$name\u2069"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Only this phone (tablet, computer) so far…": a Chromebook or desktop window is a computer. */
+@Composable
+private fun onlyThisLine(): Int {
+    val context = LocalContext.current
+    val smallest = LocalConfiguration.current.smallestScreenWidthDp
+    val computer = remember(context) {
+        val pm = context.packageManager
+        pm.hasSystemFeature("android.hardware.type.pc") || pm.hasSystemFeature("org.chromium.arc.device_management")
+    }
+    return when (org.inkstead.app.library.AddDeviceWay.form(smallest, computer)) {
+        org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.sync_only_this_phone
+        org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.sync_only_this_tablet
+        org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.sync_only_this_computer
     }
 }
 

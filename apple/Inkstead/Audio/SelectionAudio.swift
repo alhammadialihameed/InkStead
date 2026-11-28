@@ -141,7 +141,7 @@ struct SelectionAudioBar: View {
         }
         .padding(Tokens.Spacing.s2)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outlineStrong))
         .shadow(color: .black.opacity(0.12), radius: 14, y: 10)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
@@ -170,11 +170,14 @@ struct SelectionAudioBar: View {
             model.play(moment.recording, from: from)
         }
         .accessibilityIdentifier("selection.playPart")
+        // The card stops growing at AX2: a long press shows the name large (Large Content Viewer).
+        .largeToolbarLabel(AudioL10n.tr("Play this part"))
         if model.speechLibrary != nil {
             InkButton(SpeechL10n.tr("Show in transcript"), systemImage: "text.quote", variant: .secondary) {
                 model.showSelectionInTranscript(moment)
             }
             .accessibilityIdentifier("selection.transcript")
+            .largeToolbarLabel(SpeechL10n.tr("Show in transcript"))
         }
     }
 
