@@ -128,6 +128,9 @@ struct ToolTray: View {
         .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
     }
 
+    /// The More tools slot's width in narrow mode, whichever icon it shows.
+    private static var moreSlotWidth: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
+
     /// The tools on the bar, without the More tools slot.
     private var barTools: [ToolbarTool] { model.toolbarTools.filter { $0.editorTool != nil } }
 
@@ -160,6 +163,10 @@ struct ToolTray: View {
                 ) {
                     model.pickToolbarTool(item)
                 }
+                // In narrow mode the slot keeps one width: the tools icon and an active tool's object are drawn
+                // differently (34 against 44 pt), so moving the active tool into More tools changed the row's width,
+                // which changed the row that fits, which moved the tool back: a layout loop (LargeTextRTL hang, C5).
+                .frame(width: !vertical && TrayNarrowMode.current == .more ? Self.moreSlotWidth : nil)
                 .popover(isPresented: presentsMore ? $model.showsMoreTools : .constant(false), arrowEdge: arrowEdge) {
                     MoreToolsView(model: model) { model.showsMoreTools = false }
                         .inkThemed()
