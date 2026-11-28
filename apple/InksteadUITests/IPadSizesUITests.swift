@@ -58,16 +58,18 @@ final class IPadSizesUITests: XCTestCase {
     @MainActor
     private func editorFits(width: CGFloat) throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad windows")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Portrait, whatever an earlier test left: both widths fit an 820 pt screen.
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments += ["-ui.windowWidth", "\(Int(width))"] + UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
         PhoneLibrary.openNotebook(app)
 
-        // The window the app draws, in the middle of the screen.
-        let screen = app.windows.firstMatch.frame
-        let left = screen.midX - width / 2, right = screen.midX + width / 2
+        // The app's window, narrowed to `width` in the middle of the screen.
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(window.width, width, accuracy: 0.5, "the window is not \(Int(width)) pt wide")
+        let left = window.minX, right = window.maxX
         let bar = app.otherElements["editor.titleBar"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "no title bar")
         try capture("editor-\(Int(width))", app)

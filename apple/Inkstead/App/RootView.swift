@@ -12,12 +12,14 @@ struct RootView: View {
     @State private var window: InksteadWindow?
     /// The window's full width, safe areas included; the shell waits until it is known.
     @State private var windowWidth: CGFloat = 0
+    /// UI tests only: the scene whose windows `-ui.windowWidth` narrows.
+    @State private var testScene: UIWindowScene?
     /// The window's own size class: compact for an iPad in Slide Over or a third of Split View.
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    /// UI tests only: an iPad window this wide, drawn in the middle of the screen with the size class such a window
-    /// has (`-ui.windowWidth 375`: Slide Over or a third of Split View; 700: a narrow regular window). The sheets the
-    /// app presents still come up as the screen's.
+    /// UI tests only: an iPad window this wide, in the middle of the screen with the size class such a window has
+    /// (`-ui.windowWidth 320`: Slide Over or a third of Split View; 700: a narrow regular window). The app's real
+    /// windows are narrowed (`TestWindow`), so what they present stays inside.
     static let testWindowWidth: CGFloat? = {
         #if DEBUG
         let width = UserDefaults.standard.double(forKey: "ui.windowWidth")
@@ -50,10 +52,20 @@ struct RootView: View {
         .background {
             Color.clear
                 .ignoresSafeArea()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    windowWidth = $0
+                    // The system set the window back to the screen (a rotation): narrow it again.
+                    if let width = Self.testWindowWidth, let testScene, abs($0 - width) > 0.5 {
+                        TestWindow.narrow(testScene, width: width)
+                    }
+                }
         }
         .background(WindowSceneReader { scene in
             if window == nil { window = InksteadWindows.attach(scene) }
+            if let width = Self.testWindowWidth {
+                testScene = scene
+                TestWindow.narrow(scene, width: width)
+            }
         }.allowsHitTesting(false))
         .inkThemed()
         // M9: the eye comfort tint over the whole scene.
@@ -104,14 +116,29 @@ private struct TestWindowWidth: ViewModifier {
     let sizeClass: UserInterfaceSizeClass?
 
     func body(content: Content) -> some View {
-        if let width {
-            content
-                .environment(\.horizontalSizeClass, sizeClass)
-                .frame(width: width)
-                .frame(maxWidth: .infinity)
-                .overlay { Rectangle().strokeBorder(.secondary, lineWidth: 1).frame(width: width).allowsHitTesting(false) }
+        if width != nil {
+            // The window itself is narrowed (TestWindow); this only gives the first frame the right size class.
+            content.environment(\.horizontalSizeClass, sizeClass)
         } else {
             content
+        }
+    }
+}
+
+/// UI tests only: narrows the scene's real windows to the test width, in the middle of the screen, with the size
+/// class such a window has. Presented screens (the editor is a full-screen cover) then stay inside the window as in
+/// Slide Over or Split View; a SwiftUI frame alone let them cover the whole screen (IPadSizes, 28 Nov).
+enum TestWindow {
+    @MainActor
+    static func narrow(_ scene: UIWindowScene, width: CGFloat) {
+        let sizeClass: UIUserInterfaceSizeClass = FoldLayout.iPadSizeClass(width: width) == .compact ? .compact : .regular
+        if scene.traitOverrides.horizontalSizeClass != sizeClass {
+            scene.traitOverrides.horizontalSizeClass = sizeClass
+        }
+        let screen = scene.coordinateSpace.bounds
+        let frame = CGRect(x: ((screen.width - width) / 2).rounded(), y: 0, width: width, height: screen.height)
+        for window in scene.windows where window.frame != frame {
+            window.frame = frame
         }
     }
 }
