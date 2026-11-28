@@ -846,17 +846,20 @@ private fun NameSpeakerDialog(speaker: TranscriptSpeaker, parts: Int, onDismiss:
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(R.string.transcript_suggest_teacher, R.string.transcript_suggest_me, R.string.transcript_suggest_guest).forEach { id ->
                         val s = stringResource(id)
-                        Surface(onClick = { value = s }, shape = RoundedCornerShape(7.dp), color = ink.surfaceSunken, modifier = Modifier.heightIn(min = 32.dp)) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                Text(s, style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                            }
-                        }
+                        org.inkstead.inkdesign.InkFilterChip(s, value == s, { value = s }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
+                // R6: the name goes to every cue of this speaker; one cue alone gets a new speaker from its passage menu.
+                Text(stringResource(R.string.transcript_rename_all_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         },
         confirmButton = {
-            InkButton(pluralStringResource(R.plurals.transcript_rename_all, parts, parts), { value.trim().takeIf { it.isNotEmpty() }?.let(onSave) ?: onDismiss() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("renameSpeaker"))
+            InkButton(
+                pluralStringResource(R.plurals.transcript_rename_all, parts, parts),
+                { onSave(value.trim()) },
+                enabled = value.isNotBlank(),
+                modifier = Modifier.testTag("renameSpeaker"),
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
