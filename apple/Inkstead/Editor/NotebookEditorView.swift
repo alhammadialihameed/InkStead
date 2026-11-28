@@ -89,8 +89,8 @@ struct NotebookEditorView: View {
     @State private var showsViews = false
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
-    /// AUD-26: Listen to the notebook.
-    @State private var listenModel: ListenModel?
+    /// The side panel: Cards from this note (LRN-16) or Listen (AUD-26).
+    @State private var sidePanel: NoteSidePanelItem?
     /// AUD-25: Ask during the recording.
     @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
@@ -152,8 +152,15 @@ struct NotebookEditorView: View {
                 },
                 onListen: { service in
                     model.flushSaves()
-                    listenModel = ListenModel(service: service, library: model.library, path: model.notebookPath,
-                                              title: model.title, notebookID: model.notebookID)
+                    sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                                    title: model.title, notebookID: model.notebookID))
+                },
+                onCardsFromNote: { service in
+                    model.flushSaves()
+                    guard let entry = try? model.library.item(model.notebookPath) else { return }
+                    Task { @MainActor in
+                        sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                    }
                 },
                 onAskRecording: { service in
                     guard let status = RecordingController.shared.status else { return }
@@ -294,9 +301,8 @@ struct NotebookEditorView: View {
                 viewsModel = views
             }
         }
-        .sheet(item: $listenModel) { listen in
-            ListenPanel(model: listen) { listenModel = nil }
-        }
+        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note").
+        .noteSidePanel($sidePanel, isCompact: isCompact)
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
             AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
@@ -736,6 +742,8 @@ private struct EditorTitleBar: View {
     let onHistory: () -> Void
     /// AUD-26: Listen to the notebook.
     let onListen: (AIService) -> Void
+    /// LRN-16: Make cards from this note, in the side panel.
+    let onCardsFromNote: (AIService) -> Void
     /// AUD-25: Ask during the recording.
     let onAskRecording: (AIService) -> Void
     // M9
@@ -1149,6 +1157,11 @@ private struct EditorTitleBar: View {
         if let service = aiService {
             work.append(MoreRow(id: "editor.listen", title: Text(audio: "Listen"), symbol: "speaker.wave.2",
                                 kind: .action { onListen(service) }))
+            // LRN-16: "Make cards from this note" (spec step 1), while AI and its card switch are on.
+            if aiState.enabled, aiState.features[.generateCards] ?? true {
+                work.append(MoreRow(id: "editor.cardsFromNote", title: Text(s: "Make cards from this note"),
+                                    symbol: "rectangle.on.rectangle.angled", kind: .action { onCardsFromNote(service) }))
+            }
         }
         // Between Recordings and Read mode, as `e2-more` has it.
         work.append(MoreRow(id: "editor.replay", title: Text("Replay strokes"), symbol: "play.circle",

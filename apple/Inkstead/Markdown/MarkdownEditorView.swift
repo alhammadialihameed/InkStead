@@ -147,6 +147,8 @@ struct MarkdownEditorView: View {
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    /// Cards from this note (LRN-16) or Listen (AUD-26), beside the text on iPad.
+    @State private var sidePanel: NoteSidePanelItem?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
     // M8: Export (SYN-21).
@@ -183,7 +185,9 @@ struct MarkdownEditorView: View {
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
                 exchange: exchange,
-                onEditorMode: { showsEditorMode = true }
+                onEditorMode: { showsEditorMode = true },
+                onListen: openListen,
+                onCardsFromNote: openCardsFromNote
             )
             if let annotatedPDF {
                 InkBanner(
@@ -209,6 +213,7 @@ struct MarkdownEditorView: View {
         }
         .background(colors.surface)
         .background { ExchangeHost(controller: exchange) }
+        .noteSidePanel($sidePanel, isCompact: isCompact)
         .inspector(isPresented: $showsInfo) {
             NoteInfoPanel(
                 model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
@@ -564,6 +569,22 @@ struct MarkdownEditorView: View {
 
     private var aiService: AIService? { libraryAI(model.library) }
 
+    private func openListen() {
+        guard let service = aiService else { return }
+        model.saveNow()
+        showsInfo = false
+        sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: model.title, notebookID: nil))
+    }
+
+    private func openCardsFromNote() {
+        guard let service = aiService, let entry = try? model.library.item(model.path) else { return }
+        model.saveNow()
+        showsInfo = false
+        Task { @MainActor in
+            sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+        }
+    }
+
     private func openAI(ask: Bool) {
         guard let service = aiService else { return }
         model.saveNow()
@@ -743,6 +764,9 @@ private struct MarkdownTitleBar: View {
     let exchange: ExchangeController
     /// More › Editor: Simple or Advanced (#184).
     let onEditorMode: () -> Void
+    /// AUD-26 and LRN-16: the side panel.
+    let onListen: () -> Void
+    let onCardsFromNote: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -857,6 +881,15 @@ private struct MarkdownTitleBar: View {
                     .accessibilityIdentifier("markdown.history")
                 InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
+                // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
+                if aiService != nil {
+                    InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }
+                        .accessibilityIdentifier("markdown.listen")
+                }
+                if let state = aiService?.aiState, state.enabled, state.features[.generateCards] ?? true {
+                    InkMenuItemButton(Text(s: "Make cards from this note"), systemImage: "rectangle.on.rectangle.angled") { onCardsFromNote() }
+                        .accessibilityIdentifier("markdown.cardsFromNote")
+                }
                 if aiService?.isOn == true {
                     Divider()
                     // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.

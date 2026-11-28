@@ -4226,6 +4226,29 @@
         }
       }
     },
+    "Make cards from this note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make cards from this note"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaarten maken van deze notitie"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء بطاقات من هذه الملاحظة"
+          }
+        }
+      }
+    },
     "Make flashcard": {
       "extractionState": "manual",
       "localizations": {
