@@ -135,6 +135,19 @@ extension CorePageBackend: MathPageBackend {
 /// draws the strokes into a gray picture; Vision reads its lines. Language
 /// correction is off: it "corrects" formulas into words.
 final class VisionTextReader: TextRecognizerAdapter, @unchecked Sendable {
+    /// The reader's tags for the requested ones: the same tag, or else one of the same language. "Automatic" asks
+    /// for the app language with the device region ("nl-US", "ar-NL"), which Vision does not list as such; matched
+    /// exactly, Dutch and Arabic were dropped and the page was read as English only (flow 10, C5).
+    static func matching(_ requested: [String], supported: [String]) -> [String] {
+        func language(_ tag: String) -> String? { Locale.Language(identifier: tag).languageCode?.identifier }
+        var out: [String] = []
+        for tag in requested {
+            let found = supported.first { $0 == tag } ?? supported.first { language($0) != nil && language($0) == language(tag) }
+            if let found, !out.contains(found) { out.append(found) }
+        }
+        return out
+    }
+
     /// The app's language first, then English, as BCP 47 tags.
     static var preferredLanguages: [String] {
         var langs = [AppSettings.shared.locale.identifier(.bcp47)]
@@ -158,8 +171,7 @@ final class VisionTextReader: TextRecognizerAdapter, @unchecked Sendable {
         guard let image = Self.grayImage(width: Int(width), height: Int(height), pixels: pixels) else {
             return RecognizerOutput(words: [], error: "could not read the picture")
         }
-        let supported = Set(languages())
-        let wanted = langs.filter { supported.contains($0) }
+        let wanted = Self.matching(langs, supported: languages())
         let read: [ScanTextLine]
         do {
             read = try Self.readLines(image, langs: wanted, printed: printed)
