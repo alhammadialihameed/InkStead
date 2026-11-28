@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -33,7 +34,7 @@ sealed class InkMenuItem {
     class Action(val label: String, val onClick: () -> Unit, val icon: Painter? = null, val danger: Boolean = false, val enabled: Boolean = true) : InkMenuItem()
 
     /** A choice with a tick (sort by): [ticked] shows the tick; read as "Name, checked". */
-    class Tick(val label: String, val ticked: Boolean, val onClick: () -> Unit) : InkMenuItem()
+    class Tick(val label: String, val ticked: Boolean, val onClick: () -> Unit, val tag: String? = null) : InkMenuItem()
 
     /** A filter with a tick box and a [count]. */
     class Box(val label: String, val checked: Boolean, val onClick: () -> Unit, val count: String? = null) : InkMenuItem()
@@ -102,10 +103,12 @@ fun InkListMenu(
                         }
                     },
                     colors = colors,
-                    modifier = Modifier.semantics {
-                        role = Role.Checkbox
-                        selected = item.ticked
-                    },
+                    modifier = Modifier
+                        .semantics {
+                            role = Role.Checkbox
+                            selected = item.ticked
+                        }
+                        .then(if (item.tag != null) Modifier.testTag(item.tag) else Modifier),
                 )
                 is InkMenuItem.Box -> DropdownMenuItem(
                     text = { label(item.label) },

@@ -102,6 +102,11 @@ fun CvCard(modifier: Modifier = Modifier, radius: Dp = 20.dp, content: @Composab
 
 @Composable
 fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (tabs.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(tabs.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(tabs, selected, onSelect, modifier)
+        return
+    }
     val ink = LocalInkColors.current
     Row(
         modifier = modifier
