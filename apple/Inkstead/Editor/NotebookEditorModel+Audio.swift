@@ -13,13 +13,26 @@ struct EditorAudioState: Equatable {
     var menu: AudioStrokeMenu?
     var showsRecordingCard = false
     var showsPermissionAlert = false
-    var exportURL: URL?
+    /// "Let others know you are recording", before the first recording on this device.
+    var showsRecordingNotice = false
+    /// "Recordings in this notebook" (flow 5 `recordings`): a popover from Audio, a sheet on a phone.
+    var showsRecordings = false
+    /// "Name this moment" for a mark of the running recording.
+    var namingMark: NamingMark?
+    /// Files for the share sheet: the audio, or the audio and its transcript.
+    var exportURLs: [URL]?
     var isImporting = false
     /// Something stamped on this page.
     var pageHasStamps = false
     var tipShown = false
     /// The transcript next to the page (AUD-11).
     var showsTranscript = false
+}
+
+/// A mark of the running recording and its number, for "Name this moment".
+struct NamingMark: Equatable {
+    var mark: RecordingController.Mark
+    var number: Int
 }
 
 /// The long-press menu on stamped ink (AUD-02 point 7).
@@ -82,6 +95,27 @@ extension NotebookEditorModel {
 
     func toggleAudioPanel() {
         audio.panelOpen ? closeAudioPanel() : openAudioPanel()
+    }
+
+    /// Audio in the title bar and "Recordings and transcript" in More open the notebook's recordings (flow 5
+    /// `recordings`, `recordings-empty`).
+    func showRecordings() {
+        reloadRecordings()
+        audio.showsRecordingCard = false
+        audio.showsRecordings = true
+    }
+
+    /// A row of the recordings: it plays in the player at the bottom of the page.
+    func playFromList(_ recording: InkRecording) {
+        audio.showsRecordings = false
+        if !audio.panelOpen { openAudioPanel() }
+        play(recording, from: playerRecording?.id == recording.id ? nil : 0)
+    }
+
+    /// Whether a recording's audio is on this device (one made on another device may not be yet).
+    func isLocal(_ recording: InkRecording) -> Bool {
+        guard let path = try? audioNotebook?.audioPath(rec: recording.id) else { return false }
+        return FileManager.default.fileExists(atPath: path)
     }
 
     func openAudioPanel() {
@@ -171,12 +205,22 @@ extension NotebookEditorModel {
     func copyTimeLink() {
         guard let menu = audio.menu, let recording = audio.recordings.first(where: { $0.id == menu.hit.rec }) else { return }
         audio.menu = nil
+        copyTimeLink(recording, atMs: menu.hit.playFromMs)
+    }
+
+    /// "Copy time link" in the recordings: at the playhead for the recording that plays, else at 0:00
+    /// (flow 5 `recordings-copied`).
+    func copyTimeLinkFromList(_ recording: InkRecording) {
+        copyTimeLink(recording, atMs: playerRecording?.id == recording.id ? player.positionMs : 0)
+    }
+
+    private func copyTimeLink(_ recording: InkRecording, atMs: UInt64) {
         do {
             let link = try audioLibrary?.audioTimeLink(
-                notebookPath: notebookPath, rec: recording.id, ext: recording.fileExtension, atMs: menu.hit.playFromMs
+                notebookPath: notebookPath, rec: recording.id, ext: recording.fileExtension, atMs: atMs
             )
             UIPasteboard.general.string = link
-            toast = EditorToast(message: AudioL10n.tr("Time link copied"))
+            toast = EditorToast(message: AudioL10n.format("Link to %1$@ at %2$@ copied.", recording.title, AudioTime.clock(atMs)))
         } catch {
             report(error)
         }
@@ -276,6 +320,13 @@ extension NotebookEditorModel {
     @MainActor
     func startRecording() async {
         guard let audioLibrary else { return }
+        // The first recording on this device asks the notice first (flow 5 `rec-first-notice`); Start recording
+        // comes back here.
+        let settings = AudioSettings.shared
+        if settings.showsNotice, !settings.noticeShown, !recorder.isRecording {
+            audio.showsRecordingNotice = true
+            return
+        }
         if RecordingController.freeSpace < RecordingController.warnBelow {
             toast = EditorToast(message: AudioL10n.tr("Less than 200 MB is free. A long recording may not fit."))
         }
@@ -283,13 +334,8 @@ extension NotebookEditorModel {
         let failure = await recorder.start(library: audioLibrary, notebookID: notebookID, pageID: currentPage?.id)
         switch failure {
         case nil:
-            let settings = AudioSettings.shared
-            if settings.showsNotice, !settings.noticeShown {
-                settings.noticeShown = true
-                toast = EditorToast(message: AudioL10n.tr("Recording. Let others know. Strokes you write now are linked to this moment."))
-            } else {
-                toast = EditorToast(message: AudioL10n.tr("Recording."))
-            }
+            // The capsule shows it; VoiceOver hears it.
+            UIAccessibility.post(notification: .announcement, argument: AudioL10n.tr("Recording."))
         case .denied:
             audio.showsPermissionAlert = true
         case .otherNotebook(let title):
@@ -315,7 +361,7 @@ extension NotebookEditorModel {
                         : "Recording saved (%@). Transcribing on this iPhone, nothing leaves the device.",
                     AudioTime.clock(recording.durationMs))
                 : AudioL10n.format("Recording saved (%@).", AudioTime.clock(recording.durationMs)))
-            // M5: transcribe it as "After stop" says (AUD-08).
+            // M5: transcribe it as "After a recording" says (AUD-08); Ask replaces the toast with Transcribe.
             recordingStopped(recording)
         case .failure(let error):
             report(error)
@@ -345,7 +391,7 @@ extension NotebookEditorModel {
             if removeTimestamps { pullRemoteStrokes() }
             reloadRecordings()
             refreshAudioMarks()
-            toast = EditorToast(message: AudioL10n.tr("Recording moved to the trash"), actionTitle: L10n.tr("Undo")) { [weak self] in
+            toast = EditorToast(message: AudioL10n.format("%@ moved to the trash.", recording.title), actionTitle: L10n.tr("Undo")) { [weak self] in
                 guard let self else { return }
                 _ = try? self.library.restoreTrash(id: entry.id)
                 self.reloadRecordings()
@@ -356,7 +402,9 @@ extension NotebookEditorModel {
         }
     }
 
-    func export(_ recording: InkRecording) {
+    /// "Export audio", or "Export with transcript": the audio and its transcript as Markdown with time links
+    /// (flow 5 `recordings-menu`, AUD-06), through the share sheet.
+    func export(_ recording: InkRecording, withTranscript: Bool = false) {
         guard let audioNotebook else { return }
         do {
             let path = try audioNotebook.audioPath(rec: recording.id)
@@ -364,9 +412,49 @@ extension NotebookEditorModel {
                 toast = EditorToast(message: AudioL10n.tr("This recording is not on this device yet."))
                 return
             }
-            audio.exportURL = try AudioImport.exportCopy(of: path, title: recording.title)
+            var urls = [try AudioImport.exportCopy(of: path, title: recording.title)]
+            if withTranscript, let speechLibrary {
+                let text = try speechLibrary.exportTranscript(
+                    audioPath: audioLibraryPath(recording), format: .markdown, pauseMs: SpeechSettings.shared.pauseMs
+                )
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent(recording.title.replacingOccurrences(of: "/", with: "-"))
+                    .appendingPathExtension(InkTranscriptFormat.markdown.fileExtension)
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                urls.append(url)
+            }
+            audio.exportURLs = urls
         } catch {
             report(error)
+        }
+    }
+
+    // MARK: Marks (flow 5 `rec-marked`, `rec-name-mark`)
+
+    /// Mark moment: a toast with the mark's number and Rename; a long press names it at once.
+    func recordingMarked(_ mark: RecordingController.Mark, number: Int, name: Bool) {
+        if name {
+            nameMark(mark, number: number)
+        } else {
+            toast = EditorToast(message: RecordingCopy.marked(number: number, atMs: mark.atMs), actionTitle: AudioL10n.tr("Rename")) { [weak self] in
+                self?.nameMark(mark, number: number)
+            }
+        }
+    }
+
+    /// "Name this moment" opens over the editor once the recording card has closed.
+    func nameMark(_ mark: RecordingController.Mark, number: Int) {
+        let wasOpen = audio.showsRecordingCard
+        audio.showsRecordingCard = false
+        let naming = NamingMark(mark: recorder.marks.first { $0.atMs == mark.atMs } ?? mark, number: number)
+        if wasOpen {
+            // The popover closes first; a dialog can't open while it is up.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                self?.audio.namingMark = naming
+            }
+        } else {
+            audio.namingMark = naming
         }
     }
 
