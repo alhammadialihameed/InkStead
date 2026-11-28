@@ -156,7 +156,7 @@ private struct LibraryChrome: ViewModifier {
             .encryptionPrompts(store)
             .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
-            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); store.openItemsClosed(); FocusMode.shared.isActive = false }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
                     // The zoom from the tile would also close on a swipe down,
                     // and a finger stroke down the page is one: the open items
