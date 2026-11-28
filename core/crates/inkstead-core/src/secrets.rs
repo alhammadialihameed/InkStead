@@ -11,10 +11,22 @@
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-/// The platform's keystore, from the app. Called on core threads; each call is short.
+/// What the keystore answered for an item.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SecretRead {
+    Found(Vec<u8>),
+    /// There is no such item.
+    NotFound,
+    /// The keystore cannot be read now (Apple: before the first unlock, `errSecInteractionNotAllowed`). Not the same
+    /// as missing: sync waits and tries again; it never takes this for lost keys.
+    Unavailable,
+}
+
+/// The platform's keystore, from the app. Called on core threads, sometimes while the core holds a lock: each call
+/// must be short, must never call into Inkstead, and must never wait on the main thread.
 pub trait SecretStore: Send + Sync {
-    /// The item `name`, or `None` when there is none (or it cannot be read now).
-    fn get(&self, name: &str) -> Option<Vec<u8>>;
+    /// The item `name`.
+    fn get(&self, name: &str) -> SecretRead;
     /// Writes (or replaces) the item `name`; false when the keystore refused.
     fn set(&self, name: &str, value: &[u8]) -> bool;
     /// Removes the item `name`; nothing when there is none.
@@ -35,7 +47,7 @@ pub(crate) fn current() -> Option<Arc<dyn SecretStore>> {
 
 /// Writes `value` and reads it back: true only when the keystore now holds exactly `value`.
 pub(crate) fn put_verified(store: &dyn SecretStore, name: &str, value: &[u8]) -> bool {
-    store.set(name, value) && store.get(name).as_deref() == Some(value)
+    store.set(name, value) && store.get(name) == SecretRead::Found(value.to_vec())
 }
 
 /// The item's name for a library's private data folder (`<app-data>/libraries/<id>`): `<kind>/<id>`.
@@ -47,29 +59,40 @@ pub(crate) fn name(kind: &str, data_dir: &Path) -> String {
     format!("{kind}/{id}")
 }
 
-/// A keystore in memory, for the tests; `refuse` makes every `set` fail, `forget` every `get` return nothing.
+/// A keystore in memory, for the tests; `refuse` makes every `set` fail, `forget` every `get` find nothing, and
+/// `locked` every `get` unavailable (before the first unlock).
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct MemoryStore {
     pub items: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
     pub refuse: std::sync::atomic::AtomicBool,
     pub forget: std::sync::atomic::AtomicBool,
+    pub locked: std::sync::atomic::AtomicBool,
 }
 
 #[cfg(test)]
 impl SecretStore for MemoryStore {
-    fn get(&self, name: &str) -> Option<Vec<u8>> {
-        if self.forget.load(std::sync::atomic::Ordering::SeqCst) {
-            return None;
+    fn get(&self, name: &str) -> SecretRead {
+        if self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+            return SecretRead::Unavailable;
         }
-        self.items.lock().unwrap().get(name).cloned()
+        if self.forget.load(std::sync::atomic::Ordering::SeqCst) {
+            return SecretRead::NotFound;
+        }
+        match self.items.lock().unwrap().get(name) {
+            Some(v) => SecretRead::Found(v.clone()),
+            None => SecretRead::NotFound,
+        }
     }
 
     fn set(&self, name: &str, value: &[u8]) -> bool {
         if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
             return false;
         }
-        self.items.lock().unwrap().insert(name.to_owned(), value.to_vec());
+        self.items
+            .lock()
+            .unwrap()
+            .insert(name.to_owned(), value.to_vec());
         true
     }
 

@@ -413,7 +413,9 @@ impl InkLibrary {
 
     /// The app comes back: picks up outside changes and reconnects.
     pub fn resume(&self) -> Result<(), InksteadError> {
-        Ok(self.inner.resume()?)
+        self.inner.resume()?;
+        // Keys that could not be read at the open (the device was still locked) may be readable now.
+        Ok(self.inner.retry_sync_if_unavailable()?)
     }
 
     /// Reconnects at once instead of waiting for the next retry.

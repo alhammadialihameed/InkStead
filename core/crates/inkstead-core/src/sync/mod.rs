@@ -158,12 +158,26 @@ pub(crate) struct NotebookAssets {
     pub(crate) gone: std::collections::BTreeSet<String>,
 }
 
+/// Whether this device's sync keys could be read when the library opened (ADR 0002). Kept, so that a status read
+/// does not ask the keystore each time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SecretsState {
+    /// Readable, or sync is not set up.
+    #[default]
+    Readable,
+    /// Gone from the keystore: the app offers the recovery code.
+    Missing,
+    /// Not readable yet (before the first unlock): tried again at the next resume.
+    Unavailable,
+}
+
 /// The sync engine of a library, when sync is on.
 #[derive(Default)]
 pub(crate) struct SyncSlot {
     pub(crate) inner: Mutex<Option<Arc<Engine>>>,
     /// The app's LAN discovery (SYN-09).
     pub(crate) lan_adapter: Mutex<Option<Arc<dyn transport::LanAdapter>>>,
+    pub(crate) secrets: Mutex<SecretsState>,
 }
 
 impl Drop for SyncSlot {
@@ -356,27 +370,48 @@ impl Library {
         let Some(dir) = self.data_dir() else {
             return Ok(());
         };
-        let cfg = match SyncConfig::load(&dir) {
-            Ok(Some(cfg)) => cfg,
-            Ok(None) => return Ok(()),
+        let state = match SyncConfig::load(&dir) {
+            Ok(Some(cfg)) => return self.start_engine(dir, cfg),
+            Ok(None) => SecretsState::Readable,
             // The keystore lost this device's keys (ADR 0002): the library opens without sync, and the status and
             // `sync_secrets_missing` tell the app to offer the recovery code. No new keys are made.
-            Err(Error::SecretsMissing) => return Ok(()),
+            Err(Error::SecretsMissing) => SecretsState::Missing,
+            // Not readable yet (before the first unlock): no sync now, and `retry_sync_if_unavailable` tries again.
+            Err(Error::SecretsUnavailable) => SecretsState::Unavailable,
             Err(e) => return Err(e),
         };
-        self.start_engine(dir, cfg)
+        self.set_secrets_state(state);
+        Ok(())
+    }
+
+    fn secrets_state(&self) -> SecretsState {
+        *self.sync.secrets.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn set_secrets_state(&self, state: SecretsState) {
+        *self.sync.secrets.lock().unwrap_or_else(|e| e.into_inner()) = state;
     }
 
     /// This library is set up to sync but this device's keys are gone from the keystore (it was reset): the app
-    /// offers to rejoin with the recovery code (ADR 0002).
+    /// offers to rejoin with the recovery code (ADR 0002). Known from the open (or the last retry), without asking
+    /// the keystore.
     pub fn sync_secrets_missing(&self) -> bool {
-        self.sync_engine().is_none()
-            && self
-                .data_dir()
-                .is_some_and(|dir| matches!(SyncConfig::load(&dir), Err(Error::SecretsMissing)))
+        self.sync_engine().is_none() && self.secrets_state() == SecretsState::Missing
+    }
+
+    /// Starts sync when the keys could not be read at the open (the device was still locked) and can be now. The apps
+    /// call it when they come back to the foreground, after `resume`.
+    pub fn retry_sync_if_unavailable(self: &Arc<Self>) -> Result<()> {
+        if self.sync_engine().is_some() || self.secrets_state() != SecretsState::Unavailable {
+            return Ok(());
+        }
+        self.start_sync_if_set_up()?;
+        self.notify(ChangeKind::Status, None);
+        Ok(())
     }
 
     fn start_engine(self: &Arc<Self>, dir: PathBuf, cfg: SyncConfig) -> Result<()> {
+        self.set_secrets_state(SecretsState::Readable);
         let _ = self.cache.set(DEVICE_NAME_KEY, cfg.device_name.as_bytes());
         self.hub.outbox_on.store(true, Ordering::SeqCst);
         self.name_own_position(&cfg.device_name)?;
@@ -442,6 +477,15 @@ impl Library {
         if let Some(engine) = self.sync_engine() {
             return Ok(engine.status());
         }
+        // Set up already, but the keys cannot be read (gone, or the device is still locked): new keys here would
+        // orphan the library on the server and the other devices (ADR 0002). The way back is the recovery code, or
+        // turning sync off first.
+        if SyncConfig::path(&dir).exists()
+            && let Err(e @ (Error::SecretsMissing | Error::SecretsUnavailable)) =
+                SyncConfig::load(&dir)
+        {
+            return Err(e);
+        }
         // An empty address (or "lan") means no server: the library syncs
         // over the local network and cloud folders only.
         let no_server = server_url.trim().is_empty() || server_url.trim() == "lan";
@@ -506,6 +550,7 @@ impl Library {
                 store.remove(&crate::secrets::name("cloud", &dir));
             }
         }
+        self.set_secrets_state(SecretsState::Readable);
         self.notify(ChangeKind::Status, None);
         Ok(())
     }
