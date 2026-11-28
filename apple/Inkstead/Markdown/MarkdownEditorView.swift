@@ -905,6 +905,7 @@ private struct MarkdownTitleBar: View {
                 }
                 Divider()
                 InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
+                    .accessibilityIdentifier("markdown.delete")
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .foregroundStyle(colors.onSurface)

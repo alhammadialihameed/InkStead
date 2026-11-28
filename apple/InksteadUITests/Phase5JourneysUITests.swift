@@ -196,7 +196,15 @@ final class Phase5JourneysUITests: XCTestCase {
 
         // Trash, then Undo puts it back.
         tap(app.buttons["markdown.more"], "no More in the note")
-        tap(app.buttons["Delete"], "no Delete in More")
+        // Delete is More's last row: on the open Duo (669 pt tall) the menu is taller than the window and its last
+        // rows aren't made until it scrolls (M12e Duo: "no Delete in More"). A quick flick scrolls without choosing.
+        let delete = app.buttons.matching(NSPredicate(format: "identifier == 'markdown.delete' OR label == 'Delete'")).firstMatch
+        for _ in 0..<4 where !(delete.waitForExistence(timeout: 1) && delete.isHittable) {
+            let menu = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'markdown.'")).firstMatch
+            guard menu.exists else { break }
+            menu.swipeUp(velocity: .fast)
+        }
+        tap(delete, "no Delete in More")
         let undo = app.buttons["toast.action"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo after moving the note to the trash")
         undo.tap()
@@ -330,8 +338,14 @@ final class Phase5JourneysUITests: XCTestCase {
         group.tap()
         let ai = app.buttons["settings.ai"].firstMatch
         for _ in 0..<6 where !(ai.exists && ai.isHittable) {
-            let near = app.descendants(matching: .any)["settings.speech"].firstMatch
-            if near.exists && near.isHittable { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // On a row of the list that is on screen: settings.speech can be off screen too, and the window's middle
+            // on the open Duo is the hinge, where a swipe moves nothing (M12e Duo: Audio and AI never scrolled).
+            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'audio.settings.' OR identifier BEGINSWITH 'settings.speech'"))
+            if let near = rows.allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable }) {
+                near.swipeUp(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
             _ = ai.waitForExistence(timeout: 1)
         }
         ai.tap()
