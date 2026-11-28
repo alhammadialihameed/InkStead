@@ -44,14 +44,21 @@ final class AccessibilityUITests: XCTestCase {
         audit(app, "notebook editor", describingElementsOffScreen: false, into: &issues)
 
         app.buttons["editor.back"].firstMatch.tap()
+        // On the iPhone Settings is on each tab's first screen, not on All notes pushed over Notes (HIG: Tab bars).
+        if !PhoneLibrary.usesTabletShell(app) { PhoneTabs.tab(app, "Today").tap() }
         let settings = app.buttons["settings.open"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "settings button not found")
         settings.tap()
-        XCTAssertTrue(app.buttons["settings.about"].firstMatch.waitForExistence(timeout: 5) || app.buttons["settings.theme"].firstMatch.exists)
+        // Any group row: About is the list's last row, off screen, and Theme is a level down (r6c, iPhone and iPad).
+        let group = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.group.' OR identifier == 'settings.about'")).firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5), "Settings did not open")
         // The library shows beside the settings sheet but is out of reach
         // while the sheet is up; the audit reads its text as text without an
         // element, with no element to point at.
-        audit(app, "settings", detectingTextOutsideElements: false, into: &issues)
+        // 'Appearance' sits under the white General card's shadow, and the library's 'Pinned' row lies right under it
+        // behind the sheet; the audit reports low contrast. Measured on the r8 iPad screenshot: dark text on
+        // (233, 238, 238), about 15:1 (ipad-settings-appearance-2026-11-28). Only that label, only here.
+        audit(app, "settings", detectingTextOutsideElements: false, contrastMeasured: ["Appearance"], into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
     }
@@ -85,7 +92,8 @@ final class AccessibilityUITests: XCTestCase {
     func testLockScreen() throws {
         // App lock on, and no passcode on the simulator: the lock screen stays.
         // Quoted: a launch argument is read as a property list, and the setting is a JSON string.
-        let app = launch(["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#])
+        // Not on to All notes: the lock screen covers the tabs (b5c iPhone: "notes.allNotes not hittable").
+        let app = launch(["-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#], toAllNotes: false)
         let unlock = app.buttons["applock.unlock"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), "lock screen not shown")
         // The checks the audit makes, by hand: the lock window sits above the
@@ -114,12 +122,22 @@ final class AccessibilityUITests: XCTestCase {
         // The search field's placeholder wraps to two lines and shows whole
         // (checked on screen); the audit still calls it clipped.
         // So does the sample's title in its Recent card, on two lines.
-        Self.allowedTruncation = [app.buttons["sidebar.search"].firstMatch.staticTexts.firstMatch.label, "Welcome to Inkstead"]
+        // The sidebar's Search row in the tablet shell; the iPhone's All notes has no search field of its own.
+        let search = app.buttons["sidebar.search"].firstMatch
+        Self.allowedTruncation = Set((search.exists ? [search.staticTexts.firstMatch.label] : []) + ["Welcome to Inkstead"])
         audit(app, "library at the largest text size", types: [.dynamicType, .textClipped], into: &issues)
         // On screen, but the tall tile can still read as not hittable.
         notebook.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 10))
         Self.allowedTruncation = [app.staticTexts["editor.title"].firstMatch.label]
+        // The page line stays inside the 60 pt bar, capped at the largest standard size (Large Content Viewer
+        // beyond): it was clipped at the bar's bottom on the iPhone.
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        let bar = app.otherElements["editor.titleBar"].firstMatch
+        if pageNumber.exists, bar.exists {
+            XCTAssertLessThanOrEqual(pageNumber.frame.maxY, bar.frame.maxY + 0.5, "the page line runs past the title bar")
+            XCTAssertGreaterThanOrEqual(pageNumber.frame.minY, bar.frame.minY - 0.5, "the page line runs past the title bar")
+        }
         defer { Self.allowedTruncation = [] }
         audit(app, "notebook editor at the largest text size", types: [.dynamicType, .textClipped], into: &issues)
         XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
@@ -128,7 +146,7 @@ final class AccessibilityUITests: XCTestCase {
     // MARK: Helpers
 
     @MainActor
-    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+    private func launch(_ arguments: [String] = [], toAllNotes: Bool = true) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
@@ -139,7 +157,7 @@ final class AccessibilityUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom != .pad {
+        if toAllNotes, !PhoneLibrary.usesTabletShell(app) {
             PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
@@ -152,7 +170,8 @@ final class AccessibilityUITests: XCTestCase {
     private func audit(
         _ app: XCUIApplication, _ screen: String,
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
-        detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true, into issues: inout [String]
+        detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
+        contrastMeasured: Set<String> = [], into issues: inout [String]
     ) {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
@@ -166,6 +185,10 @@ final class AccessibilityUITests: XCTestCase {
                 // Contrast is measured on what is on screen: text cut off by
                 // the edge of a list, or under a bar's scroll edge effect,
                 // reads as low contrast. Scrolled into view it passes.
+                if issue.auditType == .contrast, let label = element?.label, contrastMeasured.contains(label) {
+                    print("[\(screen)] contrast skipped, measured by hand: '\(label)'")
+                    return true
+                }
                 if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {
                     print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
                     return true
@@ -197,11 +220,20 @@ final class AccessibilityUITests: XCTestCase {
     private static func visibleAreas(_ app: XCUIApplication) -> [CGRect] {
         let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
         let lists = app.collectionViews.allElementsBoundByIndex + app.scrollViews.allElementsBoundByIndex
-        return lists.map(\.frame).map { list in
-            guard let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY else { return list }
-            // The scroll edge effect reaches a little below the bar.
-            let top = bar + 16
-            return CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
+        // The sync card pinned at the sidebar's foot: the list scrolls on under it (r7 iPad: 'Trash' below the card).
+        let card = app.buttons["sidebar.sync"].firstMatch
+        let foot: CGRect? = card.exists && card.frame.height > 0 ? card.frame : nil
+        return lists.map(\.frame).map { list -> CGRect in
+            var area = list
+            if let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY {
+                // The scroll edge effect reaches a little below the bar.
+                let top = bar + 16
+                area = CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
+            }
+            if let foot, foot.intersects(area), foot.minY > area.minY {
+                area.size.height = max(0, foot.minY - area.minY)
+            }
+            return area
         }
     }
 
@@ -222,6 +254,10 @@ final class AccessibilityUITests: XCTestCase {
         if type == .dynamicType, element.label == "Inkstead" { return true }
         // The kind on a sample tile's cover grows, but not all the way.
         if type == .dynamicType, element.label == "Sample" { return true }
+        // The editor's title bar is 60 pt: its page line and title stop growing at the largest standard size, as a
+        // system bar's do (HIG: Toolbars, Large Content Viewer), and the Large Content Viewer shows them whole; the
+        // audit reads that cap as partial support (r7). Only these two, by id; the test checks they stay in the bar.
+        if type == .dynamicType, element.id == "editor.pageNumber" || element.id == "editor.title" { return true }
         return element.id.hasPrefix("UIStatusBar") || element.type == .key || element.type == .keyboard
     }
 }

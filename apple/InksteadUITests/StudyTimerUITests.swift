@@ -31,9 +31,8 @@ final class StudyTimerUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
-        if isPad {
-            let study = app.buttons["sidebar.study"].firstMatch
-            for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+        if PhoneLibrary.usesTabletShell(app) {
+            let study = SidebarList.row(app, "sidebar.study")
             study.tap()
         } else {
             PhoneTabs.tab(app, 2).tap()
@@ -43,20 +42,32 @@ final class StudyTimerUITests: XCTestCase {
         timerButton.tap()
         allowNotifications()
 
+        // Study timer starts a focus block and opens the timer's panel (flow 6, F2).
         let pause = app.buttons["timer.pause"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: 10), "floating timer not shown")
+        XCTAssertTrue(pause.waitForExistence(timeout: 10), "timer panel not shown")
         sleep(2)
         shot("timer-running", app)
         pause.tap()
         sleep(1)
         shot("timer-paused", app)
         pause.tap()
+        app.buttons["timer.panel.done"].firstMatch.tap()
+        // The timer stays in Study's title bar and opens the panel again (F1).
+        let pill = app.buttons["study.timerPill"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "timer not in Study's title bar")
+        pill.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "the title bar's timer did not open the panel")
+        app.buttons["timer.panel.done"].firstMatch.tap()
 
-        // A review in focus mode.
+        // A review in focus mode; focus mode is for the iPad, the iPhone has the system's Focus (F3).
         app.buttons["study.start"].firstMatch.tap()
         XCTAssertTrue(app.buttons["study.flip"].firstMatch.waitForExistence(timeout: 10), "session not shown")
-        // Focus sits in the session's bar (flow 6).
         let focus = app.buttons["study.focus"].firstMatch
+        guard PhoneLibrary.usesTabletShell(app) else {
+            XCTAssertFalse(focus.exists, "Focus offered on the iPhone")
+            return
+        }
+        // Focus sits in the session's bar (flow 6).
         XCTAssertTrue(focus.waitForExistence(timeout: 5), "Focus not in the session bar")
         focus.tap()
         let leave = app.buttons["focus.leave"].firstMatch

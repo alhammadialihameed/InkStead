@@ -12,6 +12,8 @@ final class ScanSession {
     enum Screen: Equatable {
         /// Asking for the camera or about to show it.
         case starting
+        /// Start a scan (scan_start, Ali S1): once, before iOS asks for the camera.
+        case start
         case camera
         case review
         /// Result A4.
@@ -33,6 +35,9 @@ final class ScanSession {
     var confirmsDiscard = false
     var showsSave = false
     var toast: String?
+    /// The pages as they were before the change the toast names; its Undo puts them back (flow 10: every change to
+    /// the pages says so and can be undone). Nil for a toast without Undo.
+    private(set) var undoPages: (pages: [ScanPage], selected: Int)?
 
     // Save sheet (Save A1).
     var destination: ScanDestination
@@ -83,14 +88,26 @@ final class ScanSession {
             screen = .review
             return
         }
+        // No scanner here (no camera, the simulator, the iPad app on a Mac): say so, without asking for the camera
+        // first and without calling it "Camera access is off" (flow 10, B1).
+        guard ScanCamera.isAvailable else {
+            screen = .unavailable
+            return
+        }
         switch ScanCamera.access {
         case .denied:
             screen = .denied
         case .notAsked:
-            screen = await ScanCamera.requestAccess() ? (ScanCamera.isAvailable ? .camera : .unavailable) : .denied
+            // What the camera is for comes first; Continue asks (S1).
+            screen = .start
         case .allowed:
-            screen = ScanCamera.isAvailable ? .camera : .unavailable
+            screen = .camera
         }
+    }
+
+    /// Continue on Start a scan: iOS asks for the camera, then the scanner opens, or Camera access is off.
+    func continueToCamera() async {
+        screen = await ScanCamera.requestAccess() ? .camera : .denied
     }
 
     /// Pages from the camera, or one page taken again.
@@ -102,12 +119,17 @@ final class ScanSession {
             }
         }.value
         if let retaking, pages.indices.contains(retaking), let page = found.first {
+            remember()
             var replaced = page
             replaced.filter = pages[retaking].filter
             pages[retaking] = replaced
             selected = retaking
-            toast = ScanL10n.format("Page %lld retaken", retaking + 1)
+            say(ScanL10n.format("Page %lld retaken", retaking + 1), undo: true)
             self.retaking = nil
+            // The scanner may hand back more than one page: the others follow the retaken one, not lost.
+            if found.count > 1 {
+                pages.insert(contentsOf: found.dropFirst(), at: retaking + 1)
+            }
         } else {
             pages += found
             if found.count > 0 { selected = pages.count - found.count }
@@ -127,13 +149,16 @@ final class ScanSession {
     func move(from: Int, to: Int) {
         guard pages.indices.contains(from), pages.indices.contains(to), from != to else { return }
         let id = pages[from].id
+        remember()
         pages = ScanRules.move(pages, from: from, to: to)
         selected = pages.firstIndex { $0.id == id } ?? to
-        Announcer.say(ScanL10n.format("Page moved to %lld", selected + 1))
+        say(ScanL10n.format("Page moved to %lld", selected + 1), undo: true)
     }
 
     func rotate() {
+        remember()
         update { $0.turns = ScanRules.rotatedLeft($0.turns) }
+        say(ScanL10n.format("Page %lld rotated", selected + 1), undo: true)
     }
 
     func setFilter(_ filter: ScanFilter) {
@@ -143,23 +168,51 @@ final class ScanSession {
     /// The current page's filter on every page.
     func filterAll() {
         guard let filter = current?.filter else { return }
+        remember()
         for index in pages.indices where pages[index].filter != filter {
             pages[index].filter = filter
             renderPreview(pages[index])
         }
         sizeLine = nil
-        toast = ScanL10n.format("%@ on all %lld pages", filter.title, pages.count)
+        say(ScanL10n.format("%@ on all %lld pages", filter.title, pages.count), undo: true)
     }
 
     func delete() {
         guard pages.indices.contains(selected) else { return }
-        let removed = pages.remove(at: selected)
-        previews[removed.id] = nil
-        toast = ScanL10n.format("Page %lld deleted", selected + 1)
+        remember()
+        let number = selected + 1
+        pages.remove(at: selected)
+        // The preview stays until the toast's Undo is gone, so Undo shows the page at once.
         selected = min(selected, max(0, pages.count - 1))
         cropDraft = nil
         sizeLine = nil
-        if pages.isEmpty { screen = ScanCamera.isAvailable ? .camera : .review }
+        // The last page: the review stays, empty, with Undo (B2); the camera does not open on its own.
+        say(pages.isEmpty ? ScanL10n.tr("Last page deleted") : ScanL10n.format("Page %lld deleted", number), undo: true)
+    }
+
+    /// Keeps the pages as they are, for the next toast's Undo.
+    private func remember() {
+        undoPages = (pages, selected)
+    }
+
+    /// Shows `message` in the toast, with Undo when `undo`, and reads it out (VoiceOver).
+    private func say(_ message: String, undo: Bool) {
+        if !undo { undoPages = nil }
+        toast = message
+        Announcer.say(message)
+    }
+
+    /// Undo in the toast: the pages before the last change.
+    func undo() {
+        guard let before = undoPages else { return }
+        undoPages = nil
+        pages = before.pages
+        selected = min(before.selected, max(0, pages.count - 1))
+        cropDraft = nil
+        sizeLine = nil
+        toast = nil
+        // Rotation, filter and crop come back too: every page is drawn again.
+        pages.forEach(renderPreview)
     }
 
     func retake() {
@@ -198,7 +251,7 @@ final class ScanSession {
             if let found {
                 cropDraft = found
             } else {
-                toast = ScanL10n.tr("No page edges found. Drag the corners instead.")
+                say(ScanL10n.tr("No page edges found. Drag the corners instead."), undo: false)
             }
         }
     }
@@ -213,12 +266,13 @@ final class ScanSession {
 
     func finishCrop() {
         guard let draft = cropDraft, draft.isConvex else { return }
+        remember()
         update { page in
             page.quad = draft
             page.crop = draft == page.found ? .found : (draft.isWhole ? .whole : .hand)
         }
         cropDraft = nil
-        toast = ScanL10n.format("Crop saved for page %lld", selected + 1)
+        say(ScanL10n.format("Crop saved for page %lld", selected + 1), undo: true)
     }
 
     private func update(_ change: (inout ScanPage) -> Void) {

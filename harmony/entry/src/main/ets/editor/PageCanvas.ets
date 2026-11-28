@@ -53,8 +53,9 @@ import {
   ShapeTarget
 } from '../canvas/CanvasInput';
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
+import { holdEntries, holdEntryIsDanger, holdKindOf } from '../canvas/HoldMenu';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
-import { drawOrder, objectRect } from '../canvas/CanvasObjects';
+import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf } from '../canvas/CanvasObjects';
 import {
   drawItems,
   drawTemplateArt,
@@ -93,6 +94,7 @@ import {
   tickLabel
 } from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { hasOpenSum } from '../common/TextUtil';
 import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
 import { WetDraw, WetLayer } from '../canvas/WetLayer';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -113,7 +115,7 @@ import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/P
 import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
 import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
-import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { jStr, jStrs, parseJson } from '../canvas/CanvasObjects';
 import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
 import {
   AnswerBox,
@@ -134,7 +136,15 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkZoomWindowLook } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCardMarkLook,
+  InkEditBarLook,
+  InkLiveMathAnswerLook,
+  InkSelection,
+  InkZoomWindowLook
+} from 'inkdesign';
 import { ZOOM_HANDLE_VP, ZoomFrame, zoomFrameHit, ZoomWindow } from '../canvas/ZoomWindow';
 
 interface ScreenPoint {
@@ -276,6 +286,9 @@ export struct PageCanvas {
   @Prop @Watch('onRevision') revision: number = 0;
   /** The id of the text box being edited (drawn by the editor overlay instead). */
   @Prop @Watch('onRevision') editingId: string = '';
+  /** The live math Off tip is due: a sum ending in "=" was written while live math is off. */
+  onLiveMathTip: () => void = () => {
+  };
   onToast: (message: ResourceStr) => void = () => {
   };
   onStateChanged: () => void = () => {
@@ -302,6 +315,8 @@ export struct PageCanvas {
   onInsertImageAt: (x: number, y: number) => void = () => {
   };
   /** AUD-03: the dry layer replays these while a recording plays. */
+  /** Flow 14 S2: Ask first in the lasso bar (AI on, Ask about a selection on, an engine). */
+  @Prop askShown: boolean = false;
   @Prop replayActive: boolean = false;
   @Prop replayRec: string = '';
   @Prop replayMs: number = 0;
@@ -338,6 +353,11 @@ export struct PageCanvas {
   @StorageProp('inkstead.backgroundAt') @Watch('leftTheApp') backgroundAt: number = 0;
   /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
   @State private menuAt: number[] = [];
+  /** Flow 2 `e2-hold-*`: the held object's own menu at the spot (page point), its kind and state. */
+  @State private holdAt: number[] = [];
+  @State private holdKind: string = '';
+  @State private holdChecked: boolean = false;
+  private holdId: string = '';
   private longPressTimer: number = -1;
   /** A secondary mouse button went down: its touch draws nothing. */
   private secondaryClick: boolean = false;
@@ -452,6 +472,9 @@ export struct PageCanvas {
   @State private chipX: number = 0;
   @State private chipY: number = 0;
   @State private liveMath: LiveMathPage = noLiveMath();
+  private offTipTimer: number = -1;
+  /** The page whose live math could not be read, told once (until a read works again). */
+  private liveReadWarned: string = '';
   /** A tape strip opened or closed: its screen reader element says Covered or Revealed. */
   @State private tapeTick: number = 0;
   @State private liveCard: LiveMathLine | null = null;
@@ -747,6 +770,9 @@ export struct PageCanvas {
       if (this.menuAt.length === 2) {
         this.longPressMenu()
       }
+      if (this.holdAt.length === 2) {
+        this.holdMenu()
+      }
       if (this.playingVideo.length > 0) {
         this.videoPlayer()
       }
@@ -864,6 +890,10 @@ export struct PageCanvas {
 
   @Builder
   selectionActions() {
+    // Flow 14 S2 (Ali 2026-11-27): Ask first, with no "New" badge (the card and the More row introduce it).
+    if (this.askShown) {
+      this.barAction(IconPaths.sparkle, $r('app.string.ai_ask'), 'selectionAsk', () => this.onSelectionAction('ask'))
+    }
     // Each action says what it did, in the prototype's words (flow 2, Lasso).
     this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => {
       this.input?.cutSelection();
@@ -955,6 +985,8 @@ export struct PageCanvas {
       .padding({ left: 10, right: 10, top: 7, bottom: 7 })
       .borderRadius(8)
       .backgroundColor(this.lassoRect === rect ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.lassoRect === rect))
+      .accessibilitySelected(this.lassoRect === rect)
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .id(rect ? 'lassoRect' : 'lassoFree')
@@ -1037,6 +1069,12 @@ export struct PageCanvas {
         .onClick(() => this.onSelectionAction('occlusion'))
         .id('selectionOcclusion')
       if (hasNativeMath()) {
+        // Formula T6: a formula read from handwriting goes back to its strokes, which stayed on the page.
+        if (this.formulaHasInk()) {
+          MenuItem({ content: $r('app.string.math_back_to_handwriting') })
+            .onClick(() => this.onSelectionAction('backToInk'))
+            .id('selectionBackToInk')
+        }
         MenuItem({ content: $r('app.string.math_math') })
           .onClick(() => this.onSelectionAction('math'))
       }
@@ -2777,6 +2815,165 @@ export struct PageCanvas {
     this.label(ctx, `${shownAngle(pose.angleDeg)}°`, mx / n, my / n);
   }
 
+  /** One formula selected whose strokes are still on the page (Formula T6). */
+  private formulaHasInk(): boolean {
+    const c = this.controller;
+    const sel = this.input?.selection;
+    if (c === undefined || sel === undefined || sel.strokes.length > 0 || sel.objects.length !== 1) {
+      return false;
+    }
+    const o = c.canvas.objectById(sel.objects[0]);
+    if (o === undefined) {
+      return false;
+    }
+    const json = parseJson(o.json);
+    return jStr(json, 'type', '') === 'math' && c.strokesById(jStrs(json, 'fromStrokes')).length > 0;
+  }
+
+  /**
+   * Flow 2 `e2-hold-*`: a held object's menu at the spot. Text box: Edit text, Copy, Duplicate; table: Add row, Add
+   * column, Copy; link: Open, Edit link…, Copy link, Remove link; checkbox: Check or Uncheck; sticker: Copy,
+   * Duplicate, Bring to front; image: Cut, Copy, Duplicate, Add link, Bring to front. Delete last, in red.
+   */
+  @Builder
+  holdMenu() {
+    Column() {
+      ForEach(holdEntries(this.holdKind, this.holdChecked), (id: string, i: number) => {
+        if (id === '-') {
+          Divider().color(this.c().outline).margin({ top: Spacing.s1, bottom: Spacing.s1 })
+        } else {
+          Row({ space: Spacing.s3 }) {
+            Text(this.holdLabel(id))
+              .fontSize(TypeSize.callout)
+              .fontColor(holdEntryIsDanger(id) ? this.c().danger : this.c().onSurface)
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .constraintSize({ minHeight: Size.hitTarget })
+          .padding({ left: Spacing.s3, right: Spacing.s3 })
+          .borderRadius(Radius.s)
+          .onClick(() => this.holdAction(id))
+          .accessibilityText(this.holdLabel(id))
+          .id(`hold-${id}`)
+        }
+      }, (id: string, i: number) => `${i}|${id}`)
+    }
+    .width(230)
+    .padding(Spacing.s1)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.m }) // outline-ok: a menu container
+    .position({ x: Math.max(8, Math.min(this.viewW - 238, this.holdAt[0] * this.viewScale + this.ox - 115)),
+      y: Math.max(8, this.holdAt[1] * this.viewScale + this.oy + 24) })
+    .accessibilityText($r('app.string.canvas_hold_menu'))
+    .id('holdMenu')
+  }
+
+  private holdLabel(id: string): Resource {
+    switch (id) {
+      case 'editText':
+        return $r('app.string.canvas_hold_edit_text');
+      case 'copy':
+        return $r('app.string.canvas_copy');
+      case 'cut':
+        return $r('app.string.canvas_cut');
+      case 'duplicate':
+        return $r('app.string.canvas_duplicate');
+      case 'addRow':
+        return $r('app.string.canvas_hold_add_row');
+      case 'addColumn':
+        return $r('app.string.canvas_hold_add_column');
+      case 'open':
+        return $r('app.string.canvas_hold_open');
+      case 'editLink':
+        return $r('app.string.canvas_hold_edit_link');
+      case 'copyLink':
+        return $r('app.string.canvas_hold_copy_link');
+      case 'removeLink':
+        return $r('app.string.canvas_hold_remove_link');
+      case 'check':
+        return $r('app.string.canvas_hold_check');
+      case 'uncheck':
+        return $r('app.string.canvas_hold_uncheck');
+      case 'bringFront':
+        return $r('app.string.canvas_bring_front');
+      case 'addLink':
+        return $r('app.string.canvas_add_link');
+      default:
+        return $r('app.string.delete');
+    }
+  }
+
+  /** What a held object's menu entry does; the selection is that object. */
+  private holdAction(id: string): void {
+    this.holdAt = [];
+    const c = this.controller;
+    const input = this.input;
+    if (c === undefined || input === undefined) {
+      return;
+    }
+    const o = c.canvas.objects.find((x: CanvasObject) => x.id === this.holdId);
+    if (o === undefined) {
+      return;
+    }
+    switch (id) {
+      case 'editText':
+        this.onOpenObject(o, this.viewRectOf(objectRect(o)), '');
+        break;
+      case 'copy':
+        input.copySelection();
+        break;
+      case 'cut':
+        input.cutSelection();
+        break;
+      case 'duplicate':
+        input.duplicateSelection();
+        break;
+      case 'addRow':
+      case 'addColumn': {
+        // One at the end, then the table opens for typing in it.
+        const t = tableOf(parseJson(o.json));
+        const row = id === 'addRow';
+        c.canvas.tableEdit(o.id, row ? 'insertRow' : 'insertCol', row ? t.rows.length : t.cols.length, 0);
+        const fresh = c.canvas.objects.find((x: CanvasObject) => x.id === o.id);
+        if (fresh !== undefined) {
+          const ft = tableOf(parseJson(fresh.json));
+          if (ft.rows.length > 0 && ft.cols.length > 0) {
+            this.onOpenObject(fresh, this.viewRectOf(objectRect(fresh)),
+              row ? ft.cellKey(ft.rows.length - 1, 0) : ft.cellKey(0, ft.cols.length - 1));
+          }
+        }
+        break;
+      }
+      case 'open': {
+        const target = linkTargetOf(o, parseJson(o.json));
+        if (target.length > 0) {
+          this.onFollowLink(target);
+        }
+        break;
+      }
+      case 'editLink':
+      case 'addLink':
+        this.onSelectionAction('link');
+        break;
+      case 'copyLink':
+        copyText(linkTargetOf(o, parseJson(o.json)));
+        break;
+      case 'check':
+      case 'uncheck':
+        c.canvas.toggleCheckbox(o.id);
+        break;
+      case 'bringFront':
+        input.arrange('front');
+        break;
+      default:
+        // Delete, and Remove link (the link goes; the words stay as ink).
+        input.deleteSelection();
+        break;
+    }
+    this.onStateChanged();
+    this.redrawAll();
+  }
+
   /** A long press on an empty spot: Paste (when there is something), Text box, Image, Table (#203). */
   @Builder
   longPressMenu() {
@@ -2790,7 +2987,7 @@ export struct PageCanvas {
     }
     .padding(Spacing.s1)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.m })
+    .border({ width: 1, color: this.c().outline, radius: Radius.m }) // outline-ok: a menu container
     .position({ x: Math.max(8, this.menuAt[0] * this.viewScale + this.ox - 120),
       y: Math.max(8, this.menuAt[1] * this.viewScale + this.oy - Size.hitTarget - 16) })
     .id('longPressMenu')
@@ -2842,6 +3039,8 @@ export struct PageCanvas {
         this.onPointerDown();
         this.pasteAt = [];
         this.menuAt = [];
+        // A tap elsewhere closes the held object's menu and keeps the selection.
+        this.holdAt = [];
         if (this.pointerOf.size === 0) {
           // A new hand on the page: the settings as they are now (a change applies at once).
           this.applyTouchRules();
@@ -3217,6 +3416,7 @@ export struct PageCanvas {
   /** Reads the page's live math again about a second after the pen lifts (AUD-21). */
   private scheduleLiveMath(): void {
     if (!this.liveMath.on) {
+      this.scheduleOffTip();
       return;
     }
     if (this.liveTimer >= 0) {
@@ -3225,6 +3425,44 @@ export struct PageCanvas {
     this.liveTimer = setTimeout(() => {
       this.liveTimer = -1;
       this.refreshLiveMath(true);
+    }, LIVE_MATH_DELAY_MS);
+  }
+
+  /**
+   * The live math Off tip (live-math-answer "Off tip", owner 27 Nov 2026): with live math off, the first sum ending
+   * in "=" offers to turn it on, once per device and not with tips off. The page is read only while the tip can
+   * still show.
+   */
+  private scheduleOffTip(): void {
+    if (!DeviceSettings.tips.canShow('liveMathOff')) {
+      return;
+    }
+    if (this.offTipTimer >= 0) {
+      clearTimeout(this.offTipTimer);
+    }
+    this.offTipTimer = setTimeout(() => {
+      this.offTipTimer = -1;
+      const page = this.controller?.page;
+      if (page === undefined || this.liveMath.on || !DeviceSettings.tips.canShow('liveMathOff')) {
+        return;
+      }
+      readPageForSearch(page).then((ok: boolean) => {
+        if (!ok || this.controller?.page !== page || this.liveMath.on) {
+          return;
+        }
+        let text = '';
+        try {
+          const stored = page.recognizedText(true);
+          text = stored === null ? '' : stored.text;
+        } catch (e) {
+          text = '';
+        }
+        if (hasOpenSum(text)) {
+          this.onLiveMathTip();
+        }
+      }).catch(() => {
+        // No tip this time.
+      });
     }, LIVE_MATH_DELAY_MS);
   }
 
@@ -3245,9 +3483,17 @@ export struct PageCanvas {
       on = false;
     }
     const read: Promise<boolean> = on && recognize ? readPageForSearch(page) : Promise.resolve(true);
-    read.then(() => {
+    read.then((readOk: boolean) => {
       if (run !== this.liveRun || this.controller?.page !== page) {
         return;
+      }
+      // The kit could not read the page: say so once for this page instead of keeping quiet (the next pen-up tries
+      // again). The live-math-answer element has no state for this yet, so it is the toast.
+      if (!readOk && this.liveReadWarned !== id) {
+        this.liveReadWarned = id;
+        this.onToast($r('app.string.live_math_not_read'));
+      } else if (readOk && this.liveReadWarned === id) {
+        this.liveReadWarned = '';
       }
       let result = noLiveMath();
       try {
@@ -3320,7 +3566,8 @@ export struct PageCanvas {
         ctx.lineWidth = 2 / this.viewScale;
         ctx.strokeRect(x - 5, base - size - 2, w + 10, size * 1.35);
       }
-      ctx.fillStyle = error ? colors.warning : 'rgba(47,111,196,0.8)';
+      // Ali's decision 5: the answer in ink blue (live-math-answer-answer), in the UI font (the system sans).
+      ctx.fillStyle = error ? colors.warning : InkLiveMathAnswerLook.of(colors).answer;
       ctx.fillText(l.answer, x, base);
       if (error) {
         // Errors A1: a dotted underline in the warning color.
@@ -3431,7 +3678,7 @@ export struct PageCanvas {
     .padding({ left: 14, right: 14, top: 8, bottom: 8 })
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(Radius.full)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .margin({ top: Spacing.s3 })
     .hitTestBehavior(HitTestMode.Transparent)
     .accessibilityLevel('yes')
@@ -3452,7 +3699,7 @@ export struct PageCanvas {
     .padding({ left: 12, right: 12, top: 7, bottom: 7 })
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(999)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .shadow({ radius: 12, color: 'rgba(16,32,34,0.14)', offsetY: 4 })
     .position({ x: Math.max(8, Math.min(this.viewW - 188, this.chipX - 90)), y: Math.max(8, this.chipY - 64) })
     .hitTestBehavior(HitTestMode.None)
@@ -3524,7 +3771,7 @@ export struct PageCanvas {
     .padding(16)
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(14)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a card container
     .shadow({ radius: 16, color: 'rgba(16,32,34,0.16)', offsetY: 6 })
     .position({ x: this.liveCardX, y: this.liveCardY })
     .translate({ y: this.liveCardAbove ? '-100%' : 0 })
@@ -4089,6 +4336,14 @@ export struct PageCanvas {
       sel.objects = [top.id];
       input.setSelection(sel);
       this.redrawWet();
+      // Flow 2 (decision 9): its own menu at the spot, per kind; the object stays selected.
+      const kind = holdKindOf(top.kind);
+      if (kind.length > 0) {
+        this.holdId = top.id;
+        this.holdKind = kind;
+        this.holdChecked = top.kind === 'checkbox' && checkboxOf(parseJson(top.json)).checked;
+        this.holdAt = [p.x, p.y];
+      }
       return;
     }
     if (input.hasSelection() && this.hitsSelection(sx, sy)) {

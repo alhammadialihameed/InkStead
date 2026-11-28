@@ -975,6 +975,10 @@
     {
       "name": "whiteboard_hint",
       "value": "لوحة بلا حدود للمخططات والأفكار"
+    },
+    {
+      "name": "phone_pen_hold",
+      "value": "%s، اضغط مطولًا للأدوات"
     }
   ]
 }

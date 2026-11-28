@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.tasks
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.knowledge.TaskItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSettingsValueRow
+import java.time.LocalDate
+
+/**
+ * The task inspector (flow 9, Ali 2026-11-27 T2): a tap on a task shows it whole. A side panel on tablets and a bottom
+ * sheet on phones: the box and its text (for handwriting the ink with "Read as" and Correct the reading), Date, Remind
+ * me, Repeat and Priority (each opens the date and reminder picker), the tags and projects, the line in todo.txt, where
+ * the date is kept, and Open page / Open note / Show in todo.txt with Mark as done.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TaskInspector(
+    repository: InkRepository,
+    task: TaskItem,
+    today: LocalDate,
+    wide: Boolean,
+    onClose: () -> Unit,
+    onToggle: () -> Unit,
+    onDate: () -> Unit,
+    onCorrect: () -> Unit,
+    onOpenPath: (String, Int?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    if (wide) {
+        Surface(
+            color = ink.surfaceRaised,
+            shadowElevation = 8.dp,
+            modifier = modifier.width(360.dp).fillMaxHeight().testTag("taskInspector"),
+        ) {
+            Column(Modifier.fillMaxHeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s1, top = Spacing.s2)) {
+                    Text(
+                        stringResource(R.string.kb_task),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ink.onSurface,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("taskInspectorClose"), tint = ink.onSurface)
+                }
+                HorizontalDivider(color = ink.outline)
+                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath)
+            }
+        }
+    } else {
+        InkBottomSheet(onDismissRequest = onClose, modifier = Modifier.testTag("taskInspector")) {
+            Text(
+                stringResource(R.string.kb_task),
+                style = MaterialTheme.typography.titleMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.s4).semantics { heading() },
+            )
+            InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.InspectorBody(
+    repository: InkRepository,
+    task: TaskItem,
+    today: LocalDate,
+    onClose: () -> Unit,
+    onToggle: () -> Unit,
+    onDate: () -> Unit,
+    onCorrect: () -> Unit,
+    onOpenPath: (String, Int?) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val notebook = task.source == "notebook"
+    val todo = task.source == "todotxt"
+    val text = TaskDisplay.text(task)
+    // A handwritten task's ink, cut from its page.
+    val heightPx = with(LocalDensity.current) { 40.dp.roundToPx() }
+    val darkInk = if (ink.surface.luminance() < 0.5f) ink.onSurface.toArgb() else null
+    var crop by remember(task.id) { mutableStateOf<TaskInk.Crop?>(null) }
+    // The line as todo.txt has it.
+    var raw by remember(task.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(task.id, repository.revision, darkInk) {
+        if (notebook) {
+            crop = withContext(Dispatchers.IO) { runCatching { TaskInk.crop(repository, task, repository.revision, heightPx, false, darkInk) }.getOrNull() }
+        } else if (todo) {
+            raw = withContext(Dispatchers.IO) {
+                runCatching { TextFiles.read(repository.library, task.path).split('\n').getOrNull(task.line)?.removeSuffix("\r") }.getOrNull()
+            }
+        }
+    }
+    val due = TaskGroups.dateOf(task)
+    val none = stringResource(R.string.kb_none)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3),
+    ) {
+        Column(Modifier.padding(horizontal = Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+            val bitmap = crop?.bitmap
+            if (notebook && bitmap != null) {
+                Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.kb_correct_ink), modifier = Modifier.heightIn(max = 48.dp).testTag("taskInspectorInk"))
+                Text(stringResource(R.string.kb_read_as, text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                InkButton(stringResource(R.string.kb_correct_title), onCorrect, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("taskInspectorCorrect"))
+            } else {
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.testTag("taskInspectorText"))
+            }
+        }
+        HorizontalDivider(color = ink.outline)
+        InkSettingsValueRow(
+            stringResource(R.string.kb_date),
+            due?.let { TaskDisplay.due(context, it, today) } ?: none,
+            onDate,
+            modifier = Modifier.testTag("taskInspectorDate"),
+        )
+        InkSettingsValueRow(
+            stringResource(R.string.kb_remind_me),
+            TaskDates.reminderLabel(task.reminder, due) { TaskDisplay.weekday(it) } ?: none,
+            onDate,
+        )
+        InkSettingsValueRow(
+            stringResource(R.string.kb_repeat),
+            task.recurrence?.takeIf { it.isNotBlank() }?.let { repeatLabel(task.source, it) } ?: none,
+            onDate,
+        )
+        InkSettingsValueRow(stringResource(R.string.kb_priority), priorityName(task.priority) ?: none, onDate)
+        val tags = task.tags.map { "#$it" } + TaskDisplay.extras(task)
+        if (tags.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
+                Text(stringResource(R.string.kb_tags_and_projects), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                Text(tags.joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+            }
+        }
+        if (todo) {
+            Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
+                Text(stringResource(R.string.kb_in_file_line, TaskDisplay.lineNumber(task.line)), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                raw?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = ink.onSurface,
+                        modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken).padding(Spacing.s2).testTag("taskInspectorRaw"),
+                    )
+                }
+            }
+        }
+        val note = when {
+            notebook -> stringResource(R.string.kb_inspector_note_notebook)
+            todo -> stringResource(R.string.kb_inspector_note_todo)
+            else -> null
+        }
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4)) }
+    }
+    HorizontalDivider(color = ink.outline)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+    ) {
+        val page = if (notebook) (crop?.page ?: TaskInk.pageOf(task)) else null
+        val openLabel = when {
+            notebook && page != null -> stringResource(R.string.kb_open_page, page)
+            notebook -> stringResource(R.string.kb_open_notebook)
+            todo -> stringResource(R.string.kb_show_in_todo)
+            else -> stringResource(R.string.kb_open_note)
+        }
+        InkButton(openLabel, {
+                onClose()
+                onOpenPath(task.path, task.line)
+            }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("taskInspectorOpen"))
+        Spacer(Modifier.weight(1f))
+        InkButton(stringResource(if (task.done) R.string.kb_mark_open else R.string.kb_mark_done), onToggle, modifier = Modifier.testTag("taskInspectorDone"))
+    }
+}

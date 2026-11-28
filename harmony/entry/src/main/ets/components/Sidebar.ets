@@ -4,8 +4,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryFolder, LibraryItem, TaskItem } from 'libinkstead_ohos.so';
 import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_END, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
+import { common } from '@kit.AbilityKit';
+import { AppSettings } from '../common/AppSettings';
+import { bumpLibrary } from '../common/Breakpoints';
 import { TagNode, tagTree } from '../common/TextUtil';
-import { errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries } from '../core/CoreBridge';
+import { LibraryDrag } from './ItemSource';
+import {
+  errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries, switchLibrary
+} from '../core/CoreBridge';
 import { CollabCenter } from '../collab/CollabCenter';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
@@ -21,7 +27,14 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
-import { InkSectionHeader, InkSectionHeaderKind, InkSidebarLook, InkSidebarRow, InkToolbarButton } from 'inkdesign';
+import {
+  InkSectionHeader,
+  InkSectionHeaderKind,
+  InkSelection,
+  InkSidebarLook,
+  InkSidebarRow,
+  InkToolbarButton
+} from 'inkdesign';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -51,9 +64,9 @@ class SidebarView {
 }
 
 /**
- * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
- * tree, Tags with the tag tree, the open library and sharing it, Voice notes, Study, Tasks, Trash,
- * then the sync status card and the settings gear at the bottom.
+ * The app sidebar (flow 1): the library switcher, search field, Recent, Pinned, All notes, the folder tree, then
+ * under More: Tags with the tag tree, Voice notes, Study, Tasks with its saved views, Today, Trash; the sync status
+ * card and the settings gear at the bottom.
  */
 @Component
 export struct Sidebar {
@@ -68,8 +81,13 @@ export struct Sidebar {
   /** M8: "My library" or the name of the shared library that is open; '' without sharing. */
   @State openLibraryName: string = '';
   @State ownLibraryOpen: boolean = true;
+  /** The library switcher's menu, and the other libraries it lists. */
+  @State switcherShown: boolean = false;
+  @State otherLibraries: LibraryFolder[] = [];
   /** The open folders; a new array on every change, so the chevrons follow it. */
   @State expanded: string[] = [];
+  /** The folder a library drag is over (flow 1 `drag-move`). */
+  @State dropTarget: string = '';
   /** Flow 1: counts beside All notes (what its grid shows) and Pinned. */
   @State allCount: number = -1;
   @State pinnedCount: number = 0;
@@ -160,6 +178,9 @@ export struct Sidebar {
     Column() {
       Scroll() {
         Column() {
+          if (this.openLibraryName.length > 0) {
+            this.librarySwitcher()
+          }
           this.searchField()
           ForEach(SIDEBAR_TOP, (item: NavItem) => {
             this.navRow(item)
@@ -179,13 +200,12 @@ export struct Sidebar {
           }, (row: FolderRow) =>
             `${row.item.path}|${row.item.childCount}|${row.item.color ?? ''}|${row.item.symbol ?? ''}`)
 
+          // Flow 1 sidebar (decided 26 Nov 2026): a "More" header over Tags and the places after it.
+          this.sectionHeader($r('app.string.lib4_more_header'))
           this.navRow({ id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag })
           ForEach(this.tagRows, (t: TagNode) => {
             this.tagRow(t)
           }, (t: TagNode) => `${t.tag}|${t.count}`)
-          if (this.openLibraryName.length > 0) {
-            this.librariesBlock()
-          }
 
           ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
             this.navRow(item)
@@ -218,19 +238,79 @@ export struct Sidebar {
     .id('sidebar')
   }
 
-  /** design/app-frame.md: which library is open and sharing it, under Tags on every platform. */
+  /**
+   * Flow 1 `library-switch` (decided 26 Nov 2026): the sidebar's top row names the open library; it opens a menu of
+   * the libraries on this device and Manage libraries…, which opens Sync › Libraries.
+   */
   @Builder
-  librariesBlock() {
-    this.actionRow(this.ownLibraryOpen ? IconPaths.notebook : IconPaths.folder,
-      this.ownLibraryOpen || this.openLibraryName === '-' ? $r('app.string.collab_my_library') : this.openLibraryName,
-      'sidebarLibraries', () => this.onOpenLibraries())
-    this.actionRow(IconPaths.plus, $r('app.string.collab_share_entry'), 'sidebarShare',
-      () => CollabCenter.openShareSheet())
+  librarySwitcher() {
+    Column() {
+      InkSidebarRow({
+        icon: this.ownLibraryOpen ? IconPaths.notebook : IconPaths.folder,
+        label: this.openLibraryLabel(),
+        controlId: 'librarySwitcher',
+        onTap: () => {
+          this.otherLibraries = this.readOtherLibraries();
+          this.switcherShown = true;
+        }
+      })
+    }
+    .margin({ bottom: Spacing.s2 })
+    .bindMenu(this.switcherShown, this.switcherMenu(), {
+      onDisappear: () => {
+        this.switcherShown = false;
+      }
+    })
   }
 
   @Builder
-  actionRow(icon: string, label: ResourceStr, id: string, action: () => void) {
-    InkSidebarRow({ icon: icon, label: label, controlId: id, onTap: action })
+  switcherMenu() {
+    Menu() {
+      MenuItemGroup({ header: $r('app.string.lib4_libraries') }) {
+        MenuItem({ content: $r('app.string.collab_my_library') })
+          .selected(this.ownLibraryOpen)
+          .selectIcon(true)
+          .onClick(() => this.openLibrary(homeLibraryPath(getContext(this))))
+        ForEach(this.otherLibraries, (f: LibraryFolder) => {
+          MenuItem({ content: f.name.length > 0 ? f.name : f.path })
+            .selected(!this.ownLibraryOpen && f.path === libraryRootPath())
+            .selectIcon(true)
+            .onClick(() => this.openLibrary(f.path))
+        }, (f: LibraryFolder) => f.path)
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.lib4_manage_libraries') })
+          .onClick(() => this.onOpenLibraries())
+          .id('manageLibraries')
+      }
+    }
+  }
+
+  private openLibraryLabel(): ResourceStr {
+    return this.ownLibraryOpen || this.openLibraryName === '-' ? $r('app.string.collab_my_library') :
+      this.openLibraryName;
+  }
+
+  private readOtherLibraries(): LibraryFolder[] {
+    try {
+      return sharedLibraries(getContext(this));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Switches to the library in `path` (as Sync › Libraries does); nothing when it is open already. */
+  private openLibrary(path: string): void {
+    if (path === libraryRootPath() || !isNativeLibrary()) {
+      return;
+    }
+    const context = getContext(this);
+    try {
+      switchLibrary(context, path);
+      CollabCenter.librarySwitched(context);
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'switch library failed: %{public}s', errorText(e));
+    }
   }
 
   @Builder
@@ -327,6 +407,19 @@ export struct Sidebar {
       }
     }
     }
+    .borderRadius(Radius.m)
+    .backgroundColor(this.dropTarget === row.item.path ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.dropTarget === row.item.path))
+    // Flow 1 `drag-move`: library tiles drop on a folder; the folder under them is highlighted.
+    .onDragEnter(() => {
+      this.dropTarget = LibraryDrag.movableInto(row.item.path).length > 0 ? row.item.path : '';
+    })
+    .onDragLeave(() => {
+      if (this.dropTarget === row.item.path) {
+        this.dropTarget = '';
+      }
+    })
+    .onDrop(() => this.dropInto(row.item))
     .transition(InkMotion.fade(Motion.disclosure))
   }
 
@@ -338,6 +431,39 @@ export struct Sidebar {
       return `${this.openTasks}`;
     }
     return id === 'pinned' && this.pinnedCount > 0 ? `${this.pinnedCount}` : '';
+  }
+
+  /** Moves what was dragged into `folder`; the toast names where it went. */
+  private dropInto(folder: LibraryItem): void {
+    this.dropTarget = '';
+    const paths = LibraryDrag.movableInto(folder.path);
+    LibraryDrag.paths = [];
+    if (paths.length === 0) {
+      return;
+    }
+    const api = LibraryApi.of(getContext(this) as common.UIAbilityContext);
+    let moved = 0;
+    paths.forEach((p: string) => {
+      try {
+        api.move(p, folder.path);
+        moved++;
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'drop move failed: %{public}s', JSON.stringify(e));
+      }
+    });
+    if (moved === 0) {
+      return;
+    }
+    bumpLibrary();
+    AppStorage.setOrCreate<number>('inkstead.libraryDropped', Date.now());
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: moved === 1 ? $r('app.string.lib4_moved_to', isolate(folder.name)) :
+          $r('app.string.lib4_moved_many_to', moved.toLocaleString(AppSettings.localeTag()), isolate(folder.name))
+      });
+    } catch (e) {
+      // Toasts are best effort.
+    }
   }
 
   private isOpen(path: string): boolean {

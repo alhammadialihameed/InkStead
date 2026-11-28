@@ -19,7 +19,7 @@
     <string name="settings">Instellingen</string>
     <string name="back">Terug</string>
     <string name="open_sidebar">Zijbalk openen</string>
-    <string name="quick_open">Snel openen</string>
+    <string name="quick_open">Snel wisselen</string>
     <string name="expand">Uitklappen</string>
     <string name="collapse">Inklappen</string>
     <string name="sync_status_up_to_date">Bijgewerkt</string>
@@ -64,13 +64,13 @@
     <string name="library_retry">Opnieuw proberen</string>
     <string name="empty_library">Hier staat nog niets. Begin met schrijven.</string>
     <string name="empty_folder">Deze map is leeg.</string>
-    <string name="empty_recent">Notities die je opent, verschijnen hier.</string>
+    <string name="empty_recent">Nog niets geopend</string>
     <string name="empty_pinned">Zet notities vast om ze hier te zien.</string>
     <string name="empty_tags">Gebruik #tags in je notities.</string>
     <string name="empty_trash">De prullenbak is leeg.</string>
     <string name="sort">Sorteren</string>
     <string name="sort_name">Naam</string>
-    <string name="sort_modified">Gewijzigd</string>
+    <string name="sort_modified">Datum bewerkt</string>
     <string name="sort_created">Gemaakt</string>
     <string name="sort_size">Grootte</string>
     <string name="sort_kind">Soort</string>
@@ -83,11 +83,11 @@
     <string name="action_rename">Naam wijzigen</string>
     <string name="action_move">Verplaatsen naar…</string>
     <string name="action_trash">Naar prullenbak</string>
-    <string name="move_title">%1$s verplaatsen</string>
+    <string name="move_title">“%1$s” verplaatsen</string>
     <string name="move_here">Hierheen verplaatsen</string>
     <string name="move_up">Eén map omhoog</string>
     <string name="move_no_folders">Er zijn nog geen mappen.</string>
-    <string name="toast_moved_to_trash">%1$s naar de prullenbak verplaatst</string>
+    <string name="toast_moved_to_trash">“%1$s” naar de prullenbak verplaatst</string>
     <string name="toast_action_failed">Dat is niet gelukt. Er is niets veranderd.</string>
     <string name="toast_cannot_open">Inkstead kan dit item nog niet openen.</string>
     <string name="toast_import_failed">%1$d bestanden konden niet worden geïmporteerd.</string>
@@ -113,8 +113,8 @@
     <string name="filter_notes">Notities</string>
     <string name="filter_notebooks">Notitieboeken</string>
     <string name="filter_files">Bestanden</string>
-    <string name="quick_switcher_placeholder">Zoek een notitie op naam</string>
-    <string name="create_note_named">Notitie %1$s maken</string>
+    <string name="quick_switcher_placeholder">Ga naar een notitie, notitieboek of map</string>
+    <string name="create_note_named">Notitie ‘%1$s’ maken</string>
 
     <!-- Markdown editor -->
     <string name="note_error">Deze notitie kon niet worden geopend.</string>
@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">De notitie kon niet worden bewaard. Je tekst staat er nog.</string>
     <string name="view_mode">Weergave</string>
     <string name="view_source">Bron</string>
-    <string name="view_live">Live voorbeeld</string>
+    <string name="view_live">Live</string>
     <string name="view_reading">Lezen</string>
     <string name="note_info">Notitie-info</string>
     <string name="outline">Overzicht</string>
@@ -144,9 +144,9 @@
     <string name="format_highlight">Markeren</string>
     <string name="format_code">Code</string>
     <string name="format_link">Link</string>
-    <string name="format_wikilink">Naar een notitie linken</string>
-    <string name="format_task">Takenlijst</string>
-    <string name="format_bullets">Opsomming</string>
+    <string name="format_wikilink">Link</string>
+    <string name="format_task">Checklist</string>
+    <string name="format_bullets">Lijst</string>
     <string name="format_numbers">Genummerde lijst</string>
     <string name="format_quote">Citaat</string>
 
@@ -318,8 +318,8 @@
     <string name="sync_turn_off_text">Dit apparaat stopt met wijzigingen sturen en ontvangen. Je notities blijven hier als bestanden, en je andere apparaten blijven synchroniseren.</string>
     <string name="sync_turn_off_confirm">Uitzetten</string>
     <string name="recovery_title">Je herstelcode</string>
-    <string name="recovery_text">Als alle apparaten weg zijn, is deze code de enige weg terug naar je notities. Niemand anders heeft hem, ook de server niet. Schrijf hem op of bewaar hem in een wachtwoordbeheerder.</string>
-    <string name="recovery_warning">Zonder deze code en zonder je apparaten kan niemand je notities op de server lezen. Jij niet, en wij ook niet.</string>
+    <string name="recovery_text">Als je al je apparaten kwijtraakt, is deze code de enige weg terug naar je notities. Schrijf hem op en bewaar hem bij je belangrijke papieren, of sla hem op in je wachtwoordbeheerder.</string>
+    <string name="recovery_warning">Iedereen met deze code en het adres van je server kan je notities lezen. Bewaar hem ergens anders dan op dit apparaat.</string>
     <string name="recovery_copy">Kopiëren</string>
     <string name="recovery_copied">Herstelcode gekopieerd</string>
     <string name="recovery_saved">Ik heb hem bewaard</string>
@@ -434,14 +434,14 @@
     <string name="cloud_connect">Koppelen</string>
     <string name="cloud_disconnect">Ontkoppelen</string>
     <string name="cloud_disconnect_title">%1$s ontkoppelen?</string>
-    <string name="cloud_disconnect_text">Dit apparaat synchroniseert niet meer via %1$s. Je notities blijven hier, en de Inkstead-map in %1$s kun je gewoon verwijderen.</string>
+    <string name="cloud_disconnect_text">Dit apparaat synchroniseert niet meer via %1$s. Je andere apparaten synchroniseren nog via de Inkstead-map daar, dus laat die map staan. Je notities blijven hier.</string>
     <string name="wifi_intro">Je apparaten synchroniseren rechtstreeks met elkaar als ze op hetzelfde wifi zitten. Geen server en geen internet nodig.</string>
     <string name="lan_title">Hetzelfde wifi</string>
     <string name="lan_detail">Rechtstreeks synchroniseren met je apparaten in de buurt</string>
     <string name="lan_none">Geen apparaten gevonden op dit netwerk</string>
     <string name="lan_peer_connected">Verbonden</string>
     <string name="lan_peer_found">Gevonden</string>
-    <string name="transports_title">Hoe deze bibliotheek synchroniseert</string>
+    <string name="transports_title">Methode wijzigen</string>
     <string name="sync_detail_transports">Via</string>
     <string name="transports_none">Nu niets</string>
     <string name="server_reachable">Verbonden</string>
@@ -468,14 +468,14 @@
     <string name="doc_continue">Doorgaan</string>
     <string name="doc_copied">Gekopieerd</string>
     <string name="doc_copy">Kopiëren</string>
-    <string name="doc_export_title">PDF exporteren</string>
+    <string name="doc_export_title">Exporteren als pdf</string>
     <string name="doc_export_action">Exporteren</string>
     <string name="doc_export_flattened">Samengevoegd</string>
-    <string name="doc_export_flattened_hint">Inkt en markeringen worden deel van de pagina’s. Ziet er overal hetzelfde uit.</string>
-    <string name="doc_export_layers">Met lagen</string>
-    <string name="doc_export_layers_hint">Inkt en markeringen blijven annotaties die andere apps kunnen bewerken.</string>
-    <string name="doc_export_original">Origineel</string>
-    <string name="doc_export_original_hint">Het bestand zoals je het importeerde, zonder je aantekeningen.</string>
+    <string name="doc_export_flattened_hint">Je markeringen worden deel van de pagina’s. Ziet er in elke app hetzelfde uit.</string>
+    <string name="doc_export_layers">Met annotatielagen</string>
+    <string name="doc_export_layers_hint">Markeringen blijven bewerkbaar in andere pdf-apps.</string>
+    <string name="doc_export_original">Alleen het origineel</string>
+    <string name="doc_export_original_hint">De pdf zoals je die importeerde, zonder je markeringen.</string>
     <string name="doc_export_save_next">Naast het origineel bewaren</string>
     <string name="doc_export_share">Delen</string>
     <string name="doc_field_on">Aangevinkt</string>
@@ -732,4 +732,11 @@
     <!-- The show and hide button of a password field. -->
     <string name="password_show">Tonen</string>
     <string name="password_hide">Verbergen</string>
+    <string name="search_nothing_detail">Controleer de spelling, probeer een andere bron of haal een filter weg.</string>
+    <string name="search_results_in_items">%1$s in %2$s</string>
+    <plurals name="search_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="settings_language_footer">De app wisselt meteen van taal. Menu\'s van het systeem volgen na de volgende start.</string>
 </resources>

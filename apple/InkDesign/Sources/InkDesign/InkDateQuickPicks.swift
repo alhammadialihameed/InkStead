@@ -15,6 +15,7 @@ public struct InkDateQuickPicks<Value: Hashable>: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     public init(selection: Binding<Value?>, picks: [InkSegment<Value>]) {
@@ -23,7 +24,7 @@ public struct InkDateQuickPicks<Value: Hashable>: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         // Picks flow onto as many lines as they need; at large sizes one per line.
         InkFlowLayout(spacing: Tokens.Spacing.s2) {
             ForEach(Array(picks.enumerated()), id: \.element.id) { index, pick in
@@ -167,14 +168,75 @@ private struct InkQuickPickButton: ButtonStyle {
 }
 
 /// Lays its children out in lines, left to right (right to left in Arabic), wrapping when a line is full.
+/// Two views on one line when both fit at their ideal width, their first baselines aligned; otherwise the second under
+/// the first, which then wraps to the width. One layout, so the views stay the same as the text grows (the audit read
+/// the texts a ViewThatFits rebuilt as text that can't grow), and the choice is made on the room there is, not on a
+/// text size: a narrow iPad column cut a badge off below the size where it used to move.
+struct InkBesideOrBelow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    private struct Placement {
+        var size: CGSize
+        var origins: [CGPoint]
+        var proposals: [ProposedViewSize]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        placement(proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let placed = placement(bounds.width, subviews)
+        for index in subviews.indices {
+            let origin = placed.origins[index]
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: placed.proposals[index])
+        }
+    }
+
+    private func placement(_ width: CGFloat?, _ subviews: Subviews) -> Placement {
+        let ideal = subviews.map { $0.dimensions(in: .unspecified) }
+        let besideWidth = ideal.map(\.width).reduce(0, +) + spacing * CGFloat(max(ideal.count - 1, 0))
+        if besideWidth <= (width ?? .infinity) {
+            let baseline = ideal.map { $0[.firstTextBaseline] }.max() ?? 0
+            var x: CGFloat = 0
+            var origins: [CGPoint] = []
+            var height: CGFloat = 0
+            for d in ideal {
+                let y = baseline - d[.firstTextBaseline]
+                origins.append(CGPoint(x: x, y: y))
+                x += d.width + spacing
+                height = max(height, y + d.height)
+            }
+            return Placement(size: CGSize(width: besideWidth, height: height), origins: origins,
+                             proposals: ideal.map { ProposedViewSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) })
+        }
+        let proposal = ProposedViewSize(width: width, height: nil)
+        var y: CGFloat = 0
+        var origins: [CGPoint] = []
+        var proposals: [ProposedViewSize] = []
+        var widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(proposal)
+            origins.append(CGPoint(x: 0, y: y))
+            proposals.append(ProposedViewSize(width: min(size.width, width ?? size.width), height: size.height))
+            y += size.height + lineSpacing
+            widest = max(widest, size.width)
+        }
+        return Placement(size: CGSize(width: min(widest, width ?? widest), height: max(y - lineSpacing, 0)), origins: origins, proposals: proposals)
+    }
+}
+
 struct InkFlowLayout: Layout {
     var spacing: CGFloat
+    /// Takes the width of its widest row, not all the width it is offered (the edit bar).
+    var hugs = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = lines(width: proposal.width ?? .infinity, subviews)
         let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
         let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
+        return CGSize(width: hugs ? width : proposal.width ?? width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

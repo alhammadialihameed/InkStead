@@ -1,0 +1,52 @@
+{
+  "string": [
+    {
+      "name": "canvas_hold_edit_text",
+      "value": "تعديل النص"
+    },
+    {
+      "name": "canvas_hold_add_row",
+      "value": "إضافة صف"
+    },
+    {
+      "name": "canvas_hold_add_column",
+      "value": "إضافة عمود"
+    },
+    {
+      "name": "canvas_hold_open",
+      "value": "فتح"
+    },
+    {
+      "name": "canvas_hold_edit_link",
+      "value": "تعديل الرابط…"
+    },
+    {
+      "name": "canvas_hold_copy_link",
+      "value": "نسخ الرابط"
+    },
+    {
+      "name": "canvas_hold_remove_link",
+      "value": "إزالة الرابط"
+    },
+    {
+      "name": "canvas_hold_check",
+      "value": "وضع علامة"
+    },
+    {
+      "name": "canvas_hold_uncheck",
+      "value": "إزالة العلامة"
+    },
+    {
+      "name": "canvas_hold_menu",
+      "value": "قائمة هذا العنصر"
+    },
+    {
+      "name": "math_back_to_handwriting",
+      "value": "رجوع إلى الكتابة اليدوية"
+    },
+    {
+      "name": "live_math_not_read",
+      "value": "تعذّرت قراءة العملية الحسابية. اكتبها أكبر قليلًا."
+    }
+  ]
+}

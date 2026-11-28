@@ -50,12 +50,17 @@ class EditorBarTest {
         for (tag in listOf("findButton", "notebookInfo", "transcriptButton", "readMode", "guides")) {
             assertTrue("$tag is still in the bar", !has(tag))
         }
-        for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter", "Eraser", "Lasso")) {
-            assertTrue("$tool is not in the tray", has("tool-$tool"))
+        if (compose.hasPhoneToolbar()) {
+            // A phone (A6): the pen in hand, the width and More tools in the docked toolbar.
+            for (tag in listOf("phonePen", "phoneWidth", "tool-More")) assertTrue("$tag is not in the toolbar", has(tag))
+        } else {
+            for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter", "Eraser", "Lasso")) {
+                assertTrue("$tool is not in the tray", has("tool-$tool"))
+            }
+            for (tool in listOf("Shapes", "Text", "Tape", "Laser")) {
+                assertTrue("$tool is still in the tray", !has("tool-$tool"))
+            }
+            assertTrue("no More tools in the tray", has("tool-More"))
         }
-        for (tool in listOf("Shapes", "Text", "Tape", "Laser")) {
-            assertTrue("$tool is still in the tray", !has("tool-$tool"))
-        }
-        assertTrue("no More tools in the tray", has("tool-More"))
     }
 }

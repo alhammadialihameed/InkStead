@@ -25,10 +25,10 @@ enum SettingsRoute: Hashable {
     case page(SettingsPage)
 }
 
-/// The settings sheet of flow 8: the fourteen groups of UI-03 in a list on
-/// the leading side, with the search field and its results, and the open
-/// group beside it. On a phone the list is the first page and a group opens
-/// on top of it.
+/// The settings sheet of flow 8: the fourteen groups of UI-03 as the
+/// sidebar of a split view, with the search field and its results, and the
+/// open group as the detail. On a phone the list is the first page and a
+/// group opens on top of it.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -45,8 +45,14 @@ struct SettingsView: View {
 
     init(page: SettingsPage? = nil) {
         start = page
-        _group = State(initialValue: page?.place.group ?? .general)
-        _path = State(initialValue: page?.place.push.map { [.page($0)] } ?? [])
+        let group = page?.place.group ?? .general
+        let push = page?.place.push.map { [SettingsRoute.page($0)] } ?? []
+        // A phone's sheet is narrow: start with the list, so the first
+        // frame doesn't build the split view only to drop it.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        _group = State(initialValue: group)
+        _compact = State(initialValue: phone)
+        _path = State(initialValue: phone && page != nil ? [.group(group)] + push : push)
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -54,11 +60,13 @@ struct SettingsView: View {
     /// The list and the open group are not side by side: the sheet is too
     /// narrow, or the text too large for the list's width. A sheet's size
     /// class says little on an iPad, so this goes by the sheet's width.
-    @State private var compact = false
+    @State private var compact: Bool
     @State private var measured = false
 
     private var narrow: Bool? {
-        width.map { $0 < Self.splitWidth || typeSize.isAccessibilitySize }
+        // On an iPhone a split view always collapses, even in a sheet wide enough for both (the open Duo's is 653
+        // pt): it would open on General with no list. So a phone keeps the stack.
+        width.map { UIDevice.current.userInterfaceIdiom == .phone || $0 < Self.splitWidth || typeSize.isAccessibilitySize }
     }
 
     private var settings: AppSettings { AppSettings.shared }
@@ -69,37 +77,44 @@ struct SettingsView: View {
         Group {
             if compact {
                 NavigationStack(path: $path) {
-                    sidebar(selection: nil)
+                    SettingsSidebar(query: query, selection: nil, open: open)
+                        .scrollContentBackground(.hidden)
                         .background(colors.surface.ignoresSafeArea())
-                        .toolbar { closeButton }
-                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationTitle(Text("Settings"))
+                        .navigationBarTitleDisplayMode(.large)
+                        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
+                        .settingsDone()
                         .navigationDestination(for: SettingsRoute.self, destination: destination)
                 }
             } else {
-                HStack(spacing: 0) {
-                    sidebar(selection: group)
-                        .frame(width: 280)
+                NavigationSplitView(columnVisibility: .constant(.all)) {
+                    SettingsSidebar(query: query, selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }), open: open)
+                        .scrollContentBackground(.hidden)
                         .background(colors.surfaceSunken.ignoresSafeArea())
-                    Rectangle()
-                        .fill(colors.outline)
-                        .frame(width: 1)
-                        .ignoresSafeArea()
+                        .navigationTitle(Text("Settings"))
+                        .searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
+                        .toolbar(removing: .sidebarToggle)
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
+                } detail: {
                     NavigationStack(path: $path) {
                         page(group)
                             .navigationDestination(for: SettingsRoute.self, destination: destination)
                     }
                     .id(group)
                 }
+                .navigationSplitViewStyle(.balanced)
             }
         }
         .environment(\.selectSettingsGroup, select)
         .environment(\.closeSettings, { dismiss() })
+        .environment(\.settingsDone, { dismiss() })
         .environment(\.pushSettingsPage) { page in path.append(.page(page)) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: narrow, initial: false) { _, narrow in
-            guard let narrow, narrow != compact || !measured else { return }
+            guard let narrow else { return }
             let first = !measured
             measured = true
+            guard narrow != compact else { return }
             compact = narrow
             if narrow {
                 // The list starts the stack; a group opens on top of it. On
@@ -120,70 +135,41 @@ struct SettingsView: View {
         .id(settings.language)
     }
 
-    private func sidebar(selection: SettingsGroup?) -> some View {
-        SettingsSidebar(query: $query, selection: selection, select: select, open: open)
-    }
-
-    @ViewBuilder private func page(_ group: SettingsGroup) -> some View {
-        let page = SettingsGroupPage(group: group, jump: $jump, highlight: $highlight)
+    /// A group's page: its name as the large title of the bar, and Done.
+    private func page(_ group: SettingsGroup) -> some View {
+        SettingsGroupPage(group: group, jump: $jump, highlight: $highlight)
             .scrollContentBackground(.hidden)
             .background(colors.surface.ignoresSafeArea())
-        if compact {
-            page.navigationBarTitleDisplayMode(.large)
-        } else {
-            // Beside the list the group's name heads the page with the close
-            // button, as in the design; a bar would only repeat it.
-            page
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    HStack(alignment: .top) {
-                        Text(verbatim: group.title)
-                            .font(.largeTitle.bold())
-                            .foregroundStyle(colors.onSurface)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: Tokens.Spacing.s4)
-                        closeIcon
-                    }
-                    .padding(EdgeInsets(top: Tokens.Spacing.s4, leading: Tokens.Spacing.s6, bottom: Tokens.Spacing.s2, trailing: Tokens.Spacing.s4))
-                    .background(colors.surface)
-                }
-        }
+            .navigationBarTitleDisplayMode(.large)
+            .settingsDone()
     }
 
     @ViewBuilder private func destination(_ route: SettingsRoute) -> some View {
         switch route {
         case .group(let group): page(group)
-        case .page(let page):
-            switch page {
-            case .sync: SyncSettingsView()
-            case .location: LibraryLocationView()
-            case .eyeComfort: EyeComfortSettingsView()
-            case .toolbar: ToolbarCustomizeView(inSettings: true)
-            case .canvas: CanvasSettingsView()
-            case .audio: AudioSettingsView()
-            case .ai: AISettingsView()
-            case .backup: BackupSettingsView()
-            case .encryption: EncryptionSettingsView()
-            case .appLock: AppLockSettingsView()
-            case .crashReports: CrashReportsSettingsView()
-            case .about: AboutView()
-            case .penTest: PenTestView()
-            case .syncServer: TurnOnSyncView()
-            case .syncLan: LanOnlySetupView()
-            case .syncCloud(let service): CloudSyncSetupView(service: service)
-            }
+        case .page(let page): pageView(page).settingsDone()
         }
     }
 
-    @ToolbarContentBuilder private var closeButton: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { closeIcon }
-    }
-
-    /// A toolbar item: the system draws it (Liquid Glass on iOS 26).
-    private var closeIcon: some View {
-        InkBarButton("Done", systemImage: "xmark") { dismiss() }
-            .labelStyle(.iconOnly)
-            .accessibilityIdentifier("settings.done")
+    @ViewBuilder private func pageView(_ page: SettingsPage) -> some View {
+        switch page {
+        case .sync: SyncSettingsView()
+        case .location: LibraryLocationView()
+        case .eyeComfort: EyeComfortSettingsView()
+        case .toolbar: ToolbarCustomizeView(inSettings: true)
+        case .canvas: CanvasSettingsView()
+        case .audio: AudioSettingsView()
+        case .ai: AISettingsView()
+        case .backup: BackupSettingsView()
+        case .encryption: EncryptionSettingsView()
+        case .appLock: AppLockSettingsView()
+        case .crashReports: CrashReportsSettingsView()
+        case .about: AboutView()
+        case .penTest: PenTestView()
+        case .syncServer: TurnOnSyncView()
+        case .syncLan: LanOnlySetupView()
+        case .syncCloud(let service): CloudSyncSetupView(service: service)
+        }
     }
 
     /// Opens a group: beside the list, or on top of it on a phone.
@@ -210,6 +196,46 @@ struct SettingsView: View {
     }
 }
 
+private struct SettingsDoneKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Closes the settings sheet from its Done button; nil outside the sheet.
+    var settingsDone: (() -> Void)? {
+        get { self[SettingsDoneKey.self] }
+        set { self[SettingsDoneKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// The sheet's one Done, in the bar of every page of the settings sheet
+    /// (the detail column beside the list, or each page on a phone), so the
+    /// sheet can be closed from any page. Nothing outside the sheet.
+    func settingsDone() -> some View {
+        modifier(SettingsDoneButton())
+    }
+}
+
+private struct SettingsDoneButton: ViewModifier {
+    @Environment(\.settingsDone) private var done
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if let done {
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton(action: done) {
+                        Text("Done")
+                            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.done")
+                }
+            }
+        }
+    }
+}
+
 /// Settings › About: app version and the version of the Rust core, which
 /// proves the binding works.
 struct AboutView: View {
@@ -225,7 +251,7 @@ struct AboutView: View {
                 row("Core", value: CoreBridge.version(), identifier: "about.coreVersion")
                 row("Source code", value: "GPL-3.0", identifier: "about.source")
                 NavigationLink {
-                    LicensesView()
+                    LicensesView().settingsDone()
                 } label: {
                     HStack {
                         Text("Licenses")

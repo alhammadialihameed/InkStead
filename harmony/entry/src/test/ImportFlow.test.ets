@@ -54,6 +54,13 @@ function stats(list: ImportStat[]): string {
 
 export default function importFlowTest() {
   describe('ImportFlow', () => {
+    it('givesEveryAppItsOwnMonogram', 0, () => {
+      const seen: string[] = [];
+      for (const a of IMPORT_APPS) {
+        expect(seen.indexOf(a.initial)).assertEqual(-1);
+        seen.push(a.initial);
+      }
+    });
     it('searchFiltersByNameAndWords', 0, () => {
       expect(importGroups('', IMPORT_APPS, words).length).assertEqual(3);
       expect(ids(importGroups('  GOODnotes ', IMPORT_APPS, words))).assertEqual('goodnotes');

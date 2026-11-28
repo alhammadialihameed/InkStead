@@ -82,6 +82,7 @@ export struct NoteInfo {
   @Prop stats: NoteStats = new NoteStats();
   /** When the note was made, Unix ms; 0 when unknown. */
   @Prop createdMs: number = 0;
+  @Prop modifiedMs: number = 0;
   /** Flow 3: "Add property" (1) or "Add tag" (2) open under their group. */
   @State adding: number = 0;
   @State newKey: string = '';
@@ -268,7 +269,7 @@ export struct NoteInfo {
             .padding(edges(7, 7, 2, 2))
             .borderRadius(6)
             .border({ width: 1, color: this.c().outline, radius: 6 })
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
+            .responseRegion({ x: 0, y: -10, width: '100%', height: 48 })
             .accessibilityGroup(true)
             .onClick(() => {
               this.newTag = '';
@@ -292,7 +293,8 @@ export struct NoteInfo {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-              .constraintSize({ minHeight: 38 })
+              // Stacked rows: a full 48 vp row, not overlapping touch regions.
+              .constraintSize({ minHeight: Size.hitTarget })
               .padding(edges((h.level - 1) * Spacing.s3, 0, Spacing.s1 + 2, Spacing.s1 + 2))
               .onClick(() => this.onJump(h.offset))
           }, (h: OutlineEntry) => `${h.offset}|${h.text}`)
@@ -320,13 +322,14 @@ export struct NoteInfo {
 
         this.label($r('app.string.info_details'))
         Column() {
-          this.row(this.str('info_words'), `${this.stats.words}`, false)
-          if (this.stats.tasks > 0) {
-            this.row(this.str('tasks'), this.str('info_tasks_done', this.stats.tasksDone, this.stats.tasks), false)
-          }
-          this.row(this.str('info_links_out'), `${this.stats.linksOut}`, false)
+          // Flow 3 M7: Words, Created, Modified (links are on the Links tab).
+          this.row(this.str('info_words'), this.stats.words.toLocaleString(AppSettings.localeTag()), false)
           if (this.createdMs > 0) {
             this.row(this.str('f3_info_created'), formatMoment('MMM D, YYYY, HH:mm', this.createdMs,
+              langOf(AppSettings.languageTag())), false)
+          }
+          if (this.modifiedMs > 0) {
+            this.row(this.str('f3_info_modified'), formatMoment('MMM D, YYYY, HH:mm', this.modifiedMs,
               langOf(AppSettings.languageTag())), false)
           }
         }

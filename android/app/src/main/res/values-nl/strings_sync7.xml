@@ -43,4 +43,15 @@
         <item quantity="one">%d wijziging wacht al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
         <item quantity="other">%d wijzigingen wachten al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
     </plurals>
+    <string name="sync_recovery_auth">Je herstelcode tonen</string>
+    <string name="recovery_clipboard_clears">Het klembord wordt over 1 minuut gewist.</string>
+    <string name="recovery_copied_clears">Herstelcode gekopieerd. Het klembord wordt over 1 minuut gewist.</string>
+    <string name="sync_revoke_asks_lock">Intrekken vraagt eerst om je vingerafdruk, gezicht of schermvergrendeling.</string>
+    <string name="sync_revoke_set_lock">Stel een schermvergrendeling in, dan vraagt Inkstead er hier om.</string>
+    <string name="recovery_save_pdf">Opslaan als pdf</string>
+    <string name="recovery_pdf_name">Inkstead-herstelcode</string>
+    <string name="recovery_pdf_saved">Herstelcode opgeslagen.</string>
+    <string name="recovery_pdf_failed">Kon het bestand niet opslaan. Probeer een andere plek.</string>
+    <string name="diag_share">Delen</string>
+    <string name="sync_add_another_way">Nog een manier toevoegen</string>
 </resources>

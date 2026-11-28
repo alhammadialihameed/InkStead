@@ -19,7 +19,7 @@
     <string name="settings">الإعدادات</string>
     <string name="back">رجوع</string>
     <string name="open_sidebar">فتح الشريط الجانبي</string>
-    <string name="quick_open">فتح سريع</string>
+    <string name="quick_open">التبديل السريع</string>
     <string name="expand">توسيع</string>
     <string name="collapse">طي</string>
     <string name="sync_status_up_to_date">محدَّث</string>
@@ -64,7 +64,7 @@
     <string name="library_retry">حاول مرة أخرى</string>
     <string name="empty_library">لا شيء هنا بعد. ابدأ الكتابة.</string>
     <string name="empty_folder">هذا المجلد فارغ.</string>
-    <string name="empty_recent">تظهر هنا الملاحظات التي تفتحها.</string>
+    <string name="empty_recent">لم تفتح شيئًا بعد</string>
     <string name="empty_pinned">ثبّت الملاحظات لتراها هنا.</string>
     <string name="empty_tags">استخدم #الوسوم في ملاحظاتك.</string>
     <string name="empty_trash">سلة المهملات فارغة.</string>
@@ -83,11 +83,11 @@
     <string name="action_rename">إعادة تسمية</string>
     <string name="action_move">نقل إلى…</string>
     <string name="action_trash">نقل إلى المهملات</string>
-    <string name="move_title">نقل %1$s</string>
+    <string name="move_title">نقل «%1$s»</string>
     <string name="move_here">النقل إلى هنا</string>
     <string name="move_up">مجلد واحد للأعلى</string>
     <string name="move_no_folders">لا توجد مجلدات بعد.</string>
-    <string name="toast_moved_to_trash">نُقل %1$s إلى المهملات</string>
+    <string name="toast_moved_to_trash">نُقل «%1$s» إلى المهملات</string>
     <string name="toast_action_failed">لم ينجح ذلك، ولم يتغير شيء.</string>
     <string name="toast_cannot_open">لا يستطيع Inkstead فتح هذا العنصر بعد.</string>
     <string name="toast_import_failed">تعذّر استيراد بعض الملفات (%1$d).</string>
@@ -113,8 +113,8 @@
     <string name="filter_notes">الملاحظات</string>
     <string name="filter_notebooks">الدفاتر</string>
     <string name="filter_files">الملفات</string>
-    <string name="quick_switcher_placeholder">ابحث عن ملاحظة باسمها</string>
-    <string name="create_note_named">إنشاء الملاحظة %1$s</string>
+    <string name="quick_switcher_placeholder">انتقل إلى ملاحظة أو دفتر أو مجلد</string>
+    <string name="create_note_named">أنشئ الملاحظة «%1$s»</string>
 
     <!-- Markdown editor -->
     <string name="note_error">تعذّر فتح هذه الملاحظة.</string>
@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">تعذّر حفظ الملاحظة، لكن نصك ما زال هنا.</string>
     <string name="view_mode">طريقة العرض</string>
     <string name="view_source">المصدر</string>
-    <string name="view_live">معاينة مباشرة</string>
+    <string name="view_live">مباشر</string>
     <string name="view_reading">القراءة</string>
     <string name="note_info">معلومات الملاحظة</string>
     <string name="outline">المخطط</string>
@@ -144,9 +144,9 @@
     <string name="format_highlight">تمييز</string>
     <string name="format_code">شيفرة</string>
     <string name="format_link">رابط</string>
-    <string name="format_wikilink">ربط بملاحظة</string>
-    <string name="format_task">قائمة مهام</string>
-    <string name="format_bullets">قائمة نقطية</string>
+    <string name="format_wikilink">رابط</string>
+    <string name="format_task">قائمة تحقق</string>
+    <string name="format_bullets">قائمة</string>
     <string name="format_numbers">قائمة مرقّمة</string>
     <string name="format_quote">اقتباس</string>
 
@@ -342,8 +342,8 @@
     <string name="sync_turn_off_text">يتوقف هذا الجهاز عن إرسال التغييرات واستلامها. تبقى ملاحظاتك هنا كملفات، وتواصل أجهزتك الأخرى المزامنة.</string>
     <string name="sync_turn_off_confirm">إيقاف</string>
     <string name="recovery_title">رمز الاسترداد الخاص بك</string>
-    <string name="recovery_text">إذا فُقدت كل الأجهزة، فهذا الرمز هو الطريق الوحيد للعودة إلى ملاحظاتك. لا يملكه أحد غيرك، ولا حتى الخادم. اكتبه أو احفظه في مدير كلمات المرور.</string>
-    <string name="recovery_warning">بدون هذا الرمز وبدون أجهزتك لا يستطيع أحد قراءة ملاحظاتك على الخادم، لا أنت ولا نحن.</string>
+    <string name="recovery_text">إذا فقدت كل أجهزتك، فهذا الرمز هو الطريق الوحيد للعودة إلى ملاحظاتك. اكتبه واحفظه مع أوراقك المهمة، أو احفظه في مدير كلمات المرور.</string>
+    <string name="recovery_warning">يستطيع أي شخص لديه هذا الرمز وعنوان خادمك قراءة ملاحظاتك. احفظه في مكان غير هذا الجهاز.</string>
     <string name="recovery_copy">نسخ</string>
     <string name="recovery_copied">نُسخ رمز الاسترداد</string>
     <string name="recovery_saved">حفظته</string>
@@ -470,14 +470,14 @@
     <string name="cloud_connect">ربط</string>
     <string name="cloud_disconnect">قطع الاتصال</string>
     <string name="cloud_disconnect_title">قطع الاتصال بـ %1$s؟</string>
-    <string name="cloud_disconnect_text">يتوقف هذا الجهاز عن المزامنة عبر %1$s. تبقى ملاحظاتك هنا، ويمكنك ببساطة حذف مجلد Inkstead في %1$s.</string>
+    <string name="cloud_disconnect_text">يتوقف هذا الجهاز عن المزامنة عبر %1$s. تواصل أجهزتك الأخرى المزامنة عبر مجلد Inkstead هناك، فاترك هذا المجلد كما هو. تبقى ملاحظاتك هنا.</string>
     <string name="wifi_intro">تتزامن أجهزتك مباشرة فيما بينها عندما تكون على شبكة Wi-Fi نفسها. لا حاجة إلى خادم ولا إلى إنترنت.</string>
     <string name="lan_title">شبكة Wi-Fi نفسها</string>
     <string name="lan_detail">مزامنة مباشرة مع أجهزتك القريبة</string>
     <string name="lan_none">لم يُعثر على أجهزة على هذه الشبكة</string>
     <string name="lan_peer_connected">متصل</string>
     <string name="lan_peer_found">تم العثور عليه</string>
-    <string name="transports_title">كيف تتزامن هذه المكتبة</string>
+    <string name="transports_title">تغيير الطريقة</string>
     <string name="sync_detail_transports">عبر</string>
     <string name="transports_none">لا شيء الآن</string>
     <string name="server_reachable">متصل</string>
@@ -508,14 +508,14 @@
     <string name="doc_continue">متابعة</string>
     <string name="doc_copied">تم النسخ</string>
     <string name="doc_copy">نسخ</string>
-    <string name="doc_export_title">تصدير PDF</string>
+    <string name="doc_export_title">تصدير بصيغة PDF</string>
     <string name="doc_export_action">تصدير</string>
     <string name="doc_export_flattened">مدمج</string>
-    <string name="doc_export_flattened_hint">يصبح الحبر والتظليل جزءًا من الصفحات. يظهر بالشكل نفسه في كل مكان.</string>
-    <string name="doc_export_layers">بطبقات</string>
-    <string name="doc_export_layers_hint">يبقى الحبر والتظليل تعليقات يمكن للتطبيقات الأخرى تعديلها.</string>
-    <string name="doc_export_original">الأصل</string>
-    <string name="doc_export_original_hint">الملف كما استوردته، من دون علاماتك.</string>
+    <string name="doc_export_flattened_hint">تصبح علاماتك جزءًا من الصفحات. يظهر بالشكل نفسه في كل تطبيق.</string>
+    <string name="doc_export_layers">مع طبقات التعليقات</string>
+    <string name="doc_export_layers_hint">تبقى العلامات قابلة للتعديل في تطبيقات PDF الأخرى.</string>
+    <string name="doc_export_original">الأصل فقط</string>
+    <string name="doc_export_original_hint">ملف PDF كما استوردته، من دون علاماتك.</string>
     <string name="doc_export_save_next">حفظ بجانب الأصل</string>
     <string name="doc_export_share">مشاركة</string>
     <string name="doc_field_on">محدد</string>
@@ -792,4 +792,15 @@
     <!-- The show and hide button of a password field. -->
     <string name="password_show">إظهار</string>
     <string name="password_hide">إخفاء</string>
+    <string name="search_nothing_detail">تحقق من الإملاء، أو جرّب مصدرًا آخر، أو أزل عامل تصفية.</string>
+    <string name="search_results_in_items">%1$s في %2$s</string>
+    <plurals name="search_items">
+        <item quantity="zero">لا عناصر</item>
+        <item quantity="one">عنصر واحد</item>
+        <item quantity="two">عنصرين</item>
+        <item quantity="few">%d عناصر</item>
+        <item quantity="many">%d عنصرًا</item>
+        <item quantity="other">%d عنصر</item>
+    </plurals>
+    <string name="settings_language_footer">تتغيّر لغة التطبيق فورًا. وتتبعها قوائم النظام بعد التشغيل التالي.</string>
 </resources>

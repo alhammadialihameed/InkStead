@@ -52,18 +52,23 @@ enum ScanOpenRequests {
 }
 
 /// Recognized lines per page, read from the core once and kept while the
-/// reader is open.
+/// reader is open. A search reads pages off the main thread while recognition
+/// goes on: a read that started before a page was recognized (and forgotten)
+/// must not put the old, empty lines back, so each page has a generation that
+/// `forget` raises, and a read from an older generation is not kept.
 final class ScanWordCache {
     private var pages: [Int: [ScanWord]] = [:]
+    private var generations: [Int: Int] = [:]
     private let lock = NSLock()
 
     func words(page: Int, read: () -> [ScanWord]) -> [ScanWord] {
         lock.lock()
         if let cached = pages[page] { lock.unlock(); return cached }
+        let generation = generations[page, default: 0]
         lock.unlock()
         let words = read()
         lock.lock()
-        pages[page] = words
+        if generations[page, default: 0] == generation { pages[page] = words }
         lock.unlock()
         return words
     }
@@ -71,6 +76,7 @@ final class ScanWordCache {
     func forget(page: Int) {
         lock.lock()
         pages[page] = nil
+        generations[page, default: 0] += 1
         lock.unlock()
     }
 }
@@ -92,6 +98,8 @@ final class DocumentOCR {
 
     private(set) var phase = Phase.none
     private(set) var done = 0
+    /// Pages this run could not read, 0-based.
+    private(set) var unread: [Int] = []
     private(set) var total = 0
     var languages = ScanLanguages.stored
 
@@ -138,6 +146,7 @@ final class DocumentOCR {
         guard let model, let backend else { return }
         ScanLanguages.stored = languages
         phase = .running
+        unread = []
         task?.cancel()
         let path = model.path
         let count = model.pdf.pageCount
@@ -159,7 +168,8 @@ final class DocumentOCR {
                     return (try? box.value.ocrPage(path: path, page: page, size: size, image: image, languages: langs)) != nil
                 }.value
                 guard !Task.isCancelled else { return }
-                if read { self.pageRead(page) }
+                // One page that can't be read does not stop the others (B3); it is counted and said at the end.
+                if read { self.pageRead(page) } else { self.unread.append(page) }
             }
             self?.finish()
         }
@@ -201,7 +211,12 @@ final class DocumentOCR {
     private func finish() {
         guard phase == .running, let model else { return }
         phase = .done
-        if total > 0 {
+        if let first = unread.first {
+            // Not every page: the count says which, not "all of them" (flow 10, scan_ocr_error).
+            model.toast = unread.count == 1
+                ? ScanL10n.format("Page %lld couldn't be read. The other pages can be searched now.", first + 1)
+                : ScanL10n.format("%lld pages couldn't be read. The other pages can be searched now.", unread.count)
+        } else if total > 0 {
             model.toast = ScanL10n.format("Text recognized on %lld pages. Search and selection work now.", total)
         }
     }

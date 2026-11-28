@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import libraryFlowTest from './LibraryFlow.test';
+import holdMenuTest from './HoldMenu.test';
+import liveMathTipTest from './LiveMathTip.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
@@ -16,6 +19,7 @@ import glideTest from './Glide.test';
 import listMirrorTest from './ListMirror.test';
 import catalogFontsTest from './CatalogFonts.test';
 import wetInkTest from './WetInk.test';
+import editorModeTest from './EditorMode.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -42,6 +46,8 @@ import viewsKeeperTest from './ViewsKeeper.test';
 import recognizeFirstTest from './RecognizeFirst.test';
 import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
+import trayFitTest from './TrayFit.test';
+import noteViewTextTest from './NoteViewText.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
@@ -66,6 +72,7 @@ import appLockTest from './AppLock.test';
 import accessibilityTest from './Accessibility.test';
 import studyTest from './Study.test';
 import studyCardsTest from './StudyCards.test';
+import newCardTest from './NewCard.test';
 import statsMathTest from './StatsMath.test';
 import quizTest from './Quiz.test';
 import timerTest from './Timer.test';
@@ -125,6 +132,8 @@ export default function testsuite() {
   listenTest();
   wavTest();
   aiSwitchesTest();
+  trayFitTest();
+  noteViewTextTest();
   notebookImportTest();
   importFlowTest();
   importOptionsTest();
@@ -146,6 +155,7 @@ export default function testsuite() {
   accessibilityTest();
   studyTest();
   studyCardsTest();
+  newCardTest();
   statsMathTest();
   quizTest();
   timerTest();
@@ -193,4 +203,8 @@ export default function testsuite() {
   reminderPrivacyTest();
   waitingIntentsTest();
   foldTest();
+  libraryFlowTest();
+  editorModeTest();
+  holdMenuTest();
+  liveMathTipTest();
 }

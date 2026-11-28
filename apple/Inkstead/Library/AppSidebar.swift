@@ -11,8 +11,8 @@ enum SidebarSelection: Hashable {
     case knowledge(String)
 }
 
-/// The one app sidebar from design/app-frame.md: search field, Recent, Pinned,
-/// All notes, the folder tree, Tags, Voice notes, Study, Tasks, Trash, and the
+/// The one app sidebar from design/app-frame.md and flow 1: the library switcher, search field, Recent, Pinned,
+/// All notes, the folder tree, then under "More" Tags, Voice notes, Study, Tasks, Today and Trash, and the
 /// sync card with the settings gear at the bottom.
 struct AppSidebar: View {
     let selection: SidebarSelection
@@ -35,41 +35,54 @@ struct AppSidebar: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                    SidebarSearchButton(isSelected: selection == .section(.search)) { onSelect(.section(.search)) }
-                    group(LibrarySection.libraryGroup)
-                    foldersGroup
-                    tagsGroup
-                    SidebarCollabBlock()
-                    VStack(spacing: 2) {
-                        group(LibrarySection.toolGroup)
-                        // Flow 9: the saved task views under Tasks, with their open tasks.
-                        SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect)
-                    }
-                    KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
-                    group([.trash])
-                    if typeSize.isAccessibilitySize { syncCard }
-                }
-                .padding(.top, Tokens.Spacing.s2)
+        // The system's sidebar list (HIG: Sidebars): its own rows, section headers, scrolling and, on iOS 26, Liquid
+        // Glass. Our rows keep their look and identifiers inside it.
+        List {
+            Section {
+                // Decision 10: the open library on top, its menu switches, adds, shares and manages libraries.
+                row(SidebarCollabBlock())
+                // Search as a row, as an iOS 26 sidebar shows its search tab; the search page has the field.
+                row(SidebarRow(section: .search, isSelected: selection == .section(.search)) { onSelect(.section(.search)) }
+                    .keyboardShortcut("f", modifiers: [.command, .shift]))
+                rows(LibrarySection.libraryGroup)
             }
-            .scrollBounceBehavior(.basedOnSize)
-
-            // At the accessibility text sizes the card scrolls with the rest
-            // instead of taking half the column (UI-21).
-            if !typeSize.isAccessibilitySize { syncCard }
+            Section {
+                row(SidebarFolderList(parent: "", depth: 0, selection: selection, onSelect: onSelect))
+            } header: {
+                Text("Folders")
+            }
+            // Decision 11: Tags, the tools, Today and Trash under one "More" header.
+            Section {
+                row(tagsGroup)
+                rows(LibrarySection.toolGroup)
+                // Flow 9: the saved task views under Tasks, with their open tasks.
+                row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
+                row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
+                rows([.trash])
+            } header: {
+                Text("More")
+            }
+            // At the accessibility text sizes the card scrolls with the rest instead of taking half the column (UI-21).
+            if typeSize.isAccessibilitySize {
+                Section { row(syncCard) }
+            }
         }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .padding(.bottom, Tokens.Spacing.s4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(colors.surfaceSunken)
+        .listStyle(.sidebar)
+        .environment(\.defaultMinListRowHeight, 0)
+        .safeAreaInset(edge: .bottom) {
+            if !typeSize.isAccessibilitySize {
+                syncCard
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .padding(.bottom, Tokens.Spacing.s4)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 BrandHeader()
             }
         }
-        .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
+        // iOS 26 draws the sidebar and its bar in Liquid Glass; iOS 18 gets the sunken token fill.
+        .modifier(SidebarFill(color: colors.surfaceSunken))
         .navigationBarTitleDisplayMode(.inline)
         // A saved task view added or removed counts its tasks too.
         .task(id: "\(store.revision)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
@@ -81,7 +94,8 @@ struct AppSidebar: View {
                 let open = ((try? box.value.knowledge?.tasks(TaskQuery())) ?? []).filter { !$0.done }
                 var counts: [LibrarySection: Int] = [
                     .pinned: (try? box.value.pinnedItems().count) ?? 0,
-                    .allNotes: (try? box.value.listFolder("", sort: SortSpec()).count) ?? 0,
+                    // Decision 4: every note across the folders, as All notes lists them.
+                    .allNotes: AllNotes.count(box.value),
                 ]
                 if box.value.knowledge != nil { counts[.tasks] = open.count }
                 var perView: [String: Int] = [:]
@@ -100,14 +114,21 @@ struct AppSidebar: View {
         SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings, onAddDevice: onAddDevice)
     }
 
-    private func group(_ sections: [LibrarySection]) -> some View {
-        VStack(spacing: 2) {
-            ForEach(sections) { section in
-                SidebarRow(section: section, isSelected: selection == .section(section), count: count(section)) {
-                    onSelect(.section(section))
-                }
-            }
+    /// The places as rows of the list.
+    private func rows(_ sections: [LibrarySection]) -> some View {
+        ForEach(sections) { section in
+            row(SidebarRow(section: section, isSelected: selection == .section(section), count: count(section)) {
+                onSelect(.section(section))
+            })
         }
+    }
+
+    /// One row of the sidebar list: our row draws its own selection, so the list adds no background or line.
+    private func row(_ content: some View) -> some View {
+        content
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 1, leading: Tokens.Spacing.s2, bottom: 1, trailing: Tokens.Spacing.s2))
     }
 
     /// All notes always shows its count (0 too, as in the design); Pinned
@@ -118,13 +139,6 @@ struct AppSidebar: View {
         case .tasks: counts[.tasks].flatMap { $0 > 0 ? $0 : nil }
         case .pinned: counts[.pinned].flatMap { $0 > 0 ? $0 : nil }
         default: nil
-        }
-    }
-
-    private var foldersGroup: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SidebarHeader(title: "Folders")
-            SidebarFolderList(parent: "", depth: 0, selection: selection, onSelect: onSelect)
         }
     }
 
@@ -140,7 +154,7 @@ struct AppSidebar: View {
                             .font(.caption.weight(.semibold))
                             .rotationEffect(.degrees(showsTags ? 90 : 0))
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .frame(width: 32, height: Tokens.Size.hitTarget)
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(showsTags ? Text("Hide tags") : Text("Show tags"))
@@ -152,21 +166,6 @@ struct AppSidebar: View {
                 }
             }
         }
-    }
-}
-
-private struct SidebarHeader: View {
-    let title: LocalizedStringKey
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(colors.onSurfaceMuted)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .padding(.bottom, Tokens.Spacing.s1)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -232,7 +231,7 @@ private struct SidebarFolderRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 24, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .opacity(folder.childCount > 0 ? 1 : 0)
@@ -260,6 +259,15 @@ private struct SidebarFolderRow: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                // All notes has no folder tiles now (decision 4), so a folder's own actions are here, as in Files.
+                .contextMenu {
+                    LooksMenuItems(entry: folder)
+                    Divider()
+                    InkMenuItemButton(role: .destructive) { store.trash(folder) } label: {
+                        Label("Move to trash", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("item.trash")
+                }
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
@@ -306,7 +314,7 @@ private struct SidebarTagRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 24, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .opacity(node.children == nil ? 0 : 1)
@@ -393,40 +401,27 @@ struct SidebarRow: View {
     }
 }
 
-/// Looks like a search field; opens the search screen.
-private struct SidebarSearchButton: View {
-    let isSelected: Bool
-    let action: () -> Void
+/// The sidebar's own fill and bar color before iOS 26; from iOS 26 the system's glass (HIG: Sidebars, Materials),
+/// unless Reduce Transparency is on: Inkstead's own On wins, System follows iOS (InkAccessibilityChoice).
+private struct SidebarFill: ViewModifier {
+    let color: Color
 
-    @Environment(\.inkColors) private var colors
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
 
-    var body: some View {
-        InkTapArea(action: action) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass")
-                Text("Search, also handwriting")
-                    .lineLimit(wrappingAtLargeSizes: 1)
-                    // All its lines, also at the largest text sizes.
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .font(.subheadline)
-            .foregroundStyle(colors.onSurfaceMuted)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(colors.surfaceRaised)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .strokeBorder(isSelected ? colors.accent : colors.outline, lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+    private var solid: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !solid {
+            content
+        } else {
+            content
+                .background(color)
+                .toolbarBackground(color, for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         }
-        .keyboardShortcut("f", modifiers: [.command, .shift])
-        .accessibilityLabel(Text("Search"))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("sidebar.search")
     }
 }

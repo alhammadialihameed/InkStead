@@ -71,6 +71,9 @@ fun NotebookSettingsDialog(
     controller: EditorController,
     hasLiveMath: Boolean,
     onChoosePaper: () -> Unit,
+    /** Whether this notebook opens in read mode; null without the canvas (Ali 2026-11-26, A2: moved from the page menu). */
+    openInRead: Boolean? = null,
+    onOpenInRead: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -78,6 +81,7 @@ fun NotebookSettingsDialog(
     var direction by remember { mutableStateOf(controller.state.direction) }
     var flow by remember { mutableStateOf(controller.state.flowDirection) }
     var liveMath by remember { mutableStateOf(controller.liveMathMode() == LiveMathMode.Notebook) }
+    var readOnOpen by remember { mutableStateOf(openInRead ?: false) }
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surfaceRaised,
@@ -169,6 +173,25 @@ fun NotebookSettingsDialog(
                             flow = controller.state.flowDirection
                         }
                         Text(stringResource(R.string.page_flow_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
+                    if (openInRead != null) {
+                        Group(R.string.read_mode_group) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                                    .toggleable(value = readOnOpen, role = Role.Switch) { on ->
+                                        onOpenInRead(on)
+                                        readOnOpen = on
+                                    }
+                                    .testTag("notebookOpenInRead"),
+                            ) {
+                                Text(stringResource(R.string.cv_open_in_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                                InkSwitch(checked = readOnOpen, onCheckedChange = null)
+                            }
+                            Text(stringResource(R.string.open_in_read_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                        }
                     }
                     if (hasLiveMath) {
                         Group(R.string.live_math_group) {

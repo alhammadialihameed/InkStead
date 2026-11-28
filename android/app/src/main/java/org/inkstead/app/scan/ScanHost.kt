@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ import org.inkstead.inkdesign.InkButtonStyle
  * scan's screens cover it until the pages are saved or thrown away. The system scanner runs as its
  * own activity; without one, Inkstead's camera screen stands in.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ScanHost(
     repository: InkRepository,
@@ -81,16 +83,21 @@ fun ScanHost(
     var flow by ActiveScan.flow
     var form by ActiveScan.form
     var toast by remember { mutableStateOf<String?>(null) }
+    // The toast's Undo (flow 10): it stays longer while it has one.
+    var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var toastSerial by remember { mutableIntStateOf(0) }
+    val undoLabel = stringResource(R.string.undo)
     val folderNow by rememberUpdatedState(currentFolder)
-    fun show(text: String) {
+    fun show(text: String, action: Pair<String, () -> Unit>? = null) {
         toast = text
+        toastAction = action
         toastSerial++
     }
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            kotlinx.coroutines.delay(Motion.toastHold.toLong())
+            kotlinx.coroutines.delay(Motion.toastHold.toLong() * if (toastAction != null) 3 else 1)
             toast = null
+            toastAction = null
         }
     }
 
@@ -106,6 +113,8 @@ fun ScanHost(
         when {
             !hasCamera(context) -> f.screen = ScanScreen.Denied
             context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> f.screen = ScanScreen.Camera
+            // C2 (Ali 2026-11-27): say what the camera is for once, before the system asks.
+            !ScanStart.shown(context) -> f.screen = ScanScreen.Start
             else -> askPermission()
         }
     }
@@ -333,6 +342,14 @@ fun ScanHost(
                     onDenied = { f.screen = ScanScreen.Denied },
                     onToast = ::show,
                 )
+                ScanScreen.Start -> ScanStartScreen(
+                    onContinue = {
+                        ScanStart.markShown(context)
+                        permission.launch(Manifest.permission.CAMERA)
+                    },
+                    onImport = { picker.launch(arrayOf("image/*", "application/pdf")) },
+                    onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
+                )
                 ScanScreen.Denied -> ScanDeniedScreen(
                     noCamera = !hasCamera(context),
                     onGranted = { f.screen = ScanScreen.Camera },
@@ -340,13 +357,8 @@ fun ScanHost(
                     onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
                 )
                 ScanScreen.Review -> {
-                    val pagesText = pluralStringResource(R.plurals.scan_pages, count, count)
-                    val origin = f.origin
-                    val subtitle = if (origin is ScanOrigin.Notebook) {
-                        stringResource(R.string.scan_sub_notebook, pagesText, isolate(origin.title))
-                    } else {
-                        stringResource(R.string.scan_sub_pdf, pagesText, isolate(folderLabel(context, form.folder)))
-                    }
+                    // C8 (Ali 2026-11-27): "4 pages" only; where it goes is Save's to say, so the line never goes stale.
+                    val subtitle = pluralStringResource(R.plurals.scan_pages, count, count)
                     ScanReviewScreen(
                         flow = f,
                         subtitle = subtitle,
@@ -361,14 +373,10 @@ fun ScanHost(
                             f.retake = f.selected
                             capture(f, 1)
                         },
-                        onToast = ::show,
+                        onToast = { show(it) },
+                        onUndoToast = { text, undo -> show(text, undoLabel to { undo(); toast = null; toastAction = null }) },
+                        toastAction = toastAction,
                     )
-                    if (f.pages.isEmpty() && !f.saving) {
-                        LaunchedEffect(Unit) {
-                            f.retake = -1
-                            capture(f, 0)
-                        }
-                    }
                 }
             }
             if (f.screen == ScanScreen.Camera && toast != null) {
@@ -398,7 +406,31 @@ fun ScanHost(
                     },
                 )
             }
-            if (f.discardOpen) {
+            // C7 (Ali 2026-11-27): a sheet on phones with Discard first, a dialog on tablets.
+            if (f.discardOpen && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
+                org.inkstead.app.design.InkBottomSheet(onDismissRequest = { f.discardOpen = false }, modifier = Modifier.testTag("scanDiscardDialog")) {
+                    androidx.compose.foundation.layout.Column(
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(org.inkstead.app.design.InkTokens.Spacing.s3),
+                        modifier = Modifier.padding(horizontal = org.inkstead.app.design.InkTokens.Spacing.s6).padding(bottom = org.inkstead.app.design.InkTokens.Spacing.s6),
+                    ) {
+                        Text(
+                            pluralStringResource(R.plurals.scan_discard_title, count, count),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                            color = org.inkstead.app.design.LocalInkColors.current.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.scan_discard_body),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = org.inkstead.app.design.LocalInkColors.current.onSurfaceMuted,
+                        )
+                        InkButton(stringResource(R.string.scan_discard), {
+                            f.discardOpen = false
+                            end()
+                        }, style = InkButtonStyle.Danger, modifier = Modifier.fillMaxWidth().testTag("scanDiscardConfirm"))
+                        InkButton(stringResource(R.string.scan_keep), { f.discardOpen = false }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            } else if (f.discardOpen) {
                 InkAlertDialog(
                     onDismissRequest = { f.discardOpen = false },
                     modifier = Modifier.testTag("scanDiscardDialog"),

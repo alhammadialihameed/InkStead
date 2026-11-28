@@ -49,6 +49,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -672,11 +676,18 @@ fun InkAskCard(
     sources: List<InkSource> = emptyList(),
     primary: InkAssistAction? = null,
     secondary: InkAssistAction? = null,
+    /** Close in the header (both states, `f14_ask_about_the_selection`). */
+    close: InkAssistAction? = null,
+    /** While [streaming]: Stop ends the answer and nothing is kept (ask-card.json). */
+    stop: InkAssistAction? = null,
 ) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(20.dp), color = AskCardTokens.card(ink), border = BorderStroke(1.dp, AskCardTokens.edge(ink)), shadowElevation = 6.dp, modifier = modifier.widthIn(max = 420.dp).semantics { paneTitle = title }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = AskCardTokens.title(ink))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = AskCardTokens.title(ink), modifier = Modifier.weight(1f).semantics { heading() })
+                if (close != null) InkIconButton(painterResource(InkIcon.Close.res), close.label, close.onClick, tint = AskCardTokens.action(ink))
+            }
             if (answer != null) {
                 Text(
                     buildAnnotatedString {
@@ -689,7 +700,9 @@ fun InkAskCard(
                 )
                 if (sources.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { sources.forEach { InkSourceChip(it, AskCardTokens.source(ink), AskCardTokens.highlight(ink)) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (primary != null) {
+                    if (streaming && stop != null) {
+                        TextButton(onClick = stop.onClick, colors = ButtonDefaults.textButtonColors(contentColor = AskCardTokens.action(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(stop.label) }
+                    } else if (primary != null) {
                         Button(onClick = primary.onClick, enabled = primary.enabled && !streaming, colors = ButtonDefaults.buttonColors(containerColor = AskCardTokens.primary(ink), contentColor = AskCardTokens.primaryLabel(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(primary.label) }
                     }
                     if (secondary != null) {
@@ -697,14 +710,17 @@ fun InkAskCard(
                     }
                 }
             } else {
-                suggestions.forEach { s ->
-                    SuggestionChip(
-                        onClick = s.onClick,
-                        label = { Text(s.label) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(labelColor = AskCardTokens.chipLabel(ink)),
-                        border = SuggestionChipDefaults.suggestionChipBorder(enabled = true, borderColor = AskCardTokens.chipEdge(ink)),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+                // One row that wraps, then stacks at large text (ask-card.json).
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.forEach { s ->
+                        SuggestionChip(
+                            onClick = s.onClick,
+                            label = { Text(s.label) },
+                            colors = SuggestionChipDefaults.suggestionChipColors(labelColor = AskCardTokens.chipLabel(ink)),
+                            border = SuggestionChipDefaults.suggestionChipBorder(enabled = true, borderColor = AskCardTokens.chipEdge(ink)),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextField(
@@ -753,12 +769,16 @@ fun InkNoteViewsPanel(
     selected: Int,
     onSelect: (Int) -> Unit,
     meta: String,
-    copy: InkAssistAction,
+    /** Copy to notes, a text button in the footer; null leaves it out (an out-of-date view, or before the core has it). */
+    copy: InkAssistAction?,
     close: InkAssistAction,
     modifier: Modifier = Modifier,
     stale: String? = null,
     update: InkAssistAction? = null,
     add: InkAssistAction? = null,
+    /** The panel's More (Sources); left out when [more] is empty. */
+    moreLabel: String = "",
+    more: List<InkMenuItem> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -766,16 +786,35 @@ fun InkNoteViewsPanel(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = NoteViewsPanelTokens.title(ink), modifier = Modifier.weight(1f))
+                if (more.isNotEmpty()) {
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        InkIconButton(InkIcon.More, moreLabel, { open = true }, modifier = Modifier.testTag("noteViewsMore"))
+                        InkListMenu(open, { open = false }, more.map { item ->
+                            if (item is InkMenuItem.Action) InkMenuItem.Action(item.label, { open = false; item.onClick() }, item.icon, item.danger, item.enabled) else item
+                        })
+                    }
+                }
                 InkIconButton(InkIcon.Close, close.label, close.onClick)
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(tabs) { i, t -> InkViewTab(t, i == selected, { onSelect(i) }) }
-                if (add != null) item { InkIconButton(InkIcon.Plus, add.label, add.onClick) }
+            // The tabs scroll; Add view stays beside them (`m12add`, `f14_note_views_key_points`).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    itemsIndexed(tabs) { i, t -> InkViewTab(t, i == selected, { onSelect(i) }) }
+                }
+                if (add != null) InkIconButton(InkIcon.Plus, add.label, add.onClick)
             }
             if (stale != null) InkViewStaleNotice(stale, update)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
-            Text(meta, style = MaterialTheme.typography.labelSmall, color = NoteViewsPanelTokens.meta(ink))
-            InkPrimaryAction(copy.label, copy.onClick, NoteViewsPanelTokens.primary(ink), NoteViewsPanelTokens.primaryLabel(ink), NoteViewsPanelTokens.chosen(ink), NoteViewsPanelTokens.disabled(ink), enabled = copy.enabled)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                content = content,
+            )
+            // One footer row: where it was made, then Copy to notes as a text button.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(meta, style = MaterialTheme.typography.labelSmall, color = NoteViewsPanelTokens.meta(ink), modifier = Modifier.weight(1f))
+                if (copy != null) InkTextActionButton(copy.label, copy.onClick, NoteViewsPanelTokens.action(ink), NoteViewsPanelTokens.disabled(ink))
+            }
         }
     }
 }
@@ -790,7 +829,8 @@ fun InkViewTab(label: String, selected: Boolean, onOpen: () -> Unit, modifier: M
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(labelColor = NoteViewsPanelTokens.tab(ink), selectedContainerColor = NoteViewsPanelTokens.tabSelected(ink), selectedLabelColor = NoteViewsPanelTokens.tabSelectedLabel(ink)),
         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
-        modifier = modifier.heightIn(min = 48.dp),
+        // Read as "Key points, tab, selected" (note-views-panel.json), not as a checkbox.
+        modifier = modifier.heightIn(min = 48.dp).semantics { role = Role.Tab; this.selected = selected },
     )
 }
 

@@ -363,7 +363,7 @@ private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
                         Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = Spacing.s3)) {
                                 Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.width(16.dp))
-                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1)
+                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -634,6 +634,11 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
+    // Y3: "Save as PDF" through the system's file picker; null until tried, then whether it was written.
+    var savedPdf by remember { mutableStateOf<Boolean?>(null) }
+    val pdfPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri -> if (uri != null) savedPdf = RecoveryPdf.write(context, uri, code) }
     InkDialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.padding(Spacing.s6).widthIn(max = 480.dp)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("recoveryCode")) {
@@ -651,6 +656,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.s3))
                 Text(stringResource(R.string.recovery_warning), style = MaterialTheme.typography.bodySmall, color = ink.warning)
+                org.inkstead.app.encryption.HideFromRecentsWhileShown()
                 Spacer(Modifier.height(Spacing.s4))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
                     InkButton(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy), {
@@ -658,6 +664,29 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                             copied = true
                         }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.weight(1f))
                     InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
+                }
+                InkButton(
+                    stringResource(R.string.recovery_save_pdf),
+                    { pdfPicker.launch(context.getString(R.string.recovery_pdf_name) + ".pdf") },
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.padding(top = Spacing.s2).testTag("recoverySavePdf"),
+                )
+                savedPdf?.let { ok ->
+                    Text(
+                        stringResource(if (ok) R.string.recovery_pdf_saved else R.string.recovery_pdf_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ok) ink.onSurfaceMuted else ink.danger,
+                        modifier = Modifier.padding(top = Spacing.s1).testTag("recoveryPdfNote"),
+                    )
+                }
+                if (copied) {
+                    // Y1: Android 13 and later say "Copied" themselves; below that the whole line.
+                    Text(
+                        stringResource(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) R.string.recovery_clipboard_clears else R.string.recovery_copied_clears),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(top = Spacing.s2).testTag("recoveryClipboardNote"),
+                    )
                 }
             }
         }
@@ -711,6 +740,14 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                     copied = true
                 }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f))
         }
+        // Y3: the diagnostic log through the share sheet, to mail or a chat without the clipboard.
+        InkButton(stringResource(R.string.diag_share), {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.diag_title))
+                    .putExtra(android.content.Intent.EXTRA_TEXT, diagnosticsText(status, coreVersion, now))
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.diag_share))) }
+            }, style = InkButtonStyle.Quiet, modifier = Modifier.padding(top = Spacing.s2).testTag("diagShare"))
         Text(
             stringResource(R.string.diag_copy_detail),
             style = MaterialTheme.typography.bodySmall,

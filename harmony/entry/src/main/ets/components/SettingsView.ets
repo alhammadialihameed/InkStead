@@ -63,11 +63,14 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
-  inkPanelShadow,
   InkSearchField,
+  InkSegment,
+  InkSegmentedControl,
+  InkSelection,
   InkSlider,
   InkSwitch,
-  InkToolbarButton
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 function readAppVersion(): string {
@@ -106,7 +109,8 @@ const TAP_TIMEOUT: Choice[] = [
 /** Settings › Accessibility › Reduce motion (flow 8). */
 const MOTION: Choice[] = [
   new Choice('system', $r('app.string.reduce_motion_system')),
-  new Choice('on', $r('app.string.reduce_motion_on'))
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
 ];
 
 /** The speech settings Restore Audio and AI defaults puts back; the chosen model stays. */
@@ -126,6 +130,8 @@ function tipTitle(id: TipId): Resource {
       return $r('app.string.tips_seen_lasso');
     case 'writeHint':
       return $r('app.string.tips_seen_write');
+    case 'liveMathOff':
+      return $r('app.string.tips_seen_live_math');
     default:
       return $r('app.string.tips_seen_base');
   }
@@ -164,6 +170,12 @@ const THREE_TAP: Choice[] = [
   new Choice('none', $r('app.string.tap_nothing'))
 ];
 
+// #184: the editor new and opened notes use on this device.
+const EDITOR_MODES: Choice[] = [
+  new Choice('simple', $r('app.string.md_mode_simple')),
+  new Choice('advanced', $r('app.string.md_mode_advanced'))
+];
+
 const NOTE_VIEWS: Choice[] = [
   new Choice('live', $r('app.string.view_live')),
   new Choice('source', $r('app.string.view_source')),
@@ -190,6 +202,7 @@ export struct SettingsView {
   @State darkPages: string = AppSettings.darkPages();
   @State language: string = AppSettings.language();
   @State noteView: string = AppSettings.defaultNoteView();
+  @State editorMode: string = AppSettings.editorModes().deviceDefault();
   // Flow 8.
   @State startup: string = AppSettings.startup();
   @State resume: boolean = AppSettings.resume();
@@ -204,7 +217,7 @@ export struct SettingsView {
   // Flow 8, this round.
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
-  @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
+  @State motion: string = AppSettings.motionChoice();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -499,7 +512,7 @@ export struct SettingsView {
       .width(28)
       .height(28)
       .borderRadius(8)
-      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent)
+      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent) // selected-edge: the icon tile; its row has the edge
       Text(group.title)
         .fontSize(TypeSize.subhead)
         .fontWeight(this.isOpen(group.id) ? FontWeights.headline : FontWeights.body)
@@ -516,6 +529,7 @@ export struct SettingsView {
     .padding({ left: 10, right: 10 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.isOpen(group.id)))
     .shadow(inkPanelShadow(!this.isOpen(group.id), 2))
     .accessibilityGroup(true)
     .accessibilitySelected(this.isOpen(group.id))
@@ -1136,6 +1150,19 @@ export struct SettingsView {
 
   @Builder
   notesPage() {
+    SettingsSectionHeader({ title: $r('app.string.md_settings_editor'), scope: 'device' })
+    Column({ space: Spacing.s2 }) {
+      this.segmentRow($r('app.string.md_settings_editor_for'), EDITOR_MODES, this.editorMode, 'editorMode', '')
+      Text($r('app.string.md_settings_editor_detail'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .id('settingsMarkdownEditor')
     SettingsSectionHeader({ title: $r('app.string.settings_markdown'), scope: 'follows' })
     Column() {
       this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView', '')
@@ -1454,10 +1481,18 @@ export struct SettingsView {
     });
   }
 
+  /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private saveLock(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
     const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.save(next);
-    this.reloadLock();
+    let reason = '';
+    try {
+      reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_change').id);
+    } catch (e) {
+      reason = '';
+    }
+    AppLockCenter.change(next, reason).then(() => {
+      this.reloadLock();
+    });
   }
 
   @Builder
@@ -1673,7 +1708,7 @@ export struct SettingsView {
     .layoutWeight(1)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outline })
+    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.pressureCurve === c ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1701,7 +1736,7 @@ export struct SettingsView {
     .justifyContent(FlexAlign.Center)
     .padding(Spacing.s3)
     .borderRadius(Radius.m)
-    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outline })
+    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outlineStrong })
     .backgroundColor(this.hand === value ? this.c().accentContainer : this.c().surface)
     .direction(Direction.Auto)
     .accessibilityGroup(true)
@@ -1771,7 +1806,7 @@ export struct SettingsView {
   @Builder
   restoreLink(group: string, name: Resource) {
     Row({ space: 6 }) {
-      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent })
+      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent, directional: true })
       Text($r('app.string.settings_restore_defaults', this.resText(name)))
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
@@ -1810,6 +1845,7 @@ export struct SettingsView {
     switch (group) {
       case 'markdown':
         AppSettings.setDefaultNoteView('live');
+        AppSettings.editorModes().restoreDefault();
         restoreKnowledgeDefaults(lib);
         return true;
       case 'documents':
@@ -1848,9 +1884,10 @@ export struct SettingsView {
       return;
     }
     this.noteView = AppSettings.defaultNoteView();
+    this.editorMode = AppSettings.editorModes().deviceDefault();
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
-    this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
+    this.motion = AppSettings.motionChoice();
     this.announceTool = AppSettings.announceToolChanges();
     this.announceRemote = AppSettings.announceRemoteChanges();
     this.theme = AppSettings.theme();
@@ -1943,26 +1980,18 @@ export struct SettingsView {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      Row({ space: 2 }) {
-        ForEach(choices, (choice: Choice) => {
-          Text(choice.label)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.selectedIn(key, choice.id) ? this.c().onAccentContainer : this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(Size.hitTarget - 8)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
-            .accessibilitySelected(this.selectedIn(key, choice.id))
-            .onClick(() => this.choose(key, choice.id))
-            .id(`${key}-${choice.id}`)
-        }, (choice: Choice) => choice.id)
-      }
-      .width('100%')
-      .padding(2)
-      .borderRadius(Radius.m + 2)
-      .backgroundColor(this.c().surfaceSunken)
+      // The element's segmented control (InkSegmentedControl): the selected pill passes 3:1 on
+      // the track, where the old accentContainer fill was 1.15:1 (harmony-contrast.md).
+      InkSegmentedControl({
+        segments: choices.map((choice: Choice): InkSegment => new InkSegment(choice.label)),
+        selected: this.indexIn(key, choices),
+        onSelect: (index: number) => {
+          if (index >= 0 && index < choices.length) {
+            this.choose(key, choices[index].id);
+          }
+        }
+      })
+      .id(`${key}-segments`)
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -1987,6 +2016,11 @@ export struct SettingsView {
     .id(`language-${choice.id}`)
   }
 
+  private indexIn(key: string, choices: Choice[]): number {
+    const index = choices.findIndex((choice: Choice) => this.selectedIn(key, choice.id));
+    return index < 0 ? 0 : index;
+  }
+
   private selectedIn(key: string, id: string): boolean {
     switch (key) {
       case 'theme':
@@ -1995,6 +2029,8 @@ export struct SettingsView {
         return this.darkPages === id;
       case 'noteView':
         return this.noteView === id;
+      case 'editorMode':
+        return this.editorMode === id;
       case 'startup':
         return this.startup === id;
       case 'finger':
@@ -2029,6 +2065,10 @@ export struct SettingsView {
         this.noteView = id;
         AppSettings.setDefaultNoteView(id as NoteView);
         break;
+      case 'editorMode':
+        this.editorMode = id;
+        AppSettings.editorModes().setDeviceDefault(id === 'advanced' ? 'advanced' : 'simple');
+        break;
       case 'startup':
         this.startup = id;
         AppSettings.setStartup(id as StartupChoice);
@@ -2055,7 +2095,7 @@ export struct SettingsView {
         break;
       case 'motion':
         this.motion = id;
-        AppSettings.setReduceMotion(id === 'on');
+        AppSettings.setMotionChoice(id);
         break;
       default:
         if (this.language !== id) {

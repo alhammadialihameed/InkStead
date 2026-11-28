@@ -13,6 +13,9 @@ private struct LibraryChrome: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     /// M9: the window this is; each window keeps its own tabs.
     @Environment(\.inksteadWindow) private var window
+    /// On the open iPhone Duo: where the hinge is (FoldLayout).
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
@@ -124,8 +127,8 @@ private struct LibraryChrome: ViewModifier {
                 cover.shownChanged(shown)
             }
             .environment(\.inkOpenNamespace, openNamespace)
-            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
-            .studyTimerOverlay()
+            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store).clearOfFold() }
+            .studyTimerOverlay(yieldsToBar: true)
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)
@@ -153,12 +156,16 @@ private struct LibraryChrome: ViewModifier {
             .encryptionPrompts(store)
             .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
-            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); store.openItemsClosed(); FocusMode.shared.isActive = false }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
                     // The zoom from the tile would also close on a swipe down,
                     // and a finger stroke down the page is one: the open items
                     // close with Back or Library only.
                     .interactiveDismissDisabled()
+                    // The open Duo: the editors take their compact form while the hinge splits the window, each
+                    // bar kept to one half (docs/design-system/folds.md, step 2).
+                    .environment(\.foldOffset, foldOffset)
+                    .environment(\.horizontalSizeClass, foldOffset == nil ? horizontalSizeClass : .compact)
                     .environment(store)
                     .studyTimerOverlay()
                     .inkThemed()
@@ -240,9 +247,13 @@ private struct LibraryChrome: ViewModifier {
             .importSheet(store)
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
+            // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
             .inkAlert(
                 Text("Something went wrong"),
-                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }),
+                isPresented: Binding(
+                    get: { store.errorMessage != nil && StoreErrorHosts.shared.isEmpty(for: store) },
+                    set: { if !$0 { store.errorMessage = nil } }
+                ),
                 message: Text(verbatim: store.errorMessage ?? ""),
                 actions: [InkAlertAction(Text("OK"), role: .cancel)]
             )

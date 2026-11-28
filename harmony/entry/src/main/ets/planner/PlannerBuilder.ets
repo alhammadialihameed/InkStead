@@ -146,7 +146,7 @@ export struct PlannerBuilder {
       .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().accent : this.c().surface)
-      .border({ width: 1, color: on ? this.c().accent : this.c().outline })
+      .border({ width: 1, color: on ? this.c().accent : this.c().outlineStrong })
       .onClick(action)
   }
 

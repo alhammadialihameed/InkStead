@@ -50,6 +50,28 @@ final class LaserTests: XCTestCase {
         XCTAssertEqual(alpha(CGPoint(x: 100, y: 100)), 0, "the loop is filled")
     }
 
+    /// #170 (the owner's beta): a second touch within the fade starts its own trail; no line joins the two.
+    func testTwoTouchesAreNotJoined() {
+        let points = [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 100, y: 100), CGPoint(x: 110, y: 100)]
+        let path = LaserLook.paths(points: points, touches: [1, 1, 2, 2], trail: true, dot: false, width: 4).trail
+        var moves = 0, lines: [CGPoint] = []
+        path.applyWithBlock { element in
+            switch element.pointee.type {
+            case .moveToPoint: moves += 1
+            case .addLineToPoint: lines.append(element.pointee.points[0])
+            default: break
+            }
+        }
+        XCTAssertEqual(moves, 2, "one line per touch")
+        XCTAssertEqual(lines, [CGPoint(x: 10, y: 0), CGPoint(x: 110, y: 100)], "no line from the first touch to the second")
+        // One touch is still one line.
+        var single = 0
+        LaserLook.paths(points: points, touches: [1, 1, 1, 1], trail: true, dot: false, width: 4).trail.applyWithBlock {
+            if $0.pointee.type == .moveToPoint { single += 1 }
+        }
+        XCTAssertEqual(single, 1)
+    }
+
     func testOnlyTheDotIsFilled() {
         let alpha = render([CGPoint(x: 20, y: 20), CGPoint(x: 100, y: 100)], trail: false)
         XCTAssertGreaterThan(alpha(CGPoint(x: 100, y: 100)), 128, "no dot at the tip")

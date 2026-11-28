@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LibraryItem } from 'libinkstead_ohos.so';
+import { showsLibrary } from '../common/Destinations';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Size, ThemeColors } from '../design/Tokens';
 import { FrameHeader } from './FrameHeader';
@@ -31,6 +32,13 @@ export struct TabletFrame {
   onQuickSwitch: () => void = () => {
   };
 
+  aboutToAppear(): void {
+    // The phone's Notes home is the side bar's job here: the library opens on All notes.
+    if (this.place === 'notes') {
+      this.place = 'allNotes';
+    }
+  }
+
   build() {
     SideBarContainer(SideBarContainerType.Embed) {
       Sidebar({
@@ -60,12 +68,22 @@ export struct TabletFrame {
       })
 
       Column() {
-        FrameHeader({ titleId: this.place, showSettings: false, onQuickSwitch: this.onQuickSwitch })
+        // The library draws its own title bar, with Import and New (flow 1).
+        if (!showsLibrary(this.place)) {
+          FrameHeader({
+            titleId: this.place,
+            folderPath: this.folderPath,
+            showSettings: false,
+            onQuickSwitch: this.onQuickSwitch
+          })
+        }
         PlaceContent({
           place: this.place,
           folderPath: $folderPath,
           selectedTag: $selectedTag,
           columns: this.columns,
+          ownTitleBar: true,
+          onQuickSwitch: this.onQuickSwitch,
           onOpenItem: this.onOpenItem,
           onOpenHit: this.onOpenHit,
           onPlace: (id: string) => {

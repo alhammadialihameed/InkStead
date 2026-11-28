@@ -9,16 +9,41 @@ import SwiftUI
 struct KnowledgeSettingsSection: View {
     var body: some View {
         Section {
-            NavigationLink { MarkdownBlockSettings() } label: { KLabel("Formulas, diagrams and code", systemImage: "function") }
-            NavigationLink { TemplateSettings() } label: { KLabel("Templates and daily notes", systemImage: "doc.on.doc") }
-            NavigationLink { TaskSettings() } label: { KLabel("Tasks and reminders", systemImage: "checklist") }
-            NavigationLink { TextFileSettings() } label: { KLabel("todo.txt and calendar.txt", systemImage: "text.badge.checkmark") }
-            NavigationLink { SlideSettings() } label: { KLabel("Slides", systemImage: "play.rectangle") }
-            NavigationLink { CaptureSettings() } label: { KLabel("Quick capture", systemImage: "square.and.pencil") }
+            NavigationLink { MarkdownBlockSettings().settingsDone() } label: { KLabel("Formulas, diagrams and code", systemImage: "function") }
+            NavigationLink { TemplateSettings().settingsDone() } label: { KLabel("Templates and daily notes", systemImage: "doc.on.doc") }
+            NavigationLink { TaskSettings().settingsDone() } label: { KLabel("Tasks and reminders", systemImage: "checklist") }
+            NavigationLink { TextFileSettings().settingsDone() } label: { KLabel("todo.txt and calendar.txt", systemImage: "text.badge.checkmark") }
+            NavigationLink { SlideSettings().settingsDone() } label: { KLabel("Slides", systemImage: "play.rectangle") }
+            NavigationLink { CaptureSettings().settingsDone() } label: { KLabel("Quick capture", systemImage: "square.and.pencil") }
         } header: {
             SettingsSectionHeader(Text(k: "Notes and tasks"), scope: .followsYou)
         }
         .accessibilityIdentifier("settings.knowledge")
+    }
+}
+
+/// Settings › Markdown: the editor new and opened notes use on this device (#184). A note
+/// switched on its own in More › Editor keeps its choice.
+struct MarkdownEditorSettingsSection: View {
+    @AppStorage(MarkdownEditorModeStore.defaultKey) private var editorMode = MarkdownEditorMode.simple
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(k: "Editor for new and opened notes")
+                InkSegmentedControl(Text(k: "Editor for new and opened notes"), selection: $editorMode, segments: [
+                    InkSegment(MarkdownEditorMode.simple, Text(k: "Simple")),
+                    InkSegment(MarkdownEditorMode.advanced, Text(k: "Advanced")),
+                ])
+            }
+            .padding(.vertical, Tokens.Spacing.s1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("settings.markdownEditor")
+        } header: {
+            SettingsSectionHeader(Text(k: "Editor"), scope: .thisDevice)
+        } footer: {
+            Text(k: "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice.")
+        }
     }
 }
 

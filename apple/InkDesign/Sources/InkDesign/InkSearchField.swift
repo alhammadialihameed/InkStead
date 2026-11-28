@@ -23,6 +23,7 @@ public struct InkSearchField: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focused: Bool
@@ -59,7 +60,7 @@ public struct InkSearchField: View {
     }
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     public var body: some View {
@@ -89,13 +90,21 @@ public struct InkSearchField: View {
                 // The magnifier is not mirrored in right to left.
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityHidden(true)
-            TextField(text: $text, prompt: prompt.foregroundStyle(look.placeholder)) { prompt }
+            // Vertical axis: at large text the placeholder and the query wrap rather than being cut (search-field.json
+            // large_text). A vertical field takes Return as a new line, so a line break is taken out and submits.
+            TextField(text: $text, prompt: prompt.foregroundStyle(look.placeholder), axis: .vertical) { prompt }
+                .lineLimit(1...4)
                 .textFieldStyle(.plain)
                 .foregroundStyle(look.value)
                 .tint(SearchFieldTokens.caret(colors))
                 .focused(focus ?? $focused)
                 .submitLabel(.search)
                 .onSubmit(onSubmit)
+                .onChange(of: text) { _, value in
+                    guard value.contains(where: \.isNewline) else { return }
+                    text = value.filter { !$0.isNewline }
+                    onSubmit()
+                }
                 .autocorrectionDisabled()
                 .accessibilityLabel(prompt)
                 .accessibilityIdentifier(fieldIdentifier ?? "")

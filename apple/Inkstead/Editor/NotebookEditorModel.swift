@@ -37,7 +37,8 @@ enum EraserMode: String, CaseIterable, Identifiable {
 
 /// Where a new page goes (PAG-07).
 enum PagePosition: String, CaseIterable, Identifiable {
-    case afterCurrent, beforeCurrent, atEnd
+    /// In the order the Add page sheet shows them: Before, After, At the end (e2-addpage).
+    case beforeCurrent, afterCurrent, atEnd
 
     var id: String { rawValue }
 
@@ -144,7 +145,10 @@ final class NotebookEditorModel {
     let notebookID: String
     private(set) var title: String
     var pages: [InkPageInfo] = [] { didSet { syncPageTraits() } }
-    var currentIndex = 0 { didSet { syncPageTraits() } }
+    var currentIndex = 0 { didSet { syncPageTraits(); visiblePageIndex = nil } }
+    /// While the page flow scrolls, the page in view when it isn't the live one: the title bar's "Page N of M" and the
+    /// corner chip name the same page (nil: the live page).
+    var visiblePageIndex: Int?
     /// The open page's lock and kind, kept apart from the page list so a view
     /// that only needs them (the editor's frame, through `isReadOnly`) is not
     /// rebuilt on every page change, only when they change.
@@ -203,6 +207,10 @@ final class NotebookEditorModel {
     var liveMath = LiveMathReading()
     @ObservationIgnored var hiddenAnswers: Set<Int> = []
     @ObservationIgnored var liveMathTask: Task<Void, Never>?
+    /// When the page was last read for the one-time live math tip (at most every five seconds).
+    @ObservationIgnored var liveMathTipCheckedAt = Date.distantPast
+    /// Pages where "Couldn't read the sum" was said since the notebook opened.
+    @ObservationIgnored var liveMathUnreadSaid: Set<String> = []
 
     // M7 state (NotebookEditorModel+Study.swift).
     var cardDraft: CardDraft?
@@ -312,6 +320,8 @@ final class NotebookEditorModel {
     @ObservationIgnored private(set) var appearance: CanvasAppearance?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
+    /// Page saves sent to the save queue whose result hasn't come back to the main thread yet.
+    @ObservationIgnored private var savesInFlight = 0
     @ObservationIgnored let thumbnails = ThumbnailCache()
     /// Pictures of the pages around the one being edited (PAG-09 page flow):
     /// a few at a time, so memory stays flat in a long notebook.
@@ -697,7 +707,13 @@ final class NotebookEditorModel {
             saveNow()
             let copy = try notebook.duplicatePage(id: id)
             try reloadPages()
-            try open(index: pages.firstIndex { $0.id == copy.id } ?? currentIndex)
+            let index = pages.firstIndex { $0.id == copy.id } ?? currentIndex
+            try open(index: index)
+            // "Duplicated as page 49", Undo takes the copy away again (e2-pg-dup).
+            toast = EditorToast(message: L10n.tr("Duplicated as page \(index + 1)"), actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.deletePage(copy.id)
+                self?.toast = nil
+            }
         } catch {
             report(error)
         }
@@ -708,6 +724,7 @@ final class NotebookEditorModel {
     func deletePage(_ id: String) {
         do {
             let wasCurrent = currentPage?.id == id
+            let deletedNumber = (pages.firstIndex { $0.id == id } ?? 0) + 1
             if wasCurrent {
                 // Its ink is kept with it, so it comes back as it was.
                 saveNow()
@@ -724,7 +741,7 @@ final class NotebookEditorModel {
             let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
             page = nil
             try open(index: index)
-            toast = EditorToast(message: L10n.tr("Page deleted"), actionTitle: L10n.tr("Undo")) { [weak self] in
+            toast = EditorToast(message: L10n.tr("Page \(deletedNumber) deleted"), actionTitle: L10n.tr("Undo")) { [weak self] in
                 self?.restorePage(id)
             }
         } catch {
@@ -874,10 +891,22 @@ final class NotebookEditorModel {
     /// Bookmarks several pages, or removes their bookmarks (the overview's Bookmark).
     func setBookmarks(_ ids: [String], on: Bool) {
         do {
-            for id in ids where pages.first(where: { $0.id == id })?.bookmarked != on {
+            let changed = ids.filter { id in pages.first(where: { $0.id == id })?.bookmarked != on }
+            for id in changed {
                 try notebook.setBookmark(pageID: id, bookmarked: on)
             }
             try reloadPages()
+            guard !changed.isEmpty else { return }
+            let message: String
+            if changed.count == 1, let index = pages.firstIndex(where: { $0.id == changed[0] }) {
+                message = on ? L10n.tr("Page \(index + 1) bookmarked") : L10n.tr("Bookmark removed from page \(index + 1)")
+            } else {
+                message = on ? L10n.tr("Pages bookmarked") : L10n.tr("Bookmarks removed")
+            }
+            toast = EditorToast(message: message, actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.setBookmarks(changed, on: !on)
+                self?.toast = nil
+            }
         } catch {
             report(error)
         }
@@ -899,10 +928,16 @@ final class NotebookEditorModel {
         guard from != to, pages.indices.contains(from) else { return }
         do {
             let currentID = currentPage?.id
-            try notebook.movePage(from: from, to: min(max(0, to), pages.count - 1))
+            let target = min(max(0, to), pages.count - 1)
+            try notebook.movePage(from: from, to: target)
             try reloadPages()
             if let currentID, let index = pages.firstIndex(where: { $0.id == currentID }) {
                 currentIndex = index
+            }
+            // "Moved to page 47", Undo puts it back (e2-pg-up).
+            toast = EditorToast(message: L10n.tr("Moved to page \(target + 1)"), actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.movePage(from: target, to: from)
+                self?.toast = nil
             }
         } catch {
             report(error)
@@ -931,6 +966,11 @@ final class NotebookEditorModel {
         do {
             try notebook.setBookmark(pageID: id, bookmarked: !info.bookmarked)
             try reloadPages()
+            toast = EditorToast(message: L10n.tr(info.bookmarked ? "Bookmark removed" : "Bookmark added"),
+                                actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.toggleBookmark(id)
+                self?.toast = nil
+            }
         } catch {
             report(error)
         }
@@ -1001,16 +1041,21 @@ final class NotebookEditorModel {
         guard dirty, let page else { return }
         dirty = false
         let pageID = currentPage?.id
+        savesInFlight += 1
         Self.saveQueue.async { [weak self] in
             do {
                 try page.save()
                 DispatchQueue.main.async {
+                    self?.savesInFlight -= 1
                     if let pageID { self?.thumbnails.invalidate(pageID) }
                     try? self?.reloadPages()
                     Announcer.saved()
                 }
             } catch {
-                DispatchQueue.main.async { self?.report(error) }
+                DispatchQueue.main.async {
+                    self?.savesInFlight -= 1
+                    self?.report(error)
+                }
             }
         }
     }
@@ -1019,6 +1064,16 @@ final class NotebookEditorModel {
     func flushSaves() {
         saveNow()
         Self.saveQueue.sync {}
+    }
+
+    /// Back: writes what is unsaved and waits only for that. With nothing unsaved it doesn't wait at all, so Back
+    /// isn't held by another notebook's version checkpoint queued on the same queue (#183: Back felt slow).
+    /// Returns whether it waited.
+    @discardableResult
+    func flushSavesForClosing() -> Bool {
+        guard dirty || saveWork != nil || savesInFlight > 0 else { return false }
+        flushSaves()
+        return true
     }
 
     func pageSVG(_ id: String) -> String? {
@@ -1214,7 +1269,9 @@ extension NotebookEditorModel: InkCanvasDelegate {
         guard !PenInputSettings.seenPencil else { return }
         PenInputSettings.seenPencil = true
         if refreshFingerDrawing() {
-            toast = EditorToast(message: L10n.tr("Apple Pencil writes, fingers scroll and zoom"))
+            // e2-pen-seen: what changed and how to turn it back.
+            toast = EditorToast(message: L10n.tr("Pen found. Finger drawing is off on this device now: one finger scrolls, the pen writes."),
+                                actionTitle: L10n.tr("Turn back on")) { [weak self] in self?.toggleFingerDrawing() }
         }
     }
 
@@ -1223,6 +1280,11 @@ extension NotebookEditorModel: InkCanvasDelegate {
     func toggleFingerDrawing() {
         PenInputSettings.fingerDrawing = fingerDraws ? "never" : "always"
         refreshFingerDrawing()
+        if fingerDraws {
+            // e2-finger: one finger draws now, so say how to scroll, and how to turn it off.
+            toast = EditorToast(message: L10n.tr("Finger drawing on for this device. Scroll with two fingers."),
+                                actionTitle: L10n.tr("Turn off")) { [weak self] in self?.toggleFingerDrawing() }
+        }
     }
 
     /// Follows the device's Draw with finger setting, also when Settings
@@ -1252,6 +1314,13 @@ extension NotebookEditorModel: InkCanvasDelegate {
 
     func canvasOpenFlowPage(_ id: String) {
         go(toPage: id)
+    }
+
+    /// The flow shows page `id` while it scrolls: the title bar names it (nil when it is the live page).
+    func canvasFlowVisiblePage(_ id: String) {
+        let index = pages.firstIndex { $0.id == id }
+        let shown = index == currentIndex ? nil : index
+        if shown != visiblePageIndex { visiblePageIndex = shown }
     }
 
     /// A scroll is heading for page `id`: it is opened and its strokes read

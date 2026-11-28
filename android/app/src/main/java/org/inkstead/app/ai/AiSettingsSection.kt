@@ -94,11 +94,16 @@ fun AiSettingsSection(service: AiService?) {
         runCatching { service.setSettings(next) }
     }
 
+    // The AI features switch comes first (AUD-22; Ali 2026-11-27, S1–S6).
+    AiFeaturesGroup(service, config.engine)
     Group(stringResource(R.string.ai_speech_and_ai)) {
         if (managedOff) {
             Column(Modifier.padding(Spacing.s3)) { AiBanner(BannerTone.Info, stringResource(R.string.ai_managed_off)) }
         }
-        val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.OwnKey, EngineKind.OwnServer)
+        // "System model" only where the system has one (R14). Android has no AICore engine yet, so it shows only
+        // while another device's choice is synced in, so the list never shows nothing chosen.
+        val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.System, EngineKind.OwnKey, EngineKind.OwnServer)
+            .filter { it != EngineKind.System || config.engine == it }
             .filter { !managedOff || !it.isExternal || config.engine == it }
         Choices(R.string.ai_language_model, kinds.map { it.key to engineTitle(it) }, config.engine.key) { key ->
             val kind = EngineKind.of(key)

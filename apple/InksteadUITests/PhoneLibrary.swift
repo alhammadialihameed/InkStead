@@ -12,8 +12,9 @@ import XCTest
 /// is no TabBar element. Each tab button carries its symbol as its identifier, so the tab is found by that.
 @MainActor
 enum PhoneTabs {
-    /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice.
-    static let symbols = ["sun.max", "book.closed", "rectangle.on.rectangle", "checkmark.square", "mic"]
+    /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice. Their symbols come from
+    /// the app (PhoneRootView, LibrarySection.systemImage, #772); change them together.
+    static let symbols = ["calendar", "text.book.closed", "graduationcap", "checklist", "mic"]
     static let names = ["Today", "Notes", "Study", "Tasks", "Voice"]
 
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
@@ -22,7 +23,7 @@ enum PhoneTabs {
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
         let byIdentifier = scope.matching(identifier: symbol).firstMatch
-        // At the largest text sizes the button has no identifier and the symbol is on its image ("book.closed.fill").
+        // At the largest text sizes the button has no identifier and the symbol is on its image ("text.book.closed.fill").
         // Rows can show the same symbol (All notes): the tab is the smallest such button. Right after launch the
         // tabs may not be there yet, so this looks for either for up to 10 s.
         let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
@@ -44,6 +45,54 @@ enum PhoneTabs {
 
 @MainActor
 enum PhoneLibrary {
+    /// Whether the app shows the iPad layout (sidebar and content) rather than the tab bar: on an iPad, and on the
+    /// open iPhone Duo, whose inner screen is 951 pt wide (FoldLayout in the app; its cover, 466 × 678, has the tab
+    /// bar). The width, as the app decides it (FoldLayout.tabletShellMinWidth): a plain iPhone is 874 pt tall but
+    /// only 402 wide, and the open Duo's window is 951 wide. Ask after launch.
+    ///
+    /// What is on screen decides: the sidebar's All notes (the iPad shell) or the phone's Today tab. The window's
+    /// width alone could be read just after launch, before the open Duo's window has its wide size, and sent a
+    /// test down the phone path there (run 1 on the open Duo: "no All notes", "Pinned is not on the Notes tab").
+    static func usesTabletShell(_ app: XCUIApplication) -> Bool {
+        if UIDevice.current.userInterfaceIdiom == .pad { return true }
+        let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar.allNotes").firstMatch
+        let today = app.buttons.matching(identifier: PhoneTabs.symbols[0]).firstMatch
+        for _ in 0..<20 {
+            if sidebar.exists { return true }
+            if app.tabBars.firstMatch.exists || today.exists { return false }
+            _ = sidebar.waitForExistence(timeout: 0.5)
+        }
+        return isWideWindow(app)
+    }
+
+    /// Whether the window is as wide as the open Duo's (700 pt and more): for a test that is already past the
+    /// library, when the window has its size.
+    static func isWideWindow(_ app: XCUIApplication) -> Bool {
+        let window = app.windows.firstMatch
+        return window.exists && window.frame.width >= 700
+    }
+
+    /// Back, in the navigation stack. UIKit's back button is `BackButton`; on the Duo's cover (iOS 27.1) it sits in
+    /// the trailing column beside the tab bar, outside the navigation bar, so the bar's first button is not it
+    /// (run 2: "No matches found for Descendants matching type Button" in NavigationBar 'Pinned').
+    static func back(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let back = app.buttons["BackButton"].firstMatch
+        if back.waitForExistence(timeout: 2) {
+            back.tap()
+            return
+        }
+        let first = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "no back button", file: file, line: line)
+        first.tap()
+    }
+
+    /// A button of the bar over the keyboard, by its label: in the toolbar, or, where the system moves bar items out
+    /// of it (the Duo's cover), anywhere in the app.
+    static func keyboardBarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let inBar = app.toolbars.buttons[label].firstMatch
+        return inBar.exists ? inBar : app.buttons[label].firstMatch
+    }
+
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
     /// away first (Library in the tab strip).
     private static func tap(_ element: XCUIElement, until next: XCUIElement, in app: XCUIApplication,
@@ -58,30 +107,104 @@ enum PhoneLibrary {
         return next.exists
     }
 
-    /// The Notes tab of the library, past any tabs over it.
+    /// The Notes tab of the library, past any tabs over it, with All notes on screen. At the largest text sizes
+    /// on a short screen (the iPhone Duo open) All notes sits below the fold, and a List row off screen is not in
+    /// the tree at all, so the list is dragged up until it shows. The tab is not tapped again for that: a tap on
+    /// the tab that is already shown scrolls its list back to the top.
     static func showNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // In the iPad layout All notes is the sidebar's place at launch.
+        if usesTabletShell(app) { return }
         let allNotes = app.buttons["notes.allNotes"].firstMatch
-        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: allNotes, in: app),
-                      "no All notes on the Notes tab", file: file, line: line)
+        let anyRow = NSPredicate(format: "identifier BEGINSWITH 'notes.'")
+        let home = app.buttons.matching(anyRow).firstMatch
+        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: home, in: app),
+                      "no Notes list on the Notes tab", file: file, line: line)
+        let list = app.collectionViews.containing(anyRow).firstMatch
+        for _ in 0..<8 where !(allNotes.exists && allNotes.isHittable) {
+            guard list.exists else { break }
+            // A press, then a drag: no fling, so All notes is not carried past the top.
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = allNotes.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(allNotes.exists, "no All notes on the Notes tab", file: file, line: line)
     }
 
     /// Opens the sample notebook, or the one whose title contains `titled`, and returns its canvas.
     @discardableResult
     static func openNotebook(_ app: XCUIApplication, titled: String? = nil,
                              file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        showNotes(app, file: file, line: line)
-        let allNotes = app.buttons["notes.allNotes"].firstMatch
         var notebooks = app.buttons.matching(identifier: "library.notebook")
-        XCTAssertTrue(tap(allNotes, until: notebooks.firstMatch, in: app, wait: 15),
-                      "no notebook in All notes", file: file, line: line)
+        // All notes lists every note, newest first (decision 4): the first screen may hold only notes and files, so
+        // "All notes is shown" is any tile, and the notebook is scrolled to below.
+        let anyTile = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
+        if usesTabletShell(app) {
+            // The iPad layout (the open Duo) opens on All notes.
+            let library = app.buttons["workspace.library"]
+            if library.waitForExistence(timeout: 3), library.isHittable { library.tap() }
+        } else {
+            showNotes(app, file: file, line: line)
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(tap(allNotes, until: anyTile, in: app, wait: 15),
+                          "All notes did not open", file: file, line: line)
+        }
         if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
         let notebook = notebooks.firstMatch
-        for _ in 0..<4 where !notebook.waitForExistence(timeout: 3) { app.swipeUp() }
+        // Until it can be tapped, not only until it exists: on the open Duo the content column's tiles are 284 pt
+        // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
+        // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
+        let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
+        for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
+            if grid.exists { grid.swipeUp() } else { app.swipeUp() }
+        }
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
         // Once the editor opens the notebook is no longer on screen, so no second tap goes out.
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(tap(notebook, until: canvas, in: app, wait: 15, keepTabs: true),
                       "canvas not shown", file: file, line: line)
         return canvas
+    }
+}
+
+@MainActor
+enum SidebarList {
+    /// The iPad sidebar's row `id`, scrolled into view. The system sidebar list (List(.sidebar), #778) makes only the
+    /// rows on screen, so a row below the fold is not in the tree until the list itself scrolls; `app.swipeUp()`
+    /// scrolls the content beside it (run 4: "Tasks not in the sidebar" with the demo library's folders).
+    static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let row = app.buttons[id].firstMatch
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
+        // Clear of the sync card pinned at the sidebar's foot too: a row scrolled under it counts as hittable, but a
+        // tap there opens Sync and devices (run 6: Study and Tasks never opened, Settings did).
+        let card = app.buttons["sidebar.sync"].firstMatch
+        func clear() -> Bool {
+            guard row.exists, row.isHittable else { return false }
+            guard card.exists, card.frame.height > 0 else { return true }
+            return row.frame.maxY <= card.frame.minY - 4
+        }
+        for _ in 0..<8 where !clear() {
+            guard list.exists else { app.swipeUp(); continue }
+            // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
+            // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
+            // landscape, so its middle is near the edge).
+            let frame = list.frame
+            let visibleMinX = max(frame.minX, 0)
+            let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = row.waitForExistence(timeout: 1)
+        }
+        // Until the list has stopped: a tap on a list that is still gliding only stops it and opens nothing (run 5:
+        // Study and Tasks were found, but their screens didn't open).
+        var last = row.exists ? row.frame : .null
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = row.exists ? row.frame : .null
+            if now == last { break }
+            last = now
+        }
+        return row
     }
 }

@@ -374,7 +374,7 @@
     },
     {
       "name": "markdown_note",
-      "value": "Markdown note"
+      "value": "Note"
     },
     {
       "name": "markdown_note_hint",
@@ -1386,7 +1386,7 @@
     },
     {
       "name": "cloud_disconnect_body",
-      "value": "This tablet stops syncing through it. Inkstead's folder stays in your cloud until you delete it."
+      "value": "This device stops syncing through it. Inkstead's folder stays in your cloud: your other devices still sync through it."
     },
     {
       "name": "join_cloud_title",

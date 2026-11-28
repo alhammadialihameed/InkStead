@@ -374,7 +374,7 @@
     },
     {
       "name": "markdown_note",
-      "value": "Markdown-notitie"
+      "value": "Notitie"
     },
     {
       "name": "markdown_note_hint",
@@ -1386,7 +1386,7 @@
     },
     {
       "name": "cloud_disconnect_body",
-      "value": "Deze tablet synchroniseert er niet meer via. De map van Inkstead blijft in je cloud tot je hem verwijdert."
+      "value": "Dit apparaat synchroniseert er niet meer via. De map van Inkstead blijft in je cloud: je andere apparaten synchroniseren er nog via."
     },
     {
       "name": "join_cloud_title",

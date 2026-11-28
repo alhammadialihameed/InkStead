@@ -37,6 +37,9 @@ enum SettingsRestore {
             for (key, value) in markdownDefaults {
                 if let on = value as? Bool { knowledge.set(key, on) } else if let n = value as? Int { knowledge.set(key, n) }
             }
+            // The editor for new and opened notes is Simple again (#184); notes switched on
+            // their own keep their choice.
+            MarkdownEditorModeStore(defaults: defaults).restoreDefault()
         case .audio:
             // Recording, playback and transcription; the speech model that is
             // chosen stays chosen, and the AI keeps its provider.
@@ -81,8 +84,8 @@ enum SettingsRestore {
             Task { await StudyReminder.apply(nil) }
         case .privacy:
             let lock = AppLockController.shared
-            lock.setAfter(.immediately)
-            lock.setQuickCapture(true)
+            // One change, checked once if it weakens the lock (quick capture back on).
+            Task { await lock.change(AppLockValue(on: lock.value.on, afterMinutes: AppLockAfter.immediately.rawValue, quickCapture: true)) }
         case .accessibility:
             DisplaySettings.shared.setIncreaseContrast(false)
             settings.setFlag(SyncedSetting.reduceMotion, false)
@@ -138,9 +141,10 @@ struct ThemeCards: View {
     private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
-        let columns = typeSize.isAccessibilitySize
-            ? [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)]
-            : Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4)
+        // Four in a row while the names fit; from xLarge text the cards wrap
+        // (two by two on a phone), so "Match system" isn't cut off.
+        let minimum: CGFloat = typeSize.isAccessibilitySize ? 150 : (typeSize >= .xLarge ? 120 : 72)
+        let columns = [GridItem(.adaptive(minimum: minimum), spacing: 12, alignment: .top)]
         LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             ForEach(AppTheme.allCases) { theme in
                 card(theme)
@@ -250,7 +254,6 @@ private struct ThemePreview: View {
 /// the pen as you go. A finger draws too, without pressure or tilt.
 struct PenTestView: View {
     @Environment(\.inkColors) private var colors
-    @Environment(\.dismiss) private var dismiss
     @State private var meter = PenMeter()
     @State private var clear = 0
 
@@ -303,24 +306,9 @@ struct PenTestView: View {
             }
         }
         .navigationTitle(Text(verbatim: L10n.tr("Test page")))
-        // A stroke across the pad would otherwise swipe the page away: the
-        // back swipe is off while the system back button is hidden.
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                InkBarButton {
-                    dismiss()
-                } label: {
-                    Label {
-                        Text(verbatim: SettingsGroup.pen.title)
-                    } icon: {
-                        Image(systemName: "chevron.backward")
-                    }
-                    .labelStyle(.titleAndIcon)
-                }
-                .accessibilityIdentifier("penTest.back")
-            }
-        }
+        // The system back button stays; only the back swipe is off, as a
+        // stroke across the pad would otherwise swipe the page away.
+        .background(BackSwipeOff().frame(width: 0, height: 0).accessibilityHidden(true))
     }
 
     @ViewBuilder private var meters: some View {
@@ -495,15 +483,17 @@ private final class DrawRecognizer: UIGestureRecognizer {
 struct LockScreenPreview: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    /// The lock's circle, growing with the text.
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 72
 
     var body: some View {
         ZStack {
             colors.surface.ignoresSafeArea()
             VStack(spacing: Tokens.Spacing.s4) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(colors.accent)
-                    .frame(width: 72, height: 72)
+                    .frame(width: badge, height: badge)
                     .background(Circle().fill(colors.accentContainer))
                     .accessibilityHidden(true)
                 Text(verbatim: EL.tr("Inkstead is locked"))
@@ -702,6 +692,7 @@ struct LicensesView: View {
                                     .environment(\.layoutDirection, .leftToRight)
                             }
                             .navigationTitle(Text(verbatim: entry.name))
+                            .settingsDone()
                         } label: {
                             row(entry)
                         }
@@ -737,5 +728,32 @@ struct LicensesView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Turns off the navigation controller's back swipe while its page shows,
+/// and on again when it goes (Settings › Pen and handwriting › Test page).
+private struct BackSwipeOff: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setSwipe(false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            setSwipe(true)
+        }
+
+        private func setSwipe(_ on: Bool) {
+            navigationController?.interactivePopGestureRecognizer?.isEnabled = on
+            // iOS 26 also goes back on a swipe anywhere in the page.
+            if #available(iOS 26, *) {
+                navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = on
+            }
+        }
     }
 }

@@ -10,11 +10,24 @@ struct FlashcardPanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.inkColors) private var colors
     @State private var decks: [String] = []
+    /// On the iPhone the inspector is a sheet: it drops to a peek while Select on page waits for a lasso (F10).
+    @State private var detent = PresentationDetent.medium
     private let written = ScratchModel()
+
+    /// Tall enough for the title and what to lasso, low enough to lasso on the page above it.
+    static let peek = PresentationDetent.height(140)
 
     var body: some View {
         if let draft = model.cardDraft {
             content(draft)
+                // Ignored beside the page on the iPad, where the inspector is a column.
+                .presentationDetents([Self.peek, .medium, .large], selection: $detent)
+                .presentationBackgroundInteraction(.enabled(upThrough: Self.peek))
+                .presentationDragIndicator(.visible)
+                .onAppear { detent = draft.waitingForAnswer ? Self.peek : .medium }
+                .onChange(of: draft.waitingForAnswer) { _, waiting in
+                    withInkAnimation(Tokens.Motion.sheet) { detent = waiting ? Self.peek : .medium }
+                }
         }
     }
 
@@ -28,7 +41,13 @@ struct FlashcardPanel: View {
     private func content(_ draft: CardDraft) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
+                    // What the lasso picks next, readable while the sheet is down to its peek (F10).
+                    if draft.waitingForAnswer {
+                        Text(s: "Now lasso its answer").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
                 Spacer()
                 InkIconButton(Text(s: "Close"), systemImage: "xmark") { model.endCards() }
             }

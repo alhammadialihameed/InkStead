@@ -107,9 +107,13 @@ class NotebookFind {
         index = FindInNotebook.startAt(matches, startPage)
     }
 
-    /** Goes to match [i] (round at both ends): its page opens with its words boxed. */
+    /**
+     * Goes to match [i]: its page opens with its words boxed. Find stops at the first and the last match (flow 2,
+     * `e2_find_next`): past either end nothing happens, and the arrow there is off.
+     */
     fun go(i: Int, controller: EditorController, refresh: () -> Unit) {
-        index = FindInNotebook.wrap(i, matches.size)
+        if (i !in matches.indices) return
+        index = i
         mark()
         current?.let { controller.goToPageId(it.pageId) }
         refresh()
@@ -184,6 +188,7 @@ fun NotebookFindBar(
     Column(Modifier.fillMaxWidth().background(ink.surfaceRaised).testTag("findBar")) {
         val field: @Composable (Modifier) -> Unit = { m ->
             val label = stringResource(R.string.find_this_notebook)
+            val placeholder = stringResource(R.string.find_short)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -196,7 +201,7 @@ fun NotebookFindBar(
             ) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    if (find.query.isEmpty()) Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, maxLines = 1)
+                    if (find.query.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     BasicTextField(
                         value = find.query,
                         onValueChange = { find.query = it },
@@ -206,6 +211,16 @@ fun NotebookFindBar(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { find.go(find.index + 1, controller, refresh) }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label }.testTag("findField"),
+                    )
+                }
+                // Clear (×) while there is something to clear (`e2fclr`).
+                if (find.query.isNotEmpty()) {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_close),
+                        stringResource(R.string.find_clear),
+                        { find.query = "" },
+                        modifier = Modifier.size(32.dp).testTag("findClear"),
+                        tint = ink.onSurfaceMuted,
                     )
                 }
             }
@@ -231,14 +246,26 @@ fun NotebookFindBar(
                 maxLines = 1,
                 modifier = Modifier.widthIn(min = 64.dp).padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("findPosition"),
             )
-            val stepping = find.matches.size > 1
-            InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.find_previous), { find.go(find.index - 1, controller, refresh) }, modifier = Modifier.testTag("findPrevious"), enabled = stepping, tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
-            InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.find_next), { find.go(find.index + 1, controller, refresh) }, modifier = Modifier.testTag("findNext"), enabled = stepping, tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
+            // Off at the first and the last match.
+            val back = find.index > 0 && find.matches.isNotEmpty()
+            val on = find.index < find.matches.size - 1
+            InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.find_previous), { find.go(find.index - 1, controller, refresh) }, modifier = Modifier.testTag("findPrevious"), enabled = back, tint = if (back) ink.onSurface else ink.onSurfaceMuted)
+            InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.find_next), { find.go(find.index + 1, controller, refresh) }, modifier = Modifier.testTag("findNext"), enabled = on, tint = if (on) ink.onSurface else ink.onSurfaceMuted)
             if (!compact) scopeSwitch()
             if (!compact) Spacer(Modifier.weight(1f))
             InkButton(stringResource(R.string.find_done), onDone, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("findDone"))
         }
         if (compact && hasAudio) Box(Modifier.padding(start = 16.dp, bottom = 8.dp)) { scopeSwitch() }
+        // `e2_find_none`: no match says what was looked for.
+        val searched = find.searched
+        if (searched != null && find.query.isNotBlank() && find.matches.isEmpty() && find.spokenShown.isEmpty()) {
+            Text(
+                stringResource(R.string.find_none_line, searched),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag("findNone"),
+            )
+        }
         if (find.current != null && find.current?.box == null) {
             Text(
                 stringResource(R.string.find_unplaced),
@@ -250,39 +277,18 @@ fun NotebookFindBar(
     }
 }
 
-/** Ink or Ink and audio, on a sunken track with the chosen one raised (Search A3). */
+/** Ink or Ink and audio as an M3 segmented button (Search A3); the tags `findScope` and `findScope-<value>` stay. */
 @Composable
 private fun ScopeSwitch(scope: FindScope, onPick: (FindScope) -> Unit) {
-    val ink = LocalInkColors.current
     val label = stringResource(R.string.find_scope)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(ink.surfaceSunken)
-            .padding(3.dp)
-            .semantics { contentDescription = label }
-            .testTag("findScope"),
-    ) {
-        for ((value, text) in listOf(FindScope.Ink to R.string.find_scope_ink, FindScope.InkAndAudio to R.string.find_scope_audio)) {
-            val on = value == scope
-            Surface(
-                onClick = { onPick(value) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (on) ink.surfaceRaised else Color.Transparent,
-                contentColor = if (on) ink.accent else ink.onSurface,
-                shadowElevation = if (on) 1.dp else 0.dp,
-                modifier = Modifier
-                    .heightIn(min = 32.dp)
-                    .semantics { role = Role.Tab; selected = on }
-                    .testTag("findScope-$value"),
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                    Text(stringResource(text), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                }
-            }
-        }
-    }
+    val scopes = listOf(FindScope.Ink, FindScope.InkAndAudio)
+    org.inkstead.inkdesign.InkSegmented(
+        options = listOf(stringResource(R.string.find_scope_ink), stringResource(R.string.find_scope_audio)),
+        selected = scopes.indexOf(scope).coerceAtLeast(0),
+        onSelect = { onPick(scopes[it]) },
+        modifier = Modifier.semantics { contentDescription = label }.testTag("findScope"),
+        tags = scopes.map { "findScope-$it" },
+    )
 }
 
 /** The count on a page thumbnail in the strip while find is open (Search A3), spoken with the page. */

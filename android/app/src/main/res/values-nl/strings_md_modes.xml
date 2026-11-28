@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Markdown: the Simple and Advanced editors (#184). -->
+<resources>
+    <string name="md_simple_formatting">Opmaak</string>
+    <string name="md_simple_bold">Vet</string>
+    <string name="md_simple_list">Lijst</string>
+    <string name="md_simple_checklist">Checklist</string>
+    <string name="md_simple_link">Link</string>
+    <string name="md_simple_link_hint">Link naar een notitie</string>
+    <string name="md_simple_more">Meer</string>
+    <string name="md_simple_text_styles">Tekststijl</string>
+    <string name="md_simple_photo">Foto</string>
+    <string name="md_simple_handwriting">Handschrift</string>
+    <string name="md_style_title">Titel</string>
+    <string name="md_style_heading">Kop</string>
+    <string name="md_style_subheading">Subkop</string>
+    <string name="md_style_body">Tekst</string>
+    <string name="md_style_quote">Citaat</string>
+    <string name="md_mode_title">Hoe wil je schrijven?</string>
+    <string name="md_mode_simple">Eenvoudig</string>
+    <string name="md_mode_advanced">Geavanceerd</string>
+    <string name="md_mode_simple_detail">Zoals een gewone notitie-app. Knoppen voor koppen, vet, lijsten en links; niets te leren.</string>
+    <string name="md_mode_advanced_detail">Markdown-tekens, de weergaven Live, Bron en Lezen, eigenschappen, sjablonen en bases.</string>
+    <string name="md_mode_every_note">Voor elke notitie gebruiken</string>
+    <string name="md_mode_every_note_on">Elke notitie opent in deze editor.</string>
+    <string name="md_mode_every_note_off">Alleen deze notitie opent in deze editor.</string>
+    <string name="md_mode_same_file">Beide modi houden hetzelfde gewone bestand.</string>
+    <string name="md_mode_done">Klaar</string>
+    <string name="md_mode_cancel">Annuleren</string>
+    <string name="md_editor_simple">Editor: Eenvoudig</string>
+    <string name="md_editor_advanced">Editor: Geavanceerd</string>
+    <string name="md_settings_editor">Editor</string>
+    <string name="md_settings_editor_for">Editor voor nieuwe en geopende notities</string>
+    <string name="md_settings_editor_detail">Eenvoudig werkt zoals een notitie-app; Geavanceerd toont Markdown met alle gereedschap. Een notitie die je los omzet via Meer › Editor houdt haar keuze.</string>
+</resources>

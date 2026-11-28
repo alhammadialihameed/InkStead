@@ -175,8 +175,10 @@ export struct StudyTimerOverlay {
         MenuItem({ content: $r('app.string.timer_skip') }).onClick(() => StudyTimer.skip())
       }
       MenuItem({ content: $r('app.string.timer_stop') }).onClick(() => StudyTimer.stop()).id('timerStop')
-      MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
-        .onClick(() => FocusMode.toggle())
+      if (FocusMode.offered()) {
+        MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
+          .onClick(() => FocusMode.toggle())
+      }
     }
   }
 
@@ -229,20 +231,33 @@ export struct LeaveFocusButton {
   build() {
     Column() {
       if (this.focus) {
+        // Flow 6 F3 (Ali, 26 Nov 2026): the quiet screen keeps one line that says what Focus does, with Leave focus
+        // at its end.
         Row({ space: Spacing.s2 }) {
           InkIcon({ path: KIcons.zap, color: this.c().onSurfaceMuted, iconSize: 16 })
-          Text($r('app.string.focus_leave')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+          Text($r('app.string.focus_banner_line'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(2)
+            .flexShrink(1)
+            .id('focusBanner')
+          Text($r('app.string.focus_leave'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().accent)
+            .constraintSize({ minHeight: 40 })
+            .onClick(() => FocusMode.request(false))
+            .responseRegion([{ x: 0, y: -4, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilityText($r('app.string.focus_leave'))
+            .id('focusLeave')
         }
-        .height(40)
+        .constraintSize({ minHeight: 40, maxWidth: 560 })
         .padding({ left: Spacing.s3, right: Spacing.s3 })
         .backgroundColor(this.c().surfaceRaised)
         .opacity(0.92)
         .borderRadius(Radius.full)
         .margin({ top: Spacing.s3 })
         .transition(InkMotion.slide(TransitionEdge.TOP))
-        .onClick(() => FocusMode.request(false))
-        .accessibilityText($r('app.string.focus_leave'))
-        .id('focusLeave')
       }
     }
     .width('100%')
@@ -262,7 +277,9 @@ export function timerMenuItems(subject: string) {
   MenuItem({ content: $r('app.string.timer_start_study') })
     .onClick(() => StudyTimer.start('focus', subject))
     .id('editorStudyTimer')
-  MenuItem({ content: $r('app.string.focus_mode') })
-    .onClick(() => FocusMode.request(true))
-    .id('editorFocus')
+  if (FocusMode.offered()) {
+    MenuItem({ content: $r('app.string.focus_mode') })
+      .onClick(() => FocusMode.request(true))
+      .id('editorFocus')
+  }
 }

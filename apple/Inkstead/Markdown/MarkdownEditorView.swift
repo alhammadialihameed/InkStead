@@ -117,6 +117,8 @@ struct MarkdownEditorView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.layoutDirection) private var layoutDirection
@@ -152,11 +154,16 @@ struct MarkdownEditorView: View {
     // M9: the local graph (MD-22).
     @State private var infoTab: NoteInfoPanel.Tab = .info
     @State private var showsGraphSheet = false
+    /// More › Editor: the Simple / Advanced sheet (#184).
+    @State private var showsEditorMode = false
     /// Set when a note is opened from the graph, so the next note shows its
     /// graph too.
     @SceneStorage("markdown.graphFollows") private var graphFollows = false
 
     private var isCompact: Bool { sizeClass == .compact }
+
+    /// P7: `Mechanics.pdf.md`, the notes kept next to a PDF, opens to read, with a way back to the PDF.
+    @State private var annotatedPDF: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -175,8 +182,21 @@ struct MarkdownEditorView: View {
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
-                exchange: exchange
+                exchange: exchange,
+                onEditorMode: { showsEditorMode = true }
             )
+            if let annotatedPDF {
+                InkBanner(
+                    .quiet,
+                    title: "Notes on \(LibraryPath.lastComponent(annotatedPDF))",
+                    message: "Kept next to the PDF. They change with your highlights and ink there.",
+                    actionLabel: Text("Open the PDF"),
+                    action: { openAnnotatedPDF(annotatedPDF) }
+                )
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .accessibilityIdentifier("markdown.annotations")
+            }
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
                     OutlinePanel(model: model) { range in reveal(range) }
@@ -233,9 +253,7 @@ struct MarkdownEditorView: View {
             isPresented: $renaming,
             actions: [
                 InkAlertAction(Text("Cancel"), role: .cancel),
-                InkAlertAction(Text("Rename")) {
-                    if model.rename(to: renameText) { store.changed() }
-                },
+                InkAlertAction(Text("Rename")) { rename() },
             ],
             field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("markdown.renameField"))
         )
@@ -252,6 +270,11 @@ struct MarkdownEditorView: View {
             }
             .environment(store)
             .inkThemed()
+        }
+        .sheet(isPresented: $showsEditorMode) {
+            EditorModeSheet(current: model.editorMode) { mode, forEveryNote in
+                model.setEditorMode(mode, forEveryNote: forEveryNote)
+            }
         }
         .fullScreenCover(isPresented: $presenting) {
             SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
@@ -305,6 +328,14 @@ struct MarkdownEditorView: View {
             model.startPresence()
         }
         .onAppear {
+            // P7: the annotations file of a PDF opens in reading mode.
+            if model.path.lowercased().hasSuffix(".pdf.md") {
+                let pdf = String(model.path.dropLast(3))
+                if (try? model.library.item(pdf)) != nil {
+                    annotatedPDF = pdf
+                    if model.mode != .reading { model.setMode(.reading) }
+                }
+            }
             if graphFollows {
                 graphFollows = false
                 infoTab = .graph
@@ -383,6 +414,7 @@ struct MarkdownEditorView: View {
                         revision: model.externalRevision,
                         revealRevision: model.revealRevision,
                         mode: model.mode == .reading ? lastEditMode : model.mode,
+                        hidesMarks: model.editorMode == .simple,
                         colors: colors,
                         onOpenLink: open,
                         onOpenBase: { baseSource = $0 },
@@ -393,8 +425,11 @@ struct MarkdownEditorView: View {
                         authorSpans: store.showAuthors ? authorSpans : [],
                         followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
                         onUserScroll: { if store.followTarget != nil { store.unfollow() } },
-                        onOpenInfo: { showsInfo = true }
+                        onOpenInfo: { showsInfo = true },
+                        onOpenTag: { tagSheet = $0 }
                     )
+                    .overlay(alignment: .topLeading) { emptyNotePlaceholder }
+                    .overlay { slashPopoverAnchor }
                     .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
                         guard store.showAuthors else { return }
                         // Typing changes the text often; who wrote it is read
@@ -408,8 +443,9 @@ struct MarkdownEditorView: View {
                     }
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
-                .frame(maxWidth: 768)
-                .frame(maxWidth: .infinity)
+                // The open Duo: the text in the trailing half, never across the hinge (docs/design-system/folds.md).
+                .frame(maxWidth: FoldLayout.halfWidth(fold: foldOffset, margin: Tokens.Spacing.s3).map { min($0, 768) } ?? 768)
+                .frame(maxWidth: .infinity, alignment: foldOffset == nil ? .center : .trailing)
                 // Flow 9, Notify A4: opened from a reminder, at the task; the
                 // note moves down under the bar.
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -421,6 +457,7 @@ struct MarkdownEditorView: View {
                         }
                         .padding(.top, Tokens.Spacing.s2)
                         .padding(.horizontal, Tokens.Spacing.s4)
+                        .inFoldHalf()
                         .transition(.inkSlide(.top))
                     }
                 }
@@ -435,14 +472,56 @@ struct MarkdownEditorView: View {
                             DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
                                                onDismiss: model.dismissDateSuggestion)
                         }
-                        FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
-                            // Flow 9, Reminder A1: the picker over the bar, beside the line.
-                            .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        if model.editorMode == .simple {
+                            SimpleFormattingBar(model: model)
+                        } else {
+                            FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
+                                // Flow 9, Reminder A1: the picker over the bar, beside the line.
+                                .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
+                    // The open Duo: the formatting bar in the trailing half, off the hinge (folds.md, step 3).
+                    .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// An empty note says how to start, and that "/" opens the blocks (flow 3, M9).
+    @ViewBuilder
+    private var emptyNotePlaceholder: some View {
+        if model.text.isEmpty && model.mode != .reading {
+            Text(k: "Start writing, or type / for blocks.")
+                .font(.reading(.body))
+                .foregroundStyle(colors.onSurfaceMuted)
+                // The text view's top inset and line padding.
+                .padding(.top, 16)
+                .padding(.horizontal, 5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The Insert popover of "/" (flow 3, M9), its arrow at the caret. The anchor is the caret
+    /// rect the text view reports in its visible frame, which is this overlay's frame.
+    private var slashPopoverAnchor: some View {
+        let shows = Binding(
+            get: { model.slashQuery != nil },
+            set: { if !$0 { model.dismissSlash() } }
+        )
+        return Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .environment(\.layoutDirection, .leftToRight)
+            .popover(isPresented: shows, attachmentAnchor: .rect(.rect(model.slashAnchor)), arrowEdge: .top) {
+                SlashInsertPopover(model: model)
+                    .environment(\.layoutDirection, layoutDirection)
+                    .presentationCompactAdaptation(horizontal: .popover, vertical: .sheet)
+                    .presentationDetents([.medium])
+                    .inkThemed()
+            }
+            .onAppear { model.onSlashTemplate = { showsTemplates = true } }
     }
 
     /// The date and reminder picker for the task on the cursor's line.
@@ -520,6 +599,24 @@ struct MarkdownEditorView: View {
     private func close() {
         model.saveNow()
         onBack()
+    }
+
+    /// "Open the PDF": the reader in place of the notes, on the page it was last on.
+    private func openAnnotatedPDF(_ pdf: String) {
+        let folder = LibraryPath.parent(pdf)
+        close()
+        store.open(path: pdf, from: folder.isEmpty ? nil : LibraryPath.lastComponent(folder))
+    }
+
+    /// Renames the note and says how many links followed (flow 3, M11), with Undo. The core
+    /// updates the links itself; asking first ("Update 12 links in 9 notes?") waits for a core
+    /// option to rename without them.
+    private func rename() {
+        guard let outcome = model.rename(to: renameText) else { return }
+        store.changed()
+        store.show(MarkdownEditorModel.renameMessage(outcome)) { [model, store] in
+            if model.rename(to: outcome.oldName) != nil { store.changed() }
+        }
     }
 
     private func deleteNote() {
@@ -644,6 +741,8 @@ private struct MarkdownTitleBar: View {
     let onAsk: () -> Void
     // M8
     let exchange: ExchangeController
+    /// More › Editor: Simple or Advanced (#184).
+    let onEditorMode: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -660,6 +759,8 @@ private struct MarkdownTitleBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
+            // Back, Outline and the title; on the open Duo they end before the hinge.
+            HStack(spacing: Tokens.Spacing.s1) {
             TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
                 Image(systemName: "chevron.backward")
             }
@@ -684,6 +785,9 @@ private struct MarkdownTitleBar: View {
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
             .accessibilityIdentifier("markdown.title")
+            }
+            .beforeFold()
+            .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
 
@@ -702,11 +806,18 @@ private struct MarkdownTitleBar: View {
                 barDivider
             }
 
-            modePicker
+            // Simple (#184) has no views and inserts from its own bar. On a phone the views are
+            // in More (flow 3, M2).
+            if model.editorMode == .advanced {
+                if !isCompact {
+                    modePicker
+                }
+                viewShortcut
 
-            // Flow 3: the blocks to insert sit beside the view switch.
-            if model.mode != .reading {
-                InsertBlockMenu(model: model, onTemplate: onTemplate)
+                // Flow 3: the blocks to insert sit beside the view switch.
+                if model.mode != .reading {
+                    InsertBlockMenu(model: model, onTemplate: onTemplate)
+                }
             }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
                 Image(systemName: "info.circle")
@@ -723,6 +834,14 @@ private struct MarkdownTitleBar: View {
                 .accessibilityLabel(Text("Share"))
             }
             InkMenuButton {
+                if isCompact && model.editorMode == .advanced {
+                    viewsPicker
+                }
+                // #184: the editor in use; opens the Simple / Advanced sheet.
+                InkMenuItemButton(model.editorMode == .simple ? Text(k: "Editor: Simple") : Text(k: "Editor: Advanced"),
+                                  systemImage: "textformat") { onEditorMode() }
+                    .accessibilityIdentifier("markdown.editorMode")
+                Divider()
                 if isCompact {
                     InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
                     InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
@@ -740,10 +859,16 @@ private struct MarkdownTitleBar: View {
                     .accessibilityIdentifier("markdown.graph")
                 if aiService?.isOn == true {
                     Divider()
-                    InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
-                        .accessibilityIdentifier("markdown.summarize")
-                    InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
-                        .accessibilityIdentifier("markdown.ask")
+                    // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.
+                    InkMenuButton {
+                        InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
+                            .accessibilityIdentifier("markdown.summarize")
+                        InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
+                            .accessibilityIdentifier("markdown.ask")
+                    } label: {
+                        Label { Text(ai: "Summarize and ask") } icon: { Image(systemName: "sparkles") }
+                    }
+                    .accessibilityIdentifier("markdown.ai")
                 }
                 Divider()
                 InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
@@ -821,12 +946,27 @@ private struct MarkdownTitleBar: View {
             .accessibilityLabel(Text("View"))
             .accessibilityIdentifier("markdown.mode")
         }
-        // Cmd-E switches views (MD-01 step 2).
+    }
+
+    /// Cmd-E switches views (MD-01 step 2), with the views shown or in More.
+    private var viewShortcut: some View {
         InkBarButton { model.setMode(model.mode.next) } label: { EmptyView() }
             .keyboardShortcut("e", modifiers: .command)
             .frame(width: 0, height: 0)
             .opacity(0)
             .accessibilityHidden(true)
+    }
+
+    /// The views as checked rows at the top of More, on a phone (flow 3, M2).
+    private var viewsPicker: some View {
+        InkPicker(selection: Binding(get: { model.mode }, set: { model.setMode($0) }), kind: .inline) {
+            ForEach(MarkdownMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        } label: {
+            Text("View")
+        }
+        .accessibilityIdentifier("markdown.mode")
     }
 }
 
@@ -1031,7 +1171,7 @@ private struct FormattingBar: View {
 // MARK: - Wikilink picker
 
 /// The note picker that opens after `[[` (MD-01 step 4, MD-05 step 7), as
-/// flow 3 draws it: the count, the typed part of each name in the accent,
+/// flow 3 draws it: the typed part of each name in the accent,
 /// the first match marked, "Create note" with its folder, and Cancel.
 private struct LinkPicker: View {
     let model: MarkdownEditorModel
@@ -1053,18 +1193,8 @@ private struct LinkPicker: View {
     }
 
     var body: some View {
+        // No "Link to a note · N matches" header (flow 3, M4): the list says it.
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Link to a note")
-                Spacer()
-                Text("\(model.linkSuggestions.count) matches")
-            }
-            .font(.caption)
-            .foregroundStyle(colors.onSurfaceMuted)
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
-            .padding(.bottom, Tokens.Spacing.s2)
-
             ForEach(Array(model.linkSuggestions.enumerated()), id: \.element.id) { index, entry in
                 InkTapArea {
                     model.completeLink(with: MarkdownEditorModel.linkName(for: entry))

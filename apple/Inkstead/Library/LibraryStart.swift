@@ -39,8 +39,6 @@ struct LibraryStart: View {
     let onNotebook: () -> Void
     let onQuickNote: () -> Void
     let onRecord: () -> Void
-    /// Flow 10: scanning paper into a page; nil where the device can't scan.
-    var onScan: (() -> Void)?
     let onImport: () -> Void
     let onSync: () -> Void
 
@@ -49,7 +47,8 @@ struct LibraryStart: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 900
 
-    private var wide: Bool { width >= 700 && !typeSize.isAccessibilitySize }
+    /// Four quick actions in a row where they fit.
+    private var wide: Bool { width >= 600 && !typeSize.isAccessibilitySize }
 
     private var place: String {
         if LibraryStore.isInFolder { return LibraryPlace.folder?.name ?? L10n.tr("In a synced folder") }
@@ -62,29 +61,41 @@ struct LibraryStart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        // Flow 1 `empty`: the heading, the four quick actions, Get started and the empty shelf, stacked in one
+        // column of at most 720 pt.
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+            heading
             quickActions
-            if wide {
-                HStack(alignment: .top, spacing: 20) {
-                    getStarted.frame(maxWidth: .infinity)
-                    shelf.frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
-                getStarted
-                shelf.frame(minHeight: 280)
-            }
+            getStarted
+            shelf
         }
+        .frame(maxWidth: 720, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.start")
     }
 
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text("Start your library")
+                .font(.reading(size: 26, weight: .semibold, relativeTo: .title))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Text("Write something new, or bring what you already have.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("start.heading")
+    }
+
     // MARK: Quick actions
+
+    /// New notebook, Quick note, Record and Import (decision 9, 2026-11-26: no Scan here; it is in New › More).
 
     private var quickActions: some View {
         let columns = wide
-            ? Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: onScan == nil ? 4 : 5)
+            ? Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4)
             : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 150), spacing: 12, alignment: .top)]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             QuickActionCard(
@@ -102,13 +113,6 @@ struct LibraryStart: View {
                 tint: colors.dangerContainer, ink: colors.danger, identifier: "start.record",
                 action: onRecord
             )
-            if let onScan {
-                QuickActionCard(
-                    title: Text(scan: "Scan"), meta: Text(verbatim: AO.tr("Paper to a page")), systemImage: "doc.viewfinder",
-                    tint: colors.successContainer, ink: colors.success, identifier: "start.scan",
-                    action: onScan
-                )
-            }
             QuickActionCard(
                 title: "Import", meta: "From another app", systemImage: "square.and.arrow.down",
                 tint: colors.surfaceSunken, ink: colors.onSurface, identifier: "start.import",
@@ -126,7 +130,7 @@ struct LibraryStart: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
                 Text("Get started")
-                    .font(.reading(size: 26, weight: .semibold, relativeTo: .title))
+                    .font(.headline)
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -139,23 +143,23 @@ struct LibraryStart: View {
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 StartStep(
-                    title: "Choose where your library lives", meta: Text(verbatim: place), isDone: true,
+                    number: 1, title: "Choose where your library lives", meta: Text(verbatim: place), isDone: true,
                     button: nil, identifier: "start.step.place"
                 )
                 divider
                 StartStep(
-                    title: "Bring your notes from another app",
-                    meta: Text("Goodnotes, Notability, OneNote and six more"), isDone: state.imported,
-                    button: .init(title: "Import", prominent: true, action: onImport), identifier: "start.step.import"
+                    number: 2, title: "Bring your notes from another app",
+                    meta: Text("Goodnotes, Notability, OneNote and more"), isDone: state.imported,
+                    button: .init(title: "Import", prominent: false, action: onImport), identifier: "start.step.import"
                 )
                 divider
                 StartStep(
-                    title: "Write your first page", meta: Text("Pick a paper and start with the pen"), isDone: state.wrote,
+                    number: 3, title: "Write your first page", meta: Text("Pick a paper and start with the pen"), isDone: state.wrote,
                     button: .init(title: "Start", prominent: false, action: onNotebook), identifier: "start.step.write"
                 )
                 divider
                 StartStep(
-                    title: "Use your notes on other devices", meta: Text("Your own cloud folder, or Inkstead Sync"),
+                    number: 4, title: "Use your notes on other devices", meta: Text("Your own cloud folder, or Inkstead Sync"),
                     isDone: state.syncOn,
                     button: .init(title: "Set up", prominent: false, action: onSync), identifier: "start.step.sync"
                 )
@@ -174,35 +178,21 @@ struct LibraryStart: View {
 
     // MARK: The empty shelf
 
+    /// The empty shelf as the design draws it: a plain empty line block under the checklist.
     private var shelf: some View {
-        VStack(spacing: Tokens.Spacing.s4) {
-            InkSquiggle()
-                .frame(width: 180, height: 84)
-                .accessibilityHidden(true)
-            VStack(spacing: 6) {
-                Text("Your shelf is empty")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Notebooks you write or bring over show up here, newest first.")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: 300)
-            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        VStack(spacing: Tokens.Spacing.s1) {
+            Text("Your shelf is empty")
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Text("Notebooks you write or bring over show up here, newest first.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            DottedPaper(dot: colors.templateLine, spacing: 18)
-                .background(colors.surfaceRaised)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(colors.outline))
+        .padding(.vertical, Tokens.Spacing.s2)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("start.shelf")
     }
@@ -220,6 +210,8 @@ private struct QuickActionCard: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The icon's square grows with the text (HIG: Dynamic Type).
+    @ScaledMetric(relativeTo: .callout) private var badge: CGFloat = 40
 
     init(title: LocalizedStringKey, meta: LocalizedStringKey, systemImage: String, tint: Color, ink: Color, identifier: String,
          action: @escaping () -> Void) {
@@ -240,9 +232,9 @@ private struct QuickActionCard: View {
         InkTapArea(action: action) {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.title3.weight(.medium))
                     .foregroundStyle(ink)
-                    .frame(width: 40, height: 40)
+                    .frame(width: badge, height: badge)
                     .background(tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -275,6 +267,8 @@ private struct StartStep: View {
         let action: () -> Void
     }
 
+    /// The step's number in its open circle.
+    let number: Int
     let title: LocalizedStringKey
     let meta: Text
     let isDone: Bool
@@ -283,6 +277,8 @@ private struct StartStep: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The step's circle grows with the text (HIG: Dynamic Type).
+    @ScaledMetric(relativeTo: .footnote) private var circle: CGFloat = 28
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -293,21 +289,25 @@ private struct StartStep: View {
                 Group {
                     if isDone {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(colors.onAccent)
-                            .frame(width: 28, height: 28)
+                            .frame(width: circle, height: circle)
                             .background(Circle().fill(colors.accent))
                     } else {
-                        Circle().strokeBorder(colors.outlineStrong, lineWidth: 2).frame(width: 28, height: 28)
+                        Text(number, format: .number)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .frame(width: circle, height: circle)
+                            .background(Circle().strokeBorder(colors.outlineStrong, lineWidth: 2))
                     }
                 }
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
+                    // A done step is muted, not struck through, and its line says so: "Done · On this iPad".
                     Text(title)
                         .font(.callout)
-                        .strikethrough(isDone)
                         .foregroundStyle(isDone ? colors.onSurfaceMuted : colors.onSurface)
-                    meta
+                    (isDone ? Text("Done · \(meta)") : meta)
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }

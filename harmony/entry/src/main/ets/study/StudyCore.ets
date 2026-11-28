@@ -431,6 +431,11 @@ export class Study {
     return normMade(this.lib.makeInkCard(card, questionPng, answerPng));
   }
 
+  /** Takes a card that was just made out of its deck file again (Undo, #185). */
+  removeCard(deckFile: string, block: string): boolean {
+    return this.lib.removeCard(deckFile, block);
+  }
+
   defaultDeckFile(notebook: string): string {
     return this.lib.defaultDeckFile(notebook);
   }

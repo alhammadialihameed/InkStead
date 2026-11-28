@@ -98,6 +98,7 @@ public struct InkTrayPen: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     /// - Parameter label: the pen and its ink, "Ballpoint pen, black".
@@ -110,7 +111,7 @@ public struct InkTrayPen: View {
     }
 
     public var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         Button(action: action) {
             InkFlatPenFace(tip: .of(pen), ink: pen == .eraser ? nil : ink, enabled: isEnabled)
                 .frame(width: Self.size.width, height: Self.size.height)
@@ -220,7 +221,13 @@ public struct InkToolTray<Content: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+    /// The system's Reduce Transparency, or Inkstead's own On / Off (flow 8): the solid token instead of glass.
+    private var reduceTransparency: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
     @Environment(\.colorSchemeContrast) private var contrast
 
     public init(_ label: Text, @ViewBuilder content: () -> Content) {
@@ -521,11 +528,12 @@ public struct InkColorPicker: View {
     public enum Tab: Int, CaseIterable, Sendable { case palette, spectrum, sliders }
 
     @Binding private var color: InkRGBA
-    @Binding private var eyedropper: Bool
+    private let eyedropper: Binding<Bool>?
     private let title: Text
     private let palette: [InkNamedColor]
     private let recent: [InkNamedColor]
     private let labels: Labels
+    private let showsOpacity: Bool
     @State private var tab: Tab = .palette
 
     @Environment(\.inkColors) private var colors
@@ -551,9 +559,14 @@ public struct InkColorPicker: View {
         }
     }
 
-    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>, title: Text, palette: [InkNamedColor], recent: [InkNamedColor], labels: Labels) {
+    /// - Parameters:
+    ///   - eyedropper: on while the eyedropper picks from the page; nil leaves it out (no page to pick from).
+    ///   - showsOpacity: false where the screen has its own opacity control (the pen box).
+    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>?, title: Text, palette: [InkNamedColor], recent: [InkNamedColor],
+                showsOpacity: Bool = true, labels: Labels) {
         _color = color
-        _eyedropper = eyedropper
+        self.showsOpacity = showsOpacity
+        self.eyedropper = eyedropper
         self.title = title
         self.palette = palette
         self.recent = recent
@@ -565,8 +578,10 @@ public struct InkColorPicker: View {
             HStack {
                 title.font(.headline).foregroundStyle(ColorPickerTokens.title(colors)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Toggle(isOn: $eyedropper) { Label { labels.eyedropper } icon: { Image(systemName: "eyedropper") } }
-                    .toggleStyle(InkColorPickerToggleStyle())
+                if let eyedropper {
+                    Toggle(isOn: eyedropper) { Label { labels.eyedropper } icon: { Image(systemName: "eyedropper") } }
+                        .toggleStyle(InkColorPickerToggleStyle())
+                }
             }
             InkPickerTabs(selection: $tab, labels: labels.tabs)
             Group {
@@ -577,14 +592,73 @@ public struct InkColorPicker: View {
                 }
             }
             .transition(.opacity)
-            InkSlider(labels.opacity, value: $color.alpha, in: 0.1...1,
-                      valueText: Text(color.alpha, format: .percent.precision(.fractionLength(0))))
+            if showsOpacity {
+                InkSlider(labels.opacity, value: $color.alpha, in: 0.1...1,
+                          valueText: Text(color.alpha, format: .percent.precision(.fractionLength(0))))
+            }
             if !recent.isEmpty {
                 labels.recent.font(.footnote.weight(.semibold)).foregroundStyle(ColorPickerTokens.label(colors))
                 InkPaletteGrid(color: $color, colors: recent)
             }
         }
         .padding(Tokens.Spacing.s4)
+    }
+}
+
+/// The color wheel at the end of a row of swatches: a ringed wheel that opens the Color picker in the system popover
+/// (a sheet on iPhone). The chosen color goes to the binding at once. VoiceOver: "Color wheel, button".
+public struct InkColorWell: View {
+    @Binding private var color: InkRGBA
+    private let label: Text
+    private let title: Text
+    private let palette: [InkNamedColor]
+    private let recent: [InkNamedColor]
+    private let labels: InkColorPicker.Labels
+    private let showsOpacity: Bool
+    @State private var isOpen = false
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init(_ label: Text, color: Binding<InkRGBA>, title: Text, palette: [InkNamedColor], recent: [InkNamedColor] = [],
+                showsOpacity: Bool = true, labels: InkColorPicker.Labels) {
+        _color = color
+        self.showsOpacity = showsOpacity
+        self.label = label
+        self.title = title
+        self.palette = palette
+        self.recent = recent
+        self.labels = labels
+    }
+
+    public var body: some View {
+        Button {
+            isOpen = true
+        } label: {
+            ZStack {
+                Circle().fill(AngularGradient(
+                    colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
+                             Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
+                    center: .center))
+                Circle().fill(ToolTrayTokens.fill(colors)).padding(9)
+                Circle().strokeBorder(isEnabled ? ToolTrayTokens.swatchRing(colors) : ToolTrayTokens.disabled(colors), lineWidth: 1)
+            }
+            .frame(width: 30, height: 30)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(InkPressButtonStyle())
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { label }
+        .popover(isPresented: $isOpen) {
+            InkColorPicker(color: $color, eyedropper: nil, title: title, palette: palette, recent: recent,
+                           showsOpacity: showsOpacity, labels: labels)
+                .frame(minWidth: 320)
+                // The popover is as tall as the picker (no empty band above the title); as a sheet, it sits at the top.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .presentationDetents([.medium, .large])
+        }
     }
 }
 

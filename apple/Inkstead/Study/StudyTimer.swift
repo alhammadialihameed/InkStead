@@ -31,6 +31,9 @@ final class StudyTimer {
 
     var isVisible: Bool { state.running || !state.next.isEmpty }
 
+    /// Study is on screen with the timer in its title bar (F1): the floating timer over the library steps aside.
+    var shownInBar = 0
+
     func attach(_ library: LibraryBackend?) {
         guard let library, library !== self.library else { return }
         self.library = library
@@ -122,7 +125,7 @@ final class StudyTimer {
                 let content = UNMutableNotificationContent()
                 content.title = state.phase == "focus" ? SL.tr("Focus block done") : SL.tr("Break is over")
                 content.body = state.phase == "focus" ? SL.tr("Time for a break.") : SL.tr("Ready for the next block?")
-                content.sound = UserDefaults.standard.object(forKey: "study.timer.sound") as? Bool ?? true ? .default : nil
+                content.sound = UserDefaults.standard.flag("study.timer.sound", default: true) ? .default : nil
                 content.interruptionLevel = .timeSensitive
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
                 center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
@@ -194,6 +197,8 @@ final class FocusMode {
 
 /// The small floating timer (flow 6 "Review" A4), dragged to any corner.
 struct StudyTimerOverlay: ViewModifier {
+    /// Over the library: hidden while Study shows the timer in its title bar.
+    var yieldsToBar = false
     @Environment(\.inkColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("study.timer.corner") private var corner = 3
@@ -202,7 +207,7 @@ struct StudyTimerOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: alignment) {
-                if timer.isVisible {
+                if timer.isVisible && !(yieldsToBar && timer.shownInBar > 0) {
                     pill
                         .padding(Tokens.Spacing.s4)
                         // Under the title bars, which have their buttons at the top.
@@ -305,8 +310,8 @@ struct StudyTimerOverlay: ViewModifier {
 
 extension View {
     /// The floating study timer over this screen.
-    func studyTimerOverlay() -> some View {
-        modifier(StudyTimerOverlay())
+    func studyTimerOverlay(yieldsToBar: Bool = false) -> some View {
+        modifier(StudyTimerOverlay(yieldsToBar: yieldsToBar))
     }
 }
 

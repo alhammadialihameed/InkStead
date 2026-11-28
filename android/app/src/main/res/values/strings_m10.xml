@@ -6,16 +6,16 @@
     <string name="finger_straight_line">Straight line</string>
     <string name="finger_other_eraser">Other eraser</string>
     <string name="finger_add_selection">Add to selection</string>
-    <string name="finger_remove_selection">Take away from selection</string>
+    <string name="finger_remove_selection">Take from selection</string>
     <string name="finger_keep_proportions">Keep proportions</string>
     <string name="finger_from_center">From the center</string>
     <string name="finger_nothing">Nothing</string>
     <string name="fill_mode_stroke">Stroke</string>
     <string name="fill_mode_fill">Fill within lines</string>
-    <string name="fill_close_gaps">Close gaps</string>
+    <string name="fill_close_gaps">Close gaps up to</string>
     <string name="fill_gap_mm">%1$s mm</string>
     <string name="fill_under_ink">Paints inside the lines, under the ink.</string>
-    <string name="fill_tip_finger">Hold one finger on the page while you draw to fill without opening this panel.</string>
+    <string name="fill_tip_finger">Rest one finger on the page while the pen draws to fill without opening this panel.</string>
     <string name="live_math">Live math</string>
     <string name="live_math_hint">Answers after =, using values on this page</string>
     <string name="live_math_off">Off</string>
@@ -29,28 +29,31 @@
     <string name="live_math_hide">Hide</string>
     <string name="live_math_missing_title">%1$s isn’t on this page</string>
     <string name="live_math_missing_body">Write %1$s = … anywhere on this page and the answer fills in.</string>
-    <string name="live_math_loop_title">These lines depend on each other</string>
-    <string name="live_math_loop_body">Lines %1$s use each other. Give one of them a value.</string>
+    <string name="live_math_loop_title">These lines need each other</string>
+    <string name="live_math_loop_body">Lines %1$s use each other. Give one of them a number, or change one line so it doesn’t use the other.</string>
     <string name="live_math_undefined_title">Undefined</string>
-    <string name="live_math_undefined_body">This divides by zero or goes outside what the formula allows.</string>
-    <string name="live_math_syntax_title">This line can’t be read</string>
-    <string name="live_math_syntax_body">Write it again, or correct how it was read.</string>
+    <string name="live_math_undefined_body">A division by zero or a value outside the function’s range.</string>
+    <string name="live_math_syntax_title">This line can’t be read yet</string>
+    <string name="live_math_syntax_body">Check the line and write it again.</string>
     <string name="live_math_and">%1$s and %2$s</string>
     <string name="live_math_no_reader">Live math needs handwriting recognition, which this build of Inkstead doesn’t have.</string>
     <string name="live_math_answer">Answer %1$s</string>
-    <string name="settings_finger_held">Finger held</string>
+    <string name="settings_finger_held">Held finger</string>
     <string name="settings_finger_held_detail">A held finger gives the pen a second behavior</string>
-    <string name="settings_finger_master">Finger modifiers</string>
-    <string name="settings_finger_master_hint">Hold one finger on the page and the pen does something else until you lift it.</string>
+    <string name="settings_finger_master">Held finger</string>
+    <string name="settings_finger_master_hint">While the pen writes, rest one finger still on the page and the pen does something else until you lift the finger.</string>
     <string name="settings_finger_per_tool">Per tool</string>
-    <string name="settings_finger_footer">Off while fingers draw (Settings → Pen and handwriting → Draw with finger). Your choices sync.</string>
+    <string name="settings_finger_footer">Only while the pen writes or is about to; a finger on its own never changes a stroke. To straighten a finger stroke, use Hold to make a shape in Pen and handwriting. Your choices sync.</string>
     <string name="settings_finger_highlighter">Highlighter</string>
     <string name="settings_finger_pen">Pen, pencil, calligraphy</string>
     <string name="settings_finger_eraser">Eraser</string>
     <string name="settings_finger_lasso">Lasso</string>
     <string name="settings_finger_shapes">Shapes</string>
     <plurals name="live_math_changed">
-        <item quantity="one">%1$s changed, %2$d answer updated</item>
-        <item quantity="other">%1$s changed, %2$d answers updated</item>
+        <item quantity="one">%1$s changed · %2$d answer updated</item>
+        <item quantity="other">%1$s changed · %2$d answers updated</item>
     </plurals>
+    <string name="live_math_off_tip">Turn on live math? Answers appear after = as you write.</string>
+    <string name="live_math_turn_on">Turn on</string>
+    <string name="live_math_couldnt_read">Couldn\'t read the sum. Write it a bit larger.</string>
 </resources>

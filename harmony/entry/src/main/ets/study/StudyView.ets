@@ -27,8 +27,10 @@ import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
+import { NewCardSheet } from './NewCardSheet';
 
 class UpNext {
   card: StudyCard;
@@ -86,6 +88,16 @@ export struct StudyView {
   @State quizSetupShown: boolean = false;
   @State quizShown: boolean = false;
   @State quiz: QuizModel | undefined = undefined;
+  /** + in the title bar (#185): each new request opens the New flashcard sheet. */
+  @StorageProp('inkstead.newFlashcard') @Watch('openNewCard') newCardRequest: number = 0;
+  @State newCardShown: boolean = false;
+  @State newCard: NewCardModel | undefined = undefined;
+  /**
+   * Flow 6 F11 (Ali, 26 Nov 2026): a typed card survives a swipe-away of the sheet (front, back and deck) until Done,
+   * Cancel or Close; no confirm.
+   */
+  private cardDraft: string[] = [];
+  private cardClosedOnPurpose: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -168,6 +180,19 @@ export struct StudyView {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
+      .bindSheet($$this.newCardShown, this.newCardSheet(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.newCardShown = false;
+          const m = this.newCard;
+          this.cardDraft = !this.cardClosedOnPurpose && m !== undefined &&
+            (m.front.trim().length > 0 || m.back.trim().length > 0) ? [m.front, m.back, m.deckFile] : [];
+          this.newCard = undefined;
+          bumpLibrary();
+          this.reload();
+        }
+      }))
       .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
@@ -250,6 +275,64 @@ export struct StudyView {
     }
     .width('100%')
     .height('100%')
+  }
+
+  @Builder
+  newCardSheet() {
+    if (this.newCard) {
+      NewCardSheet({
+        model: this.newCard,
+        onClose: () => {
+          this.cardClosedOnPurpose = true;
+          this.newCardShown = false;
+        }
+      })
+    }
+  }
+
+  /** Opens the New flashcard sheet with the deck files of `Flashcards/`. */
+  openNewCard(): void {
+    const ctx = getContext(this);
+    let files: string[] = [];
+    try {
+      files = LibraryApi.of(ctx).list(DECK_FOLDER, { field: 'name', ascending: true, foldersFirst: true })
+        .map((i: LibraryItem) => i.path)
+        .filter((p: string) => p.endsWith('.md'));
+    } catch (e) {
+      files = [];
+    }
+    // F8 (Ali 2026-11-26): the shelf decks first, each by the note that holds its cards (any tagged
+    // note), then Flashcards/.
+    const names = new Map<string, string>();
+    const shelf: string[] = [];
+    try {
+      const study = Study.of(ctx);
+      const now = Date.now();
+      for (const d of shelfOf(study.overview(now))) {
+        const cards = study.practice(d.deck, 1, now);
+        if (cards.length > 0 && shelf.indexOf(cards[0].path) < 0) {
+          shelf.push(cards[0].path);
+          names.set(cards[0].path, d.name);
+        }
+      }
+    } catch (e) {
+      // Flashcards/ only.
+    }
+    files = shelf.concat(files.filter((f: string) => shelf.indexOf(f) < 0));
+    const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    model.names = names;
+    // A card swiped away half typed comes back as it was (F11).
+    if (this.cardDraft.length === 3) {
+      model.front = this.cardDraft[0];
+      model.back = this.cardDraft[1];
+      if (this.cardDraft[2].length > 0 && files.indexOf(this.cardDraft[2]) >= 0) {
+        model.selectDeck(this.cardDraft[2]);
+      }
+    }
+    this.cardDraft = [];
+    this.cardClosedOnPurpose = false;
+    this.newCard = model;
+    this.newCardShown = true;
   }
 
   @Builder

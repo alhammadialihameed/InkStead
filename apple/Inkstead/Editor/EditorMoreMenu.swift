@@ -33,6 +33,8 @@ struct EditorMoreMenu: View {
     /// Two columns (a wide iPad) or one.
     var columns = 1
     var asSheet = false
+    /// A line above the rows of the phone's sheet (flow 14: what AI features do, while they are off).
+    var note: Text?
     let onPick: (MoreRow) -> Void
     var onDone: () -> Void = {}
 
@@ -91,6 +93,21 @@ struct EditorMoreMenu: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Tokens.Spacing.s3) {
+                    if let note {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+                            Image(systemName: "info.circle")
+                                .foregroundStyle(colors.accent)
+                                .accessibilityHidden(true)
+                            note
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onAccentContainer)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(Tokens.Spacing.s4)
+                        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("editor.more.aiNote")
+                    }
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         VStack(spacing: 0) {
                             ForEach(Array(group.enumerated()), id: \.element.id) { index, row in
@@ -110,7 +127,7 @@ struct EditorMoreMenu: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onDone)
+                    InkBarButton("Done", action: onDone)
                         .accessibilityIdentifier("editor.more.done")
                 }
             }
@@ -122,15 +139,17 @@ struct EditorMoreMenu: View {
 
     private func rowView(_ row: MoreRow) -> some View {
         let isOn: Bool? = if case let .toggle(on, _) = row.kind { on } else { nil }
-        let tint = row.destructive ? colors.danger : colors.onSurface
-        return Button {
+        // A row that is off draws in its own color, never faded (#237).
+        let tint = !row.enabled ? colors.onSurfaceDisabled : row.destructive ? colors.danger : colors.onSurface
+        // A menu row in a sheet: the menu item with the row's pressed fill.
+        return InkMenuItemButton {
             onPick(row)
         } label: {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: row.symbol)
                     .font(.body)
                     .frame(width: 24)
-                    .foregroundStyle(row.destructive ? colors.danger : colors.onSurfaceMuted)
+                    .foregroundStyle(!row.enabled ? colors.onSurfaceDisabled : row.destructive ? colors.danger : colors.onSurfaceMuted)
                 row.title
                     .foregroundStyle(tint)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,7 +159,7 @@ struct EditorMoreMenu: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
                 if let isOn {
-                    Toggle(isOn: .constant(isOn)) { EmptyView() }
+                    InkToggle(isOn: .constant(isOn)) { EmptyView() }
                         .labelsHidden()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -152,8 +171,6 @@ struct EditorMoreMenu: View {
         }
         .buttonStyle(MoreRowStyle())
         .disabled(!row.enabled)
-        // The row's own colors don't dim by themselves.
-        .opacity(row.enabled ? 1 : 0.4)
         .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
         .accessibilityIdentifier(row.id)
     }

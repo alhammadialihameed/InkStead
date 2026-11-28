@@ -118,10 +118,11 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 }
             }
         }
+        // M3 FAB menu: the open FAB (Close) turns to the primary color.
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
-            containerColor = ink.accentContainer,
-            contentColor = ink.onAccentContainer,
+            containerColor = if (open) ink.accent else ink.accentContainer,
+            contentColor = if (open) ink.onAccent else ink.onAccentContainer,
             modifier = Modifier.testTag("newButton"),
         ) {
             Icon(
@@ -154,7 +155,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
             modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4),
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

@@ -31,14 +31,16 @@ final class ScreenshotUITests: XCTestCase {
 
         // English, with the sample library.
         let app = launch(language: nil)
-        showLibrary(app, isPad: isPad)
+        // The open iPhone Duo has the iPad layout.
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        showLibrary(app, isPad: tablet)
         try capture("library", app: app)
 
         openNote(app, query: "pendulum")
         try capture("markdown", app: app)
         app.buttons["markdown.back"].firstMatch.tap()
 
-        showSearch(app, isPad: isPad)
+        showSearch(app, isPad: tablet)
         let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field not found")
         field.tap()
@@ -47,7 +49,7 @@ final class ScreenshotUITests: XCTestCase {
         sleep(1)
         try capture("search", app: app)
 
-        if !isPad {
+        if !tablet {
             // The keyboard from the search field covers the tab bar on iPhone.
             field.typeText(XCUIKeyboardKey.return.rawValue)
             // Today has the settings button on iPhone.
@@ -69,7 +71,7 @@ final class ScreenshotUITests: XCTestCase {
 
         // Arabic: the mirrored library and the Arabic sample note.
         let arabic = launch(language: "ar")
-        showLibrary(arabic, isPad: isPad)
+        showLibrary(arabic, isPad: tablet)
         try capture("ar-library", app: arabic)
 
         // The only note at the top level of the sample library is the Arabic one.
@@ -104,7 +106,8 @@ final class ScreenshotUITests: XCTestCase {
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()
         }
-        XCTAssertTrue(app.buttons["library.folder"].firstMatch.waitForExistence(timeout: 10), "library not shown")
+        // All notes lists notes, not folders (decision 4).
+        XCTAssertTrue(app.buttons["library.notebook"].firstMatch.waitForExistence(timeout: 10), "library not shown")
         sleep(1)
     }
 
@@ -130,7 +133,7 @@ final class ScreenshotUITests: XCTestCase {
         if isPad {
             app.buttons["sidebar.search"].firstMatch.tap()
         } else {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            PhoneLibrary.back(app)
             let search = app.buttons["notes.search"].firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5), "Search row not found")
             search.tap()

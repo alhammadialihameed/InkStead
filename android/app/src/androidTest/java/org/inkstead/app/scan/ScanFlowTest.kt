@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -101,7 +102,7 @@ class ScanFlowTest {
     fun reviewCropTurnFilterThenSaveAsAPdfThatOpens() {
         start()
         waitForTag("scanReview")
-        compose.onNodeWithTag("scanSubtitle").assertTextContains("2 pages · New PDF in", substring = true)
+        compose.onNodeWithTag("scanSubtitle").assertTextEquals("2 pages")
         compose.onNodeWithTag("scanSaveOpen").assertTextContains("Save 2 pages")
 
         // The second page: turn it, make it grey for every page, and set its crop to the whole photo. The tools
@@ -177,8 +178,8 @@ class ScanFlowTest {
 
     private fun searchFromTheLibrary(word: String) {
         compose.onNodeWithTag("notebookBack").performClick()
-        waitForTag("sidebarSearch")
-        compose.onNodeWithTag("sidebarSearch").performClick()
+        waitForTag("topSearch")
+        compose.onNodeWithTag("topSearch").performClick()
         waitForTag("searchField")
         compose.onNodeWithTag("searchField").performTextInput(word)
     }

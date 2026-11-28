@@ -146,7 +146,9 @@ fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () ->
     val context = LocalContext.current
     var opened by remember(item.path) { mutableStateOf<OpenedBook?>(null) }
     var failed by remember(item.path) { mutableStateOf(false) }
-    LaunchedEffect(item.path) {
+    var attempt by remember(item.path) { mutableStateOf(0) }
+    LaunchedEffect(item.path, attempt) {
+        failed = false
         val file = repository.fileOf(item.path)
         if (file == null || !file.isFile) {
             failed = true
@@ -168,8 +170,8 @@ fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () ->
     val book = opened
     when {
         book != null -> EpubReader(book, onBack)
-        failed -> ReaderMessage(stringResource(R.string.doc_open_failed), onBack)
-        else -> ReaderMessage(null, onBack)
+        failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
+        else -> ReaderOpening(item.path, onBack)
     }
 }
 
@@ -750,7 +752,6 @@ private fun FootnotePopover(note: Footnote, onDismiss: () -> Unit, onGo: () -> U
                     color = ink.accent,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                Text(stringResource(R.string.reader_tap_outside), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
             Text(
                 note.text,
@@ -758,9 +759,12 @@ private fun FootnotePopover(note: Footnote, onDismiss: () -> Unit, onGo: () -> U
                 color = ink.onSurface,
                 modifier = Modifier.padding(vertical = Spacing.s3),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                androidx.compose.material3.OutlinedButton(onClick = onGo, modifier = Modifier.testTag("footnoteGo")) { Text(stringResource(R.string.reader_go_to_notes), color = ink.onSurface) }
-                androidx.compose.material3.OutlinedButton(onClick = onCopy) { Text(stringResource(R.string.doc_copy), color = ink.onSurface) }
+            // `f4_epub_footnote`: Copy and Close; Go to notes stays as a quiet button.
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.reader_go_to_notes), onGo, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("footnoteGo"))
+                Spacer(Modifier.weight(1f))
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.doc_copy), onCopy, style = org.inkstead.inkdesign.InkButtonStyle.Secondary, modifier = Modifier.testTag("footnoteCopy"))
+                org.inkstead.inkdesign.InkButton(stringResource(R.string.close), onDismiss, modifier = Modifier.testTag("footnoteClose"))
             }
         }
     }
@@ -893,9 +897,13 @@ private fun EpubDrawer(
                         }
                     }
                 }
-                androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.testTag("epubDrawerClose")) {
-                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                org.inkstead.inkdesign.InkIconButton(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_close),
+                    stringResource(R.string.close),
+                    onClose,
+                    modifier = Modifier.testTag("epubDrawerClose"),
+                    tint = ink.onSurface,
+                )
             }
             UnderlineTabs(
                 tabs = EpubPanel.entries,
@@ -1050,25 +1058,15 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
         modifier = modifier.width(360.dp).testTag("typographySheet"),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            PanelLabel(stringResource(R.string.doc_font_size))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)) {
-                Text("A", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = ink.onSurface)
-                androidx.compose.material3.Slider(
-                    value = settings.fontScale,
-                    onValueChange = { onChange(settings.copy(fontScale = (Math.round(it * 10) / 10f).coerceIn(ReaderSettings.MIN_TENTHS / 10f, ReaderSettings.MAX_TENTHS / 10f))) },
-                    valueRange = ReaderSettings.MIN_TENTHS / 10f..ReaderSettings.MAX_TENTHS / 10f,
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp).testTag("fontSlider"),
-                )
-                Text("A", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = ink.onSurface)
-                Text(
-                    stringResource(R.string.reader_percent, settings.fontPercent),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    maxLines = 1,
-                    modifier = Modifier.widthIn(min = 52.dp).testTag("fontPercent"),
-                )
-            }
+            // Text size on InkSlider, with its percent (epub-reader-settings).
+            org.inkstead.inkdesign.InkSlider(
+                label = stringResource(R.string.doc_font_size),
+                value = settings.fontScale,
+                onValue = { onChange(settings.copy(fontScale = (Math.round(it * 10) / 10f).coerceIn(ReaderSettings.MIN_TENTHS / 10f, ReaderSettings.MAX_TENTHS / 10f))) },
+                valueText = stringResource(R.string.reader_percent, settings.fontPercent),
+                valueRange = ReaderSettings.MIN_TENTHS / 10f..ReaderSettings.MAX_TENTHS / 10f,
+                modifier = Modifier.padding(bottom = 12.dp).testTag("fontSlider"),
+            )
             PanelLabel(stringResource(R.string.reader_font))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)) {
                 ReaderFont.entries.forEach { f ->
@@ -1105,7 +1103,7 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                             .padding(top = 8.dp, bottom = 6.dp)
                             .testTag("font-$f"),
                     ) {
-                        Text(sample, style = MaterialTheme.typography.titleLarge.copy(fontFamily = family), color = ink.onSurface, maxLines = 1)
+                        Text(sample, style = MaterialTheme.typography.titleLarge.copy(fontFamily = family), color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             name,
                             style = MaterialTheme.typography.labelSmall,
@@ -1209,6 +1207,6 @@ private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+        org.inkstead.inkdesign.InkSwitch(checked = on, onCheckedChange = null)
     }
 }

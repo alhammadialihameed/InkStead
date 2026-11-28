@@ -40,6 +40,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import org.inkstead.app.document.HighlightColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -77,16 +81,42 @@ enum class ExportType { Flattened, Layers, Original }
 
 data class ExportChoice(val type: ExportType, val saveNext: Boolean, val share: Boolean)
 
-/** The export dialog as a bottom sheet (DOC-06 platform notes). Defaults: flattened, saved next to the original. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A reader sheet as Android draws it (android-css `.ovl .sheet`): a 28 dp dialog on the raised surface on tablets,
+ * a modal bottom sheet on phones.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit) {
+internal fun ReaderSheetOrDialog(onDismiss: () -> Unit, tag: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val compact = org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    if (compact) {
+        InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag(tag), content = content)
+    } else {
+        org.inkstead.app.design.InkDialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                color = LocalInkColors.current.surfaceRaised,
+                modifier = Modifier.padding(Spacing.s6).widthIn(max = 560.dp).fillMaxWidth().testTag(tag),
+            ) {
+                Column(Modifier.padding(top = Spacing.s6), content = content)
+            }
+        }
+    }
+}
+
+/**
+ * "Export as PDF" (`f4_pdf_export`): the kind of file and where it goes, as a dialog on tablets and a sheet on phones.
+ * Defaults: flattened, saved next to the original.
+ */
+@Composable
+internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit) {
     var type by remember { mutableStateOf(ExportType.Flattened) }
-    var saveNext by remember { mutableStateOf(true) }
-    var share by remember { mutableStateOf(false) }
-    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("exportSheet")) {
+    // Save is one choice: next to the original, or Share… (`f4_pdf_export`).
+    var shareIt by remember { mutableStateOf(false) }
+    ReaderSheetOrDialog(onDismiss, "exportSheet") {
         Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.reader_export_subline, fileName), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
             ExportType.entries.forEach { t ->
                 val (title, detail) = when (t) {
                     ExportType.Flattened -> R.string.doc_export_flattened to R.string.doc_export_flattened_hint
@@ -95,7 +125,7 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().selectable(selected = type == t, role = Role.RadioButton) { type = t },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = type == t, role = Role.RadioButton) { type = t },
                 ) {
                     InkRadio(selected = type == t, onClick = null)
                     Column(Modifier.padding(start = Spacing.s2)) {
@@ -104,18 +134,19 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
                     }
                 }
             }
-            CheckRow(stringResource(R.string.doc_export_save_next), saveNext) { saveNext = it }
-            CheckRow(stringResource(R.string.doc_export_share), share) { share = it }
-            InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext, share)) }, enabled = saveNext || share, modifier = Modifier.fillMaxWidth().testTag("exportButton"))
+            Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
+            org.inkstead.inkdesign.InkSegmented(
+                options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
+                selected = if (shareIt) 1 else 0,
+                onSelect = { shareIt = it == 1 },
+                modifier = Modifier.fillMaxWidth().testTag("exportSave"),
+                tags = listOf("exportSaveNext", "exportShare"),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
+                InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("exportCancel"))
+                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt)) }, modifier = Modifier.testTag("exportButton"))
+            }
         }
-    }
-}
-
-@Composable
-private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
-        InkCheckbox(checked = checked, onCheckedChange = null)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Spacing.s2))
     }
 }
 
@@ -186,7 +217,8 @@ internal fun MarginPanel(current: Float, onApply: (fraction: Float, allPages: Bo
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                androidx.compose.material3.Switch(
+                // Kept: with no "None" width, this is the way to take the margin off here (the edge pull is the other).
+                org.inkstead.inkdesign.InkSwitch(
                     checked = on,
                     onCheckedChange = {
                         on = it
@@ -195,29 +227,28 @@ internal fun MarginPanel(current: Float, onApply: (fraction: Float, allPages: Bo
                     modifier = Modifier.testTag("marginSwitch").semantics { contentDescription = title },
                 )
             }
-            Row(Modifier.fillMaxWidth()) {
-                PanelLabel(stringResource(R.string.doc_margin_width), Modifier.weight(1f))
-                Text(stringResource(R.string.reader_percent, (fraction * 100).toInt()), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-            }
-            androidx.compose.material3.Slider(
-                value = fraction,
-                onValueChange = { fraction = (it * 20).toInt() / 20f },
-                onValueChangeFinished = {
-                    on = true
-                    onApply(fraction, all)
-                },
-                valueRange = Margins.MIN_FRACTION..Margins.MAX_FRACTION,
-                modifier = Modifier.testTag("marginWidth"),
-            )
+            // Apply to, then Width, as in `f4_pdf_margin`, on the InkDesign controls.
             PanelLabel(stringResource(R.string.doc_margin_apply_to))
-            SegmentedTrack(
+            org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.doc_margin_this_page), stringResource(R.string.doc_margin_all_pages)),
                 selected = if (all) 1 else 0,
                 onSelect = {
                     all = it == 1
                     if (on) onApply(fraction, all)
                 },
-                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            )
+            org.inkstead.inkdesign.InkSlider(
+                label = stringResource(R.string.doc_margin_width),
+                value = fraction,
+                onValue = { fraction = (it * 20).toInt() / 20f },
+                valueText = stringResource(R.string.reader_percent, (fraction * 100).toInt()),
+                valueRange = Margins.MIN_FRACTION..Margins.MAX_FRACTION,
+                onValueEnd = {
+                    on = true
+                    onApply(fraction, all)
+                },
+                modifier = Modifier.padding(bottom = 10.dp).testTag("marginWidth"),
             )
             Text(stringResource(R.string.doc_margin_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
@@ -268,7 +299,7 @@ internal fun SegmentedTrack(options: List<String>, selected: Int, onSelect: (Int
                         tint = if (on) ink.accent else ink.onSurface,
                     )
                 } else {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -316,6 +347,8 @@ internal fun HighlightDialog(
     onDelete: () -> Unit,
     /** Mark A2: switches the mark between highlight, underline and strikethrough; none in the ePub reader. */
     onKind: ((String) -> Unit)? = null,
+    /** Makes a flashcard from the quote (`f4_pdf_highlight`); null leaves it out. */
+    onFlashcard: (() -> Unit)? = null,
 ) {
     var color by remember(highlight.id, highlight.kind) { mutableStateOf(highlight.color) }
     var note by remember(highlight.id) { mutableStateOf(highlight.note) }
@@ -327,11 +360,29 @@ internal fun HighlightDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 Text(highlight.quote, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
                 if (onKind != null) MarkKindRow(highlight.kind, onKind)
-                if (!highlight.isLine) HighlightSwatches(selected = color) { color = it.hex }
-                InkTextField(note, { note = it }, stringResource(R.string.doc_note), modifier = Modifier.fillMaxWidth().testTag("highlightNote"), lines = 2, minLines = 2)
-                Row {
-                    InkButton(stringResource(R.string.doc_copy), onCopy, style = InkButtonStyle.Quiet)
-                    InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.QuietDanger)
+                // The colours as named radio rows (highlight-colors), in the design's order.
+                if (!highlight.isLine) {
+                    val order = listOf(HighlightColor.Yellow, HighlightColor.Green, HighlightColor.Pink, HighlightColor.Blue, HighlightColor.Orange)
+                    org.inkstead.inkdesign.InkHighlightColorRow(
+                        colors = order.map { org.inkstead.inkdesign.InkSwatchColor(stringResource(colorName(it)), androidx.compose.ui.graphics.Color(org.inkstead.app.ink.InkColor.toArgb(it.hex))) },
+                        selected = order.indexOfFirst { it.hex.equals(color, ignoreCase = true) },
+                        onSelect = { color = order[it].hex },
+                        modifier = Modifier.testTag("highlightColors"),
+                    )
+                }
+                InkTextField(note, { note = it }, stringResource(R.string.reader_highlight_note_label), modifier = Modifier.fillMaxWidth().testTag("highlightNote"), lines = 2, minLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    org.inkstead.inkdesign.InkIconButton(
+                        painterResource(R.drawable.ic_trash),
+                        stringResource(R.string.reader_delete_highlight),
+                        onDelete,
+                        modifier = Modifier.testTag("highlightDelete"),
+                    )
+                    InkButton(stringResource(R.string.doc_copy), onCopy, style = InkButtonStyle.Secondary)
+                    if (onFlashcard != null) {
+                        Spacer(Modifier.width(Spacing.s2))
+                        InkButton(stringResource(R.string.study_flashcard), onFlashcard, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("highlightFlashcard"))
+                    }
                 }
             }
         },
@@ -340,44 +391,26 @@ internal fun HighlightDialog(
     )
 }
 
-/** Mark A2: Highlight, Underline and Strikethrough as one segmented row; the mark's own kind is on. */
+/** Mark A2: Highlight, Underline and Strike as an M3 segmented button; the mark's own kind is on. */
 @Composable
 private fun MarkKindRow(kind: String, onKind: (String) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(
-        Modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .background(ink.surfaceSunken)
-            .padding(3.dp)
-            .testTag("markKind"),
-    ) {
-        org.inkstead.app.document.MarkKinds.switchable.forEach { k ->
-            val on = k == kind
-            val label = stringResource(
-                when (k) {
-                    org.inkstead.app.document.MarkKinds.UNDERLINE -> R.string.reader_underline
-                    org.inkstead.app.document.MarkKinds.STRIKETHROUGH -> R.string.reader_strikethrough
-                    else -> R.string.reader_mark_highlight
-                },
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (on) ink.accent else ink.onSurface,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                    .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { if (!on) onKind(k) }
-                    .semantics {
-                        role = androidx.compose.ui.semantics.Role.Tab
-                        selected = on
-                    }
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .testTag("markKind-$k"),
-            )
-        }
+    val kinds = org.inkstead.app.document.MarkKinds.switchable
+    val labels = kinds.map { k ->
+        stringResource(
+            when (k) {
+                org.inkstead.app.document.MarkKinds.UNDERLINE -> R.string.reader_underline
+                org.inkstead.app.document.MarkKinds.STRIKETHROUGH -> R.string.reader_strike
+                else -> R.string.reader_mark_highlight
+            },
+        )
     }
+    org.inkstead.inkdesign.InkSegmented(
+        options = labels,
+        selected = kinds.indexOf(kind).coerceAtLeast(0),
+        onSelect = { i -> if (kinds[i] != kind) onKind(kinds[i]) },
+        modifier = Modifier.fillMaxWidth().testTag("markKind"),
+        tags = kinds.map { "markKind-$it" },
+    )
 }
 
 /** "Send to...": pick a Markdown note for an excerpt (DOC-10). */
@@ -418,6 +451,71 @@ internal fun HideMarginInkDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         onDismissRequest = onDismiss,
         text = { Text(stringResource(R.string.doc_margin_hide_ink)) },
         confirmButton = { InkButton(stringResource(R.string.doc_continue), onConfirm, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
+    )
+}
+
+/**
+ * Look up (`f4_pdf_lookup`, P5): the words in an InkLookUpCard, then This book, My notes with its count, Define when an
+ * app on the device defines words, and Search the web, which asks first. A dialog on tablets, a sheet on phones.
+ */
+@Composable
+internal fun LookUpSheet(
+    words: String,
+    notes: Int,
+    canDefine: Boolean,
+    onDismiss: () -> Unit,
+    onBook: () -> Unit,
+    onNotes: () -> Unit,
+    onDefine: () -> Unit,
+    onWeb: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    ReaderSheetOrDialog(onDismiss, "lookUpSheet") {
+        Column(Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4)) {
+            org.inkstead.inkdesign.InkLookUpCard(
+                word = words.take(80),
+                meta = stringResource(R.string.reader_look_up),
+                text = stringResource(R.string.reader_lookup_text),
+                actions = emptyList(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Column(Modifier.padding(top = Spacing.s2)) {
+                LookUpChoice(stringResource(R.string.reader_lookup_book), "lookUpBook", onClick = onBook)
+                LookUpChoice(stringResource(R.string.reader_lookup_notes), "lookUpNotes", trailing = notes.toString(), onClick = onNotes)
+                if (canDefine) LookUpChoice(stringResource(R.string.reader_lookup_define), "lookUpDefine", onClick = onDefine)
+                LookUpChoice(stringResource(R.string.reader_lookup_web), "lookUpWeb", onClick = onWeb)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookUpChoice(label: String, tag: String, trailing: String? = null, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s3)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+    }
+}
+
+/** "Search the web for “…”?" before Inkstead hands the words to the browser (`f4_pdf_link_confirm`, P5). */
+@Composable
+internal fun WebSearchConfirm(words: String, onDismiss: () -> Unit, onOpen: () -> Unit) {
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("webSearchConfirm"),
+        title = { Text(stringResource(R.string.reader_web_confirm_title, words.take(60))) },
+        text = { Text(stringResource(R.string.reader_web_confirm_text)) },
+        confirmButton = { InkButton(stringResource(R.string.reader_open_browser), onOpen, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webSearchOpen")) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

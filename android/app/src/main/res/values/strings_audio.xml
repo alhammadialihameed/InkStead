@@ -12,7 +12,7 @@
     <string name="audio_stop">Stop</string>
     <string name="audio_mark">Mark</string>
     <string name="audio_mark_default">Marked moment %1$d</string>
-    <string name="audio_marked">Moment marked at %1$s. Hold Mark to name the next one.</string>
+    <string name="audio_marked">Moment marked at %1$s. Long press it later to rename it.</string>
     <string name="audio_name_mark">Name this moment</string>
     <string name="audio_save">Save</string>
     <string name="audio_paused">Paused</string>
@@ -42,8 +42,8 @@
     <string name="audio_notice_title">Let others know you are recording</string>
     <string name="audio_notice_text">Ask before you record people. Strokes you write while recording are linked to the moment, so you can tap them later to hear what was said. The audio stays on this device unless sync is on.</string>
     <string name="audio_start_recording">Start recording</string>
-    <string name="audio_mic_denied_title">Inkstead cannot use the microphone</string>
-    <string name="audio_mic_denied_text">To record while you write, allow the microphone for Inkstead in the system settings.</string>
+    <string name="audio_mic_denied_title">Microphone access is off</string>
+    <string name="audio_mic_denied_text">Inkstead needs the microphone to record while you write. You can turn it on in Settings.</string>
     <string name="audio_open_settings">Open settings</string>
     <string name="audio_other_title">Already recording</string>
     <string name="audio_other_text">“%1$s” is recording in another notebook. Stop it first? One recording runs at a time.</string>
@@ -86,8 +86,8 @@
     <string name="audio_writing_along">writing along</string>
     <string name="audio_delete_title">Delete “%1$s”?</string>
     <string name="audio_delete_text">The recording goes to the trash for 30 days. Its times can stay on the ink, so you can play it again after restoring it.</string>
-    <string name="audio_delete_keep">Delete, keep the times</string>
-    <string name="audio_delete_with">Delete with the times</string>
+    <string name="audio_delete_keep">Delete recording, keep timestamps</string>
+    <string name="audio_delete_with">Delete recording and timestamps</string>
     <string name="audio_deleted">Moved to the trash for 30 days.</string>
     <string name="audio_not_on_device">This recording is not on this device.</string>
     <string name="audio_tap_while_recording">Recording. Tap strokes after you stop to hear them.</string>
@@ -115,8 +115,8 @@
     <string name="audio_set_skip">Skip step</string>
     <string name="audio_set_speed">Default speed</string>
     <plurals name="audio_count">
-        <item quantity="one">%1$d recording in this notebook</item>
-        <item quantity="other">%1$d recordings in this notebook</item>
+        <item quantity="one">%1$d recording</item>
+        <item quantity="other">%1$d recordings</item>
     </plurals>
     <!-- Flow 5 (recording, player, transcript). -->
     <string name="audio_tap_tip">Playing from %1$s, %2$d seconds before you wrote this. Long press for more.</string>
@@ -128,4 +128,22 @@
     <string name="audio_said_chip">Said at %1$s</string>
     <string name="audio_play_part">Play this part</string>
     <string name="audio_clear_selection">Clear selection</string>
+    <string name="audio_recordings_title">Recordings in this notebook</string>
+    <string name="audio_more_for">More for %1$s</string>
+    <string name="audio_notice_text_device">In many places it is the law to tell people before you record them. The audio stays on %1$s and syncs only to your own devices.</string>
+    <string name="audio_marked_at">Marked at %1$s</string>
+    <string name="audio_field_name">Name</string>
+    <string name="audio_moment_name">Moment name</string>
+    <string name="audio_recording_name">Recording name</string>
+    <string name="audio_rename_action">Rename</string>
+    <string name="audio_rename_recording">Rename recording</string>
+    <string name="audio_clear_name">Clear name</string>
+    <string name="audio_delete_this">Delete this recording?</string>
+    <string name="audio_delete_body">%1$s goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.</string>
+    <string name="audio_transcribing_now">Transcribing on this device, nothing leaves it.</string>
+    <string name="audio_mark_moment">Mark moment</string>
+    <string name="audio_set_keep_playing">Keep playing after leaving the notebook</string>
+    <string name="audio_play">Play</string>
+    <string name="audio_open_notebook">Open notebook</string>
+    <string name="audio_close_player">Close player</string>
 </resources>

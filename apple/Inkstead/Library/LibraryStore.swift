@@ -91,6 +91,10 @@ final class LibraryStore {
     /// A place to show (flow 1: Record opens Voice notes); the shell
     /// navigates to it.
     var sectionRequest: LibrarySection?
+    /// A place asked for while the open items cover the library (A5-2: Free up space leaves a notebook for the
+    /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
+    /// closing.
+    private(set) var sectionAfterClose: LibrarySection?
     /// The import sheet of flow 1, while it shows.
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
@@ -302,6 +306,10 @@ final class LibraryStore {
             // The UI tests of live math on the page (LiveMathUITests).
             if ProcessInfo.processInfo.arguments.contains("-demo.liveMath") {
                 DemoContent.seedLiveMath(backend)
+            }
+            // The UI tests of the ePub reader (EpubReaderUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.epubReader") {
+                DemoContent.seedEpubReader(backend)
             }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
@@ -544,6 +552,26 @@ final class LibraryStore {
     /// its 400 ms. In e-ink mode, and after a launch on the open items, at once
     /// without the system's slide down, which took no touches for about half a
     /// second (item C5).
+    /// Shows `section` after `close` and the open items are gone (A5-2). With nothing covering the library the
+    /// request goes out at once; otherwise it waits for `openItemsClosed`, the cover's dismissal.
+    func showAfterClosing(_ section: LibrarySection, close: () -> Void) {
+        let covered = presented != nil
+        if covered { sectionAfterClose = section }
+        close()
+        if covered {
+            closePresented()
+        } else {
+            sectionRequest = section
+        }
+    }
+
+    /// The open items' cover has gone: a place asked for while it closed is shown now.
+    func openItemsClosed() {
+        guard let section = sectionAfterClose else { return }
+        sectionAfterClose = nil
+        sectionRequest = section
+    }
+
     func closePresented() {
         guard InkMotion.isOff || presentedAtLaunch else {
             presented = nil
@@ -581,8 +609,8 @@ final class LibraryStore {
     }
 
     @discardableResult
-    func createFolder(in parent: String) -> LibraryEntry? {
-        perform { try $0.createFolder(in: parent, name: L10n.tr("New folder")) }
+    func createFolder(in parent: String, name: String? = nil) -> LibraryEntry? {
+        perform { try $0.createFolder(in: parent, name: name ?? L10n.tr("New folder")) }
     }
 
     @discardableResult
@@ -606,12 +634,12 @@ final class LibraryStore {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != entry.name else { return entry }
         guard let renamed = perform({ try $0.rename(entry.path, to: name) }) else { return nil }
-        MarkdownEditorModel.moveStoredMode(from: entry.path, to: renamed.path)
+        MarkdownEditorModel.moveStoredModes(from: entry.path, to: renamed.path)
         RecentActivity.move(from: entry.path, to: renamed.path)
         let oldName = entry.name
         show(L10n.tr("Renamed")) { [weak self] in
             guard let restored = self?.perform({ try $0.rename(renamed.path, to: oldName) }) else { return }
-            MarkdownEditorModel.moveStoredMode(from: renamed.path, to: restored.path)
+            MarkdownEditorModel.moveStoredModes(from: renamed.path, to: restored.path)
             RecentActivity.move(from: renamed.path, to: restored.path)
         }
         return renamed
@@ -621,7 +649,7 @@ final class LibraryStore {
     /// its name when its editor closes.
     func nameFromHeading(_ path: String) {
         guard let backend, let renamed = try? backend.titleFromHeading(path, untitled: L10n.tr("Untitled")) else { return }
-        MarkdownEditorModel.moveStoredMode(from: path, to: renamed.path)
+        MarkdownEditorModel.moveStoredModes(from: path, to: renamed.path)
         RecentActivity.move(from: path, to: renamed.path)
         if presentedPath == path { presentedPath = renamed.path }
         lastMove = PathChange(from: path, to: renamed.path)
@@ -632,14 +660,14 @@ final class LibraryStore {
     func move(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
         guard entry.parent != folder else { return entry }
         guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
-        MarkdownEditorModel.moveStoredMode(from: entry.path, to: moved.path)
+        MarkdownEditorModel.moveStoredModes(from: entry.path, to: moved.path)
         RecentActivity.move(from: entry.path, to: moved.path)
         lastMove = PathChange(from: entry.path, to: moved.path)
         let origin = entry.parent
         let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
         show(L10n.tr("Moved to \(folderName)")) { [weak self] in
             guard let restored = self?.perform({ try $0.move(moved.path, to: origin) }) else { return }
-            MarkdownEditorModel.moveStoredMode(from: moved.path, to: restored.path)
+            MarkdownEditorModel.moveStoredModes(from: moved.path, to: restored.path)
             RecentActivity.move(from: moved.path, to: restored.path)
             self?.lastMove = PathChange(from: moved.path, to: restored.path)
         }

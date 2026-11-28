@@ -179,14 +179,19 @@ export struct ReviewSession {
           }
         })
       }
-      InkButton({
-        label: $r('app.string.timer_focus'),
-        variant: InkButtonVariant.QUIET,
-        controlId: 'studyFocusBar',
-        onTap: () => FocusMode.toggle()
-      })
-      this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
-        'studyUndo', () => this.model.undo())
+      if (FocusMode.offered()) {
+        InkButton({
+          label: $r('app.string.timer_focus'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'studyFocusBar',
+          onTap: () => FocusMode.toggle()
+        })
+      }
+      // Flow 6 F5 (Ali, 26 Nov 2026): on a phone Undo is the first row of More, not in the bar.
+      if (this.breakpoint !== Breakpoints.SM) {
+        this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
+          'studyUndo', () => this.model.undo())
+      }
       this.iconButton(IconPaths.rename, $r('app.string.study_edit_card'), this.model.card !== undefined, 'studyEdit',
         () => this.open())
       InkToolbarButton({
@@ -206,6 +211,12 @@ export struct ReviewSession {
   @Builder
   moreMenu() {
     Menu() {
+      if (this.breakpoint === Breakpoints.SM) {
+        MenuItem({ content: $r('app.string.study_undo') })
+          .enabled(this.model.done > 0 && !this.model.request.practice)
+          .onClick(() => this.model.undo())
+          .id('studyUndo')
+      }
       if (!this.model.request.practice) {
         MenuItem({ content: $r('app.string.study_bury') }).onClick(() => this.model.bury())
         MenuItem({ content: $r('app.string.study_suspend') })
@@ -218,9 +229,11 @@ export struct ReviewSession {
           .onClick(() => this.model.updateFromSource())
           .id('studyUpdateSource')
       }
-      MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
-        .onClick(() => FocusMode.toggle())
-        .id('studyFocus')
+      if (FocusMode.offered()) {
+        MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
+          .onClick(() => FocusMode.toggle())
+          .id('studyFocus')
+      }
       MenuItemGroup() {
         MenuItem({ content: $r('app.string.study_show_scratch') })
           .selectIcon(true)
@@ -245,6 +258,8 @@ export struct ReviewSession {
     InkToolbarButton({
       icon: icon,
       label: label,
+      // Phase 5 RTL: Undo points the other way in right to left.
+      directional: icon === IconPaths.undo,
       available: enabled,
       controlId: id,
       onTap: action
@@ -446,7 +461,9 @@ export struct ReviewSession {
 
   @Builder
   ratingRow() {
-    if (!this.model.flipped && !this.model.request.practice) {
+    // Flow 6 F4 (Ali, 26 Nov 2026): practice too turns the card first (Show answer), then Wrong / Right with no
+    // intervals (nothing is saved).
+    if (!this.model.flipped) {
       InkButton({
         label: $r('app.string.study_show_answer'),
         variant: InkButtonVariant.PRIMARY,
@@ -610,7 +627,7 @@ export struct ReviewSession {
   }
 
   private rate(rating: number): void {
-    if (!this.model.flipped && !this.model.request.practice) {
+    if (!this.model.flipped) {
       this.flip();
       return;
     }

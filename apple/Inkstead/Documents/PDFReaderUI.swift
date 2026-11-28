@@ -2,10 +2,15 @@
 
 import PDFKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The PDF reader (flow 4, Read A1): the title bar, the page strip or the
 /// sidebar, the pages, a note beside them (Read A3), and the pen tray, the
 /// selection menu and the search panel over the pages.
+///
+/// The title bar is the system's toolbar (Liquid Glass on iOS 26). From 560 pt wide the reader has the iPad layout
+/// (half Split View on an 11-inch iPad, the open iPhone Duo); below it the iPhone layout, with the reader tools in a
+/// bottom bar and the page pill over the page.
 struct PDFReaderView: View {
     @Bindable var model: PDFReaderModel
     let backTitle: Text
@@ -19,6 +24,9 @@ struct PDFReaderView: View {
     @State private var showsExport = false
     @State private var showsHistory = false
     @State private var showsSearch = false
+    @State private var showsInfo = false
+    /// More › Recognize text… asks before it starts.
+    @State private var askingRecognize = false
     /// The note beside the pages (Read A3), and whether it is on the leading side.
     @State private var splitNote: String?
     /// The note beside the pages is an excerpt collection, shown as one (Margin A4).
@@ -27,24 +35,45 @@ struct PDFReaderView: View {
     /// The excerpt waiting for a note to go to (Send to…, Drag to note).
     @State private var excerptPick: ExcerptPick?
     @State private var pickingNote = false
+    /// Send to…'s "Open side by side" switch (iPad).
+    @State private var sendBeside = false
     @State private var lookUp: LookUpTerm?
     @State private var flashcard: FlashcardDraft?
     /// Flow 10: recognizing the text of a scanned PDF.
     @State private var ocr = DocumentOCR()
+    /// P1: a tap in the middle of the page hides the title bar, the strip and the scrubber.
+    @State private var barsHidden = false
+    /// The reader's own width: the layout follows the space it has, not the size class (A4-1).
+    @State private var width: CGFloat = 0
+    @State private var pagesSize: CGSize = .zero
+    /// The hint that shows once, when a PDF first opens, and fades after 4 s.
+    @AppStorage("pdf.readerHint.shown") private var readerHintShown = false
+    @State private var showsReaderHint = false
+    /// "2 of 6 filled" in the form bar (P8).
+    @State private var formCount = FormCount()
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// On the open iPhone Duo: where the hinge is. Nothing of the reader's own sits on it.
+    @Environment(\.foldOffset) private var foldOffset
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
-    private var isCompact: Bool { sizeClass == .compact }
+    /// A4-1: the iPhone layout below 560 pt (iPhone, Slide Over, a third of Split View, the folded Duo).
+    private var isNarrow: Bool { width > 0 ? width < 560 : sizeClass == .compact }
+
+    /// From 780 pt the bar has room for the page field and Share, and the title names the chapter; below it both
+    /// are in More (design `x4fold`).
+    private var hasRoomForAll: Bool { !isNarrow && (width == 0 || width >= 780) }
+
+    private var annotating: Bool { model.tool != .select }
 
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
 
-    private var showsStrip: Bool { !isCompact && !sidebarVisible && splitNote == nil }
+    private var showsStrip: Bool { !isNarrow && !sidebarVisible && splitNote == nil && !barsHidden }
 
     /// A left hand gets the sidebar and the page strip on the other side (flow 11).
     @State private var hand = WritingHandSetting.shared
@@ -64,31 +93,27 @@ struct PDFReaderView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            DocumentOCRBar(ocr: ocr)
-            HStack(spacing: 0) {
-                if !isCompact, !panelTrails, sidebarVisible || showsStrip {
-                    sidePanel
-                    Rectangle().fill(colors.outline).frame(width: 1)
+        NavigationStack {
+            readerBody
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarBackButtonHidden(true)
+                .toolbar { titleBarItems }
+                .toolbar(barsHidden ? .hidden : .visible, for: .navigationBar)
+                .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
+                .modifier(ReaderBarFill(color: colors.surface))
+                .statusBarHidden(barsHidden)
+                // The side-panel element: from the trailing edge on iPad, a sheet on iPhone by itself.
+                .inspector(isPresented: $showsSearch) {
+                    DocumentSearchPanel(model: model) {
+                        withInkAnimation(Tokens.Motion.panel) { showsSearch = false }
+                    }
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 440)
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
                 }
-                if let splitNote, noteLeading, !isCompact {
-                    notePane(splitNote)
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                }
-                pages
-                if let splitNote, !noteLeading, !isCompact {
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                    notePane(splitNote)
-                }
-                if !isCompact, panelTrails, sidebarVisible || showsStrip {
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                    sidePanel
-                }
-            }
         }
-        .background(colors.surfaceSunken)
-        .sheet(isPresented: Binding(get: { sidebarVisible && isCompact }, set: { showsSidebar = $0 })) {
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .sheet(isPresented: Binding(get: { sidebarVisible && isNarrow }, set: { showsSidebar = $0 })) {
             NavigationStack {
                 DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
                     .navigationTitle(Text(verbatim: model.title))
@@ -102,15 +127,6 @@ struct PDFReaderView: View {
             .presentationDetents([.medium, .large])
             .inkThemed()
         }
-        .sheet(isPresented: Binding(get: { showsSearch && isCompact }, set: { showsSearch = $0 })) {
-            DocumentSearchPanel(model: model) { showsSearch = false }
-                .presentationDetents([.medium, .large])
-                .inkThemed()
-        }
-        .sheet(item: $model.activeHighlight) { highlight in
-            HighlightEditorSheet(model: model, highlight: highlight)
-                .inkThemed()
-        }
         // An excerpt from a selection (Clip to note) asks in a sheet; one the
         // pen looped gets the menu by its loop.
         .sheet(item: Binding(get: { model.excerptArea?.fromPen == false ? model.excerptArea : nil },
@@ -120,9 +136,11 @@ struct PDFReaderView: View {
         }
         .sheet(item: $excerptPick) { pick in
             NavigationStack {
-                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…") { path in
+                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…",
+                           newNoteFolder: LibraryPath.parent(model.path),
+                           openBeside: pick.openBeside || isNarrow ? nil : $sendBeside) { path in
                     excerptPick = nil
-                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside)
+                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside || sendBeside)
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -136,8 +154,8 @@ struct PDFReaderView: View {
             PDFExportSheet(model: model)
                 .inkThemed()
         }
-        .sheet(isPresented: $model.showsMarginSheet) {
-            MarginSheet(model: model)
+        .sheet(isPresented: $showsInfo) {
+            PDFInfoSheet(model: model)
                 .inkThemed()
         }
         .sheet(isPresented: $pickingNote) {
@@ -153,10 +171,6 @@ struct PDFReaderView: View {
                 }
             }
             .inkThemed()
-        }
-        .sheet(item: $lookUp) { term in
-            LookUpView(term: term.text)
-                .ignoresSafeArea()
         }
         .sheet(item: $flashcard) { draft in
             FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
@@ -174,6 +188,15 @@ struct PDFReaderView: View {
                 InkAlertAction(Text("Go")) { goToEnteredPage() },
             ],
             field: AnyView(InkTextField(Text("Page number or label"), text: $pageEntry).keyboardType(.numbersAndPunctuation))
+        )
+        .inkAlert(
+            Text("Recognize text in \(max(ocr.total - ocr.done, 1)) pages?"),
+            isPresented: $askingRecognize,
+            message: Text("Inkstead can read the text on this device and add it under the pages. The pages look the same."),
+            actions: [
+                InkAlertAction(Text("Not now"), role: .cancel),
+                InkAlertAction(Text("Recognize")) { withInkAnimation(Tokens.Motion.bar) { ocr.start() } },
+            ]
         )
         .inkAlert(
             Text("Something went wrong"),
@@ -203,6 +226,10 @@ struct PDFReaderView: View {
                 model.pullRemoteChanges()
             }
         }
+        // Annotating, or a selection, brings the bars back.
+        .onChange(of: model.tool) { _, _ in
+            if barsHidden { withInkAnimation(Tokens.Motion.bar) { barsHidden = false } }
+        }
         .inkAnimation(Tokens.Motion.bar, value: ocr.phase)
         .onAppear {
             ocr.attach(model)
@@ -211,17 +238,63 @@ struct PDFReaderView: View {
                 splitNote = saved
                 splitIsCollection = UserDefaults.standard.bool(forKey: Self.splitKey(model.path) + ".collection")
             }
+            if !readerHintShown {
+                readerHintShown = true
+                showsReaderHint = true
+            }
+        }
+        .task(id: showsReaderHint) {
+            guard showsReaderHint else { return }
+            try? await Task.sleep(for: .seconds(4))
+            withInkExit(Tokens.Motion.toast) { showsReaderHint = false }
+        }
+        .task(id: model.hasForm) {
+            // The count follows the fields as they are filled in, with the keyboard or a tap on a box.
+            while model.hasForm, !Task.isCancelled {
+                countFormFields()
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
         .task(id: model.toast) {
             guard model.toast != nil else { model.toastShowsCollection = false; return }
-            await InkMotion.toastHold()
+            if let seconds = model.toastSeconds { try? await Task.sleep(for: .seconds(seconds)) } else { await InkMotion.toastHold() }
+            // A newer toast cancels this wait; it must not clear that one (as the scan review, r12).
+            guard !Task.isCancelled else { return }
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
+        // Search the book (Look up, the selection's More) opens the search panel with the words.
+        .onChange(of: model.searchRequest) { withInkAnimation(Tokens.Motion.panel) { showsSearch = true } }
+    }
+
+    private var readerBody: some View {
+        VStack(spacing: 0) {
+            DocumentOCRBar(ocr: ocr)
+            HStack(spacing: 0) {
+                if !isNarrow, !panelTrails, sidebarVisible || showsStrip {
+                    sidePanel
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                }
+                if let splitNote, noteLeading, !isNarrow {
+                    notePane(splitNote)
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                }
+                pages
+                if let splitNote, !noteLeading, !isNarrow {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    notePane(splitNote)
+                }
+                if !isNarrow, panelTrails, sidebarVisible || showsStrip {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    sidePanel
+                }
+            }
+        }
+        .background(colors.surfaceSunken)
     }
 
     static func splitKey(_ path: String) -> String { "pdf.splitNote.\(path)" }
 
-    /// Opens `File.pdf.md` in place of the reader, when it exists.
+    /// Opens `File.pdf.md` in place of the reader, when it exists. It opens to read, with "Open the PDF" (P7).
     private var openNotesFile: (() -> Void)? {
         guard let store, let entry = try? store.backend?.item(model.path + ".md") else { return nil }
         return {
@@ -232,11 +305,26 @@ struct PDFReaderView: View {
 
     // MARK: Pages
 
+    /// Where a popover from the words points: the selection, else the middle of the page.
+    private var selectionAnchor: CGRect {
+        if let frame = model.selectionFrame, frame.width > 0 { return frame }
+        return CGRect(x: pagesSize.width / 2 - 1, y: pagesSize.height / 3, width: 2, height: 2)
+    }
+
     private var pages: some View {
         ZStack(alignment: .bottom) {
             PDFReaderRepresentable(model: model, startPage: startPage)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
+                // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
+                // A tap outside the excerpt pen's menu closes it.
+                .simultaneousGesture(
+                    SpatialTapGesture().onEnded {
+                        if model.excerptArea?.fromPen == true { closeExcerpt() } else { middleTap(at: $0.location) }
+                    },
+                    including: annotating && model.excerptArea?.fromPen != true ? .subviews : .all
+                )
+                .accessibilityAction(named: barsHidden ? Text("Show controls") : Text("Hide controls")) { toggleBars() }
             // Main: a page inserted after a PDF page, over the PDF.
             if let id = model.insertedPageShown {
                 InsertedPageView(model: model, id: id)
@@ -249,7 +337,7 @@ struct PDFReaderView: View {
                         onLookUp: { text in lookUp = LookUpTerm(text: text) },
                         onFlashcard: { text, page in flashcard = FlashcardDraft(back: text, page: page) }
                     )
-                    .frame(width: min(484, proxy.size.width - 2 * Tokens.Spacing.s4))
+                    .frame(width: min(720, proxy.size.width - 2 * Tokens.Spacing.s4))
                     .fixedSize(horizontal: false, vertical: true)
                     .position(menuCenter(in: proxy.size))
                 }
@@ -270,74 +358,142 @@ struct PDFReaderView: View {
                 }
                 .transition(.inkFade)
             }
-            VStack(spacing: Tokens.Spacing.s3) {
-                if let back = model.backPage, model.textSelection == nil {
-                    BackToPagePill(label: model.pageLabel(back), onBack: model.goBack, onDismiss: model.dismissBack)
-                        .transition(.inkSlide(.bottom))
-                }
-                if let toast = model.toast {
-                    ToastBar(toast: LibraryToast(
-                        message: toast,
-                        actionTitle: model.toastShowsCollection ? L10n.tr("Show") : nil,
-                        action: model.toastShowsCollection ? { showCollection() } : nil
-                    )) { model.toast = nil }
-                        .transition(.inkSlide(.bottom))
-                }
-                if model.marginPull != nil {
-                    // Margin A2: what pulling the edge does.
-                    HintBar(text: Text("Pull any page edge to make room for notes. Pull it back to remove the margin."), symbol: "hand.raised")
-                        .transition(.inkFade)
-                } else if model.textSelection == nil, model.tool != .select {
-                    if model.tool == .excerpt, model.excerptArea == nil {
-                        HintBar(text: Text("Draw a loop around a formula, figure or sentence"))
-                    } else if model.tool == .lasso, model.lassoSelection == nil {
-                        HintBar(text: Text("Circle your ink to select it"))
-                    }
-                    PDFPenTray(model: model)
-                        .transition(.inkSlide(.bottom))
-                }
-            }
-            .padding(.bottom, Tokens.Spacing.s4)
-            .padding(.horizontal, Tokens.Spacing.s4)
-            .inkAnimation(Tokens.Motion.bar, value: model.tool)
-            .inkAnimation(Tokens.Motion.bar, value: model.backPage)
-            .inkAnimation(Tokens.Motion.select, value: model.marginPull == nil)
+            bottomBars
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { pagesSize = $0 }
         .overlay(alignment: .trailing) {
-            if !isCompact, model.pageCount > 1 {
+            if !isNarrow, !barsHidden, model.pageCount > 1 {
                 PageScrubber(model: model)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if showsSearch, !isCompact {
-                DocumentSearchPanel(model: model) {
-                    withInkAnimation(Tokens.Motion.panel) { showsSearch = false }
+        // The highlight editor and Look up pop from the words on iPad; on iPhone (and on the open Duo, which
+        // takes the compact width) they are sheets (popover and look-up-card elements).
+        .popover(item: $model.activeHighlight, attachmentAnchor: .rect(.rect(selectionAnchor))) { highlight in
+            HighlightEditorSheet(model: model, highlight: highlight)
+                .frame(idealWidth: 380, idealHeight: 560)
+                .presentationCompactAdaptation(.sheet)
+                .inkThemed()
+        }
+        .popover(item: $lookUp, attachmentAnchor: .rect(.rect(selectionAnchor))) { term in
+            LookUpView(term: term.text)
+                .frame(idealWidth: 400, idealHeight: 520)
+                .presentationCompactAdaptation(.sheet)
+        }
+        // The margin card beside the page (extra-margin element).
+        .popover(isPresented: $model.showsMarginSheet, attachmentAnchor: .point(.trailing)) {
+            MarginSheet(model: model)
+                .frame(idealWidth: 380, idealHeight: 460)
+                .presentationCompactAdaptation(.sheet)
+                .inkThemed()
+        }
+    }
+
+    /// The bars over the bottom of the pages: Back to page, the toast, the hints, the form bar, the pen tray and,
+    /// on iPhone, the page pill. On the open Duo they keep to the half after the hinge.
+    private var bottomBars: some View {
+        VStack(spacing: Tokens.Spacing.s3) {
+            if let back = model.backPage, model.textSelection == nil {
+                BackToPagePill(label: model.pageLabel(back), onBack: model.goBack, onDismiss: model.dismissBack)
+                    .transition(.inkSlide(.bottom))
+            }
+            if let toast = model.toast {
+                ToastBar(toast: LibraryToast(
+                    message: toast,
+                    actionTitle: model.toastShowsCollection ? L10n.tr("Show") : nil,
+                    action: model.toastShowsCollection ? { showCollection() } : nil
+                )) { model.toast = nil }
+                    .transition(.inkSlide(.bottom))
+            }
+            if model.marginPull != nil {
+                // Margin A2: what pulling the edge does.
+                HintBar(text: Text("Pull any page edge to make room for notes. Pull it back to remove the margin."), symbol: "hand.raised")
+                    .transition(.inkFade)
+            } else if model.textSelection == nil, annotating {
+                if model.tool == .excerpt, model.excerptArea == nil {
+                    HintBar(text: Text("Draw a loop around a formula, figure or sentence"))
+                } else if model.tool == .lasso, model.lassoSelection == nil {
+                    HintBar(text: Text("Circle your ink to select it"))
                 }
-                .frame(width: 380)
-                .frame(maxHeight: 560)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .fill(colors.surfaceRaised)
-                        .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-                .padding(Tokens.Spacing.s3)
-                .transition(.inkSlide(.top, Tokens.Motion.panel))
+                PDFPenTray(model: model)
+                    .transition(.inkSlide(.bottom))
+            } else if model.textSelection == nil, !barsHidden {
+                if showsReaderHint {
+                    HintBar(text: Text("Tap the middle of the page to hide the controls"), symbol: "hand.tap")
+                        .transition(.inkFade)
+                        .accessibilityIdentifier("pdf.readerHint")
+                }
+                if model.hasForm {
+                    FormBar(model: model, count: formCount) { endFormEditing() }
+                        .transition(.inkSlide(.bottom))
+                }
+                if isNarrow, model.pageCount > 0 {
+                    InkPagePill(
+                        page: model.currentPage + 1, of: model.pageCount,
+                        label: Text("Page \(model.currentPage + 1) of \(model.pageCount)")
+                    ) {
+                        sidebarTab = .contents
+                        showsSidebar = true
+                    }
+                    .accessibilityIdentifier("pdf.pagePill")
+                }
             }
         }
-        .overlay(alignment: .top) {
-            if model.hasForm, !showsSearch {
-                FormBar(model: model)
-                    .padding(.top, Tokens.Spacing.s2)
+        .padding(.bottom, Tokens.Spacing.s4)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .inFoldHalf()
+        .inkAnimation(Tokens.Motion.bar, value: model.tool)
+        .inkAnimation(Tokens.Motion.bar, value: model.backPage)
+        .inkAnimation(Tokens.Motion.bar, value: barsHidden)
+        .inkAnimation(Tokens.Motion.select, value: model.marginPull == nil)
+    }
+
+    // MARK: Bars hidden (P1)
+
+    /// A tap in the middle third of the page, while reading and with nothing selected. It waits a moment: a tap on
+    /// a highlight, a link or a field does that instead.
+    private func middleTap(at point: CGPoint) {
+        guard !annotating, model.textSelection == nil, pagesSize.width > 0, pagesSize.height > 0 else { return }
+        let x = point.x / pagesSize.width
+        let y = point.y / pagesSize.height
+        guard (0.25...0.75).contains(x), (0.2...0.8).contains(y) else { return }
+        let page = model.currentPage
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard model.textSelection == nil, model.activeHighlight == nil, model.excerptArea == nil,
+                  !annotating, model.currentPage == page else { return }
+            toggleBars()
+        }
+    }
+
+    private func toggleBars() {
+        withInkAnimation(Tokens.Motion.bar) { barsHidden.toggle() }
+    }
+
+    // MARK: Form (P8)
+
+    private func countFormFields() {
+        var byName: [String: Bool] = [:]
+        for page in 0..<min(model.pageCount, 20) {
+            for field in model.formFields(onPage: page) where !field.readOnly {
+                let value = field.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filled = !value.isEmpty && value != "false" && value != "Off"
+                byName[field.name] = (byName[field.name] ?? false) || filled
             }
         }
+        let count = FormCount(filled: byName.values.filter { $0 }.count, total: byName.count)
+        if count != formCount { formCount = count }
+    }
+
+    /// Done: the keyboard goes and the field keeps its text.
+    private func endFormEditing() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        countFormFields()
     }
 
     /// Above the selection when there is room, else below it, kept on screen.
     private func menuCenter(in size: CGSize) -> CGPoint {
         let height: CGFloat = typeSize.isAccessibilitySize ? 200 : 128
-        let width = min(484, size.width - 2 * Tokens.Spacing.s4)
+        let width = min(720, size.width - 2 * Tokens.Spacing.s4)
         guard let frame = model.selectionFrame else {
             return CGPoint(x: size.width / 2, y: size.height - height / 2 - Tokens.Spacing.s6)
         }
@@ -474,68 +630,37 @@ struct PDFReaderView: View {
         withInkAnimation(Tokens.Motion.panel) { splitNote = nil }
     }
 
-    // MARK: Title bar
 
-    private var topBar: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
-            DocBarButton(text: backTitle, id: "pdf.back", action: close) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
-            }
-            DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
-                withInkAnimation(Tokens.Motion.panel) {
-                    showsSidebar = !sidebarVisible
-                }
-            } content: {
-                InkIconView(icon: .sidebar, size: 20)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: subtitle)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                Text(verbatim: model.title)
-                    .font(.system(.headline, design: .serif))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.leading, Tokens.Spacing.s1)
-            .layoutPriority(1)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("pdf.title")
+    // MARK: Title bar (the toolbar element: native, Liquid Glass on iOS 26)
 
-            Spacer(minLength: Tokens.Spacing.s2)
-
-            pageField
-            divider
-            DocBarButton(label: "Undo", id: "pdf.undo", action: model.undo) {
-                InkIconView(icon: .undo, size: 20)
+    @ToolbarContentBuilder
+    private var titleBarItems: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            backButton
+            if !isNarrow { sidebarButton }
+            // The open Duo: the title ends before the hinge instead of sitting on it in the middle.
+            if foldOffset != nil {
+                titleView.beforeFold()
             }
-            .disabled(!model.canUndo)
-            .keyboardShortcut("z", modifiers: .command)
-            // On a phone the bar has no room for Redo and the title; Redo moves to More.
-            if !isCompact {
-                DocBarButton(label: "Redo", id: "pdf.redo", action: model.redo) {
-                    InkIconView(icon: .redo, size: 20)
+        }
+        if foldOffset == nil {
+            ToolbarItem(placement: .principal) {
+                titleView
+            }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if isNarrow {
+                searchButton
+                moreMenu
+            } else {
+                if hasRoomForAll { pageField }
+                // P2: Undo and Redo only while Annotate is on; they join its group.
+                if annotating {
+                    undoButton
+                    redoButton
                 }
-                .disabled(!model.canRedo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
-                divider
-            }
-            DocBarButton(label: "Annotate", id: "pdf.annotate", isOn: model.tool != .select) {
-                model.tool = model.tool == .select ? .pen(model.lastPen) : .select
-            } content: {
-                InkIconView(icon: .pen, size: 20)
-            }
-            if !isCompact {
-                DocBarButton(label: "Search", id: "pdf.search", isOn: showsSearch) {
-                    withInkAnimation(Tokens.Motion.panel) { showsSearch.toggle() }
-                } content: {
-                    Image(systemName: "magnifyingglass")
-                }
-                .keyboardShortcut("f", modifiers: .command)
+                annotateButton
+                searchButton
                 bookmarkButton
                 if splitNote != nil {
                     DocBarButton(label: "Note side by side", id: "pdf.split", isOn: true) {
@@ -544,20 +669,105 @@ struct PDFReaderView: View {
                         Image(systemName: "rectangle.split.2x1")
                     }
                 }
-                DocBarButton(label: "Share", id: "pdf.share") {
-                    showsExport = true
-                } content: {
-                    Image(systemName: "square.and.arrow.up")
-                }
+                if hasRoomForAll { shareButton }
+                moreMenu
             }
-            moreMenu
         }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 60)
-        .background(colors.surface)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(colors.outline).frame(height: 1)
+        if isNarrow {
+            // The iPhone's "Reader tools" bar.
+            ToolbarItemGroup(placement: .bottomBar) {
+                sidebarButton
+                Spacer()
+                annotateButton
+                Spacer()
+                bookmarkButton
+                Spacer()
+                shareButton
+            }
         }
+    }
+
+    /// Back names where it goes: the folder, or Library from the root (A4-4).
+    private var backButton: some View {
+        DocBarButton(text: backTitle, id: "pdf.back", action: close) {
+            Image(systemName: "chevron.backward").font(.body.weight(.semibold))
+        }
+    }
+
+    private var sidebarButton: some View {
+        DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
+            withInkAnimation(Tokens.Motion.panel) {
+                showsSidebar = !sidebarVisible
+            }
+        } content: {
+            InkIconView(icon: .sidebar, size: 20)
+        }
+    }
+
+    private var annotateButton: some View {
+        DocBarButton(label: "Annotate", id: "pdf.annotate", isOn: annotating) {
+            model.tool = model.tool == .select ? .pen(model.lastPen) : .select
+        } content: {
+            InkIconView(icon: .pen, size: 20)
+        }
+    }
+
+    private var undoButton: some View {
+        DocBarButton(label: "Undo", id: "pdf.undo", action: model.undo) {
+            InkIconView(icon: .undo, size: 20)
+        }
+        .disabled(!model.canUndo)
+        .keyboardShortcut("z", modifiers: .command)
+    }
+
+    private var redoButton: some View {
+        DocBarButton(label: "Redo", id: "pdf.redo", action: model.redo) {
+            InkIconView(icon: .redo, size: 20)
+        }
+        .disabled(!model.canRedo)
+        .keyboardShortcut("z", modifiers: [.command, .shift])
+    }
+
+    private var searchButton: some View {
+        DocBarButton(label: "Search", id: "pdf.search", isOn: showsSearch) {
+            withInkAnimation(Tokens.Motion.panel) { showsSearch.toggle() }
+        } content: {
+            Image(systemName: "magnifyingglass")
+        }
+        .keyboardShortcut("f", modifiers: .command)
+    }
+
+    /// P3: a flattened copy straight to the share sheet, made when it is picked. More › Export as PDF… has the
+    /// choices.
+    private var shareButton: some View {
+        ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+        .accessibilityIdentifier("pdf.share")
+    }
+
+    private var flattenedCopy: FlattenedPDF {
+        FlattenedPDF(backend: model.backend, fileName: L10n.tr("\(LibraryPath.stem(model.path)) (annotated)") + ".pdf")
+    }
+
+    /// The context line (the document) over the title (where you are), as the toolbar element has them. The title
+    /// wraps at large text sizes; it never shrinks.
+    private var titleView: some View {
+        VStack(alignment: foldOffset == nil ? .center : .leading, spacing: 0) {
+            Text(verbatim: model.title)
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+            Text(verbatim: placeLine)
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(2)
+                .multilineTextAlignment(foldOffset == nil ? .center : .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("pdf.title")
     }
 
     /// Filled while the page is bookmarked (Read A1).
@@ -585,8 +795,6 @@ struct PDFReaderView: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(minHeight: 32)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.surfaceSunken))
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -595,57 +803,80 @@ struct PDFReaderView: View {
         .accessibilityIdentifier("pdf.pageNumber")
     }
 
-    /// "Chapter 4 · Page 112 of 486" (Read A1).
-    private var subtitle: String {
+    /// "Chapter 4 · Page 112 of 486" (Read A1); below 780 pt and on iPhone without the chapter.
+    private var placeLine: String {
         guard model.pageCount > 0 else { return "" }
         let page: String
         let label = model.pdf.page(at: model.currentPage)?.label
+        let inserted = model.pageEntries.count - model.pageCount
         if let label, label != String(model.currentPage + 1) {
             page = L10n.tr("Page \(label) · \(model.currentPage + 1) of \(model.pageCount)")
+        } else if inserted > 0 {
+            page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount) · \(inserted) inserted page")
         } else {
             page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount)")
         }
         // Flow 10, Result A2: "Page 1 of 4 · Recognizing".
         let recognizing = ocr.phase == .running ? " · " + ScanL10n.tr("Recognizing") : ""
-        guard !isCompact, let chapter = model.chapter(forPage: model.currentPage) else { return page + recognizing }
+        guard hasRoomForAll, let chapter = model.chapter(forPage: model.currentPage) else { return page + recognizing }
         return PDFReaderModel.chapterName(chapter.title) + " · " + page + recognizing
     }
 
+    /// More, in the design's words and order (HIG: an item that asks for more ends in "…"). On iPhone the same
+    /// system menu (A4-2) without the iPad-only rows, and while annotating Undo and Redo come first (P2).
     private var moreMenu: some View {
         InkMenuButton {
-            if isCompact {
-                InkMenuItemButton(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
-                    .disabled(!model.canRedo)
-                InkMenuItemButton {
-                    showsSearch = true
-                } label: { Label("Search", systemImage: "magnifyingglass") }
-                InkMenuItemButton { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                InkMenuItemButton { model.toggleBookmark(page: model.currentPage) } label: {
-                    Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page",
-                          systemImage: model.isBookmarked(model.currentPage) ? "bookmark.fill" : "bookmark")
+            if isNarrow, annotating {
+                Section {
+                    InkMenuItemButton(action: model.undo) { Label("Undo", systemImage: "arrow.uturn.backward") }
+                        .disabled(!model.canUndo)
+                    InkMenuItemButton(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
+                        .disabled(!model.canRedo)
                 }
             }
-            InkMenuItemButton { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
-            if !isCompact {
+            InkMenuItemButton { pageEntry = ""; askingPage = true } label: {
+                Label("Go to page…", systemImage: "arrow.right.doc.on.clipboard")
+            }
+            .accessibilityIdentifier("pdf.more.goToPage")
+            if !isNarrow {
                 InkMenuItemButton {
                     if splitNote != nil { closeSplit() } else { pickingNote = true }
                 } label: {
                     Label(splitNote == nil ? "Note side by side" : "Close note", systemImage: "rectangle.split.2x1")
                 }
                 .accessibilityIdentifier("pdf.more.split")
+                InkMenuItemButton { model.showsMarginSheet = true } label: {
+                    Label("Extra margin…", systemImage: "rectangle.righthalf.inset.filled")
+                }
+                .accessibilityIdentifier("pdf.more.margin")
+                if model.existingCollectionPath() != nil {
+                    InkMenuItemButton { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
+                        .accessibilityIdentifier("pdf.more.collection")
+                }
+            }
+            if let openNotesFile {
+                InkMenuItemButton(action: openNotesFile) {
+                    Label("Open annotations", systemImage: "doc.text")
+                }
+                .accessibilityIdentifier("pdf.more.annotations")
             }
             if ocr.canRecognize {
-                InkMenuItemButton { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
-                    Label { Text(scan: "Recognize text") } icon: { Image(systemName: "text.viewfinder") }
+                InkMenuItemButton { askingRecognize = true } label: {
+                    Label("Recognize text…", systemImage: "text.viewfinder")
                 }
                 .accessibilityIdentifier("pdf.more.recognize")
             }
-            InkMenuItemButton { model.showsMarginSheet = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
-            if !isCompact, model.existingCollectionPath() != nil {
-                InkMenuItemButton { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
-                    .accessibilityIdentifier("pdf.more.collection")
+            // Below 780 pt Share folds into More (the page field is Go to page… above).
+            if !isNarrow, !hasRoomForAll {
+                ShareLink(item: flattenedCopy, preview: SharePreview(flattenedCopy.fileName)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("pdf.more.share")
             }
-            InkMenuItemButton { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
+            InkMenuItemButton { showsExport = true } label: {
+                Label("Export as PDF…", systemImage: "arrow.up.doc")
+            }
+            .accessibilityIdentifier("pdf.more.export")
             if model.hasHistory {
                 InkMenuItemButton {
                     model.flushSaves()
@@ -655,14 +886,11 @@ struct PDFReaderView: View {
                 }
                 .accessibilityIdentifier("reader.history")
             }
-            if model.hasForm {
-                InkToggle(isOn: Binding(get: { model.showsFormFields }, set: {
-                    model.showsFormFields = $0
-                    model.display?.refreshOverlays(pages: nil)
-                }), kind: .menuItem) {
-                    Label("Highlight fields", systemImage: "rectangle.and.pencil.and.ellipsis")
-                }
+            InkMenuItemButton { showsInfo = true } label: {
+                Label("Document info", systemImage: "info.circle")
             }
+            .accessibilityIdentifier("pdf.more.info")
+            Divider()
             // A button with a check, not a toggle: SwiftUI keeps a menu open after a toggle, and on the iPad the open
             // menu took the next tap (Annotate), so the finger then wrote nothing. A button closes it like any item.
             InkMenuItemButton {
@@ -672,13 +900,9 @@ struct PDFReaderView: View {
                 Label("Draw with finger", systemImage: model.fingerDraws ? "checkmark" : "hand.draw")
             }
             .accessibilityAddTraits(model.fingerDraws ? .isSelected : [])
-            if let store, let entry = try? store.backend?.item(model.path + ".md") {
-                Divider()
-                InkMenuItemButton {
-                    close()
-                    store.open(entry, from: model.title)
-                } label: {
-                    Label("Open annotations", systemImage: "doc.text")
+            if isNarrow {
+                Section {
+                    Text("Side by side, extra margins and the excerpt collection are on iPad.")
                 }
             }
         } label: {
@@ -689,13 +913,6 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("More"))
         .accessibilityIdentifier("pdf.more")
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(colors.outline)
-            .frame(width: 1, height: 24)
-            .padding(.horizontal, Tokens.Spacing.s1)
     }
 
     /// A number, or the PDF's own page label such as "xii" (DOC-04).
@@ -730,35 +947,144 @@ extension ReaderTool {
     }
 }
 
+/// The PDF with its marks drawn into the pages, made when the share sheet asks for it (P3).
+struct FlattenedPDF: Transferable, @unchecked Sendable {
+    let backend: DocumentBackend
+    let fileName: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .pdf) { item in
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(item.fileName)
+            try item.backend.exportPDF(to: url.path(percentEncoded: false), flatten: true)
+            return SentTransferredFile(url)
+        }
+    }
+}
+
 // MARK: - Bars
 
-/// "This PDF has a form" with the Highlight fields switch (DOC-15).
+/// The system's bar fill before iOS 26; from iOS 26 the title bar has none (Liquid Glass, PLATFORM-G).
+private struct ReaderBarFill: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .toolbarBackground(color, for: .navigationBar, .bottomBar)
+                .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
+        }
+    }
+}
+
+/// A bar with words over the page: glass on iOS 26; the solid fill with its edge under Reduce Transparency,
+/// Increase Contrast, e-ink and before iOS 26 (PLATFORM-G).
+private struct ReaderGlass<S: Shape>: ViewModifier {
+    let shape: S
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.inkEInk) private var eink
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            if !reduceTransparency, !eink, contrast != .increased {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                solid(content)
+            }
+        } else {
+            solid(content)
+        }
+    }
+
+    private func solid(_ content: Content) -> some View {
+        content
+            .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 8, y: 2))
+            .overlay(shape.stroke(colors.outline, lineWidth: contrast == .increased ? 2 : 1))
+    }
+}
+
+extension View {
+    fileprivate func readerGlass<S: Shape>(in shape: S) -> some View {
+        modifier(ReaderGlass(shape: shape))
+    }
+}
+
+/// How many of a form's fields have a value.
+struct FormCount: Equatable {
+    var filled = 0
+    var total = 0
+}
+
+/// "This PDF has a form · 2 of 6 filled", Highlight fields and Done, from below (DOC-15, P8). The keyboard's
+/// Next and Previous move between the fields; Done ends the typing.
 private struct FormBar: View {
     @Bindable var model: PDFReaderModel
+    let count: FormCount
+    let onDone: () -> Void
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                summary
+                toggle
+                done
+            }
+            .padding(.leading, Tokens.Spacing.s4)
+            .padding(.trailing, Tokens.Spacing.s2)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .readerGlass(in: Capsule())
+            // iPhone: two rows above the home bar.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                summary
+                HStack(spacing: Tokens.Spacing.s3) {
+                    toggle
+                    Spacer(minLength: Tokens.Spacing.s2)
+                    done
+                }
+            }
+            .padding(Tokens.Spacing.s3)
+            .readerGlass(in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pdf.formBar")
+    }
+
+    private var summary: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "rectangle.and.pencil.and.ellipsis")
-                .foregroundStyle(colors.accent)
-            Text("This PDF has a form")
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+            Text("This PDF has a form · \(count.filled) of \(count.total) filled")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurface)
-            InkToggle(isOn: Binding(get: { model.showsFormFields }, set: {
-                model.showsFormFields = $0
-                model.display?.refreshOverlays(pages: nil)
-            })) {
-                Text("Highlight fields")
-                    .font(.subheadline)
-            }
-            .fixedSize()
-            .accessibilityIdentifier("pdf.form.highlight")
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.vertical, Tokens.Spacing.s2)
-        .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 8, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+    }
+
+    private var toggle: some View {
+        InkToggle(isOn: Binding(get: { model.showsFormFields }, set: {
+            model.showsFormFields = $0
+            model.display?.refreshOverlays(pages: nil)
+        })) {
+            Text("Highlight fields")
+                .font(.subheadline)
+        }
+        .fixedSize()
+        .accessibilityIdentifier("pdf.form.highlight")
+    }
+
+    private var done: some View {
+        InkButton("Done", action: onDone)
+            .fixedSize()
+            .accessibilityIdentifier("pdf.form.done")
     }
 }
 
@@ -781,12 +1107,11 @@ struct HintBar: View {
             .foregroundStyle(colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s4)
             .padding(.vertical, Tokens.Spacing.s3)
-            .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 8, y: 2))
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+            .readerGlass(in: Capsule())
     }
 }
 
-/// A 44 pt title bar button, highlighted when on (as in the notebook editor).
+/// A 44 pt title bar button, a circle with the accent fill when on.
 struct DocBarButton<Label: View>: View {
     let label: Text
     let id: String
@@ -814,11 +1139,8 @@ struct DocBarButton<Label: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
-                .contentShape(Rectangle())
+                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .contentShape(Circle())
         }
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)

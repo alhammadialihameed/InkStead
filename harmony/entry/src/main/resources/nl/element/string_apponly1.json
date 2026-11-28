@@ -163,6 +163,10 @@
     {
       "name": "syn_streak",
       "value": "dagen, leren"
+    },
+    {
+      "name": "reduce_motion_off",
+      "value": "Uit"
     }
   ]
 }

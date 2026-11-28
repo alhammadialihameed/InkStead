@@ -14,6 +14,7 @@ import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
@@ -23,7 +24,11 @@ import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } fro
 import { InkMotion, InkPen } from '../design/Motion';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, ERASER_RADII, isPenTool, PEN_TOOLS, penIndex } from '../editor/PenState';
 import { EraserPanel, PenBox, ToolTray } from '../editor/ToolTray';
-import { exportDocument } from './DocExport';
+import { exportDocument, shareCopy } from './DocExport';
+import { systemShare } from '@kit.ShareKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
+import { fileUri } from '@kit.CoreFileKit';
+import { common, Want } from '@kit.AbilityKit';
 import {
   arkColor,
   excerptNoteTitle,
@@ -39,7 +44,7 @@ import {
   sortHighlights
 } from './DocModel';
 import { DocSidebar } from './DocSidebar';
-import { PdfCanvas } from './PdfCanvas';
+import { PdfCanvas, pdfFieldId } from './PdfCanvas';
 import {
   insertedAfter, insertedLabel, isLineMark, MARK_HIGHLIGHT, MARK_STRIKETHROUGH, MARK_UNDERLINE, markKindOf, SWITCHABLE_KINDS
 } from './MarkKinds';
@@ -74,14 +79,15 @@ import {
   InkButton,
   InkButtonVariant,
   InkSearchField,
-  InkToolbarButton,
-  inkPanelShadow,
+  InkSelection,
   InkSettingsRow,
   InkSettingsRowKind,
   InkSlider,
   InkSwitch,
   InkTextField,
-  InkTextFieldKind
+  InkTextFieldKind,
+  InkToolbarButton,
+  inkPanelShadow
 } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
@@ -92,8 +98,12 @@ enum Popup {
   None,
   Selection,
   Excerpt,
-  Highlight
+  Highlight,
+  LookUp
 }
+
+/** Flow 4 P5: the web search Look up opens, after asking (HarmonyOS has no system web search action). */
+const WEB_SEARCH = 'https://www.bing.com/search?q=';
 
 /**
  * The PDF reader (flow 4): title bar with page number, sidebar, search, the continuous page view
@@ -126,11 +136,20 @@ export struct PdfReader {
   @State highlights: Highlight[] = [];
   @State outlineEntries: OutlineEntry[] = [];
   @State hasForm: boolean = false;
+  /** Flow 4 P8: a field changed (the count follows); the field Previous / Next is on (-1 before the first). */
+  @State formTick: number = 0;
+  @State fieldAt: number = -1;
+  /** Flow 4 P5: the words Look up is about, and whether the web is offered (not for protected PDFs). */
+  @State lookUpText: string = '';
+  @State webLookUp: boolean = false;
   @State showFields: boolean = true;
 
   // Tools
-  // Read A1 opens with Annotate on: the pen tray, fingers as the device setting says.
-  @State tool: string = PEN_TOOLS[0];
+  // Flow 4 P1 (Ali, 26 Nov 2026): the PDF opens for reading; Annotate brings out the tray. A stylus writes in every
+  // mode with the last pen; a finger selects text while reading.
+  @State tool: string = 'text';
+  /** The last pen picked, for the stylus while reading. */
+  @State lastPen: string = PEN_TOOLS[0];
   @State penColors: string[] = DEFAULT_PEN_COLORS.slice();
   @State penWidths: number[] = DEFAULT_PEN_WIDTHS.slice();
   @State eraserPartial: boolean = false;
@@ -218,6 +237,7 @@ export struct PdfReader {
       this.outlineEntries = s.outline();
       this.reloadOwnPages();
       this.hasForm = s.hasForm();
+      this.webLookUp = !this.protectedDoc();
       this.loaded = s.pageCount > 0;
       if (!this.loaded) {
         this.failed = 'empty';
@@ -301,6 +321,7 @@ export struct PdfReader {
             PdfCanvas({
               controller: this.view,
               tool: this.tool,
+              readingPen: this.lastPen,
               color: this.currentColor(),
               penWidth: this.currentWidth(),
               eraserPartial: this.eraserPartial,
@@ -314,7 +335,10 @@ export struct PdfReader {
               onTapHighlight: (h: Highlight, x: number, y: number) => this.editHighlight(h, x, y),
               onInkChanged: () => this.inkChanged(),
               onPointerDown: () => this.closePanels(),
-              onFieldValue: (field: FormField, value: string) => this.session?.setFormValue(field, value)
+              onFieldValue: (field: FormField, value: string) => {
+                this.session?.setFormValue(field, value);
+                this.formTick++;
+              }
             })
           } else {
             this.failure()
@@ -501,8 +525,11 @@ export struct PdfReader {
         .id('docPageField')
         this.barRule()
       }
-      this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
-      this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      // Flow 4 P2 (Ali, 26 Nov 2026): Undo and Redo only while Annotate is on; on a phone they are More's first rows.
+      if (this.annotating() && this.usesPanel()) {
+        this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
+        this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      }
       if (this.usesPanel()) {
         this.barRule()
         this.barButton(IconPaths.pencil, $r('app.string.reader_annotate'), 'docAnnotate', () => this.toggleAnnotate())
@@ -514,9 +541,8 @@ export struct PdfReader {
         this.barButton(IconPaths.bookmark, this.pageBookmarked() ? $r('app.string.reader_remove_bookmark') :
           $r('app.string.reader_bookmark'), 'docBookmark', () => this.toggleBookmark())
         this.barButton(DocIcons.margin, $r('app.string.doc_extra_margin'), 'docMargin', () => this.openMargin())
-        this.barButton(DocIcons.share, $r('app.string.reader_share'), 'docShare', () => {
-          this.exportSheet = true;
-        })
+        // Flow 4 P3: Share hands a flattened copy to the share sheet in one tap.
+        this.barButton(DocIcons.share, $r('app.string.reader_share'), 'docShare', () => this.shareFlattened())
       }
       InkToolbarButton({
         icon: IconPaths.more,
@@ -548,7 +574,7 @@ export struct PdfReader {
     InkToolbarButton({
       icon: icon,
       label: label,
-      directional: id === 'docBack',
+      directional: id === 'docBack' || id === 'docUndo' || id === 'docRedo',
       on: this.barActive(id) ? true : undefined,
       available: this.barEnabled(id),
       controlId: id,
@@ -573,6 +599,18 @@ export struct PdfReader {
   @Builder
   moreMenu() {
     Menu() {
+      if (!this.usesPanel() && this.annotating()) {
+        MenuItemGroup() {
+          MenuItem({ content: $r('app.string.undo') })
+            .enabled(this.canUndo)
+            .onClick(() => this.undo())
+            .id('docUndo')
+          MenuItem({ content: $r('app.string.redo') })
+            .enabled(this.canRedo)
+            .onClick(() => this.redo())
+            .id('docRedo')
+        }
+      }
       if (!this.usesPanel()) {
         MenuItem({ content: $r('app.string.reader_annotate') })
           .selected(this.annotating())
@@ -594,9 +632,14 @@ export struct PdfReader {
         .onClick(() => this.openCollection())
         .id('docCollection')
       MenuItem({ content: $r('app.string.reader_share') })
+        .onClick(() => this.shareFlattened())
+        .id('docShareMore')
+      // Flow 4 P3: the export sheet's own entry (flattened or with annotation layers, into the library).
+      MenuItem({ content: $r('app.string.reader_export_pdf') })
         .onClick(() => {
           this.exportSheet = true;
         })
+        .id('docExportPdf')
       MenuItem({ content: $r('app.string.doc_go_to_page') })
         .onClick(() => {
           this.goToOpen = true;
@@ -642,9 +685,32 @@ export struct PdfReader {
   formBar() {
     Row({ space: Spacing.s3 }) {
       InkIcon({ path: DocIcons.form, color: this.c().onAccentContainer, iconSize: 20 })
-      Text($r('app.string.doc_has_form'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onAccentContainer)
+      Column({ space: 2 }) {
+        Text($r('app.string.doc_has_form'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onAccentContainer)
+        // Flow 4 P8 (Ali, 26 Nov 2026): Fill in field by field, with the count.
+        Text($r('app.string.doc_fields_filled', this.filledCount(this.formTick), this.fillable().length))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onAccentContainer)
+          .id('docFieldsFilled')
+      }
+      .alignItems(HorizontalAlign.Start)
+      InkToolbarButton({
+        icon: IconPaths.chevronUp,
+        label: $r('app.string.doc_field_previous'),
+        available: this.fillable().length > 0,
+        controlId: 'docFieldPrevious',
+        onTap: () => this.goField(-1)
+      })
+      InkToolbarButton({
+        icon: IconPaths.chevronDown,
+        label: $r('app.string.doc_field_next'),
+        available: this.fillable().length > 0,
+        controlId: 'docFieldNext',
+        onTap: () => this.goField(1)
+      })
+      Blank()
         .layoutWeight(1)
       Text($r('app.string.doc_highlight_fields'))
         .fontSize(TypeSize.footnote)
@@ -774,7 +840,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -857,8 +923,27 @@ export struct PdfReader {
           this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
           this.menuButton($r('app.string.doc_clip_to_note'), 'selClip', () => this.clipSelection())
           this.menuButton($r('app.string.reader_flashcard'), 'selFlashcard', () => this.openFlashcard())
+          this.menuButton($r('app.string.reader_look_up'), 'selLookUp', () => this.openLookUp())
           this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismissPopup(true))
         }
+      } else if (this.popup === Popup.LookUp) {
+        // Flow 4 P5 (Ali, 26 Nov 2026): Look up as a card: this book, my notes, and the web after asking.
+        Text(`“${this.lookUpText}”`)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: 320 })
+        Column() {
+          this.menuButton($r('app.string.reader_search_book'), 'lookUpBook', () => this.lookUpInBook())
+          this.menuButton($r('app.string.reader_search_notes'), 'lookUpNotes', () => this.lookUpInNotes())
+          if (this.webLookUp) {
+            this.menuButton($r('app.string.reader_search_web'), 'lookUpWeb', () => this.lookUpOnWeb())
+          }
+          this.menuButton($r('app.string.cancel'), 'lookUpCancel', () => this.dismissPopup(true))
+        }
+        .alignItems(HorizontalAlign.Start)
       } else if (this.popup === Popup.Excerpt) {
         // Margin A3: Copy and Add to collection, and the link the excerpt keeps.
         Row({ space: Spacing.s1 }) {
@@ -892,6 +977,8 @@ export struct PdfReader {
               .fontWeight(this.editKind === kind ? FontWeights.headline : FontWeights.footnote)
               .fontColor(this.editKind === kind ? this.c().accent : this.c().onSurface)
               .backgroundColor(this.editKind === kind ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), this.editKind === kind))
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.s)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
               .accessibilitySelected(this.editKind === kind)
@@ -1296,6 +1383,7 @@ export struct PdfReader {
                 .padding(Spacing.s2)
                 .borderRadius(Radius.m)
                 .backgroundColor(i === this.activeHit ? this.c().accentContainer : Color.Transparent)
+                .border(InkSelection.edge(this.c(), i === this.activeHit))
                 .onClick(() => this.showHit(i))
               }
             }
@@ -1530,6 +1618,8 @@ export struct PdfReader {
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 2, color: this.c().accent })
       .accessibilityText($r('app.string.cg_margin_pull'))
+      // A 48 vp wide target around the 18 vp handle.
+      .responseRegion({ x: -15, y: 0, width: 48, height: '100%' })
       .onClick(() => this.openMargin())
       .gesture(PanGesture({ direction: PanDirection.Horizontal })
         .onActionStart(() => {
@@ -1780,6 +1870,9 @@ export struct PdfReader {
       return;
     }
     this.tool = t;
+    if (isPenTool(t)) {
+      this.lastPen = t;
+    }
     this.penBoxOpen = false;
     this.eraserOpen = false;
     this.dismissPopup(true);
@@ -1880,10 +1973,11 @@ export struct PdfReader {
     this.penColors = colors;
     this.penWidths = widths;
     this.tool = p.style.tool;
+    this.lastPen = p.style.tool;
   }
 
   private penToolForBox(): string {
-    return isPenTool(this.tool) ? this.tool : PEN_TOOLS[0];
+    return isPenTool(this.tool) ? this.tool : this.lastPen;
   }
 
   private currentColor(): string {
@@ -1969,6 +2063,118 @@ export struct PdfReader {
     }
     this.editing = undefined;
     this.popup = Popup.None;
+  }
+
+  /** The form's fields that can be filled, page by page in the form's order. */
+  private fillable(): FormField[] {
+    const s = this.session;
+    if (s === undefined) {
+      return [];
+    }
+    const out: FormField[] = [];
+    for (let p = 0; p < this.pageCount; p++) {
+      s.formFields(p).filter((f: FormField) => !f.readOnly).forEach((f: FormField) => out.push(f));
+    }
+    return out;
+  }
+
+  /** How many are filled (`tick` only makes the bar read it again after a change). */
+  private filledCount(tick: number): number {
+    return this.fillable().filter((f: FormField) => f.value.length > 0 && f.value !== 'false').length;
+  }
+
+  /** Previous / Next: the field before or after, on its page, with the keyboard on it. */
+  private goField(step: number): void {
+    const list = this.fillable();
+    if (list.length === 0) {
+      return;
+    }
+    const at = this.fieldAt < 0 ? (step > 0 ? 0 : list.length - 1) :
+      (this.fieldAt + step + list.length) % list.length;
+    this.fieldAt = at;
+    const field = list[at];
+    let page = 0;
+    for (let p = 0; p < this.pageCount; p++) {
+      if (this.session?.formFields(p).some((f: FormField) => f.id === field.id)) {
+        page = p;
+        break;
+      }
+    }
+    this.view.goToPage(page, Math.max(0, field.rect.y - 40));
+    setTimeout(() => focusControl.requestFocus(pdfFieldId(field)), 250);
+  }
+
+  private openLookUp(): void {
+    const sel = this.selection;
+    if (sel === undefined || sel.quote.trim().length === 0) {
+      return;
+    }
+    this.lookUpText = sel.quote.trim();
+    this.popup = Popup.LookUp;
+  }
+
+  private lookUpInBook(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    this.query = q;
+    this.searchOpen = true;
+    this.runSearch();
+  }
+
+  /** My notes: the library's Search with the words (Index opens it; the reader closes). */
+  private lookUpInNotes(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    AppStorage.setOrCreate<string>('inkstead.searchFor', `${Date.now()}\n${q}`);
+  }
+
+  /** The web, only after asking: the words leave the device for the search engine (P5). */
+  private lookUpOnWeb(): void {
+    const q = this.lookUpText;
+    this.dismissPopup(true);
+    promptAction.showDialog(inkDialog({
+      title: $r('app.string.reader_web_title'),
+      message: $r('app.string.reader_web_line', q),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.reader_open_browser'), color: this.c().accent }
+      ]
+    })).then((r: promptAction.ShowDialogSuccessResponse) => {
+      if (r.index !== 1) {
+        return;
+      }
+      const want: Want = { action: 'ohos.want.action.viewData', uri: WEB_SEARCH + encodeURIComponent(q) };
+      (getContext(this) as common.UIAbilityContext).startAbility(want).catch((err: BusinessError) => {
+        hilog.warn(0x0000, 'Inkstead', 'browser failed: %{public}d', err.code);
+        this.toast($r('app.string.toast_failed'));
+      });
+    }).catch(() => {
+    });
+  }
+
+  /**
+   * No web Look up for a PDF in an encrypted folder or a locked notebook (as on Android): its words stay on the
+   * device.
+   */
+  private protectedDoc(): boolean {
+    try {
+      const api = LibraryApi.of(getContext(this));
+      let path = this.docPath;
+      while (path.length > 0) {
+        const item = api.find(path);
+        if (item !== undefined && item.encrypted === true) {
+          return true;
+        }
+        if (AppLockCenter.access(path) !== 'open') {
+          return true;
+        }
+        const cut = path.lastIndexOf('/');
+        path = cut < 0 ? '' : path.substring(0, cut);
+      }
+    } catch (e) {
+      return true;
+    }
+    return false;
   }
 
   private copySelection(): void {
@@ -2118,6 +2324,38 @@ export struct PdfReader {
     this.version++;
   }
 
+  /** Flow 4 P3: a flattened copy to the system share sheet. */
+  private shareFlattened(): void {
+    const s = this.session;
+    if (s === undefined || this.exporting) {
+      return;
+    }
+    this.exporting = true;
+    shareCopy(getContext(this), s).then((dest: string) => {
+      this.exporting = false;
+      try {
+        const data = new systemShare.SharedData({
+          utd: utd.UniformDataType.PDF,
+          uri: fileUri.getUriFromPath(dest),
+          title: dest.substring(dest.lastIndexOf('/') + 1)
+        });
+        new systemShare.ShareController(data).show(getContext(this) as common.UIAbilityContext, {
+          selectionMode: systemShare.SelectionMode.SINGLE,
+          previewMode: systemShare.SharePreviewMode.DEFAULT
+        }).catch((err: BusinessError) => {
+          hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}d', err.code);
+        });
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}s', errorText(e));
+        this.toast($r('app.string.toast_failed'));
+      }
+    }).catch((e: Error) => {
+      this.exporting = false;
+      hilog.error(0x0000, 'Inkstead', 'share copy failed: %{public}s', e.message);
+      this.toast($r('app.string.toast_failed'));
+    });
+  }
+
   private runExport(): void {
     const s = this.session;
     if (s === undefined || this.exporting) {
@@ -2185,7 +2423,7 @@ export struct PdfReader {
       .fontSize(TypeSize.footnote)
       .fontColor(this.searchScope === scope ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.searchScope === scope ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.searchScope === scope ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.searchScope === scope))
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
       .accessibilitySelected(this.searchScope === scope)

@@ -40,6 +40,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     public init(selection: Binding<Value>, choices: [InkChoice<Value>], arrangement: Arrangement = .stacked) {
@@ -49,7 +50,7 @@ public struct InkChoiceCards<Value: Hashable>: View {
     }
 
     private var motion: InkElementMotion {
-        InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
     }
 
     public var body: some View {
@@ -132,17 +133,11 @@ struct InkChoiceCardBody<Value: Hashable>: View {
                     preview.accessibilityHidden(true)
                 }
                 if let badge = choice.badge {
-                    // The badge sits after the title while both fit on one line, else under it: squeezed into the
-                    // title's line it was cut off at larger text sizes.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                            title(look)
-                            badgeView(badge).fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                            title(look)
-                            badgeView(badge)
-                        }
+                    // The badge sits after the title when both fit on the line, and under it otherwise: squeezed into
+                    // the title's line it was cut off (on iPad also below xxLarge, in a narrow column).
+                    InkBesideOrBelow(spacing: Tokens.Spacing.s2, lineSpacing: Tokens.Spacing.s1) {
+                        title(look)
+                        badgeView(badge)
                     }
                 } else {
                     title(look)
@@ -185,7 +180,9 @@ struct InkChoiceCardBody<Value: Hashable>: View {
         badge
             .font(.caption2.weight(.semibold))
             .foregroundStyle(ChoiceCardTokens.badgeLabel(colors))
-            .fixedSize(horizontal: false, vertical: true)
+            // One word, whole at every size, as the New label: given exactly its own width it could still be cut
+            // short by rounding (the iPad audit kept "Recommended" as partly unscaled).
+            .fixedSize()
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 2)
             .background(Capsule().fill(ChoiceCardTokens.badgeFill(colors)))
@@ -198,7 +195,9 @@ struct InkChoiceCardBody<Value: Hashable>: View {
             if chosen {
                 Circle().fill(look.mark)
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.caption2.weight(.bold))
+                    // The circle keeps its size (InkChoiceMetrics.mark); the check stays inside it.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .foregroundStyle(ChoiceCardTokens.markCheck(colors))
             } else {
                 Circle().strokeBorder(look.mark, lineWidth: 1.5)
@@ -221,10 +220,11 @@ private struct InkChoiceCardPressed<Label: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
+    @Environment(\.inkReduceMotionOff) private var appMotionOff
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let motion = InkElementMotion(reduced: InkAccessibilityChoice.resolve(system: systemReduceMotion, on: appReduceMotion, off: appMotionOff), eink: eink)
         label
             .scaleEffect(pressed && motion.moves ? 0.98 : 1)
             .animation(motion.movement(Tokens.Motion.crossfade), value: pressed)
