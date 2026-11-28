@@ -110,6 +110,10 @@ final class AppSettings {
     private static let eyeComfortKey = "ui.eyeComfort"
 
     private let defaults: UserDefaults
+    /// The language code, strings bundle and locale of the chosen language (`languageCode`, `stringsBundle`,
+    /// `locale`), read on every string; made once and kept until the language or the system locale changes.
+    @ObservationIgnored let languageCache = LanguageCache()
+    @ObservationIgnored private var localeObserver: NSObjectProtocol?
     private(set) var theme: AppTheme
     private(set) var language: AppLanguage
     /// Pages turn dark with the dark theme. Off: pages stay white.
@@ -165,6 +169,14 @@ final class AppSettings {
         textScale = TextScale.clean(defaults.object(forKey: SyncedSetting.textScale) as? Int)
         tapTimeout = TapTimeout.from(ms: defaults.object(forKey: SyncedSetting.tapTimeout) as? Int)
         studyReminder = StudyReminderTime.decode(defaults.string(forKey: SyncedSetting.studyReminder))
+        // System follows the device's languages and region: a change there makes the entry again.
+        localeObserver = NotificationCenter.default.addObserver(
+            forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: nil
+        ) { [languageCache] _ in languageCache.invalidate() }
+    }
+
+    deinit {
+        if let localeObserver { NotificationCenter.default.removeObserver(localeObserver) }
     }
 
     // MARK: Text size, tap timeout and the study reminder (app-only round)
@@ -280,6 +292,7 @@ final class AppSettings {
 
     private func applyLanguage(_ language: AppLanguage) {
         self.language = language
+        languageCache.invalidate()
         defaults.set(language.rawValue, forKey: Self.languageKey)
         if language == .system {
             defaults.removeObject(forKey: "AppleLanguages")
@@ -372,13 +385,13 @@ final class AppSettings {
         try? synced?.setSetting(key, value: value)
     }
 
-    var languageCode: String { language.resolvedCode }
+    var languageCode: String { languageEntry.code }
 
     /// The locale for the chosen language with the device's region, or nil
     /// when the app follows the system.
     var localeOverride: Locale? {
         guard language != .system else { return nil }
-        return Locale(languageCode: Locale.LanguageCode(language.rawValue), languageRegion: Locale.current.region)
+        return languageEntry.locale
     }
 
     var isRightToLeft: Bool { languageCode == "ar" }
@@ -388,15 +401,71 @@ final class AppSettings {
         return isRightToLeft ? .rightToLeft : .leftToRight
     }
 
-    /// The bundle with the strings of the language in use.
-    var stringsBundle: Bundle {
-        if let path = Bundle.main.path(forResource: languageCode, ofType: "lproj"), let bundle = Bundle(path: path) {
+    /// The bundle with the strings of the language in use. Every L10n.tr asks for it, thousands of times a render, so
+    /// it is made once per language (the .lproj lookup and, for System, the preferred-language match) and kept.
+    var stringsBundle: Bundle { languageEntry.bundle }
+
+    /// The chosen language's code, bundle and locale, from the cache.
+    private var languageEntry: LanguageCache.Entry {
+        languageCache.entry(for: language, make: Self.makeLanguageEntry)
+    }
+
+    static func makeLanguageEntry(_ language: AppLanguage) -> LanguageCache.Entry {
+        let code = language.resolvedCode
+        let locale = language == .system
+            ? Locale.current
+            : Locale(languageCode: Locale.LanguageCode(language.rawValue), languageRegion: Locale.current.region)
+        return LanguageCache.Entry(language: language, code: code, bundle: stringsBundle(code: code), locale: locale)
+    }
+
+    static func stringsBundle(code: String) -> Bundle {
+        if let path = Bundle.main.path(forResource: code, ofType: "lproj"), let bundle = Bundle(path: path) {
             return bundle
         }
         return .main
     }
 
-    var locale: Locale { localeOverride ?? .current }
+    var locale: Locale { languageEntry.locale }
+}
+
+/// What one language needs on every string: its code, strings bundle and locale, kept until the language or the
+/// system locale changes. Read from any thread (L10n runs off the main actor too), so the check and the swap happen
+/// under a lock.
+final class LanguageCache: @unchecked Sendable {
+    struct Entry {
+        let language: AppLanguage
+        /// "en", "nl" or "ar"; for System, the device's best match (`AppLanguage.resolvedCode`).
+        let code: String
+        let bundle: Bundle
+        /// The chosen language with the device's region; System's own locale for System.
+        let locale: Locale
+    }
+
+    private let lock = NSLock()
+    private var cached: Entry?
+
+    func entry(for language: AppLanguage, make: (AppLanguage) -> Entry) -> Entry {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, cached.language == language { return cached }
+        let entry = make(language)
+        cached = entry
+        return entry
+    }
+
+    /// The language changed, or the device's languages or region did (System follows them).
+    func invalidate() {
+        lock.lock()
+        cached = nil
+        lock.unlock()
+    }
+
+    /// Tests: the language whose entry is kept, nil when none is.
+    var cachedLanguage: AppLanguage? {
+        lock.lock()
+        defer { lock.unlock() }
+        return cached?.language
+    }
 }
 
 /// The synced setting keys this app reads and writes, shared with the
