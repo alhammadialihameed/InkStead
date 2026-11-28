@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
+import { LibraryItem, SearchResults, SourceHit, TagCount } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
 import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
 import { clearHitInk, hitInkOf, HitInkShape, HitInkView } from '../search/HitInk';
@@ -28,7 +28,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { inkPanelShadow, InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
+import { InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -153,6 +153,12 @@ export struct SearchView {
   /** Flow 4 P5: a reader's Look up › Search my notes ("<time>\n<words>"). */
   @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
   @State kind: string = 'all';
+  /** Flow 5 R8 (Ali, 26 Nov 2026): Folder and Tag filters beside Kind (Source is the tabs); one value each, since
+   *  several of one kind narrow together in the core. */
+  @State folderPaths: string[] = [];
+  @State folderPick: string = '';
+  @State tagNames: string[] = [];
+  @State tagPick: string = '';
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];
   @State rows: GroupRow[] = [];
@@ -170,7 +176,36 @@ export struct SearchView {
   }
 
   aboutToAppear(): void {
+    this.loadFilters();
     this.onSearchFor();
+  }
+
+  private loadFilters(): void {
+    try {
+      const api = LibraryApi.of(getContext(this));
+      this.folderPaths = api.allFolders({ field: 'name', ascending: true, foldersFirst: true })
+        .map((f: LibraryItem) => f.path);
+      this.tagNames = api.tags().map((t: TagCount) => t.tag);
+    } catch (e) {
+      this.folderPaths = [];
+      this.tagNames = [];
+    }
+  }
+
+  /** The query the filters add: type:, "path:…" and tag:. */
+  private filterTerms(): string {
+    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
+    const terms: string[] = [];
+    if (chip !== undefined && chip.filter.length > 0) {
+      terms.push(chip.filter);
+    }
+    if (this.folderPick.length > 0) {
+      terms.push(`"path:${this.folderPick}"`);
+    }
+    if (this.tagPick.length > 0) {
+      terms.push(`tag:${this.tagPick}`);
+    }
+    return terms.join(' ');
   }
 
   /** The words a reader asked for, if they were asked for just now. */
@@ -242,6 +277,8 @@ export struct SearchView {
         .width('100%')
       }
 
+      // Kind chips, then Folder and Tag (R8); the row scrolls when they don't fit.
+      Scroll() {
       Row({ space: Spacing.s2 }) {
         ForEach(KIND_CHIPS, (chip: KindChip) => {
           Text(chip.label)
@@ -256,9 +293,42 @@ export struct SearchView {
               this.runSearch();
             })
         }, (chip: KindChip) => chip.id)
+        if (this.folderPaths.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_folder'),
+            values: this.folderPaths.map((f: string) => new InkFilterValue(f, -1, f === this.folderPick)),
+            controlId: 'searchFolderFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.folderPick = checked ? this.folderPaths[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.folderPick = '';
+              this.runSearch();
+            }
+          })
+        }
+        if (this.tagNames.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_tag'),
+            values: this.tagNames.map((t: string) => new InkFilterValue(`#${t}`, -1, t === this.tagPick)),
+            controlId: 'searchTagFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.tagPick = checked ? this.tagNames[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.tagPick = '';
+              this.runSearch();
+            }
+          })
+        }
       }
-      .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
 
       if (this.waitingPages() > 0) {
         Text() {
@@ -528,8 +598,8 @@ export struct SearchView {
       this.searched = false;
       return;
     }
-    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
-    const full = chip !== undefined && chip.filter.length > 0 ? `${q} ${chip.filter}` : q;
+    const terms = this.filterTerms();
+    const full = terms.length > 0 ? `${q} ${terms}` : q;
     try {
       const r: SearchResults = LibraryApi.of(getContext(this)).searchAll(full, SEARCH_LIMIT);
       // A word on a scanned notebook page opens that page, marked.

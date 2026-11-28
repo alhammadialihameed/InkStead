@@ -27,6 +27,14 @@
     {
       "name": "speech_ask_transcribe",
       "value": "Transcribe"
+    },
+    {
+      "name": "search_filter_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "search_filter_tag",
+      "value": "Tag"
     }
   ]
 }

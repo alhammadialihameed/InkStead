@@ -27,6 +27,14 @@
     {
       "name": "speech_ask_transcribe",
       "value": "Uitschrijven"
+    },
+    {
+      "name": "search_filter_folder",
+      "value": "Map"
+    },
+    {
+      "name": "search_filter_tag",
+      "value": "Tag"
     }
   ]
 }
