@@ -6,6 +6,12 @@ import XCTest
 /// LRN-16, cards from a whole note: the draft list's words (f6-m12 "Cards from this note") and which notes can make
 /// cards. Nothing joins a deck before Keep; the core's tests cover the drafts and the deck file.
 final class CardsFromNoteTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     private func draft(_ q: String, _ a: String, cloze: Bool = false, already: Bool = false, keep: Bool = true) -> AICardDraft {
         AICardDraft(cloze: cloze, question: q, answer: a, source: "Physics/Pendulum lab#p-2", sourceLabel: "Pendulum lab, p. 2",
                     alreadyInDeck: already, keep: keep)
@@ -36,6 +42,19 @@ final class CardsFromNoteTests: XCTestCase {
 
     func testTheKeptLine() {
         XCTAssertEqual(CardDraftText.kept(5, deck: "Physics"), "5 cards added to Physics. First review today.")
+    }
+
+    /// With no search the picker lists the recents, then the other notes once each, up to the limit: a library
+    /// where nothing was opened yet still has notes to pick (M12d).
+    func testThePickerListsTheRecentsThenTheOtherNotes() {
+        func entry(_ path: String) -> LibraryEntry {
+            LibraryEntry(path: path, name: path, kind: .note, parent: "", modifiedMs: 0, createdMs: 0, size: 0, childCount: 0)
+        }
+        let all = ["A.md", "B.md", "C.md", "D.md"].map(entry)
+        XCTAssertEqual(AllNotes.recentsFirst([], then: all, limit: 60).map(\.path), ["A.md", "B.md", "C.md", "D.md"])
+        XCTAssertEqual(AllNotes.recentsFirst([entry("C.md")], then: all, limit: 60).map(\.path),
+                       ["C.md", "A.md", "B.md", "D.md"], "a recent listed twice")
+        XCTAssertEqual(AllNotes.recentsFirst([entry("C.md")], then: all, limit: 2).map(\.path), ["C.md", "A.md"])
     }
 
     func testNotebooksNotesAndPDFsMakeCards() {

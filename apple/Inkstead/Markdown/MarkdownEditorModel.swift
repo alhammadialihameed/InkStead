@@ -611,7 +611,11 @@ final class MarkdownEditorModel {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             let found = await Task.detached(priority: .userInitiated) {
-                ((try? library.quickSwitch(query, limit: 8)) ?? []).filter { $0.path != current && $0.kind != .folder }
+                let offered = { (entry: LibraryEntry) in entry.path != current && entry.kind != .folder }
+                let matches = ((try? library.quickSwitch(query, limit: 8)) ?? []).filter(offered)
+                // "[[" alone: the recents, then the other notes, so a new library offers its notes too.
+                guard query.trimmingCharacters(in: .whitespaces).isEmpty, matches.count < 8 else { return matches }
+                return AllNotes.recentsFirst(matches, then: AllNotes.newestFirst(library).filter(offered), limit: 8)
             }.value
             guard !Task.isCancelled else { return }
             self?.linkSuggestions = found
