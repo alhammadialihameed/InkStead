@@ -1561,6 +1561,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         audioMarksLayer.path = nil
         renderRect = whiteboard ? .zero : CGRect(origin: .zero, size: size)
         clearSharp()
+        discardPendingInk()
         applyLayerColors()
         layoutLayers()
         if !whiteboard {
@@ -1678,7 +1679,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             updateAccessibilityValue()
             return
         }
-        if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
+        if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, StrokeSplits.on,
+           dryContext != nil {
+            Perf.measure("pen-up: pending ink") { showPendingInk(change.added) }
+        } else if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
             Perf.measure("pen-up: draw dry") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) } }
             Perf.measure("pen-up: dry image") { commitDryImage() }
             if let sharp = sharpContext {
@@ -2087,6 +2091,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         Perf.measure("render: draw page") { drawPage(in: ctx, rect: rect, clip: whiteboard) }
         dryContext = ctx
         Perf.measure("render: dry image") { commitDryImage() }
+        // Every stroke is in the page now, the pending ones too.
+        discardPendingInk()
         sharpTicket += 1
         guard !whiteboard else { return }
         if sharpAfterFrame {
@@ -2130,7 +2136,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The page's picture as drawn now (the page flow keeps it while the page
     /// is not live).
-    var pageImage: CGImage? { dryImageCache }
+    var pageImage: CGImage? {
+        mergePendingInk()
+        return dryImageCache
+    }
 
     /// The pixels per point the zoom wants on this screen.
     private var wantedScale: CGFloat { max(traitCollection.displayScale, 1) * max(zoom, 0.05) }
@@ -2206,6 +2215,86 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             ctx.strokePath()
             ctx.restoreGState()
         }
+    }
+
+    // MARK: Pending ink (`-perf.strokeSplits`, #182)
+
+    /// With `-perf.strokeSplits`: strokes written since the pen last rested, each in a small layer of its own over the
+    /// page, until they are drawn into the page bitmap together. Drawing each stroke into the bitmap at pen-up, then
+    /// making its image, copied the whole bitmap at every stroke (the image still on screen keeps the old pixels).
+    private var pendingInk: [(stroke: InkStroke, layer: CALayer)] = []
+    private var pendingMerge: DispatchWorkItem?
+
+    /// Shows `added` over the page, each stroke drawn in a bitmap the size of its bounds.
+    private func showPendingInk(_ added: [InkStroke]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for stroke in added {
+            // The bounds are the path's; the margin keeps a wide nib's edge.
+            let box = stroke.bbox.insetBy(dx: -8, dy: -8)
+            guard box.width > 0, box.height > 0, let ctx = makeContext(size: box.size, scale: renderScale, opaque: false) else { continue }
+            ctx.translateBy(x: -box.minX, y: -box.minY)
+            CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext)
+            let layer = CALayer()
+            layer.anchorPoint = .zero
+            layer.actions = ["contents": NSNull(), "position": NSNull(), "bounds": NSNull(), "hidden": NSNull()]
+            layer.frame = box
+            layer.contents = ctx.makeImage()
+            contentLayer.insertSublayer(layer, above: sharpLayer)
+            pendingInk.append((stroke, layer))
+        }
+        CATransaction.commit()
+        schedulePendingMerge()
+    }
+
+    /// The pending strokes go into the page once the pen has rested 0.8 s, not while it writes.
+    private func schedulePendingMerge() {
+        pendingMerge?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.isPenDown {
+                self.schedulePendingMerge()
+            } else {
+                Perf.measure("rest: merge pending ink") { self.mergePendingInk() }
+            }
+        }
+        pendingMerge = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
+    /// Draws the pending strokes into the page (and its sharp part), with one image for all of them.
+    private func mergePendingInk() {
+        pendingMerge?.cancel()
+        pendingMerge = nil
+        guard !pendingInk.isEmpty else { return }
+        let pending = pendingInk
+        pendingInk = []
+        let shown = pending.compactMap { strokes[$0.stroke.id] }
+        if let ctx = dryContext {
+            for stroke in shown { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
+            commitDryImage()
+            if let sharp = sharpContext {
+                for stroke in shown { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) }
+                commitSharpImage()
+            }
+        }
+        removePendingLayers(pending.map(\.layer))
+    }
+
+    /// The page was drawn again with every stroke (or another page loaded): the pending layers go.
+    private func discardPendingInk() {
+        pendingMerge?.cancel()
+        pendingMerge = nil
+        guard !pendingInk.isEmpty else { return }
+        removePendingLayers(pendingInk.map(\.layer))
+        pendingInk = []
+    }
+
+    private func removePendingLayers(_ layers: [CALayer]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in layers { layer.removeFromSuperlayer() }
+        CATransaction.commit()
     }
 
     private func commitDryImage() {
@@ -2487,12 +2576,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// same with !penIsFinger).
     private func noticeRestingFinger(wasHeld: Bool) {
         guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown) else { return }
-        // With `-perf.strokeSplits`: a finger the scroll view is already panning with is scrolling, not resting. The
-        // touch model still counts it resting (it moved less than 10 pt), so a pen landing then gave "Straight line"
-        // and a straight stroke (Ali: "every time I want to scroll, it says straight line and touches the page").
-        if StrokeSplits.on, let pan = canvas?.scrollView.panGestureRecognizer, pan.state == .began || pan.state == .changed {
-            return
-        }
         if !wasHeld, let at = touchState.model.heldFinger { fingerHeld(above: at) }
     }
 
@@ -3858,7 +3941,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The page bitmap for the zoom window: the dry image and the page rect it shows.
     var dryImage: (image: CGImage?, rect: CGRect) {
-        (dryImageCache, renderRect)
+        mergePendingInk()
+        return (dryImageCache, renderRect)
     }
 
     /// The stroke in progress, for the zoom window: the wet pencil with its grain's blocks (pencil T3),

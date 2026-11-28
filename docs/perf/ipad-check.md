@@ -85,10 +85,12 @@ cannot be traced (Apple does not let Instruments attach to it), so this uses a R
      (the save lands 0.5 s after a pen-up; compare the late frames between the words);
    - can undo, can redo and the stroke count are set only when they change, so a pen-up doesn't run the bars again
      for nothing;
-   - a finger the scroll view is already panning with is never the held finger, so a pen touching down during a scroll
-     gives no "Straight line" chip and draws no straight line. Watch for the chip in the screen recording.
-   Also read the `pen-up: dry image` and `pen-up: render all` signposts: every pen-up copies the page's bitmap (the
-   likely next fix, not in this flag yet).
+   - at pen-up each new stroke shows in a small layer of its own, and the strokes go into the page bitmap together
+     once the pen has rested 0.8 s: drawing each stroke into the bitmap and making its image copied the whole bitmap
+     at every stroke. Compare `pen-up: dry image` (without) with `pen-up: pending ink` and `rest: merge pending ink`
+     (with).
+   The scroll that turned into "Straight line" is fixed without a flag (fix/apple-scroll-not-held-finger); in step g
+   the pen landing during the scroll should leave the scroll going with or without this flag.
 
 7. Click stop. **File › Save As…** and save it as `ipad-no-keyboard.trace` on the Desktop.
 8. Attach the keyboard (Magic Keyboard or Smart Keyboard) and do steps 6 and 7 again; save as `ipad-keyboard.trace`.
