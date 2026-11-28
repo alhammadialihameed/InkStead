@@ -432,8 +432,18 @@ struct WebPageImportSheet: View {
                         InkChoice(WebSaveChoice.pdf, Text("Save as PDF"), line: Text("Keeps how the page looks")),
                     ])
                     .accessibilityIdentifier("web.choice")
-                    InkCheckbox(isOn: $remember, label: Text("Remember my choice"))
-                        .accessibilityIdentifier("web.remember")
+                    // The checkbox draws no label of its own: the words beside it toggle it too.
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        InkCheckbox(isOn: $remember, label: Text("Remember my choice"))
+                            .accessibilityIdentifier("web.remember")
+                        InkTapArea { remember.toggle() } label: {
+                            Text("Remember my choice")
+                                .foregroundStyle(colors.onSurface)
+                                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityHidden(true)
+                    }
                 } footer: {
                     Text("The page opens without your browser's cookies or logins.")
                 }
