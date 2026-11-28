@@ -777,6 +777,8 @@ class InkRepository(
         fun forApp(context: Context): InkRepository {
             val app = context.applicationContext
             val core = CoreBridge.core
+            // ADR 0002: the sync keys in the Keystore, registered before any library opens.
+            org.inkstead.app.sync.DeviceSecrets.register(app, core)
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val shared = File(app.filesDir, org.inkstead.app.collab.CollabText.SHARED_DIR)
             fun isShared(path: String) = File(path).absolutePath.startsWith(shared.absolutePath + File.separator)

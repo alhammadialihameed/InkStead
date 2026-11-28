@@ -122,6 +122,12 @@ interface InkCore {
      * `handwriting`, every other name as it is. Read through [FontNames.of].
      */
     fun fontName(name: String): String = FontNames.stub(name)
+
+    /**
+     * Gives the core the device's keystore for the sync keys and cloud accounts (ADR 0002), or with
+     * null goes back to files. Once, before any library opens; nothing with the stub.
+     */
+    fun setSecretStore(store: org.inkstead.app.sync.DeviceSecretStore?) = Unit
 }
 
 /** A join waiting for the user of the other device (SYN-06). */

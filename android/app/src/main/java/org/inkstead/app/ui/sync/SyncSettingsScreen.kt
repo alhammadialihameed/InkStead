@@ -188,7 +188,10 @@ fun SyncSettingsScreen(
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
-                    SyncPage.Main -> if (status.isOn) {
+                    // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
+                    SyncPage.Main -> if (status.secretsMissing) {
+                        KeysMissing(onRecover = { page = SyncPage.Recover })
+                    } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
                             onAddDevice = { addDevice = true },
@@ -809,6 +812,19 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
     JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
+}
+
+/** The sync keys are gone from the Keystore (ADR 0002): the notes stay; the recovery code syncs the library again. */
+@Composable
+private fun KeysMissing(onRecover: () -> Unit) {
+    org.inkstead.inkdesign.InkBanner(
+        title = stringResource(R.string.sync_keys_missing_title),
+        kind = org.inkstead.inkdesign.InkBannerKind.Warning,
+        message = stringResource(R.string.sync_keys_missing_body),
+        actionLabel = stringResource(R.string.sync_recover_title),
+        onAction = onRecover,
+        modifier = Modifier.fillMaxWidth().testTag("syncKeysMissing"),
+    )
 }
 
 /** "Continue with WebDAV or Nextcloud" on the join page (SYN-19). */
