@@ -134,8 +134,17 @@ enum LibraryTestSteps {
         let tile = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.file", name)).firstMatch
         // All notes is a lazy grid, newest first: the file can be below the screen, and not in the tree until then.
         let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", kinds)).firstMatch
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
         for _ in 0..<8 where !(tile.waitForExistence(timeout: 2) && tile.isHittable) {
-            if grid.exists { grid.swipeUp() } else { app.swipeUp() }
+            // Back on the iPhone's Notes home (r18b: All notes opened, then the Notes home showed again after a
+            // freshly seeded launch): All notes again, not a swipe of the home.
+            if allNotes.exists, allNotes.isHittable {
+                allNotes.tap()
+            } else if grid.exists {
+                grid.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         guard tile.exists, tile.isHittable else { return false }
         tile.tap()
