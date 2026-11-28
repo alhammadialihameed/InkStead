@@ -5,9 +5,10 @@ import SwiftUI
 // AUD-23 on iPad and iPhone (flow 14, `f14_note_views_*`): the Views panel of a notebook. On iPad it
 // sits beside the page as an inspector, so the handwriting stays in sight; on iPhone it is a sheet. Tabs
 // are the note's saved views (`viewsOf`); Add view lists the built-in views and the person's own
-// (`viewSpecs`); a view is made on this device only (`prepareView`, run, `saveView`). A view whose notes
-// changed shows the stale notice with Update. Copy to notes, the Sources list and which page changed
-// wait for core calls.
+// (`viewSpecs`); a view is made on this device only (`prepareView`, run, `saveView`). A view's lines end in
+// their source numbers, with the legend under it (`viewSources`); a view whose notes changed says which page
+// (`viewChanges`) with Update. Copy to notes puts the view on the page in view as one undo step
+// (`copyViewToNote`); Sources lists what the views read and adds a web page (NoteViewSources.swift).
 
 /// What a view file shows. Pure, for the tests.
 enum NoteViewText {
@@ -59,7 +60,27 @@ final class NoteViewsModel {
     var errorMessage: String?
     /// Items checked in this panel; the check lives in the view only, never in the note.
     var checked: Set<String> = []
+    /// The open view's file as it is, for its lines as the core counts them.
+    var text = ""
+    /// The open view's source numbers and legend.
+    var sources = AIViewSourcesInfo()
+    /// The pages added, changed or removed since the open view was made.
+    var changes: [AIViewChange] = []
+    var copying = false
+    var toast: EditorToast?
     @ObservationIgnored private var cancel: AICancelToken?
+
+    // What the editor around the panel does (NotebookEditorView); without an editor, nothing.
+    /// The page in view, for Copy to notes.
+    @ObservationIgnored var currentPageID: () -> String? = { nil }
+    /// "page 2" in the toast: a page's number from its id.
+    @ObservationIgnored var pageNumber: (String) -> Int? = { _ in nil }
+    /// A source number, a legend row or a Sources row was tapped: the file, and the page in it.
+    @ObservationIgnored var onOpenSource: (String, String?) -> Void = { _, _ in }
+    /// The view went on a page: redraw it, or go to the new page.
+    @ObservationIgnored var onCopied: (AIViewCopy) -> Void = { _ in }
+    /// Undo in the toast: the page's own undo, the one step the core added.
+    @ObservationIgnored var onUndoCopy: (AIViewCopy) -> Void = { _ in }
 
     init(service: AIService, library: LibraryBackend, path: String) {
         self.service = service
@@ -89,11 +110,48 @@ final class NoteViewsModel {
     private func loadBody() {
         guard let view = current else {
             body = ""
+            text = ""
+            sources = AIViewSourcesInfo()
+            changes = []
             return
         }
         let text = library.fileURL(for: view.path).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
             ?? (try? library.openNote(view.path).text()) ?? ""
+        self.text = text
         body = NoteViewText.body(text)
+        sources = (try? service.viewSources(view.path)) ?? AIViewSourcesInfo()
+        changes = view.outOfDate ? ((try? service.viewChanges(view.path)) ?? []) : []
+    }
+
+    /// The open view's lines without their links, each with its numbers.
+    var lines: [NoteViewSourceText.Line] { NoteViewSourceText.shown(text, refs: sources.lines) }
+
+    /// A number the open view cites: its legend entry.
+    func legend(_ n: UInt32) -> AIViewLegendEntry? { sources.legend.first { $0.n == n } }
+
+    /// Copy to notes: the view on the page in view, below what is there (on a new page after it when there is no
+    /// room), as one undo step; then "Key points copied to page 2." with Undo.
+    @MainActor
+    func copyToNotes() async {
+        guard let view = current, !copying, making == nil else { return }
+        copying = true
+        errorMessage = nil
+        let service = service, path = path, page = currentPageID()
+        do {
+            let copy = try await AIWork.run {
+                try service.copyViewToNote(viewPath: view.path, targetPath: path, pageId: page, part: nil)
+            }
+            copying = false
+            guard let copy else { return }
+            onCopied(copy)
+            let number = pageNumber(copy.pageId) ?? 1
+            let undo = onUndoCopy
+            toast = EditorToast(message: AIL10n.format("%@ copied to page %lld.", view.name, number),
+                                actionTitle: AIL10n.tr("Undo")) { undo(copy) }
+        } catch {
+            copying = false
+            errorMessage = AIWork.message(error)
+        }
     }
 
     /// Makes (or updates) a view on this device; the core refuses an external engine for views.
@@ -151,6 +209,8 @@ struct NoteViewsPanel: View {
 
     @Environment(\.inkColors) private var colors
     @State private var showsNewView = false
+    @State private var sourcesModel: NoteSourcesModel?
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var newName = ""
     @State private var newInstruction = ""
 
@@ -168,6 +228,7 @@ struct NoteViewsPanel: View {
                 }
                 if let view = model.current, model.making == nil {
                     Divider().overlay(colors.outline)
+                    if !model.sources.legend.isEmpty { legend }
                     Text(verbatim: NoteViewText.meta(view))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -177,6 +238,7 @@ struct NoteViewsPanel: View {
                 }
             }
             .background(colors.surface)
+            .overlay(alignment: .bottom) { toastHost }
             .navigationTitle(Text(ai: "Views"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,11 +247,26 @@ struct NoteViewsPanel: View {
                         .accessibilityIdentifier("views.close")
                 }
                 ToolbarItem(placement: .primaryAction) { addMenu }
+                ToolbarItem(placement: .primaryAction) {
+                    InkBarButton {
+                        sourcesModel = NoteSourcesModel(service: model.service, library: model.library, path: model.path)
+                    } label: {
+                        Image(systemName: "books.vertical")
+                    }
+                    .accessibilityLabel(Text(ai: "Sources"))
+                    .accessibilityIdentifier("views.sourcesButton")
+                }
             }
         }
         .accessibilityIdentifier("views.panel")
         .task { model.reload() }
         .sheet(isPresented: $showsNewView) { newViewSheet }
+        .sheet(item: $sourcesModel, onDismiss: { model.reload() }) { sources in
+            NoteSourcesSheet(model: sources, onOpen: { path, page in
+                sourcesModel = nil
+                model.onOpenSource(path, page)
+            }, onClose: { sourcesModel = nil })
+        }
     }
 
     private var tabs: some View {
@@ -222,8 +299,10 @@ struct NoteViewsPanel: View {
             }
         } else if let view = model.current {
             if view.outOfDate {
-                // Which page changed needs the core; until then the notes as a whole.
-                InkViewStaleNotice(Text(ai: "The notes changed since this view was made."), actionLabel: Text(ai: "Update")) {
+                // Which page changed; the notes as a whole for older views and Markdown notes.
+                let line = NoteViewSourceText.staleLine(model.changes, short: sizeClass == .compact)
+                    ?? AIL10n.tr("The notes changed since this view was made.")
+                InkViewStaleNotice(Text(verbatim: line), actionLabel: Text(ai: "Update")) {
                     Task { await model.update(view) }
                 }
                 .accessibilityIdentifier("views.stale")
@@ -231,12 +310,12 @@ struct NoteViewsPanel: View {
             if view.view == "action-items" {
                 actionItems
             } else {
-                Text(markdown(model.body))
-                    .font(.body)
-                    .foregroundStyle(colors.onSurface)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("views.body")
+                viewLines
             }
+            InkButton(Text(ai: "Copy to notes"), variant: .secondary) { Task { await model.copyToNotes() } }
+                .disabled(model.copying)
+                .accessibilityHint(Text(ai: "Puts this view on the page as a callout. Undo takes it off."))
+                .accessibilityIdentifier("views.copy")
         } else {
             Text(ai: "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device.")
                 .font(.subheadline)
@@ -245,6 +324,70 @@ struct NoteViewsPanel: View {
         }
         if let error = model.errorMessage {
             AIBanner(tone: .danger, text: error)
+        }
+    }
+
+    /// The view's lines, each ending in its source numbers ("Source" on its tint); a number opens the spot.
+    private var viewLines: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            ForEach(Array(model.lines.enumerated()), id: \.offset) { _, line in
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(markdown(line.text))
+                        .font(.body)
+                        .foregroundStyle(colors.onSurface)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(line.refs, id: \.self) { n in sourceNumber(n) }
+                }
+            }
+        }
+        .textSelection(.enabled)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("views.body")
+    }
+
+    private func sourceNumber(_ n: UInt32) -> some View {
+        let entry = model.legend(n)
+        let label = entry.map { AIL10n.format("Source %lld, %@", Int(n), $0.title) } ?? AIL10n.format("Source %lld", Int(n))
+        return InkSourceNumber(Int(n), label: Text(verbatim: label), place: .view) {
+            if let entry { model.onOpenSource(entry.path, entry.pageId) }
+        }
+        .accessibilityIdentifier("views.ref.\(n)")
+    }
+
+    /// The legend under the view: "1 · Pendulum lab, p. 2"; a row opens the spot.
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(model.sources.legend) { entry in
+                InkTapArea { model.onOpenSource(entry.path, entry.pageId) } label: {
+                    Text(verbatim: NoteViewSourceText.legendLine(entry))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(.isLink)
+                .accessibilityIdentifier("views.legend.\(entry.n)")
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("views.legend")
+    }
+
+    @ViewBuilder
+    private var toastHost: some View {
+        if let toast = model.toast {
+            ToastView(toast: toast, actionID: "views.toast.action") {
+                toast.perform?()
+                model.toast = nil
+            }
+            .padding(.bottom, Tokens.Spacing.s4)
+            .transition(.inkSlide(.bottom, Tokens.Motion.toast))
+            .task(id: toast.id) {
+                await InkMotion.toastHold()
+                if model.toast?.id == toast.id { withInkExit(Tokens.Motion.toast) { model.toast = nil } }
+            }
         }
     }
 

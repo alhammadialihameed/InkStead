@@ -587,6 +587,13 @@ extension AIState {
 
 // MARK: - AUD-23 note views
 
+extension AINoteSource {
+    init(_ s: AiNoteSource) {
+        self.init(id: s.id, kind: Kind(rawValue: s.kind), title: s.title, path: s.path, pageId: s.pageId, url: s.url,
+                  addedMs: s.addedMs)
+    }
+}
+
 extension AIViewSpec {
     init(_ s: AiViewSpec) {
         self.init(view: s.view, name: s.name, instruction: s.instruction)
@@ -621,7 +628,38 @@ extension CoreAIService {
         try ai { try assistant.viewsOf(path: path) }.map {
             AISavedView(
                 name: $0.name, path: $0.path, view: $0.view, made: $0.made, from: $0.from, engine: $0.engine,
-                outOfDate: $0.outOfDate)
+                outOfDate: $0.outOfDate,
+                pageVersions: $0.pageVersions.map { AIPageVersion(pageId: $0.pageId, version: $0.version) })
+        }
+    }
+
+    func noteSources(_ path: String) throws -> [AINoteSource] {
+        try ai { try assistant.noteSources(path: path) }.map(AINoteSource.init)
+    }
+
+    func addWebSource(path: String, url: String) throws -> AINoteSource {
+        AINoteSource(try ai { try assistant.addWebSource(path: path, url: url) })
+    }
+
+    func removeSource(path: String, id: String) throws {
+        try ai { try assistant.removeSource(path: path, id: id) }
+    }
+
+    func viewSources(_ viewPath: String) throws -> AIViewSourcesInfo {
+        let s = try ai { try assistant.viewSources(viewPath: viewPath) }
+        return AIViewSourcesInfo(
+            legend: s.legend.map { AIViewLegendEntry(n: $0.n, title: $0.title, path: $0.path, pageId: $0.pageId) },
+            lines: s.lines.map { AIViewLineRefs(line: $0.line, refs: $0.refs) })
+    }
+
+    func copyViewToNote(viewPath: String, targetPath: String, pageId: String?, part: String?) throws -> AIViewCopy? {
+        try ai { try assistant.copyViewToNote(viewPath: viewPath, targetPath: targetPath, pageId: pageId, part: part) }
+            .map { AIViewCopy(pageId: $0.pageId, newPage: $0.newPage, change: InkPageChange($0.change)) }
+    }
+
+    func viewChanges(_ viewPath: String) throws -> [AIViewChange] {
+        try ai { try assistant.viewChanges(viewPath: viewPath) }.compactMap { c in
+            AIViewChange.Kind(rawValue: c.kind).map { AIViewChange(pageId: c.pageId, pageNumber: c.pageNumber, kind: $0) }
         }
     }
 

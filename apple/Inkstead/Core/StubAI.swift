@@ -418,6 +418,24 @@ extension StubAIService {
     var viewsSettings: AIViewsSettings { AIViewsSettings() }
 
     func setViewsSettings(_ settings: AIViewsSettings) throws {}
+
+    func noteSources(_ path: String) throws -> [AINoteSource] { [] }
+
+    func addWebSource(path: String, url: String) throws -> AINoteSource {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func removeSource(path: String, id: String) throws {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewSources(_ viewPath: String) throws -> AIViewSourcesInfo { AIViewSourcesInfo() }
+
+    func copyViewToNote(viewPath: String, targetPath: String, pageId: String?, part: String?) throws -> AIViewCopy? {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewChanges(_ viewPath: String) throws -> [AIViewChange] { [] }
 }
 
 // MARK: - LRN-16: the stub makes no cards; the core's tests cover them.

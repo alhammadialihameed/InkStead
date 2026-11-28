@@ -1551,3 +1551,29 @@ struct ReadAheadPage {
     let strokes: [InkStroke]
     var read = ContinuousClock.now
 }
+
+// MARK: - Flow 14: Copy to notes
+
+extension NotebookEditorModel {
+    /// A note view went on a page (`copyViewToNote`): the core added a text box as one undo step on that page and
+    /// saved it. Redraw it when the page is in view; a new page joins the pages and is shown.
+    func viewCopied(_ copy: AIViewCopy) {
+        thumbnails.invalidate(copy.pageId)
+        if copy.newPage {
+            pullRemoteChanges()
+            go(toPage: copy.pageId)
+        } else if copy.pageId == currentPage?.id {
+            apply(copy.change)
+        } else {
+            go(toPage: copy.pageId)
+        }
+    }
+
+    /// Undo in the views' toast: that page's own undo takes the copy off again.
+    func undoViewCopy(_ copy: AIViewCopy) {
+        if copy.pageId != currentPage?.id { go(toPage: copy.pageId) }
+        guard copy.pageId == currentPage?.id else { return }
+        undo()
+        thumbnails.invalidate(copy.pageId)
+    }
+}
