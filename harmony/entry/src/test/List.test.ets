@@ -62,6 +62,7 @@ import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
 import officeTest from './Office.test';
 import backupTest from './Backup.test';
+import webDavAddressTest from './WebDavAddress.test';
 import backupFolderSyncTest from './BackupFolderSync.test';
 import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
@@ -154,6 +155,7 @@ export default function testsuite() {
   pageItemKeyTest();
   officeTest();
   backupTest();
+  webDavAddressTest();
   backupFolderSyncTest();
   historyTest();
   exchangeTest();
