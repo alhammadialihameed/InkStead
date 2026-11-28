@@ -263,6 +263,10 @@
     {
       "name": "t9_week_n",
       "value": "Week %d"
+    },
+    {
+      "name": "t9_go_to_date",
+      "value": "Go to a date…"
     }
   ]
 }
