@@ -16,7 +16,13 @@ import org.inkstead.app.ai.TranscriptLine
 import org.inkstead.app.ai.CardDraft
 import org.inkstead.app.ai.CardDrafts
 import org.inkstead.app.ai.CardsSettings
+import org.inkstead.app.ai.NoteSource
+import org.inkstead.app.ai.PageVersion
 import org.inkstead.app.ai.SavedView
+import org.inkstead.app.ai.ViewChange
+import org.inkstead.app.ai.ViewCopy
+import org.inkstead.app.ai.ViewSourceRef
+import org.inkstead.app.ai.ViewSources
 import org.inkstead.app.ai.ViewSpec
 import org.inkstead.app.ai.ViewsSettings
 import org.inkstead.app.ai.AiState
@@ -73,6 +79,7 @@ import org.inkstead.core.AiRecordingQuestion as FfiRecordingQuestion
 import org.inkstead.core.AiTranscriptLine as FfiTranscriptLine
 import org.inkstead.core.AiCardDraft as FfiCardDraft
 import org.inkstead.core.AiCardsSettings as FfiCardsSettings
+import org.inkstead.core.AiNoteSource as FfiNoteSource
 import org.inkstead.core.AiViewSpec as FfiViewSpec
 import org.inkstead.core.AiViewsSettings as FfiViewsSettings
 import org.inkstead.core.LanguageModelAdapter
@@ -366,7 +373,9 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     }
 
     override fun viewsOf(path: String): List<SavedView> = ai {
-        assistant.viewsOf(path).map { SavedView(it.name, it.path, it.view, it.made, it.from, it.engine, it.outOfDate) }
+        assistant.viewsOf(path).map { v ->
+            SavedView(v.name, v.path, v.view, v.made, v.from, v.engine, v.outOfDate, v.pageVersions.map { PageVersion(it.pageId, it.version) })
+        }
     }
 
     override fun updateStaleViews(path: String, quietMs: Long, charging: Boolean): Int = ai {
@@ -378,6 +387,29 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
 
     override fun setViewsSettings(settings: ViewsSettings) = ai {
         assistant.setViewsSettings(FfiViewsSettings(settings.keepUpToDate, settings.defaults))
+    }
+
+    // Flow 14.
+    override fun noteSources(path: String): List<NoteSource> = ai { assistant.noteSources(path).map { it.toApp() } }
+
+    override fun addWebSource(path: String, url: String): NoteSource = ai { assistant.addWebSource(path, url).toApp() }
+
+    override fun removeSource(path: String, id: String) = ai { assistant.removeSource(path, id) }
+
+    override fun viewSources(viewPath: String): ViewSources = ai {
+        val s = assistant.viewSources(viewPath)
+        ViewSources(
+            legend = s.legend.map { ViewSourceRef(it.n.toInt(), it.title, it.path, it.pageId) },
+            lines = s.lines.associate { l -> l.line.toInt() to l.refs.map { it.toInt() } },
+        )
+    }
+
+    override fun copyViewToNote(viewPath: String, targetPath: String, pageId: String?, part: String?): ViewCopy? = ai {
+        assistant.copyViewToNote(viewPath, targetPath, pageId, part)?.let { ViewCopy(it.pageId, it.newPage) }
+    }
+
+    override fun viewChanges(viewPath: String): List<ViewChange> = ai {
+        assistant.viewChanges(viewPath).map { ViewChange(it.pageId, it.pageNumber.toInt(), it.kind) }
     }
 
     // AUD-22 switches.
@@ -655,3 +687,5 @@ private fun AiSwitch.ffi(): FfiSwitch = when (this) {
     AiSwitch.GenerateCards -> FfiSwitch.GENERATE_CARDS
     AiSwitch.WritingTools -> FfiSwitch.WRITING_TOOLS
 }
+
+private fun FfiNoteSource.toApp() = NoteSource(id, kind, title, path, pageId, url, addedMs)

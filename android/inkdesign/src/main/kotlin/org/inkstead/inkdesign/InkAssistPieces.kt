@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.heading
@@ -775,6 +776,9 @@ fun InkNoteViewsPanel(
     stale: String? = null,
     update: InkAssistAction? = null,
     add: InkAssistAction? = null,
+    /** The panel's More (Sources); left out when [more] is empty. */
+    moreLabel: String = "",
+    more: List<InkMenuItem> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -782,6 +786,15 @@ fun InkNoteViewsPanel(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = NoteViewsPanelTokens.title(ink), modifier = Modifier.weight(1f))
+                if (more.isNotEmpty()) {
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        InkIconButton(InkIcon.More, moreLabel, { open = true }, modifier = Modifier.testTag("noteViewsMore"))
+                        InkListMenu(open, { open = false }, more.map { item ->
+                            if (item is InkMenuItem.Action) InkMenuItem.Action(item.label, { open = false; item.onClick() }, item.icon, item.danger, item.enabled) else item
+                        })
+                    }
+                }
                 InkIconButton(InkIcon.Close, close.label, close.onClick)
             }
             // The tabs scroll; Add view stays beside them (`m12add`, `f14_note_views_key_points`).
