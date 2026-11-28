@@ -10554,6 +10554,29 @@
           }
         }
       }
+    },
+    "New notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw notitieboek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر جديد"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

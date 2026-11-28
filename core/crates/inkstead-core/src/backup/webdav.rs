@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use reqwest::{Method, RequestBuilder, StatusCode};
 
+use crate::document::webnote::is_public_ip;
 use crate::error::{Error, IoContext, Result};
 
 /// The size of one Nextcloud chunk; files up to this size go in one `PUT`.
@@ -37,16 +38,87 @@ fn chunk_size() -> usize {
 fn http() -> reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT
+        .get_or_init(|| builder().build().unwrap_or_default())
+        .clone()
+}
+
+/// The client for plain `http://` addresses: its names resolve to addresses on the person's own network only
+/// (#877), so the sign-in and the notes never cross the internet unencrypted.
+fn plain_http() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT
         .get_or_init(|| {
-            // No overall timeout: a backup of a big library takes long.
-            reqwest::Client::builder()
-                .connect_timeout(Duration::from_secs(15))
-                .read_timeout(Duration::from_secs(120))
-                .user_agent(concat!("inkstead-core/", env!("CARGO_PKG_VERSION")))
+            builder()
+                .dns_resolver(std::sync::Arc::new(LocalOnly))
                 .build()
                 .unwrap_or_default()
         })
         .clone()
+}
+
+fn builder() -> reqwest::ClientBuilder {
+    // No overall timeout: a backup of a big library takes long.
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(120))
+        .user_agent(concat!("inkstead-core/", env!("CARGO_PKG_VERSION")))
+        .redirect(redirects())
+}
+
+/// Never from https down to http, and never to plain http on the public internet (#877).
+pub(crate) fn redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let downgrade = attempt.url().scheme() == "http"
+            && attempt.previous().iter().any(|u| u.scheme() == "https");
+        if downgrade || check_transport(attempt.url().as_str()).is_err() {
+            attempt.error(USE_HTTPS)
+        } else if attempt.previous().len() >= 10 {
+            attempt.error("too many redirects")
+        } else {
+            attempt.follow()
+        }
+    })
+}
+
+/// Plain http would carry the sign-in and the notes unencrypted (#877). The text of [`Error::InsecureTransport`],
+/// also what a refused redirect or name lookup carries inside reqwest's error.
+pub(crate) const USE_HTTPS: &str =
+    "Use an https:// address. Plain http:// works only for a server on your own network.";
+
+/// Whether `url` may be used: `https` always; `http` only to a server on the person's own network. A literal
+/// address must be a local one (loopback, private, link-local); a name is let through here and checked where it
+/// resolves ([`LocalOnly`]), so `nas.local` or a home router's name works and a public name does not.
+pub(crate) fn check_transport(url: &str) -> Result<()> {
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|_| Error::InvalidArgument("the server address is not a URL".into()))?;
+    if parsed.scheme() != "http" {
+        return Ok(());
+    }
+    let host = parsed.host_str().unwrap_or_default();
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    match bare.parse::<std::net::IpAddr>() {
+        Ok(ip) if is_public_ip(ip) => Err(Error::InsecureTransport),
+        _ => Ok(()),
+    }
+}
+
+/// Resolves a plain-http server's name to local addresses only: a name with any address on the public internet is
+/// refused, so plain http never leaves the person's own network.
+pub(crate) struct LocalOnly;
+
+impl reqwest::dns::Resolve for LocalOnly {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let found: Vec<std::net::SocketAddr> =
+                tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            if found.is_empty() || found.iter().any(|a| is_public_ip(a.ip())) {
+                return Err(USE_HTTPS.into());
+            }
+            let addrs: reqwest::dns::Addrs = Box::new(found.into_iter());
+            Ok(addrs)
+        })
+    }
 }
 
 /// One entry of a folder listing.
@@ -70,7 +142,15 @@ pub(crate) struct Dav {
     password: String,
 }
 
-fn net(e: reqwest::Error) -> Error {
+pub(crate) fn net(e: reqwest::Error) -> Error {
+    // A refused plain-http address or redirect: say so, not "could not be reached".
+    let mut source: Option<&dyn std::error::Error> = Some(&e);
+    while let Some(err) = source {
+        if err.to_string().contains(USE_HTTPS) {
+            return Error::InsecureTransport;
+        }
+        source = err.source();
+    }
     let text = e.to_string();
     Error::Sync(format!(
         "The server could not be reached ({}).",
@@ -232,10 +312,18 @@ impl Dav {
         format!("{}{}", self.base, rel.join("/"))
     }
 
-    fn request(&self, method: Method, url: &str) -> RequestBuilder {
-        http()
+    /// A request with the sign-in. Plain http only to a server on the person's own network (#877): an address on
+    /// the public internet is refused here, a name is checked where it resolves ([`LocalOnly`]).
+    fn request(&self, method: Method, url: &str) -> Result<RequestBuilder> {
+        check_transport(url)?;
+        let client = if url.starts_with("http://") {
+            plain_http()
+        } else {
+            http()
+        };
+        Ok(client
             .request(method, url)
-            .basic_auth(&self.user, Some(&self.password))
+            .basic_auth(&self.user, Some(&self.password)))
     }
 
     /// The entries of a folder (`depth` 1), or `None` when it is not there.
@@ -245,7 +333,7 @@ impl Dav {
             url.push('/');
         }
         let resp = self
-            .request(Method::from_bytes(b"PROPFIND").unwrap_or(Method::GET), &url)
+            .request(Method::from_bytes(b"PROPFIND").unwrap_or(Method::GET), &url)?
             .header("Depth", "1")
             .header("content-type", "application/xml; charset=utf-8")
             .body(PROPFIND_BODY)
@@ -269,7 +357,7 @@ impl Dav {
             .request(
                 Method::from_bytes(b"PROPFIND").unwrap_or(Method::GET),
                 &self.base,
-            )
+            )?
             .header("Depth", "0")
             .header("content-type", "application/xml; charset=utf-8")
             .body(PROPFIND_BODY)
@@ -290,7 +378,7 @@ impl Dav {
             .request(
                 Method::from_bytes(b"MKCOL").unwrap_or(Method::PUT),
                 &self.url(path),
-            )
+            )?
             .send()
             .await
             .map_err(net)?;
@@ -303,7 +391,7 @@ impl Dav {
 
     pub(crate) async fn put(&self, path: &str, bytes: Vec<u8>) -> Result<()> {
         let resp = self
-            .request(Method::PUT, &self.url(path))
+            .request(Method::PUT, &self.url(path))?
             .header("content-type", "application/octet-stream")
             .body(bytes)
             .send()
@@ -351,7 +439,7 @@ impl Dav {
         );
         let total = std::fs::metadata(file).at(file)?.len();
         let resp = self
-            .request(Method::from_bytes(b"MKCOL").unwrap_or(Method::PUT), &folder)
+            .request(Method::from_bytes(b"MKCOL").unwrap_or(Method::PUT), &folder)?
             .header("Destination", &dest)
             .send()
             .await
@@ -370,7 +458,7 @@ impl Dav {
                     break;
                 }
                 let resp = self
-                    .request(Method::PUT, &format!("{folder}/{n:05}"))
+                    .request(Method::PUT, &format!("{folder}/{n:05}"))?
                     .header("Destination", &dest)
                     .header("OC-Total-Length", total.to_string())
                     .body(buf)
@@ -386,7 +474,7 @@ impl Dav {
                 .request(
                     Method::from_bytes(b"MOVE").unwrap_or(Method::PUT),
                     &format!("{folder}/.file"),
-                )
+                )?
                 .header("Destination", &dest)
                 .header("OC-Total-Length", total.to_string())
                 .send()
@@ -401,7 +489,9 @@ impl Dav {
         if result.is_err() {
             // The server cleans up old upload folders too; this is only
             // to free the space sooner.
-            let _ = self.request(Method::DELETE, &folder).send().await;
+            if let Ok(request) = self.request(Method::DELETE, &folder) {
+                let _ = request.send().await;
+            }
         }
         result
     }
@@ -409,7 +499,7 @@ impl Dav {
     /// Downloads a small file into memory; `None` when it is not there.
     pub(crate) async fn get(&self, path: &str) -> Result<Option<Vec<u8>>> {
         let resp = self
-            .request(Method::GET, &self.url(path))
+            .request(Method::GET, &self.url(path))?
             .send()
             .await
             .map_err(net)?;
@@ -426,7 +516,7 @@ impl Dav {
     /// Downloads a file to `dest`; false when it is not there.
     pub(crate) async fn get_to_file(&self, path: &str, dest: &Path) -> Result<bool> {
         let mut resp = self
-            .request(Method::GET, &self.url(path))
+            .request(Method::GET, &self.url(path))?
             .send()
             .await
             .map_err(net)?;
@@ -447,7 +537,7 @@ impl Dav {
 
     pub(crate) async fn delete(&self, path: &str) -> Result<()> {
         let resp = self
-            .request(Method::DELETE, &self.url(path))
+            .request(Method::DELETE, &self.url(path))?
             .send()
             .await
             .map_err(net)?;
@@ -464,6 +554,8 @@ impl Dav {
 /// folder, `.../remote.php/dav/files/<user>/`.
 pub(crate) async fn resolve(url: &str, user: &str, password: &str) -> Result<Dav> {
     let dav = Dav::new(url, user, password)?;
+    // A new address on plain http to the public internet is refused before anything is sent (#877).
+    check_transport(dav.base())?;
     if dav.check().await? {
         return Ok(dav);
     }
@@ -500,6 +592,74 @@ pub(crate) async fn resolve(url: &str, user: &str, password: &str) -> Result<Dav
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #877: https anywhere; plain http only to an address on the person's own network. A name is checked where it
+    /// resolves, so it passes here.
+    #[test]
+    fn plain_http_only_on_the_own_network() {
+        for ok in [
+            "https://cloud.example.org/dav/",
+            "https://8.8.8.8/dav/",
+            "http://127.0.0.1:8080/dav/",
+            "http://192.168.1.20/remote.php/dav/files/ali/",
+            "http://10.0.0.2/",
+            "http://172.16.4.1/",
+            "http://169.254.1.1/",
+            "http://[::1]/",
+            "http://[fe80::1]/",
+            "http://[fd12::3]/",
+            "http://nas.local/",
+            "http://localhost:8080/",
+        ] {
+            assert!(check_transport(ok).is_ok(), "{ok} was refused");
+        }
+        for refused in [
+            "http://8.8.8.8/dav/",
+            "http://1.1.1.1:8080/",
+            "http://[2606:4700::1111]/",
+        ] {
+            let err = check_transport(refused).unwrap_err();
+            assert!(err.to_string().contains(USE_HTTPS), "{refused}: {err}");
+        }
+    }
+
+    /// An account set up earlier with a public plain-http address: every request is refused before anything is
+    /// sent, with the words sync status shows, and a new setup is refused at once.
+    #[test]
+    fn a_public_plain_http_server_is_refused_before_sending() {
+        let dav = Dav::new("http://8.8.8.8/dav", "ali", "secret").unwrap();
+        let err = crate::sync::runtime().block_on(dav.check()).unwrap_err();
+        assert!(matches!(&err, Error::InsecureTransport), "{err}");
+        let err = crate::sync::runtime()
+            .block_on(dav.put("a.txt", b"notes".to_vec()))
+            .unwrap_err();
+        assert!(matches!(&err, Error::InsecureTransport), "{err}");
+        // `Dav` has no Debug (it holds the password), so no unwrap_err here.
+        let resolved = crate::sync::runtime().block_on(resolve("http://8.8.8.8/", "ali", "secret"));
+        assert!(
+            matches!(resolved, Err(Error::InsecureTransport)),
+            "a public plain-http setup was not refused"
+        );
+    }
+
+    /// The error's text is the sentence a refused redirect or lookup carries, so both read the same (#877).
+    #[test]
+    fn the_insecure_transport_error_says_use_https() {
+        assert_eq!(Error::InsecureTransport.to_string(), USE_HTTPS);
+    }
+
+    /// A name on plain http resolves to local addresses only.
+    #[test]
+    fn plain_http_names_resolve_to_the_own_network_only() {
+        use reqwest::dns::Resolve;
+        use std::str::FromStr;
+        let found: Vec<std::net::SocketAddr> = crate::sync::runtime()
+            .block_on(LocalOnly.resolve(reqwest::dns::Name::from_str("localhost").unwrap()))
+            .map(|addrs| addrs.collect())
+            .unwrap();
+        assert!(!found.is_empty());
+        assert!(found.iter().all(|a| !is_public_ip(a.ip())));
+    }
 
     #[test]
     fn addresses() {

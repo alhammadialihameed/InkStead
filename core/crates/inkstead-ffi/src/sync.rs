@@ -346,6 +346,16 @@ impl InkLibrary {
         self.inner.sync_status().into()
     }
 
+    /// Set up to sync, but this device's keys are gone from the keystore: offer to rejoin with the recovery code.
+    pub fn sync_secrets_missing(&self) -> bool {
+        self.inner.sync_secrets_missing()
+    }
+
+    /// Set up to sync, but this device's keys cannot be read until it is unlocked: sync starts at the next `resume`.
+    pub fn sync_secrets_unavailable(&self) -> bool {
+        self.inner.sync_secrets_unavailable()
+    }
+
     /// Turns sync on with this library as the first device. Needs
     /// `open_library_with`. `platform` is `ios`, `ipados`, `android` or
     /// `harmonyos`.
@@ -408,7 +418,9 @@ impl InkLibrary {
 
     /// The app comes back: picks up outside changes and reconnects.
     pub fn resume(&self) -> Result<(), InksteadError> {
-        Ok(self.inner.resume()?)
+        self.inner.resume()?;
+        // Keys that could not be read at the open (the device was still locked) may be readable now.
+        Ok(self.inner.retry_sync_if_unavailable()?)
     }
 
     /// Reconnects at once instead of waiting for the next retry.

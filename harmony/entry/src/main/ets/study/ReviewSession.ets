@@ -60,7 +60,8 @@ export struct ReviewSession {
   @State showIntervals: boolean = true;
   // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
   @State sourceOpen: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   onClose: () => void = () => {
   };
   onOpen: (path: string, line: number) => void = () => {
@@ -258,6 +259,8 @@ export struct ReviewSession {
     InkToolbarButton({
       icon: icon,
       label: label,
+      // Phase 5 RTL: Undo points the other way in right to left.
+      directional: icon === IconPaths.undo,
       available: enabled,
       controlId: id,
       onTap: action

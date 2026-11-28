@@ -96,6 +96,23 @@ export function bandPriorities(band: string): number[] {
   }
 }
 
+/**
+ * Flow 9 T1 (Ali, 27 Nov 2026): priority as a letter on every source: A high (Highest shows as A), B medium, C low
+ * (Lowest as C); '' for none. The files keep their own syntax.
+ */
+export function priorityLetter(priority: number): string {
+  switch (bandOf(priority)) {
+    case 'high':
+      return 'A';
+    case 'medium':
+      return 'B';
+    case 'low':
+      return 'C';
+    default:
+      return '';
+  }
+}
+
 export function bandOf(priority: number): string {
   if (priority === 1 || priority === 2) {
     return 'high';

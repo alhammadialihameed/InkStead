@@ -17,7 +17,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
@@ -377,10 +377,10 @@ export struct TrashView {
     try {
       LibraryApi.of(getContext(this)).restore(e.id);
       bumpLibrary();
-      promptAction.showToast({ message: $r('app.string.toast_restored'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_restored'), duration: Motion.toastHold });
     } catch (err) {
       hilog.error(0x0000, 'Inkstead', 'restoreTrash failed: %{public}s', errorText(err));
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     }
   }
 

@@ -17,7 +17,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -29,6 +35,28 @@ import java.util.concurrent.Executors
  * screen and headset buttons. The position is saved through the core, so another device can
  * continue. Call it on the main thread.
  */
+/**
+ * Readers of the player that show less than every frame (Phase 5, late frames): the position, which changes about 30
+ * times a second while playing, is cut to what they show, so they recompose only when that changes. A performance
+ * run turns the cut off with the debug extra `perf.playerEveryFrame` to measure before and after in one build.
+ */
+object PlayerReaders {
+    @Volatile
+    var throttle = true
+
+    /** The player state with its position cut to whole [stepMs]; 0 drops the position (only which recording, playing). */
+    @Composable
+    fun state(stepMs: Long): androidx.compose.runtime.State<AudioPlayer.State?> {
+        val flow: Flow<AudioPlayer.State?> = remember(stepMs) {
+            if (!throttle) AudioPlayer.state else AudioPlayer.state.map { s -> s?.let { cut(it, stepMs) } }.distinctUntilChanged()
+        }
+        return flow.collectAsState(AudioPlayer.state.value?.let { if (throttle) cut(it, stepMs) else it })
+    }
+
+    internal fun cut(s: AudioPlayer.State, stepMs: Long): AudioPlayer.State =
+        s.copy(positionMs = if (stepMs <= 0) 0 else s.positionMs / stepMs * stepMs)
+}
+
 object AudioPlayer {
     data class State(
         val notebookId: String,

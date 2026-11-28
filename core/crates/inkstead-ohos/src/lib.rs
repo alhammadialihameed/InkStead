@@ -142,6 +142,14 @@ impl From<core::NotebookSummary> for NotebookSummary {
     }
 }
 
+/// Whether a thrown error's message is the core's plain-http refusal (#877):
+/// a WebDAV or Nextcloud address with http:// outside the person's own
+/// network. Offer "Edit address" on this, not on the sentence.
+#[napi]
+pub fn is_insecure_transport_error(message: String) -> bool {
+    message.contains(&core::Error::InsecureTransport.to_string())
+}
+
 #[napi]
 pub fn core_version() -> String {
     core::core_version()

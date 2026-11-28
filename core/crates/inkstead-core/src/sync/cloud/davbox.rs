@@ -88,6 +88,7 @@ fn fail(e: Error) -> Fail {
                 Fail::Other(m)
             }
         }
+        Error::InsecureTransport => Fail::Insecure,
         other => Fail::Other(other.to_string()),
     }
 }
@@ -304,6 +305,12 @@ mod tests {
         assert!(matches!(
             fail(Error::Sync("The server is full.".into())),
             Fail::Full
+        ));
+        // #877: the structured signal survives, so the apps can offer "Edit address".
+        assert!(matches!(fail(Error::InsecureTransport), Fail::Insecure));
+        assert!(matches!(
+            Fail::Insecure.into_error(super::super::CloudProvider::WebDav),
+            Error::InsecureTransport
         ));
         let e = DavEntry {
             name: "a".into(),

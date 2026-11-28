@@ -237,7 +237,8 @@ private fun CategoryChip(text: String, selected: Boolean, tag: String, onClick: 
         modifier = Modifier
             .heightIn(min = 32.dp)
             .background(if (selected) ink.accentContainer else ink.surfaceRaised, shape)
-            .border(1.dp, if (selected) ink.accentContainer else ink.outline, shape)
+            // Phase 5 (M3 sizes, 5.5): selected keeps an edge, the accent one (the fill alone is 1.2:1).
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) org.inkstead.inkdesign.TagChipTokens.selectedEdge(ink) else ink.outline, shape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp)
             .testTag(tag),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
@@ -12,7 +13,7 @@ import { newBaseYaml } from './BasesLogic';
 import { Knowledge } from './KnowledgeCore';
 import { TemplatePicker } from './TemplatePicker';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkTextField } from 'inkdesign';
 
 /**
  * The library's M6 "+" entries: New checklist (LRN-01), New note from template (MD-11) and New
@@ -141,10 +142,11 @@ export struct KnowledgeNewItem {
       .fontSize(TypeSize.subhead)
       .fontColor(on ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(on ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: on ? this.c().accent : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), on))
       .borderRadius(Radius.full)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
       .onClick(action)
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
   }
 
   private newChecklist(name: string): void {
@@ -178,7 +180,7 @@ export struct KnowledgeNewItem {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'create failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

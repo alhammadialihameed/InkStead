@@ -36,6 +36,8 @@ final class RecordingController {
     var asksToResume = false
     /// A message for whichever screen shows recording state.
     var notice: String?
+    /// The notice is "storage is almost full": its toast offers Free up space (A5-2).
+    var noticeOffersTrash = false
     private(set) var isStopping = false
     /// Paused by a call or another app, not by the person.
     private(set) var interrupted = false
@@ -230,7 +232,10 @@ final class RecordingController {
         if now - lastSpaceCheck > 30 {
             lastSpaceCheck = now
             if Self.freeSpace < Self.stopBelow {
-                notice = AudioL10n.tr("Storage is almost full, so the recording stopped. Everything up to now is saved.")
+                noticeOffersTrash = true
+                notice = AudioL10n.format(
+                    "Storage is almost full, so the recording stopped. Everything up to now is saved (%@).", AudioTime.clock(status.elapsedMs)
+                )
                 Task { @MainActor in _ = await self.stopAndKeep() }
             }
         }

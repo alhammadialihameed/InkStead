@@ -122,6 +122,14 @@ fun snippetText(snippet: String): AnnotatedString {
  * place or a note opened from a hit) and coming back shows the same query, tab and results.
  */
 @Stable
+/** A search asked for from outside the app (ORG-20, Google Assistant and Gemini): read once by [SearchScreen]. */
+object SearchRequest {
+    @Volatile
+    var query: String? = null
+
+    fun take(): String? = query.also { query = null }
+}
+
 class SearchState(query: String = "") {
     var query by mutableStateOf(query)
     var results by mutableStateOf<SourceResults?>(null)
@@ -156,6 +164,8 @@ fun SearchScreen(
     val everywhere = SearchMathBridge.search != null
     var query by state::query
     var results by state::results
+    // ORG-20 Find notes: the words the assistant heard, once.
+    LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     // The library's tags with their counts, for the Tag filter.
     var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }

@@ -8,8 +8,8 @@ import UIKit
 
 // MARK: - Excerpt menu (Margin A3)
 
-/// Under the loop: Drag to note, Copy, Send to…, Add to collection and
-/// Cancel, over the link the excerpt keeps.
+/// Under the loop: Drag to a note, Copy, Send to… and Add to collection,
+/// over the link the excerpt keeps. Escape (and the VoiceOver escape) closes it.
 struct ExcerptMenu: View {
     @Bindable var model: PDFReaderModel
     let area: ExcerptArea
@@ -19,26 +19,24 @@ struct ExcerptMenu: View {
     let onCancel: () -> Void
 
     @Environment(\.inkColors) private var colors
-    @State private var label = ""
 
     var body: some View {
         VStack(spacing: 0) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 0)], spacing: 0) {
-                action("Drag to note", symbol: "folder.badge.plus", id: "excerpt.note", run: onToNote)
+                action("Drag to a note", symbol: "note.text.badge.plus", id: "excerpt.note", run: onToNote)
                 action("Copy", symbol: "doc.on.doc", id: "excerpt.copy") {
                     model.copyExcerpt(area)
                     onCancel()
                 }
                 action("Send to…", symbol: "paperplane", id: "excerpt.send", run: onSend)
                 action("Add to collection", symbol: "square.grid.2x2", id: "excerpt.collection", run: onCollection)
-                action("Cancel", symbol: "xmark", id: "excerpt.cancel", run: onCancel)
             }
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
                 Image(systemName: "link")
                     .font(.caption)
                     .foregroundStyle(colors.accent)
                     .accessibilityHidden(true)
-                Text("\(label) · keeps a link back to \(model.title), p. \(area.page + 1)")
+                Text("Keeps a link back to \(model.title), p. \(model.pageLabel(area.page))")
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -60,7 +58,14 @@ struct ExcerptMenu: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Excerpt"))
         .accessibilityIdentifier("pdf.excerptMenu")
-        .task(id: area.id) { label = model.excerptLabel(area) }
+        // Escape on a keyboard, and the escape gesture with VoiceOver, close it (no Cancel button).
+        .accessibilityAction(.escape, onCancel)
+        .background {
+            InkTapArea(action: onCancel) { Color.clear }
+                .keyboardShortcut(.cancelAction)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
     }
 
     private func action(_ title: LocalizedStringKey, symbol: String, id: String, run: @escaping () -> Void) -> some View {
@@ -68,13 +73,13 @@ struct ExcerptMenu: View {
             VStack(spacing: 3) {
                 Image(systemName: symbol)
                     .font(.body)
-                    .frame(height: 22)
+                    .frame(minHeight: 22)
                     .accessibilityHidden(true)
                 Text(title)
                     .font(.caption.weight(.medium))
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(colors.onSurface)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 8)
@@ -107,10 +112,7 @@ struct ExcerptCollectionPane: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 header
                 if loaded, collection.entries.isEmpty {
-                    Text("Clip formulas and quotes from the book with the excerpt pen or the selection menu. They land here with a link back to the page.")
-                        .font(.body)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    emptyState
                 } else if layout == "list" {
                     VStack(spacing: Tokens.Spacing.s2) {
                         ForEach(collection.entries) { entry in row(entry) }
@@ -133,16 +135,33 @@ struct ExcerptCollectionPane: View {
         }
     }
 
+    /// "COLLECTION" over the name, the count, and the actions: one collection per PDF this phase (P9), so no New.
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                Label { Text("Collection") } icon: { Image(systemName: "square.grid.2x2") }
+            HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                    Text("Collection")
+                        .textCase(.uppercase)
+                        .font(.footnote.weight(.semibold))
+                        .tracking(0.6)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    Text(verbatim: LibraryPath.stem(path))
+                        .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Group {
+                        if loaded, collection.entries.isEmpty {
+                            Text("No excerpts yet")
+                        } else {
+                            Text("\(collection.entries.count) excerpts · \(collection.sourceCount) sources")
+                        }
+                    }
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                Spacer(minLength: Tokens.Spacing.s2)
-                DocBarButton(label: "Open as note", id: "pdf.collection.note", action: onOpenNote) {
-                    Image(systemName: "doc.text")
+                    .accessibilityIdentifier("pdf.collection.count")
                 }
+                Spacer(minLength: Tokens.Spacing.s2)
                 DocBarButton(label: "Swap sides", id: "pdf.split.swap", action: onSwap) {
                     Image(systemName: "rectangle.split.2x1")
                 }
@@ -150,29 +169,40 @@ struct ExcerptCollectionPane: View {
                     Image(systemName: "xmark")
                 }
             }
-            Text(verbatim: LibraryPath.stem(path))
-                .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-                .accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.s2) { chips; Spacer(minLength: Tokens.Spacing.s3); layoutPicker }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { HStack(spacing: Tokens.Spacing.s2) { chips }; layoutPicker }
+                HStack(spacing: Tokens.Spacing.s3) { makeNote; Spacer(minLength: Tokens.Spacing.s3); layoutPicker }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { makeNote; layoutPicker }
             }
         }
     }
 
-    @ViewBuilder private var chips: some View {
-        chip(Text("\(collection.entries.count) excerpts"))
-        chip(Text("\(collection.sourceCount) sources"))
+    /// "Make a note": the collection as a Markdown note beside the pages.
+    private var makeNote: some View {
+        InkButton("Make a note", systemImage: "doc.text", variant: .secondary, action: onOpenNote)
+            .accessibilityIdentifier("pdf.collection.note")
     }
 
-    private func chip(_ text: Text) -> some View {
-        text
-            .font(.subheadline)
-            .foregroundStyle(colors.onSurface)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+    /// No excerpts yet: what to do, and the excerpt pen in one tap.
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Text("Collect excerpts here")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+            Text("Loop anything with the excerpt pen, then choose Add to collection.")
+                .font(.body)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            InkButton("Pick the excerpt pen", systemImage: "scissors") { model.tool = .excerpt }
+                .accessibilityIdentifier("pdf.collection.pickPen")
+        }
+        .padding(Tokens.Spacing.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pdf.collection.empty")
     }
 
     private var layoutPicker: some View {
@@ -217,7 +247,7 @@ struct ExcerptCollectionPane: View {
             }
             .padding(Tokens.Spacing.s2)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)

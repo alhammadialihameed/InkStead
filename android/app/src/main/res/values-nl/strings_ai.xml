@@ -225,4 +225,40 @@
     <string name="ai_views_template_note">Bewaard in je bibliotheek als een klein sjabloon, zodat het op elk apparaat en in elke notitie werkt.</string>
     <string name="ai_views_save">Weergave bewaren</string>
     <string name="ai_views_has">In deze notitie</string>
+    <!-- Flow 14 (core/ai-view-sources): the same wording as HarmonyOS. Page N added/removed, several pages,
+         Remove source and the new row kinds are PROVISIONAL, waiting for Ali (flow14-provisional-strings). -->
+    <string name="ai_views_page_changed">Pagina %1$d is veranderd sinds deze weergave is gemaakt.</string>
+    <string name="ai_views_page_added">Pagina %1$d is toegevoegd sinds deze weergave is gemaakt.</string>
+    <string name="ai_views_page_removed">Pagina %1$d is verwijderd sinds deze weergave is gemaakt.</string>
+    <string name="ai_views_page_changed_short">Pagina %1$d is veranderd.</string>
+    <string name="ai_views_page_added_short">Pagina %1$d is toegevoegd.</string>
+    <string name="ai_views_page_removed_short">Pagina %1$d is verwijderd.</string>
+    <string name="ai_sources_remove">Bron verwijderen</string>
+    <string name="ai_sources_removed">Verwijderd.</string>
+    <string name="ai_sources_recording_sub">Transcript op dit apparaat</string>
+    <string name="ai_sources_pictures_sub">Tekst die erin is gelezen</string>
+    <string name="ai_sources_web_sub">Bewaarde webpagina</string>
+    <string name="ai_sources_add_web">Een webpagina toevoegen</string>
+    <string name="ai_sources_add">Toevoegen</string>
+    <string name="ai_sources_footnote">Weergaven lezen elke bron: handschrift, opnamen, afbeeldingen, pdf\'s en bewaarde webpagina\'s.</string>
+    <string name="ai_sources_page">Pagina %1$d</string>
+    <string name="ai_sources_pages">Pagina\'s %1$d–%2$d</string>
+    <string name="ai_sources_pages_sub">Handschrift, herkend</string>
+    <string name="ai_sources_unreadable">Deze pagina heeft geen deel dat gelezen kan worden.</string>
+    <string name="ai_sources_unreachable">De pagina kon niet worden bereikt.</string>
+    <string name="ai_views_copy">Naar notities kopiëren</string>
+    <string name="ai_views_copied_page">%1$s gekopieerd naar pagina %2$d.</string>
+    <string name="ai_views_copied_note">%1$s gekopieerd naar de notitie.</string>
+    <plurals name="ai_views_pages_changed">
+        <item quantity="one">%d pagina is veranderd sinds deze weergave is gemaakt.</item>
+        <item quantity="other">%d pagina\'s zijn veranderd sinds deze weergave is gemaakt.</item>
+    </plurals>
+    <plurals name="ai_views_pages_changed_short">
+        <item quantity="one">%d pagina veranderd.</item>
+        <item quantity="other">%d pagina\'s veranderd.</item>
+    </plurals>
+    <plurals name="ai_sources_pictures">
+        <item quantity="one">%d afbeelding</item>
+        <item quantity="other">%d afbeeldingen</item>
+    </plurals>
 </resources>

@@ -238,7 +238,7 @@ fun RecordingCard(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier.size(34.dp), tint = ink.onSurfaceMuted)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier, tint = ink.onSurfaceMuted)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -718,7 +718,39 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
     }
 }
 
-/** The small pill when the player is hidden: title and time; tap to show the player. */
+/**
+ * Flow 5 R3 (tablets): the title bar's one capsule while the player is tucked away, where the recording capsule sits
+ * while recording: play or pause and the time; a tap brings the player back.
+ */
+@Composable
+fun PlaybackCapsule(rec: Recording, state: AudioPlayer.State?, time: (Long) -> String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
+    val shown = "${time(state?.positionMs ?: 0)} / ${time(duration)}"
+    val label = stringResource(R.string.audio_show_player) + ", " + rec.title + ", " + shown
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = ink.accentContainer,
+        contentColor = ink.onAccentContainer,
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag("playbackCapsule"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 10.dp, end = 12.dp)) {
+            Icon(
+                painterResource(if (state?.playing == true) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = null,
+                tint = ink.accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(shown, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        }
+    }
+}
+
+/** The small pill when the player is hidden (phones; tablets have [PlaybackCapsule]): title and time; tap to show the player. */
 @Composable
 fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
@@ -754,7 +786,8 @@ fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> St
  */
 @Composable
 fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
-    val state by AudioPlayer.state.collectAsState()
+    // Whole seconds are all it shows (Phase 5, late frames).
+    val state by PlayerReaders.state(1000)
     val s = state ?: return
     if (s.notebookPath.isEmpty() || s.missing) return
     val ink = LocalInkColors.current
@@ -838,6 +871,8 @@ fun PlaybackOptions(
                         shape = RoundedCornerShape(8.dp),
                         color = if (on) ink.accentContainer else ink.surfaceSunken,
                         contentColor = if (on) ink.onAccentContainer else ink.onSurface,
+                        // Phase 5 (M3 sizes, 5.7): the accent edge carries the choice.
+                        border = if (on) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.TagChipTokens.selectedEdge(ink)) else null,
                         modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 50.dp).testTag("leadIn-$s"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
@@ -928,8 +963,8 @@ fun RecordingsPanel(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.size(36.dp).testTag("importAudio"), tint = ink.onSurface)
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.size(36.dp), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.testTag("importAudio"), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier, tint = ink.onSurface)
             }
             HorizontalDivider(color = ink.outline)
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(10.dp)) {
@@ -972,6 +1007,8 @@ private fun RecordingRow(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) ink.surfaceRaised else Color.Transparent,
         shadowElevation = if (selected) 2.dp else 0.dp,
+        // Phase 5 (M3 sizes, 5.6): the chosen recording has the list's accent edge (raised on raised is 1.0:1).
+        border = if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink)) else null,
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).testTag("recording-${rec.id}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp)) {

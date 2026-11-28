@@ -27,7 +27,7 @@ import {
   normRole
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /** The label of a role, as the share sheet and the join page say it. */
@@ -670,7 +670,7 @@ export struct ShareSheet {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

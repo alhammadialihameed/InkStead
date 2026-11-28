@@ -34,7 +34,7 @@ import org.inkstead.inkdesign.InkAssistAction
 fun AskSelectionCard(state: AskState, onClose: () -> Unit, onPutOnPage: (String) -> Unit, onContinue: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     val entry = state.entries.lastOrNull()
     val external = runCatching { state.config.engine.isExternal }.getOrDefault(false)
     val device = thisDevice()

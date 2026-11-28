@@ -439,7 +439,7 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
             // ORG-20: "Open a note" and "Start a recording" from Siri and Shortcuts.
             .onReceive(NotificationCenter.default.publisher(for: AssistantRequests.posted)) { _ in
-                if let request = AssistantRequests.take() { performAssistant(request) }
+                if let request = AssistantRequests.takeForApp() { performAssistant(request) }
             }
             // ORG-08: a note's title tapped in Spotlight.
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
@@ -448,7 +448,7 @@ private struct KnowledgeChrome: ViewModifier {
                 AssistantRequests.post(.open(path))
             }
             .task(id: store.isLoaded) {
-                guard store.isLoaded, let request = AssistantRequests.take() else { return }
+                guard store.isLoaded, let request = AssistantRequests.takeForApp() else { return }
                 performAssistant(request)
             }
             .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in

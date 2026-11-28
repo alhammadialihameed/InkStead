@@ -107,7 +107,13 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import {
+  ComfortTintLayer,
+  inkCover,
+  inkMenu,
+  inkSheet,
+  inkToast
+} from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
@@ -118,6 +124,7 @@ import {
   InkButton,
   InkButtonVariant,
   InkFormatBar,
+  InkSelection,
   InkFormatSeparator,
   InkFormatTool,
   InkToolbarButton,
@@ -254,7 +261,8 @@ function headingLevelOf(line: string): number {
 export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -771,6 +779,8 @@ export struct MarkdownEditor {
     InkToolbarButton({
       icon: icon,
       label: label,
+      // Phase 5 RTL (Ali 2026-11-27): Undo and Redo point the other way in right to left.
+      directional: icon === IconPaths.undo || icon === IconPaths.redo,
       available: enabled,
       controlId: id,
       onTap: action
@@ -787,6 +797,10 @@ export struct MarkdownEditor {
       onTap: () => this.setMode(mode)
     })
       .shadow(inkPanelShadow(this.mode !== mode, 3))
+      // Selected = fill + accent edge: the raised shadow alone did not reach 3:1 (harmony-contrast.md).
+      .backgroundColor(InkSelection.fill(this.c(), this.mode === mode))
+      .border(InkSelection.edge(this.c(), this.mode === mode))
+      .borderRadius(Radius.m)
       .accessibilitySelected(this.mode === mode)
   }
 
@@ -925,7 +939,7 @@ export struct MarkdownEditor {
           .constraintSize({ minHeight: 24 })
           .borderRadius(7)
           .backgroundColor(this.chipColors(chip)[0])
-          .responseRegion({ x: 0, y: -10, width: '100%', height: 44 })
+          .responseRegion({ x: 0, y: -12, width: '100%', height: 48 })
           .accessibilityText(`${chip.key}: ${this.chipLabel(chip)}`)
           .accessibilityDescription($r('app.string.f3_props_edit'))
           .onClick(() => this.tapChip(i))
@@ -1350,6 +1364,7 @@ export struct MarkdownEditor {
         .padding(edges(10, 10, 0, 0))
         .borderRadius(10)
         .backgroundColor(index === 0 ? this.c().accentContainer : Color.Transparent)
+        .border(InkSelection.edge(this.c(), index === 0))
         .onClick(() => this.pickLink(item.name))
       }, (item: LibraryItem) => item.path)
       if (this.pickerQuery.trim().length > 0 &&
@@ -1384,7 +1399,6 @@ export struct MarkdownEditor {
           controlId: 'linkCancel',
           onTap: () => this.cancelLinkPicker()
         })
-          .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
       }
       .width('100%')
       .padding(edges(10, 4, Spacing.s2, 4))
@@ -2132,7 +2146,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(this.session.text);
     this.refresh(false);
     this.applyStyledText(Math.min(caret, this.session.text.length));
-    promptAction.showToast({
+    inkToast({
       message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
       duration: Motion.toastHold
     });
@@ -2830,6 +2844,17 @@ export struct MarkdownEditor {
     return this.breakpoint === Breakpoints.LG;
   }
 
+  /** HDS sizes: note info stays open across a fold or rotation, as a side panel or as a sheet. */
+  private keepInfo(): void {
+    if (this.infoOpen && !this.usesSidePanel()) {
+      this.infoOpen = false;
+      this.infoSheet = true;
+    } else if (this.infoSheet && this.usesSidePanel()) {
+      this.infoSheet = false;
+      this.infoOpen = true;
+    }
+  }
+
   /** The wide title bar (the views on a track); while a fold splits the editor, the compact one with a menu. */
   private wideTitleBar(): boolean {
     return this.usesSidePanel() && !FoldState.parse(this.foldsJson).splits(this.editorBox);
@@ -2963,7 +2988,7 @@ export struct MarkdownEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

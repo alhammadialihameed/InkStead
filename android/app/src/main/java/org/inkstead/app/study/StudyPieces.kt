@@ -308,6 +308,11 @@ fun StudySegments(
     tags: List<String?> = emptyList(),
     fill: Boolean = false,
 ) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (options.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(options.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(options, selected, onSelect, modifier, tags = tags.takeIf { t -> t.size == options.size && t.all { it != null } }?.map { it!! })
+        return
+    }
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(10.dp)
     Row(
@@ -322,6 +327,8 @@ fun StudySegments(
                     .then(if (fill) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 34.dp)
                     .then(if (on) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                    // Phase 5 (M3 sizes, 5.5): the accent edge carries the choice.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                     .clip(shape)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = if (fill) 6.dp else 12.dp)

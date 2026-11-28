@@ -18,6 +18,20 @@ enum PhoneTab: String, Hashable {
     }
 }
 
+/// Where the iPhone shows a place asked for by its section: the tab that is that place, or the Notes stack.
+enum PhoneSectionRoute {
+    static func destination(_ section: LibrarySection) -> (tab: PhoneTab, routes: [LibraryRoute]) {
+        switch section {
+        case .voiceNotes: (.voice, [])
+        case .study: (.study, [])
+        case .tasks: (.tasks, [])
+        // All notes is the top folder on the iPhone's Notes stack, as its row pushes it.
+        case .allNotes: (.notes, [.folder("")])
+        default: (.notes, [.section(section)])
+        }
+    }
+}
+
 /// iPhone shell: a tab bar with Today, Notes, Study, Tasks and Voice. The
 /// Notes tab starts with the sidebar's places as a list (design/app-frame.md);
 /// folders, notes and editors push over it.
@@ -113,7 +127,11 @@ struct PhoneRootView: View {
         .onChange(of: store.sectionRequest) { _, section in
             guard let section else { return }
             store.sectionRequest = nil
-            if section == .voiceNotes { tab = .voice }
+            // Its own tab where the iPhone has one; else on the Notes stack (A5-2: Free up space shows Trash there,
+            // which this ignored before).
+            let place = PhoneSectionRoute.destination(section)
+            tab = place.tab
+            if place.tab == .notes { notesNavigator.stack = place.routes }
         }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
