@@ -58,17 +58,36 @@ pub const GROUPS: [&str; 7] = [
 ];
 /// The licenses a catalog font may have.
 pub const LICENSES: [&str; 2] = ["OFL-1.1", "Apache-2.0"];
-/// The fonts the apps bundle: never kept, never removed.
+/// The fonts the apps bundle: never kept, never removed. The monospaced one
+/// is `monospace`, as text boxes name it (objects::text::FONTS) and as the
+/// font menus write it.
 pub const BUILT_IN: [&str; 8] = [
     "system",
     "serif",
     "inkstead",
-    "mono",
+    "monospace",
     "handwriting",
     "caveat",
     "naskh",
     "sans-arabic",
 ];
+
+/// Older names of built-in fonts, as notes may still have them: (old, name).
+/// Never a catalog id either.
+pub const BUILT_IN_ALIASES: [(&str, &str); 1] = [("mono", "monospace")];
+
+/// The name to use for a font a note names: an older built-in name becomes
+/// today's (`mono` → `monospace`); every other name stays as it is.
+pub fn font_name(name: &str) -> &str {
+    BUILT_IN_ALIASES
+        .iter()
+        .find(|(old, _)| *old == name)
+        .map_or(name, |(_, now)| now)
+}
+
+fn reserved(id: &str) -> bool {
+    BUILT_IN.contains(&id) || BUILT_IN_ALIASES.iter().any(|(old, _)| *old == id)
+}
 
 /// The signed catalog.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,7 +188,7 @@ fn valid_hex(s: &str) -> bool {
 /// Checks a family's fields: what goes on disk and what the catalog may
 /// hold.
 fn check_family(f: &FontFamily) -> std::result::Result<(), String> {
-    if !valid_id(&f.id) || BUILT_IN.contains(&f.id.as_str()) {
+    if !valid_id(&f.id) || reserved(&f.id) {
         return Err(format!("bad family id {:?}", f.id));
     }
     if !GROUPS.contains(&f.group.as_str()) {
@@ -652,6 +671,20 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
+    /// An old note's `mono` reads as the built-in `monospace`; neither can be a catalog id.
+    #[test]
+    fn mono_is_an_old_name_for_monospace() {
+        assert_eq!(super::font_name("mono"), "monospace");
+        assert_eq!(super::font_name("monospace"), "monospace");
+        assert_eq!(
+            super::font_name("atkinson-hyperlegible"),
+            "atkinson-hyperlegible"
+        );
+        assert!(super::reserved("mono") && super::reserved("monospace"));
+        assert!(super::BUILT_IN.contains(&"monospace"));
+        assert!(crate::objects::text::FONTS.contains(&"monospace"));
+    }
+
     use super::*;
     use crate::speech::models::{TEST_KEYS, sign_manifest};
 

@@ -83,6 +83,13 @@ impl Task for FontTask {
     }
 }
 
+/// The name to use for a font a note names: an older built-in name becomes
+/// today's (`mono` → `monospace`). Menus write `monospace`.
+#[napi]
+pub fn font_name(name: String) -> String {
+    fonts::font_name(&name).to_owned()
+}
+
 #[napi]
 impl InkLibrary {
     /// Resolves to the version of the font list.
