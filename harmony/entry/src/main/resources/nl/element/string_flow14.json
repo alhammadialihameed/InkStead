@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "ai_features",
+      "value": "AI-functies"
+    },
+    {
+      "name": "ai_features_hint",
+      "value": "Notitieweergaven, samenvattingen en vragen. Ze draaien op dit apparaat, tenzij je een andere engine kiest."
+    },
+    {
+      "name": "ai_card_tablet",
+      "value": "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze draaien op deze tablet."
+    },
+    {
+      "name": "ai_card_phone",
+      "value": "Zet AI-functies aan voor notitieweergaven, samenvattingen en vragen. Ze draaien op deze telefoon."
+    },
+    {
+      "name": "ai_turn_on",
+      "value": "Aanzetten"
+    },
+    {
+      "name": "ai_not_now",
+      "value": "Nu niet"
+    },
+    {
+      "name": "ai_turn_on_row",
+      "value": "AI-functies aanzetten"
+    },
+    {
+      "name": "ai_turned_on",
+      "value": "AI-functies staan aan. Kies een model in Instellingen › Spraak en AI."
+    }
+  ]
+}

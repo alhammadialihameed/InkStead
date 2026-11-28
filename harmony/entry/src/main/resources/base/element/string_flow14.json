@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "ai_features",
+      "value": "AI features"
+    },
+    {
+      "name": "ai_features_hint",
+      "value": "Note views, summaries and questions. They run on this device unless you choose another engine."
+    },
+    {
+      "name": "ai_card_tablet",
+      "value": "Turn on AI features for note views, summaries and questions. They run on this tablet."
+    },
+    {
+      "name": "ai_card_phone",
+      "value": "Turn on AI features for note views, summaries and questions. They run on this phone."
+    },
+    {
+      "name": "ai_turn_on",
+      "value": "Turn on"
+    },
+    {
+      "name": "ai_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "ai_turn_on_row",
+      "value": "Turn on AI features"
+    },
+    {
+      "name": "ai_turned_on",
+      "value": "AI features are on. Choose a model in Settings › Speech and AI."
+    }
+  ]
+}
