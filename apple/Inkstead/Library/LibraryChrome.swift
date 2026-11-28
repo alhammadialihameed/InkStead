@@ -125,7 +125,8 @@ private struct LibraryChrome: ViewModifier {
     /// DOC-16: the links the share extension left. The page is fetched only on Save, or at once when the person chose
     /// "Remember my choice" before.
     private func takeSharedPages() {
-        guard window?.id == WorkspaceState.mainWindow || window == nil else { return }
+        // The first window takes them, once; the environment's default window is that one.
+        guard window.id == WorkspaceState.mainWindow else { return }
         let taken = SharedWebPages.take()
         guard !taken.isEmpty else { return }
         sharedPages += taken
