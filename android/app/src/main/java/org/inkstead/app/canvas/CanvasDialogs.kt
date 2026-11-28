@@ -466,27 +466,72 @@ val TextBoxFonts: List<Pair<String, Int>> = listOf(
     "sans-arabic" to R.string.cv_font_sans_arabic,
 )
 
-/** The font of the text box being edited (PAG-15). */
+/**
+ * The font of the text box being edited (PAG-15, UI-27 f2-m12): the built-in fonts, the fonts this
+ * library keeps, and More fonts… (the catalog). The pick goes into the box's style as one step.
+ */
 @Composable
 private fun FontMenu(canvas: CanvasController, objectId: String) {
-    val ink = LocalInkColors.current
+    val repository = org.inkstead.app.editor.LocalInkRepository.current
     var menu by remember { mutableStateOf(false) }
-    val style = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json)["style"] as? Map<*, *> }.getOrNull() }
+    var more by remember { mutableStateOf(false) }
+    val fields = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json) }.getOrNull() }
+    val style = fields?.get("style") as? Map<*, *>
     var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f?.let(FontNames::of) ?: "system" }) }
-    val description = stringResource(R.string.cv_font)
-    Box {
-        InkButton(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont"))
-        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            TextBoxFonts.forEach { (id, name) ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(name)) },
-                    onClick = {
-                        menu = false
-                        current = id
-                        canvas.updateObject(objectId, "style" to linkedMapOf("font" to id))
-                    },
-                )
-            }
+    var kept by remember { mutableStateOf<List<org.inkstead.app.ink.KeptFont>>(emptyList()) }
+    LaunchedEffect(menu) {
+        if (menu && repository != null) {
+            kept = org.inkstead.app.fonts.FontChoices.keptByName(
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { repository.library.keptFonts() }.getOrDefault(emptyList()) },
+            )
+            org.inkstead.app.ink.CatalogFonts.keep(kept)
         }
     }
+    val builtIn = TextBoxFonts.map { (id, name) -> id to org.inkstead.inkdesign.InkFont(stringResource(name), builtInFamily(id)) }
+    val downloaded = kept.map { it.id to org.inkstead.inkdesign.InkFont(it.name, org.inkstead.app.fonts.keptFamily(it.id)) }
+    val currentName = (builtIn + downloaded).firstOrNull { it.first == current }?.second?.name
+        ?: org.inkstead.app.ink.CatalogFonts.nameOf(current)
+        ?: stringResource(R.string.cv_font_system)
+    fun pick(id: String) {
+        menu = false
+        more = false
+        current = id
+        canvas.updateObject(objectId, "style" to linkedMapOf("font" to id))
+    }
+    val description = stringResource(R.string.cv_font)
+    Box {
+        InkButton(currentName, { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont"))
+        org.inkstead.inkdesign.InkFontMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            builtIn = builtIn.map { it.second },
+            downloaded = downloaded.map { it.second },
+            current = currentName,
+            onChoose = { font -> (builtIn + downloaded).firstOrNull { it.second === font }?.first?.let(::pick) },
+            moreLabel = stringResource(R.string.fonts_more_ellipsis),
+            onMore = {
+                menu = false
+                more = true
+            },
+            modifier = Modifier.testTag("textFontMenu"),
+        )
+    }
+    if (more && repository != null) {
+        org.inkstead.app.fonts.MoreFontsSheet(
+            library = repository.library,
+            preview = org.inkstead.app.fonts.FontChoices.firstLine(fields?.get("md") as? String ?: ""),
+            onPick = ::pick,
+            onDismiss = { more = false },
+        )
+    }
+}
+
+/** How a built-in text box font looks in the menu (the canvas draws it with [org.inkstead.app.editor.CanvasPainter.typefaceOf]). */
+private fun builtInFamily(id: String): androidx.compose.ui.text.font.FontFamily = when (id) {
+    "serif" -> androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.inkstead_text_regular))
+    "monospace" -> androidx.compose.ui.text.font.FontFamily.Monospace
+    "handwriting" -> androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.caveat_medium))
+    "naskh" -> androidx.compose.ui.text.font.FontFamily.Serif
+    "sans-arabic" -> androidx.compose.ui.text.font.FontFamily.SansSerif
+    else -> androidx.compose.ui.text.font.FontFamily.Default
 }
