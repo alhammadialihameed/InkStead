@@ -275,21 +275,7 @@ struct CardsFromNoteSheet: View {
 
     private var picker: some View {
         List {
-            Section {
-                InkSearchField(Text(s: "Search notes"), text: $model.query, cancelLabel: Text(verbatim: SL.tr("Cancel")),
-                               fieldIdentifier: "cards.search")
-                    .listRowBackground(colors.surface)
-                ForEach(model.notes) { entry in
-                    InkChoiceRow(isSelected: model.note?.path == entry.path) { model.note = entry } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: entry.name).foregroundStyle(colors.onSurface)
-                            Text(verbatim: noteLine(entry)).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
-                        }
-                    }
-                    .listRowBackground(colors.surface)
-                    .accessibilityIdentifier("cards.note")
-                }
-            }
+            // The deck and the amount first: with every note listed (M12d) they would sit below 60 rows.
             Section {
                 InkPicker(SL.tr("Deck"), selection: $model.deckFile) {
                     ForEach(model.decks, id: \.file) { deck in Text(verbatim: deck.name).tag(deck.file) }
@@ -309,6 +295,21 @@ struct CardsFromNoteSheet: View {
                     Text(s: "Make a deck first: a note tagged #flashcards.")
                 } else if let failure = model.failure {
                     Text(verbatim: failure).foregroundStyle(colors.danger)
+                }
+            }
+            Section {
+                InkSearchField(Text(s: "Search notes"), text: $model.query, cancelLabel: Text(verbatim: SL.tr("Cancel")),
+                               fieldIdentifier: "cards.search")
+                    .listRowBackground(colors.surface)
+                ForEach(model.notes) { entry in
+                    InkChoiceRow(isSelected: model.note?.path == entry.path) { model.note = entry } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: entry.name).foregroundStyle(colors.onSurface)
+                            Text(verbatim: noteLine(entry)).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                        }
+                    }
+                    .listRowBackground(colors.surface)
+                    .accessibilityIdentifier("cards.note")
                 }
             }
         }

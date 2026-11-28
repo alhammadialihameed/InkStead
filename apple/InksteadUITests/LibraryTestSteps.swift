@@ -105,9 +105,22 @@ enum LibraryTestSteps {
 
     /// Opens New and returns the item `id` (`new.scan`), opening More first for the items under it.
     static func newItem(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        app.buttons["library.new"].firstMatch.tap()
+        // New's first rows, by id or by words (at the largest sizes in Arabic More loses its id, M12e); by words only
+        // without an id, so the bar's own More (OverflowBarButtonItem) and a tile's More don't count.
+        let firstRows = app.buttons.matching(NSPredicate(
+            format: "identifier IN %@ OR (label IN %@ AND identifier == '')",
+            ["new.notebook", "new.note", "new.more"], [englishLabels["new.more"], arabicLabels["new.more"]].compactMap { $0 }))
+        let new = app.buttons["library.new"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "no New in the bar", file: file, line: line)
+        // The first tap after a launch can land while the bar is still settling and open nothing (M12e iPad): once more.
+        for _ in 0..<2 where !firstRows.firstMatch.exists {
+            new.tap()
+            _ = firstRows.firstMatch.waitForExistence(timeout: 3)
+        }
         if underMore.contains(id) {
-            let more = app.buttons["new.more"].firstMatch
+            let more = app.buttons.matching(NSPredicate(
+                format: "identifier == 'new.more' OR (label IN %@ AND identifier == '')",
+                [englishLabels["new.more"], arabicLabels["new.more"]].compactMap { $0 })).firstMatch
             XCTAssertTrue(more.waitForExistence(timeout: 5), "no More in New", file: file, line: line)
             more.tap()
         }
@@ -115,6 +128,14 @@ enum LibraryTestSteps {
         // its id is not exposed (as Flow3's filter value, run 1c); in Arabic too (M12d: "no Web page in New").
         let words = [englishLabels[id], arabicLabels[id]].compactMap { $0 }
         let item = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", id, words)).firstMatch
+        // At the largest text sizes More is taller than the screen and its last rows aren't made until it scrolls
+        // (M12e iPhone: Web page below Template). A quick flick scrolls the menu; it lifts too fast to choose a row.
+        for _ in 0..<4 where !(item.exists && item.isHittable) {
+            if item.waitForExistence(timeout: 1) && item.isHittable { break }
+            let menu = app.collectionViews.containing(NSPredicate(format: "identifier IN %@", ["new.scan", "new.import"])).firstMatch
+            guard menu.exists else { break }
+            menu.swipeUp(velocity: .fast)
+        }
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in New", file: file, line: line)
         return item
     }
@@ -123,11 +144,12 @@ enum LibraryTestSteps {
     static let englishLabels: [String: String] = [
         "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
         "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page",
+        "new.more": "More",
     ]
 
     /// The same in Arabic, for the tests that walk the Arabic screens (Localizable.xcstrings).
     static let arabicLabels: [String: String] = [
-        "new.webPage": "صفحة ويب",
+        "new.webPage": "صفحة ويب", "new.more": "المزيد",
     ]
 
     /// Opens a file of the library (a PDF, an ePub) whose name contains `name`, from All notes; false when it isn't

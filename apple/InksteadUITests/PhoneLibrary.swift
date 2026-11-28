@@ -20,6 +20,13 @@ enum PhoneTabs {
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
     static func tab(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
         let bar = app.tabBars.firstMatch
+        // Scrolled down, the bar folds to the current tab alone (iOS 26, value "Collapsed"; M12e: All notes scrolled
+        // after Back, no Study tab): its one button unfolds it.
+        let shown = bar.exists ? bar.buttons.count : 0
+        if shown > 0, shown < symbols.count {
+            bar.buttons.firstMatch.tap()
+            _ = bar.buttons.element(boundBy: symbols.count - 1).waitForExistence(timeout: 2)
+        }
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
         let byIdentifier = scope.matching(identifier: symbol).firstMatch
@@ -183,7 +190,7 @@ enum SidebarList {
             guard card.exists, card.frame.height > 0 else { return true }
             return row.frame.maxY <= card.frame.minY - 4
         }
-        for _ in 0..<8 where !clear() {
+        for attempt in 0..<8 where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
             // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
@@ -191,8 +198,12 @@ enum SidebarList {
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
             let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
-            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
-            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3))
+            // Down the list, or back up when the row is above the screen or four drags down found nothing: a list
+            // left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar").
+            let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
+            let (start, end): (CGFloat, CGFloat) = above || attempt >= 4 ? (0.3, 0.75) : (0.75, 0.3)
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
             from.press(forDuration: 0.1, thenDragTo: to)
             _ = row.waitForExistence(timeout: 1)
         }

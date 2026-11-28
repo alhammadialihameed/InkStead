@@ -318,24 +318,8 @@ extension AccessibilityUITests {
             m12Close(app, ["Cancel", "إلغاء", "Annuleren"])
         }
 
-        // Make cards from a note (LRN-16), from Study.
-        m12OpenStudy(app)
-        let make = app.buttons["study.makeCards"].firstMatch
-        if make.waitForExistence(timeout: 10) {
-            make.tap()
-            let fromNote = app.buttons["study.cardsFromNote"].firstMatch
-            if fromNote.waitForExistence(timeout: 5) {
-                fromNote.tap()
-                if app.descendants(matching: .any)["cards.fromNote"].firstMatch.waitForExistence(timeout: 5) {
-                    check("Make cards from a note")
-                    app.buttons["cards.close"].firstMatch.tap()
-                }
-            }
-        }
-
         // A notebook: Listen and Cards from this note in the side panel, Views and Sources, Ask during a recording.
-        // On an iPad the content column still shows Study: All notes first (M12d iPad: "no notebook in All notes").
-        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showAllNotes(app) }
+        // Straight from All notes: back from Study the iPad still found no notebook (M12d, M12e), so Study comes last.
         PhoneLibrary.openNotebook(app)
         let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the notebook")
@@ -367,7 +351,11 @@ extension AccessibilityUITests {
                 let sources = app.buttons["views.sourcesButton"].firstMatch
                 if sources.exists {
                     sources.tap()
-                    if app.descendants(matching: .any)["views.sources"].firstMatch.waitForExistence(timeout: 5) {
+                    let sheet = app.descendants(matching: .any)["views.sources"].firstMatch
+                    if sheet.waitForExistence(timeout: 5) {
+                        // Sources opens at half height, Add at its foot under the sheet's bottom edge, which reads
+                        // as low contrast (M12e iPhone: 'إضافة' at y 739). Raised to full height, Add is in the open.
+                        sheet.swipeUp(velocity: .slow)
                         check("Sources")
                         app.buttons["views.sources.done"].firstMatch.tap()
                     }
@@ -413,6 +401,23 @@ extension AccessibilityUITests {
                 }
             }
         }
+        // Make cards from a note (LRN-16), from Study, once the note is closed (its editor covers the tabs).
+        let mdBack = app.buttons["markdown.back"].firstMatch
+        if mdBack.exists && mdBack.isHittable { mdBack.tap() }
+        m12OpenStudy(app)
+        let make = app.buttons["study.makeCards"].firstMatch
+        if make.waitForExistence(timeout: 10) {
+            make.tap()
+            let fromNote = app.buttons["study.cardsFromNote"].firstMatch
+            if fromNote.waitForExistence(timeout: 5) {
+                fromNote.tap()
+                if app.descendants(matching: .any)["cards.fromNote"].firstMatch.waitForExistence(timeout: 5) {
+                    check("Make cards from a note")
+                    app.buttons["cards.close"].firstMatch.tap()
+                }
+            }
+        }
+
         XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
     }
 
@@ -461,9 +466,15 @@ extension AccessibilityUITests {
     /// Settings › Speech and AI › AI › AI features on, then Done; by identifiers, so in every language.
     @MainActor
     private func m12TurnOnAI(_ app: XCUIApplication) {
-        m12Settings(app).tap()
+        let settings = m12Settings(app)
         let group = app.buttons["settings.group.audio"].firstMatch
         let groups = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group."))
+        // A tap while the sidebar still glides after its scroll only stops the glide (M12e iPad, largest size:
+        // Settings in view, nothing opened): once more when no group shows.
+        for _ in 0..<3 where !groups.firstMatch.exists {
+            settings.tap()
+            _ = groups.firstMatch.waitForExistence(timeout: 5)
+        }
         for _ in 0..<12 where !(group.exists && group.isHittable) {
             // A row on screen: the list's first match scrolls off after one swipe, and a swipe on it then moves
             // nothing (M12d iPhone, largest text: "settings.group.audio" never reached).

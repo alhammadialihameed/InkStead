@@ -48,7 +48,10 @@ final class CardsFromNoteUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5), "no notes to pick")
         note.tap()
         XCTAssertTrue(note.isSelected, "the note was not picked")
-        if app.descendants(matching: .any)["cards.deck"].firstMatch.isEnabled {
+        // The deck sits above the notes (M12e: below 60 notes it was never made, "cards.deck" not found).
+        let deck = app.descendants(matching: .any)["cards.deck"].firstMatch
+        XCTAssertTrue(deck.waitForExistence(timeout: 5), "no Deck in the sheet")
+        if deck.isEnabled {
             XCTAssertTrue(makeCards.isEnabled, "Make cards stays off with a note and a deck")
         }
         app.buttons["cards.close"].firstMatch.tap()
