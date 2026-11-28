@@ -79,6 +79,10 @@ enum LibraryTestSteps {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         } else {
+            // A book or notebook the app reopened at launch covers the library: back to it first (r25 open Duo: the
+            // sidebar search scrolled the reader's own list instead).
+            let library = app.buttons["workspace.library"].firstMatch
+            if library.waitForExistence(timeout: 2), library.isHittable { library.tap() }
             // Chosen again, the place goes back to its top (TabletRootView), so this also leaves a folder.
             showSidebar(app)
             let row = SidebarList.row(app, "sidebar.allNotes")
