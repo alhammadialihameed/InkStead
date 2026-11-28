@@ -492,7 +492,7 @@ private struct NewTaskPopover: View {
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
                 .background(shape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(shape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+                .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: on ? 0 : 1))
         }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -551,7 +551,7 @@ private struct FilterBar: View {
                         .foregroundStyle(colors.onSurface)
                         .frame(width: 36, height: 36)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
                         .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
@@ -677,7 +677,7 @@ private struct FilterBar: View {
         .font(.subheadline.weight(.medium))
         .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
         .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
-        .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
+        .overlay(shape.strokeBorder(colors.outlineStrong, lineWidth: active ? 0 : 1))
     }
 }
 

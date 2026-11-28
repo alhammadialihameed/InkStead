@@ -229,7 +229,7 @@ struct TaskDatePicker: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
             .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+            .overlay(chipShape.strokeBorder(colors.outlineStrong, lineWidth: on ? 0 : 1))
             .contentShape(chipShape)
         }
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
@@ -298,7 +298,7 @@ struct TaskDatePicker: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 36)
             .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+            .overlay(chipShape.strokeBorder(colors.outlineStrong, lineWidth: on ? 0 : 1))
             .contentShape(chipShape)
         }
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -311,7 +311,7 @@ struct TaskDatePicker: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 36, height: 36)
                 .background(chipShape.fill(colors.surfaceRaised))
-                .overlay(chipShape.strokeBorder(colors.outline))
+                .overlay(chipShape.strokeBorder(colors.outlineStrong))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }

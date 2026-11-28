@@ -370,7 +370,7 @@ struct TemplateGallerySheet: View {
                 .frame(minHeight: 28)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? colors.accentContainer : colors.surfaceRaised))
                 .overlay {
-                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
+                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
                 }
         }
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -398,7 +398,7 @@ struct TemplateGallerySheet: View {
                 .frame(height: 144)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2.5 : 1)
+                        .strokeBorder(on ? colors.accent : colors.outlineStrong, lineWidth: on ? 2.5 : 1)
                 }
                 .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 8, y: 6)
                 VStack(alignment: .leading, spacing: 2) {

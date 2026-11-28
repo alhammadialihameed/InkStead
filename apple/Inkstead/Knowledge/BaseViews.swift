@@ -797,7 +797,7 @@ private struct BaseContent: View {
         .padding(.horizontal, 9)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityIdentifier("base.groupedBy")
         if model.canEditView {
             InkMenuButton {
@@ -989,7 +989,7 @@ private struct BaseContent: View {
         .padding(.trailing, 2)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: parts.0 + " " + parts.1))
         .accessibilityIdentifier("base.filter.chip")
@@ -1346,7 +1346,7 @@ struct BaseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
     }
 }
 
