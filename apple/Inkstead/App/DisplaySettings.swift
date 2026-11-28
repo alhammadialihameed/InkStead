@@ -16,6 +16,12 @@ final class DisplaySettings {
     private static let toolbarKey = "ui.toolbar"
     private static let einkKey = "ui.eink"
     static let contrastKey = "a11y.increaseContrast"
+    /// Increase contrast as System, On or Off (flow 8, spec 09 UI-22).
+    static let contrastChoiceKey = "a11y.contrast"
+    /// Reduce transparency as System, On or Off on this device (flow 8, pf-apple).
+    static let transparencyKey = "a11y.reduceTransparency"
+    /// Eye comfort's schedule from sunset to sunrise on this device (flow 8, pick-schedule).
+    static let sunsetKey = "ui.eyeComfortSunset"
 
     /// The tools of the iPad tray. "more" opens every other tool, so it
     /// always stays.
@@ -33,21 +39,52 @@ final class DisplaySettings {
     /// E-ink mode: no animations, black on white, bigger tap targets.
     private(set) var eink: Bool
     /// Increase contrast (flow 8): the high contrast tokens, 7:1 text and
-    /// stronger lines (UI-22).
-    private(set) var increaseContrast: Bool
+    /// stronger lines (UI-22). Follows the system's Increase Contrast unless
+    /// it is set On or Off here.
+    private(set) var contrast: A11yChoice
+    /// Reduce transparency (flow 8): glass bars and panels show their solid token. Follows the system's Reduce
+    /// Transparency unless it is set On or Off here.
+    private(set) var transparency: A11yChoice
+    /// Eye comfort's schedule runs from sunset to sunrise, estimated from
+    /// the time zone (no location is asked for).
+    private(set) var eyeComfortSunset: Bool
+
+    /// Whether the high contrast tokens are on now, with the system's setting.
+    var increaseContrast: Bool { contrast.resolve(system: UIAccessibility.isDarkerSystemColorsEnabled) }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         toolbar = DisplayRules.parseToolbar(defaults.string(forKey: Self.toolbarKey), choices: Self.toolbarChoices)
         // `-ui.eink YES` as a launch argument lands here too.
         eink = defaults.bool(forKey: Self.einkKey)
-        increaseContrast = defaults.bool(forKey: Self.contrastKey)
+        // The switch before System / On / Off: on is On, off follows the system.
+        contrast = A11yChoice(rawValue: defaults.string(forKey: Self.contrastChoiceKey) ?? "")
+            ?? (defaults.bool(forKey: Self.contrastKey) ? .on : .system)
+        transparency = A11yChoice(rawValue: defaults.string(forKey: Self.transparencyKey) ?? "") ?? .system
+        eyeComfortSunset = defaults.bool(forKey: Self.sunsetKey)
         UIView.setAnimationsEnabled(!eink)
     }
 
+    /// On, or back to following the system.
     func setIncreaseContrast(_ on: Bool) {
-        increaseContrast = on
-        defaults.set(on, forKey: Self.contrastKey)
+        setContrast(on ? .on : .system)
+    }
+
+    func setContrast(_ choice: A11yChoice) {
+        contrast = choice
+        defaults.set(choice.rawValue, forKey: Self.contrastChoiceKey)
+        defaults.removeObject(forKey: Self.contrastKey)
+    }
+
+    func setTransparency(_ choice: A11yChoice) {
+        transparency = choice
+        defaults.set(choice.rawValue, forKey: Self.transparencyKey)
+    }
+
+    func setEyeComfortSunset(_ on: Bool) {
+        eyeComfortSunset = on
+        defaults.set(on, forKey: Self.sunsetKey)
+        Task { @MainActor in EyeComfortOverlay.shared.refresh() }
     }
 
     func setToolbar(_ setup: ToolbarSetup) {
@@ -104,7 +141,9 @@ final class EyeComfortOverlay {
     /// Applies the current settings and sets one timer for the next change
     /// of the schedule.
     func refresh() {
-        let comfort = AppSettings.shared.eyeComfort
+        // From sunset to sunrise: today's estimated times stand in for the fixed ones.
+        let comfort = SunTimes.schedule(AppSettings.shared.eyeComfort, sunset: DisplaySettings.shared.eyeComfortSunset,
+                                        date: Date(), timeZone: .current)
         let minute = Self.minuteNow()
         let tint = DisplayRules.tint(comfort, minute: minute)
         windows = windows.filter { $0.value.windowScene != nil }

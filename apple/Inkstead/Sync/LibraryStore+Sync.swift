@@ -286,6 +286,8 @@ extension LibraryStore {
             if info != syncInfo { syncInfo = info }
             // The position read before the status was known was dropped.
             if turnedOn { refreshHandoff() }
+            // UI tests: a demo device asks while sync is on (DemoJoinRequest).
+            let request = info.isEnabled ? (DemoJoinRequest.request ?? request) : request
             if request != pairingRequest { pairingRequest = request }
             if !info.isEnabled, handoff != nil { handoff = nil }
         }
@@ -314,6 +316,11 @@ extension LibraryStore {
     /// Adds the device waiting in Add a device, or turns it away. Only an
     /// added device gets the keys.
     func answerPairing(accept: Bool) async throws {
+        // The demo's device is answered here (UI tests); a real one by the core.
+        if DemoJoinRequest.answer() {
+            await updateSyncStatus()
+            return
+        }
         guard let backend else { return }
         do {
             try await Task.detached(priority: .userInitiated) { try backend.answerPairing(accept: accept) }.value

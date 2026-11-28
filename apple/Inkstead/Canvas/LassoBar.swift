@@ -165,7 +165,7 @@ struct LassoBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the lasso bar's container
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: countText))
@@ -245,10 +245,7 @@ struct LassoBar: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 8)
         .frame(minWidth: 58, minHeight: Tokens.Size.hitTarget)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isOn ? colors.accentContainer : Color.clear)
-        )
+        .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
     }
 
@@ -322,7 +319,7 @@ private struct LassoMoreMenu: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the More menu's container
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("selection.moreMenu")

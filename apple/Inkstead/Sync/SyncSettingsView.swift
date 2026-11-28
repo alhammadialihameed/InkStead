@@ -76,10 +76,10 @@ struct SyncSettingsView: View {
         .inkAlert(
             Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")?")),
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
-            message: Text("It can no longer send or receive changes, and new changes use a new key it does not have. Its own copy stays on it; if it connects again, it is offered to delete it."),
+            message: Text(verbatim: SyncRevokeWords.message(revoking?.name ?? "")),
             actions: [
                 InkAlertAction(Text("Cancel"), role: .cancel),
-                InkAlertAction(Text("Revoke"), role: .destructive) { [revoking] in
+                InkAlertAction(Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")")), role: .destructive) { [revoking] in
                     if let revoking { revoke(revoking) }
                 },
             ]
@@ -87,7 +87,7 @@ struct SyncSettingsView: View {
         .inkAlert(
             Text("Turn off sync on this device?"),
             isPresented: $confirmsTurnOff,
-            message: Text("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one."),
+            message: Text(verbatim: SyncRevokeWords.turnOffMessage),
             actions: [
                 InkAlertAction(Text("Cancel"), role: .cancel),
                 InkAlertAction(Text("Turn off sync"), role: .destructive) { store.disableSync() },
@@ -121,7 +121,9 @@ struct SyncSettingsView: View {
             NavigationLink {
                 JoinLibraryView()
             } label: {
-                Label("Join a library from another device", systemImage: "qrcode.viewfinder")
+                SyncJoinLine(title: "Join a library from another device",
+                             detail: "Scan the code that Add a device shows there, or type six words",
+                             systemImage: "qrcode.viewfinder")
             }
             .accessibilityIdentifier("sync.join")
             NavigationLink {
@@ -133,7 +135,9 @@ struct SyncSettingsView: View {
             NavigationLink {
                 RecoverLibraryView()
             } label: {
-                Label("Restore with a recovery code", systemImage: "key")
+                SyncJoinLine(title: "Restore with a recovery code",
+                             detail: "When you no longer have your other devices",
+                             systemImage: "key")
             }
             .accessibilityIdentifier("sync.recover")
         } header: {
@@ -162,12 +166,51 @@ struct SyncSettingsView: View {
             let id = device.id
             do {
                 try await Task.detached(priority: .userInitiated) { try backend.revokeDevice(id: id) }.value
-                store.show(L10n.tr("\(device.name) can no longer sync"))
+                store.show(L10n.tr("\(device.name) revoked. Your other devices have a new key."))
             } catch {
                 store.errorMessage = error.userMessage
             }
             await loadDevices()
         }
+    }
+}
+
+/// The words of Revoke and Turn off sync (flow 7, `sync-revoke`, `sync-turn-off`).
+enum SyncRevokeWords {
+    /// What the device keeps and loses, and the Face ID step that follows.
+    static func message(_ name: String) -> String {
+        L10n.tr("\(name) keeps the notes it has, but gets no new changes and can't send any. Your other devices get a new key it does not have. If it connects again, it is offered to delete its copy. To use it again, add it as a new device.")
+            + "\n\n" + L10n.tr("Revoke asks for Face ID or your passcode first.")
+    }
+
+    static var turnOffMessage: String {
+        L10n.tr("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one.")
+            + "\n\n" + L10n.tr("Your other devices keep syncing with each other. You can join again later with Add a device.")
+    }
+}
+
+/// A way in for a device that joins: the title with a line that says when
+/// to use it.
+private struct SyncJoinLine: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let systemImage: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(colors.onSurface)
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        } icon: {
+            Image(systemName: systemImage)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

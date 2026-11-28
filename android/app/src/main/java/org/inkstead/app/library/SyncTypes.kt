@@ -31,6 +31,13 @@ data class SyncStatus(
     val lastChangeDevice: String? = null,
     /** When that change arrived, Unix ms; 0 when never. */
     val lastChangeMs: Long = 0,
+    /**
+     * Set up to sync, but this device's keys are gone from the Keystore (it was reset): Sync
+     * settings offers the recovery code (ADR 0002). The core never makes new keys here.
+     */
+    val secretsMissing: Boolean = false,
+    /** Set up to sync, but the keys cannot be read until the device is unlocked: sync starts at the next resume. */
+    val secretsUnavailable: Boolean = false,
 ) {
     val isOn: Boolean get() = state != SyncState.Off
 
@@ -295,7 +302,8 @@ object SyncText {
      * [connectingSince] is being made, unless the device has no network at all.
      */
     fun shown(status: SyncStatus, connectingSince: Long?, nowMs: Long, networkDown: Boolean): SyncStatus {
-        if (status.state != SyncState.Offline || connectingSince == null || networkDown) return status
+        // Waiting for the device to be unlocked is not a connection being made (ADR 0002).
+        if (status.state != SyncState.Offline || connectingSince == null || networkDown || status.secretsUnavailable) return status
         return if (nowMs - connectingSince in 0 until CONNECT_WINDOW_MS) status.copy(state = SyncState.Connecting) else status
     }
 

@@ -192,7 +192,10 @@ data class CanvasPrefs(
                 circleToSelect = b("circleToSelect", d.circleToSelect),
                 circleTipsShown = i("circleTipsShown", d.circleTipsShown).coerceAtLeast(0),
                 typingStartsTextBox = b("typingStartsTextBox", d.typingStartsTextBox),
-                textFont = s("textFont", d.textFont, listOf("system", "serif", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
+                // Older versions stored `mono` and `caveat` (UI-27): read through the core's font names.
+                textFont = m["textFont"]?.let(org.inkstead.app.ink.FontNames::of)
+                    ?.takeIf { it in listOf("system", "serif", "monospace", "inkstead", "handwriting", "naskh", "sans-arabic") }
+                    ?: d.textFont,
                 textSize = f("textSize", d.textSize).coerceIn(8f, 96f),
                 textColor = s("textColor", d.textColor),
                 markdownShortcuts = b("markdownShortcuts", d.markdownShortcuts),

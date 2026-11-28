@@ -35,6 +35,14 @@ From "Contrast rules for each part and state" (#237) and "Our own element or the
   `"not_interactive": true`.
 - **Selected.** Always shown by a selection mark that reaches 3:1: a check, a bar, an edge or a raised thumb.
   A colored fill alone never shows selection; it may stay, with the kind `decoration`.
+  In the apps the usual mark is the `accent-container` fill with a 1.5 pt `accent` edge (on Apple InkDesign's
+  `.inkSelected`; `accent-container` alone is 1.15 to 1.57:1 against the surfaces). `tools/design/check_selected_edge.py`
+  fails on a selected fill drawn without its edge.
+- **Edges.** `outline` (1.31:1 light, 1.45:1 dark) is decoration only: dividers, and the edges of containers and
+  pictures (a bar, a panel, a page thumbnail's frame inside a cell that has its own edge). The edge of anything a
+  person taps or types into (a button, chip, swatch, tile, field, an unselected card) is `outline-strong` (3:1 on
+  every surface) or the element's own edge token. `tools/design/check_outline_edges.py` fails on an edge in
+  `outline` in the editor and InkDesign unless the line says `// outline-ok:` and why.
 - **No opacity on tokens.** Disabled uses `on-surface-disabled`. Hover and pressed are the platform's own feedback
   (state layer, highlight, press effect). Drawings may imitate that feedback, but no element token carries opacity.
 - **Focus.** A 2 pt ring with a 2 pt gap in `focus-ring`.
