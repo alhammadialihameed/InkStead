@@ -19,6 +19,7 @@ import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.InsecureTransportException
 import org.inkstead.app.library.CloudAuthRequest
 import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
@@ -51,6 +52,7 @@ import org.inkstead.core.InkNote
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.JoinPending
+import org.inkstead.core.InksteadException
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
@@ -167,7 +169,7 @@ object NativeCore : InkCore {
         appDataDir: String,
         deviceName: String,
         platform: String,
-    ): PendingJoin = NativeJoin(ffiStartJoinFromWebdav(url, user, password, targetDir, appDataDir, deviceName, platform))
+    ): PendingJoin = NativeJoin(insecureMapped { ffiStartJoinFromWebdav(url, user, password, targetDir, appDataDir, deviceName, platform) })
 
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
@@ -367,12 +369,22 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun disableCloudSync(provider: CloudProvider) = lib.disableCloudSync(provider.toFfi())
 
     override fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus =
-        lib.enableWebdavSync(url, user, password, deviceName, platform).toApp()
+        insecureMapped { lib.enableWebdavSync(url, user, password, deviceName, platform) }.toApp()
 
     override fun webDavSyncAccount(): Pair<String, String>? = lib.webdavSyncAccount()?.let { it.url to it.user }
 
+    override fun webDavNeedsHttps(): Boolean = lib.webdavNeedsHttps()
+
     override fun disableWebDavSync() = lib.disableCloudSync(FfiCloudProvider.WEB_DAV)
 }
+
+/** The core's plain-http refusal (#877) as the app's [InsecureTransportException]; the rest as they are. */
+internal inline fun <T> insecureMapped(block: () -> T): T =
+    try {
+        block()
+    } catch (e: InksteadException.InsecureTransport) {
+        throw InsecureTransportException(e.detail)
+    }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {
     override fun path(): String = note.path()
