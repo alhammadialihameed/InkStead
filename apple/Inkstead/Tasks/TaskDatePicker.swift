@@ -129,10 +129,27 @@ struct TaskDatePicker: View {
     }
 
     var body: some View {
-        // Its own height when it fits; it scrolls at the largest text sizes.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+        Group {
+            if compact {
+                // The iPhone's sheet opens at half height: the choices scroll, and the written line with Clear and
+                // Done stay pinned at its bottom (r13: they were 170 pt below the screen at the medium detent). One
+                // scroll view throughout, so the view isn't rebuilt while the sheet settles (r13: the first tap on
+                // Today was lost while a ViewThatFits switched from the plain to the scrolling form).
+                ScrollView { content(withFooter: false) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        footer
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .padding(.vertical, Tokens.Spacing.s3)
+                            .background(colors.surfaceRaised)
+                            .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+                    }
+            } else {
+                // Its own height when it fits; it scrolls at the largest text sizes.
+                ViewThatFits(in: .vertical) {
+                    content(withFooter: true)
+                    ScrollView { content(withFooter: true) }
+                }
+            }
         }
         // One column (f9_date_picker): about 380 pt in the iPad's popover; on an iPhone the sheet's own width, which
         // a fixed 760 pt ran off (r6c iPhone: Done at x 493 on a 402 pt screen).
@@ -141,7 +158,7 @@ struct TaskDatePicker: View {
         .background(colors.surfaceRaised)
     }
 
-    private var content: some View {
+    private func content(withFooter: Bool) -> some View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 // "Date and reminder", then the task and what is chosen (f9_date_picker).
                 Text(verbatim: KL.tr("Date and reminder"))
@@ -170,7 +187,7 @@ struct TaskDatePicker: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                footer
+                if withFooter { footer }
             }
             .padding(Tokens.Spacing.s4)
     }
