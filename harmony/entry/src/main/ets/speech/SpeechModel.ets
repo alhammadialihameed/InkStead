@@ -229,3 +229,21 @@ export function isMissingModelList(message: string): boolean {
 export function modelListNotOnline(refreshError: string): boolean {
   return refreshError.indexOf('HTTP 4') >= 0;
 }
+
+/**
+ * Flow 5 R2 (Ali, 26 Nov 2026): after Stop, transcribe Ask (the default; the app offers it), Always or Never. The
+ * values before it read on: "now" and "charging" are Always (charging with While charging), "manual" is Never.
+ */
+export function transcribeWhen(stored: string): string {
+  switch (stored) {
+    case 'always':
+    case 'now':
+    case 'charging':
+      return 'always';
+    case 'never':
+    case 'manual':
+      return 'never';
+    default:
+      return 'ask';
+  }
+}
