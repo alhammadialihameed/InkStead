@@ -303,6 +303,10 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.liveMath") {
                 DemoContent.seedLiveMath(backend)
             }
+            // The UI tests of the ePub reader (EpubReaderUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.epubReader") {
+                DemoContent.seedEpubReader(backend)
+            }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
             // device (docs/perf/measuring.md).
