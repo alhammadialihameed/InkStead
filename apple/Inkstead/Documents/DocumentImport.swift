@@ -475,7 +475,9 @@ struct WebPageImportSheet: View {
                     }
                 }
             }
-            .onAppear { if address == nil { focused = true } }
+            // Not at the accessibility sizes: the keyboard would cover most of the sheet, the choices and Remember my
+            // choice with it; the field is one tap away.
+            .onAppear { if address == nil, !typeSize.isAccessibilitySize { focused = true } }
         }
         // At the accessibility sizes half a screen, with the keyboard up, holds only the address: the whole height,
         // so the choices and Remember my choice are in reach (M12f, largest text).

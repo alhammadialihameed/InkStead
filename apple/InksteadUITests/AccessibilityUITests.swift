@@ -356,6 +356,14 @@ extension AccessibilityUITests {
                         // Sources opens at half height, Add at its foot under the sheet's bottom edge, which reads
                         // as low contrast (M12e iPhone: 'إضافة' at y 739). Raised to full height, Add is in the open.
                         sheet.swipeUp(velocity: .slow)
+                        // Until the sheet has stopped: the audit read the row mid-slide (M12f iPhone, Arabic: 'إضافة'
+                        // low contrast; the screenshot a moment later is clean).
+                        var last = sheet.frame
+                        for _ in 0..<10 {
+                            Thread.sleep(forTimeInterval: 0.2)
+                            if sheet.frame == last { break }
+                            last = sheet.frame
+                        }
                         check("Sources")
                         app.buttons["views.sources.done"].firstMatch.tap()
                     }
