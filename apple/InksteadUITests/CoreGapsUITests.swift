@@ -182,13 +182,34 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertFalse(kind.waitForExistence(timeout: 2))
 
         // Insert page after: from the strip, then delete it.
-        let insert = app.buttons["pdf.insertPage"].firstMatch
-        if !insert.waitForExistence(timeout: 3) { app.buttons["pdf.sidebar"].firstMatch.tap() }
-        XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Insert a page after this one")
-        insert.tap()
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        if tablet {
+            let insert = app.buttons["pdf.insertPage"].firstMatch
+            if !insert.waitForExistence(timeout: 3) { app.buttons["pdf.sidebar"].firstMatch.tap() }
+            XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Insert a page after this one")
+            insert.tap()
+        } else {
+            // The iPhone has no page strip: Insert page after is in the page's own menu, its chevron in Pages
+            // (decision 29 B; r20b iPhone: "no Insert a page after this one").
+            app.buttons["pdf.sidebar"].firstMatch.tap()
+            let pagesTab = app.buttons["pdf.sidebar.pages"].firstMatch
+            XCTAssertTrue(pagesTab.waitForExistence(timeout: 5), "no Pages tab")
+            pagesTab.tap()
+            let chevron = app.buttons["pdf.pages.menu"].firstMatch
+            XCTAssertTrue(chevron.waitForExistence(timeout: 5), "no page menu")
+            chevron.tap()
+            let insertAfter = app.buttons["Insert page after"].firstMatch
+            XCTAssertTrue(insertAfter.waitForExistence(timeout: 5), "no Insert page after in the page menu")
+            insertAfter.tap()
+        }
         let caption = app.descendants(matching: .any)["pdf.inserted.caption"].firstMatch
+        if !tablet, !caption.waitForExistence(timeout: 2) {
+            // The panel covers the page on an iPhone: Done shows the inserted page.
+            let done = app.buttons["Done"].firstMatch
+            if done.exists { done.tap() }
+        }
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "the inserted page is not shown")
-        XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it")
+        if tablet { XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it") }
         shot("pdf-inserted-page", app)
 
         // Writing on it with the reader's pen (a finger, as on the simulator).
