@@ -281,6 +281,26 @@ fun NotebookEditorScreen(
     var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val askScope = rememberCoroutineScope()
+    // AUD-26: Listen to the notebook (f5-m12), with the device's voices.
+    var listen by remember { mutableStateOf<org.inkstead.app.listen.ListenModel?>(null) }
+    fun openListen(markdown: String? = null, viewName: String? = null) {
+        val service = aiSheets.service ?: return
+        listen = org.inkstead.app.listen.ListenModel(
+            context = context,
+            service = service,
+            audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(controller.libraryHandle) }.getOrNull(),
+            path = controller.notebookPath,
+            title = state.notebookTitle,
+            notebookId = controller.notebookId,
+            markdown = markdown,
+            viewName = viewName,
+            conversationOn = runCatching {
+                service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
+                    service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+            }.getOrDefault(false),
+            key = { aiSheets.keyFor(org.inkstead.app.ai.AiFeature.Summarize) },
+        )
+    }
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
     var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The panel on top while the end panels lie over the page (600–839 dp): the last one opened.
@@ -953,6 +973,13 @@ fun NotebookEditorScreen(
                     if (audio != null) {
                         MoreItem(R.drawable.ic_import, stringResource(R.string.audio_import), "importAudio", close) { audio.onImport() }
                     }
+                    // AUD-26: the notebook read aloud (not an AI feature; "As a conversation" is).
+                    if (aiSheets.service != null) {
+                        MoreItem(R.drawable.ic_play, stringResource(R.string.listen_title), "moreListen", close) {
+                            guarded { controller.flush() }
+                            openListen()
+                        }
+                    }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                     cards?.let { c ->
                         // On a phone the study pills of the bar live here (flow 6).
@@ -1093,6 +1120,7 @@ fun NotebookEditorScreen(
                         onCopied = ::viewCopied,
                         onOpenSource = ::openViewSource,
                         show = { t, a -> show(t, a) },
+                        onListen = { md, name -> openListen(md, name) },
                     )
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
@@ -1880,6 +1908,11 @@ fun NotebookEditorScreen(
                 onCopied = ::viewCopied,
                 onOpenSource = ::openViewSource,
                 show = { t, a -> show(t, a) },
+                onListen = { md, name ->
+                    // On a phone one sheet at a time: the Views sheet closes for Listen.
+                    viewsOpen = false
+                    openListen(md, name)
+                },
             )
         }
         selectionAsk?.let { ask ->
@@ -1909,6 +1942,7 @@ fun NotebookEditorScreen(
                 },
             )
         }
+        listen?.let { model -> org.inkstead.app.listen.ListenPanel(model) { listen = null } }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.
             val target = org.inkstead.app.ai.AiLogic.linkOf(p)
