@@ -155,6 +155,8 @@ export struct InkWidthPicker {
           }
           .layoutWeight(1)
           .height(InkTheme.hitTarget(this.mode()) - Spacing.s2)
+          // 48 vp to tap around the 40 vp segment (contrast audit).
+          .responseRegion({ x: 0, y: -Spacing.s1, width: '100%', height: InkTheme.hitTarget(this.mode()) })
           .backgroundColor(i === this.selected ? this.look().pill : '#00000000')
           .enabled(this.available)
           .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
