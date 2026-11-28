@@ -31,6 +31,11 @@ struct VersionHistorySheet: View {
     @State private var versions: [NoteVersionInfo] = []
     @State private var isLoaded = false
     @State private var selection: String?
+    /// The compact stack's own path. It shared `selection` before, which `load()` sets to the newest
+    /// version for the side-by-side layout; on an iPad form sheet the size class can read regular
+    /// while loading and compact after, so the stack started with a value it never pushed and a
+    /// tapped row opened nothing (E hand check, 28 Nov).
+    @State private var path: [String] = []
     @State private var failure: String?
 
     private var selected: NoteVersionInfo? { versions.first { $0.id == selection } }
@@ -38,9 +43,9 @@ struct VersionHistorySheet: View {
     var body: some View {
         Group {
             if sizeClass == .compact {
-                NavigationStack {
+                NavigationStack(path: $path) {
                     timeline
-                        .navigationDestination(item: $selection) { id in
+                        .navigationDestination(for: String.self) { id in
                             if let version = versions.first(where: { $0.id == id }) {
                                 preview(version)
                             }
@@ -101,7 +106,7 @@ struct VersionHistorySheet: View {
                         Section {
                             ForEach(day.versions) { version in
                                 if sizeClass == .compact {
-                                    InkTapArea(inList: true) { selection = version.id } label: { VersionRow(version: version) }
+                                    InkTapArea(inList: true) { path = [version.id] } label: { VersionRow(version: version) }
                                         .listRowBackground(colors.surface)
                                 } else {
                                     VersionRow(version: version)
