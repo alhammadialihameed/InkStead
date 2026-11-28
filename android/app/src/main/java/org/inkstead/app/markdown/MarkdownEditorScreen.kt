@@ -139,6 +139,12 @@ import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
+import org.inkstead.app.selection.DeviceTranslator
+import org.inkstead.app.selection.SelectionText
+import org.inkstead.app.selection.SelectionToolCall
+import org.inkstead.app.selection.SelectionToolsHost
+import org.inkstead.app.selection.rememberSelectionMenuLabels
+import org.inkstead.app.selection.selectionTools
 import org.inkstead.app.slides.SlidesPdf
 import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
@@ -477,6 +483,15 @@ private fun NoteEditor(
             refreshHistory()
         }
         value = next
+    }
+
+    // UI-28: Look up, Translate and Search the web in the text's menu; a translation may replace the selection, which
+    // is the person's own text. Search the web asks first.
+    var selectionTool by remember { mutableStateOf<SelectionToolCall?>(null) }
+    val toolLabels = rememberSelectionMenuLabels()
+    val toolsMenu = Modifier.selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+        val at = value
+        selectionTool = SelectionToolCall(kind, text) { translated -> onValueChange(SelectionText.replaced(at, translated)) }
     }
 
     /**
@@ -959,7 +974,8 @@ private fun NoteEditor(
                                         modifier = Modifier
                                             .widthIn(max = 720.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                            .then(toolsMenu),
                                     )
                                 }
                             } else {
@@ -1000,6 +1016,7 @@ private fun NoteEditor(
                                     .fillMaxWidth()
                                     .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
                                     .focusRequester(focus)
+                                    .then(toolsMenu)
                                     .testTag("noteText"),
                                 )
                             }
@@ -1121,6 +1138,7 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+        SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
 
         if (showsHistory) {
             VersionHistoryDialog(

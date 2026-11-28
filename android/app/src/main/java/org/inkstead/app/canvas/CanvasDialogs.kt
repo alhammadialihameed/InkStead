@@ -69,6 +69,12 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
+import org.inkstead.app.selection.DeviceTranslator
+import org.inkstead.app.selection.SelectionText
+import org.inkstead.app.selection.SelectionToolCall
+import org.inkstead.app.selection.SelectionToolsHost
+import org.inkstead.app.selection.rememberSelectionMenuLabels
+import org.inkstead.app.selection.selectionTools
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
@@ -97,6 +103,12 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
     }
     fun apply(r: TextEdits.Result) = set(TextFieldValue(r.text, TextRange(r.selStart, r.selEnd)))
     val shortcuts = canvas.state.prefs.markdownShortcuts
+    // UI-28: Look up, Translate and Search the web in the field's text menu; a translation may replace the
+    // selection, which is the person's own text.
+    var tool by remember(target) { mutableStateOf<SelectionToolCall?>(null) }
+    val toolLabels = rememberSelectionMenuLabels()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SelectionToolsHost(tool, onDone = { tool = null }, onMessage = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() })
     CvCard(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("textBoxEditor"), radius = 18.dp) {
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             // Done stays in view on a narrow phone; the format buttons scroll beside it.
@@ -140,6 +152,10 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     .border(1.dp, ink.outline, RoundedCornerShape(10.dp))
                     .padding(Spacing.s3)
                     .focusRequester(focus)
+                    .selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+                        val at = value
+                        tool = SelectionToolCall(kind, text) { translated -> set(SelectionText.replaced(at, translated)) }
+                    }
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || o?.kind != ObjectKind.Table || target.cell == null) return@onPreviewKeyEvent false
                         canvas.tableTab(target, back = e.isShiftPressed)

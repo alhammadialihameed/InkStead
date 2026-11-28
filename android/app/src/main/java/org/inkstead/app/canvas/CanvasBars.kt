@@ -101,6 +101,11 @@ class SelectionActions(
     val onAsk: (() -> Unit)? = null,
     /** Ask's card is open: the action is drawn on. */
     val askOn: Boolean = false,
+    /**
+     * Look up, Translate and Search the web on the selected handwriting (UI-28, f3-m12), read on the device first;
+     * null without strokes.
+     */
+    val onSelectionTool: ((org.inkstead.app.selection.SelectionTool) -> Unit)? = null,
 )
 
 /**
@@ -283,6 +288,12 @@ private fun MoreActions(
         // formula read from ink (Formula T6), Edit text for a text box.
         actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        // UI-28: the handwriting looked up, translated or searched, after the selection's own (as HarmonyOS #890).
+        actions.onSelectionTool?.let { tool ->
+            add(R.string.reader_look_up to { tool(org.inkstead.app.selection.SelectionTool.LookUp) })
+            add(R.string.sel_translate to { tool(org.inkstead.app.selection.SelectionTool.Translate) })
+            add(R.string.sel_search_web to { tool(org.inkstead.app.selection.SelectionTool.SearchWeb) })
+        }
         // The prototype's two columns next: Straighten lines, Insert space above, Convert to
         // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })

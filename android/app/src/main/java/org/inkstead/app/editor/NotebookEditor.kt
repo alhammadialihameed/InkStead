@@ -281,6 +281,8 @@ fun NotebookEditorScreen(
     var selectionAsk by remember { mutableStateOf<org.inkstead.app.ai.AskState?>(null) }
     var askAnswerAt by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val askScope = rememberCoroutineScope()
+    // UI-28: Look up, Translate or Search the web asked from the lasso.
+    var selectionTool by remember { mutableStateOf<org.inkstead.app.selection.SelectionToolCall?>(null) }
     // Flow 14: the note's views (S5, S6), beside the page on a tablet, a sheet on a phone.
     var viewsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The panel on top while the end panels lie over the page (600–839 dp): the last one opened.
@@ -1511,6 +1513,25 @@ fun NotebookEditorScreen(
                                                         null
                                                     },
                                                     askOn = selectionAsk != null,
+                                                    // UI-28: the handwriting read on the device, as Ask reads it. It isn't typed text, so a
+                                                    // translation has no Replace.
+                                                    onSelectionTool = if (sel.ids.isEmpty()) {
+                                                        null
+                                                    } else {
+                                                        { tool ->
+                                                            val handle = controller.pageHandle
+                                                            askScope.launch {
+                                                                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    runCatching { handle.readStrokes(sel.ids) }.getOrNull()
+                                                                }.orEmpty().trim()
+                                                                if (text.isEmpty()) {
+                                                                    show(context.getString(R.string.sel_no_handwriting))
+                                                                } else {
+                                                                    selectionTool = org.inkstead.app.selection.SelectionToolCall(tool, text)
+                                                                }
+                                                            }
+                                                        }
+                                                    },
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
                                                     },
@@ -1909,6 +1930,7 @@ fun NotebookEditorScreen(
                 },
             )
         }
+        org.inkstead.app.selection.SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { show(it) })
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.
             val target = org.inkstead.app.ai.AiLogic.linkOf(p)

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- UI-28: look up, translate and search the web from a selection (f3-m12), as Apple #864 and HarmonyOS #890. -->
+<resources>
+    <string name="sel_translate">Vertalen</string>
+    <string name="sel_search_web">Zoek op het web</string>
+    <string name="sel_lookup_text">Zoek het op in een app die woorden uitlegt, of op het web. Het web vraagt eerst.</string>
+    <string name="sel_failed">Dat ging niet open.</string>
+    <string name="sel_no_translator">Er staat geen vertaalapp op dit apparaat.</string>
+    <string name="sel_translating">Vertalen op dit apparaat…</string>
+    <string name="sel_translate_meta">Vertaald op dit apparaat. Het is misschien niet precies.</string>
+    <string name="sel_translate_download_meta">Eén keer downloaden, daarna werkt het offline</string>
+    <string name="sel_translate_download">%1$s downloaden om op dit apparaat te vertalen? Ongeveer 30 MB.</string>
+    <string name="sel_download">Downloaden</string>
+    <string name="sel_translate_failed">Deze tekst kan niet op dit apparaat worden vertaald.</string>
+    <string name="sel_copy">Kopiëren</string>
+    <string name="sel_replace">Vervangen</string>
+    <string name="sel_copied">Vertaling gekopieerd</string>
+    <string name="sel_change_language">Andere taal</string>
+    <string name="sel_no_handwriting">Hier is geen handschrift te lezen</string>
+</resources>
