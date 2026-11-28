@@ -193,6 +193,9 @@ struct PresenceBar: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Capsule().fill(Color(argb: target.color)))
+            // The chip keeps its look; the tap area is 44 pt (HIG).
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(CLB.tr("Following \(target.name). Stop following")))
@@ -256,7 +259,8 @@ struct MountRow: View {
                     .foregroundStyle(colors.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: mount.name).font(.body.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
-                    Text(isHere ? CLB.tr("Shared") : CLB.tr("Shared, not on this iPad"))
+                    Text(isHere ? CLB.tr("Shared")
+                         : UIDevice.current.userInterfaceIdiom == .pad ? CLB.tr("Shared, not on this iPad") : CLB.tr("Shared, not on this iPhone"))
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }

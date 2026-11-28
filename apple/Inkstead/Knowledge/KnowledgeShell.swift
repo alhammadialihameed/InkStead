@@ -94,7 +94,7 @@ struct SavedTaskViewRows: View {
                 .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 .padding(.leading, Tokens.Spacing.s3 + Tokens.Spacing.s6)
                 .padding(.trailing, Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(isSelected ? colors.surfaceRaised : Color.clear))
                 .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
@@ -117,15 +117,16 @@ struct KnowledgeSidebarBlock: View {
             // One symbol for one meaning: Today is the calendar, as the iPhone's Today tab (#772).
             row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar")
             // Saved task views sit under Tasks (SavedTaskViewRows).
-            row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
-            row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")
+            // A file's name on screen; VoiceOver says what it is, then the name (audit: "todo.txt" is not readable).
+            row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark", spoken: KL.tr("To-do list file"))
+            row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar", spoken: KL.tr("Calendar file"))
         }
     }
 
     /// The icon's slot grows with the text, so a large icon never covers the name.
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
-    private func row(_ place: String, title: String, icon: String) -> some View {
+    private func row(_ place: String, title: String, icon: String, spoken: String? = nil) -> some View {
         let isSelected = selection == .knowledge(place)
         return InkTapArea { onSelect(.knowledge(place)) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
@@ -140,6 +141,8 @@ struct KnowledgeSidebarBlock: View {
                 .fill(isSelected ? colors.surfaceRaised : Color.clear))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
+        .accessibilityLabel(Text(verbatim: spoken ?? title))
+        .accessibilityValue(Text(verbatim: spoken == nil ? "" : title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.knowledge.\(place)")
     }

@@ -34,6 +34,27 @@ final class EditorFlow2Tests: XCTestCase {
         XCTAssertEqual(model.contextLine, "Page 2 of 2", "a notebook at the top has the page alone")
     }
 
+    /// While the flow scrolls, the title bar names the page in view, as the corner chip does; when the scroll rests
+    /// there, that page is live and the line stays the same (Duo cover: "Page 2 of 5" beside "4 / 5").
+    func testTheContextLineFollowsThePageInViewWhileTheFlowScrolls() {
+        model.addPage(template: "lined", position: .atEnd)
+        model.addPage(template: "lined", position: .atEnd)
+        model.go(to: 0)
+        XCTAssertEqual(model.contextLine, "Page 1 of 3")
+        model.canvasFlowVisiblePage(model.pages[2].id)
+        XCTAssertEqual(model.contextLine, "Page 3 of 3", "the title lags the page in view")
+        model.canvasFlowVisiblePage(model.pages[1].id)
+        XCTAssertEqual(model.contextLine, "Page 2 of 3")
+        // The scroll rests on page 2: it becomes live, and the line doesn't change.
+        model.go(to: 1)
+        XCTAssertNil(model.visiblePageIndex)
+        XCTAssertEqual(model.contextLine, "Page 2 of 3")
+        // Back in view of the live page: nothing left to override.
+        model.canvasFlowVisiblePage(model.pages[2].id)
+        model.canvasFlowVisiblePage(model.pages[1].id)
+        XCTAssertNil(model.visiblePageIndex)
+    }
+
     func testNotebookInfoSaysWhatTheAppKnows() {
         model.addPage(template: "grid", position: .atEnd)
         model.notebookPath = "School/Physics lab.inkstead"

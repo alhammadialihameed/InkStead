@@ -181,15 +181,18 @@ private struct NoteCard: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
+                    // The page's first lines drawn small, as a picture of the page (HIG: 11 pt is the smallest text):
+                    // art, not text to read, so VoiceOver skips them; the name says what the card is.
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line)
                             .font(.system(size: 10))
                             .foregroundStyle(colors.onSurfaceMuted)
                             .lineLimit(3)
+                            .accessibilityHidden(true)
                     }
                     if !tags.isEmpty {
                         Text(verbatim: tags.joined(separator: " "))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.accent)
                             .lineLimit(wrappingAtLargeSizes: 1)
                     }
@@ -519,7 +522,8 @@ struct RecentTile: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(width: min(max(width, 236), 440))
+        // Never wider than most of the shelf: at the accessibility sizes a 440 pt tile was wider than an iPhone.
+        .containerRelativeFrame(.horizontal) { length, _ in min(max(width, 236), 440, length * 0.85) }
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised)
         )

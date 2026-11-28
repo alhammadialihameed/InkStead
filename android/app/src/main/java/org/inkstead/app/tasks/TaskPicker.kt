@@ -280,8 +280,8 @@ private fun QuickDays(today: LocalDate, firstDay: DayOfWeek, selected: LocalDate
         days.forEachIndexed { i, d ->
             Option(selected = selected == d, tag = tags[i], modifier = Modifier.widthIn(min = 92.dp), onClick = { onPick(d) }) { color ->
                 Column {
-                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
-                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1)
+                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -384,7 +384,8 @@ private fun PriorityRow(model: TaskPickerModel, onChange: (TaskPickerModel) -> U
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
         SmallCaps(stringResource(R.string.kb_priority))
         val choices = TaskPickerModel.priorityChoices
-        val labels = listOf(R.string.kb_none, R.string.kb_priority_high, R.string.kb_priority_medium, R.string.kb_priority_low)
+        // T1 (Ali 2026-11-27): todo.txt letters on every source (A high, B medium, C low); the file keeps its own syntax.
+        val labels = listOf(R.string.kb_none, R.string.kb_priority_a, R.string.kb_priority_b, R.string.kb_priority_c)
         val current = choices.indexOf(TaskPickerModel.priorityChoice(model.priority))
         Segmented(labels.map { stringResource(it) }, current, tagPrefix = "priority", flags = choices.map { priorityColorOf(it) }) { i ->
             val pick = choices[i]

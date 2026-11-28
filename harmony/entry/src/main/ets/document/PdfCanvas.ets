@@ -62,6 +62,8 @@ export struct PdfCanvas {
   /** 'text', 'excerpt', a pen tool, 'eraser' or 'lasso'. */
   @Prop @Watch('onToolChange') tool: string = 'text';
   @Prop color: string = INK_BLACK_CORE;
+  /** Flow 4 P1 (Ali, 26 Nov 2026): the pen a stylus writes with while reading (tool 'text'); the stylus writes in every mode. */
+  @Prop readingPen: string = 'ballpoint';
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
@@ -712,7 +714,9 @@ export struct PdfCanvas {
     this.penDown = isPen;
     this.drawStartNs = event.timestamp;
     this.points = [];
-    switch (this.tool) {
+    // A stylus writes even while reading; a finger selects text there.
+    const tool = isPen && this.tool === 'text' ? this.readingPen : this.tool;
+    switch (tool) {
       case 'text': {
         this.clearTextSelection(false);
         const runs = this.session()?.pageText(hit.page) ?? [];
@@ -756,7 +760,7 @@ export struct PdfCanvas {
       default:
         this.mode = Mode.Ink;
         this.session()?.strokes(hit.page);
-        this.style = { tool: this.tool as PenTool, color: this.color, width: this.penWidth };
+        this.style = { tool: tool as PenTool, color: this.color, width: this.penWidth };
         this.points.push(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure));
         break;
     }
@@ -1205,7 +1209,7 @@ export struct PdfCanvas {
 }
 
 /** The id of a form field's control, for Next and tests. */
-function pdfFieldId(field: FormField): string {
+export function pdfFieldId(field: FormField): string {
   return `pdfField-${field.id}`;
 }
 

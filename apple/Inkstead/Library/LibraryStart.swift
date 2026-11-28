@@ -210,6 +210,8 @@ private struct QuickActionCard: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The icon's square grows with the text (HIG: Dynamic Type).
+    @ScaledMetric(relativeTo: .callout) private var badge: CGFloat = 40
 
     init(title: LocalizedStringKey, meta: LocalizedStringKey, systemImage: String, tint: Color, ink: Color, identifier: String,
          action: @escaping () -> Void) {
@@ -230,9 +232,9 @@ private struct QuickActionCard: View {
         InkTapArea(action: action) {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 19, weight: .medium))
+                    .font(.title3.weight(.medium))
                     .foregroundStyle(ink)
-                    .frame(width: 40, height: 40)
+                    .frame(width: badge, height: badge)
                     .background(tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -275,6 +277,8 @@ private struct StartStep: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The step's circle grows with the text (HIG: Dynamic Type).
+    @ScaledMetric(relativeTo: .footnote) private var circle: CGFloat = 28
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -285,15 +289,15 @@ private struct StartStep: View {
                 Group {
                     if isDone {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(colors.onAccent)
-                            .frame(width: 28, height: 28)
+                            .frame(width: circle, height: circle)
                             .background(Circle().fill(colors.accent))
                     } else {
                         Text(number, format: .number)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .frame(width: 28, height: 28)
+                            .frame(width: circle, height: circle)
                             .background(Circle().strokeBorder(colors.outlineStrong, lineWidth: 2))
                     }
                 }

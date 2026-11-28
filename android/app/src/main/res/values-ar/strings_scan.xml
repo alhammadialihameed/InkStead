@@ -29,7 +29,7 @@
     <string name="scan_back">رجوع</string>
     <string name="scan_hint">اجعل الصفحة كلها في الإطار، أو التقطها واقصصها بيدك.</string>
     <string name="scan_own_camera">لا يوجد في هذا الجهاز اللوحي ماسح للنظام، لذا يستخدم Inkstead ماسحه الخاص.</string>
-    <string name="scan_no_camera">لا توجد كاميرا في هذا الجهاز. استورد صورة أو ملف PDF بدلًا من ذلك.</string>
+    <string name="scan_no_camera">لا يحتوي هذا الجهاز على كاميرا للمستندات. استورد صورة أو ملف PDF للصفحات بدلًا من ذلك.</string>
     <string name="scan_capture_failed">تعذّر التقاط الصورة. حاول مرة أخرى.</string>
 
     <string name="scan_denied_title">الوصول إلى الكاميرا متوقف</string>
@@ -193,4 +193,26 @@
         <item quantity="many">جارٍ التعرّف على النص في %1$d صفحة</item>
         <item quantity="other">جارٍ التعرّف على النص في %1$d صفحة</item>
     </plurals>
+    <string name="scan_no_pages_detail">أضف صفحات بالكاميرا، أو ألغِ المسح.</string>
+    <string name="scan_last_deleted">حُذفت الصفحة الأخيرة</string>
+    <string name="scan_no_camera_title">لا توجد ماسحة بالكاميرا هنا</string>
+    <string name="scan_move_left">تحريك لليسار</string>
+    <string name="scan_move_right">تحريك لليمين</string>
+    <plurals name="scan_ocr_skipped">
+        <item quantity="zero">لم تُتخطَّ أي صفحة.</item>
+        <item quantity="one">تعذّرت قراءة صفحة واحدة فتُخطّيت.</item>
+        <item quantity="two">تعذّرت قراءة صفحتين فتُخطّيتا.</item>
+        <item quantity="few">تعذّرت قراءة %d صفحات فتُخطّيت.</item>
+        <item quantity="many">تعذّرت قراءة %d صفحةً فتُخطّيت.</item>
+        <item quantity="other">تعذّرت قراءة %d صفحة فتُخطّيت.</item>
+    </plurals>
+    <string name="scan_lang_automatic">تلقائي (%1$s)</string>
+    <string name="scan_start_title">امسح الصفحات بالكاميرا</string>
+    <string name="scan_start_point1">التقط كل صفحة، ثم اضبط قصّها بيدك</string>
+    <string name="scan_start_point2">يُتعرَّف على النص على هذا الجهاز اللوحي فيجده البحث</string>
+    <string name="scan_start_point3">تبقى الصفحات على هذا الجهاز اللوحي حتى تزامنها</string>
+    <string name="scan_start_continue">متابعة</string>
+    <string name="scan_start_body">سيطلب Inkstead الكاميرا الآن. تعمل الكاميرا أثناء المسح فقط.</string>
+    <string name="scan_start_point2_phone">يُتعرَّف على النص على هذا الهاتف فيجده البحث</string>
+    <string name="scan_start_point3_phone">تبقى الصفحات على هذا الهاتف حتى تزامنها</string>
 </resources>

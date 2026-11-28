@@ -105,6 +105,8 @@ public struct InkNewLabel: View {
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 2)
             .background(Capsule().fill(TagChipTokens.newFill(colors)))
+            // A one-word pill keeps its word whole; the row around it wraps.
+            .fixedSize()
     }
 }
 
