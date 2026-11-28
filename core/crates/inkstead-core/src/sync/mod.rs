@@ -356,10 +356,24 @@ impl Library {
         let Some(dir) = self.data_dir() else {
             return Ok(());
         };
-        let Some(cfg) = SyncConfig::load(&dir)? else {
-            return Ok(());
+        let cfg = match SyncConfig::load(&dir) {
+            Ok(Some(cfg)) => cfg,
+            Ok(None) => return Ok(()),
+            // The keystore lost this device's keys (ADR 0002): the library opens without sync, and the status and
+            // `sync_secrets_missing` tell the app to offer the recovery code. No new keys are made.
+            Err(Error::SecretsMissing) => return Ok(()),
+            Err(e) => return Err(e),
         };
         self.start_engine(dir, cfg)
+    }
+
+    /// This library is set up to sync but this device's keys are gone from the keystore (it was reset): the app
+    /// offers to rejoin with the recovery code (ADR 0002).
+    pub fn sync_secrets_missing(&self) -> bool {
+        self.sync_engine().is_none()
+            && self
+                .data_dir()
+                .is_some_and(|dir| matches!(SyncConfig::load(&dir), Err(Error::SecretsMissing)))
     }
 
     fn start_engine(self: &Arc<Self>, dir: PathBuf, cfg: SyncConfig) -> Result<()> {
@@ -401,6 +415,11 @@ impl Library {
     pub fn sync_status(&self) -> SyncStatus {
         match self.sync_engine() {
             Some(engine) => engine.status(),
+            None if self.sync_secrets_missing() => SyncStatus {
+                state: SyncState::Error,
+                message: Some(Error::SecretsMissing.to_string()),
+                ..transport::status_off()
+            },
             None => transport::status_off(),
         }
     }

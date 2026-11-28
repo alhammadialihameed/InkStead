@@ -464,4 +464,25 @@ mod secret_store_tests {
         assert!(same_secrets(&loaded, &cfg));
         assert_eq!(file_json(&dir)["device_seed"], b64_encode(&cfg.device_seed));
     }
+
+    #[test]
+    fn a_library_whose_keys_are_gone_still_opens_and_says_so() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("library");
+        let app = tmp.path().join("app");
+        let options = || crate::library::OpenOptions {
+            app_data_dir: Some(app.clone()),
+            ..Default::default()
+        };
+        let lib = crate::library::Library::open_shared(&root, options()).unwrap();
+        let dir = lib.data_dir().unwrap();
+        drop(lib);
+        // Saved through a keystore that has since been reset: the file holds no keys, and no keystore has them.
+        config().save_with(&dir, Some(&MemoryStore::default())).unwrap();
+
+        let lib = crate::library::Library::open_shared(&root, options()).unwrap();
+        assert!(lib.sync_secrets_missing(), "the app is not told to offer the recovery code");
+        assert_eq!(lib.sync_status().state, crate::sync::SyncState::Error);
+        assert_eq!(file_json(&dir)["device_seed"], "", "keys were made up");
+    }
 }
