@@ -602,6 +602,9 @@ class InkRepository(
     /** The WebDAV folder and user name the open library syncs through, or null. */
     suspend fun webDavAccount(): Pair<String, String>? = io { webDavSyncAccount() }
 
+    /** WebDAV folder sync stopped on a plain-http address outside the person's own network (#877). */
+    suspend fun webDavNeedsHttps(): Boolean = io { this.webDavNeedsHttps() }
+
     /** Joins the library that syncs through this WebDAV folder; then [finishJoin] as usual. */
     suspend fun startJoinFromWebDav(url: String, user: String, password: String, deviceName: String): Joining =
         beginJoin { dir -> core.startJoinFromWebDav(url.trim(), user.trim(), password, dir, keysDir(), deviceName, SYNC_PLATFORM) }

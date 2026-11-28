@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.encryption.EncryptionException
 import org.inkstead.app.encryption.EncryptionFailure
+import org.inkstead.app.library.isInsecureTransport
 
 /** What went wrong, for the screen to word. */
 sealed interface BackupProblem {
@@ -21,6 +22,9 @@ sealed interface BackupProblem {
 
     /** The password for encrypted notes (or recovery code) does not open the backup. */
     data object WrongPassword : BackupProblem
+
+    /** A plain http:// address outside the person's own network (#877): the form offers "Edit address". */
+    data object NeedsHttps : BackupProblem
 
     /** The core failed without a message. */
     data object Unknown : BackupProblem
@@ -314,6 +318,8 @@ class BackupModel(
     private fun problem(e: Throwable): BackupProblem =
         if (e is EncryptionException && e.failure == EncryptionFailure.WrongPassword) {
             BackupProblem.WrongPassword
+        } else if (e.isInsecureTransport()) {
+            BackupProblem.NeedsHttps
         } else {
             BackupText.error(e.message)?.let { BackupProblem.Message(it) } ?: BackupProblem.Unknown
         }

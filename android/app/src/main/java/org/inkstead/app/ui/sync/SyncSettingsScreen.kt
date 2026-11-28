@@ -102,6 +102,7 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
 import org.inkstead.inkdesign.QrPairingTokens
+import org.inkstead.app.library.isInsecureTransport
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -611,7 +612,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     // tick as they happen.
     val left: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            if (failure != null && !connecting && !added && waiting == null) {
+            // #877: a plain-http WebDAV address shows under its form, with "Edit address".
+            if (failure != null && !failure.isInsecureTransport() && !connecting && !added && waiting == null) {
                 val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
                     org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
                     org.inkstead.app.library.SyncErrors.Kind.WrongWords -> stringResource(R.string.join_words_wrong)
@@ -806,14 +808,16 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         modifier = Modifier.padding(top = Spacing.s3),
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
-    JoinThroughWebDav(onSignedIn = ::joinThroughWebDav)
+    JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
 }
 
 /** "Continue with WebDAV or Nextcloud" on the join page (SYN-19). */
 @Composable
-private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
+private fun JoinThroughWebDav(needsHttps: Boolean, onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
     val ink = LocalInkColors.current
     var open by remember { mutableStateOf(false) }
+    // Refused for plain http (#877): the form opens again, with "Edit address".
+    LaunchedEffect(needsHttps) { if (needsHttps) open = true }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
         InkButton(stringResource(R.string.join_webdav_button), { open = !open }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("joinWebdav"))
         if (open) {
@@ -828,6 +832,7 @@ private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredent
                 busy = false,
                 problem = null,
                 tagPrefix = "joinWebdav",
+                needsHttps = needsHttps,
                 onSignedIn = onSignedIn,
             )
         }
