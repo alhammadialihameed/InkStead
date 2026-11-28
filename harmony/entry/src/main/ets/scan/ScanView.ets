@@ -53,6 +53,8 @@ export struct ScanView {
   @State stageH: number = 0;
   @State saveOpen: boolean = false;
   @State discardOpen: boolean = false;
+  /** The crop corner the nudge bar moves (-1: none). */
+  @State nudgeCorner: number = -1;
   @State dest: ScanDestination = 'pdf';
   @State name: string = '';
   @State recognize: boolean = true;
@@ -522,6 +524,11 @@ export struct ScanView {
         .justifyContent(FlexAlign.Center)
         .position({ x: this.toStage(q)[0] - 22, y: this.toStage(q)[1] - 22 })
         .accessibilityText(this.fmt($r('app.string.sc_corner'), i + 1, 0))
+        .accessibilityDescription($r('app.string.sc_corner_nudge_hint'))
+        // Flow 10 bug: a corner can't be dragged with a screen reader; a tap picks it for the nudge bar.
+        .onClick(() => {
+          this.nudgeCorner = i;
+        })
         .gesture(PanGesture({ distance: 1 })
           .onActionStart(() => {
             this.dragStart = new ScanPoint(this.draft[i].x, this.draft[i].y);
@@ -532,6 +539,9 @@ export struct ScanView {
           }))
         .id('scanCorner' + i)
       }, (q: ScanPoint, i: number) => i + ':' + q.x + ',' + q.y)
+      if (this.nudgeCorner >= 0 && this.nudgeCorner < this.draft.length) {
+        this.nudgeBar()
+      }
       Text(this.fmt($r('app.string.sc_crop_hint'), this.sel + 1, this.pages.length))
         .fontSize(TypeSize.subhead)
         .fontColor(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
@@ -673,6 +683,12 @@ export struct ScanView {
             this.phase = 'scanner';
           })
           this.toolButton(IconPaths.trash, $r('app.string.sc_delete'), 'scanDelete', () => {
+            // Flow 10 bug (as on Android): deleting the last page relaunched the camera, and cancelling that lost the
+            // scan with no way back. The last page asks the Discard question instead; Keep keeps it.
+            if (this.pages.length <= 1) {
+              this.discardOpen = true;
+              return;
+            }
             const count = this.pages.length;
             this.pages = deletePage(this.pages, this.sel);
             this.sel = selectionAfterDelete(this.sel, count);
@@ -1089,6 +1105,48 @@ export struct ScanView {
     .padding(Spacing.s6)
     .backgroundColor(this.c().scrim)
     .id('scanNotePicker')
+  }
+
+  /** Up, Down, Left and Right move the picked corner a little (1 % of the page); Done ends it. */
+  @Builder
+  nudgeBar() {
+    Row({ space: Spacing.s1 }) {
+      Text(this.fmt($r('app.string.sc_corner'), this.nudgeCorner + 1, 0))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurface)
+        .padding({ left: Spacing.s2, right: Spacing.s2 })
+      InkToolbarButton({ icon: IconPaths.arrowUp, label: $r('app.string.sc_corner_up'), controlId: 'cornerUp',
+        onTap: () => this.nudge(0, -0.01) })
+      InkToolbarButton({ icon: IconPaths.arrowDown, label: $r('app.string.sc_corner_down'), controlId: 'cornerDown',
+        onTap: () => this.nudge(0, 0.01) })
+      InkToolbarButton({ icon: IconPaths.back, label: $r('app.string.sc_corner_left'), controlId: 'cornerLeft',
+        onTap: () => this.nudge(-0.01, 0) })
+      InkToolbarButton({ icon: IconPaths.chevronRight, label: $r('app.string.sc_corner_right'), controlId: 'cornerRight',
+        onTap: () => this.nudge(0.01, 0) })
+      InkButton({
+        label: $r('app.string.done'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'cornerDone',
+        onTap: () => {
+          this.nudgeCorner = -1;
+        }
+      })
+    }
+    .padding(Spacing.s1)
+    .borderRadius(Radius.full)
+    .backgroundColor(this.c().surfaceRaised)
+    .position({ x: '50%', y: '100%' })
+    .markAnchor({ x: '50%', y: 64 })
+    .id('scanNudgeBar')
+  }
+
+  private nudge(dx: number, dy: number): void {
+    const i = this.nudgeCorner;
+    const q = this.draft[i];
+    if (q === undefined) {
+      return;
+    }
+    this.draft = moveCorner(this.draft, i, q.x + dx, q.y + dy);
   }
 
   @Builder
