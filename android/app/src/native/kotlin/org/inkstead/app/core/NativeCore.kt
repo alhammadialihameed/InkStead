@@ -55,6 +55,9 @@ import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.setSecretStore as ffiSetSecretStore
+import org.inkstead.core.SecretRead as FfiSecretRead
+import org.inkstead.core.SecretStore as FfiSecretStore
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.imageEmbedAt as ffiImageEmbedAt
@@ -173,6 +176,9 @@ object NativeCore : InkCore {
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
 
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
+
+    override fun setSecretStore(store: org.inkstead.app.sync.DeviceSecretStore?) =
+        ffiSetSecretStore(store?.let(::CoreSecretStore))
 
     override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }
 
@@ -296,7 +302,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
         )
     }
 
-    override fun syncStatus(): SyncStatus = lib.syncStatus().toApp()
+    // ADR 0002: the keys gone from the Keystore (offer the recovery code) or not readable yet.
+    override fun syncStatus(): SyncStatus = lib.syncStatus().toApp().copy(
+        secretsMissing = lib.syncSecretsMissing(),
+        secretsUnavailable = lib.syncSecretsUnavailable(),
+    )
 
     override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus =
         lib.enableSync(serverUrl, deviceName, platform).toApp()
@@ -372,6 +382,19 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun webDavSyncAccount(): Pair<String, String>? = lib.webdavSyncAccount()?.let { it.url to it.user }
 
     override fun disableWebDavSync() = lib.disableCloudSync(FfiCloudProvider.WEB_DAV)
+}
+
+/** The core's SecretStore on the app's Keystore store (ADR 0002). */
+private class CoreSecretStore(private val store: org.inkstead.app.sync.DeviceSecretStore) : FfiSecretStore {
+    override fun get(name: String): FfiSecretRead = when (val read = store.get(name)) {
+        is org.inkstead.app.sync.SecretRead.Found -> FfiSecretRead.Found(read.value)
+        org.inkstead.app.sync.SecretRead.NotFound -> FfiSecretRead.NotFound
+        org.inkstead.app.sync.SecretRead.Unavailable -> FfiSecretRead.Unavailable
+    }
+
+    override fun set(name: String, value: ByteArray): Boolean = store.set(name, value)
+
+    override fun remove(name: String) = store.remove(name)
 }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {

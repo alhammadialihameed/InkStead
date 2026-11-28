@@ -116,6 +116,12 @@ interface InkCore {
 
     /** The YAML front matter as key and value pairs. */
     fun noteProperties(text: String): List<NoteProperty>
+
+    /**
+     * Gives the core the device's keystore for the sync keys and cloud accounts (ADR 0002), or with
+     * null goes back to files. Once, before any library opens; nothing with the stub.
+     */
+    fun setSecretStore(store: org.inkstead.app.sync.DeviceSecretStore?) = Unit
 }
 
 /** A join waiting for the user of the other device (SYN-06). */
