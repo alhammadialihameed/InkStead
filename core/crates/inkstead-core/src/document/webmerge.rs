@@ -95,7 +95,10 @@ fn blocks(body: &str) -> Vec<Block<'_>> {
         if rest.is_empty() {
             break;
         }
-        let end = rest.find("\n\n").unwrap_or(rest.len());
+        // The last paragraph ends before the final newlines, which are its gap.
+        let end = rest
+            .find("\n\n")
+            .unwrap_or_else(|| rest.trim_end_matches('\n').len());
         let text = &rest[..end];
         let after = &rest[end..];
         let gap_len = after.len() - after.trim_start_matches('\n').len();
@@ -372,6 +375,11 @@ mod tests {
         format!("{FRONT}{body}")
     }
 
+    /// The note after a merge: the fresh fetch's `saved` date.
+    fn merged(body: &str) -> String {
+        note(body).replace("2026-11-01", "2026-11-28")
+    }
+
     fn page(body: &str) -> String {
         format!("{FRESH_FRONT}{body}")
     }
@@ -420,7 +428,7 @@ mod tests {
         assert_eq!(r.unplaced_highlights, 0);
         assert_eq!(
             r.text,
-            note("Ribosomes ==build proteins== from amino acids in the cell's cytoplasm.\n")
+            merged("Ribosomes ==build proteins== from amino acids in the cell's cytoplasm.\n")
         );
     }
 
@@ -434,7 +442,7 @@ mod tests {
         assert_eq!(r.unplaced_highlights, 1);
         assert_eq!(
             r.text,
-            note(
+            merged(
                 "Ribosomes build proteins from peptides in the cytoplasm today.\n\n\
                  Ribosomes build proteins from ==amino acids== in the cytoplasm today.\n"
             )
@@ -450,7 +458,7 @@ mod tests {
         assert_eq!(r.added, 1);
         assert_eq!(
             r.text,
-            note("# Cells\n\nFirst part.\n\nA new middle part.\n\nLast part.\n")
+            merged("# Cells\n\nFirst part.\n\nA new middle part.\n\nLast part.\n")
         );
     }
 

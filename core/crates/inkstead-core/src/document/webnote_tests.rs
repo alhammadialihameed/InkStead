@@ -451,16 +451,18 @@ fn update_the_note_merges_only_the_changed_paragraphs() {
 #[test]
 fn update_the_note_drops_unmarked_paragraphs_the_page_removed() {
     let (_dir, lib) = library();
-    let p1 = "The nucleus holds the DNA of the cell and controls what the cell does every day.";
-    let p2 = "Mitochondria make the energy that the cell needs to grow and divide.";
-    let p3 = "Ribosomes build proteins from amino acids that float in the cytoplasm of every cell.";
+    // Long enough that the page alone has a readable part (MIN_TEXT).
+    let p1 = "The nucleus holds the DNA of the cell and controls what the cell does every day, from growth to division.";
+    let p2 = "Mitochondria make the energy that the cell needs to grow and divide, and they keep their own small DNA.";
+    let p3 = "Ribosomes build proteins from amino acids that float in the cytoplasm of every cell in the body.";
+    let p4 = "The membrane around the cell decides what goes in and what comes out, and it keeps the inside stable.";
     let page = |ps: &[&str]| {
         let body: String = ps.iter().map(|p| format!("<p>{p}</p>")).collect();
         format!(
             "<html><head><title>Cells</title></head><body><article><h1>Cells</h1>{body}</article></body></html>"
         )
     };
-    let old = page(&[p1, p2, p3]);
+    let old = page(&[p1, p2, p3, p4]);
     let web = Saved::new(&[("https://cells.example/d", old.as_bytes(), "text/html")]);
     let saved = lib
         .save_web_note("https://cells.example/d", "", false, &web)
@@ -473,12 +475,14 @@ fn update_the_note_drops_unmarked_paragraphs_the_page_removed() {
             .replace("Ribosomes build", "Ribosomes ==build=="),
     );
 
-    let new = page(&[p1]);
+    // The page drops p2 and p3.
+    let new = page(&[p1, p4]);
     let web = Saved::new(&[("https://cells.example/d", new.as_bytes(), "text/html")]);
     let r = lib.merge_web_note(&saved.path, false, &web).unwrap();
     assert_eq!((r.removed, r.kept), (1, 1), "{}", r.text);
     assert!(!r.text.contains("Mitochondria"));
     assert!(r.text.contains("Ribosomes ==build=="));
+    assert!(r.text.contains("The membrane around the cell"));
 }
 
 /// The fetched paragraphs stay while a web note is in the trash (Restore
@@ -486,8 +490,10 @@ fn update_the_note_drops_unmarked_paragraphs_the_page_removed() {
 #[test]
 fn the_fetched_paragraphs_go_only_when_the_note_is_deleted_for_good() {
     let (_dir, lib) = library();
+    // Long enough that the page has a readable part (MIN_TEXT).
     let html = "<html><head><title>Cells</title></head><body><article><h1>Cells</h1>\
-        <p>The nucleus holds the DNA of the cell and controls what the cell does every day.</p>\
+        <p>The nucleus holds the DNA of the cell and controls what the cell does every day, from growth to division.</p>\
+        <p>Mitochondria make the energy that the cell needs to grow and divide, and they keep their own small DNA.</p>\
         </article></body></html>";
     let web = Saved::new(&[("https://cells.example/t", html.as_bytes(), "text/html")]);
     let saved = lib
