@@ -393,9 +393,8 @@ fn notebook(lib: &Library) -> (String, crate::ids::NotebookId) {
 }
 
 fn page_count(lib: &Library, id: &crate::ids::NotebookId) -> usize {
-    super::lock(&lib.open_notebook_shared(id).unwrap())
-        .pages()
-        .len()
+    let book = lib.open_notebook_shared(id).unwrap();
+    super::lock(&book).pages().len()
 }
 
 #[test]
@@ -440,7 +439,8 @@ fn copy_to_a_notebook_without_a_page_adds_a_last_page() {
         .unwrap();
     assert!(copy.new_page);
     assert_eq!(page_count(&lib, &id), before + 1);
-    let last = super::lock(&lib.open_notebook_shared(&id).unwrap())
+    let shared = lib.open_notebook_shared(&id).unwrap();
+    let last = super::lock(&shared)
         .pages()
         .last()
         .unwrap()
@@ -459,10 +459,8 @@ fn copy_to_a_page_puts_the_box_on_that_page() {
     let (_d, lib, a, path) = setup();
     let view = make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
     let (book, id) = notebook(&lib);
-    let first = super::lock(&lib.open_notebook_shared(&id).unwrap()).pages()[0]
-        .id
-        .as_str()
-        .to_owned();
+    let shared = lib.open_notebook_shared(&id).unwrap();
+    let first = super::lock(&shared).pages()[0].id.as_str().to_owned();
     let before = page_count(&lib, &id);
     let copy = a
         .copy_view_to_note(&view, &book, Some(&first), Some("- One point"))

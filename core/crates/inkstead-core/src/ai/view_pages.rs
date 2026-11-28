@@ -146,7 +146,8 @@ impl Assistant {
             return Ok(Vec::new());
         };
         let id = NotebookId::parse(id).map_err(|e| AiError::Invalid(e.to_string()))?;
-        let pages = lock(&self.lib.open_notebook_shared(&id)?).pages();
+        let book = self.lib.open_notebook_shared(&id)?;
+        let pages = lock(&book).pages();
         let (_, mut segs) = self.sources_of(&item.path)?;
         // Text read from pictures on a page counts for that page too.
         segs.extend(self.media_of(&item).into_iter().flat_map(|m| m.segments));
@@ -251,7 +252,8 @@ impl Assistant {
                     .ok_or_else(|| AiError::Invalid("not a notebook".into()))?;
                 let id = NotebookId::parse(id).map_err(|e| AiError::Invalid(e.to_string()))?;
                 let book = self.lib.open_notebook_shared(&id)?;
-                self.copy_to_page(&book, page_id, &callout).map(Some)
+                self.copy_to_page(book.as_ref(), page_id, &callout)
+                    .map(Some)
             }
             _ => Err(AiError::Invalid(
                 "a view can be copied into a note or a notebook".into(),
@@ -261,7 +263,7 @@ impl Assistant {
 
     fn copy_to_page(
         &self,
-        book: &std::sync::Arc<std::sync::Mutex<crate::Notebook>>,
+        book: &std::sync::Mutex<crate::Notebook>,
         page_id: Option<&str>,
         callout: &str,
     ) -> Result<ViewCopy, AiError> {
