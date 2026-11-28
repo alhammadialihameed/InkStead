@@ -128,6 +128,20 @@ impl CloudFile {
         Self::load_with(dir, crate::secrets::current().as_deref())
     }
 
+    /// The accounts, to change and save: a keystore that lost them (reset) gives none, so the person can sign in to
+    /// a cloud again; one that cannot be read yet is an error, as saving would overwrite accounts that are still
+    /// there.
+    pub(crate) fn load_for_change(dir: &Path) -> Result<CloudFile> {
+        Self::for_change(Self::load(dir))
+    }
+
+    fn for_change(loaded: Result<CloudFile>) -> Result<CloudFile> {
+        match loaded {
+            Err(Error::SecretsMissing) => Ok(CloudFile::default()),
+            other => other,
+        }
+    }
+
     pub(crate) fn save(&self, dir: &Path) -> Result<()> {
         self.save_with(dir, crate::secrets::current().as_deref())
     }
@@ -938,7 +952,7 @@ impl Library {
             user: String::new(),
             password: String::new(),
         };
-        let mut file = CloudFile::load(&engine.data_dir)?;
+        let mut file = CloudFile::load_for_change(&engine.data_dir)?;
         file.upsert(account.clone());
         file.save(&engine.data_dir)?;
         engine
@@ -988,7 +1002,7 @@ impl Library {
             self.enable_sync("", name, platform)?;
         }
         let engine = self.engine_for_transports()?;
-        let mut file = CloudFile::load(&engine.data_dir)?;
+        let mut file = CloudFile::load_for_change(&engine.data_dir)?;
         let known = file
             .accounts
             .iter()
@@ -1064,7 +1078,7 @@ impl Library {
         }
         let engine = self.engine_for_transports()?;
         let provider = CloudProvider::WebDav;
-        let mut file = CloudFile::load(&engine.data_dir)?;
+        let mut file = CloudFile::load_for_change(&engine.data_dir)?;
         let same = file
             .accounts
             .iter()
@@ -1120,13 +1134,7 @@ impl Library {
                 }
             });
         }
-        let mut file = match CloudFile::load(&engine.data_dir) {
-            Ok(file) => file,
-            // The keystore lost the accounts: disconnecting starts the list over, so they can be connected again.
-            // (Not when it is only unreadable for now: that would overwrite accounts that are still there.)
-            Err(Error::SecretsMissing) => CloudFile::default(),
-            Err(e) => return Err(e),
-        };
+        let mut file = CloudFile::load_for_change(&engine.data_dir)?;
         file.accounts.retain(|a| a.provider != provider.key());
         file.save(&engine.data_dir)?;
         engine
@@ -1515,22 +1523,14 @@ mod tests {
             2
         );
 
-        // What connecting a third account does: load, add, save.
+        // What connecting a third account does: load for a change, add, save.
         let connect = || -> Result<()> {
-            let mut file = CloudFile::load_with(&dir, Some(&store))?;
+            let mut file = CloudFile::for_change(CloudFile::load_with(&dir, Some(&store)))?;
             file.upsert(account("dropbox"));
             file.save_with(&dir, Some(&store))
         };
 
-        store.forget.store(true, Ordering::SeqCst);
-        assert!(matches!(connect(), Err(Error::SecretsMissing)));
-        store.forget.store(false, Ordering::SeqCst);
-        assert_eq!(
-            item(&store).as_ref(),
-            Some(&kept),
-            "the other accounts were wiped"
-        );
-
+        // Locked (before the first unlock): refused, the accounts stay.
         store.locked.store(true, Ordering::SeqCst);
         assert!(matches!(connect(), Err(Error::SecretsUnavailable)));
         store.locked.store(false, Ordering::SeqCst);
@@ -1539,12 +1539,17 @@ mod tests {
             Some(&kept),
             "the other accounts were wiped"
         );
-        assert_eq!(
-            CloudFile::load_with(&dir, Some(&store))
-                .unwrap()
-                .accounts
-                .len(),
-            2
-        );
+
+        // Reset: the accounts are gone already, and signing in again works.
+        store.forget.store(true, Ordering::SeqCst);
+        assert!(matches!(
+            CloudFile::load_with(&dir, Some(&store)),
+            Err(Error::SecretsMissing)
+        ));
+        connect().unwrap();
+        store.forget.store(false, Ordering::SeqCst);
+        let accounts = CloudFile::load_with(&dir, Some(&store)).unwrap().accounts;
+        assert_eq!(accounts.len(), 1);
+        assert_eq!(accounts[0].provider, "dropbox");
     }
 }

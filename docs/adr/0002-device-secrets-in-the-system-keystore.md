@@ -29,9 +29,11 @@ secrets there: the Keychain on Apple, the Android Keystore, HUKS on HarmonyOS.
   never makes new keys there, which would orphan the library on the server and on the other devices.
 - **Locked is not lost.** The store answers found, not found, or unavailable. Unavailable (Apple:
   `errSecInteractionNotAllowed` before the first unlock) is `SecretsUnavailable`: the library opens without sync and
-  tries again when the app comes back (`resume`), and nothing offers the recovery code. Turning sync on, or saving
-  cloud accounts, while the keys are missing or unavailable is refused, so nothing saves new keys or a shorter account
-  list over the ones the keystore still holds.
+  tries again when the app comes back (`resume`), and the status says to unlock the device; nothing offers the
+  recovery code. Turning sync on while this device is set up to sync but not running is refused (turn sync off
+  first), and cloud accounts are not saved while the keystore cannot be read, so nothing saves new keys or a shorter
+  account list over the ones the keystore still holds. After a reset the cloud accounts are gone, so connecting one
+  again starts a new list.
 - **A refused write keeps the keys.** When the keystore refuses on save, the secrets go into the file rather than be
   lost; the next load moves them.
 - **Restores.** Items are stored so that they never leave the device (Apple: a `ThisDeviceOnly` accessibility, not

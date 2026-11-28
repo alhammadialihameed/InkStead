@@ -301,6 +301,7 @@ mod secret_store_tests {
     //! The sync keys in the app's keystore (ADR 0002): moved from the file only once read back, a failure leaves the
     //! file as it was, moving twice changes nothing, and a reset keystore is SecretsMissing, never new keys.
 
+    use std::sync::Arc;
     use std::sync::atomic::Ordering;
 
     use super::*;
@@ -539,6 +540,67 @@ mod secret_store_tests {
             "new keys were saved over the lost ones"
         );
         assert!(lib.sync_engine().is_none());
+    }
+
+    #[test]
+    fn sync_set_up_but_not_running_is_never_set_up_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = crate::library::OpenOptions {
+            app_data_dir: Some(tmp.path().join("app")),
+            ..Default::default()
+        };
+        // Opened without starting sync, with this device's config readable.
+        let lib = Arc::new(
+            crate::library::Library::open_with(tmp.path().join("library"), options).unwrap(),
+        );
+        let dir = lib.data_dir().unwrap();
+        config().save_with(&dir, None).unwrap();
+        let before = fs::read(SyncConfig::path(&dir)).unwrap();
+
+        let err = lib.enable_sync("", "iPad", "ipados").unwrap_err();
+        assert!(matches!(err, Error::InvalidArgument(_)), "{err}");
+        assert_eq!(
+            fs::read(SyncConfig::path(&dir)).unwrap(),
+            before,
+            "the config was replaced"
+        );
+        assert!(lib.sync_engine().is_none());
+    }
+
+    #[test]
+    fn keys_not_readable_yet_say_so_and_start_later() {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = crate::library::OpenOptions {
+            app_data_dir: Some(tmp.path().join("app")),
+            ..Default::default()
+        };
+        let lib =
+            crate::library::Library::open_shared(tmp.path().join("library"), options).unwrap();
+        let dir = lib.data_dir().unwrap();
+        let mut cfg = config();
+        cfg.shared.server_url = String::new();
+        cfg.save_with(&dir, None).unwrap();
+        // As the open finds it before the first unlock.
+        lib.set_secrets_state(crate::sync::SecretsState::Unavailable);
+
+        assert!(lib.sync_secrets_unavailable());
+        assert!(
+            !lib.sync_secrets_missing(),
+            "a locked device would be offered the recovery code"
+        );
+        let status = lib.sync_status();
+        assert_eq!(status.state, crate::sync::SyncState::Offline);
+        assert_eq!(
+            status.message.as_deref(),
+            Some("Sync keys aren't readable yet. Unlock this device.")
+        );
+
+        // Unlocked: the next resume starts sync with the same keys.
+        lib.retry_sync_if_unavailable().unwrap();
+        let engine = lib.sync_engine().expect("sync did not start");
+        assert_eq!(engine.config().device_seed, vec![4; 32]);
+        assert!(!lib.sync_secrets_unavailable());
+        lib.disable_sync().unwrap();
     }
 
     #[test]

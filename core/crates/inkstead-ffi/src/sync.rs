@@ -351,6 +351,11 @@ impl InkLibrary {
         self.inner.sync_secrets_missing()
     }
 
+    /// Set up to sync, but this device's keys cannot be read until it is unlocked: sync starts at the next `resume`.
+    pub fn sync_secrets_unavailable(&self) -> bool {
+        self.inner.sync_secrets_unavailable()
+    }
+
     /// Turns sync on with this library as the first device. Needs
     /// `open_library_with`. `platform` is `ios`, `ipados`, `android` or
     /// `harmonyos`.
