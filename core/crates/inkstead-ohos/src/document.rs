@@ -754,6 +754,30 @@ impl napi_ohos::Task for WebRefreshTask {
     }
 }
 
+pub struct WebPendingTask {
+    lib: Arc<core::Library>,
+}
+
+impl napi_ohos::Task for WebPendingTask {
+    type Output = Vec<doc::webnote::WebNote>;
+    type JsValue = Vec<WebNote>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        Ok(self
+            .lib
+            .save_pending_web_pages(pictures, &doc::webnote::HttpFetcher)
+            .map_err(to_js_error)?
+            .into_iter()
+            .filter_map(|r| r.ok())
+            .collect())
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.into_iter().map(web_note).collect())
+    }
+}
+
 /// "Update the note" (DOC-16): the note with only the changed paragraphs
 /// updated. Compare, then `InkNote.setTextInParts(text)` (one undo step).
 #[napi(object)]
@@ -767,6 +791,38 @@ pub struct WebRefresh {
     pub unplaced_highlights: u32,
     /// "N paragraphs differ": changed + added + removed.
     pub paragraphs_differ: u32,
+    /// What changed per paragraph, in the note's order ("− old / + new"); at
+    /// most 100, the counts are complete.
+    pub changes: Vec<ParagraphChange>,
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum ParagraphChangeKind {
+    Changed,
+    Added,
+    Removed,
+}
+
+#[napi(object)]
+pub struct ParagraphChange {
+    pub kind: ParagraphChangeKind,
+    /// The note's paragraph before (changed, removed).
+    pub old: Option<String>,
+    /// The page's paragraph now, highlights carried over (changed, added).
+    pub new: Option<String>,
+}
+
+fn paragraph_change(c: doc::webmerge::ParagraphChange) -> ParagraphChange {
+    use doc::webmerge::ParagraphChangeKind as K;
+    ParagraphChange {
+        kind: match c.kind {
+            K::Changed => ParagraphChangeKind::Changed,
+            K::Added => ParagraphChangeKind::Added,
+            K::Removed => ParagraphChangeKind::Removed,
+        },
+        old: c.old,
+        new: c.new,
+    }
 }
 
 pub struct WebMergeTask {
@@ -794,6 +850,7 @@ impl napi_ohos::Task for WebMergeTask {
             kept: r.kept,
             removed: r.removed,
             unplaced_highlights: r.unplaced_highlights,
+            changes: r.changes.into_iter().map(paragraph_change).collect(),
         })
     }
 }
@@ -855,6 +912,15 @@ impl InkLibrary {
                 parent: p.parent,
             })
             .collect()
+    }
+
+    /// Back online: saves the waiting links as notes; resolves to the notes made. Links that
+    /// still fail for the network stay; links that fail otherwise are dropped.
+    #[napi(ts_return_type = "Promise<WebNote[]>")]
+    pub fn save_pending_web_pages(&self) -> napi_ohos::bindgen_prelude::AsyncTask<WebPendingTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebPendingTask {
+            lib: Arc::clone(&self.inner),
+        })
     }
 
     #[napi]

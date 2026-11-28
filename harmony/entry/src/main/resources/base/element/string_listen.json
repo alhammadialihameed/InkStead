@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "listen_title",
+      "value": "Listen"
+    },
+    {
+      "name": "listen_speed",
+      "value": "Speed"
+    },
+    {
+      "name": "listen_conversation",
+      "value": "As a conversation"
+    },
+    {
+      "name": "listen_conversation_hint",
+      "value": "Two voices talk the note through"
+    },
+    {
+      "name": "listen_voice",
+      "value": "Voice"
+    },
+    {
+      "name": "listen_voice_system",
+      "value": "System, %s"
+    },
+    {
+      "name": "listen_speaker",
+      "value": "Voice %d"
+    },
+    {
+      "name": "listen_playing",
+      "value": "Playing · %1$s of %2$s"
+    },
+    {
+      "name": "listen_of",
+      "value": "%1$s of %2$s"
+    },
+    {
+      "name": "listen_footnote",
+      "value": "Written from your notes on this device, then read with two system voices."
+    },
+    {
+      "name": "listen_save",
+      "value": "Save as recording"
+    },
+    {
+      "name": "listen_saved",
+      "value": "Saved as a recording."
+    },
+    {
+      "name": "listen_writing",
+      "value": "Writing the conversation…"
+    },
+    {
+      "name": "listen_nothing",
+      "value": "There is nothing to read in this note yet."
+    },
+    {
+      "name": "listen_no_voice",
+      "value": "This device has no voice for this language. You can add one in the system's settings."
+    }
+  ]
+}

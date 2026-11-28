@@ -42,6 +42,49 @@ pub struct WebRefresh {
     /// Highlights whose words left the page: their old paragraph was kept
     /// next to the new one.
     pub unplaced_highlights: u32,
+    /// What changed, paragraph by paragraph in the note's order, for the
+    /// "The page changed" sheet ("− old / + new"). At most [`MAX_CHANGES`];
+    /// the counts above are always complete.
+    pub changes: Vec<ParagraphChange>,
+}
+
+/// How a paragraph changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParagraphChangeKind {
+    Changed,
+    Added,
+    Removed,
+}
+
+/// One paragraph in the "The page changed" list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParagraphChange {
+    pub kind: ParagraphChangeKind,
+    /// The note's paragraph before (changed, removed).
+    pub old: Option<String>,
+    /// The page's paragraph now, with the person's highlights carried over
+    /// (changed, added).
+    pub new: Option<String>,
+}
+
+/// The longest list of changes returned; the sheet shows "and N more".
+pub const MAX_CHANGES: usize = 100;
+
+impl WebRefresh {
+    fn note(&mut self, kind: ParagraphChangeKind, old: Option<&str>, new: Option<&str>) {
+        match kind {
+            ParagraphChangeKind::Changed => self.changed += 1,
+            ParagraphChangeKind::Added => self.added += 1,
+            ParagraphChangeKind::Removed => self.removed += 1,
+        }
+        if self.changes.len() < MAX_CHANGES {
+            self.changes.push(ParagraphChange {
+                kind,
+                old: old.map(str::to_owned),
+                new: new.map(str::to_owned),
+            });
+        }
+    }
 }
 
 impl WebRefresh {
@@ -265,6 +308,7 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
         kept: 0,
         removed: 0,
         unplaced_highlights: 0,
+        changes: Vec::new(),
     };
     let fresh_gap = |out: &mut String, text: &str| {
         out.push_str(text);
@@ -287,11 +331,11 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
                 Some(q) => {
                     for add in &page[next_page..q] {
                         fresh_gap(&mut out, add.text);
-                        r.added += 1;
+                        r.note(ParagraphChangeKind::Added, None, Some(add.text));
                     }
                     let (text, lost) = carry_highlights(b.text, page[q].text);
                     fresh_gap(&mut out, &text);
-                    r.changed += 1;
+                    r.note(ParagraphChangeKind::Changed, Some(b.text), Some(&text));
                     if lost > 0 {
                         r.unplaced_highlights += lost;
                         out.push_str(b.text);
@@ -304,7 +348,7 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
                         .as_ref()
                         .is_some_and(|f| f.contains(hash(b.text).as_str()));
                     if from_page && !marked(b.text) {
-                        r.removed += 1;
+                        r.note(ParagraphChangeKind::Removed, Some(b.text), None);
                     } else {
                         out.push_str(b.text);
                         out.push_str(b.gap);
@@ -315,7 +359,7 @@ pub fn merge(current: &str, fresh: &str, fetched: Option<&[String]>) -> WebRefre
         }
         for add in &page[next_page..pj] {
             fresh_gap(&mut out, add.text);
-            r.added += 1;
+            r.note(ParagraphChangeKind::Added, None, Some(add.text));
         }
         if pi < note.len() {
             // Unchanged: the note's own version, highlights and all.
@@ -545,5 +589,46 @@ mod tests {
             &page("Intro.\n\nOutro.\n"),
         );
         assert_eq!((r.removed, r.kept), (0, 1));
+    }
+
+    #[test]
+    fn the_changes_list_each_paragraph_old_and_new_in_order() {
+        use ParagraphChangeKind::*;
+        let hashes = fetch_hashes(&page(
+            "Intro.\n\nDropped from the page now.\n\nOutro text stays here.\n",
+        ));
+        let r = merge(
+            &note("Intro.\n\nDropped from the page now.\n\nOutro text ==stays== here.\n"),
+            &page("Intro.\n\nOutro text stays right here.\n\nA new closing line.\n"),
+            Some(&hashes),
+        );
+        let got: Vec<(ParagraphChangeKind, Option<&str>, Option<&str>)> = r
+            .changes
+            .iter()
+            .map(|c| (c.kind, c.old.as_deref(), c.new.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (Removed, Some("Dropped from the page now."), None),
+                (
+                    Changed,
+                    Some("Outro text ==stays== here."),
+                    Some("Outro text ==stays== right here.")
+                ),
+                (Added, None, Some("A new closing line.")),
+            ]
+        );
+        assert_eq!(r.paragraphs_differ() as usize, r.changes.len());
+    }
+
+    #[test]
+    fn the_changes_list_is_capped_and_the_counts_are_not() {
+        let body: String = (0..MAX_CHANGES + 20)
+            .map(|i| format!("New paragraph number {i}.\n\n"))
+            .collect();
+        let r = m(&note("Intro.\n"), &page(&format!("Intro.\n\n{body}")));
+        assert_eq!(r.added as usize, MAX_CHANGES + 20);
+        assert_eq!(r.changes.len(), MAX_CHANGES);
     }
 }

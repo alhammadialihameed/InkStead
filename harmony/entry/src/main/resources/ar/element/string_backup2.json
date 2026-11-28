@@ -95,6 +95,14 @@
     {
       "name": "join_webdav_confirm",
       "value": "الانضمام عبر هذا الخادم"
+    },
+    {
+      "name": "wd_use_https",
+      "value": "استخدم عنوانًا يبدأ بـ ⁦https://⁩. يعمل ⁦http://⁩ العادي فقط مع خادم على شبكتك الخاصة."
+    },
+    {
+      "name": "wd_edit_address",
+      "value": "تعديل العنوان"
     }
   ]
 }

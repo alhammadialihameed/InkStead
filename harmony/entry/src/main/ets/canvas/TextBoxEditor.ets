@@ -11,7 +11,14 @@ import { CanvasObject } from './CanvasApi';
 import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFormatTool } from 'inkdesign';
+import { SelectionTool } from '../selection/SelectionText';
+import { SelectionTextMenu } from '../selection/SelectionTools';
+import { SelectionTools } from 'libinkstead_ohos.so';
+import { inkSheet } from '../design/SheetStyle';
+import { FontOption, fontStylePatch, normalizedFont, optionFor, previewWords } from '../fonts/FontChoices';
+import { fontMenuOptions, inkFontsOf, MoreFontsSheet } from '../fonts/FontSheets';
+import { fontFamilyFor } from './CanvasRenderer';
+import { InkButton, InkButtonVariant, InkFont, InkFontMenu, InkFormatTool } from 'inkdesign';
 
 /** Restyle this long after the last keystroke. */
 const RESTYLE_MS = 250;
@@ -21,6 +28,9 @@ const RESTYLE_MS = 250;
  * the Markdown source styled like the note editor, and a small bar for bold, italic, lists and
  * headings. Every keystroke goes to the core as one edit, which merges per character (Q-PAG-5).
  * Tables get the table bar: next cell, rows and columns, and copying as Markdown or TSV.
+ * A text box's bar starts with its font (UI-27, f2-m12 "Text box: font"): System, Monospace,
+ * Handwriting, the fonts this library keeps and More fonts…; the pick goes into the box's style
+ * as one undo step and the open box shows it.
  */
 @Component
 export struct TextBoxEditor {
@@ -40,17 +50,36 @@ export struct TextBoxEditor {
   };
   onToast: (message: ResourceStr) => void = () => {
   };
+  /** What the core offers for text selected in this box (UI-28: InkLibrary.selectionTools). */
+  toolsFor: (text: string) => SelectionTools | undefined = () => undefined;
+  /** Look up, Translate or Search the web from the text menu (UI-28); the editor shows it. */
+  onSelectionTool: (tool: SelectionTool, text: string) => void = () => {
+  };
 
   @State private isTable: boolean = false;
+  /** A text box (not a table, a cell or a sticky note): it has a font in its style. */
+  @State private isText: boolean = false;
+  /** The box's `font` style: a built-in name or a kept font's catalog id. */
+  @State private boxFont: string = 'system';
+  @State private fontRows: FontOption[] = [];
+  @State private moreFonts: boolean = false;
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
   private richReady: boolean = false;
   private text: string = '';
   private applying: boolean = false;
   private restyleTimer: number = -1;
   private fontSize: number = 14;
+  /** The text menu: the system's, with Look up, Translate and Search the web (UI-28). */
+  private textMenu: EditMenuOptions = aiTextMenu();
 
   aboutToAppear(): void {
+    this.textMenu = new SelectionTextMenu((text: string) => this.toolsFor(text), () => this.selectedText(),
+      (start: number, end: number) => this.textIn(start, end),
+      (tool: SelectionTool, text: string) => this.onSelectionTool(tool, text)).options();
     this.load();
+    if (this.isText) {
+      this.fontRows = fontMenuOptions(getContext(this), this.getUIContext());
+    }
   }
 
   aboutToDisappear(): void {
@@ -60,8 +89,11 @@ export struct TextBoxEditor {
   load(): void {
     const o = this.object();
     this.isTable = o !== undefined && o.kind === 'table';
+    this.isText = o !== undefined && o.kind === 'text' && this.cell.length === 0;
     if (o !== undefined && o.kind === 'text') {
-      this.fontSize = textStyleOf(parseJson(o.json)).size;
+      const style = textStyleOf(parseJson(o.json));
+      this.fontSize = style.size;
+      this.boxFont = style.font;
     }
     this.text = this.session.objectText(this.objectId, this.cellOrUndefined());
     this.restyle(this.text.length);
@@ -71,7 +103,7 @@ export struct TextBoxEditor {
     Column({ space: Spacing.s1 }) {
       this.formatBar()
       RichEditor({ controller: this.rich })
-        .editMenuOptions(aiTextMenu())
+        .editMenuOptions(this.textMenu)
         .width('100%')
         .constraintSize({ minHeight: 44, maxHeight: 280 })
         .padding(Spacing.s2)
@@ -104,18 +136,58 @@ export struct TextBoxEditor {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline }) // outline-ok: a toolbar container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
+    .bindSheet($$this.moreFonts, this.moreFontsSheet(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      title: { title: $r('app.string.fonts_more_title') },
+      onDisappear: () => {
+        this.moreFonts = false;
+      }
+    }))
+  }
+
+  @Builder
+  moreFontsSheet() {
+    if (this.moreFonts) {
+      MoreFontsSheet({
+        preview: previewWords(this.text),
+        onPick: (id: string) => {
+          this.moreFonts = false;
+          this.pickFont(id);
+        }
+      })
+    }
   }
 
   @Builder
   formatBar() {
     Row({ space: 0 }) {
-      this.fmt('B', $r('app.string.format_bold'), () => this.wrap('**', '**'))
-      this.fmt('I', $r('app.string.format_italic'), () => this.wrap('*', '*'))
-      this.fmt('S', $r('app.string.format_strike'), () => this.wrap('~~', '~~'))
-      this.fmt('H', $r('app.string.format_heading'), () => this.prefix('## '))
-      this.fmt('•', $r('app.string.format_list'), () => this.prefix('- '))
-      this.fmt('☐', $r('app.string.format_task'), () => this.prefix('- [ ] '))
-      Blank()
+      // The tools scroll on a narrow box; Done stays at the end.
+      Scroll() {
+        Row({ space: 0 }) {
+          if (this.isText) {
+            // UI-27: the font button shows the box's font in itself and opens the font menu.
+            InkFontMenu({
+              fonts: inkFontsOf(this.fontRows),
+              current: this.currentFontName(),
+              onPick: (f: InkFont) => this.pickFontNamed(f.name),
+              onMore: () => {
+                this.moreFonts = true;
+              }
+            })
+          }
+          this.fmt('B', $r('app.string.format_bold'), () => this.wrap('**', '**'))
+          this.fmt('I', $r('app.string.format_italic'), () => this.wrap('*', '*'))
+          this.fmt('S', $r('app.string.format_strike'), () => this.wrap('~~', '~~'))
+          this.fmt('H', $r('app.string.format_heading'), () => this.prefix('## '))
+          this.fmt('•', $r('app.string.format_list'), () => this.prefix('- '))
+          this.fmt('☐', $r('app.string.format_task'), () => this.prefix('- [ ] '))
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Start)
+      .layoutWeight(1)
       InkButton({
         label: $r('app.string.done'),
         variant: InkButtonVariant.QUIET,
@@ -167,6 +239,38 @@ export struct TextBoxEditor {
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .onClick(action)
+  }
+
+  // The font (UI-27)
+
+  private currentFontName(): string {
+    const row = optionFor(this.fontRows, this.boxFont);
+    return row !== undefined ? row.name : '';
+  }
+
+  private pickFontNamed(name: string): void {
+    const row = this.fontRows.find((o: FontOption) => o.name === name);
+    if (row !== undefined) {
+      this.pickFont(row.id);
+    }
+  }
+
+  /** Puts the font in the box's style (one undo step) and shows the box in it. */
+  private pickFont(id: string): void {
+    // A font just downloaded joins the menu.
+    this.fontRows = fontMenuOptions(getContext(this), this.getUIContext());
+    if (normalizedFont(id) === normalizedFont(this.boxFont)) {
+      return;
+    }
+    this.session.updateObject(this.objectId, fontStylePatch(id));
+    this.boxFont = id;
+    this.restyle(this.richReady ? this.rich.getCaretOffset() : this.text.length);
+  }
+
+  /** The family the box's text draws in; undefined for the system font. */
+  private boxFamily(): string | undefined {
+    const family = this.isText ? fontFamilyFor(normalizedFont(this.boxFont), '') : '';
+    return family.length > 0 ? family : undefined;
   }
 
   // Editing
@@ -290,7 +394,7 @@ export struct TextBoxEditor {
         fontSize: LengthMetrics.fp(size),
         fontWeight: style.bold || style.heading > 0 ? FontWeights.title : FontWeights.body,
         fontStyle: style.italic ? FontStyle.Italic : FontStyle.Normal,
-        fontFamily: style.code ? 'monospace' : undefined
+        fontFamily: style.code ? 'monospace' : this.boxFamily()
       })
     };
   }
@@ -351,6 +455,25 @@ export struct TextBoxEditor {
     } catch (e) {
       this.onToast($r('app.string.toast_failed'));
     }
+  }
+
+  /** The box's text between two offsets, as shown (UI-28). */
+  private textIn(start: number, end: number): string {
+    if (!this.richReady || end <= start) {
+      return '';
+    }
+    return this.rich.getStyledString().getString().substring(start, end);
+  }
+
+  private selectedText(): string {
+    if (!this.richReady) {
+      return '';
+    }
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    const a = sel.start ?? caret;
+    const b = sel.end ?? caret;
+    return this.textIn(Math.min(a, b), Math.max(a, b));
   }
 
   private object(): CanvasObject | undefined {

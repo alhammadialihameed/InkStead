@@ -41,6 +41,7 @@ import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
@@ -209,6 +210,11 @@ struct Index {
     if (SpeechCenter.repair(getContext(this), appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.voice_repaired'));
     }
+    // AUD-25: questions asked during a recording whose transcript was made while the app was away.
+    const launchContext = getContext(this);
+    StartupGate.later('launch: recording questions', () => {
+      PendingQuestionsCenter.catchUp(launchContext, appLibrary(launchContext));
+    });
     // M8: the picked folder could not be opened; the library on this tablet stands in.
     if (libraryFolderUnreachable()) {
       this.toast($r('app.string.loc_lost'));
@@ -806,6 +812,10 @@ struct Index {
           this.showWorkspace = false;
           this.selectedTag = tag;
           this.place = 'tags';
+        },
+        onOpenStudy: () => {
+          this.showWorkspace = false;
+          this.place = 'study';
         },
         onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to)),
         // M9: like Android's "Open in new window", the tab moves to a window of its own.

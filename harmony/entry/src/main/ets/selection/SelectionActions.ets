@@ -5,11 +5,14 @@
 // the browser through a view-data want, and the person's own translation app through a send-data
 // want (the device has no translation API the app can call yet).
 //
-// Privacy: Inkstead sends nothing; search goes to the person's browser after asking in an
-// encrypted note, and text for translation goes to the app the person picks.
+// Privacy: Inkstead sends nothing; search goes to the person's browser after asking, and text for
+// translation goes to the app the person picks.
 
 import { Want } from '@kit.AbilityKit';
-import { selectionSearchUrl } from 'libinkstead_ohos.so';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { InkLibrary, SelectionTools } from 'libinkstead_ohos.so';
+import { selectionSearchUrl } from '../core/CoreBridge';
+import { SelectionKind } from './SelectionText';
 
 /** The search engine when the person has not chosen one (device setting). */
 export const DEFAULT_SEARCH = 'https://www.bing.com/search?q=%s';
@@ -30,4 +33,21 @@ export function shareTextWant(text: string): Want {
     type: 'text/plain',
     parameters: { 'ability.params.text': text }
   };
+}
+
+/**
+ * What the core offers for `text` selected in `kind` in the item at `path`, or undefined when this build of the
+ * core has no selection tools.
+ */
+export function selectionToolsOf(lib: InkLibrary | undefined, path: string, text: string,
+  kind: SelectionKind): SelectionTools | undefined {
+  if (lib === undefined || typeof lib.selectionTools !== 'function') {
+    return undefined;
+  }
+  try {
+    return lib.selectionTools(path, text, kind);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'core: selectionTools failed: %{public}s', (e as Error).message);
+    return undefined;
+  }
 }

@@ -2967,6 +2967,42 @@
     {
       "name": "back_swipe_again",
       "value": "Swipe again to go back"
+    },
+    {
+      "name": "selection_translate",
+      "value": "Translate"
+    },
+    {
+      "name": "selection_search_web",
+      "value": "Search the web"
+    },
+    {
+      "name": "selection_web_title",
+      "value": "Search the web for “%s”?"
+    },
+    {
+      "name": "selection_web_line",
+      "value": "The browser opens with this search. Inkstead sends nothing else."
+    },
+    {
+      "name": "selection_translate_line",
+      "value": "“%s”\n\nThis device has no translation that Inkstead can use. Share the words with a translation app, or copy them."
+    },
+    {
+      "name": "selection_look_up_title",
+      "value": "“%s”"
+    },
+    {
+      "name": "selection_share",
+      "value": "Share…"
+    },
+    {
+      "name": "selection_no_handwriting",
+      "value": "No handwriting to read here"
+    },
+    {
+      "name": "selection_look_up_short",
+      "value": "Look up takes a word or a short phrase"
     }
   ]
 }

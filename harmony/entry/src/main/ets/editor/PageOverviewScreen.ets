@@ -46,6 +46,8 @@ export struct PageOverviewScreen {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   menuActions: PageMenuActions = new PageMenuActions();
   @State menuShown: boolean = false;
   /** A hold that opened the sheet is not also a tap that opens the page under it (#536 review). */
@@ -253,6 +255,7 @@ export struct PageOverviewScreen {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
   }
 

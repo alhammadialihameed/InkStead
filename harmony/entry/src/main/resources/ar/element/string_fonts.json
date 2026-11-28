@@ -1,0 +1,120 @@
+{
+  "string": [
+    {
+      "name": "fonts_font",
+      "value": "الخط"
+    },
+    {
+      "name": "fonts_system",
+      "value": "النظام"
+    },
+    {
+      "name": "fonts_monospace",
+      "value": "ثابت العرض"
+    },
+    {
+      "name": "fonts_handwriting",
+      "value": "خط اليد"
+    },
+    {
+      "name": "fonts_more_title",
+      "value": "مزيد من الخطوط"
+    },
+    {
+      "name": "fonts_more_menu",
+      "value": "مزيد من الخطوط…"
+    },
+    {
+      "name": "fonts_search",
+      "value": "ابحث في %s من الخطوط المفتوحة"
+    },
+    {
+      "name": "fonts_group_serif",
+      "value": "مذيَّل"
+    },
+    {
+      "name": "fonts_group_sans",
+      "value": "بلا تذييل"
+    },
+    {
+      "name": "fonts_group_display",
+      "value": "عناوين"
+    },
+    {
+      "name": "fonts_group_mono",
+      "value": "ثابت العرض"
+    },
+    {
+      "name": "fonts_group_arabic",
+      "value": "عربي"
+    },
+    {
+      "name": "fonts_group_cjk",
+      "value": "صيني وياباني وكوري"
+    },
+    {
+      "name": "fonts_catalog_footer",
+      "value": "خطوط مفتوحة من فهرس Inkstead الخاص. الخط الذي تستخدمه ينتقل مع المكتبة."
+    },
+    {
+      "name": "fonts_needs_connection",
+      "value": "يحتاج إلى اتصال"
+    },
+    {
+      "name": "fonts_needs_wifi",
+      "value": "يحتاج إلى Wi-Fi"
+    },
+    {
+      "name": "fonts_download_failed",
+      "value": "تعذّر تنزيل الخط."
+    },
+    {
+      "name": "fonts_remove_failed",
+      "value": "هذا الخط مستخدم في ملاحظة، لذا يبقى."
+    },
+    {
+      "name": "fonts_in_library",
+      "value": "الخطوط في هذه المكتبة"
+    },
+    {
+      "name": "fonts_this_library",
+      "value": "هذه المكتبة"
+    },
+    {
+      "name": "fonts_not_used",
+      "value": "غير مستخدم"
+    },
+    {
+      "name": "fonts_in_library_hint",
+      "value": "يبقى الخط المستخدم في ملاحظة هنا، لتعرض الأجهزة الأخرى وملفات PDF المصدَّرة الخط نفسه."
+    },
+    {
+      "name": "fonts_in_library_hint_phone",
+      "value": "تبقى الخطوط المستخدمة في ملاحظة، لتبدو الملاحظة نفسها في كل مكان."
+    },
+    {
+      "name": "fonts_none_yet",
+      "value": "لا توجد خطوط من الفهرس بعد."
+    },
+    {
+      "name": "fonts_catalog",
+      "value": "فهرس الخطوط"
+    },
+    {
+      "name": "fonts_catalog_count",
+      "value": "%s من الخطوط المفتوحة من فهرس Inkstead الخاص"
+    },
+    {
+      "name": "fonts_catalog_count_phone",
+      "value": "%s من الخطوط المفتوحة"
+    },
+    {
+      "name": "fonts_mobile_data",
+      "value": "التنزيل عبر بيانات الجوال"
+    },
+    {
+      "name": "syn_fonts",
+      "value": "خط، خطوط، فهرس، تنزيل، بيانات الجوال"
+    }
+  ]
+}
