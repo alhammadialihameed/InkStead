@@ -37,19 +37,8 @@ import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
-  InkButton,
-  InkButtonVariant,
-  InkPenSwatch,
-  InkPenTile,
-  InkSlider,
-  InkSwitch,
-  InkTextField,
-  InkToolButton,
-  InkTrayColorWheel,
-  InkTrayPen,
-  InkTrayPenSlot,
-  InkWidthPicker,
-  InkWidthSlider
+  InkButton, InkButtonVariant, InkPenSwatch, InkPenTile, InkSelection, InkSlider, InkSwitch, InkTextField, InkToolButton,
+  InkTrayColorWheel, InkTrayPen, InkTrayPenSlot, InkWidthPicker, InkWidthSlider
 } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
@@ -484,7 +473,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.tool === t))
             .onClick(() => this.onTool(t))
         }, (t: string) => t)
       }
@@ -512,7 +501,7 @@ export struct PenBox {
               .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
-              .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
+              .border(InkSelection.controlEdge(this.c(), this.lineStyle === st))
               .onClick(() => this.onLineStyle(st as LineStyle))
           }, (st: string) => st)
         }
@@ -667,7 +656,7 @@ export struct PenBox {
           .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.wetnessIs(i) ? this.c().accentContainer : this.c().surface)
-          .border({ width: 1, color: this.wetnessIs(i) ? this.c().accentContainer : this.c().outline })
+          .border(InkSelection.controlEdge(this.c(), this.wetnessIs(i)))
           .onClick(() => this.onWetness(w))
       }, (w: number) => `${w}`)
     }
@@ -700,7 +689,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.fillMode === fill ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.fillMode === fill ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.fillMode === fill))
             .onClick(() => this.onFillMode(fill))
             .id(fill ? 'fillModeFill' : 'fillModeStroke')
         }, (fill: boolean) => `${fill}`)
@@ -854,7 +843,7 @@ export struct EraserPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.kindOn(kind)))
       .onClick(() => this.onFilter(kind))
   }
 
@@ -900,7 +889,7 @@ export struct EraserPanel {
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.partial === partial ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.partial === partial))
       .onClick(() => this.onPartial(partial))
   }
 

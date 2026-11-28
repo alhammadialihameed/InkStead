@@ -13,7 +13,7 @@ import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
 import { laserColor, TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
-import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSelection, InkSlider, InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
 // surface, l radius, outline border, md shadow). Each edits the editor's ToolSettings in place and
@@ -64,7 +64,7 @@ export struct ShapePanel {
           .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
-          .border({ width: 1, color: this.c().outline })
+          .border(InkSelection.controlEdge(this.c(), this.isKind(this.v, 'auto')))
           .onClick(() => this.set(() => {
             this.settings.shapeKind = 'auto';
           }))
@@ -93,6 +93,7 @@ export struct ShapePanel {
                 .height(Size.hitTarget)
                 .borderRadius(Radius.m)
                 .backgroundColor(this.isKind(this.v, kind) ? this.c().accentContainer : Color.Transparent)
+                .border(InkSelection.edge(this.c(), this.isKind(this.v, kind)))
                 .accessibilityText(this.shapeName(kind))
                 .accessibilityDescription(this.newMark(kind))
                 .onClick(() => this.set(() => {
@@ -121,7 +122,7 @@ export struct ShapePanel {
           .height(Size.hitTarget)
           .borderRadius(Radius.full)
           .border({ width: this.fillIs(this.v, '') ? 2 : 1,
-            color: this.fillIs(this.v, '') ? this.c().accent : this.c().outline })
+            color: this.fillIs(this.v, '') ? this.c().accent : this.c().outlineStrong })
           .accessibilityText($r('app.string.shape_no_fill'))
           .onClick(() => this.set(() => {
             this.settings.shapeFill = '';
@@ -215,7 +216,7 @@ export struct ShapePanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.headsIs(this.v, heads) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.headsIs(this.v, heads)))
       .onClick(() => this.set(() => {
         this.settings.heads = heads;
       }))
@@ -367,7 +368,7 @@ export struct TapePanel {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.patternIs(this.v, p) ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.patternIs(this.v, p)))
             .onClick(() => this.set(() => {
               this.settings.tapePattern = p;
             }))
@@ -667,7 +668,7 @@ export struct MoreToolsPanel {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.scaleIs(this.v, k) ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.scaleIs(this.v, k)))
             .onClick(() => this.set(() => {
               this.settings.rulerScale = k;
             }))
@@ -696,7 +697,7 @@ export struct MoreToolsPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.rulerIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.rulerIs(this.v, kind)))
       .onClick(() => {
         this.onRuler(this.rulerIs(this.v, kind) ? '' : kind);
         this.v++;
@@ -714,7 +715,7 @@ export struct MoreToolsPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.mirrorIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.mirrorIs(this.v, kind)))
       .onClick(() => {
         const axis: MirrorAxis | undefined = kind.length === 0 ? undefined :
           { kind: kind, x: this.pageW / 2, y: this.pageH / 2, angleDeg: 0 };
