@@ -1,0 +1,42 @@
+Inkstead is a notes app for people who think with a pen. Handwritten notebooks, Markdown notes, PDFs and ePubs live together in one library made of ordinary files, so your notes stay yours and stay readable without the app.
+
+This is the F-Droid build: it contains no Google code. It has no handwriting recognition yet, and scans are saved without text recognition.
+
+WRITE BY HAND
+• Pen, pencil, highlighter and a watercolor brush that respond at once under your stylus
+• Shapes that straighten as you draw, a ruler, tape that hides an answer until you peel it, and a lasso to move, resize and restyle what you wrote
+• Text boxes, tables, sticky notes, pictures and videos on the page
+• Paper of every kind: lined, grid, dotted, Cornell, music and planner pages
+
+TYPE IN MARKDOWN
+• Markdown notes with links between notes, backlinks, tags and templates
+• A simple editor, or the full one with every block
+• An existing Obsidian vault opens as it is
+
+READ AND MARK UP
+• Highlight, underline and write on PDFs and ePubs
+• Excerpts of a page into your notes, with a link back to where they came from
+• Search inside a whole book
+
+RECORD AND FIND
+• Record a lecture while you write; tap your writing to hear what was said at that moment
+• Transcription on your device with whisper.cpp, also offline
+• Search finds your typed notes, the text in your PDFs and what was said in your recordings
+
+STUDY
+• Flashcards with spaced repetition, made from your notes or a lasso
+• Quizzes, a study timer and a focus mode
+
+SMART NOTES, ON YOUR TERMS
+• AI features are off until you turn them on
+• Views of a note (key points, action items, a Cornell sheet, a mind map) made on your device with a local model (llama.cpp)
+• Or an engine you choose yourself: any OpenAI-compatible service with your own key, or your own server; you see what is sent before it is sent
+
+YOUR NOTES, YOUR DEVICES
+• Plain files in a folder you choose
+• Sync your devices on the same Wi-Fi, or through your own WebDAV or Nextcloud server, end-to-end encrypted
+• Encrypt a note, notebook or folder with a password; lock a notebook with your fingerprint or face
+• Import from Goodnotes, Notability, Obsidian and Evernote
+
+FREE, OPEN AND PRIVATE
+Every feature is free, with no ads, no account and no tracking. Inkstead is open source under the GPL. Your notes never go to us; something leaves your device only when you set up sync, send a crash report or choose an AI engine outside your device. Crash reports are sent only when you agree.

@@ -1,0 +1,1 @@
+First beta: handwriting with every tool, Markdown, PDF and ePub, recordings with on-device transcription, flashcards, tasks and sync over your own Wi-Fi or server. AI features are off until you turn them on.

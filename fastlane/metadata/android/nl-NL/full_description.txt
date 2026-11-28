@@ -1,0 +1,42 @@
+Inkstead is een notitie-app voor wie denkt met een pen. Handgeschreven notitieboeken, Markdown-notities, pdf's en ePubs staan samen in één bibliotheek van gewone bestanden, zodat je notities van jou blijven en ook zonder de app leesbaar zijn.
+
+Dit is de F-Droid-versie: er zit geen code van Google in. Handschriftherkenning is er nog niet, en scans worden zonder tekstherkenning bewaard.
+
+MET DE HAND SCHRIJVEN
+• Pen, potlood, markeerstift en een aquarelpenseel die onder je stylus direct reageren
+• Vormen die recht worden terwijl je tekent, een liniaal, tape die een antwoord verbergt tot je hem lostrekt, en een lasso om te verplaatsen, te schalen en anders op te maken wat je schreef
+• Tekstvakken, tabellen, plakbriefjes, afbeeldingen en video's op de pagina
+• Papier in alle soorten: gelinieerd, ruitjes, stippen, Cornell, muziek en plannerpagina's
+
+TYPEN IN MARKDOWN
+• Markdown-notities met links tussen notities, backlinks, tags en sjablonen
+• Een eenvoudige editor, of de volledige met alle blokken
+• Een bestaande Obsidian-kluis opent zoals hij is
+
+LEZEN EN MARKEREN
+• Markeer, onderstreep en schrijf op pdf's en ePubs
+• Fragmenten van een pagina in je notities, met een link terug naar waar ze vandaan komen
+• Zoek in een heel boek
+
+OPNEMEN EN TERUGVINDEN
+• Neem een college op terwijl je schrijft; tik op je handschrift om te horen wat er op dat moment werd gezegd
+• Transcriptie op je apparaat met whisper.cpp, ook offline
+• Zoeken vindt je getypte notities, de tekst in je pdf's en wat er in je opnamen werd gezegd
+
+STUDEREN
+• Flashcards met gespreide herhaling, gemaakt van je notities of een lasso
+• Quizzen, een studietimer en een focusmodus
+
+SLIMME NOTITIES, OP JOUW VOORWAARDEN
+• AI-functies staan uit tot je ze aanzet
+• Weergaven van een notitie (kernpunten, actiepunten, een Cornell-vel, een mindmap), gemaakt op je apparaat met een lokaal model (llama.cpp)
+• Of een engine die je zelf kiest: een OpenAI-compatibele dienst met je eigen sleutel, of je eigen server; je ziet wat er wordt verstuurd voordat het gebeurt
+
+JE NOTITIES, JE APPARATEN
+• Gewone bestanden in een map die je kiest
+• Synchroniseer je apparaten via hetzelfde wifi, of via je eigen WebDAV- of Nextcloud-server, end-to-end versleuteld
+• Versleutel een notitie, notitieboek of map met een wachtwoord; vergrendel een notitieboek met je vingerafdruk of gezicht
+• Importeer uit Goodnotes, Notability, Obsidian en Evernote
+
+GRATIS, OPEN EN PRIVÉ
+Alles is gratis, zonder advertenties, zonder account en zonder tracking. Inkstead is open source onder de GPL. Je notities komen nooit bij ons; er gaat alleen iets van je apparaat af als je synchronisatie instelt, een crashrapport verstuurt of een AI-engine buiten je apparaat kiest. Crashrapporten gaan alleen weg als je dat goedvindt.
