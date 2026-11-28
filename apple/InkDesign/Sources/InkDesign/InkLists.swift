@@ -677,7 +677,7 @@ public struct InkColorCover: View {
                     // cover's scale, and the tile's own title (which grows) is what VoiceOver reads (the iPad audit
                     // read it as clipped text).
                     .dynamicTypeSize(...DynamicTypeSize.large)
-                    .accessibilityHidden(true)
+                    .inkHiddenFromVoiceOver()
             }
         }
     }

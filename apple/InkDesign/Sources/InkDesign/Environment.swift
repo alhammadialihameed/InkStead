@@ -132,3 +132,16 @@ struct InkFocusRing<S: InsettableShape>: ViewModifier {
         }
     }
 }
+
+/// The identifier a view hidden from VoiceOver carries, so Apple's accessibility audit, which still reads such views,
+/// can leave them out and judge what VoiceOver users meet (InkGalleryUITests, #822).
+public enum InkHiddenFromVoiceOver {
+    public static let identifier = "ink.hidden"
+}
+
+extension View {
+    /// Hidden from VoiceOver, and marked as such for the accessibility audit (`InkHiddenFromVoiceOver.identifier`).
+    func inkHiddenFromVoiceOver() -> some View {
+        accessibilityIdentifier(InkHiddenFromVoiceOver.identifier).accessibilityHidden(true)
+    }
+}

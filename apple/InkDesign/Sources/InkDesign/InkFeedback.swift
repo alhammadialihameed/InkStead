@@ -440,6 +440,6 @@ struct InkStepMark: View {
             }
         }
         .frame(width: min(scaledSide, 39), height: min(scaledSide, 39))
-        .accessibilityHidden(true)
+        .inkHiddenFromVoiceOver()
     }
 }

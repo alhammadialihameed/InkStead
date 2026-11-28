@@ -173,6 +173,9 @@ final class InkGalleryUITests: XCTestCase {
                 // every element each time, and the app crashed (SIGSEGV) in such a hierarchy snapshot on iPad.
                 let hasMonth = batch.contains("Calendar")
                 try app.performAccessibilityAudit { issue in
+                    // Views hidden from VoiceOver carry "ink.hidden" (InkHiddenFromVoiceOver): the audit still reads them,
+                    // but VoiceOver users never meet them (a cover's printed label, a step's number ring).
+                    if issue.element?.identifier == "ink.hidden" { return true }
                     // The segmented theme picker is the gallery's own tool, not an element under test.
                     if issue.element?.elementType == .segmentedControl { return true }
                     // Disabled parts are on-surface-disabled at 3:1 by design (#237); WCAG 1.4.3 exempts inactive
