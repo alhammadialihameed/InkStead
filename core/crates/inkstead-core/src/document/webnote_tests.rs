@@ -395,3 +395,48 @@ fn a_page_saves_a_bounded_number_of_pictures() {
     assert_eq!(note.missing_pictures as usize, n - 60);
     assert!(web.asked.lock().unwrap().len() <= 61);
 }
+
+/// "Update the note" (DOC-16): only the rewritten paragraph changes, the
+/// highlight and the person's own line stay, and it is one undo step.
+#[test]
+fn update_the_note_merges_only_the_changed_paragraphs() {
+    let (_dir, lib) = library();
+    let page = |middle: &str| {
+        format!(
+            "<html><head><title>Cells</title></head><body><article><h1>Cells</h1>\
+             <p>The nucleus holds the DNA of the cell and controls what the cell does every day.</p>\
+             <p>{middle}</p>\
+             <p>Ribosomes build proteins from amino acids that float in the cytoplasm of every cell.</p>\
+             </article></body></html>"
+        )
+    };
+    let old = page("Mitochondria make the energy that the cell needs to grow and divide.");
+    let web = Saved::new(&[("https://cells.example/m", old.as_bytes(), "text/html")]);
+    let saved = lib
+        .save_web_note("https://cells.example/m", "", false, &web)
+        .unwrap();
+
+    let note = lib.open_note(&saved.path).unwrap();
+    let marked = note
+        .text()
+        .replace("The nucleus holds", "The ==nucleus== holds")
+        .replace("every cell.", "every cell.\n\nMy own line about ribosomes.");
+    note.set_text(&marked);
+    let before = note.text();
+
+    let new = page("Mitochondria make most of the energy that the cell needs to grow and divide.");
+    let web = Saved::new(&[("https://cells.example/m", new.as_bytes(), "text/html")]);
+    let r = lib.merge_web_note(&saved.path, false, &web).unwrap();
+    assert_eq!((r.changed, r.added, r.kept), (1, 0, 1), "{}", r.text);
+    assert_eq!(r.paragraphs_differ(), 1);
+    assert!(r.text.contains("The ==nucleus== holds"));
+    assert!(r.text.contains("make most of the energy"));
+    assert!(r.text.contains("My own line about ribosomes."));
+    // Nothing changed until the app puts the text in.
+    assert_eq!(note.text(), before);
+
+    note.set_text_in_parts(&r.text);
+    assert_eq!(note.text(), r.text);
+    assert!(note.undo());
+    assert_eq!(note.text(), before, "not one undo step");
+}

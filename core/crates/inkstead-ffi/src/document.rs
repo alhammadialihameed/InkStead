@@ -665,6 +665,37 @@ pub struct WebNote {
     pub missing_pictures: u32,
 }
 
+/// "Update the note" (DOC-16): the note with only the changed paragraphs
+/// updated. Show the comparison, then put `text` in the open note with
+/// `InkNote.setTextInParts` (one undo step).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebRefresh {
+    pub text: String,
+    /// Paragraphs the page rewrote.
+    pub changed: u32,
+    /// New paragraphs from the page.
+    pub added: u32,
+    /// Note paragraphs no longer on the page that were kept.
+    pub kept: u32,
+    /// Highlights whose words left the page (their old paragraph was kept).
+    pub unplaced_highlights: u32,
+    /// "N paragraphs differ": changed + added.
+    pub paragraphs_differ: u32,
+}
+
+impl From<doc::webmerge::WebRefresh> for WebRefresh {
+    fn from(r: doc::webmerge::WebRefresh) -> Self {
+        WebRefresh {
+            paragraphs_differ: r.paragraphs_differ(),
+            text: r.text,
+            changed: r.changed,
+            added: r.added,
+            kept: r.kept,
+            unplaced_highlights: r.unplaced_highlights,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PendingWebPage {
     pub url: String,
@@ -703,6 +734,17 @@ impl InkLibrary {
         Ok(self
             .inner
             .refresh_web_note(&path, pictures, &doc::webnote::HttpFetcher)?)
+    }
+
+    /// "Update the note" (DOC-16): fetches the page again and merges only
+    /// the paragraphs it changed into the note, keeping highlights and the
+    /// person's own writing. The note is not changed here.
+    pub fn merge_web_note(&self, path: String) -> Result<WebRefresh, InksteadError> {
+        let pictures = self.inner.web_pictures();
+        Ok(self
+            .inner
+            .merge_web_note(&path, pictures, &doc::webnote::HttpFetcher)?
+            .into())
     }
 
     /// No network: keeps the link for later (device data).

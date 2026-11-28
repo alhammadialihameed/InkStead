@@ -973,6 +973,23 @@ impl Library {
         Ok(fresh)
     }
 
+    /// "Update the note" (DOC-16): the note with only the paragraphs the
+    /// page changed updated, its highlights and the person's own writing
+    /// kept (see [`super::webmerge`]). The note itself is not changed here:
+    /// the app compares (ORG-12), then puts `text` in the open note with
+    /// `Note::set_text_in_parts`, one undo step.
+    pub fn merge_web_note(
+        &self,
+        path: &str,
+        pictures: bool,
+        fetcher: &dyn PageFetcher,
+    ) -> Result<super::webmerge::WebRefresh> {
+        let rel = paths::normalize(path)?;
+        let fresh = self.refresh_web_note(&rel, pictures, fetcher)?;
+        let current = self.current_text(&rel)?;
+        Ok(super::webmerge::merge(&current, &fresh))
+    }
+
     /// "Download pictures": on unless turned off. Synced.
     pub fn web_pictures(&self) -> bool {
         crate::templates::setting_bool(self, PICTURES_KEY, true)
