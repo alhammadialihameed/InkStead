@@ -378,7 +378,9 @@ struct TasksScreen: View {
             onCancel: { dating = nil }
         )
         .presentationCompactAdaptation(.sheet)
-        .presentationDetents([.medium, .large])
+        // Full height on an iPhone: at half height the quick days under the month (f9_date_picker's order) sat under
+        // the pinned Clear and Done, out of reach without a scroll (r16). The iPad shows it as a popover.
+        .presentationDetents([.large])
         .inkThemed()
     }
 
