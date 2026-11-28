@@ -42,6 +42,8 @@ final class AskRecordingModel: Identifiable {
     let notePath: String
     /// The recording the answers' moments belong to.
     let recording: String
+    /// The recording's id: its questions are kept with it.
+    let recordingID: String
     var question = ""
     var entries: [Entry] = []
     var running = false
@@ -54,10 +56,11 @@ final class AskRecordingModel: Identifiable {
     @ObservationIgnored private var pendingPlan: AIPlanBackend?
     @ObservationIgnored private var cancel: AICancelToken?
 
-    init(service: AIService, notePath: String, recording: String) {
+    init(service: AIService, notePath: String, recording: String, recordingID: String) {
         self.service = service
         self.notePath = notePath
         self.recording = recording
+        self.recordingID = recordingID
         chat = service.newChat()
     }
 
@@ -115,6 +118,9 @@ final class AskRecordingModel: Identifiable {
                 entries[last].atMs = result.1
             }
             running = false
+            PendingRecordingQuestions.record(recordingID: recordingID, notebookPath: notePath, questions: entries
+                .filter { !$0.answer.isEmpty }
+                .map { PendingRecordingQuestions.Question(question: $0.question, answer: $0.answer, atMs: $0.atMs) })
         } catch {
             fail(AIWork.message(error))
         }
@@ -143,6 +149,8 @@ final class AskRecordingModel: Identifiable {
 struct AskRecordingPanel: View {
     @Bindable var model: AskRecordingModel
     let onClose: () -> Void
+    /// After Stop: play the recording from a moment.
+    var onPlay: ((UInt64) -> Void)? = nil
 
     @Environment(\.inkColors) private var colors
     @FocusState private var focused: Bool
@@ -166,12 +174,14 @@ struct AskRecordingPanel: View {
                                         .textSelection(.enabled)
                                 }
                                 if let ms = entry.atMs {
-                                    Text(verbatim: AskRecordingText.moment(ms))
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(colors.accent)
-                                        .padding(.horizontal, Tokens.Spacing.s2)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(colors.accentContainer))
+                                    // While recording, a label; after Stop, a link that plays from there.
+                                    if let onPlay, !RecordingController.shared.isRecording {
+                                        InkTapArea { onPlay(ms) } label: { moment(ms) }
+                                            .accessibilityAddTraits(.isLink)
+                                            .accessibilityIdentifier("askRec.moment")
+                                    } else {
+                                        moment(ms)
+                                    }
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -225,5 +235,124 @@ struct AskRecordingPanel: View {
         }
         .presentationDetents([.medium, .large])
         .inkThemed()
+    }
+
+    private func moment(_ ms: UInt64) -> some View {
+        Text(verbatim: AskRecordingText.moment(ms))
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(colors.accent)
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(colors.accentContainer))
+            .frame(minHeight: Tokens.Size.hitTarget)
+    }
+}
+
+/// AUD-25: the questions asked during a recording, kept until its transcript is made and then written into the
+/// transcript (`saveRecordingQuestions`, a `NOTE Questions` block in the `.vtt`). Until then they wait in a small file
+/// of this device (Application Support, protected until first unlock), so a quit or a crash loses nothing. Device
+/// data, not in the library: the notebook may be encrypted, and a plain file next to its audio would not be.
+enum PendingRecordingQuestions {
+    struct Question: Codable, Equatable {
+        var question: String
+        var answer: String
+        var atMs: UInt64?
+    }
+
+    struct Pending: Codable, Equatable {
+        var notebookPath: String
+        var recordingID: String
+        /// The recording's audio file, once it is saved (Stop).
+        var audioPath: String?
+        var questions: [Question]
+    }
+
+    static var folder: URL {
+        URL.applicationSupportDirectory.appendingPathComponent("PendingRecordingQuestions", isDirectory: true)
+    }
+
+    /// `Lab.ink/audio/r_X.m4a` → `Lab.ink/audio/r_X.vtt` (the core's sidecar next to the audio).
+    static func transcriptPath(ofAudio path: String) -> String {
+        let ns = path as NSString
+        return (ns.deletingPathExtension as NSString).appendingPathExtension("vtt") ?? path + ".vtt"
+    }
+
+    /// Whether `pending` is the recording a finished transcript job was for.
+    static func matches(_ pending: Pending, audioPath: String) -> Bool {
+        guard let own = pending.audioPath else { return false }
+        return own == audioPath || own.hasSuffix("/" + audioPath) || audioPath.hasSuffix("/" + own)
+    }
+
+    private static func file(_ recordingID: String) -> URL {
+        let safe = recordingID.replacingOccurrences(of: "/", with: "_")
+        return folder.appendingPathComponent(safe + ".json")
+    }
+
+    static func load(_ recordingID: String) -> Pending? {
+        guard let data = try? Data(contentsOf: file(recordingID)) else { return nil }
+        return try? JSONDecoder().decode(Pending.self, from: data)
+    }
+
+    static func all() -> [Pending] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.compactMap {
+            (try? Data(contentsOf: $0)).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) }
+        }
+    }
+
+    private static func store(_ pending: Pending) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(pending) else { return }
+        try? data.write(to: file(pending.recordingID), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func remove(_ recordingID: String) {
+        try? FileManager.default.removeItem(at: file(recordingID))
+    }
+
+    /// The session's questions so far, after each answer.
+    static func record(recordingID: String, notebookPath: String, questions: [Question]) {
+        guard !questions.isEmpty else { return }
+        var pending = load(recordingID) ?? Pending(notebookPath: notebookPath, recordingID: recordingID, audioPath: nil, questions: [])
+        pending.questions = questions
+        store(pending)
+    }
+
+    /// Stop: the recording's audio file is known.
+    static func recordingSaved(recordingID: String, audioPath: String) {
+        guard var pending = load(recordingID) else { return }
+        pending.audioPath = audioPath
+        store(pending)
+    }
+
+    /// A transcript was made: its recording's questions go into it, after the ones it already keeps.
+    static func transcriptMade(audioPath: String, service: AIService?) {
+        guard let service else { return }
+        for pending in all() where matches(pending, audioPath: audioPath) {
+            write(pending, service: service)
+        }
+    }
+
+    /// At launch: questions whose transcript exists by now (a job that ended while the app was away).
+    static func flush(service: AIService?, library: LibraryBackend) {
+        guard let service else { return }
+        for pending in all() {
+            guard let audio = pending.audioPath, (try? library.item(transcriptPath(ofAudio: audio))) != nil else { continue }
+            write(pending, service: service)
+        }
+    }
+
+    private static func write(_ pending: Pending, service: AIService) {
+        guard let audio = pending.audioPath else { return }
+        let vtt = transcriptPath(ofAudio: audio)
+        let kept = service.recordingQuestions(transcriptPath: vtt)
+        let new = pending.questions.map { AIRecordingQuestion(question: $0.question, answer: $0.answer, atMs: $0.atMs) }
+            .filter { q in !kept.contains { $0.question == q.question && $0.answer == q.answer } }
+        do {
+            try service.saveRecordingQuestions(transcriptPath: vtt, kept + new)
+            remove(pending.recordingID)
+        } catch {
+            // Kept for the next try.
+        }
     }
 }

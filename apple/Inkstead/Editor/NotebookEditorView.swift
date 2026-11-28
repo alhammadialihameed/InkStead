@@ -158,7 +158,8 @@ struct NotebookEditorView: View {
                 onAskRecording: { service in
                     guard let status = RecordingController.shared.status else { return }
                     askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
-                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath)
+                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
+                                                     recordingID: status.id)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
@@ -297,7 +298,11 @@ struct NotebookEditorView: View {
         }
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
-            AskRecordingPanel(model: ask) { askRecording = nil }
+            AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
+                guard let recording = model.audio.recordings.first(where: { $0.id == ask.recordingID }) else { return }
+                askRecording = nil
+                model.play(recording, from: ms)
+            })
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
