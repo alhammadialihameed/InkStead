@@ -634,10 +634,12 @@ mod tests {
             .block_on(dav.put("a.txt", b"notes".to_vec()))
             .unwrap_err();
         assert!(matches!(&err, Error::InsecureTransport), "{err}");
-        let err = crate::sync::runtime()
-            .block_on(resolve("http://8.8.8.8/", "ali", "secret"))
-            .unwrap_err();
-        assert!(matches!(&err, Error::InsecureTransport), "{err}");
+        // `Dav` has no Debug (it holds the password), so no unwrap_err here.
+        let resolved = crate::sync::runtime().block_on(resolve("http://8.8.8.8/", "ali", "secret"));
+        assert!(
+            matches!(resolved, Err(Error::InsecureTransport)),
+            "a public plain-http setup was not refused"
+        );
     }
 
     /// The error's text is the sentence a refused redirect or lookup carries, so both read the same (#877).
