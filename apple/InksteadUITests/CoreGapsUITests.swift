@@ -186,19 +186,21 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertTrue(opened, "PDF not opened")
         sleep(1)
 
-        // Underline: a long press selects a line, then Underline.
+        // Underline: a long press selects a line, then More › Underline (P4); Strikethrough is only in the editor.
         let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
         pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).press(forDuration: 1.0)
-        let underline = app.buttons["pdf.mark.underline"].firstMatch
-        XCTAssertTrue(underline.waitForExistence(timeout: 5), "no Underline in the selection menu")
-        XCTAssertTrue(app.buttons["pdf.mark.strikethrough"].firstMatch.exists, "no Strikethrough in the selection menu")
+        let more = app.buttons["pdf.selection.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More in the selection menu")
+        XCTAssertFalse(app.buttons["pdf.mark.strikethrough"].firstMatch.exists, "Strikethrough is on the selection menu")
         shot("pdf-selection-menu", app)
+        more.tap()
+        let underline = app.buttons["pdf.mark.underline"].firstMatch
+        XCTAssertTrue(underline.waitForExistence(timeout: 5), "no Underline in the selection's More")
         underline.tap()
         XCTAssertFalse(app.descendants(matching: .any)["pdf.selectionBar"].firstMatch.waitForExistence(timeout: 2))
         shot("pdf-underlined", app)
 
-        // Mark A2: the underline becomes a strikethrough in its menu.
-        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
+        // Mark A2: Underline opened the editor; the underline becomes a strikethrough there.
         let kind = app.otherElements["pdf.highlight.kind"].firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "no Highlight, Underline, Strike in the mark's menu")
         XCTAssertTrue(kind.buttons["Underline"].isSelected, "the mark is not an underline")

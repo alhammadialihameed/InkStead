@@ -74,19 +74,31 @@ enum HighlightPalette {
         var title: String { L10n.color(name) }
     }
 
+    /// In the design's order (flow 4 `HLC`): Yellow, Green, Pink, Blue, and Orange as the fifth (decision 2 A).
     static let all: [Entry] = [
         Entry(name: "Yellow", hex: InkColor(Tokens.Ink.hlYellow).hex),
         Entry(name: "Green", hex: InkColor(Tokens.Ink.hlGreen).hex),
-        Entry(name: "Blue", hex: InkColor(Tokens.Ink.hlBlue).hex),
         Entry(name: "Pink", hex: InkColor(Tokens.Ink.hlPink).hex),
-        Entry(name: "Orange", hex: "#FFB86BFF"),
+        Entry(name: "Blue", hex: InkColor(Tokens.Ink.hlBlue).hex),
+        Entry(name: "Orange", hex: orangeHex),
     ]
+
+    /// The design's orange highlighter, #ffb766.
+    static let orangeHex = "#FFB766FF"
+    /// The orange highlights were stored with before the design's value; they still read as Orange.
+    static let earlierHexes: [String: String] = ["#FFB86BFF": orangeHex]
 
     static var defaultHex: String { all[0].hex }
 
     static func entry(for hex: String) -> Entry? {
-        let normalized = InkColor.normalized(hex)
+        var normalized = InkColor.normalized(hex)
+        if let current = earlierHexes[normalized] { normalized = current }
         return all.first { $0.hex == normalized }
+    }
+
+    /// Whether a stored color is this palette entry (an earlier orange counts as Orange).
+    static func matches(_ hex: String, _ entry: Entry) -> Bool {
+        self.entry(for: hex)?.hex == entry.hex
     }
 
     /// The fill for a highlight drawn over a page with multiply blending.

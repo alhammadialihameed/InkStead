@@ -35,6 +35,8 @@ struct PDFReaderView: View {
     /// The excerpt waiting for a note to go to (Send to…, Drag to note).
     @State private var excerptPick: ExcerptPick?
     @State private var pickingNote = false
+    /// Send to…'s "Open side by side" switch (iPad).
+    @State private var sendBeside = false
     @State private var lookUp: LookUpTerm?
     @State private var flashcard: FlashcardDraft?
     /// Flow 10: recognizing the text of a scanned PDF.
@@ -134,9 +136,11 @@ struct PDFReaderView: View {
         }
         .sheet(item: $excerptPick) { pick in
             NavigationStack {
-                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…") { path in
+                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…",
+                           newNoteFolder: LibraryPath.parent(model.path),
+                           openBeside: pick.openBeside || isNarrow ? nil : $sendBeside) { path in
                     excerptPick = nil
-                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside)
+                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside || sendBeside)
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -253,11 +257,13 @@ struct PDFReaderView: View {
         }
         .task(id: model.toast) {
             guard model.toast != nil else { model.toastShowsCollection = false; return }
-            await InkMotion.toastHold()
+            if let seconds = model.toastSeconds { try? await Task.sleep(for: .seconds(seconds)) } else { await InkMotion.toastHold() }
             // A newer toast cancels this wait; it must not clear that one (as the scan review, r12).
             guard !Task.isCancelled else { return }
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
+        // Search the book (Look up, the selection's More) opens the search panel with the words.
+        .onChange(of: model.searchRequest) { withInkAnimation(Tokens.Motion.panel) { showsSearch = true } }
     }
 
     private var readerBody: some View {
@@ -331,7 +337,7 @@ struct PDFReaderView: View {
                         onLookUp: { text in lookUp = LookUpTerm(text: text) },
                         onFlashcard: { text, page in flashcard = FlashcardDraft(back: text, page: page) }
                     )
-                    .frame(width: min(484, proxy.size.width - 2 * Tokens.Spacing.s4))
+                    .frame(width: min(720, proxy.size.width - 2 * Tokens.Spacing.s4))
                     .fixedSize(horizontal: false, vertical: true)
                     .position(menuCenter(in: proxy.size))
                 }
@@ -487,7 +493,7 @@ struct PDFReaderView: View {
     /// Above the selection when there is room, else below it, kept on screen.
     private func menuCenter(in size: CGSize) -> CGPoint {
         let height: CGFloat = typeSize.isAccessibilitySize ? 200 : 128
-        let width = min(484, size.width - 2 * Tokens.Spacing.s4)
+        let width = min(720, size.width - 2 * Tokens.Spacing.s4)
         guard let frame = model.selectionFrame else {
             return CGPoint(x: size.width / 2, y: size.height - height / 2 - Tokens.Spacing.s6)
         }
