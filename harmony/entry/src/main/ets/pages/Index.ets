@@ -807,6 +807,10 @@ struct Index {
           this.selectedTag = tag;
           this.place = 'tags';
         },
+        onOpenStudy: () => {
+          this.showWorkspace = false;
+          this.place = 'study';
+        },
         onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to)),
         // M9: like Android's "Open in new window", the tab moves to a window of its own.
         onNewWindow: WindowCenter.canOpen() ? (i: number) => this.moveToWindow(i) : undefined

@@ -5,6 +5,10 @@
       "value": "Kaarten maken van een notitie"
     },
     {
+      "name": "study_cards_from_this_note",
+      "value": "Kaarten maken van deze notitie"
+    },
+    {
       "name": "study_cards_drafts_first",
       "value": "Concepten die je eerst doorloopt"
     },

@@ -6,6 +6,7 @@ import {
   addedLine, amountLine, canMakeCards, CardDraftList, CardsWords, countLine, detailLine, folderName, keepLabel,
   KeepStep, keepStep, NOTE_KIND_MARKDOWN, NOTE_KIND_NOTEBOOK, NOTE_KIND_PDF, noteKind, perThousand, shownQuestion
 } from '../main/ets/study/CardsFromNote';
+import { deckForFolder, folderOfPath } from '../main/ets/study/CardDecks';
 
 /** The English of the board, without the app's strings. */
 class PlainWords implements CardsWords {
@@ -178,6 +179,23 @@ export default function cardsFromNoteTest() {
       expect(noteKind(item('a.pdf', 'file', ''))).assertEqual(NOTE_KIND_PDF);
       expect(folderName(item('Physics/Lab notes/The pendulum.md', 'note', 'Physics/Lab notes'))).assertEqual('Lab notes');
       expect(folderName(item('Top.md', 'note', ''))).assertEqual('');
+    });
+
+    it('cardsFromThisNoteTakeTheDeckNamedLikeItsFolder', 0, () => {
+      // Apple #873: the deck named like the note's folder, else the first deck.
+      expect(folderOfPath('Courses/Physics/Pendulum.ink')).assertEqual('Physics');
+      expect(folderOfPath('Pendulum.ink')).assertEqual('');
+      const names = new Map<string, string>();
+      names.set('Courses/Physics/Deck notes.md', 'Physics');
+      const decks = ['Flashcards/Biology.md', 'Courses/Physics/Deck notes.md', 'Flashcards/Chemistry.md'];
+      // By the shelf name, ignoring case and spaces at the ends.
+      expect(deckForFolder(' physics ', decks, names)).assertEqual('Courses/Physics/Deck notes.md');
+      // By the deck file's own name.
+      expect(deckForFolder('Chemistry', decks, names)).assertEqual('Flashcards/Chemistry.md');
+      // No such deck, or a note at the top: the first deck.
+      expect(deckForFolder('History', decks, names)).assertEqual('Flashcards/Biology.md');
+      expect(deckForFolder('', decks, names)).assertEqual('Flashcards/Biology.md');
+      expect(deckForFolder('Physics', [], names)).assertEqual('');
     });
   });
 }

@@ -100,6 +100,11 @@ export struct CardsFromNoteSheet {
   deckNames: Map<string, string> = new Map<string, string>();
   /** The deck chosen first. */
   firstDeck: string = '';
+  /**
+   * Make cards from this note (Apple #873): the note is chosen and the drafts are made at once; the
+   * picker shows only if that stops or fails, with the note still chosen. '' for Study's own picker.
+   */
+  fixedNote: string = '';
   /** Study now, with the deck file the cards went into and its name. */
   onStudy: (deckFile: string, deckName: string) => void = () => {
   };
@@ -150,6 +155,29 @@ export struct CardsFromNoteSheet {
       this.amount = '';
     }
     this.search('');
+    if (this.fixedNote.length > 0) {
+      this.startWith(this.fixedNote);
+    }
+  }
+
+  /** Chooses the note at `path` and makes its cards. */
+  private startWith(path: string): void {
+    let item: LibraryItem | undefined = undefined;
+    try {
+      item = LibraryApi.of(getContext(this)).find(path);
+    } catch (e) {
+      item = undefined;
+    }
+    if (item === undefined || !canMakeCards(item)) {
+      return;
+    }
+    const chosen: LibraryItem = item;
+    if (!this.notes.some((n: LibraryItem) => n.path === chosen.path)) {
+      this.notes = [chosen].concat(this.notes);
+    }
+    this.notePath = chosen.path;
+    this.picked = chosen;
+    this.make();
   }
 
   aboutToDisappear(): void {
