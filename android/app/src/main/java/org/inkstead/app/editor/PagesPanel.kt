@@ -518,6 +518,8 @@ private fun BookmarkList(state: EditorState, actions: PageActions, headings: Lis
                     .heightIn(min = Size.hitTarget)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) ink.surfaceRaised else ink.surface)
+                    // Phase 5 (M3 sizes, 5.6): the current page's bookmark has the list's accent edge.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink), RoundedCornerShape(10.dp)) else Modifier)
                     .clickable { actions.onOpen(index) }
                     .padding(horizontal = Spacing.s3),
             ) {
