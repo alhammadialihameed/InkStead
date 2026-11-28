@@ -151,6 +151,9 @@ struct MarkdownEditorView: View {
     @State private var sidePanel: NoteSidePanelItem?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    /// DOC-16: "Refresh from the web" on a note saved from a web page, and what changed there.
+    @State private var refreshingWeb = false
+    @State private var webRefresh: WebRefresh?
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
     // M9: the local graph (MD-22).
@@ -468,8 +471,22 @@ struct MarkdownEditorView: View {
                 }
                 // Inside the inset, so the toast sits above the formatting bar.
                 .libraryToast(store)
+                .sheet(item: $webRefresh) { refresh in
+                    WebNoteChangesSheet(savedOn: WebNoteText.saved(model.text), changes: refresh.changes,
+                                        onKeep: { webRefresh = nil }) {
+                        // The old text stays in version history.
+                        let all = NSRange(location: 0, length: (model.text as NSString).length)
+                        model.replaceQuietly(range: all, with: refresh.text)
+                        model.saveNow()
+                        webRefresh = nil
+                    }
+                }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: Tokens.Spacing.s2) {
+                        // DOC-16 (f4-m12 "Web page as a note"): a note saved from the web can be refreshed.
+                        if model.linkQuery == nil, WebNoteText.isWebNote(model.text) {
+                            WebNoteRefreshBar(refreshing: refreshingWeb, onRefresh: refreshFromWeb)
+                        }
                         if model.linkQuery != nil {
                             LinkPicker(model: model)
                                 .transition(.inkSlide(.bottom))
@@ -491,6 +508,29 @@ struct MarkdownEditorView: View {
                     .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// DOC-16 "Refresh from the web": the page fetched again (the person's own tap), compared before replacing.
+    private func refreshFromWeb() {
+        guard !refreshingWeb else { return }
+        refreshingWeb = true
+        let library = model.library, path = model.path, saved = model.text
+        Task { @MainActor in
+            defer { refreshingWeb = false }
+            do {
+                let now = try await WebNoteSaver.refreshed(path, backend: library)
+                let changes = WebNoteText.changes(saved: saved, now: now)
+                if changes.isEmpty {
+                    store.show(L10n.tr("The page has not changed since you saved it."))
+                } else {
+                    webRefresh = WebRefresh(text: now, changes: changes)
+                }
+            } catch {
+                store.show(WebNoteText.failure("\(error) \(error.userMessage)") == .offline
+                           ? L10n.tr("No connection. Try again when you're online.")
+                           : error.userMessage)
+            }
+        }
     }
 
     /// An empty note says how to start, and that "/" opens the blocks (flow 3, M9).
@@ -1423,4 +1463,11 @@ extension MarkdownEditorView {
               let end = text.range(of: "]]", range: start.upperBound..<text.endIndex) else { return nil }
         return String(text[start.lowerBound..<end.upperBound])
     }
+}
+
+/// The page's text now and what differs from the saved note (DOC-16 "Refresh from the web").
+struct WebRefresh: Identifiable {
+    let id = UUID()
+    var text: String
+    var changes: [WebNoteText.Change]
 }

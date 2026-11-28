@@ -124,7 +124,7 @@ enum LibraryTestSteps {
     /// The words of New's items under More, for systems that don't expose their ids.
     static let englishLabels: [String: String] = [
         "new.scan": "Scan document", "new.import": "Import…", "new.planner": "Planner", "new.checklist": "New checklist",
-        "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page as PDF",
+        "new.fromTemplate": "New note from template", "new.database": "New database view", "new.webPage": "Web page",
     ]
 
     /// Opens a file of the library (a PDF, an ePub) whose name contains `name`, from All notes; false when it isn't
