@@ -167,7 +167,7 @@ private fun SegmentedMenu(
             expanded = open,
             onDismiss = { open = false },
             items = options.mapIndexed { i, option ->
-                InkMenuItem.Tick(option, i == selected, { open = false; onSelect(i) }, tag = tags?.getOrNull(i))
+                InkMenuItem.Tick(option, i == selected, tags?.getOrNull(i)) { open = false; onSelect(i) }
             },
         )
     }

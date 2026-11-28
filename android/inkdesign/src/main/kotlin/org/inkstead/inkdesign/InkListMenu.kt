@@ -34,7 +34,7 @@ sealed class InkMenuItem {
     class Action(val label: String, val onClick: () -> Unit, val icon: Painter? = null, val danger: Boolean = false, val enabled: Boolean = true) : InkMenuItem()
 
     /** A choice with a tick (sort by): [ticked] shows the tick; read as "Name, checked". */
-    class Tick(val label: String, val ticked: Boolean, val onClick: () -> Unit, val tag: String? = null) : InkMenuItem()
+    class Tick(val label: String, val ticked: Boolean, val tag: String? = null, val onClick: () -> Unit) : InkMenuItem()
 
     /** A filter with a tick box and a [count]. */
     class Box(val label: String, val checked: Boolean, val onClick: () -> Unit, val count: String? = null) : InkMenuItem()
