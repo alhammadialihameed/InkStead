@@ -291,6 +291,8 @@ fun BoxScope.AudioOverlays(
                     onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
                     onDismiss = { audio.transcriptOpen = false },
                     show = { audio.show(it) },
+                    recordings = audio.recordings,
+                    onPick = { r -> audio.load(r, null, play = false) },
                 )
             }
             if (audio.optionsOpen) {

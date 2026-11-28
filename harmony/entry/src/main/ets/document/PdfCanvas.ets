@@ -1209,7 +1209,7 @@ export struct PdfCanvas {
 }
 
 /** The id of a form field's control, for Next and tests. */
-function pdfFieldId(field: FormField): string {
+export function pdfFieldId(field: FormField): string {
   return `pdfField-${field.id}`;
 }
 
