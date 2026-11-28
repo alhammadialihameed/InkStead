@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.border
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -236,6 +237,7 @@ private fun SearchField(selected: Boolean, onClick: () -> Unit) {
         color = if (selected) ink.accentContainer else ink.surfaceSunken,
         contentColor = if (selected) ink.onAccentContainer else ink.onSurfaceMuted,
         shape = MaterialTheme.shapes.medium,
+        border = if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.SidebarTokens.selectedEdge(ink)) else null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Size.hitTarget)
@@ -314,7 +316,10 @@ private fun DrawerRow(
             unselectedIconColor = ink.onSurface,
             unselectedBadgeColor = ink.onSurfaceMuted,
         ),
-        modifier = modifier.heightIn(min = Size.hitTarget),
+        // Phase 5 (M3 sizes, 5.2): the accent edge InkSidebarRow draws, so the state does not rest on the fill (1.2:1).
+        modifier = modifier
+            .heightIn(min = Size.hitTarget)
+            .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SidebarTokens.selectedEdge(ink), MaterialTheme.shapes.medium) else Modifier),
     )
 }
 
