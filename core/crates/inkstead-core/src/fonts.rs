@@ -16,8 +16,8 @@
 //! name a kept font by its family id in their `font` style; the apps
 //! register the family's files from [`Library::kept_fonts`].
 
-use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -38,6 +38,9 @@ pub const SIGNATURE_FILE: &str = "manifest.json.sig";
 pub const CATALOG_DIR: &str = "fonts";
 /// The kept fonts inside the library's `.inkstead/`.
 pub const LIBRARY_DIR: &str = "fonts";
+/// "Download over mobile data" (UI-27): synced per library, off by default. The apps know whether the
+/// connection is mobile data; off, they download catalog fonts only over Wi-Fi or a cable.
+pub const MOBILE_DATA_KEY: &str = "fonts.mobileData";
 /// The file that names a kept family.
 pub const FAMILY_FILE: &str = "font.json";
 /// Where the catalog is published: the project's own mirror.
@@ -55,17 +58,37 @@ pub const GROUPS: [&str; 7] = [
 ];
 /// The licenses a catalog font may have.
 pub const LICENSES: [&str; 2] = ["OFL-1.1", "Apache-2.0"];
-/// The fonts the apps bundle: never kept, never removed.
-pub const BUILT_IN: [&str; 8] = [
+/// The fonts the apps bundle: never kept, never removed. The monospaced one
+/// is `monospace` and the Caveat one `handwriting`, as HarmonyOS writes them
+/// and as the font menus write them from UI-27 on.
+pub const BUILT_IN: [&str; 7] = [
     "system",
     "serif",
     "inkstead",
-    "mono",
+    "monospace",
     "handwriting",
-    "caveat",
     "naskh",
     "sans-arabic",
 ];
+
+/// Older names of built-in fonts, as notes may still have them (Android's
+/// text box menu wrote `mono` and `caveat`): (old, name). Never a catalog id
+/// either.
+pub const BUILT_IN_ALIASES: [(&str, &str); 2] = [("mono", "monospace"), ("caveat", "handwriting")];
+
+/// The name to use for a font a note names: an older built-in name becomes
+/// today's (`mono` → `monospace`, `caveat` → `handwriting`); every other
+/// name stays as it is.
+pub fn font_name(name: &str) -> &str {
+    BUILT_IN_ALIASES
+        .iter()
+        .find(|(old, _)| *old == name)
+        .map_or(name, |(_, now)| now)
+}
+
+fn reserved(id: &str) -> bool {
+    BUILT_IN.contains(&id) || BUILT_IN_ALIASES.iter().any(|(old, _)| *old == id)
+}
 
 /// The signed catalog.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +158,9 @@ pub struct KeptFont {
     pub files: Vec<(String, PathBuf)>,
     /// A note in the library uses it.
     pub used: bool,
+    /// How many notes use it ("Used in 3 notes"): a Markdown note, a notebook (once, however many of
+    /// its pages) or a handwriting block each count once.
+    pub notes: u32,
 }
 
 fn valid_id(s: &str) -> bool {
@@ -163,7 +189,7 @@ fn valid_hex(s: &str) -> bool {
 /// Checks a family's fields: what goes on disk and what the catalog may
 /// hold.
 fn check_family(f: &FontFamily) -> std::result::Result<(), String> {
-    if !valid_id(&f.id) || BUILT_IN.contains(&f.id.as_str()) {
+    if !valid_id(&f.id) || reserved(&f.id) {
         return Err(format!("bad family id {:?}", f.id));
     }
     if !GROUPS.contains(&f.group.as_str()) {
@@ -478,7 +504,7 @@ impl Library {
     /// "Fonts in this library": every kept family with its size, files and
     /// whether a note uses it.
     pub fn kept_fonts(&self) -> Vec<KeptFont> {
-        let used = self.used_fonts();
+        let usage = self.font_usage();
         let catalog = self.font_manifest();
         let Ok(dirs) = fs::read_dir(self.fonts_dir()) else {
             return Vec::new();
@@ -528,8 +554,10 @@ impl Library {
                     .filter_map(|(_, p)| fs::metadata(p).ok())
                     .map(|m| m.len())
                     .sum();
+                let notes = usage.get(&family.id).copied().unwrap_or(0);
                 Some(KeptFont {
-                    used: used.contains(&family.id),
+                    used: notes > 0,
+                    notes,
                     id: family.id,
                     name: family.name,
                     size,
@@ -545,6 +573,12 @@ impl Library {
     /// sticky note's style in a page file, or in a Markdown note's `font`
     /// property.
     pub fn used_fonts(&self) -> BTreeSet<String> {
+        self.font_usage().into_keys().collect()
+    }
+
+    /// For each kept family a note names, how many notes name it. A notebook counts once however
+    /// many of its pages use the font; a Markdown note and a handwriting block count once each.
+    pub fn font_usage(&self) -> BTreeMap<String, u32> {
         let ids: Vec<String> = fs::read_dir(self.fonts_dir())
             .map(|d| {
                 d.flatten()
@@ -553,12 +587,13 @@ impl Library {
                     .collect()
             })
             .unwrap_or_default();
-        let mut used = BTreeSet::new();
+        let mut notes: BTreeMap<String, BTreeSet<PathBuf>> = BTreeMap::new();
         if ids.is_empty() {
-            return used;
+            return BTreeMap::new();
         }
-        let mut stack = vec![self.root().to_owned()];
-        while let Some(dir) = stack.pop() {
+        // (folder, the notebook it is in)
+        let mut stack: Vec<(PathBuf, Option<PathBuf>)> = vec![(self.root().to_owned(), None)];
+        while let Some((dir, notebook)) = stack.pop() {
             let Ok(entries) = fs::read_dir(&dir) else {
                 continue;
             };
@@ -570,7 +605,10 @@ impl Library {
                     continue;
                 }
                 if path.is_dir() {
-                    stack.push(path);
+                    let inside = notebook
+                        .clone()
+                        .or_else(|| name.ends_with(".ink").then(|| path.clone()));
+                    stack.push((path, inside));
                     continue;
                 }
                 if !(name.ends_with(".inkj") || name.ends_with(".md")) {
@@ -579,17 +617,45 @@ impl Library {
                 let Ok(text) = fs::read_to_string(&path) else {
                     continue;
                 };
+                let note = notebook.clone().unwrap_or_else(|| path.clone());
                 for id in &ids {
                     if names_font(&text, id) {
-                        used.insert(id.clone());
+                        notes.entry(id.clone()).or_default().insert(note.clone());
                     }
                 }
             }
-            if used.len() == ids.len() {
-                break;
-            }
         }
-        used
+        notes
+            .into_iter()
+            .map(|(id, set)| (id, u32::try_from(set.len()).unwrap_or(u32::MAX)))
+            .collect()
+    }
+
+    /// Removes one kept family ("Remove" in Fonts in this library). A family a note uses stays, so
+    /// the note looks the same on every device and in its PDF.
+    pub fn remove_font(&self, id: &str) -> Result<()> {
+        if !valid_id(id) {
+            return Err(Error::InvalidArgument(format!("not a font id: {id}")));
+        }
+        let dir = self.fonts_dir().join(id);
+        if !dir.is_dir() {
+            return Err(Error::NotFound(format!("font {id}")));
+        }
+        if self.used_fonts().contains(id) {
+            return Err(Error::InvalidArgument(format!(
+                "the font {id} is used in a note"
+            )));
+        }
+        fs::remove_dir_all(&dir).at(&dir)
+    }
+
+    /// "Download over mobile data" (UI-27): off by default.
+    pub fn fonts_over_mobile_data(&self) -> bool {
+        crate::templates::setting_bool(self, MOBILE_DATA_KEY, false)
+    }
+
+    pub fn set_fonts_over_mobile_data(&self, on: bool) -> Result<()> {
+        self.set_setting(MOBILE_DATA_KEY, if on { "true" } else { "false" })
     }
 
     /// Removes the kept families no note uses; returns how many.
@@ -606,6 +672,26 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
+    /// An old note's `mono` and `caveat` read as the built-in `monospace` and `handwriting`;
+    /// none of them can be a catalog id.
+    #[test]
+    fn mono_and_caveat_are_old_names() {
+        assert_eq!(super::font_name("mono"), "monospace");
+        assert_eq!(super::font_name("caveat"), "handwriting");
+        assert_eq!(super::font_name("handwriting"), "handwriting");
+        assert!(super::reserved("caveat") && super::reserved("handwriting"));
+        assert_eq!(super::font_name("monospace"), "monospace");
+        assert_eq!(
+            super::font_name("atkinson-hyperlegible"),
+            "atkinson-hyperlegible"
+        );
+        assert!(super::reserved("mono") && super::reserved("monospace"));
+        assert!(super::BUILT_IN.contains(&"monospace"));
+        for name in crate::objects::text::FONTS {
+            assert_eq!(super::font_name(name), name, "{name} is an old name");
+        }
+    }
+
     use super::*;
     use crate::speech::models::{TEST_KEYS, sign_manifest};
 
@@ -768,6 +854,105 @@ mod tests {
         fs::remove_file(book.join("p-1.inkj")).unwrap();
         assert_eq!(lib.remove_unused_fonts().unwrap(), 1);
         assert!(lib.kept_fonts().is_empty());
+    }
+
+    /// Keeps the first two catalog families in the library.
+    fn keep_two(root: &Path, data: &Path, lib: &Library) {
+        let m = catalog();
+        let (json, sig) = signed(&m);
+        lib.set_font_manifest(&json, &sig).unwrap();
+        for (fam, bytes) in [
+            (&m.families[0], b"atk".as_slice()),
+            (&m.families[1], b"naskh".as_slice()),
+        ] {
+            let part = data.join(format!("{}.part", fam.id));
+            fs::write(&part, bytes).unwrap();
+            lib.keep_font_file(fam, "regular", &part).unwrap();
+        }
+        assert!(root.join(".inkstead/fonts/noto-naskh").is_dir());
+    }
+
+    #[test]
+    fn each_kept_font_counts_the_notes_that_use_it() {
+        let (root, data, lib) = library();
+        keep_two(root.path(), data.path(), &lib);
+        // A notebook with the font on two pages counts once.
+        let book = root.path().join("Essay.ink");
+        fs::create_dir_all(book.join("pages")).unwrap();
+        let page = r#"{"objects":[{"type":"text","style":{"font":"atkinson-hyperlegible"}}]}"#;
+        fs::write(book.join("p-1.inkj"), page).unwrap();
+        fs::write(book.join("pages/p-2.inkj"), page).unwrap();
+        // Two Markdown notes, one in a folder.
+        fs::create_dir_all(root.path().join("Biology")).unwrap();
+        fs::write(
+            root.path().join("Cells.md"),
+            "---\nfont: atkinson-hyperlegible\n---\n# Cells\n",
+        )
+        .unwrap();
+        fs::write(
+            root.path().join("Biology/Osmosis.md"),
+            "---\nfont: atkinson-hyperlegible\n---\nWater.\n",
+        )
+        .unwrap();
+        let usage = lib.font_usage();
+        assert_eq!(usage.get("atkinson-hyperlegible"), Some(&3));
+        assert_eq!(usage.get("noto-naskh"), None);
+        let kept = lib.kept_fonts();
+        let atk = kept
+            .iter()
+            .find(|f| f.id == "atkinson-hyperlegible")
+            .unwrap();
+        assert_eq!((atk.notes, atk.used), (3, true));
+        let naskh = kept.iter().find(|f| f.id == "noto-naskh").unwrap();
+        assert_eq!((naskh.notes, naskh.used), (0, false));
+        assert_eq!(
+            lib.used_fonts().into_iter().collect::<Vec<_>>(),
+            vec!["atkinson-hyperlegible".to_owned()]
+        );
+    }
+
+    #[test]
+    fn one_unused_font_can_be_removed_but_not_one_a_note_uses() {
+        let (root, data, lib) = library();
+        keep_two(root.path(), data.path(), &lib);
+        fs::write(
+            root.path().join("Cells.md"),
+            "---\nfont: atkinson-hyperlegible\n---\n# Cells\n",
+        )
+        .unwrap();
+        // Used: it stays.
+        assert!(matches!(
+            lib.remove_font("atkinson-hyperlegible"),
+            Err(Error::InvalidArgument(_))
+        ));
+        assert!(
+            root.path()
+                .join(".inkstead/fonts/atkinson-hyperlegible")
+                .is_dir()
+        );
+        // Not used: only that one goes.
+        lib.remove_font("noto-naskh").unwrap();
+        let ids: Vec<String> = lib.kept_fonts().into_iter().map(|f| f.id).collect();
+        assert_eq!(ids, vec!["atkinson-hyperlegible"]);
+        // Unknown and unsafe ids are refused.
+        assert!(matches!(
+            lib.remove_font("noto-naskh"),
+            Err(Error::NotFound(_))
+        ));
+        assert!(matches!(
+            lib.remove_font("../fonts"),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+
+    #[test]
+    fn fonts_over_mobile_data_is_off_until_turned_on() {
+        let (_r, _d, lib) = library();
+        assert!(!lib.fonts_over_mobile_data());
+        lib.set_fonts_over_mobile_data(true).unwrap();
+        assert!(lib.fonts_over_mobile_data());
+        lib.set_fonts_over_mobile_data(false).unwrap();
+        assert!(!lib.fonts_over_mobile_data());
     }
 
     #[test]

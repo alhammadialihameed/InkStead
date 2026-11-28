@@ -116,6 +116,8 @@ export interface SelectionTools {
 
 /** UI-28: a search address from a template with `%s`. */
 export function selectionSearchUrl(template: string, text: string): string;
+/** UI-27: the name to use for a font a note names; an old `mono` becomes `monospace`, `caveat` becomes `handwriting`. Menus write those. */
+export function fontName(name: string): string;
 
 export interface InkLibrary {
   /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
@@ -4636,6 +4638,8 @@ export interface KeptFont {
   size: number;
   files: KeptFontFile[];
   used: boolean;
+  /** How many notes use it ("Used in 3 notes"); a notebook counts once. */
+  notes: number;
 }
 
 
@@ -4646,6 +4650,11 @@ export interface InkLibrary {
   downloadFont?: (id: string, baseUrl?: string | null) => Promise<number>;
   keptFonts?: () => KeptFont[];
   removeUnusedFonts?: () => number;
+  /** Removes one kept family ("Remove"); throws for a family a note uses. */
+  removeFont?: (id: string) => void;
+  /** "Download over mobile data", synced per library; off by default. */
+  fontsOverMobileData?: () => boolean;
+  setFontsOverMobileData?: (on: boolean) => void;
 }
 
 // --- M12 more shapes (PEN-33) ---

@@ -40,6 +40,8 @@ pub struct KeptFont {
     pub size: f64,
     pub files: Vec<KeptFontFile>,
     pub used: bool,
+    /// How many notes use it ("Used in 3 notes"); a notebook counts once.
+    pub notes: u32,
 }
 
 fn kept(f: fonts::KeptFont) -> KeptFont {
@@ -56,6 +58,7 @@ fn kept(f: fonts::KeptFont) -> KeptFont {
             })
             .collect(),
         used: f.used,
+        notes: f.notes,
     }
 }
 
@@ -78,6 +81,13 @@ impl Task for FontTask {
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
         Ok(output as f64)
     }
+}
+
+/// The name to use for a font a note names: an older built-in name becomes
+/// today's (`mono` → `monospace`, `caveat` → `handwriting`). Menus write `monospace` and `handwriting`.
+#[napi]
+pub fn font_name(name: String) -> String {
+    fonts::font_name(&name).to_owned()
 }
 
 #[napi]
@@ -135,5 +145,22 @@ impl InkLibrary {
     #[napi]
     pub fn remove_unused_fonts(&self) -> Result<u32> {
         self.inner.remove_unused_fonts().js()
+    }
+
+    /// Removes one kept family ("Remove"); refused for a family a note uses.
+    #[napi]
+    pub fn remove_font(&self, id: String) -> Result<()> {
+        self.inner.remove_font(&id).js()
+    }
+
+    /// "Download over mobile data", synced per library; off by default.
+    #[napi]
+    pub fn fonts_over_mobile_data(&self) -> bool {
+        self.inner.fonts_over_mobile_data()
+    }
+
+    #[napi]
+    pub fn set_fonts_over_mobile_data(&self, on: bool) -> Result<()> {
+        self.inner.set_fonts_over_mobile_data(on).js()
     }
 }
