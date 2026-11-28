@@ -71,4 +71,8 @@
     <string name="sync_only_this_phone">Nog alleen deze telefoon. Voeg een apparaat toe om met je tablet of computer te synchroniseren.</string>
     <string name="sync_only_this_tablet">Nog alleen deze tablet. Voeg een apparaat toe om met je telefoon of computer te synchroniseren.</string>
     <string name="sync_only_this_computer">Nog alleen deze computer. Voeg een apparaat toe om met je tablet of telefoon te synchroniseren.</string>
+    <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
+    <string name="sync_keys_missing_title">De synchronisatiesleutels van dit apparaat ontbreken</string>
+    <string name="sync_keys_missing_body">Je notities staan hier als bestanden. Herstel deze bibliotheek met je herstelcode om weer te synchroniseren.</string>
+    <string name="sync_keys_locked">De synchronisatiesleutels zijn nog niet leesbaar. Ontgrendel dit apparaat.</string>
 </resources>
