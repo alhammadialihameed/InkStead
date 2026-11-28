@@ -106,10 +106,11 @@ fun SettingsSectionHeader(title: String, scope: SettingScope? = null, modifier: 
 
 /** A setting's name with, under it, an optional line that explains it and where the setting lives. */
 @Composable
-fun SettingTitle(title: String, modifier: Modifier = Modifier, detail: String? = null, scope: SettingScope? = null) {
+fun SettingTitle(title: String, modifier: Modifier = Modifier, detail: String? = null, scope: SettingScope? = null, enabled: Boolean = true) {
     val ink = LocalInkColors.current
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = ink.onSurface)
+        // Off reads in the muted color (no opacity, flow 8).
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = if (enabled) ink.onSurface else ink.onSurfaceMuted)
         if (detail != null) {
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp))
         }

@@ -2,8 +2,20 @@
 
 import SwiftUI
 
-enum PhoneTab: Hashable {
+enum PhoneTab: String, Hashable {
     case today, notes, study, tasks, voice
+
+    private static let lastKey = "phone.lastTab"
+
+    /// The tab the app opens on (Ali, 2026-11-26, "Notities, dan laatste"): Notes the first time, then the tab used
+    /// last. A new or empty library opens on Notes too (see PhoneRootView), where flow 1 starts.
+    static var start: PhoneTab {
+        UserDefaults.standard.string(forKey: lastKey).flatMap(PhoneTab.init(rawValue:)) ?? .notes
+    }
+
+    static func remember(_ tab: PhoneTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: lastKey)
+    }
 }
 
 /// iPhone shell: a tab bar with Today, Notes, Study, Tasks and Voice. The
@@ -11,7 +23,7 @@ enum PhoneTab: Hashable {
 /// folders, notes and editors push over it.
 struct PhoneRootView: View {
     @State private var store = LibraryStore()
-    @State private var tab: PhoneTab = .today
+    @State private var tab: PhoneTab = .start
     @State private var showsSettings = false
     @State private var settingsPage: SettingsPage?
     @State private var notesNavigator = LibraryNavigator(rootFolder: nil)
@@ -36,7 +48,9 @@ struct PhoneRootView: View {
             }
             Tab("Study", systemImage: LibrarySection.study.systemImage, value: PhoneTab.study) {
                 NavigationStack {
+                    // Settings in the same place on every tab (HIG: Tab bars).
                     StudyScreen()
+                        .toolbar { settingsItem }
                 }
                 .libraryToast(store)
             }
@@ -54,9 +68,16 @@ struct PhoneRootView: View {
                                         KLabel("calendar.txt", systemImage: "calendar")
                                     }
                                 } label: {
-                                    Image(systemName: "ellipsis.circle")
+                                    // iOS 26 draws the bar's own circle around it (HIG: Toolbars).
+                                    if #available(iOS 26, *) {
+                                        Image(systemName: "ellipsis")
+                                    } else {
+                                        Image(systemName: "ellipsis.circle")
+                                    }
                                 }
+                                .accessibilityLabel(Text("More"))
                             }
+                            settingsItem
                         }
                 }
                 .libraryToast(store)
@@ -78,6 +99,15 @@ struct PhoneRootView: View {
         .modifier(TabBarMinimizes())
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
+        .onChange(of: tab) { _, new in PhoneTab.remember(new) }
+        // A new or empty library opens on Notes, where flow 1 starts, whatever tab was used last.
+        .task(id: store.backend == nil) {
+            guard tab != .notes, let backend = store.backend else { return }
+            let empty = await Task.detached(priority: .userInitiated) {
+                ((try? backend.listFolder("", sort: SortSpec())) ?? []).isEmpty
+            }.value
+            if empty { tab = .notes }
+        }
         // M6: `inkstead://tasks` shows the Tasks tab.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
         .onChange(of: store.sectionRequest) { _, section in
@@ -266,9 +296,6 @@ struct NotesHomeView: View {
                 }
             }
             Section {
-                row(.search)
-            }
-            Section {
                 row(.recent)
                 // M9: pinned notes, notebooks, files and folders.
                 row(.pinned)
@@ -317,11 +344,18 @@ struct NotesHomeView: View {
         .background(colors.surface)
         .navigationTitle(Text("Notes"))
         .toolbar {
+            // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`).
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: LibraryRoute.section(.search)) {
+                    Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                }
+                .accessibilityIdentifier("notes.search")
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button {
                     store.showsQuickSwitcher = true
                 } label: {
-                    Label("Quick switcher", systemImage: "arrow.up.forward.square")
+                    Label("Quick switcher", systemImage: "rectangle.stack")
                 }
                 .accessibilityIdentifier("library.quickSwitcher")
             }

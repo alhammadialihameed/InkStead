@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -935,7 +936,14 @@ private fun AppFrameBody(
                         onQuickOpen = { showSwitcher = true },
                         onSearch = { go(Place.Search) },
                         onPlace = ::go,
-                        newButton = { RailNewButton(currentFolder, onNew = railNew, compact = true) },
+                        newButton = {
+                            RailNewButton(
+                                currentFolder,
+                                onNew = railNew,
+                                compact = true,
+                                newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
+                            )
+                        },
                     )
                     AppLayout.BottomBar -> PhoneFrame(
                         place = place,
@@ -1462,6 +1470,10 @@ private fun TabletFrame(
             ) { padding ->
                 Box(Modifier.padding(padding).fillMaxSize()) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+                    // What keeps playing after leaving its notebook (R11).
+                    org.inkstead.app.audio.LibraryMiniPlayer(
+                        Modifier.align(Alignment.BottomCenter).padding(InkTokens.Spacing.s4).widthIn(max = 520.dp).fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -1525,18 +1537,22 @@ private fun PhoneFrame(
         },
         bottomBar = {
             // While the library selects, its action bar takes this place (#313).
-            if (!PhoneBars.selecting) NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
-                PhoneTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = tab == selected,
-                        onClick = {
-                            // Notes again goes back to its home (M3: reselecting a destination).
-                            if (tab == PhoneTab.Notes && selected == PhoneTab.Notes) onHome()
-                            selected = tab
-                        },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
-                    )
+            if (!PhoneBars.selecting) Column {
+                // What keeps playing after leaving its notebook sits above the tabs (R11).
+                org.inkstead.app.audio.LibraryMiniPlayer(Modifier.fillMaxWidth().padding(horizontal = InkTokens.Spacing.s3).padding(bottom = InkTokens.Spacing.s2))
+                NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
+                    PhoneTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == selected,
+                            onClick = {
+                                // Notes again goes back to its home (M3: reselecting a destination).
+                                if (tab == PhoneTab.Notes && selected == PhoneTab.Notes) onHome()
+                                selected = tab
+                            },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) },
+                        )
+                    }
                 }
             }
         },

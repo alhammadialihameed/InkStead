@@ -9,7 +9,7 @@
     <string name="settings_resume">المتابعة من حيث توقفت</string>
     <string name="settings_resume_detail">الدفاتر نفسها والصفحة نفسها</string>
     <string name="settings_switch_library">تبديل المكتبة…</string>
-    <string name="settings_welcome_tour">بدء الجولة الترحيبية من جديد</string>
+    <string name="settings_welcome_tour">إظهار الترحيب مرة أخرى</string>
     <string name="settings_restore_defaults">استعادة الإعدادات الافتراضية لـ%1$s</string>
     <string name="settings_restored">عادت %1$s إلى الإعدادات الافتراضية</string>
     <string name="dark_pages_keep_light">إبقاؤها فاتحة</string>

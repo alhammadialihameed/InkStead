@@ -86,4 +86,27 @@
         <item quantity="many">لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها.</item>
         <item quantity="other">لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها.</item>
     </plurals>
+    <string name="search_filter_source">المصدر</string>
+    <string name="search_filter_kind">النوع</string>
+    <string name="search_filter_folder">المجلد</string>
+    <string name="search_filter_tag">الوسم</string>
+    <string name="search_filter_shown">%1$s: %2$s</string>
+    <string name="search_source_all">كل المصادر</string>
+    <string name="search_source_typed">النص المكتوب بلوحة المفاتيح</string>
+    <string name="search_source_pdf">نص PDF</string>
+    <string name="search_source_spoken">الكلام المنطوق</string>
+    <string name="search_kind_everything">الكل</string>
+    <string name="search_any_folder">أي مجلد</string>
+    <string name="search_any_tag">أي وسم</string>
+    <string name="search_filters">عوامل التصفية</string>
+    <string name="search_clear_filter">مسح عامل التصفية</string>
+    <string name="search_clear_all">مسح الكل</string>
+    <plurals name="search_show_results">
+        <item quantity="zero">لا نتائج للعرض</item>
+        <item quantity="one">عرض نتيجة واحدة</item>
+        <item quantity="two">عرض نتيجتين</item>
+        <item quantity="few">عرض %d نتائج</item>
+        <item quantity="many">عرض %d نتيجةً</item>
+        <item quantity="other">عرض %d نتيجة</item>
+    </plurals>
 </resources>

@@ -46,21 +46,23 @@ enum TaskPriority: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// Priority as a letter on every source (T1, Ali): A high, B medium, C low. A file keeps its own syntax (todo.txt
+    /// "(A)", Tasks "⏫"); Highest reads as A and Lowest as C.
     var title: String {
         switch self {
-        case .high: KL.tr("High")
-        case .medium: KL.tr("Medium")
-        case .low: KL.tr("Low")
+        case .high: "A"
+        case .medium: "B"
+        case .low: "C"
         case .none: KL.tr("None")
         }
     }
 
-    /// "High priority", for a chip and a flag's label.
+    /// "Priority A", for a chip and a flag's label.
     var longTitle: String {
         switch self {
-        case .high: KL.tr("High priority")
-        case .medium: KL.tr("Medium priority")
-        case .low: KL.tr("Low priority")
+        case .high: KL.tr("Priority A")
+        case .medium: KL.tr("Priority B")
+        case .low: KL.tr("Priority C")
         case .none: KL.tr("No priority")
         }
     }
@@ -352,7 +354,7 @@ struct TaskFilters: Hashable {
 
     static func sourceTitle(_ source: TaskSource) -> String {
         switch source {
-        case .notebook: KL.tr("Notebooks")
+        case .notebook: KL.tr("Handwritten")
         case .markdown: KL.tr("Markdown")
         case .todotxt: KL.tr("todo.txt")
         }

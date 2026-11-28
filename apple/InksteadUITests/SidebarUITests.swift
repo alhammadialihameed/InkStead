@@ -8,6 +8,13 @@ import XCTest
 final class SidebarUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
+        // In landscape, where the system shows the sidebar beside the content; in portrait it is hidden behind Show
+        // Sidebar (batch 4: no sidebar.allNotes on a portrait iPad).
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
     }
 
     @MainActor
@@ -18,7 +25,11 @@ final class SidebarUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let allNotes = app.buttons["sidebar.allNotes"].firstMatch
-        XCTAssertTrue(allNotes.waitForExistence(timeout: 20), "no All notes in the sidebar")
+        // Should a split view still start with it hidden, Show Sidebar brings it.
+        if !allNotes.waitForExistence(timeout: 10), app.buttons["ToggleSidebar"].firstMatch.exists {
+            app.buttons["ToggleSidebar"].firstMatch.tap()
+        }
+        XCTAssertTrue(allNotes.waitForExistence(timeout: 10), "no All notes in the sidebar")
         // One system list holds the places (a collection view since iOS 16).
         let list = app.collectionViews.containing(.button, identifier: "sidebar.allNotes").firstMatch
         XCTAssertTrue(list.exists, "the sidebar is not a list")

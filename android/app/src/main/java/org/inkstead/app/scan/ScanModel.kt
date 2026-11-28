@@ -227,7 +227,14 @@ enum class SaveProblem { NoPages, NoName, NoNote }
  * Text recognition while a scan is open (Result A2): how far it is, and what the bar says.
  * [done] pages of [total] are ready; [running] is false while paused or finished.
  */
-data class OcrState(val done: Int, val total: Int, val running: Boolean, val paused: Boolean = false) {
+data class OcrState(
+    val done: Int,
+    val total: Int,
+    val running: Boolean,
+    val paused: Boolean = false,
+    /** Pages that could not be read and were skipped (they no longer count in [total]). */
+    val skipped: Int = 0,
+) {
     val finished: Boolean get() = total > 0 && done >= total
 
     /** The page being recognized now, counted from 1 ("Recognizing text · page 2 of 4"). */

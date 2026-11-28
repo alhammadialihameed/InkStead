@@ -130,6 +130,8 @@ struct Index {
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
+  /** Flow 4 P5: a reader's Look up › Search my notes: Search opens with the words. */
+  @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
   /** Flow 1 `folder-lost`: the library's Grant access again opens the library's place. */
   @StorageProp('inkstead.openLocation') @Watch('onOpenLocation') openLocationTick: number = 0;
   /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
@@ -967,6 +969,15 @@ struct Index {
         onOpenSync: () => this.openSync()
       })
     }
+  }
+
+  onSearchFor(): void {
+    if (this.searchFor.length === 0) {
+      return;
+    }
+    this.closeEditors();
+    this.folderPath = '';
+    this.place = 'search';
   }
 
   onOpenLocation(): void {

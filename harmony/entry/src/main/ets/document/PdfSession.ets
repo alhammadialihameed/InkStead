@@ -980,6 +980,21 @@ export class PdfSession {
 
   // Export (DOC-06) and excerpts (DOC-10)
 
+  /** A flattened copy at an absolute path outside the library (Share, flow 4 P3). Throws as exportWithCore does. */
+  exportFileWithCore(absPath: string): void {
+    this.saveNow();
+    this.doc.exportPdf(absPath, true);
+  }
+
+  /** As exportWithKit, to an absolute path outside the library. */
+  exportFileWithKit(absPath: string, overlays: PkOverlay[]): boolean {
+    const abs = this.absolutePath();
+    if (this.kit === undefined || abs.length === 0) {
+      return false;
+    }
+    return this.kit.exportFlattened(abs, overlays, absPath);
+  }
+
   /** Writes the export with the core. Throws with the core's message (e.g. a restricted PDF). */
   exportWithCore(destLibraryPath: string, flatten: boolean): void {
     this.saveNow();

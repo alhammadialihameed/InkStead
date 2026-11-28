@@ -106,7 +106,8 @@ final class ScreenshotUITests: XCTestCase {
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()
         }
-        XCTAssertTrue(app.buttons["library.folder"].firstMatch.waitForExistence(timeout: 10), "library not shown")
+        // All notes lists notes, not folders (decision 4).
+        XCTAssertTrue(app.buttons["library.notebook"].firstMatch.waitForExistence(timeout: 10), "library not shown")
         sleep(1)
     }
 
