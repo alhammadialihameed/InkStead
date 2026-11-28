@@ -17,6 +17,7 @@ import {
   NEXTCLOUD_TIMED_OUT
 } from './BackupModel';
 import { NextcloudSignIn } from './NextcloudSignIn';
+import { addressToEdit, showsEditAddress, WebDavAddress } from './WebDavAddress';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -44,6 +45,8 @@ export function openInBrowser(context: common.UIAbilityContext, url: string): Pr
  * Login Flow v2 (its own page in the browser hands Inkstead an app password), or any other
  * WebDAV server with its address, user name and app password. Hands the address, user and
  * password to `onSignedIn`; the caller checks them with the core and shows `error` when that fails.
+ * When the core refused a plain http:// address (`needsHttps`, #877) the form offers "Edit address": the address and
+ * user name of the attempt, or the prefilled ones, back in the Other WebDAV fields with the address focused.
  */
 @Component
 export struct WebDavSignIn {
@@ -54,6 +57,11 @@ export struct WebDavSignIn {
   @Prop error: string = '';
   /** Prefix for the ids, so two cards on one screen differ. */
   @Prop idPrefix: string = 'webdav';
+  /** The core refused the address for plain http (#877): offer "Edit address". */
+  @Prop needsHttps: boolean = false;
+  /** The address and user name to start from (the running sync's, for "Edit address"); '' for none. */
+  @Prop prefillUrl: string = '';
+  @Prop prefillUser: string = '';
   confirmLabel: ResourceStr = $r('app.string.backup_connect');
   @State mode: string = 'nextcloud';
   @State server: string = '';
@@ -66,8 +74,13 @@ export struct WebDavSignIn {
   };
   private flow: NextcloudSignIn | undefined = undefined;
   private timer: number = -1;
+  /** The address and user name last handed to `onSignedIn`. */
+  private attempt: WebDavAddress | undefined = undefined;
 
   aboutToAppear(): void {
+    if (this.prefillUrl.length > 0) {
+      this.fill(new WebDavAddress(this.prefillUrl, this.prefillUser));
+    }
     const context = getContext(this) as common.UIAbilityContext;
     this.flow = new NextcloudSignIn(
       (server: string): Promise<NextcloudLogin> => nextcloudLoginStart(server),
@@ -105,6 +118,17 @@ export struct WebDavSignIn {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().danger)
           .id(`${this.idPrefix}Error`)
+      }
+      if (showsEditAddress(this.needsHttps, this.flowError, this.busy)) {
+        Text($r('app.string.wd_use_https'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        InkButton({
+          label: $r('app.string.wd_edit_address'),
+          variant: InkButtonVariant.QUIET,
+          controlId: `${this.idPrefix}EditAddress`,
+          onTap: () => this.editAddress()
+        })
       }
     }
     .width('100%')
@@ -159,7 +183,7 @@ export struct WebDavSignIn {
       .fontSize(TypeSize.footnote)
       .fontColor(this.c().onSurfaceMuted)
     this.confirmButton(this.confirmLabel, this.busy, canConnect(this.url, this.user, this.password),
-      `${this.idPrefix}Connect`, () => this.onSignedIn(this.url.trim(), this.user.trim(), this.password))
+      `${this.idPrefix}Connect`, () => this.handOver(this.url.trim(), this.user.trim(), this.password))
   }
 
   @Builder
@@ -224,7 +248,7 @@ export struct WebDavSignIn {
       const creds = flow.take();
       this.phase = 'idle';
       if (creds !== null) {
-        this.onSignedIn(creds.webdavUrl, creds.loginName, creds.appPassword);
+        this.handOver(creds.webdavUrl, creds.loginName, creds.appPassword);
       }
     } else if (flow.phase !== 'browser') {
       this.stopTimer();
@@ -243,6 +267,32 @@ export struct WebDavSignIn {
       clearInterval(this.timer);
       this.timer = -1;
     }
+  }
+
+  private handOver(url: string, user: string, password: string): void {
+    this.attempt = new WebDavAddress(url, user);
+    this.onSignedIn(url, user, password);
+  }
+
+  /** The Other WebDAV fields with this address and user name; the password stays empty. */
+  private fill(address: WebDavAddress): void {
+    this.mode = 'webdav';
+    this.url = address.url;
+    this.user = address.user;
+  }
+
+  /** #877: back to the address, to change http:// to https:// (or to the server's https address). */
+  private editAddress(): void {
+    const prefill = this.prefillUrl.length > 0 ? new WebDavAddress(this.prefillUrl, this.prefillUser) : undefined;
+    const address = addressToEdit(this.attempt, prefill);
+    if (address !== undefined) {
+      this.fill(address);
+    } else {
+      this.mode = 'webdav';
+    }
+    this.flowError = '';
+    // After the fields are built (the mode may just have changed).
+    setTimeout(() => focusControl.requestFocus(`${this.idPrefix}Server`), 0);
   }
 
   private shownError(): string {

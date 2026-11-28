@@ -162,6 +162,12 @@ export struct TransportsSection {
   @State hasWebdav: boolean = false;
   @State webdavOpen: boolean = false;
   @State webdavLine: string = '';
+  /** #877: the running WebDAV sync stopped on plain http; its address and user name, to edit. */
+  @State webdavNeedsHttps: boolean = false;
+  @State webdavUrl: string = '';
+  @State webdavUser: string = '';
+  /** #877: the latest setup was refused for plain http. */
+  @State setupNeedsHttps: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -174,8 +180,13 @@ export struct TransportsSection {
     this.lanOn = DeviceSettings.lanEnabled();
     this.peers = this.lanOn ? SyncCenter.lanPeers() : [];
     this.authBusy = CloudAuth.busy();
+    this.setupNeedsHttps = CloudAuth.webdavNeedsHttps('connect');
     this.hasWebdav = SyncCenter.hasWebdav();
     this.webdavLine = SyncCenter.webdavLine();
+    const account = SyncCenter.webdavAccount();
+    this.webdavNeedsHttps = account !== undefined && SyncCenter.webdavNeedsHttps();
+    this.webdavUrl = this.webdavNeedsHttps && account !== undefined ? account.url : '';
+    this.webdavUser = this.webdavNeedsHttps && account !== undefined ? account.user : '';
     if (CloudAuth.provider === 'webdav' && CloudAuth.mode === 'connect' && CloudAuth.phase === 'done') {
       this.webdavOpen = false;
     }
@@ -208,6 +219,9 @@ export struct TransportsSection {
               busy: this.authBusy,
               error: '',
               idPrefix: 'syncWebdav',
+              needsHttps: this.setupNeedsHttps || this.webdavNeedsHttps,
+              prefillUrl: this.webdavUrl,
+              prefillUser: this.webdavUser,
               confirmLabel: $r('app.string.sync_webdav_turn_on'),
               onSignedIn: (url: string, user: string, password: string) => {
                 CloudAuth.acknowledge();
@@ -360,7 +374,13 @@ export struct TransportsSection {
         Text($r('app.string.sync_webdav_title'))
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
-        if (this.view.uses('webdav') && this.webdavLine.length > 0) {
+        if (this.webdavNeedsHttps) {
+          // #877: the sync stopped on plain http to a server outside the person's own network.
+          Text($r('app.string.wd_use_https'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().warning)
+            .id('syncWebdavNeedsHttps')
+        } else if (this.view.uses('webdav') && this.webdavLine.length > 0) {
           Text(this.webdavLine)
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
@@ -388,7 +408,8 @@ export struct TransportsSection {
             onTap: () => this.confirmDisconnect(webdavOption())
           })
           InkButton({
-            label: $r('app.string.sync_webdav_sign_in_again'),
+            label: this.webdavNeedsHttps ? $r('app.string.wd_edit_address') :
+              $r('app.string.sync_webdav_sign_in_again'),
             variant: InkButtonVariant.QUIET,
             controlId: 'syncWebdavAgain',
             onTap: () => {
@@ -399,7 +420,8 @@ export struct TransportsSection {
         .alignItems(HorizontalAlign.End)
       } else {
         InkButton({
-          label: this.webdavOpen ? $r('app.string.cancel') : $r('app.string.sync_webdav_set_up'),
+          label: this.webdavOpen ? $r('app.string.cancel') :
+            (this.webdavNeedsHttps ? $r('app.string.wd_edit_address') : $r('app.string.sync_webdav_set_up')),
           variant: InkButtonVariant.SECONDARY,
           available: this.hasWebdav && !this.authBusy,
           controlId: 'syncWebdavSetUp',
@@ -455,6 +477,8 @@ export struct CloudJoinCard {
   @Prop deviceName: string = '';
   @State authBusy: boolean = false;
   @State webdavOpen: boolean = false;
+  /** #877: the join was refused for plain http. */
+  @State joinNeedsHttps: boolean = false;
 
   aboutToAppear(): void {
     this.read();
@@ -462,6 +486,7 @@ export struct CloudJoinCard {
 
   read(): void {
     this.authBusy = CloudAuth.busy();
+    this.joinNeedsHttps = CloudAuth.webdavNeedsHttps('join');
   }
 
   build() {
@@ -524,6 +549,7 @@ export struct CloudJoinCard {
           busy: this.authBusy,
           error: '',
           idPrefix: 'joinWebdav',
+          needsHttps: this.joinNeedsHttps,
           confirmLabel: $r('app.string.join_webdav_confirm'),
           onSignedIn: (url: string, user: string, password: string) => {
             CloudAuth.acknowledge();

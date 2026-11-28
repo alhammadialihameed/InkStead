@@ -1074,6 +1074,15 @@ export function noteProperties(text: string): NoteProperty[] {
 }
 
 /** The message of an error thrown by the core or the stub, for logs and toasts. */
+/**
+ * #877: the core refused a plain http:// address to a server outside the person's own network; offer "Edit address".
+ * Decided by the core on the error, never by matching its sentence here. False from a core without the check.
+ */
+export function isInsecureTransport(e: Object): boolean {
+  return isNativeCore() && typeof inkstead.isInsecureTransportError === 'function' &&
+    inkstead.isInsecureTransportError(errorText(e));
+}
+
 export function errorText(e: Object): string {
   if (e instanceof Error) {
     return e.message;
