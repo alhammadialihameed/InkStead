@@ -40,6 +40,8 @@ struct ScratchPad: UIViewRepresentable {
     var lined = true
     let ink: UIColor
     let line: UIColor
+    /// What VoiceOver calls the area; the scratch area's name when nil.
+    var spokenName: String?
 
     func makeUIView(context: Context) -> ScratchPadView {
         let view = ScratchPadView()
@@ -54,6 +56,7 @@ struct ScratchPad: UIViewRepresentable {
         view.lined = lined
         view.ink = ink
         view.line = line
+        view.accessibilityLabel = spokenName ?? SL.tr("Scratch area, not saved")
         view.setNeedsDisplay()
     }
 }

@@ -279,7 +279,7 @@
     <string name="kb_from_source">From %1$s</string>
     <string name="kb_show_tasks_from">Show tasks from</string>
     <string name="kb_tags_and_projects">Tags and projects</string>
-    <string name="kb_priority_named">%1$s priority</string>
+    <string name="kb_priority_named">Priority %1$s</string>
     <string name="kb_n_of_m">%1$d of %2$d</string>
     <string name="kb_change_sort">Change sort order</string>
     <string name="kb_remove_filter">Remove filter</string>
@@ -373,4 +373,20 @@
     <!-- A filter chip once set: its name and the first value ("Priority: High"), then how many more ("Priority: High, +1"). -->
     <string name="kb_filter_shown">%1$s: %2$s</string>
     <string name="kb_filter_more">%1$s, +%2$d</string>
+    <string name="kb_priority_a" translatable="false">A</string>
+    <string name="kb_priority_b" translatable="false">B</string>
+    <string name="kb_priority_c" translatable="false">C</string>
+    <string name="kb_views">Views</string>
+    <string name="kb_pick_a_date">Pick a date…</string>
+    <string name="kb_go_to_date">Go to a date…</string>
+    <string name="kb_date">Date</string>
+    <string name="kb_in_file_line">In the file, line %1$d</string>
+    <string name="kb_inspector_note_notebook">A handwritten task\'s date and reminder are kept with its page, on all your devices.</string>
+    <string name="kb_inspector_note_todo">In todo.txt, on all your devices.</string>
+    <string name="kb_open_page">Open page %1$d</string>
+    <string name="kb_open_notebook">Open notebook</string>
+    <string name="kb_open_note">Open note</string>
+    <string name="kb_show_in_todo">Show in todo.txt</string>
+    <string name="kb_mark_done">Mark as done</string>
+    <string name="kb_mark_open">Mark as not done</string>
 </resources>

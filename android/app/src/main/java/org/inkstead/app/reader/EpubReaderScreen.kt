@@ -1103,7 +1103,7 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                             .padding(top = 8.dp, bottom = 6.dp)
                             .testTag("font-$f"),
                     ) {
-                        Text(sample, style = MaterialTheme.typography.titleLarge.copy(fontFamily = family), color = ink.onSurface, maxLines = 1)
+                        Text(sample, style = MaterialTheme.typography.titleLarge.copy(fontFamily = family), color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             name,
                             style = MaterialTheme.typography.labelSmall,

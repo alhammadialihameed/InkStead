@@ -468,6 +468,6 @@ private fun BarAction(icon: Int, label: Int, tag: String, enabled: Boolean, dang
             .testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color)
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

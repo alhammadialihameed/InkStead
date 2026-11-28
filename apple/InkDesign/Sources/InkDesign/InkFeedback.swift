@@ -431,12 +431,12 @@ struct InkStepMark: View {
                 Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(NumberedStepsTokens.doneCheck(colors))
             case .current:
                 Circle().strokeBorder(NumberedStepsTokens.currentEdge(colors), lineWidth: 2)
-                Text(verbatim: "\(number)").font(.footnote.weight(.semibold)).foregroundStyle(NumberedStepsTokens.currentNumber(colors))
+                Text(verbatim: "\(number)").font(.footnote.weight(.bold)).foregroundStyle(NumberedStepsTokens.currentNumber(colors))
             case .todo:
                 Circle().strokeBorder(NumberedStepsTokens.todoEdge(colors), lineWidth: 1.5)
-                // Semibold like the current step's number: the thin regular digit read just under 4.5:1 in the audit
-                // (anti-aliasing), though on-surface-muted itself passes.
-                Text(verbatim: "\(number)").font(.footnote.weight(.semibold)).foregroundStyle(NumberedStepsTokens.todoNumber(colors))
+                // Bold like the current step's number: the audit reads the digit's anti-aliased edge, and a regular
+                // digit failed, a semibold one "nearly passed" (light, paper), though on-surface-muted is 6.7:1 or more.
+                Text(verbatim: "\(number)").font(.footnote.weight(.bold)).foregroundStyle(NumberedStepsTokens.todoNumber(colors))
             }
         }
         .frame(width: min(scaledSide, 39), height: min(scaledSide, 39))

@@ -128,7 +128,7 @@ private struct LibraryChrome: ViewModifier {
             }
             .environment(\.inkOpenNamespace, openNamespace)
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store).clearOfFold() }
-            .studyTimerOverlay()
+            .studyTimerOverlay(yieldsToBar: true)
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)

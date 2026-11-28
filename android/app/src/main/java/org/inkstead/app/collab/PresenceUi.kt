@@ -531,7 +531,7 @@ fun MountRows(repository: InkRepository, folder: String, onOpenItem: (org.inkste
                         tint = ink.accent,
                     )
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                        Text(mount.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1)
+                        Text(mount.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             stringResource(if (path != null) R.string.collab_mount_shared else R.string.collab_mount_not_here),
                             style = MaterialTheme.typography.labelSmall,

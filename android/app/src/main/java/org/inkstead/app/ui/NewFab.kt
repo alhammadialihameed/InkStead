@@ -155,7 +155,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
             modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4),
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
