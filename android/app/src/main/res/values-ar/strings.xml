@@ -802,4 +802,5 @@
         <item quantity="many">%d عنصرًا</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
+    <string name="settings_language_footer">تتغيّر لغة التطبيق فورًا. وتتبعها قوائم النظام بعد التشغيل التالي.</string>
 </resources>
