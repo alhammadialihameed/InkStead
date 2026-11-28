@@ -36501,6 +36501,29 @@
         }
       }
     },
+    "This device's sync keys are missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفاتيح المزامنة لهذا الجهاز مفقودة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's sync keys are missing"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De synchronisatiesleutels van dit apparaat ontbreken"
+          }
+        }
+      }
+    },
     "Turn on AI features for note views, summaries and questions. They run on this iPad." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36566,6 +36589,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aanzetten"
+          }
+        }
+      }
+    },
+    "Your notes are here as files. To sync this library again, restore it with your recovery code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظاتك موجودة هنا كملفات. لمزامنة هذه المكتبة مجددًا، استعِدها برمز الاسترداد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes are here as files. To sync this library again, restore it with your recovery code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities staan hier als bestanden. Herstel deze bibliotheek met je herstelcode om weer te synchroniseren."
           }
         }
       }

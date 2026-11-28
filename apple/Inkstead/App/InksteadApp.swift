@@ -14,6 +14,8 @@ struct InksteadApp: App {
         MainActor.assumeIsolated { StartupGate.shared.openAfterFirstFrame() }
         // M9: crash reports and safe mode first, before the library opens (PLT-14).
         CrashCenter.shared.start()
+        // ADR 0002: the device's sync keys in the Keychain, registered before any library opens.
+        DeviceKeychain.register()
         Perf.startHangWatch()
         // `-perf.frames`: count hitches and the ink latency (docs/perf/measuring.md).
         MainActor.assumeIsolated { FrameClock.shared.startIfMeasuring() }
