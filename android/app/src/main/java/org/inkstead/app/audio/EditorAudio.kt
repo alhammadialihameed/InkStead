@@ -527,7 +527,16 @@ fun BoxScope.AudioOverlays(
             title = { Text(stringResource(R.string.audio_low_storage_title)) },
             text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
             confirmButton = { InkButton(stringResource(R.string.audio_record_anyway), { dialog = null; start() }, style = InkButtonStyle.Quiet) },
-            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    // Free up space (owner-kept rows, flow 5, `5:rec-storage`): the device's storage page.
+                    InkButton(stringResource(R.string.rec_free_up_space), {
+                        dialog = null
+                        runCatching { context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("recFreeUpSpace"))
+                    InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet)
+                }
+            },
         )
         // `f5_rec_name_mark`: "Marked at 12:48", a Name field, Rename (off while empty).
         is AudioDialog.NameMark -> TextDialog(

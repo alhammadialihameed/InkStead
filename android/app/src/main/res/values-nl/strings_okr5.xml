@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 5: Recording and search (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="speech_language_per_passage">Per passage herkennen</string>
+    <string name="rec_keep_going_title">Neem je nog op?</string>
+    <string name="rec_keep_going_text">Deze opname loopt al %1$d uur. Ze gaat door tot je stopt.</string>
+    <string name="rec_keep_going">Doorgaan</string>
+    <string name="rec_stop_recording">Opname stoppen</string>
+    <string name="rec_free_up_space">Ruimte vrijmaken</string>
+    <string name="voice_search">Spraaknotities doorzoeken</string>
+    <string name="voice_search_placeholder">Zoek wat er gezegd is</string>
+</resources>

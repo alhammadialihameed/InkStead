@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 5: Recording and search (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="speech_language_per_passage">اكتشاف لكل مقطع</string>
+    <string name="rec_keep_going_title">هل ما زلت تسجّل؟</string>
+    <string name="rec_keep_going_text">يستمر هذا التسجيل منذ %1$d ساعات. ويستمر حتى توقفه.</string>
+    <string name="rec_keep_going">متابعة</string>
+    <string name="rec_stop_recording">إيقاف التسجيل</string>
+    <string name="rec_free_up_space">إفراغ مساحة</string>
+    <string name="voice_search">البحث في الملاحظات الصوتية</string>
+    <string name="voice_search_placeholder">ابحث فيما قيل</string>
+</resources>

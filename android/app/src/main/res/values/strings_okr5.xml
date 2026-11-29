@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 5: Recording and search (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="speech_language_per_passage">Detect per passage</string>
+    <string name="rec_keep_going_title">Still recording?</string>
+    <string name="rec_keep_going_text">This recording has run for %1$d hours. It goes on until you stop it.</string>
+    <string name="rec_keep_going">Keep going</string>
+    <string name="rec_stop_recording">Stop recording</string>
+    <string name="rec_free_up_space">Free up space</string>
+    <string name="voice_search">Search voice notes</string>
+    <string name="voice_search_placeholder">Search what was said</string>
+</resources>

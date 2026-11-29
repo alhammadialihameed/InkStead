@@ -224,6 +224,8 @@ private fun InksteadAppBody() {
                     // Flow 7, Options: "Tell me when sync stops".
                     org.inkstead.app.ui.sync.SyncStopWatcher(repository)
                     StudyTimerOverlay()
+                    // Flow 5 (owner-kept): a recording that has run for hours asks whether to go on.
+                    org.inkstead.app.audio.LongRecordingAsk()
                     // The way out of focus mode, over the library and the editors (LRN-10 step 6).
                     if (org.inkstead.app.study.FocusMode.active) {
                         org.inkstead.app.study.LeaveFocusButton(Modifier.align(Alignment.TopCenter).padding(top = InkTokens.Spacing.s3))

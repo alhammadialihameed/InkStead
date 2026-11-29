@@ -223,7 +223,10 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
     var moving by remember { mutableStateOf<VoiceMessage?>(null) }
     var deleting by remember { mutableStateOf<VoiceMessage?>(null) }
     val listState = rememberLazyListState()
-    val days = remember(state.messages) { SpeechLogic.days(state.messages) }
+    // Search voice notes (owner-kept rows, flow 5, `5:voice`): the messages whose text has the words.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val days = remember(state.messages, query) { SpeechLogic.days(VoiceSearch.filter(state.messages, query)) }
     val live by VoiceNoteRecorder.live.collectAsState()
     val liveText by VoiceNoteRecorder.transcript.collectAsState()
     val recordingHere = live?.conversation == state.current
@@ -250,7 +253,20 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
                     color = ink.onSurfaceMuted,
                 )
             }
+            InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.voice_search), {
+                searching = !searching
+                if (!searching) query = ""
+            }, modifier = Modifier.testTag("voiceSearch"), tint = if (searching) ink.accent else ink.onSurface)
             InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.voice_new_conversation), { newConversation = true }, modifier = Modifier.testTag("voiceNewConversation"), tint = ink.onSurface)
+        }
+        if (searching) {
+            org.inkstead.inkdesign.InkSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.voice_search_placeholder),
+                clearLabel = stringResource(R.string.clear_search),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("voiceSearchField"),
+            )
         }
         // Conversation chips, Inbox first.
         Row(
@@ -1183,3 +1199,15 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
 
 /** One action on a voice note, shared by the tablet menu and the phone sheet (R15). */
 private class MessageAction(val label: String, val icon: Int?, val danger: Boolean = false, val trailing: String? = null, val onClick: () -> Unit)
+
+/** Search voice notes (owner-kept rows, flow 5): the messages whose text or heading has every word of [query]. */
+object VoiceSearch {
+    fun filter(messages: List<VoiceMessage>, query: String): List<VoiceMessage> {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return messages
+        return messages.filter { m ->
+            val text = (m.text + " " + m.heading).lowercase()
+            words.all { it in text }
+        }
+    }
+}

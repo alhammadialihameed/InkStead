@@ -51,11 +51,11 @@ import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
-/** "Nederlands", "English" in the UI language; "Detect automatically" for `auto`. */
+/** "Nederlands", "English" in the UI language; "Detect per passage" for `auto` (owner-kept rows, flow 5: the core finds the language of each passage). */
 @Composable
 fun languageName(code: String): String {
     val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    return     if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
+    return if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_per_passage)
     else java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
 }
 
