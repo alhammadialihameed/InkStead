@@ -312,14 +312,14 @@ Checked against origin/main (7ce00621f and later) on all three platforms, by sea
 
 | Flow | Row | Platforms | Size |
 |---|---|---|---|
-| 1 | **Clear Recent** | Android, HarmonyOS | S |
-| 1 | **New in this folder / Move here (empty folder)** | Android (partly) | S |
+| 1 | **Clear Recent** | Apple, Android, HarmonyOS | S |
+| 1 | **New in this folder / Move here (empty folder)** | Apple (partly), Android (partly) | S |
 | 1 | **Add library… / Manage libraries… in switcher** | HarmonyOS (partly) | S |
 | 1 | **Name clash: Use "Biology (2)" / Choose another name** | Android (partly) | S |
 | 1 | **Import duplicates: Import anyway / Do the same for the other N** | Apple, Android, HarmonyOS | M |
 | 1 | **Password-protected .zip: I don't know it** | Apple, Android, HarmonyOS | M |
 | 1 | **Import progress: Stop import, Show progress, Decide** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
-| 1 | **I only have PDFs** | Android, HarmonyOS | S |
+| 1 | **I only have PDFs** | Apple, Android, HarmonyOS | S |
 | 2 | **Editor export: Format, Page template, Links and bookmarks, Hidden layers** | Apple (partly), Android (partly), HarmonyOS (partly) | L |
 | 3 | **Insert › Embed a note or file** | Apple, Android, HarmonyOS | S |
 | 3 | **Embed actions: Edit here, Create heading, Show pictures** | Apple, Android, HarmonyOS | M |
@@ -425,14 +425,14 @@ Checked against origin/main (7ce00621f and later) on all three platforms, by sea
 
 | Flow | Row | Apple | Android | HarmonyOS | Size if not built |
 |---|---|---|---|---|---|
-| 1 | **Clear Recent** | built: Recent › Clear Recent (asks first; this device only) and a swipe to remove one row `apple/Inkstead/Library/TagsScreen.swift`, `apple/Inkstead/Library/RecentActivity.swift` | not built | not built | S |
-| 1 | **New in this folder / Move here (empty folder)** | built: Move here beside New in this folder and Import picks items from the library and moves them in `apple/Inkstead/Library/MoveHereSheet.swift` | partly: New in this folder and Import are there, Move here is missing `android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt:470` | built `harmony/entry/src/main/ets/components/LibraryView.ets:556` (Move here at :1130) | S |
+| 1 | **Clear Recent** | not built (Recent strip has no clear control, `apple/Inkstead/Library/FolderScreen.swift:396`) | not built | not built | S |
+| 1 | **New in this folder / Move here (empty folder)** | partly: New in this folder and Import are there, Move here is missing `apple/Inkstead/Library/FolderScreen.swift:462` | partly: New in this folder and Import are there, Move here is missing `android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt:470` | built `harmony/entry/src/main/ets/components/LibraryView.ets:556` (Move here at :1130) | S |
 | 1 | **Add library… / Manage libraries… in switcher** | built `apple/Inkstead/Collaboration/PresenceViews.swift:45` (Manage at :57; PR #753) | built `android/app/src/main/java/org/inkstead/app/ui/RailHeader.kt:162` (Manage at :181) | partly: Manage libraries… is there, Add library… is missing `harmony/entry/src/main/ets/components/Sidebar.ets:282` | S |
 | 1 | **Name clash: Use "Biology (2)" / Choose another name** | built `apple/Inkstead/Library/FolderScreen.swift:233` (rename; `Library/NewFolderSheet.swift:77`, `Library/LibraryNaming.swift:43`) | partly: a new folder silently becomes "(2)"; no clash dialog with Use / Choose another name `android/app/src/main/java/org/inkstead/app/ink/InkCore.kt:212` | built `harmony/entry/src/main/ets/components/LibraryView.ets:2465` | S |
 | 1 | **Import duplicates: Import anyway / Do the same for the other N** | not built | not built | not built | M |
 | 1 | **Password-protected .zip: I don't know it** | not built (only "how to remove the password" help for encrypted sources, `apple/Inkstead/Library/ImportFlowModel.swift:256`) | not built | not built | M |
-| 1 | **Import progress: Stop import, Show progress, Decide** | partly: Stop import and Show progress on the iPhone library banner while the sheet is closed; no Decide for questions mid-way (plan in the flow 1 PR) `apple/Inkstead/Library/MoveHereSheet.swift` (ImportRunningBanner) | partly: no Stop import, no Show progress banner (the import only comes back when Import is opened again), no Decide `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:323` | partly: Stop import and the "how far it got" banner are there; no Show progress, no Decide `harmony/entry/src/main/ets/components/ImportSheet.ets:1389` | M |
-| 1 | **I only have PDFs** | built: under Choose in Files for Goodnotes, Notability and OneNote; goes to the PDF and files import `apple/Inkstead/Library/ImportSheet.swift` | not built | not built | S |
+| 1 | **Import progress: Stop import, Show progress, Decide** | partly: Stop import and the sidebar's "Importing, 62%" are there; no Show progress to reopen the import, no Decide for questions mid-way `apple/Inkstead/Library/ImportSheet.swift:714`, `apple/Inkstead/Sync/SyncStatusViews.swift:152` | partly: no Stop import, no Show progress banner (the import only comes back when Import is opened again), no Decide `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:323` | partly: Stop import and the "how far it got" banner are there; no Show progress, no Decide `harmony/entry/src/main/ets/components/ImportSheet.ets:1389` | M |
+| 1 | **I only have PDFs** | not built | not built | not built | S |
 | 2 | **Editor export: Format, Page template, Links and bookmarks, Hidden layers** | partly: only All pages / This page, a Layers picker (hidden layers can be ticked) and Include tape; no Format, Page template or Links and bookmarks `apple/Inkstead/Canvas/CanvasSheets.swift:378` | partly: same (pages, Layers checkboxes, tape); no Format, Page template or Links and bookmarks `android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt:260` | partly: same (pages, Layers, tape); no Format, Page template or Links and bookmarks `harmony/entry/src/main/ets/canvas/InsertSheets.ets:388` | L |
 | 3 | **Editor: Simple / Advanced per note, Use for every note** | built `apple/Inkstead/Markdown/SimpleFormattingBar.swift:155`, `apple/Inkstead/Markdown/MarkdownEditorView.swift:311` (PR #789) | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:210`, `android/app/src/main/java/org/inkstead/app/markdown/MarkdownEditorScreen.kt:1392` | built `harmony/entry/src/main/ets/markdown/SimpleEditor.ets:203` (port of #343) | - |
 | 3 | **Simple editor's Text style (Aa)** | built `apple/Inkstead/Markdown/SimpleFormattingBar.swift:107` (Bold and List are on the same bar) | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:147` | built `harmony/entry/src/main/ets/markdown/SimpleEditor.ets:55` | - |
