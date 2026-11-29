@@ -107,18 +107,13 @@ struct InkAlertCard: View {
             // The dimmed screen; a tap on it does nothing (the dialog asks for an answer).
             colors.scrim.ignoresSafeArea().accessibilityHidden(true)
             VStack(spacing: Tokens.Spacing.s4) {
-                VStack(spacing: Tokens.Spacing.s2) {
-                    title
-                        .font(.headline)
-                        .foregroundStyle(look.title)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($titleFocused)
-                    if let message {
-                        message.font(.subheadline).foregroundStyle(look.message)
-                    }
+                // At the largest text sizes a long message is taller than the screen: the words scroll and the buttons
+                // stay in view (batch 15 iPhone: the recording notice's buttons ran below the screen, out of reach).
+                ViewThatFits(in: .vertical) {
+                    words(look)
+                    ScrollView { words(look) }
+                        .scrollBounceBehavior(.basedOnSize)
                 }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 if let field { field }
                 buttons(look)
             }
@@ -132,6 +127,23 @@ struct InkAlertCard: View {
             .accessibilityAction(.escape) { cancel() }
         }
         .onAppear { titleFocused = true }
+    }
+
+    /// The title and the message.
+    private func words(_ look: InkAlertLook) -> some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            title
+                .font(.headline)
+                .foregroundStyle(look.title)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
+            if let message {
+                message.font(.subheadline).foregroundStyle(look.message)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder

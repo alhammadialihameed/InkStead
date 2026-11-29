@@ -159,7 +159,10 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     private func openPlayer(_ arguments: [String] = [], language: String = "en") -> XCUIApplication {
         if isPad { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
-        app.launchArguments += ["-pen.fingerDrawing", "always"] + UITestLaunch.fresh(language: language) + arguments
+        // The first-recording notice has its own test; here it would only stand between Record and the player (batch 15
+        // iPhone: in Arabic its first button is Cancel, at the largest size its buttons ran below the screen).
+        app.launchArguments += ["-pen.fingerDrawing", "always", "-audio.noticeShown", "YES"]
+            + UITestLaunch.fresh(language: language) + arguments
         // The system's alert is in the simulator's own language: Allow is its last button.
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
             let buttons = alert.buttons
