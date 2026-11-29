@@ -27,4 +27,7 @@
     <string name="md_present_split_h1">Een dia per hoofdkop (#)</string>
     <string name="md_present_split_h2">Een dia per kop (# en ##)</string>
     <string name="md_present_split_one">Eén dia die scrolt</string>
+    <string name="md_code_options">Blokopties</string>
+    <string name="md_code_wrap">Regels laten doorlopen</string>
+    <string name="md_code_line_numbers">Regelnummers</string>
 </resources>

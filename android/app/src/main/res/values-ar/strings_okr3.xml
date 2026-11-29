@@ -27,4 +27,7 @@
     <string name="md_present_split_h1">شريحة لكل عنوان رئيسي (#)</string>
     <string name="md_present_split_h2">شريحة لكل عنوان (# و##)</string>
     <string name="md_present_split_one">شريحة واحدة قابلة للتمرير</string>
+    <string name="md_code_options">خيارات الكتلة</string>
+    <string name="md_code_wrap">التفاف الأسطر</string>
+    <string name="md_code_line_numbers">أرقام الأسطر</string>
 </resources>

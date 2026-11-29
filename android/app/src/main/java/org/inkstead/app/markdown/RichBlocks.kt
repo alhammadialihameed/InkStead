@@ -490,8 +490,10 @@ fun CodeView(lang: String, code: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val dark = env?.dark ?: false
-    val lineNumbers = env?.settings?.bool(KnowledgeSettings.CODE_LINE_NUMBERS) ?: false
-    val wrap = env?.settings?.bool(KnowledgeSettings.CODE_WRAP) ?: false
+    // Block options (owner-kept rows, flow 3, `3:md-code`) change these for every code block, so they are kept here too.
+    var lineNumbers by remember(env) { mutableStateOf(env?.settings?.bool(KnowledgeSettings.CODE_LINE_NUMBERS) ?: false) }
+    var wrap by remember(env) { mutableStateOf(env?.settings?.bool(KnowledgeSettings.CODE_WRAP) ?: false) }
+    var options by remember { mutableStateOf(false) }
     val tab = (env?.settings?.int(KnowledgeSettings.CODE_TAB_WIDTH) ?: 4).coerceIn(1, 8)
     val shown = remember(code, tab) { code.replace("\t", " ".repeat(tab)) }
     var styled by remember(shown) { mutableStateOf(AnnotatedString(shown)) }
@@ -519,6 +521,25 @@ fun CodeView(lang: String, code: String, modifier: Modifier = Modifier) {
                             clipboard.setText(AnnotatedString(code))
                             Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                         }, modifier = Modifier.testTag("codeCopy"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(18.dp))
+                    if (env != null) {
+                        androidx.compose.foundation.layout.Box {
+                            InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.md_code_options), { options = true }, modifier = Modifier.testTag("codeOptions"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(18.dp))
+                            org.inkstead.app.design.InkDropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.md_code_wrap)) },
+                                    leadingIcon = { org.inkstead.inkdesign.InkCheckbox(checked = wrap, onCheckedChange = null) },
+                                    onClick = { wrap = !wrap; env.settings.set(KnowledgeSettings.CODE_WRAP, wrap) },
+                                    modifier = Modifier.testTag("codeWrap"),
+                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.md_code_line_numbers)) },
+                                    leadingIcon = { org.inkstead.inkdesign.InkCheckbox(checked = lineNumbers, onCheckedChange = null) },
+                                    onClick = { lineNumbers = !lineNumbers; env.settings.set(KnowledgeSettings.CODE_LINE_NUMBERS, lineNumbers) },
+                                    modifier = Modifier.testTag("codeLineNumbers"),
+                                )
+                            }
+                        }
+                    }
                 }
                 val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, lineHeight = InkTokens.LineHeight.code, color = ink.onSurface)
                 Row(Modifier.padding(start = Spacing.s3, end = Spacing.s3, bottom = Spacing.s3)) {

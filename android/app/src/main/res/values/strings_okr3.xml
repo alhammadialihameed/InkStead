@@ -27,4 +27,7 @@
     <string name="md_present_split_h1">A slide for each main heading (#)</string>
     <string name="md_present_split_h2">A slide for each heading (# and ##)</string>
     <string name="md_present_split_one">One slide that scrolls</string>
+    <string name="md_code_options">Block options</string>
+    <string name="md_code_wrap">Wrap lines</string>
+    <string name="md_code_line_numbers">Line numbers</string>
 </resources>
