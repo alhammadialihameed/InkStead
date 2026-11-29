@@ -7,4 +7,6 @@
     <string name="capture_moved_to">Verplaatst naar %1$s</string>
     <string name="history_make_copy">Kopie maken</string>
     <string name="history_copy_made">%1$s gemaakt van die versie</string>
+    <string name="share_copy_link">Link naar dit item kopiëren</string>
+    <string name="share_link_copied">Link gekopieerd. Hij opent dit item in Inkstead.</string>
 </resources>

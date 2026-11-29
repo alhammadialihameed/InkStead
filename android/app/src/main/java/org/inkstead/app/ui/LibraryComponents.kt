@@ -209,6 +209,19 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         actions.onExport?.let { export ->
             ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
         }
+        // Copy link to this item (owner-kept rows, flow 13, share menu): an inkstead:// link that opens it.
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        val context = androidx.compose.ui.platform.LocalContext.current
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.share_copy_link)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_link), contentDescription = null) },
+            onClick = {
+                onDismiss()
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(org.inkstead.app.knowledge.KnowledgeRoutes.openLink(item.path)))
+                android.widget.Toast.makeText(context, R.string.share_link_copied, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.testTag("menuCopyLink"),
+        )
         // M8: Encrypt… and Remove encryption on Markdown notes, notebooks and folders (SYN-23).
         val encryption = LocalEncryption.current
         val lockedNotebook = encryption != null && org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)

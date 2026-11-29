@@ -7,4 +7,6 @@
     <string name="capture_moved_to">نُقلت إلى %1$s</string>
     <string name="history_make_copy">إنشاء نسخة</string>
     <string name="history_copy_made">أُنشئت %1$s من تلك النسخة</string>
+    <string name="share_copy_link">نسخ رابط هذا العنصر</string>
+    <string name="share_link_copied">نُسخ الرابط. يفتح هذا العنصر في Inkstead.</string>
 </resources>

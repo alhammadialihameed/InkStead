@@ -7,4 +7,6 @@
     <string name="capture_moved_to">Moved to %1$s</string>
     <string name="history_make_copy">Make a copy</string>
     <string name="history_copy_made">%1$s made from that version</string>
+    <string name="share_copy_link">Copy link to this item</string>
+    <string name="share_link_copied">Link copied. It opens this item in Inkstead.</string>
 </resources>
