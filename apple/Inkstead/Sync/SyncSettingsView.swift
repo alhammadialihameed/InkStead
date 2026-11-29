@@ -24,7 +24,23 @@ struct SyncSettingsView: View {
     var body: some View {
         let info = store.syncInfo
         Group {
-            if info.isEnabled {
+            if info.secretsMissing {
+                // ADR 0002: this device's keys are gone from the Keychain; the recovery code brings it back in.
+                List {
+                    Section {
+                        InkBanner(.warning, title: "This device's sync keys are missing",
+                                  message: "Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                            .listRowInsets(EdgeInsets())
+                            .accessibilityIdentifier("sync.keysMissing")
+                        NavigationLink {
+                            RecoverLibraryView()
+                        } label: {
+                            Label("Restore with a recovery code", systemImage: "key")
+                        }
+                        .accessibilityIdentifier("sync.keysMissing.recover")
+                    }
+                }
+            } else if info.isEnabled {
                 SyncOnPage(
                     info: info, devices: devices, isWorking: isWorking,
                     onAddDevice: { showsAddDevice = true },

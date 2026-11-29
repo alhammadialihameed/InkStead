@@ -280,6 +280,7 @@ struct LibraryMiniPlayer: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var player: AudioPlayer { .shared }
 
@@ -299,8 +300,11 @@ struct LibraryMiniPlayer: View {
                 InkTapArea {
                     store.open(path: player.notebookPath)
                 } label: {
+                    // At the accessibility sizes the notebook's name and the bar only: with the recording's title
+                    // and the time wrapped in full the player stood 270 pt tall over the screen (M12g iPhone, AX5:
+                    // Study's Make cards under it). The screen reader still hears all of it.
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: "\(player.notebookTitle) · \(recording.title)")
+                        Text(verbatim: typeSize.isAccessibilitySize ? player.notebookTitle : "\(player.notebookTitle) · \(recording.title)")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(wrappingAtLargeSizes: 1)
@@ -308,17 +312,20 @@ struct LibraryMiniPlayer: View {
                             .tint(colors.accent)
                             .environment(\.layoutDirection, .leftToRight)
                             .accessibilityHidden(true)
-                        Text(verbatim: AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs)))
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(wrappingAtLargeSizes: 1)
+                        if !typeSize.isAccessibilitySize {
+                            Text(verbatim: AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs)))
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(wrappingAtLargeSizes: 1)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(audio: "Open the notebook"))
-                .accessibilityValue(Text(verbatim: "\(player.notebookTitle) · \(recording.title)"))
+                .accessibilityValue(Text(verbatim: "\(player.notebookTitle) · \(recording.title), "
+                    + AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs))))
                 InkIconButton(Text(audio: "Close player"), systemImage: "xmark") { player.stop(save: true) }
                     .accessibilityIdentifier("audio.libraryPlayer.close")
             }

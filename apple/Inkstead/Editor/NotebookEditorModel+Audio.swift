@@ -351,6 +351,8 @@ extension NotebookEditorModel {
         guard let result = await recorder.stop() else { return }
         switch result {
         case .success(let recording):
+            // AUD-25: questions asked during it go into its transcript once that is made.
+            PendingRecordingQuestions.recordingSaved(recordingID: recording.id, audioPath: notebookPath + "/audio/" + recording.file)
             reloadRecordings()
             if let saved = audio.recordings.first(where: { $0.id == recording.id }) { select(saved) }
             let transcribes = speechLibrary != nil && AudioSettings.shared.afterStop == .always

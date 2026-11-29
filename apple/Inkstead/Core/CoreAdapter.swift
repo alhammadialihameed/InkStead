@@ -663,6 +663,10 @@ final class CoreNoteBackend: NoteBackend {
         note.setText(text: text)
     }
 
+    func setTextInParts(_ text: String) throws {
+        note.setTextInParts(text: text)
+    }
+
     @discardableResult
     func undo() throws -> Bool {
         note.undo()
@@ -756,7 +760,10 @@ final class CoreLibraryObserver: LibraryObserver, @unchecked Sendable {
 
 extension CoreLibraryBackend {
     func syncStatus() -> SyncInfo {
-        (try? SyncInfo(library.syncStatus())) ?? .off
+        var info = (try? SyncInfo(library.syncStatus())) ?? .off
+        info.secretsMissing = library.syncSecretsMissing()
+        info.secretsUnavailable = library.syncSecretsUnavailable()
+        return info
     }
 
     func enableSync(serverURL: String, deviceName: String, platform: String) throws -> SyncInfo {

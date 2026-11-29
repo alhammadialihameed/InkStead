@@ -415,3 +415,62 @@ final class LargeTextRTLUITests: XCTestCase {
         }
     }
 }
+
+// MARK: - Phase 5: the M12 panels in Arabic
+
+extension LargeTextRTLUITests {
+    /// The M12 panels mirror in Arabic and fit at the largest text size: Listen in the notebook's side panel (Close on
+    /// the right, the play button's row right to left) and Save this web page (Save on the left, Cancel on the right).
+    @MainActor
+    func testTheM12PanelsInArabicAtTheLargestTextSize() {
+        let app = openNotebook(Self.largest, language: "ar")
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the notebook")
+        more.tap()
+        let listen = app.buttons["editor.listen"].firstMatch
+        XCTAssertTrue(listen.waitForExistence(timeout: 5), "no Listen in More")
+        listen.tap()
+        let panel = app.descendants(matching: .any)["listen.panel"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "Listen did not open")
+        let close = app.buttons["listen.close"].firstMatch
+        let play = app.buttons["listen.play"].firstMatch
+        let save = app.buttons["listen.save"].firstMatch
+        XCTAssertTrue(close.exists && play.exists, "Listen's controls are missing")
+        // Cancellation sits at the leading edge: the right in Arabic.
+        XCTAssertGreaterThan(close.frame.midX, panel.frame.midX, "Close is not on the right in Arabic")
+        // Every control reachable at the largest size: on screen, or reached by scrolling the panel.
+        for _ in 0..<4 where !save.isHittable { panel.swipeUp(velocity: .slow) }
+        XCTAssertTrue(save.isHittable, "Save as recording cannot be reached at the largest text size")
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+
+        // Save this web page, from the library.
+        app.buttons["editor.back"].firstMatch.tap()
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showAllNotes(app)
+        } else {
+            PhoneLibrary.showNotes(app)
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        // By its id or its Arabic words: in New's nested More the id isn't always exposed (M12d).
+        LibraryTestSteps.newItem(app, "new.webPage").tap()
+        let saveWeb = app.buttons["web.save"].firstMatch
+        XCTAssertTrue(saveWeb.waitForExistence(timeout: 5), "Save this web page did not open")
+        let window = app.windows.firstMatch.frame
+        // The confirmation is trailing: the left in Arabic.
+        XCTAssertLessThan(saveWeb.frame.midX, window.midX, "Save is not on the left in Arabic")
+        let remember = app.descendants(matching: .any)["web.remember"].firstMatch
+        let choice = app.descendants(matching: .any)["web.choice"].firstMatch
+        // The form scrolled from its part above the keyboard: the choice cards can sit under it themselves (M12f).
+        let form = app.collectionViews.containing(NSPredicate(format: "identifier == 'web.choice'")).firstMatch
+        for _ in 0..<10 where !remember.isHittable {
+            if form.exists {
+                form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                    .press(forDuration: 0.1, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            } else {
+                choice.swipeUp(velocity: .slow)
+            }
+        }
+        XCTAssertTrue(remember.isHittable, "Remember my choice cannot be reached at the largest text size")
+    }
+}

@@ -106,6 +106,7 @@ extension LibraryStore {
         guard let backend else { return .failed }
         let wasOff = !syncInfo.isEnabled
         let box = UncheckedSendable(backend)
+        webDavSetupNeedsHttps = false
         do {
             let code = try await Task.detached(priority: .userInitiated) {
                 _ = try box.value.enableWebDavSync(credentials)
@@ -116,6 +117,7 @@ extension LibraryStore {
             return .done(recoveryCode: code)
         } catch {
             errorMessage = error.userMessage
+            webDavSetupNeedsHttps = error.needsHttps
             return .failed
         }
     }

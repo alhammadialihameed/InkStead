@@ -193,7 +193,7 @@ struct AudioPlayerBar: View {
         }
         .accessibilityLabel(Text(audio: "Playback speed"))
         .largeToolbarLabel(Text(audio: "Playback speed"))
-        .accessibilityValue(Text(verbatim: AudioSettings.speedLabel(player.rate)))
+        .accessibilityValue(Text(verbatim: AudioSettings.spokenSpeed(player.rate)))
         .accessibilityIdentifier("audio.speed")
     }
 
@@ -379,7 +379,9 @@ struct PlaybackOptions: View {
             InkSegmentedControl(
                 Text(audio: "Playback speed"),
                 selection: Binding(get: { AudioPlayer.shared.rate }, set: { AudioPlayer.shared.setRate($0) }),
-                segments: Self.speedChoices.map { InkSegment($0, Text(verbatim: AudioSettings.speedLabel($0))) }
+                segments: Self.speedChoices.map {
+                    InkSegment($0, Text(verbatim: AudioSettings.speedLabel($0)), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed($0)))
+                }
             )
             .accessibilityIdentifier("audio.speeds")
             // Flow 5: jumps over the quiet stretches the recording's level shows.

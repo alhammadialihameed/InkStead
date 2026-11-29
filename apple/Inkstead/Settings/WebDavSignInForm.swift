@@ -7,10 +7,16 @@ import SwiftUI
 /// page in the browser hands Inkstead an app password), or any other WebDAV
 /// server with its address, user name and app password. Hands the result to
 /// `onSignedIn`; the caller checks it with the core and shows `error`.
+/// When the core refused a plain http:// address (`needsHttps`, #877), the
+/// form offers "Edit address": the address and user name of the attempt, or
+/// `prefill`, in the Other WebDAV fields with the address focused.
 struct WebDavSignInForm: View {
     let confirmTitle: LocalizedStringKey
     let isBusy: Bool
     let error: String?
+    var needsHttps = false
+    /// The address and user name to start from (the running sync's).
+    var prefill: (url: String, user: String)? = nil
     let onSignedIn: (WebDavCredentials) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -28,6 +34,9 @@ struct WebDavSignInForm: View {
     @State private var password = ""
     @State private var nextcloud: NextcloudSignIn?
     @State private var waiting: Task<Void, Never>?
+    /// The address and user name last handed to `onSignedIn`.
+    @State private var attempt: (url: String, user: String)?
+    @State private var didPrefill = false
     // One focus per field: InkTextField takes the screen's focus to move from field to field.
     @FocusState private var serverFocused: Bool
     @FocusState private var addressFocused: Bool
@@ -55,6 +64,10 @@ struct WebDavSignInForm: View {
                         .foregroundStyle(colors.danger)
                         .accessibilityIdentifier("webdav.error")
                 }
+                if needsHttps && flowError == nil && !isBusy {
+                    InkButton("Edit address", variant: .quiet) { editAddress(attempt ?? prefill) }
+                        .accessibilityIdentifier("webdav.editAddress")
+                }
                 if mode == .nextcloud {
                     Text("Sign in on your Nextcloud's own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud's security settings.")
                 } else {
@@ -66,10 +79,30 @@ struct WebDavSignInForm: View {
                 }
             }
         }
+        .onAppear {
+            guard !didPrefill else { return }
+            didPrefill = true
+            if let prefill { editAddress(prefill) }
+        }
         .onDisappear {
             waiting?.cancel()
             nextcloud?.cancel()
         }
+    }
+
+    /// Puts an address and user name in the Other WebDAV fields.
+    private func fill(_ account: (url: String, user: String)) {
+        mode = .webDav
+        address = account.url
+        user = account.user
+    }
+
+    private func editAddress(_ account: (url: String, user: String)?) {
+        if let account { fill(account) } else { mode = .webDav }
+        passwordFocused = false
+        userFocused = false
+        serverFocused = false
+        addressFocused = true
     }
 
     // MARK: Nextcloud
@@ -130,6 +163,7 @@ struct WebDavSignInForm: View {
             await flow.start(server: address)
             await flow.waitForAccess()
             if let credentials = flow.take() {
+                attempt = (credentials.url, credentials.user)
                 onSignedIn(credentials)
             }
         }
@@ -192,8 +226,10 @@ struct WebDavSignInForm: View {
     private func confirm() {
         guard canConfirm else { return }
         clearFocus()
-        onSignedIn(WebDavCredentials(url: address.trimmingCharacters(in: .whitespaces),
-                                     user: user.trimmingCharacters(in: .whitespaces), password: password))
+        let credentials = WebDavCredentials(url: address.trimmingCharacters(in: .whitespaces),
+                                            user: user.trimmingCharacters(in: .whitespaces), password: password)
+        attempt = (credentials.url, credentials.user)
+        onSignedIn(credentials)
         password = ""
     }
 }

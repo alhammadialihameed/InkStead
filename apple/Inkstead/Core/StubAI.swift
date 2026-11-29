@@ -418,6 +418,24 @@ extension StubAIService {
     var viewsSettings: AIViewsSettings { AIViewsSettings() }
 
     func setViewsSettings(_ settings: AIViewsSettings) throws {}
+
+    func noteSources(_ path: String) throws -> [AINoteSource] { [] }
+
+    func addWebSource(path: String, url: String) throws -> AINoteSource {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func removeSource(path: String, id: String) throws {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewSources(_ viewPath: String) throws -> AIViewSourcesInfo { AIViewSourcesInfo() }
+
+    func copyViewToNote(viewPath: String, targetPath: String, pageId: String?, part: String?) throws -> AIViewCopy? {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewChanges(_ viewPath: String) throws -> [AIViewChange] { [] }
 }
 
 // MARK: - LRN-16: the stub makes no cards; the core's tests cover them.
@@ -478,9 +496,24 @@ extension StubAIService {
             .map { ListenUtterance(text: $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), lang: "") }
     }
 
+    func listenScript(markdown: String, noteLang: String) -> [ListenUtterance] {
+        markdown.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .map { ListenUtterance(text: $0, lang: "") }
+    }
+
     func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
         throw AIFailure.notAvailable("This build of the core writes no conversations.")
     }
 
     func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] { [] }
+
+    func pickVoice(lang: String, voices: [ListenVoice], chosen: String?, region: String) -> String? {
+        Self.fallbackVoice(lang: lang, voices: voices, chosen: chosen)
+    }
+
+    func conversationVoices(lang: String, voices: [ListenVoice], region: String) -> [String] {
+        Self.fallbackVoice(lang: lang, voices: voices, chosen: nil).map { [$0, $0] } ?? []
+    }
 }
