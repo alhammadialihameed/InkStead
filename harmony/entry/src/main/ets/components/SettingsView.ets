@@ -231,7 +231,7 @@ export struct SettingsView {
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
   @State motion: string = AppSettings.motionChoice();
-  @State contrast: string = AppSettings.contrast();
+  @State contrastChoice: string = AppSettings.contrast();
   @State readHandwriting: boolean = AppSettings.readHandwriting();
   @State colorBlind: boolean = AppSettings.colorBlindMarks();
   @State showStreak: boolean = AppSettings.showStreak();
@@ -1695,7 +1695,7 @@ export struct SettingsView {
       Divider().color(this.c().outline)
       // Flow 8: Increase contrast, this device only; HarmonyOS draws its own high-contrast text.
       Column() {
-        this.segmentRow($r('app.string.okr_contrast'), CONTRAST, this.contrast, 'contrast', 'device')
+        this.segmentRow($r('app.string.okr_contrast'), CONTRAST, this.contrastChoice, 'contrast', 'device')
         Text($r('app.string.okr_contrast_detail'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -2275,7 +2275,7 @@ export struct SettingsView {
       case 'motion':
         return this.motion === id;
       case 'contrast':
-        return this.contrast === id;
+        return this.contrastChoice === id;
       default:
         return this.language === id;
     }
@@ -2329,7 +2329,7 @@ export struct SettingsView {
         AppSettings.setMotionChoice(id);
         break;
       case 'contrast':
-        this.contrast = id;
+        this.contrastChoice = id;
         AppSettings.setContrast(id);
         break;
       default:
