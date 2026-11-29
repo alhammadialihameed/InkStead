@@ -166,3 +166,47 @@ Each library has its own index (`Library::search_all`); the app opens one librar
 - **FFI:** `search_libraries(paths, query, limit)` on a free function (no `InkLibrary` needed), and the HarmonyOS
   twin.
 - **Tests:** two libraries with the same word, hits from both ranked together; a locked one skipped; the limit kept.
+
+## 10. Device details: fingerprint, joined, ways, waiting changes (S to M, Apple #1003)
+
+`DeviceInfo` (`sync/mod.rs`) has the id, name, platform, last seen and whether it is this device. The device details
+sheet wants more.
+
+- **Core:** four new fields on `DeviceInfo`:
+  - `fingerprint: String`: the first 8 bytes of BLAKE3 over the device's public key, the value pairing already puts
+    in the QR code (`pairing.rs`, `f=`), shown as 4 groups of 4 so two people can compare it aloud.
+  - `joined_ms: i64`: when the member log added the device (`memberlog.rs`), or `created_ms` for this device.
+  - `ways: Vec<String>`: how this device reaches it now: `server`, `lan` (seen on the same Wi-Fi by the mesh),
+    `cloud_folder`. It's empty when it was last seen through none of them.
+  - `waiting_changes: Option<u32>`: this device's changes the other one hasn't taken yet, from the change counts both
+    sides report. It's `None` when the way they sync doesn't report them (a plain cloud folder).
+- **FFI:** the same fields on the UniFFI record and the napi object.
+- **Tests:**
+  - the fingerprint equals the QR's `f=` for the same key;
+  - `joined_ms` after pairing;
+  - `ways` with the server and with LAN only;
+  - `waiting_changes` going to 0 after a sync with the stub server.
+- **After plans 5 and 7, as the coordinator suggests.**
+
+## 11. Move to another server (L, Apple #1003)
+
+A library syncs through one server (`enable_sync` with its address). Moving it today means turning sync off and on,
+and pairing every device again.
+
+- **Core:** `move_to_server(new_url) -> MoveReport`, in the background with progress in the sync status:
+  1. Register the library on the new server with the same library key and members, from the recovery secret, as
+     `enable_sync` does for a new library.
+  2. Upload the whole log there: segments and blobs, encrypted as they are. The new server needs nothing it couldn't
+     read before.
+  3. Write a signed member-log entry "moved to <url>" on the old server.
+  4. Every other device reads that entry on its next sync and follows it on its own: same key, new address. It is
+     verified like any member-log entry, so a server can't send devices elsewhere.
+  5. Each device that has moved acknowledges on the new server. When all have, or after 30 days, the old server's
+     copy is deleted.
+- **App:** Sync › Move to another server: the address, Move, the progress, then "3 of 4 devices have moved" until
+  done. A device that was offline the whole time can still be paired again.
+- **Tests:**
+  - with two stub servers, the move;
+  - a second device following the signed entry;
+  - an unsigned or wrongly signed "moved" entry ignored;
+  - the old copy kept until the last acknowledgment.
