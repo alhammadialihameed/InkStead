@@ -228,8 +228,8 @@ struct TaskDatePicker: View {
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outlineStrong, lineWidth: on ? 0 : 1))
+            .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
@@ -297,8 +297,8 @@ struct TaskDatePicker: View {
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 36)
-            .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outlineStrong, lineWidth: on ? 0 : 1))
+            .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
         .accessibilityAddTraits(on ? .isSelected : [])

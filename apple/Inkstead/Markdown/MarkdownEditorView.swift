@@ -1132,10 +1132,7 @@ private struct TitleBarButton<Content: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1280,10 +1277,7 @@ private struct FormattingBar: View {
             .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, 6)
             .frame(minWidth: minWidth, minHeight: 40)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(isOn ? colors.accentContainer : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
     }
 

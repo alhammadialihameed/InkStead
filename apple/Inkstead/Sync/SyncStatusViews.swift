@@ -555,7 +555,7 @@ struct DeviceRow: View {
                 .frame(width: box, height: box)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
+                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device, not a choice; "This iPad" says it
                 )
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

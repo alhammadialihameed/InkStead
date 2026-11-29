@@ -368,7 +368,7 @@ struct TemplateGallerySheet: View {
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
                 .padding(.horizontal, 9)
                 .frame(minHeight: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? colors.accentContainer : colors.surfaceRaised))
+                .inkSelected(on, in: RoundedRectangle(cornerRadius: 7, style: .continuous), unselectedFill: colors.surfaceRaised)
                 .overlay {
                     if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
                 }
