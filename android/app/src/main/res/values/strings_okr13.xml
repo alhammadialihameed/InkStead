@@ -5,4 +5,6 @@
     <string name="shortcut_voice_note_long">New voice note</string>
     <string name="capture_move_to_folder">Move to a folder</string>
     <string name="capture_moved_to">Moved to %1$s</string>
+    <string name="history_make_copy">Make a copy</string>
+    <string name="history_copy_made">%1$s made from that version</string>
 </resources>

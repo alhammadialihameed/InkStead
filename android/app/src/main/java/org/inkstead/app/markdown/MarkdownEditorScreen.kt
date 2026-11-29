@@ -1342,6 +1342,28 @@ private fun NoteEditor(
                 history = HistoryBridge.of(repository.library),
                 path = path,
                 onClose = { showsHistory = false },
+                // Make a copy (owner-kept rows, flow 13): the version's text as a new note next to this one.
+                onMakeCopy = { version ->
+                    showsHistory = false
+                    val moment = versionMoment(version.timeMs, uiLocale)
+                    scope.launch {
+                        runCatching {
+                            repository.io {
+                                val text = HistoryBridge.of(this).versionText(path, version.id)
+                                val item = createNote(LibraryPaths.parentOf(path), "${LibraryPaths.stem(path)} ($moment)")
+                                openNote(item.path).apply {
+                                    setText(text)
+                                    save()
+                                }
+                                item
+                            }
+                        }.onSuccess { copy ->
+                            repository.changed()
+                            val result = snackbar.showSnackbar(uiResources.getString(R.string.history_copy_made, isolate(copy.name)), actionLabel = uiResources.getString(R.string.action_open))
+                            if (result == SnackbarResult.ActionPerformed) navigation.onOpenPath(copy.path, null)
+                        }.onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                    }
+                },
                 onRestored = { version ->
                     showsHistory = false
                     val text = session.reload()

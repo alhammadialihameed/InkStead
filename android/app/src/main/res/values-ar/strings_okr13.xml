@@ -5,4 +5,6 @@
     <string name="shortcut_voice_note_long">ملاحظة صوتية جديدة</string>
     <string name="capture_move_to_folder">النقل إلى مجلد</string>
     <string name="capture_moved_to">نُقلت إلى %1$s</string>
+    <string name="history_make_copy">إنشاء نسخة</string>
+    <string name="history_copy_made">أُنشئت %1$s من تلك النسخة</string>
 </resources>

@@ -90,7 +90,8 @@ fun VersionHistoryDialog(
     path: String,
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
-) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose)
+    onMakeCopy: ((NoteVersion) -> Unit)? = null,
+) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose, onMakeCopy)
 
 /**
  * Version history of a note, a notebook or a PDF (ORG-12): a timeline grouped by day, a read-only
@@ -104,6 +105,8 @@ fun VersionHistoryDialog(
     source: VersionSource,
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
+    /** Make a copy (owner-kept rows, flow 13): the version as a new item beside it; null leaves it out. */
+    onMakeCopy: ((NoteVersion) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
@@ -158,7 +161,7 @@ fun VersionHistoryDialog(
                             Timeline(list, selected, { selected = it }, Modifier.width(320.dp).fillMaxHeight())
                             Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                             if (current != null) {
-                                Preview(source, current, newest, Modifier.weight(1f), onRestore = {
+                                Preview(source, current, newest, Modifier.weight(1f), onCopy = onMakeCopy?.let { f -> { f(current) } }, onRestore = {
                                     scope.launch {
                                         val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                         done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
@@ -175,7 +178,7 @@ fun VersionHistoryDialog(
                                 }
                             }
                         }
-                        current != null -> Preview(source, current, newest, Modifier.fillMaxSize(), onRestore = {
+                        current != null -> Preview(source, current, newest, Modifier.fillMaxSize(), onCopy = onMakeCopy?.let { f -> { f(current) } }, onRestore = {
                             scope.launch {
                                 val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                 done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
@@ -337,6 +340,7 @@ private fun Preview(
     modifier: Modifier,
     onRestore: () -> Unit,
     onName: (String) -> Unit,
+    onCopy: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val locale = locale(LocalConfiguration.current)
@@ -390,6 +394,7 @@ private fun Preview(
                     )
                 }
             }
+            onCopy?.let { InkButton(stringResource(R.string.history_make_copy), it, style = org.inkstead.inkdesign.InkButtonStyle.Secondary, modifier = Modifier.testTag("historyCopy")) }
             InkButton(stringResource(R.string.history_restore_version), { confirm = true }, enabled = !isNewest || version.reason == VersionReason.BEFORE_CHANGE, modifier = Modifier.testTag("historyRestore"))
         }
         HorizontalDivider(color = ink.outline)
