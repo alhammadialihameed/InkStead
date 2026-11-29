@@ -992,7 +992,7 @@ private fun Hint(text: String) {
 
 /** Language names are shown in their own language, except "System". */
 @Composable
-private fun languageLabel(choice: LanguageChoice): String = when (choice) {
+internal fun languageLabel(choice: LanguageChoice): String = when (choice) {
     LanguageChoice.System -> stringResource(R.string.language_system)
     LanguageChoice.English -> "English"
     LanguageChoice.Dutch -> "Nederlands"

@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -173,6 +174,8 @@ fun FirstRun(
                             Promise(R.string.onb_promise_bring)
                         }
                         PrimaryButton(R.string.onb_start, "onboardingStart") { step = FirstRunStep.Library }
+                        // Language (owner-kept rows, flow 11, `11:welcome`): before anything else is read.
+                        WelcomeLanguage()
                     }
                     FirstRunStep.Library -> {
                         Heading(R.string.onb_place_title)
@@ -295,5 +298,36 @@ fun BrandMark(modifier: Modifier = Modifier) {
         drawPath(arch(0f, 56f, 0f, 66f), ink.accent)
         drawCircle(ink.surface, radius = 5f * k, center = Offset(left + 28f * k, top + 16f * k))
         drawPath(arch(20f, 36f, 34f, 66f), InkTokens.Ink.hlYellow)
+    }
+}
+
+/**
+ * The language on the welcome screen (owner-kept rows, flow 11): the app's language, each name in its own language, as
+ * Settings › General offers it. Choosing one recreates the screen in it; the first run goes on where it was.
+ */
+@Composable
+private fun WelcomeLanguage() {
+    val settings = LocalAppSettings.current ?: return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        InkButton(
+            languageLabel(settings.language),
+            { open = true },
+            style = InkButtonStyle.Quiet,
+            icon = painterResource(R.drawable.ic_globe),
+            modifier = Modifier.testTag("onboardingLanguage"),
+        )
+        org.inkstead.app.design.InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            LanguageChoice.entries.forEach { choice ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(languageLabel(choice)) },
+                    onClick = {
+                        open = false
+                        settings.updateLanguage(choice)
+                    },
+                    modifier = Modifier.testTag("onboardingLanguage-${choice.name}"),
+                )
+            }
+        }
     }
 }
