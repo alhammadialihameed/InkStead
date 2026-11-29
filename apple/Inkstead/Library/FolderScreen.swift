@@ -89,6 +89,8 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
+    /// Flow 1, an empty folder's Move here.
+    @State private var movingHere = false
     /// All notes: whether the library has folders, so an All notes without notes says so instead of showing the
     /// empty library.
     @State private var hasFolders = false
@@ -393,6 +395,11 @@ struct FolderScreen: View {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
+            // Flow 1, 1:import-running-phone: an import that runs on behind the closed sheet, on an iPhone (the iPad
+            // shows it in the sidebar).
+            if sizeClass == .compact, let run = store.importRun, !run.isFinished, store.importSheet == nil {
+                ImportRunningBanner(run: run) { store.openImport(into: run.parent) }
+            }
             if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     Text("Recent")
@@ -455,23 +462,36 @@ struct FolderScreen: View {
                             title: Text("This folder is empty."),
                             message: Text("Add a notebook, bring files in, or move things here from your library.")
                         )
-                        HStack(spacing: Tokens.Spacing.s3) {
-                            InkMenuButton {
-                                newMenuItems
-                            } label: {
-                                Label("New in this folder", systemImage: "plus")
-                            }
-                            .menuStyle(.button)
-                            .buttonStyle(InkButtonStyle(.primary))
-                            .accessibilityIdentifier("empty.new")
-                            InkButton("Import", variant: .secondary) { store.openImport(into: path) }
-                                .accessibilityIdentifier("empty.import")
+                        // Three actions: under each other where one row is too narrow (an iPhone, large text).
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Tokens.Spacing.s3) { emptyFolderActions }
+                            VStack(spacing: Tokens.Spacing.s3) { emptyFolderActions }
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 360)
+                    .sheet(isPresented: $movingHere) {
+                        MoveHereSheet(folder: path).inkThemed()
+                    }
                 }
             }
         }
+    }
+
+    /// The empty folder's actions (flow 1 `folder-empty`): New in this folder, Import, Move here.
+    @ViewBuilder
+    private var emptyFolderActions: some View {
+        InkMenuButton {
+            newMenuItems
+        } label: {
+            Label("New in this folder", systemImage: "plus")
+        }
+        .menuStyle(.button)
+        .buttonStyle(InkButtonStyle(.primary))
+        .accessibilityIdentifier("empty.new")
+        InkButton("Import", variant: .secondary) { store.openImport(into: path) }
+            .accessibilityIdentifier("empty.import")
+        InkButton(variant: .secondary) { movingHere = true } label: { Text(lbk: "Move here") }
+            .accessibilityIdentifier("empty.moveHere")
     }
 
     /// Flow 1: "All notes  128" over the items, with the order beside it.
@@ -846,7 +866,7 @@ struct FolderScreen: View {
             let items = all?.notes ?? AllNotes.pinnedFirst(AllNotes.markPinned((try? backend.listFolder(path, sort: sort)) ?? [], backend), foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
-            let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
+            let recents = isRoot ? Array(RecentActivity.visible(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? [])).prefix(8)) : []
             return (items, recents, all?.hasFolders ?? false)
         }.value
         items = result.0

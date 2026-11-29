@@ -90,4 +90,38 @@ enum RecentActivity {
     private static func load(_ defaults: UserDefaults) -> [String: Double] {
         defaults.dictionary(forKey: key) as? [String: Double] ?? [:]
     }
+
+    // MARK: Clear Recent (flow 1, 1:recent)
+
+    /// When Recent was last cleared on this device: what was opened before it stays out of the list.
+    static let clearedKey = "recent.clearedAt"
+    /// Items taken off Recent one by one (a swipe), with when; opening one again brings it back.
+    static let removedKey = "recent.removed"
+
+    /// Clear Recent: the list empties; the notes themselves stay where they are.
+    static func clear(at date: Date = Date(), defaults: UserDefaults = .standard) {
+        defaults.set(date.timeIntervalSince1970, forKey: clearedKey)
+        defaults.removeObject(forKey: removedKey)
+        NotificationCenter.default.post(name: changedNotification, object: nil)
+    }
+
+    /// A swipe on a Recent row: that one item leaves the list until it is opened again.
+    static func remove(_ path: String, at date: Date = Date(), defaults: UserDefaults = .standard) {
+        var removed = defaults.dictionary(forKey: removedKey) as? [String: Double] ?? [:]
+        removed[path] = date.timeIntervalSince1970
+        defaults.set(removed, forKey: removedKey)
+        NotificationCenter.default.post(name: changedNotification, object: nil)
+    }
+
+    /// The recents still shown: opened (or edited) here after the last Clear Recent and after their own removal.
+    static func visible(_ entries: [LibraryEntry], defaults: UserDefaults = .standard) -> [LibraryEntry] {
+        let cleared = defaults.double(forKey: clearedKey)
+        let removed = defaults.dictionary(forKey: removedKey) as? [String: Double] ?? [:]
+        guard cleared > 0 || !removed.isEmpty else { return entries }
+        let times = load(defaults)
+        return entries.filter { entry in
+            let time = times[entry.path] ?? 0
+            return time > cleared && time > (removed[entry.path] ?? 0)
+        }
+    }
 }

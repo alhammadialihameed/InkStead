@@ -283,6 +283,21 @@ struct ImportSheet: View {
                     } else {
                         pickedRow
                     }
+                    // Flow 1, 1:import-steps: a way out of the app's own export to the plain PDF import.
+                    if app.group == .handwriting, app.importer != .pdfs {
+                        InkTapArea {
+                            picked = []
+                            choices = ImportChoices()
+                            path = [.other]
+                        } label: {
+                            Text(lbk: "I only have PDFs")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(colors.accent)
+                                .frame(minHeight: Tokens.Size.hitTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("import.onlyPDFs")
+                    }
                     if app.signsIn {
                         InkTapArea {
                             withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = false }

@@ -1,0 +1,390 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ · you can keep writing" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · يمكنك متابعة الكتابة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · you can keep writing"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · je kunt verder schrijven"
+          }
+        }
+      }
+    },
+    "Bringing your notebooks over" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجري نقل دفاترك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing your notebooks over"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notitieboeken komen over"
+          }
+        }
+      }
+    },
+    "Bringing your notes over" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجري نقل ملاحظاتك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing your notes over"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities komen over"
+          }
+        }
+      }
+    },
+    "Clear Recent" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح «الأخيرة»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Recent"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wis Recent"
+          }
+        }
+      }
+    },
+    "Clear Recent?" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أتمسح «الأخيرة»؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Recent?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent wissen?"
+          }
+        }
+      }
+    },
+    "I only have PDFs" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لديّ ملفات PDF فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I only have PDFs"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ik heb alleen pdf's"
+          }
+        }
+      }
+    },
+    "Move" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats"
+          }
+        }
+      }
+    },
+    "Move %lld" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats %lld"
+          }
+        }
+      }
+    },
+    "Move here" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل إلى هنا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move here"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats hierheen"
+          }
+        }
+      }
+    },
+    "Nothing else in your library to move here yet." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد في مكتبتك بعدُ ما يُنقل إلى هنا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing else in your library to move here yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staat nog niets anders in je bibliotheek om hierheen te verplaatsen."
+          }
+        }
+      }
+    },
+    "Remove from Recent" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزله من «الأخيرة»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Recent"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haal weg uit Recent"
+          }
+        }
+      }
+    },
+    "Search your library" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث في مكتبتك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search your library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek in je bibliotheek"
+          }
+        }
+      }
+    },
+    "Show progress" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعرض التقدم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show progress"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon voortgang"
+          }
+        }
+      }
+    },
+    "Stop import" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف الاستيراد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop import"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop import"
+          }
+        }
+      }
+    },
+    "The last 50 things you opened. Swipe a row to remove it." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر 50 عنصرًا فتحتها. اسحب صفًا لإزالته."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 50 things you opened. Swipe a row to remove it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De laatste 50 dingen die je opende. Veeg over een rij om hem weg te halen."
+          }
+        }
+      }
+    },
+    "The list empties on this device. Your notes stay where they are." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفرَّغ القائمة على هذا الجهاز. تبقى ملاحظاتك في أماكنها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list empties on this device. Your notes stay where they are."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lijst wordt leeg op dit apparaat. Je notities blijven waar ze zijn."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

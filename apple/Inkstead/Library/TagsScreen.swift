@@ -110,15 +110,36 @@ struct RecentScreen: View {
     @Environment(\.inkColors) private var colors
     @State private var items: [LibraryEntry] = []
     @State private var isLoaded = false
+    @State private var confirmsClear = false
+    @State private var cleared = 0
 
     var body: some View {
         Group {
             if isLoaded, items.isEmpty {
                 InkEmptyState(systemImage: "clock", title: "Notes you open show up here.")
             } else {
-                List(items) { entry in
-                    InkTapArea(inList: true) { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
+                List {
+                    // Flow 1, 1:recent: what the list is, and that a row can go.
+                    Text(lbk: "The last 50 things you opened. Swipe a row to remove it.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
                         .listRowBackground(colors.surface)
+                        .listRowSeparator(.hidden)
+                    ForEach(items) { entry in
+                        InkTapArea(inList: true) { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
+                            .listRowBackground(colors.surface)
+                            .swipeActions(edge: .trailing) {
+                                InkBarButton(Text(lbk: "Remove from Recent"), systemImage: "minus.circle") {
+                                    RecentActivity.remove(entry.path)
+                                    items.removeAll { $0.path == entry.path }
+                                }
+                                .tint(colors.accent)
+                            }
+                            .accessibilityAction(named: Text(lbk: "Remove from Recent")) {
+                                RecentActivity.remove(entry.path)
+                                items.removeAll { $0.path == entry.path }
+                            }
+                    }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -127,10 +148,30 @@ struct RecentScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.surface)
         .navigationTitle(Text("Recent"))
-        .task(id: store.revision) {
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                InkBarButton(Text(lbk: "Clear Recent")) { confirmsClear = true }
+                    .disabled(items.isEmpty)
+                    .accessibilityIdentifier("recent.clear")
+            }
+        }
+        .inkAlert(
+            Text(lbk: "Clear Recent?"),
+            isPresented: $confirmsClear,
+            message: Text(lbk: "The list empties on this device. Your notes stay where they are."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text(lbk: "Clear Recent"), role: .destructive) {
+                    RecentActivity.clear()
+                    items = []
+                    cleared += 1
+                },
+            ]
+        )
+        .task(id: "\(store.revision)-\(cleared)") {
             guard let backend = store.backend else { return }
             let recents = await Task.detached(priority: .userInitiated) { (try? backend.recent(limit: 50)) ?? [] }.value
-            items = RecentActivity.ordered(recents)
+            items = RecentActivity.visible(RecentActivity.ordered(recents))
             isLoaded = true
         }
     }
