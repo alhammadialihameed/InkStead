@@ -211,13 +211,6 @@ struct NotebookEditorView: View {
                         .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
                 }
             }
-            // Flow 14 (AUD-23): the note's views beside the page on iPad, so the handwriting stays in sight.
-            .inspector(isPresented: Binding(get: { showsViews && !isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
-                if let viewsModel {
-                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                        .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
-                }
-            }
         }
         .background(colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
@@ -293,6 +286,7 @@ struct NotebookEditorView: View {
         }
         .onChange(of: showsViews) { _, open in
             guard open else { return }
+            if !isCompact { notePanel = nil }
             model.flushSaves()
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
                 let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
@@ -310,8 +304,16 @@ struct NotebookEditorView: View {
                 viewsModel = views
             }
         }
-        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note").
-        .noteSidePanel($notePanel, isCompact: isCompact)
+        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note"). The
+        // note's views (AUD-23) share that inspector: one column beside the page, the handwriting still in sight.
+        .noteSidePanel($notePanel, isCompact: isCompact, other: showsViews && foldOffset == nil && viewsModel != nil,
+                       onCloseOther: { showsViews = false }) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+            }
+        }
+        // One of the two at a time in that column.
+        .onChange(of: notePanel == nil) { _, closed in if !closed, !isCompact { showsViews = false } }
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
             AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
