@@ -706,13 +706,14 @@ final class ImportRun {
         }
     }
 
-    /// Removes the folder `path` when it holds nothing: the folder an import made before any item came in. Trashed
-    /// and then removed from the trash, since it never held anything. True when it went.
+    /// Takes the folder `path` out of the library when it holds nothing: the folder an import made before any item
+    /// came in. It goes to the Trash, not away for good: the library can't look inside a trashed folder, so nothing
+    /// could check it is still empty right before a permanent delete (an item the person or a sync put in meanwhile
+    /// would be lost). The folder is read again right before it goes; anything in it keeps it. True when it went.
     @discardableResult
     static func discardIfEmpty(_ path: String, backend: LibraryBackend) -> Bool {
         guard !path.isEmpty, let children = try? backend.listFolder(path, sort: SortSpec()), children.isEmpty,
-              let trashed = try? backend.trash(path) else { return false }
-        try? backend.deleteTrash(id: trashed.id)
+              (try? backend.trash(path)) != nil else { return false }
         return true
     }
 
