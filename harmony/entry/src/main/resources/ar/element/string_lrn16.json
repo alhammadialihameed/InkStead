@@ -127,6 +127,10 @@
     {
       "name": "study_cards_edit_hint",
       "value": "تعديل البطاقة"
+    },
+    {
+      "name": "study_cards_from_this_view",
+      "value": "إنشاء بطاقات من هذا العرض"
     }
   ]
 }

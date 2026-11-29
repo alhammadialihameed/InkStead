@@ -475,11 +475,15 @@ enum SyncFacts {
 
     /// The line under the state: "Everything sent and received, just now".
     static func summary(_ info: SyncInfo, now: Date = .now) -> String {
+        if info.secretsUnavailable { return keysWaitForUnlock }
         if case .upToDate = info.health {
             return L10n.tr("Everything sent and received, \(SyncTime.relative(info.lastSynced, now: now).localizedLowercase)")
         }
         return info.health.detail(deviceCount: info.deviceCount)
     }
+
+    /// ADR 0002: the Keychain cannot be read before the first unlock; sync starts when the app comes back.
+    static var keysWaitForUnlock: String { L10n.tr("Sync keys aren't readable yet. Unlock this device.") }
 
     static func connection(_ info: SyncInfo) -> String {
         let host = info.serverHost ?? ""
@@ -487,7 +491,7 @@ enum SyncFacts {
         case .off: return L10n.tr("Off")
         case .connecting: return L10n.tr("Connecting to \(host)")
         case .online: return ways(info) ?? L10n.tr("Server \(host)")
-        case .offline: return L10n.tr("No connection")
+        case .offline: return info.secretsUnavailable ? keysWaitForUnlock : L10n.tr("No connection")
         case .error: return info.message ?? L10n.tr("Error")
         }
     }

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { PendingWebPage } from 'libinkstead_ohos.so';
+import { ParagraphChange, PendingWebPage, WebRefresh } from 'libinkstead_ohos.so';
 import {
+  changeRows,
+  moreChanges,
+  sideText,
   doneStillPending,
   isWebNote,
   nextAfterNoteFailure,
@@ -53,6 +56,24 @@ export default function webNoteTest() {
       // Properties without their closing line are no properties.
       expect(isWebNote('---\nsource: https://example.org\nText')).assertFalse();
       expect(isWebNote(SAVED.replace(/\n/g, '\r\n'))).assertTrue();
+    });
+
+    it('listsTheCoresParagraphRowsAndTheRest', 0, () => {
+      // f4-m12 "The page changed": the core lists at most 100 paragraphs; the rest is "and N more".
+      const changed: ParagraphChange = { kind: 'changed', old: 'For small swings', new: 'For swings under 15°' };
+      const added: ParagraphChange = { kind: 'added', new: 'A new paragraph.' };
+      const removed: ParagraphChange = { kind: 'removed', old: 'Gone.', new: null };
+      const r: WebRefresh = {
+        text: '', changed: 1, added: 1, kept: 0, removed: 1, unplacedHighlights: 0, paragraphsDiffer: 103,
+        changes: [changed, added, removed]
+      };
+      expect(changeRows(r).length).assertEqual(3);
+      expect(moreChanges(r.paragraphsDiffer, changeRows(r).length)).assertEqual(100);
+      expect(moreChanges(3, 3)).assertEqual(0);
+      // A side a paragraph does not have shows no row.
+      expect(sideText(added.old)).assertEqual('');
+      expect(sideText(removed.new)).assertEqual('');
+      expect(sideText(changed.new)).assertEqual('For swings under 15°');
     });
 
     it('leavesThePropertiesOutOfTheBody', 0, () => {

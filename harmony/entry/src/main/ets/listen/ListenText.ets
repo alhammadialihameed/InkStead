@@ -71,6 +71,38 @@ export function utteranceLanguage(u: ListenUtterance, noteLang: string): string 
   return u.lang.length > 0 ? u.lang : noteLang;
 }
 
+/**
+ * The languages Core Speech Kit's textToSpeech reads: Chinese and English, with its own voices and none to add
+ * (API reference: developer.huawei.com/consumer/cn/doc/harmonyos-references/hms-ai-texttospeech).
+ */
+export const READ_ALOUD_LANGUAGES: string[] = ['zh', 'en'];
+
+/** The base language with the most words in `script` ('' for an empty script). */
+export function mainLanguage(script: ListenUtterance[], noteLang: string): string {
+  const words = new Map<string, number>();
+  let best = '';
+  let most = -1;
+  for (const u of script) {
+    const lang = baseLanguage(utteranceLanguage(u, noteLang));
+    const n = (words.get(lang) ?? 0) + listenWords(u.text);
+    words.set(lang, n);
+    if (n > most) {
+      most = n;
+      best = lang;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether this device can read the script: its main language is Chinese or English. Checked before Play and Save as
+ * recording, so a Dutch or Arabic note says so instead of being read in the wrong voice or stopping on the way.
+ */
+export function canReadAloud(script: ListenUtterance[], noteLang: string): boolean {
+  const lang = mainLanguage(script, noteLang);
+  return lang.length === 0 || READ_ALOUD_LANGUAGES.indexOf(lang) >= 0;
+}
+
 /** The engine's language tag for a piece: the system region goes with the note's own language only. */
 export function listenTag(lang: string, noteLang: string, region: string): string {
   const l = lang.length > 0 ? lang : noteLang;

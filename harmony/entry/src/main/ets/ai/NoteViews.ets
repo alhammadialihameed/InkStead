@@ -19,7 +19,7 @@ import { IconPaths } from '../design/IconPaths';
 import { inkDialog, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { aiOf } from './AiDevice';
+import { aiOf, cardsFromNoteShows } from './AiDevice';
 import { failureOf } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
 import { hostOf, viewBody, ViewLine, viewLines } from './NoteViewText';
@@ -44,6 +44,8 @@ export struct NoteViewsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /** The workspace pane's breakpoint, passed on by the editor; '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   path: string = '';
   /** The page in view, where Copy to notes puts a notebook's copy. */
   pageId: string = '';
@@ -53,8 +55,15 @@ export struct NoteViewsPanel {
   onOpenSource: (path: string, pageId: string) => void = () => {
   };
   /** Copy to notes went on a page (null for a Markdown note): the editor redraws and goes there. */
-  onCopied: (copy: AiViewCopy | null) => void = () => {
+  onCopied: (copy: AiViewCopy | null, viewName: string) => void = () => {
   };
+  /**
+   * LRN-16 from a note view (spec: "a note view (AUD-23)"): the editor opens Make cards on the view's file, so its
+   * text is the source and the cards come as drafts first. Unset where the editor can't (no Study to go to).
+   */
+  onMakeCards?: (viewPath: string) => void = undefined;
+  /** The editor shows its own notice after Copy to notes (a Markdown note's Undo bar); the panel's toast stays off. */
+  ownsCopyNotice: boolean = false;
   /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
   onListen: (markdown: string, viewName: string) => void = () => {
   };
@@ -91,6 +100,10 @@ export struct NoteViewsPanel {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
   }
 
   build() {
@@ -346,6 +359,12 @@ export struct NoteViewsPanel {
     Menu() {
       MenuItem({ content: $r('app.string.ai_sources') })
         .onClick(() => this.openSources())
+      if (this.onMakeCards !== undefined && this.current() !== undefined && this.making.length === 0 &&
+        cardsFromNoteShows(this.ai)) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_view') })
+          .onClick(() => this.makeCards())
+          .id('viewsMakeCards')
+      }
     }
   }
 
@@ -648,7 +667,7 @@ export struct NoteViewsPanel {
   /** "Page 2 changed since this view was made." (phone: "Page 2 changed."); several or none: the general line. */
   private staleText(): string {
     const ctx = getContext(this);
-    const short = this.breakpoint === Breakpoints.SM;
+    const short = this.bp() === Breakpoints.SM;
     if (this.changes.length === 1) {
       const ch = this.changes[0];
       const key = ch.kind === 'added' ? 'ai_views_page_added' : ch.kind === 'removed' ? 'ai_views_page_removed' :
@@ -662,6 +681,15 @@ export struct NoteViewsPanel {
     return ctx.resourceManager.getStringByNameSync('ai_views_stale');
   }
 
+  /** Make cards from the view shown (its file, as Make cards from this note does with a note). */
+  private makeCards(): void {
+    const v = this.current();
+    const make = this.onMakeCards;
+    if (v !== undefined && make !== undefined) {
+      make(v.path);
+    }
+  }
+
   /** Copy to notes: the view on the page in view (a new page when there's no room); one undo step. */
   private copyToNote(): void {
     const v = this.current();
@@ -671,7 +699,10 @@ export struct NoteViewsPanel {
     }
     try {
       const copy = ai.copyViewToNote(v.path, this.path, this.pageId.length > 0 ? this.pageId : null, null);
-      this.onCopied(copy);
+      this.onCopied(copy, v.name);
+      if (this.ownsCopyNotice) {
+        return;
+      }
       const ctx = getContext(this);
       inkToast({
         message: copy === null ? ctx.resourceManager.getStringByNameSync('ai_views_copied_note', v.name) :

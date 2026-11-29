@@ -56,6 +56,8 @@ struct SettingsView: View {
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The open Duo: the sheet is centred on the window, so the hinge runs down its middle.
+    @Environment(\.foldOffset) private var foldOffset
     @State private var width: CGFloat?
     /// The list and the open group are not side by side: the sheet is too
     /// narrow, or the text too large for the list's width. A sheet's size
@@ -66,7 +68,9 @@ struct SettingsView: View {
     private var narrow: Bool? {
         // On an iPhone a split view always collapses, even in a sheet wide enough for both (the open Duo's is 653
         // pt): it would open on General with no list. So a phone keeps the stack.
-        width.map { UIDevice.current.userInterfaceIdiom == .phone || $0 < Self.splitWidth || typeSize.isAccessibilitySize }
+        // The open Duo gets the two halves (`foldHalves`), whatever the text size: one list across the sheet would
+        // sit on the hinge (#747; M12f Duo: Audio and AI centred on it).
+        width.map { foldOffset == nil && (UIDevice.current.userInterfaceIdiom == .phone || $0 < Self.splitWidth || typeSize.isAccessibilitySize) }
     }
 
     private var settings: AppSettings { AppSettings.shared }
@@ -86,6 +90,8 @@ struct SettingsView: View {
                         .settingsDone()
                         .navigationDestination(for: SettingsRoute.self, destination: destination)
                 }
+            } else if foldOffset != nil, let width {
+                foldHalves(width: width)
             } else {
                 NavigationSplitView(columnVisibility: .constant(.all)) {
                     SettingsSidebar(query: query, selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }), open: open)
@@ -133,6 +139,28 @@ struct SettingsView: View {
         // stays right-to-left with the old title after Arabic → Dutch.
         // The open group and page live in this view and survive.
         .id(settings.language)
+    }
+
+    /// The open Duo (folds.md: nothing across the hinge): the list in the half before the fold, the open group in the
+    /// half after it. A split view would collapse on a phone (`narrow`), so the two columns are laid out here.
+    private func foldHalves(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            NavigationStack {
+                SettingsSidebar(query: query, selection: Binding(get: { group }, set: { if let next = $0 { select(next) } }), open: open)
+                    .scrollContentBackground(.hidden)
+                    .background(colors.surfaceSunken.ignoresSafeArea())
+                    .navigationTitle(Text("Settings"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
+            }
+            .frame(width: (width / 2).rounded())
+            NavigationStack(path: $path) {
+                page(group)
+                    .navigationDestination(for: SettingsRoute.self, destination: destination)
+            }
+            .id(group)
+            .frame(maxWidth: .infinity)
+        }
     }
 
     /// A group's page: its name as the large title of the bar, and Done.

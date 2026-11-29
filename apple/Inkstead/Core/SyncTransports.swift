@@ -230,6 +230,9 @@ protocol SyncTransportBackend: AnyObject {
     func enableWebDavSync(_ credentials: WebDavCredentials) throws -> SyncInfo
     /// The WebDAV folder and user name this library syncs through, if any.
     func webDavSyncAccount() -> (url: String, user: String)?
+    /// Folder sync over WebDAV stopped on a plain http:// address outside
+    /// the person's own network (#877): show "Edit address".
+    func webDavNeedsHttps() -> Bool
     func disableWebDavSync() throws
 }
 

@@ -17,6 +17,7 @@ import { conversationVoices, pickVoice, scriptOfMarkdown } from './ListenCore';
 import {
   baseLanguage,
   conversationVoice,
+  canReadAloud,
   LISTEN_SPEEDS,
   listenClock,
   listenElapsed,
@@ -450,6 +451,10 @@ export struct ListenPanel {
 
   private async start(at: number): Promise<void> {
     this.failure = '';
+    if (!canReadAloud(this.script, this.noteLang)) {
+      this.failure = this.str('listen_no_voice');
+      return;
+    }
     this.startIndex = Math.max(0, Math.min(at, this.script.length - 1));
     this.index = this.startIndex;
     await this.readVoices(this.script);
@@ -604,6 +609,10 @@ export struct ListenPanel {
       this.load();
     }
     if (this.script.length === 0) {
+      return;
+    }
+    if (!canReadAloud(this.script, this.noteLang)) {
+      this.failure = this.str('listen_no_voice');
       return;
     }
     this.saving = true;

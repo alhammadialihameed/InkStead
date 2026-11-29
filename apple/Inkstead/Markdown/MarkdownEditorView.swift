@@ -147,8 +147,16 @@ struct MarkdownEditorView: View {
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    /// Cards from this note (LRN-16) or Listen (AUD-26), beside the text on iPad.
+    @State private var sidePanel: NoteSidePanelItem?
+    /// AUD-23: the note's views.
+    @State private var showsViews = false
+    @State private var viewsModel: NoteViewsModel?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    /// DOC-16: "Refresh from the web" on a note saved from a web page, and what changed there.
+    @State private var refreshingWeb = false
+    @State private var webRefresh: WebRefresh?
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
     // M9: the local graph (MD-22).
@@ -183,7 +191,11 @@ struct MarkdownEditorView: View {
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
                 exchange: exchange,
-                onEditorMode: { showsEditorMode = true }
+                onEditorMode: { showsEditorMode = true },
+                onListen: openListen,
+                onCardsFromNote: openCardsFromNote,
+                viewsOpen: showsViews,
+                onViews: toggleViews
             )
             if let annotatedPDF {
                 InkBanner(
@@ -209,12 +221,35 @@ struct MarkdownEditorView: View {
         }
         .background(colors.surface)
         .background { ExchangeHost(controller: exchange) }
+        .noteSidePanel($sidePanel, isCompact: isCompact)
         .inspector(isPresented: $showsInfo) {
             NoteInfoPanel(
                 model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
                 onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
             )
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        // Note info, or the note's views (AUD-23): one inspector beside the text, as the notebook has the views.
+        .inspector(isPresented: Binding(get: { showsInfo || (showsViews && !isCompact && viewsModel != nil) },
+                                        set: { if !$0 { showsInfo = false; showsViews = false } })) {
+            if showsViews, !isCompact, let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+            } else {
+                NoteInfoPanel(
+                    model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
+                    onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
+                )
+                    .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+            }
+        }
+        // On iPhone the views are a sheet, as for a notebook.
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
+            }
         }
         .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
             NavigationStack {
@@ -463,8 +498,20 @@ struct MarkdownEditorView: View {
                 }
                 // Inside the inset, so the toast sits above the formatting bar.
                 .libraryToast(store)
+                .sheet(item: $webRefresh) { refresh in
+                    WebNoteChangesSheet(savedOn: WebNoteText.saved(model.text), count: refresh.count,
+                                        changes: refresh.changes, onKeep: { webRefresh = nil }) {
+                        // Merged by the core; the old text stays in version history.
+                        model.applyWebUpdate(refresh.text)
+                        webRefresh = nil
+                    }
+                }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: Tokens.Spacing.s2) {
+                        // DOC-16 (f4-m12 "Web page as a note"): a note saved from the web can be refreshed.
+                        if model.linkQuery == nil, WebNoteText.isWebNote(model.text) {
+                            WebNoteRefreshBar(refreshing: refreshingWeb, onRefresh: refreshFromWeb)
+                        }
                         if model.linkQuery != nil {
                             LinkPicker(model: model)
                                 .transition(.inkSlide(.bottom))
@@ -486,6 +533,29 @@ struct MarkdownEditorView: View {
                     .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// DOC-16 "Refresh from the web": the page fetched again (the person's own tap), compared before replacing.
+    private func refreshFromWeb() {
+        guard !refreshingWeb else { return }
+        refreshingWeb = true
+        let library = model.library, path = model.path, saved = model.text
+        Task { @MainActor in
+            defer { refreshingWeb = false }
+            do {
+                let merged = try await WebNoteSaver.merged(path, backend: library)
+                if merged.paragraphsDiffer == 0 || merged.text == saved {
+                    store.show(L10n.tr("The page has not changed since you saved it."))
+                } else {
+                    webRefresh = WebRefresh(text: merged.text, count: merged.paragraphsDiffer,
+                                            changes: merged.changes)
+                }
+            } catch {
+                store.show(WebNoteText.failure("\(error) \(error.userMessage)") == .offline
+                           ? L10n.tr("No connection. Try again when you're online.")
+                           : error.userMessage)
+            }
+        }
     }
 
     /// An empty note says how to start, and that "/" opens the blocks (flow 3, M9).
@@ -563,6 +633,52 @@ struct MarkdownEditorView: View {
     // MARK: Summaries and questions (M5)
 
     private var aiService: AIService? { libraryAI(model.library) }
+
+    private func openListen() {
+        guard let service = aiService else { return }
+        model.saveNow()
+        showsInfo = false
+        sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: model.title, notebookID: nil))
+    }
+
+    private func openCardsFromNote() {
+        guard let service = aiService, let entry = try? model.library.item(model.path) else { return }
+        model.saveNow()
+        showsInfo = false
+        Task { @MainActor in
+            sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+        }
+    }
+
+    /// AUD-23: the note's views beside the text (iPad) or as a sheet (iPhone). Copy to notes appends the view as a
+    /// callout, one undo step in the note; the toast's Undo is the note's own and goes at the next edit.
+    private func toggleViews() {
+        if showsViews {
+            showsViews = false
+            return
+        }
+        guard let service = aiService else { return }
+        model.saveNow()
+        if viewsModel == nil || viewsModel?.path != model.path {
+            let views = NoteViewsModel(service: service, library: model.library, path: model.path)
+            views.onNoteCopied = { [weak model, weak views] in
+                model?.followOtherWindow()
+                model?.onNextEdit = { views?.copyEdited() }
+            }
+            views.onUndoNoteCopy = { [weak model] in
+                model?.onNextEdit = nil
+                model?.undo()
+            }
+            views.onOpenSource = { path, _ in
+                guard path != model.path else { return }
+                model.saveNow()
+                onOpenNote(path, nil, nil)
+            }
+            viewsModel = views
+        }
+        showsInfo = false
+        withInkAnimation(Tokens.Motion.panel) { showsViews = true }
+    }
 
     private func openAI(ask: Bool) {
         guard let service = aiService else { return }
@@ -743,9 +859,16 @@ private struct MarkdownTitleBar: View {
     let exchange: ExchangeController
     /// More › Editor: Simple or Advanced (#184).
     let onEditorMode: () -> Void
+    /// AUD-26 and LRN-16: the side panel.
+    let onListen: () -> Void
+    let onCardsFromNote: () -> Void
+    /// AUD-23: the note's views (provisional, not on a board: as the notebook has them).
+    let viewsOpen: Bool
+    let onViews: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var aiState = AIState()
 
     /// The views as a menu on a phone and at the accessibility text sizes,
     /// where the track would push the title out of the bar.
@@ -819,6 +942,12 @@ private struct MarkdownTitleBar: View {
                     InsertBlockMenu(model: model, onTemplate: onTemplate)
                 }
             }
+            // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+            if aiService != nil, AIEntryRules.showsViews(aiState) {
+                TitleBarButton(label: Text(verbatim: AIL10n.tr("Views")), id: "markdown.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack")
+                }
+            }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
                 Image(systemName: "info.circle")
             }
@@ -857,6 +986,15 @@ private struct MarkdownTitleBar: View {
                     .accessibilityIdentifier("markdown.history")
                 InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
+                // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
+                if aiService != nil {
+                    InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }
+                        .accessibilityIdentifier("markdown.listen")
+                }
+                if let state = aiService?.aiState, state.enabled, state.features[.generateCards] ?? true {
+                    InkMenuItemButton(Text(s: "Make cards from this note"), systemImage: "rectangle.on.rectangle.angled") { onCardsFromNote() }
+                        .accessibilityIdentifier("markdown.cardsFromNote")
+                }
                 if aiService?.isOn == true {
                     Divider()
                     // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.
@@ -872,6 +1010,7 @@ private struct MarkdownTitleBar: View {
                 }
                 Divider()
                 InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
+                    .accessibilityIdentifier("markdown.delete")
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .foregroundStyle(colors.onSurface)
@@ -888,6 +1027,7 @@ private struct MarkdownTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .readsAIState(aiService, into: $aiState)
     }
 
     private var barDivider: some View {
@@ -1384,4 +1524,14 @@ extension MarkdownEditorView {
               let end = text.range(of: "]]", range: start.upperBound..<text.endIndex) else { return nil }
         return String(text[start.lowerBound..<end.upperBound])
     }
+}
+
+/// The page's text now and what differs from the saved note (DOC-16 "Refresh from the web").
+struct WebRefresh: Identifiable {
+    let id = UUID()
+    /// The note's text with the page's changes merged in.
+    var text: String
+    /// "N paragraphs differ", as the core counted them.
+    var count: Int
+    var changes: [WebNoteText.Change]
 }

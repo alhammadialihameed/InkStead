@@ -86,6 +86,35 @@
           "value": "%d فقرة تختلف عمّا حفظته."
         }
       ]
+    },
+    {
+      "name": "web_note_more",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "و%d غيرها"
+        },
+        {
+          "quantity": "one",
+          "value": "وفقرة أخرى"
+        },
+        {
+          "quantity": "two",
+          "value": "وفقرتان أخريان"
+        },
+        {
+          "quantity": "few",
+          "value": "و%d فقرات أخرى"
+        },
+        {
+          "quantity": "many",
+          "value": "و%d فقرة أخرى"
+        },
+        {
+          "quantity": "other",
+          "value": "و%d فقرة أخرى"
+        }
+      ]
     }
   ]
 }

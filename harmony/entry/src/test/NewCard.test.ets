@@ -4,8 +4,8 @@ import { describe, expect, it } from '@ohos/hypium';
 import { MadeCard, NewInkCard } from 'libinkstead_ohos.so';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
-  FIELD_BACK, FIELD_FRONT, FIRST_DECK, MODE_ADVANCED, MODE_SIMPLE, NewCardMaker, NewCardModel, NewCardPrefs,
-  StudyCardMaker, TYPE_BOTH, TYPE_QA, TYPE_TYPED, typeIsBuilt
+  FACE_INK, FACE_TEXT, FIELD_BACK, FIELD_FRONT, FIRST_DECK, MODE_ADVANCED, MODE_SIMPLE, NewCardMaker, NewCardModel,
+  NewCardPrefs, StudyCardMaker, TYPE_BOTH, TYPE_QA, TYPE_TYPED, typeIsBuilt
 } from '../main/ets/study/NewCardModel';
 import { Study } from '../main/ets/study/StudyCore';
 
@@ -171,6 +171,99 @@ export default function newCardTest() {
       m.selectMode(MODE_ADVANCED);
       m.selectType(TYPE_TYPED);
       expect(m.type).assertEqual(TYPE_QA);
+    });
+
+    // F9: each side typed or written; a written side goes to the core as strokes.
+    it('addsACardWithAWrittenFrontAndATypedBack', 0, () => {
+      const maker = new CountingMaker();
+      const m = new NewCardModel(maker, [], new MemoryPrefs());
+      m.setFace(FACE_INK, FIELD_FRONT);
+      expect(m.face(FIELD_FRONT)).assertEqual(FACE_INK);
+      expect(m.focus).assertEqual('');
+      m.back = 'Mitochondria';
+      expect(m.canAdd()).assertFalse();
+      m.frontInk.strokes.push([1, 2, 30, 40, 60, 20]);
+      m.wrote();
+      expect(m.canAdd()).assertTrue();
+      expect(m.hasDraft()).assertTrue();
+      const made = m.add();
+      expect(made !== undefined).assertTrue();
+      const card = maker.made[0];
+      expect(card.question.kind).assertEqual('written');
+      expect((card.question.strokes ?? []).length).assertEqual(1);
+      expect((card.question.strokes ?? [])[0].points.length).assertEqual(3);
+      expect(card.answer.kind).assertEqual('text');
+      expect(card.answer.text).assertEqual('Mitochondria');
+      // Ready for the next card: both sides empty, the faces kept, the keyboard on nothing (front is written).
+      expect(m.frontInk.isEmpty()).assertTrue();
+      expect(m.back).assertEqual('');
+      expect(m.face(FIELD_FRONT)).assertEqual(FACE_INK);
+      expect(m.focus).assertEqual('');
+      expect(m.canAdd()).assertFalse();
+    });
+
+    it('keepsTheHandwritingWhileASideIsTyped', 0, () => {
+      const m = new NewCardModel(new CountingMaker(), [], new MemoryPrefs());
+      m.front = 'Q';
+      m.setFace(FACE_INK, FIELD_BACK);
+      m.backInk.strokes.push([5, 5, 9, 9]);
+      expect(m.canAdd()).assertTrue();
+      // Back to Text: the typed back is empty, so nothing to add; the ink waits for Handwriting again.
+      m.setFace(FACE_TEXT, FIELD_BACK);
+      expect(m.focus).assertEqual(FIELD_BACK);
+      expect(m.canAdd()).assertFalse();
+      expect(m.backInk.isEmpty()).assertFalse();
+      m.setFace(FACE_INK, FIELD_BACK);
+      expect(m.canAdd()).assertTrue();
+      m.clearInk(FIELD_BACK);
+      expect(m.canAdd()).assertFalse();
+      expect(m.hasDraft()).assertTrue();
+    });
+
+    it('returnInFrontSkipsAWrittenBack', 0, () => {
+      const m = new NewCardModel(new CountingMaker(), [], new MemoryPrefs());
+      m.submitFront();
+      expect(m.focus).assertEqual(FIELD_BACK);
+      m.setFace(FACE_INK, FIELD_BACK);
+      m.focus = FIELD_FRONT;
+      m.submitFront();
+      expect(m.focus).assertEqual('');
+    });
+
+    it('bringsBackAWrittenCardAfterASwipeAway', 0, () => {
+      const files = ['Flashcards/A.md', 'Flashcards/B.md'];
+      const kept = new NewCardModel(new CountingMaker(), files, new MemoryPrefs());
+      kept.selectDeck('Flashcards/B.md');
+      kept.setFace(FACE_INK, FIELD_FRONT);
+      kept.frontInk.strokes.push([1, 1, 2, 2]);
+      kept.back = 'Answer';
+      const again = new NewCardModel(new CountingMaker(), files, new MemoryPrefs());
+      again.takeDraft(kept);
+      expect(again.face(FIELD_FRONT)).assertEqual(FACE_INK);
+      expect(again.frontInk.isEmpty()).assertFalse();
+      expect(again.back).assertEqual('Answer');
+      expect(again.deckFile).assertEqual('Flashcards/B.md');
+      expect(again.focus).assertEqual(FIELD_BACK);
+      expect(again.canAdd()).assertTrue();
+      // A deck that is gone stays the one the sheet picked.
+      const other = new NewCardModel(new CountingMaker(), ['Flashcards/A.md'], new MemoryPrefs());
+      other.takeDraft(kept);
+      expect(other.deckFile).assertEqual('Flashcards/A.md');
+    });
+
+    it('addsATwoSidedWrittenCardBothWays', 0, () => {
+      const maker = new CountingMaker();
+      const m = new NewCardModel(maker, [], new MemoryPrefs());
+      m.selectMode(MODE_ADVANCED);
+      m.selectType(TYPE_BOTH);
+      m.setFace(FACE_INK, FIELD_FRONT);
+      m.setFace(FACE_INK, FIELD_BACK);
+      m.frontInk.strokes.push([1, 1, 4, 4]);
+      m.backInk.strokes.push([2, 2, 6, 6]);
+      expect(m.add() !== undefined).assertTrue();
+      expect(maker.made[0].bothWays).assertTrue();
+      expect(maker.made[0].answer.kind).assertEqual('written');
+      expect(m.added).assertEqual(2);
     });
   });
 }

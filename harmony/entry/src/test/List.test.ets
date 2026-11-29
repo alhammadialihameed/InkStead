@@ -83,6 +83,7 @@ import accessibilityTest from './Accessibility.test';
 import studyTest from './Study.test';
 import studyCardsTest from './StudyCards.test';
 import newCardTest from './NewCard.test';
+import noteSideTest from './NoteSide.test';
 import statsMathTest from './StatsMath.test';
 import quizTest from './Quiz.test';
 import timerTest from './Timer.test';
@@ -172,6 +173,7 @@ export default function testsuite() {
   studyTest();
   studyCardsTest();
   newCardTest();
+  noteSideTest();
   statsMathTest();
   quizTest();
   timerTest();

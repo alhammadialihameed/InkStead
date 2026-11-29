@@ -35,7 +35,8 @@ import {
   SETTINGS_VERSION_KEY,
   statusKind,
   SYNC_VERSION_KEY,
-  SyncView
+  SyncView,
+  withKeys
 } from './SyncModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
@@ -145,7 +146,7 @@ export class SyncCenter {
       SyncCenter.view = SyncView.unavailable();
     } else {
       try {
-        SyncCenter.view = SyncView.from(lib.syncStatus());
+        SyncCenter.view = withKeys(SyncView.from(lib.syncStatus()), lib);
       } catch (e) {
         hilog.warn(0x0000, 'Inkstead', 'sync: status failed: %{public}s', errorText(e));
       }

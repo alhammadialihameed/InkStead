@@ -83,6 +83,14 @@
     {
       "name": "web_note_refresh_offline",
       "value": "لا يوجد اتصال. حاول مرة أخرى عند اتصالك بالإنترنت."
+    },
+    {
+      "name": "web_note_was",
+      "value": "المحفوظ: %s"
+    },
+    {
+      "name": "web_note_now",
+      "value": "الآن: %s"
     }
   ]
 }
