@@ -20,6 +20,7 @@ import {
   TemplateResult,
   AiPassage,
   LinkRef,
+  ParagraphChange,
   WebRefresh
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
@@ -119,7 +120,14 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
-import { webNoteFailureOf, webNoteSource, webProperty } from '../document/WebNoteModel';
+import {
+  changeRows,
+  moreChanges,
+  sideText,
+  webNoteFailureOf,
+  webNoteSource,
+  webProperty
+} from '../document/WebNoteModel';
 import { WebNoteSaver } from '../document/WebNoteSaver';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -358,6 +366,8 @@ export struct MarkdownEditor {
   @State webChangesSheet: boolean = false;
   /** "N paragraphs differ", from the core's merge. */
   @State webDiffer: number = 0;
+  /** The core's "− old / + new" rows (at most 100). */
+  @State webRows: ParagraphChange[] = [];
   /** The `saved:` date of the note as shown ("16 Nov"), '' when it has none. */
   @State webSavedOn: string = '';
   /** The note's text with the page's changes merged in (the core's), for "Update the note". */
@@ -2306,6 +2316,33 @@ export struct MarkdownEditor {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .width('100%')
+          ForEach(this.webRows, (row: ParagraphChange) => {
+            Column({ space: Spacing.s1 }) {
+              if (sideText(row.old).length > 0) {
+                Text(`− ${sideText(row.old)}`)
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().danger)
+                  .width('100%')
+                  .accessibilityText($r('app.string.web_note_was', sideText(row.old)))
+              }
+              if (sideText(row.new).length > 0) {
+                Text(`+ ${sideText(row.new)}`)
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().success)
+                  .width('100%')
+                  .accessibilityText($r('app.string.web_note_now', sideText(row.new)))
+              }
+            }
+            .width('100%')
+          }, (row: ParagraphChange, i: number) => `${i}:${row.kind}`)
+          if (moreChanges(this.webDiffer, this.webRows.length) > 0) {
+            Text($r('app.plural.web_note_more', moreChanges(this.webDiffer, this.webRows.length),
+              moreChanges(this.webDiffer, this.webRows.length)))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .width('100%')
+              .id('webMoreChanges')
+          }
           Text($r('app.string.web_note_changed_note'))
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
@@ -2375,6 +2412,7 @@ export struct MarkdownEditor {
       this.webSavedOn = savedOn.length > 0 ? shortDateLabel(savedOn, langOf(AppSettings.languageTag())) : '';
       this.webMerged = result.text;
       this.webDiffer = result.paragraphsDiffer;
+      this.webRows = changeRows(result);
       this.webChangesSheet = true;
     }).catch((e: Error) => {
       this.webRefreshing = false;
