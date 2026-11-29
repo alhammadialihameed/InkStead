@@ -235,7 +235,7 @@ struct CloudSyncSetupView: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                     SyncSetupPoint(
                         systemImage: "folder", title: "Only its own folder",
-                        detail: Text(verbatim: L10n.tr("\(service.folderPath). Your other files stay out of reach."))
+                        detail: Text(verbatim: L10n.tr("\(PlacesBidi.leftToRight(service.folderPath)). Your other files stay out of reach."))
                     )
                     SyncSetupPoint(
                         systemImage: "lock", title: "Encrypted pieces",

@@ -176,7 +176,7 @@ struct ScanSaveSheet: View {
                 HStack {
                     Image(systemName: "folder").accessibilityHidden(true)
                     Text(verbatim: session.folder.isEmpty ? ScanRules.folderName("") : session.folder)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     Spacer()
                     Image(systemName: "chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
                 }
@@ -232,9 +232,9 @@ struct ScanSaveSheet: View {
                     HStack {
                         Image(systemName: "doc.text").accessibilityHidden(true)
                         Text(verbatim: session.notePath.map(LibraryPath.stem) ?? ScanL10n.tr("Pick a note"))
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer()
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).accessibilityHidden(true)
                     }
                     .foregroundStyle(colors.onSurface)
                     .padding(.horizontal, 12)
@@ -339,7 +339,7 @@ struct ScanSaveSheet: View {
                 }
                 .font(.body.weight(.semibold))
                 .foregroundStyle(colors.onAccent)
-                .lineLimit(2)
+                .lineLimit(wrappingAtLargeSizes: 2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent))

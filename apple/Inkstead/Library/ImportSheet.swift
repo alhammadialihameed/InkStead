@@ -325,7 +325,7 @@ struct ImportSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: picked.count == 1 ? picked[0].lastPathComponent : L10n.tr("\(picked.count) files"))
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
                 if !pickedMeta.isEmpty {
                     Text(verbatim: pickedMeta).font(.footnote)
                 }

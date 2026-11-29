@@ -12,6 +12,8 @@ import UIKit
 struct JoinLibraryView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    /// The word's number column grows with the text (UI-21).
+    @ScaledMetric(relativeTo: .caption) private var numberWidth: CGFloat = 14
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var typing = !CameraAccess.hasCamera
@@ -311,7 +313,7 @@ struct JoinLibraryView: View {
             Text(verbatim: "\(index + 1)")
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: numberWidth, alignment: .trailing)
                 .accessibilityHidden(true)
             TextField(text: Binding(get: { words[index] }, set: { setWord($0, at: index) })) { // ink-native: moves focus field to field through a FocusState enum; InkTextField takes only a Bool focus
                 Text(verbatim: L10n.tr("Word \(index + 1)"))
@@ -594,6 +596,9 @@ struct JoinConfirmProgress: View {
                 // Digits stay left to right in Arabic too (SYN-06).
                 Text(verbatim: SyncCodes.formattedConfirmCode(code))
                     .font(.system(.largeTitle, design: .default, weight: .semibold).monospacedDigit())
+                    // One line at every text size: a code broken over two lines reads as two (Phase 5, AX5).
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(colors.onSurface)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))

@@ -228,6 +228,7 @@ struct TodoTxtScreen: View {
     let path: String
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: TextFileModel?
     @State private var asText = KnowledgeSettings.shared.todoDefaultView == "text"
     @State private var newText = ""
@@ -235,10 +236,12 @@ struct TodoTxtScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Tokens.Spacing.s3) {
+            // At the accessibility sizes the file name gets the row; the view choice and More go under it (UI-21 item 2).
+            textFileHeaderLayout(typeSize).callAsFunction {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
-                Spacer()
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                if !typeSize.isAccessibilitySize { Spacer() }
                 InkSegmentedControl(Text(k: "View"), selection: $asText, segments: [
                     InkSegment(false, Text(k: "List")), InkSegment(true, Text(k: "Text")),
                 ])
@@ -348,6 +351,7 @@ struct CalendarTxtScreen: View {
     }
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: TextFileModel?
     @State private var mode = Mode(rawValue: KnowledgeSettings.shared.calendarDefaultView) ?? .list
     @State private var anchor = Date()
@@ -357,10 +361,12 @@ struct CalendarTxtScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Tokens.Spacing.s3) {
+            // At the accessibility sizes the file name gets the row; the view choice and More go under it (UI-21 item 2).
+            textFileHeaderLayout(typeSize).callAsFunction {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
-                Spacer()
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                if !typeSize.isAccessibilitySize { Spacer() }
                 InkSegmentedControl(Text(k: "View"), selection: $mode, segments: [
                     InkSegment(Mode.list, Text(k: "List")), InkSegment(Mode.week, Text(k: "Week")),
                     InkSegment(Mode.month, Text(k: "Month")), InkSegment(Mode.text, Text(k: "Text")),
@@ -552,4 +558,12 @@ struct CalendarTxtScreen: View {
             .padding(Tokens.Spacing.s4)
         }
     }
+}
+
+/// The header of the todo.txt and calendar.txt screens: one row, or a column
+/// at the accessibility sizes.
+private func textFileHeaderLayout(_ typeSize: DynamicTypeSize) -> AnyLayout {
+    typeSize.isAccessibilitySize
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+        : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
 }
