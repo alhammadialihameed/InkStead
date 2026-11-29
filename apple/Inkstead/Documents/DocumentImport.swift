@@ -402,6 +402,8 @@ struct WebPageImportSheet: View {
     @State private var remember = WebSaveChoice.remembered() != nil
     @State private var saving = false
     @State private var failure: String?
+    /// Flow 4 `docs-webpage`, the owner's kept rows: with Save as PDF, a Markdown note of the page as well.
+    @AppStorage("web.alsoNote") private var alsoNote = false
     @FocusState private var focused: Bool
 
     private var target: String { address ?? typed }
@@ -417,6 +419,7 @@ struct WebPageImportSheet: View {
                             addressField
                             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                                 choiceCards
+                                if choice == .pdf { alsoNoteRow }
                                 rememberRow
                                 cookiesNote
                                     .font(.footnote)
@@ -436,6 +439,7 @@ struct WebPageImportSheet: View {
                             .listRowBackground(colors.surfaceRaised)
                         Section {
                             choiceCards
+                            if choice == .pdf { alsoNoteRow }
                             rememberRow
                         } footer: {
                             cookiesNote
@@ -511,6 +515,11 @@ struct WebPageImportSheet: View {
         .accessibilityIdentifier("web.choice")
     }
 
+    private var alsoNoteRow: some View {
+        InkToggle(isOn: $alsoNote) { Text(keptDoc: "Also save as a Markdown note") }
+            .accessibilityIdentifier("web.alsoNote")
+    }
+
     /// The checkbox draws no label of its own: the words beside it toggle it too.
     private var rememberRow: some View {
         HStack(spacing: Tokens.Spacing.s3) {
@@ -554,6 +563,14 @@ struct WebPageImportSheet: View {
                 case .pdf:
                     // "Keeps how the page looks": the full page, on the paper size of the device's region.
                     entry = try await DocumentImporter.saveWebPage(address, paper: PaperSize.forLocale, readerView: false, backend: backend)
+                    // The note as well, when asked; the PDF is saved either way.
+                    if alsoNote {
+                        do {
+                            _ = try await WebNoteSaver.save(address, backend: backend)
+                        } catch {
+                            store.show(KeptDocsL10n.tr("The PDF is saved. The note couldn't be made."))
+                        }
+                    }
                 }
                 saving = false
                 store.changed()

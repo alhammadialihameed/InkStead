@@ -378,6 +378,12 @@ struct PDFExportSheet: View {
 
     @AppStorage("export.kind") private var kind: Kind = .flattened
     @AppStorage("export.saveNext") private var saveNext = true
+    // Flow 4 `pdf-export`, the owner's kept rows: which pages, a password, the file's name.
+    @State private var pages: PDFExportOptions.Pages = .all
+    @State private var range = ""
+    @State private var protect = false
+    @State private var password = ""
+    @State private var fileName = ""
     @State private var working = false
     @State private var shareURL: URL?
     @Environment(\.dismiss) private var dismiss
@@ -386,6 +392,32 @@ struct PDFExportSheet: View {
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
     private var refused: Bool { kind != .original && !model.allowsAnnotatedExport }
+
+    /// The chapter the open page is in, from the PDF's contents; nil without contents.
+    private var chapter: (title: String, range: Range<Int>)? {
+        let list = PDFExportOptions.chapters(of: model.pdf).sorted { $0.start < $1.start }
+        guard let found = PDFExportOptions.chapter(containing: model.currentPage, starts: list.map(\.start),
+                                                   count: model.pdf.pageCount) else { return nil }
+        let title = list.first { $0.start == found.range.lowerBound }?.title ?? ""
+        return (title.isEmpty ? KeptDocsL10n.tr("This chapter") : title, found.range)
+    }
+
+    private var rangePages: [Int]? { PDFExportOptions.pages(fromRange: range, count: model.pdf.pageCount) }
+
+    /// The name the file gets when none is typed.
+    private var defaultStem: String {
+        kind == .original ? LibraryPath.stem(model.path) : L10n.tr("\(LibraryPath.stem(model.path)) (annotated)")
+    }
+
+    /// Something keeps Export from making a file: a range that can't be read, or a password not typed yet.
+    private var incomplete: Bool {
+        (pages == .range && rangePages == nil) || (protect && password.isEmpty)
+    }
+
+    /// The pages with highlights or ink, 0-based.
+    private func notedPages() -> [Int] {
+        (0..<model.pdf.pageCount).filter { model.highlightsByPage[$0] != nil || !model.strokes(onPage: $0).isEmpty }
+    }
 
     var body: some View {
         NavigationStack {
@@ -402,6 +434,39 @@ struct PDFExportSheet: View {
                     } label: {
                         Text("Type")
                     }
+                }
+                Section {
+                    InkPicker(selection: $pages, kind: .inline) {
+                        Text(verbatim: KeptDocsL10n.format("All %@", L10n.number(model.pdf.pageCount)))
+                            .tag(PDFExportOptions.Pages.all)
+                        if let chapter {
+                            Text(verbatim: chapter.title).tag(PDFExportOptions.Pages.chapter)
+                        }
+                        Text(keptDoc: "With notes").tag(PDFExportOptions.Pages.withNotes)
+                        Text(keptDoc: "Range…").tag(PDFExportOptions.Pages.range)
+                    } label: {
+                        Text(keptDoc: "Pages")
+                    }
+                    .accessibilityIdentifier("export.pages")
+                    if pages == .range {
+                        InkTextField(Text(keptDoc: "Pages to export"), text: $range, prompt: Text(verbatim: "1–5, 8"),
+                                     error: !range.isEmpty && rangePages == nil
+                                        ? Text(verbatim: KeptDocsL10n.format("Pages from 1 to %@, like 1–5, 8", L10n.number(model.pdf.pageCount)))
+                                        : nil,
+                                     leftToRight: true)
+                            .keyboardType(.numbersAndPunctuation)
+                            .accessibilityIdentifier("export.range")
+                    }
+                }
+                Section {
+                    InkToggle(isOn: $protect) { Text(keptDoc: "Protect with a password") }
+                        .accessibilityIdentifier("export.protect")
+                    if protect {
+                        InkTextField(Text(keptDoc: "Password"), text: $password, kind: .password)
+                            .accessibilityIdentifier("export.password")
+                    }
+                    InkTextField(Text(keptDoc: "File name"), text: $fileName, prompt: Text(verbatim: defaultStem + ".pdf"))
+                        .accessibilityIdentifier("export.fileName")
                 }
                 Section {
                     InkToggle("Save next to the original", isOn: $saveNext)
@@ -424,7 +489,7 @@ struct PDFExportSheet: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(working || refused)
+                    .disabled(working || refused || incomplete)
                     .accessibilityIdentifier("export.share")
                     InkButton(variant: .primary) {
                         run(share: false)
@@ -432,7 +497,7 @@ struct PDFExportSheet: View {
                         Label("Export", systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(working || refused || !saveNext)
+                    .disabled(working || refused || incomplete || !saveNext)
                     .accessibilityIdentifier("export.save")
                 }
                 .controlSize(.large)
@@ -465,14 +530,21 @@ struct PDFExportSheet: View {
         let path = model.path
         let kind = kind
         let saveNext = saveNext
-        let annotatedName = L10n.tr("\(LibraryPath.stem(path)) (annotated)") + ".pdf"
+        let name = PDFExportOptions.fileName(fileName, fallback: defaultStem)
+        let pageCount = model.pdf.pageCount
+        let keep: [Int]? = switch pages {
+        case .all: nil
+        case .chapter: chapter.map { Array($0.range) }
+        case .withNotes: notedPages()
+        case .range: rangePages
+        }
+        let password = protect ? password : nil
         model.saveNow()
         Task {
             let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
                 do {
                     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let name = kind == .original ? LibraryPath.lastComponent(path) : annotatedName
                     let url = dir.appendingPathComponent(name)
                     if kind == .original {
                         guard let source = library.fileURL(for: path) else { throw StubError.notFound(path) }
@@ -480,6 +552,9 @@ struct PDFExportSheet: View {
                     } else {
                         try backend.exportPDF(to: url.path(percentEncoded: false), flatten: kind == .flattened)
                     }
+                    // Pages and the password, on the new file. Pages count the PDF's own pages: a file with pages
+                    // added in Inkstead keeps them all.
+                    try PDFExportOptions.apply(to: url, keep: keep, password: password, expectedCount: pageCount)
                     if saveNext && kind != .original {
                         _ = try library.importFile(at: url.path(percentEncoded: false), into: LibraryPath.parent(path))
                     }
