@@ -207,7 +207,7 @@ class ListenModel(
         }
     }
 
-    fun setSpeed(value: Float) {
+    fun changeSpeed(value: Float) {
         speed = value
         if (playing) start(index)
     }
@@ -377,7 +377,7 @@ private fun Speeds(model: ListenModel) {
     InkSegmented(
         options = ListenText.SPEEDS.map(ListenText::speedLabel),
         selected = ListenText.SPEEDS.indexOf(model.speed).coerceAtLeast(0),
-        onSelect = { model.setSpeed(ListenText.SPEEDS[it]) },
+        onSelect = { model.changeSpeed(ListenText.SPEEDS[it]) },
         modifier = Modifier.semantics { contentDescription = label }.testTag("listenSpeed"),
     )
 }
