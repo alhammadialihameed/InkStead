@@ -463,7 +463,7 @@ extension LargeTextRTLUITests {
         let choice = app.descendants(matching: .any)["web.choice"].firstMatch
         // The form scrolled from its part above the keyboard: the choice cards can sit under it themselves (M12f).
         let form = app.collectionViews.containing(NSPredicate(format: "identifier == 'web.choice'")).firstMatch
-        for _ in 0..<6 where !remember.isHittable {
+        for _ in 0..<10 where !remember.isHittable {
             if form.exists {
                 form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
                     .press(forDuration: 0.1, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))

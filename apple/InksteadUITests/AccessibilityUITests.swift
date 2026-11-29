@@ -479,8 +479,18 @@ extension AccessibilityUITests {
         let groups = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group."))
         // A tap while the sidebar still glides after its scroll only stops the glide (M12e iPad, largest size:
         // Settings in view, nothing opened): once more when no group shows.
-        for _ in 0..<3 where !groups.firstMatch.exists {
+        // Only while the sheet is not up: a second tap at Settings' place lands on the open sheet, on the group row
+        // under it (M12g iPad, largest text: the sheet showed PDF and ePub, so no Audio and AI).
+        let done = app.buttons["settings.done"].firstMatch
+        for _ in 0..<3 where !groups.firstMatch.exists && !done.exists {
             settings.tap()
+            _ = groups.firstMatch.waitForExistence(timeout: 5)
+        }
+        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
+        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists {
+            // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
+            let back = app.navigationBars.containing(.button, identifier: "settings.done").firstMatch.buttons.element(boundBy: 0)
+            if back.exists, back.isHittable, back.identifier != "settings.done" { back.tap() }
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
         for _ in 0..<12 where !(group.exists && group.isHittable) {

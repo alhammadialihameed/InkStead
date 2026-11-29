@@ -66,9 +66,15 @@ final class Phase5JourneysUITests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 10) { !capsule.exists }, "the recording did not stop")
 
         // The notebook's views: Add view, a built-in view; without a model it goes no further than the engine.
-        tap(app.buttons["editor.views"], "no Views with AI on")
+        let viewsButton = app.buttons["editor.views"].firstMatch
+        XCTAssertTrue(viewsButton.waitForExistence(timeout: 5), "no Views with AI on")
+        _ = waitUntil(timeout: 5) { viewsButton.isHittable }
+        viewsButton.tap()
         let panel = app.descendants(matching: .any)["views.panel"].firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 5), "the views did not open")
+        // Once more when the first tap fell while the recording card was still leaving (M12g open Duo: "the views did
+        // not open").
+        if !panel.waitForExistence(timeout: 5), viewsButton.exists, viewsButton.isHittable { viewsButton.tap() }
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the views did not open")
         let add = app.buttons["views.add"].firstMatch
         if add.waitForExistence(timeout: 3) {
             add.tap()

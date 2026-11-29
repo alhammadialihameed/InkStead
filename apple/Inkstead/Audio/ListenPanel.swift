@@ -328,6 +328,8 @@ struct ListenPanel: View {
             .font(.caption.monospacedDigit())
             .foregroundStyle(colors.onSurfaceMuted)
             .environment(\.layoutDirection, .leftToRight)
+            // A full hit area for the screen reader's frame (M12g, iPad Arabic: "Hit area is too small" at 16 pt).
+            .frame(minHeight: Tokens.Size.hitTarget)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: AudioL10n.format("%1$@ of %2$@", ListenText.clock(model.elapsed), ListenText.clock(model.total))))
             HStack(spacing: Tokens.Spacing.s3) {
@@ -361,9 +363,9 @@ struct ListenPanel: View {
 
     private var speedControl: some View {
         InkSegmentedControl(Text(audio: "Speed"), selection: Binding(get: { model.speed }, set: { model.setSpeed($0) }), segments: [
-            InkSegment(Float(1), Text(verbatim: "1×")),
-            InkSegment(Float(1.25), Text(verbatim: "1.25×")),
-            InkSegment(Float(1.5), Text(verbatim: "1.5×")),
+            InkSegment(Float(1), Text(verbatim: "1×"), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed(1))),
+            InkSegment(Float(1.25), Text(verbatim: "1.25×"), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed(1.25))),
+            InkSegment(Float(1.5), Text(verbatim: "1.5×"), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed(1.5))),
         ])
         .accessibilityIdentifier("listen.speed")
     }

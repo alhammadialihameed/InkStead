@@ -482,6 +482,9 @@ struct WebPageImportSheet: View {
         // At the accessibility sizes half a screen, with the keyboard up, holds only the address: the whole height,
         // so the choices and Remember my choice are in reach (M12f, largest text).
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // An iPad's form sheet ignores the detents: at the accessibility sizes it held the address and one choice, and
+        // Remember my choice stayed out of reach (M12g iPad, Arabic). The page size there.
+        .presentationSizing(WebPageSheetSizing(large: typeSize.isAccessibilitySize))
     }
 
     /// The person's own Save: the only time the page is fetched.
@@ -521,5 +524,15 @@ struct WebPageImportSheet: View {
                 }
             }
         }
+    }
+}
+
+/// The web page sheet's size on an iPad: a form sheet, a page sheet at the accessibility text sizes.
+struct WebPageSheetSizing: PresentationSizing {
+    let large: Bool
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        large ? PagePresentationSizing.page.proposedSize(for: root, context: context)
+            : FormPresentationSizing.form.proposedSize(for: root, context: context)
     }
 }

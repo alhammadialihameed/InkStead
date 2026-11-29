@@ -187,10 +187,23 @@ struct RecordingCard: View {
         .padding(Tokens.Spacing.s3)
     }
 
+    /// In a row while their words fit on one line, else one under the other: with Ask the four buttons wrapped letter by
+    /// letter in Arabic (M12g iPad: إيقاف مؤقت, علامة, اسأل, إيقاف in narrow capsules).
     @ViewBuilder
     private var buttons: some View {
-        let layout = large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
-        layout {
+        if large {
+            VStack(spacing: Tokens.Spacing.s2) { controls }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { controls }
+                VStack(spacing: Tokens.Spacing.s2) { controls }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        Group {
             // f5-m12 "Recording: Ask": Ask before Mark moment.
             if let onAsk {
                 InkRecordingButton(systemImage: "bubble.left.and.text.bubble.right", label: Text(ai: "Ask"), action: onAsk)

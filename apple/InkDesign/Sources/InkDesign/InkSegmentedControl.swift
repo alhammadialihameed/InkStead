@@ -13,13 +13,16 @@ public struct InkSegment<Value: Hashable>: Identifiable {
     public let value: Value
     let title: Text
     let systemImage: String?
+    /// What the screen reader says when the title is a sign it can't read: "1.25 times" for `1.25×`.
+    let spokenTitle: Text?
 
     public var id: Value { value }
 
-    public init(_ value: Value, _ title: Text, systemImage: String? = nil) {
+    public init(_ value: Value, _ title: Text, systemImage: String? = nil, spokenTitle: Text? = nil) {
         self.value = value
         self.title = title
         self.systemImage = systemImage
+        self.spokenTitle = spokenTitle
     }
 
     public init(_ value: Value, _ titleKey: LocalizedStringKey, systemImage: String? = nil) {
@@ -99,6 +102,7 @@ public struct InkSegmentedControl<Value: Hashable>: View {
         }
         .buttonStyle(InkSegmentButton(chosen: chosen, thumb: motion.moves ? thumb : nil, motion: motion))
         .focusEffectDisabled()
+        .accessibilityLabel(segment.spokenTitle ?? segment.title)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityValue(Text("\(index + 1) of \(segments.count)"))
     }
