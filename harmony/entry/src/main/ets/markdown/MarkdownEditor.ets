@@ -19,6 +19,7 @@ import {
   TaskFields,
   TemplateResult,
   AiPassage,
+  AiViewCopy,
   LinkRef,
   ParagraphChange,
   WebRefresh
@@ -30,7 +31,9 @@ import { FoldRect } from 'inkdesign';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
 import { lastSegment } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
-import { NamePrompt } from '../components/Overlays';
+import { NamePrompt, UndoBar } from '../components/Overlays';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { ReadingFont } from '../design/ReadingFont';
 import { appLibrary, errorText, libraryRootPath, markdownHtml, markdownSpans, noteProperties } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
@@ -94,7 +97,13 @@ import { applyTextStyle, currentTextStyle, MdEditorMode, SimpleTextStyle } from 
 import { EditorModeSheet, SimpleBar } from './SimpleEditor';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
-import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { aiIsOn, aiOf, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
+import { NoteViewsPanel } from '../ai/NoteViews';
+import {
+  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_CARDS, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS,
+  toggleSide
+} from './NoteSide';
+import { ListenPanel } from '../listen/ListenPanel';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
@@ -152,6 +161,14 @@ const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
 const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
+/** AUD-23: Note views beside the text, as Android's 380 dp. */
+const VIEWS_WIDTH = 380;
+/** AUD-26: Listen beside the text, as the notebook's. */
+const LISTEN_WIDTH = 360;
+/** LRN-16: Make cards from this note beside the text, as the notebook's. */
+const CARDS_WIDTH = 400;
+/** Copy to notes: how long its Undo stays (it goes at the next edit too). */
+const COPY_UNDO_MS = 6000;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
@@ -280,6 +297,11 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
   @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop @Watch('keepInfo') paneBreakpoint: string = '';
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -303,6 +325,9 @@ export struct MarkdownEditor {
   };
   onOpenTag: (tag: string) => void = () => {
   };
+  /** Study now from Make cards from this note: the library's Study place. Unset where the note opens alone (the
+   * capture while the app is locked), and then Make cards from this note isn't offered. */
+  onOpenStudy?: () => void = undefined;
   onRenamed: (path: string) => void = () => {
   };
 
@@ -323,6 +348,30 @@ export struct MarkdownEditor {
   @State canRedo: boolean = false;
   @State infoOpen: boolean = false;
   @State infoSheet: boolean = false;
+  /** AUD-23: Note views beside the text (wide) or in a sheet; they share the place beside the text with Note info. */
+  @State viewsOpen: boolean = false;
+  @State viewsSheet: boolean = false;
+  /** AUD-26 (f5-m12, as Apple #873 and Android #915): Listen beside the text or in a sheet, from More or a view. */
+  @State listenOpen: boolean = false;
+  @State listenSheet: boolean = false;
+  /** A view read aloud (from the Views panel), with its name; '' to read the note. */
+  @State listenMarkdown: string = '';
+  @State listenView: string = '';
+  /** Bumped on every Listen, so the panel starts again on what it is given. */
+  @State listenCount: number = 0;
+  /** LRN-16 (f6-m12 "Cards from this note", as Apple #873 and Android #915): beside the text or a sheet. */
+  @State cardsOpen: boolean = false;
+  @State cardsSheet: boolean = false;
+  private cardsDecks: string[] = [];
+  private cardsNames: Map<string, string> = new Map<string, string>();
+  private cardsDeck: string = '';
+  /** What the cards are made from: this note, or one of its views (LRN-16 from a note view). */
+  private cardsSource: string = '';
+  /** Copy to notes put a view at the end of the note: "Key points copied to the note." with Undo; '' when gone. */
+  @State copyUndoText: string = '';
+  private copyUndoTimer: number = -1;
+  /** AI and its Note views switch are on, with an engine to make views. */
+  @State viewsShown: boolean = false;
   @State props: NoteProperty[] = [];
   /** Flow 3: the properties as chips under the title. */
   @State chipItems: PropChip[] = [];
@@ -415,6 +464,11 @@ export struct MarkdownEditor {
   private caretSoon: number = -1;
   private peersCheckedAt: number = 0;
 
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
+
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
     this.textMenu = new SelectionTextMenu(
@@ -443,6 +497,7 @@ export struct MarkdownEditor {
   }
 
   aboutToDisappear(): void {
+    clearTimeout(this.copyUndoTimer);
     SyncCenter.removeDocumentListener(this.remoteListener);
     WindowSync.remove(this.windowListener);
     // M8: others no longer see this device in the note.
@@ -483,6 +538,7 @@ export struct MarkdownEditor {
   private load(): void {
     const lib = appLibrary(getContext(this));
     this.loaded = this.session.open(lib, this.notePath);
+    this.viewsShown = noteViewsShow(aiOf(lib));
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
     try {
@@ -583,6 +639,35 @@ export struct MarkdownEditor {
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
+          if (this.usesSidePanel() && this.viewsOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.viewsPanel()
+            }
+            .width(VIEWS_WIDTH)
+            .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+          if (this.usesSidePanel() && this.cardsOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.cardsBody()
+            }
+            .width(CARDS_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+          if (this.usesSidePanel() && this.listenOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.listenBody()
+            }
+            .width(LISTEN_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
         }
         .width('100%')
         .layoutWeight(1)
@@ -594,6 +679,28 @@ export struct MarkdownEditor {
         height: SheetSize.LARGE,
         onDisappear: () => {
           this.infoSheet = false;
+        }
+      }))
+      .bindSheet(this.viewsSheet, this.viewsPanel(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.setSide(sheetGone(this.side(), SIDE_VIEWS, this.usesSidePanel()));
+        }
+      }))
+      .bindSheet(this.cardsSheet, this.cardsBody(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.setSide(sheetGone(this.side(), SIDE_CARDS, this.usesSidePanel()));
+        }
+      }))
+      .bindSheet(this.listenSheet, this.listenBody(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          // Listen from the Views panel is a sheet on any pane: a swipe closes it whatever the width.
+          this.setSide(sheetGone(this.side(), SIDE_LISTEN, this.usesSidePanel() && !this.viewsOpen));
         }
       }))
       .bindSheet($$this.templateSheet, this.templateSheetContent(), inkSheet({
@@ -669,6 +776,19 @@ export struct MarkdownEditor {
             this.presenting = false;
           }
         })
+      }
+
+      // Copy to notes (AUD-23, as Apple #871 and Android #914): Undo is the note's own, until the next edit.
+      if (this.copyUndoText.length > 0) {
+        UndoBar({
+          message: this.copyUndoText,
+          actionLabel: $r('app.string.undo'),
+          onAction: () => {
+            this.hideCopyUndo();
+            this.undoRedo(true);
+          }
+        })
+          .id('copyUndoBar')
       }
 
       if (this.renaming) {
@@ -781,6 +901,17 @@ export struct MarkdownEditor {
           controlId: 'noteCards',
           hasMenu: true,
           menu: (): void => this.cardsMenu()
+        })
+      }
+
+      // AUD-23 (as Apple #871 and Android #914): Views while AI and its Note views switch are on; on a phone, in More.
+      if (this.viewsShown && !this.onPhone()) {
+        InkToolbarButton({
+          icon: IconPaths.sparkle,
+          label: $r('app.string.ai_views'),
+          on: this.viewsOpen,
+          controlId: 'noteViewsButton',
+          onTap: () => this.toggleViews()
         })
       }
 
@@ -929,6 +1060,23 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
+      // LRN-16 (f6-m12, Apple #873, Android #915): drafts from this note; behind AI and its card switch.
+      if (this.onOpenStudy !== undefined && cardsFromNoteShows(aiOf(appLibrary(getContext(this))))) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_note') })
+          .onClick(() => this.openCardsFromNote())
+          .id('moreCardsFromNote')
+      }
+      // AUD-26: the note read aloud with the device's voices (not an AI feature; the core writes the script).
+      if (this.listenShows()) {
+        MenuItem({ content: $r('app.string.listen_title') })
+          .onClick(() => this.openListen('', ''))
+          .id('moreListen')
+      }
+      if (this.viewsShown && this.onPhone()) {
+        MenuItem({ content: $r('app.string.ai_views') })
+          .onClick(() => this.toggleViews())
+          .id('moreViews')
+      }
       // Flow 3 M12: one AI item, "Summarize and ask", opening flow 5's sheet (it asks about the note too).
       if (aiIsOn(aiOf(appLibrary(getContext(this))))) {
         MenuItem({ content: $r('app.string.f3_ai_summarize_ask') })
@@ -1043,7 +1191,7 @@ export struct MarkdownEditor {
   simpleBar() {
     SimpleBar({
       current: this.simpleStyle,
-      narrow: this.breakpoint === Breakpoints.SM,
+      narrow: this.bp() === Breakpoints.SM,
       canHandwrite: InkBlockHost.create !== null,
       onAction: (id: string) => this.simpleAction(id),
       onStyle: (style: SimpleTextStyle) => {
@@ -1454,6 +1602,7 @@ export struct MarkdownEditor {
   @Builder
   dateSheetContent() {
     TaskDatePicker({
+      paneBreakpoint: this.paneBreakpoint,
       fields: this.dateFields,
       onDone: (fields: TaskFields) => this.applyTaskFields(fields),
       onCancel: () => {
@@ -2184,6 +2333,10 @@ export struct MarkdownEditor {
   private onWillChange(value: StyledStringChangeValue): boolean {
     if (this.applying) {
       return true;
+    }
+    // The next edit ends Copy to notes' Undo: the note's undo no longer takes back only the copy.
+    if (this.copyUndoText.length > 0) {
+      this.hideCopyUndo();
     }
     const ds = value.range.start ?? 0;
     const de = value.range.end ?? ds;
@@ -3071,15 +3224,169 @@ export struct MarkdownEditor {
 
   /** A phone: the views under More, Insert at the end of the format bar (flow 3 M2, M3). */
   private onPhone(): boolean {
-    return Breakpoints.isPhone(this.breakpoint);
+    return Breakpoints.isPhone(this.bp());
   }
 
   private toggleInfo(): void {
-    if (this.usesSidePanel()) {
-      this.infoOpen = !this.infoOpen;
-    } else {
-      this.infoSheet = true;
+    this.setSide(toggleSide(this.side(), SIDE_INFO, this.usesSidePanel()));
+  }
+
+  /** AUD-23: the note's views; the note is saved first, so a view is made from what is on screen. */
+  private toggleViews(): void {
+    if (!this.viewsOpen) {
+      this.session.saveNow();
     }
+    this.setSide(toggleSide(this.side(), SIDE_VIEWS, this.usesSidePanel()));
+  }
+
+  private side(): NoteSide {
+    const panel = this.infoOpen ? SIDE_INFO : this.viewsOpen ? SIDE_VIEWS : this.listenOpen ? SIDE_LISTEN :
+      this.cardsOpen ? SIDE_CARDS : '';
+    const sheet = this.listenSheet ? SIDE_LISTEN : this.viewsSheet ? SIDE_VIEWS : this.cardsSheet ? SIDE_CARDS :
+      this.infoSheet ? SIDE_INFO : '';
+    return NoteSide.of(panel, sheet);
+  }
+
+  private setSide(s: NoteSide): void {
+    this.infoOpen = s.panel === SIDE_INFO;
+    this.viewsOpen = s.panel === SIDE_VIEWS;
+    this.listenOpen = s.panel === SIDE_LISTEN;
+    this.cardsOpen = s.panel === SIDE_CARDS;
+    this.infoSheet = s.sheet === SIDE_INFO;
+    this.viewsSheet = s.sheet === SIDE_VIEWS;
+    this.listenSheet = s.sheet === SIDE_LISTEN;
+    this.cardsSheet = s.sheet === SIDE_CARDS;
+  }
+
+  /**
+   * Make cards from this note, or from one of its views (`source`, the view's file): the decks as Study lists them,
+   * the one named like the note's folder first.
+   */
+  private openCardsFromNote(source: string = ''): void {
+    this.session.saveNow();
+    this.cardsSource = source.length > 0 ? source : this.session.path;
+    const names = new Map<string, string>();
+    this.cardsDecks = deckFilesOf(getContext(this), names);
+    this.cardsNames = names;
+    this.cardsDeck = deckForFolder(folderOfPath(this.session.path), this.cardsDecks, names);
+    this.setSide(openSide(this.side(), SIDE_CARDS, this.usesSidePanel()));
+  }
+
+  /** LRN-16: the drafts of this note's cards; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsBody() {
+    if (this.cardsOpen || this.cardsSheet) {
+      Column() {
+        CardsFromNoteSheet({
+          phone: this.onPhone(),
+          decks: this.cardsDecks,
+          deckNames: this.cardsNames,
+          firstDeck: this.cardsDeck,
+          fixedNote: this.cardsSource,
+          onStudy: (deckFile: string, deckName: string) => {
+            this.setSide(closeSide(this.side(), SIDE_CARDS));
+            const study = this.onOpenStudy;
+            if (study !== undefined) {
+              study();
+            }
+          },
+          onClose: () => {
+            this.setSide(closeSide(this.side(), SIDE_CARDS));
+          }
+        })
+      }
+      .id('cardsFromThisNote')
+    }
+  }
+
+  /** "Key points copied to the note." with Undo, for a few seconds or until the next edit. */
+  private showCopyUndo(viewName: string): void {
+    try {
+      this.copyUndoText = getContext(this).resourceManager.getStringByNameSync('ai_views_copied_note', viewName);
+    } catch (e) {
+      return;
+    }
+    clearTimeout(this.copyUndoTimer);
+    this.copyUndoTimer = setTimeout(() => {
+      this.hideCopyUndo();
+    }, COPY_UNDO_MS);
+  }
+
+  private hideCopyUndo(): void {
+    clearTimeout(this.copyUndoTimer);
+    this.copyUndoText = '';
+  }
+
+  private closeViews(): void {
+    this.setSide(closeSide(this.side(), SIDE_VIEWS));
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(appLibrary(getContext(this)));
+    return this.session.path.length > 0 && ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  /**
+   * Listen to the note (More › Listen: beside the text, or a sheet) or to a view (`markdown` and its name, from the
+   * Views panel: a sheet over it, as on Apple and Android). The note is saved first, so it reads what is on screen.
+   */
+  private openListen(markdown: string, viewName: string): void {
+    this.session.saveNow();
+    this.listenMarkdown = markdown;
+    this.listenView = viewName;
+    this.listenCount++;
+    this.setSide(markdown.length > 0 ? sheetOver(this.side(), SIDE_LISTEN) :
+      openSide(this.side(), SIDE_LISTEN, this.usesSidePanel()));
+  }
+
+  /** AUD-26: Listen to the note, or to the view chosen in the Views panel; Save as recording keeps it next to it. */
+  @Builder
+  listenBody() {
+    ListenPanel({
+      path: this.session.path,
+      title: this.title,
+      notebookId: '',
+      markdown: this.listenMarkdown,
+      viewName: this.listenView,
+      openCount: this.listenCount,
+      onClose: () => {
+        this.setSide(closeSide(this.side(), SIDE_LISTEN));
+      },
+      onSaved: () => bumpLibrary()
+    })
+  }
+
+  /** Note views (AUD-23, flow 14 S5 and S6): the note's views as tabs, beside the text or in a sheet. */
+  @Builder
+  viewsPanel() {
+    Column() {
+      NoteViewsPanel({
+        paneBreakpoint: this.paneBreakpoint,
+        path: this.session.path,
+        onListen: (markdown: string, viewName: string) => this.openListen(markdown, viewName),
+        onClose: () => this.closeViews(),
+        onOpenSource: (path: string, pageId: string) => {
+          // A source in this note stays here; another note or notebook opens.
+          if (path !== this.session.path) {
+            this.closeViews();
+            this.openPath(path);
+          }
+        },
+        ownsCopyNotice: true,
+        onMakeCards: this.onOpenStudy !== undefined ? (viewPath: string) => this.openCardsFromNote(viewPath) :
+          undefined,
+        onCopied: (copy: AiViewCopy | null, viewName: string) => {
+          // The core put the view at the end of this note (one undo step): the editor takes it in.
+          if (copy === null) {
+            this.onRemoteChange(this.session.path);
+            this.showCopyUndo(viewName);
+          }
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   private jumpTo(offset: number): void {
@@ -3159,18 +3466,12 @@ export struct MarkdownEditor {
   }
 
   private usesSidePanel(): boolean {
-    return this.breakpoint === Breakpoints.LG;
+    return this.bp() === Breakpoints.LG;
   }
 
-  /** HDS sizes: note info stays open across a fold or rotation, as a side panel or as a sheet. */
+  /** HDS sizes: note info and the views stay open across a fold, rotation or divider, as a side panel or a sheet. */
   private keepInfo(): void {
-    if (this.infoOpen && !this.usesSidePanel()) {
-      this.infoOpen = false;
-      this.infoSheet = true;
-    } else if (this.infoSheet && this.usesSidePanel()) {
-      this.infoSheet = false;
-      this.infoOpen = true;
-    }
+    this.setSide(keepSide(this.side(), this.usesSidePanel()));
   }
 
   /** The wide title bar (the views on a track); while a fold splits the editor, the compact one with a menu. */

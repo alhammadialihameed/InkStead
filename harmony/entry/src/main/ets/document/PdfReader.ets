@@ -14,6 +14,10 @@ import { snippetRuns, SnippetRun } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, errorText } from '../core/CoreBridge';
+import { aiOf, cardsFromNoteShows } from '../ai/AiDevice';
+import { ListenPanel } from '../listen/ListenPanel';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { LibraryApi } from '../core/LibraryApi';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { SyncCenter } from '../core/SyncCenter';
@@ -116,6 +120,11 @@ export struct PdfReader {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop paneBreakpoint: string = '';
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The tool row's width on a flat screen, to place it beside a crease. */
   @State toolRowW: number = 0;
@@ -129,6 +138,8 @@ export struct PdfReader {
   };
   onOpenNote: (path: string) => void = () => {
   };
+  /** Study now from Make cards from this note: the library's Study place; unset where there is no Study to go to. */
+  onOpenStudy?: () => void = undefined;
 
   @State loaded: boolean = false;
   @State failed: string = '';
@@ -182,6 +193,14 @@ export struct PdfReader {
   @State marginAll: boolean = false;
   @State exportSheet: boolean = false;
   @State historySheet: boolean = false;
+  /** AUD-26 (Apple #873): Listen to the PDF's recognized text, in a sheet over the reader (no side slot here). */
+  @State listenSheet: boolean = false;
+  @State listenCount: number = 0;
+  /** LRN-16 (Apple #873): Make cards from this note, in a sheet over the reader. */
+  @State cardsNoteSheet: boolean = false;
+  private cardsNoteDecks: string[] = [];
+  private cardsNoteNames: Map<string, string> = new Map<string, string>();
+  private cardsNoteDeck: string = '';
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
   @State bookmarks: DocBookmark[] = [];
@@ -226,6 +245,11 @@ export struct PdfReader {
   };
   private remoteListener: number = -1;
   private reportedPage: number = -1;
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     this.view.viewMoved = () => this.viewMoved();
@@ -458,6 +482,20 @@ export struct PdfReader {
         this.cardSheet = false;
       }
     }))
+    .bindSheet($$this.listenSheet, this.listenContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.listenSheet = false;
+      }
+    }))
+    .bindSheet($$this.cardsNoteSheet, this.cardsNoteContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.cardsNoteSheet = false;
+      }
+    }))
     .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
       height: SheetSize.LARGE,
       width: '92%',
@@ -601,6 +639,72 @@ export struct PdfReader {
     }
   }
 
+  /** AUD-26: the PDF read aloud with the device's voices; Save as recording keeps it next to the PDF. */
+  @Builder
+  listenContent() {
+    if (this.listenSheet) {
+      ListenPanel({
+        path: this.docPath,
+        title: this.title,
+        notebookId: '',
+        openCount: this.listenCount,
+        onClose: () => {
+          this.listenSheet = false;
+        },
+        onSaved: () => bumpLibrary()
+      })
+    }
+  }
+
+  /** LRN-16: drafts of cards from this PDF; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsNoteContent() {
+    if (this.cardsNoteSheet) {
+      Column() {
+        CardsFromNoteSheet({
+          phone: Breakpoints.isPhone(this.bp()),
+          decks: this.cardsNoteDecks,
+          deckNames: this.cardsNoteNames,
+          firstDeck: this.cardsNoteDeck,
+          fixedNote: this.docPath,
+          onStudy: (deckFile: string, deckName: string) => {
+            this.cardsNoteSheet = false;
+            const study = this.onOpenStudy;
+            if (study !== undefined) {
+              study();
+            }
+          },
+          onClose: () => {
+            this.cardsNoteSheet = false;
+          }
+        })
+      }
+      .id('docCardsFromNote')
+    }
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(appLibrary(getContext(this)));
+    return ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  private openListen(): void {
+    this.session?.saveNow();
+    this.listenCount++;
+    this.listenSheet = true;
+  }
+
+  /** Make cards from this note: the decks as Study lists them, the one named like the PDF's folder first. */
+  private openCardsFromNote(): void {
+    this.session?.saveNow();
+    const names = new Map<string, string>();
+    this.cardsNoteDecks = deckFilesOf(getContext(this), names);
+    this.cardsNoteNames = names;
+    this.cardsNoteDeck = deckForFolder(folderOfPath(this.docPath), this.cardsNoteDecks, names);
+    this.cardsNoteSheet = true;
+  }
+
   @Builder
   moreMenu() {
     Menu() {
@@ -631,6 +735,17 @@ export struct PdfReader {
           this.historySheet = true;
         })
         .id('versionHistory')
+      // AUD-26 and LRN-16 (Apple #873; Android plans the same sheet): sheets over the reader.
+      if (this.listenShows()) {
+        MenuItem({ content: $r('app.string.listen_title') })
+          .onClick(() => this.openListen())
+          .id('docListen')
+      }
+      if (this.onOpenStudy !== undefined && cardsFromNoteShows(aiOf(appLibrary(getContext(this))))) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_note') })
+          .onClick(() => this.openCardsFromNote())
+          .id('docCardsFromNoteMore')
+      }
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
       MenuItem({ content: $r('app.string.reader_collection') })
@@ -845,7 +960,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
+          panelWidth: Math.max(240, Math.min(this.bp() === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -887,7 +1002,7 @@ export struct PdfReader {
           tool: this.tool,
           penColors: this.penColors,
           // HDS foldables: half-folded, the phone form, as in the notebook.
-          compact: this.breakpoint === Breakpoints.SM || this.creaseHere(),
+          compact: this.bp() === Breakpoints.SM || this.creaseHere(),
           onPick: (t: string) => this.pickTool(t),
           onColor: (color: string) => this.setColor(color)
         })
@@ -1434,7 +1549,7 @@ export struct PdfReader {
         .width('100%')
       }
     }
-    .width(this.breakpoint === Breakpoints.SM ? '100%' : 410)
+    .width(this.bp() === Breakpoints.SM ? '100%' : 410)
     .height('94%')
     .padding(Spacing.s3)
     .borderRadius(Radius.l)
@@ -2613,7 +2728,7 @@ export struct PdfReader {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
   }
 
   private close(): void {

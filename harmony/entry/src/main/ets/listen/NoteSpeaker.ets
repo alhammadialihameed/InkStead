@@ -55,7 +55,7 @@ export class NoteSpeaker {
   /** The piece `i` of the script given to speak() starts. */
   onUtterance: (i: number) => void = () => {};
   onFinish: () => void = () => {};
-  /** No engine for the language: say so and point to the system's voice settings. */
+  /** No engine for the language (Core Speech Kit reads Chinese and English only): say so; there's no voice to add. */
   onNoVoice: (lang: string) => void = () => {};
 
   /**

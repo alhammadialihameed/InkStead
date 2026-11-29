@@ -43,6 +43,16 @@ struct WebDavSyncSection: View {
                         InkAlertAction(Text("Disconnect"), role: .destructive) { store.disconnectWebDav() },
                     ]
                 )
+                if store.backend?.webDavNeedsHttps() == true {
+                    // The running sync stopped on plain http (#877): the
+                    // setup again, with this address and user name to edit.
+                    NavigationLink {
+                        WebDavSyncSetupView(prefill: account)
+                    } label: {
+                        Text("Edit address")
+                    }
+                    .accessibilityIdentifier("sync.webdav.editAddress")
+                }
                 NavigationLink {
                     WebDavSyncSetupView()
                 } label: {
@@ -65,6 +75,9 @@ struct WebDavSyncSection: View {
 
 /// Turning on folder sync over WebDAV or Nextcloud, or signing in again.
 struct WebDavSyncSetupView: View {
+    /// The running sync's address and user name, for "Edit address" (#877).
+    var prefill: (url: String, user: String)? = nil
+
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -77,10 +90,13 @@ struct WebDavSyncSetupView: View {
         } else {
             Form {
                 WebDavSignInForm(confirmTitle: "Sync through this server", isBusy: isWorking,
-                                 error: store.errorMessage, onSignedIn: start)
+                                 error: store.errorMessage, needsHttps: store.webDavSetupNeedsHttps, prefill: prefill,
+                                 onSignedIn: start)
             }
             .navigationTitle(Text("WebDAV or Nextcloud"))
             .navigationBarTitleDisplayMode(.inline)
+            // A refusal from an earlier visit is not this one's.
+            .onAppear { store.webDavSetupNeedsHttps = false }
             // The form shows the error itself; no alert over it.
             .storeErrorAlert(store, showsAlert: false)
         }

@@ -9,16 +9,17 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import {
-  CARD_TYPES, FIELD_BACK, MODE_ADVANCED, MODE_SIMPLE, NewCardModel, TYPE_BLANK, TYPE_BOTH,
-  TYPE_INK, TYPE_PICTURE, TYPE_QA, TYPE_TYPED, typeIsBuilt
+  CARD_TYPES, FACE_INK, FACE_TEXT, FIELD_BACK, FIELD_FRONT, MODE_ADVANCED, MODE_SIMPLE, NewCardModel, TYPE_BLANK,
+  TYPE_BOTH, TYPE_INK, TYPE_PICTURE, TYPE_QA, TYPE_TYPED, typeIsBuilt
 } from './NewCardModel';
+import { ScratchPad } from './ScratchPad';
 import { plural, strArgs } from './StudyText';
 
 // The New flashcard sheet (flow 6, screens card-simple, card-simple-next and card-advanced, and
 // their -phone variants; #185), in a half-modal bindSheet opened from + in the Study title bar.
 // Simple: Front, Back, Deck, Add card, and the sheet stays for the next card. Advanced: the card
-// type first, then Save card. A HarmonyOS toast has no buttons, so after Add card the sheet's
-// footer shows "Added to …" with Undo for a few seconds instead.
+// type first, then Save card. Each side is typed words or handwriting (F9, as on the iPad). A HarmonyOS toast
+// has no buttons, so after Add card the sheet's footer shows "Added to …" with Undo for a few seconds instead.
 
 /** + in the title bar asks for the sheet through this key; the Study screen opens it. */
 export const NEW_CARD_REQUEST: string = 'inkstead.newFlashcard';
@@ -39,6 +40,8 @@ export struct NewCardSheet {
   };
   @State undoShown: boolean = false;
   @State deckMenuShown: boolean = false;
+  /** A finger or the pen is on a written side: the sheet's scroll holds still. */
+  @State drawing: boolean = false;
   @State undoText: string = '';
   private shownFocus: string = '';
   private undoTimer: number = -1;
@@ -52,7 +55,9 @@ export struct NewCardSheet {
   modelChanged(): void {
     if (this.model.focus !== this.shownFocus) {
       this.shownFocus = this.model.focus;
-      focusControl.requestFocus(this.model.focus === FIELD_BACK ? 'newCardBack' : 'newCardFront');
+      if (this.model.focus.length > 0) {
+        focusControl.requestFocus(this.model.focus === FIELD_BACK ? 'newCardBack' : 'newCardFront');
+      }
     }
   }
 
@@ -82,33 +87,10 @@ export struct NewCardSheet {
           if (this.model.mode === MODE_ADVANCED) {
             this.typeTiles()
           }
-          InkTextField({
-            label: $r('app.string.study_newcard_front'),
-            placeholder: $r('app.string.study_newcard_front_hint'),
-            value: this.model.front,
-            enterKey: EnterKeyType.Next,
-            controlId: 'newCardFront',
-            onValue: (v: string) => {
-              this.model.front = v;
-            },
-            onDone: () => {
-              this.model.submitFront();
-            }
-          })
-          InkTextField({
-            label: $r('app.string.study_newcard_back'),
-            placeholder: $r('app.string.study_answer'),
-            value: this.model.back,
-            enterKey: EnterKeyType.Done,
-            controlId: 'newCardBack',
-            onValue: (v: string) => {
-              this.model.back = v;
-            },
-            onDone: () => {
-              this.add(this.model.mode === MODE_ADVANCED);
-            }
-          })
-          if (this.model.mode === MODE_SIMPLE) {
+          this.side(FIELD_FRONT)
+          this.side(FIELD_BACK)
+          if (this.model.mode === MODE_SIMPLE && this.model.frontFace === FACE_TEXT &&
+            this.model.backFace === FACE_TEXT) {
             Text($r('app.string.study_newcard_return_hint'))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
@@ -149,6 +131,7 @@ export struct NewCardSheet {
       .layoutWeight(1)
       .align(Alignment.Top)
       .scrollBar(BarState.Off)
+      .enableScrollInteraction(!this.drawing)
 
       this.footer()
     }
@@ -213,7 +196,7 @@ export struct NewCardSheet {
             label: $r('app.string.study_newcard_add_card'),
             controlId: 'newCardAdd',
             variant: InkButtonVariant.PRIMARY,
-            available: this.model.canAdd(),
+            available: this.model.inkRevision >= 0 && this.model.canAdd(),
             onTap: () => this.add(false)
           })
         } else {
@@ -228,7 +211,7 @@ export struct NewCardSheet {
             label: $r('app.string.study_save_card'),
             controlId: 'newCardSave',
             variant: InkButtonVariant.PRIMARY,
-            available: this.model.canAdd(),
+            available: this.model.inkRevision >= 0 && this.model.canAdd(),
             onTap: () => this.add(true)
           })
         }
@@ -237,6 +220,106 @@ export struct NewCardSheet {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s4))
     }
     .backgroundColor(this.c().surface)
+  }
+
+  /** F9: a side's name, Text or Handwriting, and the field or the writing area under them. */
+  @Builder
+  side(field: string) {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        Text(field === FIELD_FRONT ? $r('app.string.study_newcard_front') : $r('app.string.study_newcard_back'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        Column() {
+          InkSegmentedControl({
+            segments: [new InkSegment($r('app.string.study_face_text')),
+              new InkSegment($r('app.string.study_face_handwriting'))],
+            selected: this.model.face(field) === FACE_INK ? 1 : 0,
+            onSelect: (i: number) => {
+              this.model.setFace(i === 1 ? FACE_INK : FACE_TEXT, field);
+              this.modelChanged();
+            }
+          })
+        }
+        .id(field === FIELD_FRONT ? 'newCardFrontFace' : 'newCardBackFace')
+      }
+      .width('100%')
+      if (this.model.face(field) === FACE_INK) {
+        this.writingArea(field)
+      } else if (field === FIELD_FRONT) {
+        InkTextField({
+          label: $r('app.string.study_newcard_front'),
+          placeholder: $r('app.string.study_newcard_front_hint'),
+          value: this.model.front,
+          enterKey: EnterKeyType.Next,
+          controlId: 'newCardFront',
+          onValue: (v: string) => {
+            this.model.front = v;
+          },
+          onDone: () => {
+            this.model.submitFront();
+          }
+        })
+      } else {
+        InkTextField({
+          label: $r('app.string.study_newcard_back'),
+          placeholder: $r('app.string.study_answer'),
+          value: this.model.back,
+          enterKey: EnterKeyType.Done,
+          controlId: 'newCardBack',
+          onValue: (v: string) => {
+            this.model.back = v;
+          },
+          onDone: () => {
+            this.add(this.model.mode === MODE_ADVANCED);
+          }
+        })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** A side written with the pen or a finger: lined paper, Clear, and the strokes as the card's picture. */
+  @Builder
+  writingArea(field: string) {
+    Stack({ alignContent: Alignment.TopEnd }) {
+      ScratchPad({
+        model: this.model.ink(field),
+        padHeight: 180,
+        padId: field === FIELD_FRONT ? 'newCardFrontInk' : 'newCardBackInk',
+        spokenName: field === FIELD_FRONT ? $r('app.string.study_front_ink') : $r('app.string.study_back_ink'),
+        onWritten: () => this.model.wrote(),
+        onDrawing: (down: boolean) => {
+          this.drawing = down;
+        }
+      })
+      if (this.model.inkRevision >= 0 && this.model.ink(field).isEmpty()) {
+        Text($r('app.string.study_write_hint'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .height(180)
+          .padding({ left: Spacing.s4, right: Spacing.s4 })
+          .hitTestBehavior(HitTestMode.Transparent)
+          .accessibilityLevel('no')
+      }
+      InkButton({
+        label: $r('app.string.study_clear'),
+        variant: InkButtonVariant.QUIET,
+        available: this.model.inkRevision >= 0 && !this.model.ink(field).isEmpty(),
+        controlId: field === FIELD_FRONT ? 'newCardFrontClear' : 'newCardBackClear',
+        onTap: () => this.model.clearInk(field)
+      })
+        .margin(Spacing.s1)
+    }
+    .width('100%')
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outlineStrong, radius: Radius.m })
+    .clip(true)
   }
 
   /** Advanced: the card types as tiles, one picked; the ones made elsewhere are dimmed. */

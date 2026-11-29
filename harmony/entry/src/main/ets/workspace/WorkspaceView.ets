@@ -23,6 +23,8 @@ import {
   emptyWorkspace,
   floatTab,
   openBeside,
+  paneBreakpoint,
+  PaneSlot,
   pipIndex,
   PipFrame,
   pipToFront,
@@ -162,14 +164,14 @@ export struct WorkspaceView {
       Stack({ alignContent: Alignment.TopStart }) {
         Row() {
           Stack() {
-            this.paneSlot(this.workspace.active)
+            this.paneSlot(this.workspace.active, this.splitOn() ? 'leading' : 'single')
           }
           .width(this.splitOn() ? this.leadingWidth() : '100%')
           .height('100%')
           if (this.splitOn()) {
             this.divider()
             Stack() {
-              this.paneSlot(splitIndex(this.workspace))
+              this.paneSlot(splitIndex(this.workspace), 'trailing')
             }
             .layoutWeight(1)
             .height('100%')
@@ -290,17 +292,25 @@ export struct WorkspaceView {
   // The panes
 
   @Builder
-  paneSlot(index: number) {
-    // A new key makes a new editor: another tab, or the same tab asked to go to another place.
-    ForEach(this.paneKeys(index), (key: string) => {
-      this.pane(index)
-    }, (key: string) => key)
+  paneSlot(index: number, slot: PaneSlot) {
+    // A side of a split view waits for the workspace's width, so its editor starts in its own layout rather than
+    // the window's for one frame.
+    if (slot === 'single' || slot === 'pip' || this.areaW > 0) {
+      // A new key makes a new editor: another tab, or the same tab asked to go to another place.
+      ForEach(this.paneKeys(index), (key: string) => {
+        this.pane(index, slot)
+      }, (key: string) => key)
+    }
   }
 
   @Builder
-  pane(index: number) {
+  pane(index: number, slot: PaneSlot) {
     TabPane({
       path: this.pathAt(index),
+      // HDS sizes: the editor lays itself out by its pane (each side of a split, the floating window as a phone).
+      // By the saved ratio, not the one being dragged: the layout changes once, when the divider is let go, and
+      // an open panel doesn't turn into a sheet under the finger.
+      paneBreakpoint: paneBreakpoint(slot, this.areaW, Number(this.workspace.splitRatio), DIVIDER_W),
       page: this.hint.path === this.pathAt(index) ? this.hint.page : '',
       line: this.hint.path === this.pathAt(index) ? this.hint.line : -1,
       onClose: () => this.closePath(this.pathAt(index)),
@@ -372,7 +382,7 @@ export struct WorkspaceView {
           })
       )
       Stack({ alignContent: Alignment.BottomEnd }) {
-        this.paneSlot(pipIndex(this.workspace))
+        this.paneSlot(pipIndex(this.workspace), 'pip')
         // The resize handle in the corner.
         Stack() {
           Column()

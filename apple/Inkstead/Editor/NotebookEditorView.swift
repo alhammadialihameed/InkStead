@@ -89,6 +89,10 @@ struct NotebookEditorView: View {
     @State private var showsViews = false
     @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
+    /// The side panel: Cards from this note (LRN-16) or Listen (AUD-26).
+    @State private var notePanel: NoteSidePanelItem?
+    /// AUD-25: Ask during the recording.
+    @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
     /// Flow 2: the notebook's PDF on its way to the share sheet.
@@ -145,6 +149,25 @@ struct NotebookEditorView: View {
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
+                },
+                onListen: { service in
+                    model.flushSaves()
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                                    title: model.title, notebookID: model.notebookID))
+                },
+                onCardsFromNote: { service in
+                    model.flushSaves()
+                    guard let entry = try? model.library.item(model.notebookPath) else { return }
+                    Task { @MainActor in
+                        notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                    }
+                },
+                onAskRecording: { service in
+                    guard let status = RecordingController.shared.status else { return }
+                    askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
+                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
+                                                     recordingID: status.id,
+                                                     isPrivate: (try? model.library.item(model.notebookPath)).map { $0.encrypted || $0.locked } ?? true)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
@@ -272,8 +295,30 @@ struct NotebookEditorView: View {
             guard open else { return }
             model.flushSaves()
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
-                viewsModel = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                views.noteTitle = model.title
+                views.notebookID = model.notebookID
+                // Flow 14: the page in view for Copy to notes, its number, its undo, and opening a source.
+                let editor = model
+                views.currentPageID = { [weak editor] in editor?.currentPage?.id }
+                views.pageNumber = { [weak editor] id in editor?.pages.firstIndex(where: { $0.id == id }).map { $0 + 1 } }
+                views.onCopied = { [weak editor, weak views] copy in
+                    editor?.viewCopied(copy) { views?.copyEdited() }
+                }
+                views.onUndoCopy = { [weak editor] copy in editor?.undoViewCopy(copy) }
+                views.onOpenSource = { path, pageID in openViewSource(path: path, pageID: pageID) }
+                viewsModel = views
             }
+        }
+        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note").
+        .noteSidePanel($notePanel, isCompact: isCompact)
+        // Opened once the recording card's popover has gone.
+        .sheet(item: $askRecording) { ask in
+            AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
+                guard let recording = model.audio.recordings.first(where: { $0.id == ask.recordingID }) else { return }
+                askRecording = nil
+                model.play(recording, from: ms)
+            })
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
@@ -627,6 +672,18 @@ struct NotebookEditorView: View {
             : .summary(AISummaryModel(service: service, path: path))
     }
 
+    /// A view's source: a page of this notebook beside the views, anything else opened as usual.
+    private func openViewSource(path: String, pageID: String?) {
+        // A recording or picture inside a notebook: the notebook, at its page.
+        let file = path.range(of: ".ink/").map { String(path[..<$0.lowerBound]) + ".ink" } ?? path
+        if file == model.notebookPath {
+            if let pageID { model.go(toPage: pageID) }
+        } else if let store {
+            model.flushSaves()
+            store.open(path: file, pageID: pageID)
+        }
+    }
+
     private func openSource(_ passage: AIPassage) {
         aiSheet = nil
         if passage.path == model.notebookPath, let pageID = passage.anchor.pageID {
@@ -740,6 +797,12 @@ private struct EditorTitleBar: View {
     let onViews: () -> Void
     // M8
     let onHistory: () -> Void
+    /// AUD-26: Listen to the notebook.
+    let onListen: (AIService) -> Void
+    /// LRN-16: Make cards from this note, in the side panel.
+    let onCardsFromNote: (AIService) -> Void
+    /// AUD-25: Ask during the recording.
+    let onAskRecording: (AIService) -> Void
     // M9
     let onLockNow: (() -> Void)?
     @Environment(\.layoutDirection) private var titleDirection
@@ -815,7 +878,11 @@ private struct EditorTitleBar: View {
                             onMark: model.recordingMarked,
                             onRename: { model.nameMark($0, number: $1) },
                             onStop: { Task { await model.stopRecording() } },
-                            onClose: { model.audio.showsRecordingCard = false }
+                            onClose: { model.audio.showsRecordingCard = false },
+                            onAsk: askRecordingAllowed.map { service -> () -> Void in {
+                                model.audio.showsRecordingCard = false
+                                onAskRecording(service)
+                            } }
                         )
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
@@ -906,6 +973,19 @@ private struct EditorTitleBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.titleBar")
         .readsAIState(aiService, into: $aiState)
+        // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
+        .onChange(of: wantsLiveTranscript, initial: true) { _, wanted in
+            recorder.updateLiveTranscript(wanted, speech: model.speechLibrary)
+        }
+    }
+
+    private var wantsLiveTranscript: Bool {
+        RecordingController.wantsLiveTranscript(
+            recording: recorder.isRecording(in: model.notebookID),
+            askShown: askRecordingAllowed != nil,
+            liveSetting: SpeechSettings.shared.liveTranscript,
+            voiceNoteRecording: VoiceNoteRecorder.shared.isRecording
+        )
     }
 
     private var recorder: RecordingController { .shared }
@@ -1091,6 +1171,12 @@ private struct EditorTitleBar: View {
         showsMore = false
     }
 
+    /// AUD-25: the service while AI and its "Ask during a recording" switch are on.
+    private var askRecordingAllowed: AIService? {
+        guard let aiService, aiState.enabled, aiState.features[.askRecording] ?? true else { return nil }
+        return aiService
+    }
+
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
         if isCompact, model.hasCanvas, model.isPlanner {
@@ -1124,6 +1210,16 @@ private struct EditorTitleBar: View {
             if isCompact, model.speechLibrary != nil {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
+            }
+        }
+        // AUD-26: the note read aloud with the device's voices (not an AI feature; "As a conversation" is).
+        if let service = aiService {
+            work.append(MoreRow(id: "editor.listen", title: Text(audio: "Listen"), symbol: "speaker.wave.2",
+                                kind: .action { onListen(service) }))
+            // LRN-16: "Make cards from this note" (spec step 1), while AI and its card switch are on.
+            if aiState.enabled, aiState.features[.generateCards] ?? true {
+                work.append(MoreRow(id: "editor.cardsFromNote", title: Text(s: "Make cards from this note"),
+                                    symbol: "rectangle.on.rectangle.angled", kind: .action { onCardsFromNote(service) }))
             }
         }
         // Between Recordings and Read mode, as `e2-more` has it.

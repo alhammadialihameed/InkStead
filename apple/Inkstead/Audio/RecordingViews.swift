@@ -126,6 +126,8 @@ struct RecordingCard: View {
     let onRename: (_ mark: RecordingController.Mark, _ number: Int) -> Void
     let onStop: () -> Void
     let onClose: () -> Void
+    /// AUD-25: Ask about what was said so far; nil while AI or its "Ask during a recording" switch is off.
+    var onAsk: (() -> Void)? = nil
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -185,10 +187,28 @@ struct RecordingCard: View {
         .padding(Tokens.Spacing.s3)
     }
 
+    /// In a row while their words fit on one line, else one under the other: with Ask the four buttons wrapped letter by
+    /// letter in Arabic (M12g iPad: إيقاف مؤقت, علامة, اسأل, إيقاف in narrow capsules).
     @ViewBuilder
     private var buttons: some View {
-        let layout = large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
-        layout {
+        if large {
+            VStack(spacing: Tokens.Spacing.s2) { controls }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { controls }
+                VStack(spacing: Tokens.Spacing.s2) { controls }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        Group {
+            // f5-m12 "Recording: Ask": Ask before Mark moment.
+            if let onAsk {
+                InkRecordingButton(systemImage: "bubble.left.and.text.bubble.right", label: Text(ai: "Ask"), action: onAsk)
+                    .accessibilityIdentifier("audio.ask")
+            }
             if recorder.isPaused {
                 InkRecordingButton(systemImage: "record.circle", label: Text(audio: "Resume")) { recorder.resume() }
                     .accessibilityIdentifier("audio.pause")

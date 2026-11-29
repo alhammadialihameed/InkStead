@@ -186,17 +186,48 @@ enum SyncIdentity {
     private static let deviceIDKey = "sync.deviceId"
     private static let deviceNameKey = "sync.deviceName"
 
-    /// Made once per installation and kept in the app's preferences.
+    /// Made once per installation and kept beside the device keys, in the folder left out of backups
+    /// (SYN-03). It used to be in the app's preferences, which a backup restores onto a new device: that device then
+    /// wrote as the old one without its keys. `resolveDeviceID` moves it on this device only.
     static var deviceID: String {
+        let file = appDataURL.appendingPathComponent(deviceIDFile)
+        let stored = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
         let defaults = UserDefaults.standard
-        if let stored = defaults.string(forKey: deviceIDKey), !stored.isEmpty { return stored }
-        #if canImport(InksteadCore)
-        let id = CoreSync.newDeviceID()
-        #else
-        let id = "d-" + UUID().uuidString.lowercased()
-        #endif
-        defaults.set(id, forKey: deviceIDKey)
-        return id
+        let resolved = resolveDeviceID(file: stored, preferences: defaults.string(forKey: deviceIDKey),
+                                       hasLocalState: hasLocalState) {
+            #if canImport(InksteadCore)
+            return CoreSync.newDeviceID()
+            #else
+            return "d-" + UUID().uuidString.lowercased()
+            #endif
+        }
+        if resolved.write {
+            try? resolved.id.write(to: file, atomically: true, encoding: .utf8)
+        }
+        // Never again in the preferences.
+        if defaults.object(forKey: deviceIDKey) != nil { defaults.removeObject(forKey: deviceIDKey) }
+        return resolved.id
+    }
+
+    static let deviceIDFile = "device-id"
+
+    /// The device id to use. Pure, for the tests.
+    /// - `file`: the id kept beside the keys (never restored from a backup).
+    /// - `preferences`: an id from an earlier version, in the preferences (a backup can carry it to another device).
+    /// - `hasLocalState`: this installation already has its keys or caches, so an id in the preferences is its own.
+    /// Returns the id and whether it must be written to the file.
+    static func resolveDeviceID(file: String?, preferences: String?, hasLocalState: Bool,
+                                make: () -> String) -> (id: String, write: Bool) {
+        if let file, !file.isEmpty { return (file, false) }
+        // An upgrade on the same device keeps its id; a restore onto a new device (no local state) gets its own.
+        if let preferences, !preferences.isEmpty, hasLocalState { return (preferences, true) }
+        return (make(), true)
+    }
+
+    /// The folder already holds this installation's keys or caches (anything besides the id file).
+    private static var hasLocalState: Bool {
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: appDataURL.path(percentEncoded: false))) ?? []
+        return items.contains { $0 != deviceIDFile && !$0.hasPrefix(".") }
     }
 
     /// The name other devices see. Starts as the system's name for the device.
@@ -242,6 +273,10 @@ enum SyncIdentity {
         let manager = FileManager.default
         if !manager.fileExists(atPath: url.path(percentEncoded: false)) {
             try? manager.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+        // Every time, not only when made: a folder made by an earlier version may lack it. The keys, the device id,
+        // the sync cache (crdt-cache.sqlite) and the models stay on this device (SYN-03, spec 08 privacy point 6).
+        if (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) != true {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? url.setResourceValues(values)

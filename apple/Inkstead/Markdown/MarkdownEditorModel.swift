@@ -39,6 +39,8 @@ final class MarkdownEditorModel {
     var selection = NSRange(location: 0, length: 0)
     /// Others see where this cursor is (SYN-26); only while the note shows.
     @ObservationIgnored var reportsCursor = false
+    /// Called once at the next edit, then cleared: the views' Copy to notes toast goes then (AUD-23).
+    @ObservationIgnored var onNextEdit: (() -> Void)?
     /// Bumped when the text changed from outside the text view (undo, the
     /// formatting bar, the link picker); the view then syncs from `text`.
     private(set) var externalRevision = 0
@@ -157,6 +159,7 @@ final class MarkdownEditorModel {
 
     /// A change the user typed in the text view. `newText` is the view's text afterwards.
     func userEdited(range: NSRange, replacement: String, newText: String) {
+        firedNextEdit()
         do {
             try note.replace(start: range.location, length: range.length, with: replacement)
         } catch {
@@ -170,7 +173,14 @@ final class MarkdownEditorModel {
 
     /// Applies an edit made by the app (formatting bar, list continuation,
     /// link picker) and moves the selection.
+    private func firedNextEdit() {
+        guard let next = onNextEdit else { return }
+        onNextEdit = nil
+        next()
+    }
+
     func apply(_ edit: MarkdownFormatting.Edit) {
+        firedNextEdit()
         let ns = text as NSString
         guard edit.range.location >= 0, edit.range.location + edit.range.length <= ns.length else { return }
         do {
@@ -259,6 +269,24 @@ final class MarkdownEditorModel {
         text = new
         externalRevision += 1
         afterChange()
+    }
+
+    /// "Update the note" (DOC-16): the page's changes merged by the core,
+    /// applied part by part so highlights and handwriting stay. One undo
+    /// step; the core keeps the text from before as a version.
+    func applyWebUpdate(_ merged: String) {
+        guard merged != text else { return }
+        do {
+            try note.setTextInParts(merged)
+            // As replaceQuietly: the cursor stays and the view does not scroll.
+            text = note.text()
+            scrollsToPendingSelection = false
+            externalRevision += 1
+            afterChange()
+            saveNow()
+        } catch {
+            errorMessage = error.userMessage
+        }
     }
 
     // MARK: Version history (M8)
@@ -611,7 +639,11 @@ final class MarkdownEditorModel {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             let found = await Task.detached(priority: .userInitiated) {
-                ((try? library.quickSwitch(query, limit: 8)) ?? []).filter { $0.path != current && $0.kind != .folder }
+                let offered = { (entry: LibraryEntry) in entry.path != current && entry.kind != .folder }
+                let matches = ((try? library.quickSwitch(query, limit: 8)) ?? []).filter(offered)
+                // "[[" alone: the recents, then the other notes, so a new library offers its notes too.
+                guard query.trimmingCharacters(in: .whitespaces).isEmpty, matches.count < 8 else { return matches }
+                return AllNotes.recentsFirst(matches, then: AllNotes.newestFirst(library).filter(offered), limit: 8)
             }.value
             guard !Task.isCancelled else { return }
             self?.linkSuggestions = found
