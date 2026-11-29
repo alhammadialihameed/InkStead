@@ -2176,7 +2176,8 @@ private fun TitleBar(
                 modifier = Modifier.testTag("pageContext"),
             )
         }
-        recordCapsule?.invoke()
+        // The capsule shares what the buttons leave with the title, so a phone at large text keeps every button 48 dp.
+        recordCapsule?.let { capsule -> Box(Modifier.weight(1f, fill = false)) { capsule() } }
         if (readOnly) {
             // `e2_read`: the bar stays, with "Read only", Find and Share (Ali 2026-11-26, A5).
             Text(

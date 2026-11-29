@@ -150,6 +150,12 @@ internal fun ScanReviewScreen(
 ) {
     val ink = LocalInkColors.current
     val count = flow.pages.size
+    // A phone at large text: Add pages and Save go under the title, which would otherwise have no room.
+    val stacked = org.inkstead.app.ui.currentWidthClass().isCompact && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    val actions: @Composable () -> Unit = {
+        InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
+        InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
+    }
     Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanReview")) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -167,8 +173,13 @@ internal fun ScanReviewScreen(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
-            InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
+            if (!stacked) actions()
+        }
+        if (stacked) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End),
+                modifier = Modifier.fillMaxWidth().padding(start = Spacing.s3, end = Spacing.s3, bottom = Spacing.s2),
+            ) { actions() }
         }
         HorizontalDivider(color = ink.outline)
         Row(Modifier.weight(1f)) {

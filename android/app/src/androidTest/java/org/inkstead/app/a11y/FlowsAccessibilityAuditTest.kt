@@ -266,6 +266,8 @@ class FlowsAccessibilityAuditTest {
          */
         val ALLOWED: Map<String, String> = mapOf(
             "notebookTitle" to "the notebook's title bar keeps its title to one line and ellipsizes it (M3 top app bar); the full title is its label",
+            "noteTitle" to "a note's title bar keeps its title to one line and ellipsizes it, like the notebook's (M3 top app bar); the full title is its label",
+            "readerTitle" to "a reader's title bar keeps the book's name to one line and ellipsizes it (M3 top app bar); the full name is its label",
             "pageContext" to "\"Page 1 of 1\" under the title is one line in the title bar and ellipsizes at 200 %, like the title",
             "? 'Recording " to "a recording's name in the recordings list is one line and ellipsizes; the full name is its row's label and its menu's title",
         )

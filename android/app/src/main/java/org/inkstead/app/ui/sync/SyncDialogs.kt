@@ -156,6 +156,7 @@ private enum class Answer { None, Sending, Added, TurnedAway }
  * code both screens show; the device is added only after Add. Closes by itself when the new
  * device has joined. Closing it while a device waits turns that device away.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
@@ -345,8 +346,10 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     }
                 }
                 HorizontalDivider(color = ink.outline)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                // Done wraps to its own line, at the end, when the row doesn't fit (a phone at large text).
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.End,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
                     if (!useCode && request == null) {

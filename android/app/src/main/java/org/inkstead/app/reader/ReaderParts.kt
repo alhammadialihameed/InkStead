@@ -84,10 +84,11 @@ internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifie
             // A book's own words ("1 · Shadows and water") keep their direction in an Arabic app.
             style = MaterialTheme.typography.titleLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
             color = ink.onSurface,
-            maxLines = 1,
+            // "Page 1 of 1" is information: at large text it takes a second line rather than lose its end.
+            maxLines = if (place != null) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = (if (place != null && onContextClick != null) Modifier.clickable(onClick = onContextClick) else Modifier)
-                .then(if (place != null) Modifier.testTag("pageIndicator") else Modifier),
+                .testTag(if (place != null) "pageIndicator" else "readerTitle"),
         )
         if (place != null && !compact) {
             Text(

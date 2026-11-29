@@ -255,6 +255,9 @@ class PlacesReadersLargeTextRtlTest {
          * Problems that stay on purpose: the start of the problem's line (the control's tag or name), and why. Filled
          * from the first run on the phone and the tablet; every other problem is fixed in the screen.
          */
-        val ALLOWED: Map<String, String> = emptyMap()
+        val ALLOWED: Map<String, String> = mapOf(
+            "noteTitle" to "a note's title bar keeps its title to one line and ellipsizes it, like the notebook's (M3 top app bar); the full title is its label",
+            "readerTitle" to "a reader's title bar keeps the book's name to one line and ellipsizes it (M3 top app bar); the full name is its label",
+        )
     }
 }

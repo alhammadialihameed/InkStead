@@ -287,6 +287,7 @@ internal fun SelectionOverlay(
  * The selection menu (Mark A1): the five highlight colors on top, then Copy, Add note, Look up,
  * Clip to note, Flashcard and More, each an icon over its name.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionMenu(
     at: IntOffset,
@@ -321,7 +322,8 @@ private fun SelectionMenu(
                 HighlightSwatches(selected = null, onPick = onColor)
             }
             androidx.compose.material3.HorizontalDivider(color = ink.outline)
-            Row(Modifier.padding(top = 6.dp)) {
+            // The actions wrap to a second row when they don't fit (a phone at large text): no name cut off.
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp)) {
                 MenuAction(R.drawable.ic_copy, R.string.doc_copy, "selCopy", onCopy)
                 MenuAction(R.drawable.ic_note, R.string.doc_add_note, "selNote", onNote)
                 if (onLookUp != null) MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
