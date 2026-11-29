@@ -1,6 +1,75 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ slides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ slides"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dia's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ شرائح"
+          }
+        }
+      }
+    },
+    "%@ was deleted outside Inkstead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was deleted outside Inkstead."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is buiten Inkstead verwijderd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذف %@ خارج Inkstead."
+          }
+        }
+      }
+    },
+    "1 slide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dia"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شريحة واحدة"
+          }
+        }
+      }
+    },
     "Agenda, notes, decisions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20,6 +89,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جدول الأعمال والملاحظات والقرارات"
+          }
+        }
+      }
+    },
+    "At level 1 headings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At level 1 headings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij koppen van niveau 1"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند عناوين المستوى 1"
+          }
+        }
+      }
+    },
+    "At level 2 headings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At level 2 headings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij koppen van niveau 2"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند عناوين المستوى 2"
           }
         }
       }
@@ -66,6 +181,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ملاحظات كتاب"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إغلاق"
           }
         }
       }
@@ -277,6 +415,52 @@
         }
       }
     },
+    "How should this note split into slides?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How should this note split into slides?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe moet deze notitie in dia's worden verdeeld?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كيف تُقسَّم هذه الملاحظة إلى شرائح؟"
+          }
+        }
+      }
+    },
+    "It has no --- lines, which usually mark where a slide ends." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has no --- lines, which usually mark where a slide ends."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staan geen ---regels in, die meestal het einde van een dia aangeven."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تحتوي على أسطر ---، وهي التي تحدد عادةً نهاية الشريحة."
+          }
+        }
+      }
+    },
     "Lab report" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -415,6 +599,29 @@
         }
       }
     },
+    "One scrolling slide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One scrolling slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eén scrollende dia"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شريحة واحدة قابلة للتمرير"
+          }
+        }
+      }
+    },
     "PDFs and files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -507,6 +714,29 @@
         }
       }
     },
+    "Save again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw bewaren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحفظ مرة أخرى"
+          }
+        }
+      }
+    },
     "Save this note as a template" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -576,6 +806,29 @@
         }
       }
     },
+    "Start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء"
+          }
+        }
+      }
+    },
     "Start blank" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -622,6 +875,29 @@
         }
       }
     },
+    "To choose breaks yourself, add a line with --- where a slide should end." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To choose breaks yourself, add a line with --- where a slide should end."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies je zelf de breuken, zet dan een regel met --- waar een dia moet eindigen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لتختار الفواصل بنفسك، أضف سطرًا فيه --- حيث يجب أن تنتهي الشريحة."
+          }
+        }
+      }
+    },
     "Weekly review" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -641,6 +917,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مراجعة أسبوعية"
+          }
+        }
+      }
+    },
+    "What you see here is the last version. Save it again to keep it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you see here is the last version. Save it again to keep it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat je hier ziet is de laatste versie. Bewaar hem opnieuw om hem te houden."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تراه هنا هو آخر نسخة. احفظه مرة أخرى للاحتفاظ به."
+          }
+        }
+      }
+    },
+    "Whole note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hele notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملاحظة كاملة"
           }
         }
       }

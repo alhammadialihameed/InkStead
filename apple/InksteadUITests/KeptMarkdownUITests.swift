@@ -119,6 +119,20 @@ final class KeptMarkdownUITests: XCTestCase {
         }, "the query was not replaced by a base: \(text.value ?? "")")
     }
 
+    /// Present a note without --- lines: it asks how to split, and level 2 headings make three slides.
+    @MainActor
+    func testPresentingANoteWithoutBreaksAsksHowToSplit() throws {
+        let app = launch()
+        _ = newNote(app)
+        app.typeText("# Lab\n\nIntro\n\n## Method\n\nSteps\n\n## Result\n\nDone")
+        tap(app.buttons["markdown.more"], "no More in the note")
+        tap(app.buttons.matching(NSPredicate(format: "label == %@", "Present")).firstMatch, "no Present in More")
+        XCTAssertTrue(app.descendants(matching: .any)["slides.split"].firstMatch.waitForExistence(timeout: 5), "it did not ask how to split")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "At level 2 headings")).firstMatch, "no level 2 headings")
+        tap(app.buttons["slides.split.start"], "no Start")
+        XCTAssertTrue(app.staticTexts["1 / 3"].firstMatch.waitForExistence(timeout: 10), "not three slides")
+    }
+
     // MARK: Steps
 
     @MainActor

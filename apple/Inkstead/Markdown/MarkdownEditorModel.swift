@@ -650,6 +650,29 @@ final class MarkdownEditorModel {
         }
     }
 
+    // MARK: File gone (flow 3, the owner's kept rows)
+
+    /// The note's file is no longer in the library: deleted outside Inkstead while it was open here.
+    var fileIsGone: Bool { (try? library.item(path)) == nil }
+
+    /// Save again: the text shown here written back where the note was (its folders made again when they went too),
+    /// and the editor on the new file.
+    func saveAgain() {
+        let parent = LibraryPath.parent(path)
+        do {
+            for folder in LibraryPath.ancestors(parent).dropFirst() where (try? library.item(folder)) == nil {
+                _ = try library.createFolder(in: LibraryPath.parent(folder), name: LibraryPath.lastComponent(folder))
+            }
+            let entry = try library.createNote(in: parent, title: LibraryPath.stem(path))
+            let fresh = try library.openNote(entry.path)
+            try fresh.setText(text)
+            try fresh.save()
+            try reopen(at: entry)
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
     private func reopen(at entry: LibraryEntry) throws {
         let reopened = try library.openNote(entry.path)
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))

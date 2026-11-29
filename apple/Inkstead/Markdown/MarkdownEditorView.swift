@@ -140,6 +140,11 @@ struct MarkdownEditorView: View {
     @State private var showsTemplates = false
     @State private var showsTaskDate = false
     @State private var presenting = false
+    /// Flow 3 `md-file-gone`: the file was deleted outside Inkstead while the note was open.
+    @State private var fileGone = false
+    /// Flow 3 `md-present`: a note without `---` asks how to split first; the slide show gets the split copy.
+    @State private var asksSlideSplit = false
+    @State private var slideText: String?
     @State private var baseSource: String?
     /// "Show authors" (SYN-26): who wrote which part.
     @State private var authorSpans: [CollabAuthorSpan] = []
@@ -183,7 +188,15 @@ struct MarkdownEditorView: View {
                 onRename: { renameText = model.title; renaming = true },
                 onMove: { model.saveNow(); moving = try? model.library.item(model.path) },
                 onDelete: deleteNote,
-                onPresent: { model.saveNow(); presenting = true },
+                onPresent: {
+                    model.saveNow()
+                    if SlideSplit.hasBreaks(model.text) {
+                        slideText = nil
+                        presenting = true
+                    } else {
+                        asksSlideSplit = true
+                    }
+                },
                 onTemplate: { showsTemplates = true },
                 onHistory: { model.saveNow(); showsHistory = true },
                 onGraph: { infoTab = .graph; showsInfo = true },
@@ -197,6 +210,24 @@ struct MarkdownEditorView: View {
                 viewsOpen: showsViews,
                 onViews: toggleViews
             )
+            if fileGone {
+                InkBanner(
+                    .warning,
+                    title: LocalizedStringResource(stringLiteral: KeptMarkdownL10n.format("%@ was deleted outside Inkstead.",
+                                                                                          LibraryPath.lastComponent(model.path))),
+                    message: LocalizedStringResource(stringLiteral: KeptMarkdownL10n.tr("What you see here is the last version. Save it again to keep it.")),
+                    actionLabel: Text(keptMD: "Save again"),
+                    action: {
+                        model.saveAgain()
+                        fileGone = model.fileIsGone
+                    },
+                    closeLabel: Text(keptMD: "Close"),
+                    onClose: onBack
+                )
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .accessibilityIdentifier("markdown.fileGone")
+            }
             if let annotatedPDF {
                 InkBanner(
                     .quiet,
@@ -311,8 +342,16 @@ struct MarkdownEditorView: View {
                 model.setEditorMode(mode, forEveryNote: forEveryNote)
             }
         }
+        .sheet(isPresented: $asksSlideSplit) {
+            SlideSplitSheet(text: model.text) { split in
+                slideText = split
+                // After the sheet has gone: one presentation at a time.
+                DispatchQueue.main.async { presenting = true }
+            }
+            .inkThemed()
+        }
         .fullScreenCover(isPresented: $presenting) {
-            SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
+            SlideShowView(library: model.library, notePath: model.path, text: slideText ?? model.text) { presenting = false }
                 .inkThemed()
         }
         .sheet(item: Binding(get: { baseSource.map(BaseSheetItem.init) }, set: { baseSource = $0?.source })) { item in
@@ -334,7 +373,10 @@ struct MarkdownEditorView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
+            // Back in front: the file may have gone while Inkstead was away (Files, another app, a sync).
+            if phase == .active { fileGone = model.fileIsGone }
         }
+        .onChange(of: store.revision) { _, _ in fileGone = model.fileIsGone }
         .sheet(isPresented: $showsHistory) {
             VersionHistorySheet(library: model.library, path: model.path) { version in
                 model.takeRestoredText()
