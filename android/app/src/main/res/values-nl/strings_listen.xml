@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- AUD-26: listen to a note, also as a conversation (f5-m12), as Apple #868 and HarmonyOS #883. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="listen_title">Luisteren</string>
+    <string name="listen_close">Sluiten</string>
+    <string name="listen_play">Speel af</string>
+    <string name="listen_pause">Pauzeer</string>
+    <string name="listen_speed">Snelheid</string>
+    <string name="listen_voice">Stem</string>
+    <string name="listen_save">Als opname bewaren</string>
+    <string name="listen_conversation">Als gesprek</string>
+    <string name="listen_conversation_line">Twee stemmen bespreken de notitie</string>
+    <string name="listen_system_voice">Systeem, %1$s</string>
+    <string name="listen_voice_n">Stem %1$d</string>
+    <string name="listen_playing">Speelt · %1$s van %2$s</string>
+    <string name="listen_of">%1$s van %2$s</string>
+    <string name="listen_written">Op dit apparaat uit je notities geschreven en voorgelezen met twee systeemstemmen.</string>
+    <string name="listen_saved">Als opname bewaard.</string>
+    <string name="listen_nothing">Er is in deze notitie nog niets om voor te lezen.</string>
+    <string name="listen_no_voice">Er is geen stem geïnstalleerd voor %1$s.</string>
+    <string name="listen_voice_settings">Steminstellingen</string>
+    <string name="listen_not_saved">De gesproken versie kon niet worden bewaard.</string>
+</resources>
