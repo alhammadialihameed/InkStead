@@ -12,11 +12,58 @@ import XCTest
 ///    simulator) → study one card.
 /// 3. A Markdown note → Simple to Advanced → a link to another note → trash → Undo restores it.
 ///
+/// Each journey runs twice: in English at the default size, and in Arabic at the largest text size with Reduce Motion
+/// on (ready-for-1.0 section 5, "the three journeys in Arabic, at the largest text size and with reduced motion").
+/// Reduce Motion is Inkstead's own (Settings › Accessibility, `a11y.reduceMotion`), which InkMotion applies over the
+/// system's; the simulator's own switch can't be set from a test. In Arabic the journeys also check that the screens
+/// they cross are mirrored: Back on the right.
+///
 /// Swift 6: everything runs on the main actor; waits poll there (`waitUntil`), never in a predicate block that
 /// XCTest calls off the main actor.
 final class Phase5JourneysUITests: XCTestCase {
+    /// How a run looks: its language, text size and motion.
+    struct Look {
+        var language = "en"
+        var largest = false
+        var reduceMotion = false
+
+        static let english = Look()
+        static let arabicLargestReduced = Look(language: "ar", largest: true, reduceMotion: true)
+
+        var arabic: Bool { language == "ar" }
+
+        var arguments: [String] {
+            var arguments: [String] = []
+            if largest { arguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+            if reduceMotion { arguments += ["-a11y.reduceMotion", "YES"] }
+            return arguments
+        }
+    }
+
+    private var look = Look.english
+
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
+
+    // MARK: In Arabic, at the largest size, with Reduce Motion
+
+    @MainActor
+    func testJourneyFirstRunToSearchInArabicLargestReduced() throws {
+        look = .arabicLargestReduced
+        try testJourneyFirstRunToSearch()
+    }
+
+    @MainActor
+    func testJourneyPDFToStudyInArabicLargestReduced() throws {
+        look = .arabicLargestReduced
+        try testJourneyPDFToStudy()
+    }
+
+    @MainActor
+    func testJourneyMarkdownLinkTrashUndoInArabicLargestReduced() throws {
+        look = .arabicLargestReduced
+        try testJourneyMarkdownLinkTrashUndo()
     }
 
     override func tearDown() {
@@ -49,6 +96,7 @@ final class Phase5JourneysUITests: XCTestCase {
         EditorPage.openNewNotebook(app)
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "the new notebook did not open")
+        assertMirrored(app.buttons["editor.back"], in: app, "the notebook's Back")
         EditorPage.point(app, canvas, 0.3, 0.3).press(forDuration: 0.1, thenDragTo: EditorPage.point(app, canvas, 0.6, 0.32))
         let title = app.descendants(matching: .any)["editor.title"].firstMatch
         let name = title.exists ? title.label : ""
@@ -81,7 +129,8 @@ final class Phase5JourneysUITests: XCTestCase {
         let add = app.buttons["views.add"].firstMatch
         if add.waitForExistence(timeout: 3) {
             add.tap()
-            let keyPoints = app.buttons["Key points"].firstMatch
+            // A menu item has no id of its own: by its words (AI.xcstrings).
+            let keyPoints = app.buttons.matching(NSPredicate(format: "label IN %@", ["Key points", "النقاط الرئيسية"])).firstMatch
             if keyPoints.waitForExistence(timeout: 3) {
                 keyPoints.tap()
                 // Making runs, or stops at once at the engine; either way the panel stays usable.
@@ -96,7 +145,7 @@ final class Phase5JourneysUITests: XCTestCase {
         let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no search field")
         field.tap()
-        app.typeText(name.isEmpty ? "Untitled" : name)
+        app.typeText(name.isEmpty ? (look.arabic ? "بلا عنوان" : "Untitled") : name)
         let result = app.descendants(matching: .any).matching(identifier: "search.result").firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 15), "search did not find the new notebook")
     }
@@ -126,7 +175,8 @@ final class Phase5JourneysUITests: XCTestCase {
         let done = app.buttons["pdf.highlight.done"].firstMatch
         if done.waitForExistence(timeout: 5) {
             let grabber = app.descendants(matching: .any)["Sheet Grabber"].firstMatch
-            if grabber.exists, grabber.value as? String == "Half screen" { grabber.tap() }
+            // Half screen hides Done below the fold; the grabber's value is in the system's language, so by Done.
+            if grabber.exists, !done.isHittable { grabber.tap() }
             done.tap()
         }
 
@@ -160,7 +210,7 @@ final class Phase5JourneysUITests: XCTestCase {
         // One card is enough: the session is closed, or it ended.
         let summary = app.buttons["study.done"].firstMatch
         if !summary.waitForExistence(timeout: 2) {
-            tap(app.buttons["Close"], "no Close in the session")
+            tap(app.buttons["study.close"], "no Close in the session")
         } else {
             summary.tap()
         }
@@ -179,6 +229,7 @@ final class Phase5JourneysUITests: XCTestCase {
         tap(app.buttons["library.new"], "no New in the library")
         tap(app.buttons["new.note"], "no Note in New")
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "the note did not open")
+        assertMirrored(app.buttons["markdown.back"], in: app, "the note's Back")
         // The bar comes in with the editor's bottom inset, a moment after the note opens (M12e iPhone: checked too soon).
         // Either bar: on the iPhone the new note showed neither Simple's bar in 5 s (M12f); Simple to Advanced is
         // walked when Simple shows, and MarkdownModesUITests covers the modes themselves.
@@ -191,7 +242,8 @@ final class Phase5JourneysUITests: XCTestCase {
             tap(app.buttons["markdown.more"], "no More in the note")
             tap(app.buttons["markdown.editorMode"], "no Editor in More")
             XCTAssertTrue(app.buttons["editorMode.done"].firstMatch.waitForExistence(timeout: 5), "no Editor sheet")
-            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Advanced")).firstMatch, "no Advanced")
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Advanced", "متقدم")).firstMatch,
+                "no Advanced")
             app.buttons["editorMode.done"].firstMatch.tap()
         }
         XCTAssertTrue(advancedBar.waitForExistence(timeout: 5), "not the Advanced editor")
@@ -213,7 +265,7 @@ final class Phase5JourneysUITests: XCTestCase {
         tap(app.buttons["markdown.more"], "no More in the note")
         // Delete is More's last row: on the open Duo (669 pt tall) the menu is taller than the window and its last
         // rows aren't made until it scrolls (M12e Duo: "no Delete in More"). A quick flick scrolls without choosing.
-        let delete = app.buttons.matching(NSPredicate(format: "identifier == 'markdown.delete' OR label == 'Delete'")).firstMatch
+        let delete = app.buttons.matching(NSPredicate(format: "identifier == 'markdown.delete' OR label IN %@", ["Delete", "حذف"])).firstMatch
         for _ in 0..<4 where !(delete.waitForExistence(timeout: 1) && delete.isHittable) {
             let menu = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'markdown.'")).firstMatch
             guard menu.exists else { break }
@@ -238,7 +290,7 @@ final class Phase5JourneysUITests: XCTestCase {
     private func launch(_ extra: [String], firstRun: Bool = false) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += extra + UITestLaunch.fresh(firstRunDone: !firstRun)
+        app.launchArguments += extra + UITestLaunch.fresh(language: look.language, firstRunDone: !firstRun) + look.arguments
         if firstRun { app.launchArguments += ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""] }
         UITestLaunch.silenceLogs(app)
         app.launch()
@@ -266,7 +318,24 @@ final class Phase5JourneysUITests: XCTestCase {
                      file: StaticString = #filePath, line: UInt = #line) {
         let target = element.firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: timeout), message, file: file, line: line)
+        // At the largest size a sheet's or a list's control can be below the screen: a slow drag brings it up.
+        if look.largest {
+            for _ in 0..<3 where !target.isHittable {
+                XCUIApplication().swipeUp(velocity: .slow)
+            }
+        }
         target.tap()
+    }
+
+    /// In Arabic, `element` sits on the right half of the window: the screen is mirrored (HIG: Right to left).
+    @MainActor
+    private func assertMirrored(_ element: XCUIElement, in app: XCUIApplication, _ what: String,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        guard look.arabic else { return }
+        let target = element.firstMatch
+        guard target.waitForExistence(timeout: 5) else { return XCTFail("\(what) is not shown", file: file, line: line) }
+        XCTAssertGreaterThan(target.frame.midX, app.windows.firstMatch.frame.midX,
+                             "\(what) is not on the right in Arabic", file: file, line: line)
     }
 
     /// The library is there: Settings in the bar (iPhone) or the sidebar (tablet shell).
