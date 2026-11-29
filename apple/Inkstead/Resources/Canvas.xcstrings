@@ -4041,6 +4041,29 @@
         }
       }
     },
+    "Held finger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصبع المثبت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held finger"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastgehouden vinger"
+          }
+        }
+      }
+    },
     "Hexagon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8085,6 +8108,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Slim uitlijnen"
+          }
+        }
+      }
+    },
+    "Snap objects to the grid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محاذاة العناصر للشبكة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap objects to the grid"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objecten op het raster uitlijnen"
           }
         }
       }

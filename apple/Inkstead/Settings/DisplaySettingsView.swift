@@ -55,6 +55,9 @@ struct ToolbarCustomizeView: View {
                     let item = ToolbarTool(id: id)
                     row(item)
                         .deleteDisabled(choices.required.contains(id))
+                        // Flow 8 (set-toolbar): the order without dragging, for VoiceOver.
+                        .accessibilityAction(named: Text(verbatim: L10n.tr("Move up"))) { move(id, by: -1) }
+                        .accessibilityAction(named: Text(verbatim: L10n.tr("Move down"))) { move(id, by: 1) }
                         .accessibilityIdentifier("toolbar.on.\(id)")
                 }
                 .onMove { from, to in
@@ -70,7 +73,7 @@ struct ToolbarCustomizeView: View {
             } header: {
                 SettingsSectionHeader(Text(display: "On the toolbar"), scope: .thisDevice)
             } footer: {
-                Text(display: "Drag to change the order. More tools always stays, so every tool is still in reach.")
+                Text(display: "Drag a tool by its handle to change the order. With VoiceOver, use Move up and Move down. More tools always stays, so every tool is still in reach.")
             }
             if !offBar.isEmpty {
                 Section {
@@ -127,6 +130,12 @@ struct ToolbarCustomizeView: View {
         }
     }
 
+    private func move(_ id: String, by step: Int) {
+        let tools = ToolbarOrder.move(display.toolbar.tools, id, by: step, keepLast: choices.required)
+        guard tools != display.toolbar.tools else { return }
+        display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
+    }
+
     private func row(_ item: ToolbarTool) -> some View {
         Label {
             Text(verbatim: item.title)
@@ -141,6 +150,7 @@ struct ToolbarCustomizeView: View {
 /// strength and an optional schedule. Follows you to your other devices.
 struct EyeComfortSettingsView: View {
     private var settings: AppSettings { AppSettings.shared }
+    private var display: DisplaySettings { DisplaySettings.shared }
 
     private func update(_ change: (inout EyeComfortValue) -> Void) {
         var value = settings.eyeComfort
@@ -150,6 +160,10 @@ struct EyeComfortSettingsView: View {
 
     private func time(_ minute: Int) -> Date {
         Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+    }
+
+    private func clock(_ minute: Int) -> String {
+        time(minute).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(settings.locale))
     }
 
     private func minute(_ date: Date) -> Int {
@@ -178,6 +192,22 @@ struct EyeComfortSettingsView: View {
                 }
                 .accessibilityIdentifier("eyeComfort.scheduled")
                 if value.scheduled {
+                    // Flow 8 (pick-schedule): sunset to sunrise, estimated from the time zone.
+                    InkPicker(selection: Binding(get: { display.eyeComfortSunset }, set: { display.setEyeComfortSunset($0) })) {
+                        Text(verbatim: L10n.tr("Sunset to sunrise")).tag(true)
+                        Text(verbatim: L10n.tr("Set times")).tag(false)
+                    } label: {
+                        Text(verbatim: L10n.tr("Schedule"))
+                    }
+                    .accessibilityIdentifier("eyeComfort.sunset")
+                }
+                if value.scheduled && display.eyeComfortSunset {
+                    let sun = SunTimes.times(on: Date(), timeZone: .current)
+                    Text(verbatim: L10n.tr("Today \(clock(sun.sunset)) to \(clock(sun.sunrise)), estimated from your time zone. Inkstead doesn't ask where you are."))
+                        .font(.footnote)
+                        .foregroundStyle(.inkMuted)
+                        .accessibilityIdentifier("eyeComfort.sunTimes")
+                } else if value.scheduled {
                     InkDatePicker(
                         selection: Binding(get: { time(value.fromMinute) }, set: { d in update { $0.fromMinute = minute(d) } }),
                         kind: .time

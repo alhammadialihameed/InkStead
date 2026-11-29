@@ -286,14 +286,31 @@ enum TodayItems {
 /// top-level folders, and Trash with the library switcher at the end.
 struct NotesHomeView: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @State private var folders: [LibraryEntry] = []
+    /// The Synced row's details as a sheet (flow 7, status-phone).
+    @State private var showsSyncDetails = false
+    /// What the details asked for, done once their sheet is gone.
+    @State private var afterSyncDetails: (() -> Void)?
+    @State private var showsAddDevice = false
 
     var body: some View {
         List {
             Section {
-                NavigationLink(value: LibraryRoute.syncSettings) {
-                    SyncStatusRow()
+                if store.syncInfo.isEnabled {
+                    // With sync on, the row opens the details as a sheet (state, ways, devices,
+                    // Add device and Sync settings), as the sidebar card does on iPad.
+                    InkTapArea(inList: true, action: { showsSyncDetails = true }) {
+                        SyncStatusRow()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityHint(Text("Shows sync details and your devices"))
+                } else {
+                    NavigationLink(value: LibraryRoute.syncSettings) {
+                        SyncStatusRow()
+                    }
                 }
             }
             Section {
@@ -366,6 +383,31 @@ struct NotesHomeView: View {
             folders = await Task.detached(priority: .utility) {
                 ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
             }.value
+        }
+        .sheet(isPresented: $showsSyncDetails, onDismiss: {
+            afterSyncDetails?()
+            afterSyncDetails = nil
+        }) {
+            SyncDetailsView(
+                onAddDevice: {
+                    afterSyncDetails = { showsAddDevice = true }
+                    showsSyncDetails = false
+                },
+                onSettings: {
+                    afterSyncDetails = { navigator.push(.syncSettings) }
+                    showsSyncDetails = false
+                },
+                isSheet: true
+            )
+            .environment(store)
+            .inkThemed()
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsAddDevice) {
+            AddDeviceView()
+                .environment(store)
+                .inkThemed()
         }
     }
 
