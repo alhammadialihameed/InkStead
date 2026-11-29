@@ -261,3 +261,76 @@ export async function libraryFolder(): Promise<string> {
   const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
   return `${ctx.filesDir}/library`;
 }
+
+/** The system's permission prompt, when it shows within `within` ms: Allow (by its words, in the device's language). */
+export async function allowSystemPrompt(driver: Driver, within: number = 3000): Promise<boolean> {
+  for (let waited = 0; waited <= within; waited += 300) {
+    for (const words of ['Allow', 'Allow while using the app', '允许', 'السماح']) {
+      const b = await driver.findComponent(ON.text(words, MatchPattern.EQUALS));
+      if (b !== null && b !== undefined) {
+        await b.click();
+        await driver.delayMs(500);
+        return true;
+      }
+    }
+    await driver.delayMs(300);
+  }
+  return false;
+}
+
+/**
+ * Taps the button that says the app's string `name` in `language` when it shows within `within` ms (a dialog's
+ * button, which has no id; a row with the same words is not a button).
+ */
+export async function tapAppText(driver: Driver, name: string, language: string, within: number = 2000): Promise<boolean> {
+  const words = await appStringIn(name, language);
+  const c = await driver.waitForComponent(ON.text(words, MatchPattern.EQUALS).type('Button'), within);
+  if (c === null || c === undefined) {
+    return false;
+  }
+  await c.click();
+  await driver.delayMs(400);
+  return true;
+}
+
+/** Settings › `group` ('privacy', 'sync', 'audio', 'general'): its page, and the scroller to search it with. */
+export async function openSettings(driver: Driver, group: string): Promise<Component> {
+  await (await find(driver, 'openSettings')).click();
+  await (await find(driver, `settingsGroup-${group}`)).click();
+  await find(driver, `settingsPage-${group}`);
+  return await find(driver, 'settingsScroll');
+}
+
+/** The row `id` on the open Settings page, scrolled to; fails the test when the page has none. */
+export async function settingsRow(driver: Driver, id: string): Promise<Component> {
+  const row = await (await find(driver, 'settingsScroll')).scrollSearch(ON.id(id));
+  if (row === null || row === undefined) {
+    throw new Error(`Settings has no ${id}`);
+  }
+  return row;
+}
+
+/** Out of Settings: its close button beside the list, Back from a group's page and the list on a phone. */
+export async function closeSettings(driver: Driver): Promise<void> {
+  for (let i = 0; i < 4 && !await shows(driver, 'newButton'); i++) {
+    if (await shows(driver, 'settingsClose')) {
+      await (await find(driver, 'settingsClose')).click();
+    } else {
+      await driver.pressBack();
+    }
+    await driver.delayMs(400);
+  }
+}
+
+/** The entry module's cache folder, which the app reads too (test files the app takes in, e.g. scan pictures). */
+export async function appCacheFolder(): Promise<string> {
+  const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
+  return ctx.cacheDir;
+}
+
+/** Starts the app again with want parameters of a test's own (`scan.samples`). */
+export async function sendToApp(driver: Driver, parameters: Record<string, Object>): Promise<void> {
+  const want: Want = { bundleName: BUNDLE, abilityName: 'EntryAbility', parameters: parameters };
+  await delegator().startAbility(want);
+  await driver.delayMs(600);
+}

@@ -737,6 +737,8 @@ export struct TasksView {
       InkCheckbox({
         isOn: t.done,
         label: t.text.length > 0 ? t.text : $r('app.string.kn_notebook_checkbox'),
+        // For the flow 9 walk (ohosTest TasksTrashFlow).
+        controlId: `task-${t.text}`,
         onToggle: (on: boolean) => this.setDone(t, on)
       })
         .margin(edges(Spacing.s3, Spacing.s2, 0, 0))
