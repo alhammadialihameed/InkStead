@@ -219,6 +219,8 @@ extension AccessibilityUITests {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed", "-audio.noticeShown", "YES"] + (largest ? Self.largestArguments : [])
+        // EXPERIMENT (b14 AX5 hang, not for main): every Ink animation off, to tell an app animation from XCTest.
+        if largest, language == "en" { app.launchArguments += ["-ui.eink", "YES"] }
         app.launchArguments += UITestLaunch.fresh(language: language)
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
             let buttons = alert.buttons
