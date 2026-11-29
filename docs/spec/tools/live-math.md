@@ -65,3 +65,5 @@ Designs (flow 12, chosen: live math A1, card A1, errors A1, page-menu switch A2)
 | T9 Arabic | `eastern_arabic_digits_and_separators` | | | |
 
 HarmonyOS (local ArkTS tests; not part of the gate): T1, T2, T4 and T5 `InkTools.test` `liveMathSwitchAndAnswers` (the three-way switch, the answer under the line, the names in the recompute toast, an answer kept as ink); T6 the error cards are a screen, on a device.
+
+Variables (T3), ink over other ink (T7), an `=` in prose (T8) and Arabic digits (T9) are read by the core on HarmonyOS too: the core tests in the table cover them.

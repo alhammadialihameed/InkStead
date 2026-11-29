@@ -54,3 +54,5 @@ and the phone failure fixed in #272 (Done off screen on a narrow phone, T3).
 | T8 large text | | `TextBoxUITests.testAtTheLargestTextSizeDoneStaysInView` | `TextBoxToolTest.atTheLargestFontSizeDoneStaysInView` | |
 
 HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `textToolMakesAndOpensBoxes`; T2 `CanvasInput.test` `aFingerTapActsOnObjectsWhateverTheTool`, `inReadModeAFingerTapNeitherEditsNorSelects`; T5 `Canvas.test` `editsTextPerCharacterAndTables`; T6 (core) `each_paragraph_of_a_text_box_takes_its_own_direction`. The format bar and Done (T3), handwriting (T4) and large text (T8) are screens, on a device.
+
+The same render (T7) is the Phase 3 gallery's screenshot comparison.

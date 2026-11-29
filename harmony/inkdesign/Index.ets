@@ -13,7 +13,7 @@ export { FoldRect, InkFold } from './src/main/ets/InkFold';
 // Group 1, Controls.
 export { InkSwitch, InkSwitchLook, InkSwitchRow } from './src/main/ets/controls/InkSwitch';
 export { InkSelection } from './src/main/ets/controls/InkSelection';
-export { InkButton, InkButtonLook, InkButtonVariant } from './src/main/ets/controls/InkButton';
+export { InkButton, InkButtonLook, InkButtonVariant, InkLineIconButton } from './src/main/ets/controls/InkButton';
 export { InkCheckbox, InkCheckboxLook, InkCheckboxRow } from './src/main/ets/controls/InkCheckbox';
 export {
   InkSegment, InkSegmentedControl, InkSegmentedLook, SEGMENTED_MENU_SCALE, segmentsAsMenu
@@ -254,7 +254,10 @@ export {
 } from './src/main/ets/reading/InkEditorPieces';
 export {
   InkExcerpt,
+  InkFormFieldCheck,
   InkFormFieldFrame,
+  InkFormFieldRadio,
+  InkFormFieldText,
   InkGraphCard,
   InkGraphDraw,
   InkGraphKind,
@@ -293,6 +296,7 @@ export {
   InkFlashcard,
   InkQuizOption,
   InkQuizOptionLook,
+  InkQuizAnswerField,
   InkQuizScore,
   InkQuizState,
   InkReviewButton,

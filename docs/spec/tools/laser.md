@@ -45,4 +45,6 @@ Designs: `e2-laser` (tablets, per platform); on phones the laser is in More tool
 | T6 others see it | `collab` awareness tests | | | two simulators on one page: the second shows the pointer (Phase 4, flow 7) |
 | T7 dark page | | `LaserTests.testADarkPageUsesALighterTint` | `CanvasControllerTest.aDarkPageUsesALighterLaserTint` | |
 
-HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `aLaserLoopStaysOpenAndLeavesNothing`, `twoLaserTouchesAreNotJoined`; T2 `Canvas.test` `fadesTheLaserTrail`; T3 `CanvasInput.test` `laserDotModeShowsOnlyTheDot`; T7 `CanvasInput.test` `aDarkPageUsesALighterLaserTint`. Hover (T5) needs a pen that hovers, on a device.
+HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `aLaserLoopStaysOpenAndLeavesNothing`, `twoLaserTouchesAreNotJoined`; T2 `Canvas.test` `fadesTheLaserTrail`; T3 `CanvasInput.test` `laserDotModeShowsOnlyTheDot`; T7 `CanvasInput.test` `aDarkPageUsesALighterLaserTint`.
+
+Hover (T5) needs a pen that hovers, on a device; latency (T4) is measured with pen.md T1, on a device; others seeing the pointer (T6) is the core's `collab` awareness and two devices on one page (Phase 4, flow 7).

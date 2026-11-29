@@ -26,7 +26,7 @@ import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkQuizAnswerField, InkSwitch, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
@@ -603,25 +603,21 @@ export struct QuizRun {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
     } else {
-      TextInput({ text: this.model.typed, placeholder: $r('app.string.study_quiz_your_answer') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .height(56)
-        .fontSize(TypeSize.title)
-        .fontFamily(ReadingFont.REGULAR)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .direction(firstStrongIsRtl(this.model.typed) ? Direction.Rtl : (AppSettings.languageTag().startsWith('ar') &&
-          this.model.typed.length === 0 ? Direction.Rtl : Direction.Ltr))
-        .enabled(this.model.checked === UNCHECKED)
-        .enterKeyType(EnterKeyType.Done)
-        .onChange((v: string) => {
+      InkQuizAnswerField({
+        value: this.model.typed,
+        placeholder: $r('app.string.study_quiz_your_answer'),
+        fontFamily: ReadingFont.REGULAR,
+        rtl: firstStrongIsRtl(this.model.typed) || (AppSettings.languageTag().startsWith('ar') &&
+          this.model.typed.length === 0),
+        available: this.model.checked === UNCHECKED,
+        focusFirst: true,
+        controlId: 'quizAnswer',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.model.typed = v;
-        })
-        .onSubmit(() => this.model.check())
-        .defaultFocus(true)
-        .id('quizAnswer')
+        },
+        onDone: () => this.model.check()
+      })
     }
   }
 

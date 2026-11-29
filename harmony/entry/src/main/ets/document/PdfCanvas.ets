@@ -18,7 +18,9 @@ import { FieldBox, PdfViewController } from './PdfViewController';
 import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
 import { PenPressure } from '../common/PenPressure';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFormFieldFrame, InkPdfFormFieldLook } from 'inkdesign';
+import {
+  InkButton, InkButtonVariant, InkFormFieldCheck, InkFormFieldFrame, InkFormFieldRadio, InkFormFieldText
+} from 'inkdesign';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -1239,68 +1241,54 @@ struct PdfFormField {
     Stack() {
       InkFormFieldFrame({ focused: this.focused, shown: this.shown }) {
         if (this.box.field.kind === 'checkbox') {
-          Checkbox({ name: this.box.field.id, group: '' })
-            .select(this.box.field.value === 'true' || this.box.field.value === 'Yes' || this.box.field.value === 'On')
-            .selectedColor(this.look().mark)
-            .width(this.box.height)
-            .height(this.box.height)
-            .enabled(!this.box.field.readOnly)
-            .onFocus(() => {
-              this.focused = true;
-            })
-            .onBlur(() => {
-              this.focused = false;
-            })
-            .onChange((on: boolean) => this.onValue(this.box.field, on ? 'true' : 'false'))
-            .id(pdfFieldId(this.box.field))
+          InkFormFieldCheck({
+            on: this.box.field.value === 'true' || this.box.field.value === 'Yes' || this.box.field.value === 'On',
+            name: this.box.field.id,
+            boxSize: this.box.height,
+            available: !this.box.field.readOnly,
+            controlId: pdfFieldId(this.box.field),
+            onFocusChange: (focused: boolean) => {
+              this.focused = focused;
+            },
+            onToggle: (on: boolean) => this.onValue(this.box.field, on ? 'true' : 'false')
+          })
         } else if (this.box.field.kind === 'radio') {
-          Radio({ value: this.optionValue(), group: this.box.field.name })
-            .checked(this.box.field.value.length > 0 && this.box.field.value === this.optionValue())
-            .radioStyle({ checkedBackgroundColor: this.look().mark })
-            .width(this.box.height)
-            .height(this.box.height)
-            .enabled(!this.box.field.readOnly)
-            .onFocus(() => {
-              this.focused = true;
-            })
-            .onBlur(() => {
-              this.focused = false;
-            })
-            .onChange((checked: boolean) => {
-              if (checked) {
-                this.onValue(this.box.field, this.optionValue());
-              }
-            })
-            .id(pdfFieldId(this.box.field))
+          InkFormFieldRadio({
+            checked: this.box.field.value.length > 0 && this.box.field.value === this.optionValue(),
+            value: this.optionValue(),
+            group: this.box.field.name,
+            boxSize: this.box.height,
+            available: !this.box.field.readOnly,
+            controlId: pdfFieldId(this.box.field),
+            onFocusChange: (focused: boolean) => {
+              this.focused = focused;
+            },
+            onChecked: () => this.onValue(this.box.field, this.optionValue())
+          })
         } else {
-          TextInput({ text: this.text })
-            .editMenuOptions(aiTextMenu())
-            .width('100%')
-            .height('100%')
-            .fontSize(this.box.fontSize)
+          InkFormFieldText({
+            value: this.text,
+            textSize: this.box.fontSize,
             // The typed text sits on the PDF's white paper, not on the app's surface: the palette's
             // black in every theme (as Android), since the core gives no field text color.
-            .fontColor(Ink.inkBlack)
-            .caretColor(this.look().caret)
-            .padding({ left: 2, right: 2, top: 0, bottom: 0 })
-            .borderRadius(2)
-            .backgroundColor(Color.Transparent)
-            .enabled(!this.box.field.readOnly)
-            .enterKeyType(EnterKeyType.Next)
-            .onChange((value: string) => {
+            textColor: Ink.inkBlack,
+            available: !this.box.field.readOnly,
+            controlId: pdfFieldId(this.box.field),
+            editMenu: aiTextMenu(),
+            onValue: (value: string) => {
               this.text = value;
-            })
-            .onSubmit(() => {
+            },
+            onNext: () => {
               this.onValue(this.box.field, this.text);
               this.onNext(this.box.field);
-            })
-            .onEditChange((editing: boolean) => {
+            },
+            onEditChange: (editing: boolean) => {
               this.focused = editing;
               if (!editing && this.text !== this.box.field.value) {
                 this.onValue(this.box.field, this.text);
               }
-            })
-            .id(pdfFieldId(this.box.field))
+            }
+          })
         }
       }
     }
@@ -1308,10 +1296,6 @@ struct PdfFormField {
     .width(this.box.width)
     .height(this.box.height)
     .accessibilityText(this.box.field.name)
-  }
-
-  private look(): InkPdfFormFieldLook {
-    return InkPdfFormFieldLook.of(inkColors(this.colorMode));
   }
 
   /** The export value of this radio button: the first option, else the field id. */

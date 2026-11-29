@@ -170,6 +170,35 @@ export default function pageTouchTest() {
       expect(m.heldFinger().length).assertEqual(0);
     });
 
+    it('aHundredStillFingersAllBecomeTheHeldFinger', 0, () => {
+      // held-finger.md T6, as core ink::modifier `a_hundred_still_fingers_all_become_modifiers`: with the pen
+      // writing, a finger that trembles a few points stays the held finger, one attempt after another, and
+      // none of them scrolls.
+      const m = new StubTouchModel();
+      let started = 0;
+      let scrolled = 0;
+      for (let k = 0; k < 100; k++) {
+        const t = k * 1000;
+        const x = 200 + k;
+        const y = 300;
+        play(m, [pen(1000 + k, 'down', 100, 100, t)]);
+        const meanings: string[] = [play(m, [finger(k, 'down', x, y, t + 10, 6 + k % 7)])];
+        for (let step = 0; step < 30; step++) {
+          const wobble = (step * 7 + k) % 9 - 4;
+          meanings.push(play(m, [finger(k, 'move', x + wobble, y - wobble / 2, t + 20 + step * 8, 6 + k % 7)]));
+        }
+        if (meanings.every((s: string) => s === 'heldFinger')) {
+          started++;
+        }
+        play(m, [pen(1000 + k, 'up', 300, 100, t + 300)]);
+        if (play(m, [finger(k, 'up', x, y, t + 310, 6 + k % 7)]) === 'scroll') {
+          scrolled++;
+        }
+      }
+      expect(started >= 98).assertTrue();
+      expect(scrolled).assertEqual(0);
+    });
+
     it('aFingerOnItsOwnIsNeverAHeldFinger', 0, () => {
       const m = new StubTouchModel();
       expect(play(m, [finger(1, 'down', 400, 600, 0), finger(1, 'move', 401, 600, 500)])).assertEqual('scroll scroll');
