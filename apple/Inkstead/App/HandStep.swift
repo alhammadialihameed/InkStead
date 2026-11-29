@@ -51,15 +51,11 @@ struct HandStep: View {
                 penRow
                 if Self.isPad, !finger { doubleTapRow }
             }
-            Button(action: onContinue) {
+            // The Button element's primary variant, which draws its own disabled colors (no opacity).
+            InkButton(action: onContinue) {
                 Text("Continue")
-                    .font(.body.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(hand == nil ? colors.outline : colors.accent))
-                    .foregroundStyle(hand == nil ? colors.onSurfaceMuted : colors.onAccent)
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
             .disabled(hand == nil)
             .accessibilityHint(hand == nil ? Text("Tap Left hand or Right hand first. Or Skip, which picks right.") : Text(verbatim: ""))
             .accessibilityIdentifier("onboarding.handNext")
@@ -127,7 +123,7 @@ struct HandStep: View {
                     .allowsHitTesting(false)
                 Spacer()
                 if strokes > 0 {
-                    Button {
+                    InkTapArea {
                         clear += 1
                         strokes = 0
                     } label: {
@@ -136,7 +132,6 @@ struct HandStep: View {
                             .foregroundStyle(colors.accent)
                             .frame(minWidth: Tokens.Size.hitTarget, minHeight: 32)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("Clear the practice strip"))
                     .accessibilityIdentifier("onboarding.clearStrip")
                 }
@@ -161,13 +156,12 @@ struct HandStep: View {
                     .font(.footnote)
                     .foregroundStyle(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
+                InkTapArea {
                     finger = false
                     PenInputSettings.fingerDrawing = "automatic"
                 } label: {
                     Text("Use a pen").font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.plain)
                 .foregroundStyle(colors.accent)
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .accessibilityIdentifier("onboarding.usePen")
@@ -194,13 +188,12 @@ struct HandStep: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("onboarding.penStatus")
                 }
-                Button {
+                InkTapArea {
                     finger = true
                     PenInputSettings.fingerDrawing = "always"
                 } label: {
                     Text("No pen?").font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.plain)
                 .foregroundStyle(colors.accent)
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .accessibilityHint(Text("Write with your finger instead"))
@@ -229,8 +222,8 @@ struct HandStep: View {
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Menu {
-                Picker(selection: $canvas.doubleTapAction) {
+            InkMenuButton {
+                InkPicker(selection: $canvas.doubleTapAction, kind: .inline) {
                     ForEach(Self.doubleTapActions, id: \.self) { Text(verbatim: Self.doubleTapTitle($0)).tag($0) }
                 } label: { EmptyView() }
             } label: {
@@ -293,7 +286,7 @@ private struct HandCard: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: "hand.draw")
                     .font(.title2)
@@ -323,13 +316,17 @@ private struct HandCard: View {
             }
             .padding(Tokens.Spacing.s3)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                .fill(selected ? colors.accentContainer.opacity(0.5) : colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                .strokeBorder(selected ? colors.accent : (suggested ? colors.accent.opacity(0.5) : colors.outline), lineWidth: selected ? 2 : 1))
+            // The one selected look (fill and accent edge); not selected, the outline, in accent on the suggested hand.
+            .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous),
+                         unselectedFill: colors.surfaceRaised)
+            .overlay {
+                if !selected {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                        .strokeBorder(suggested ? colors.accent : colors.outline, lineWidth: 1)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityValue(suggested ? Text("Suggested") : Text(verbatim: ""))
