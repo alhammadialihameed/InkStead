@@ -78,8 +78,8 @@ class PlacesReadersLargeTextRtlTest {
         problems += audit("All notes")
         problems += placesMirrored("All notes")
 
-        // A folder: its breadcrumb reads from the right, All notes first.
-        steps.openItem("Physics")
+        // A folder: its breadcrumb reads from the right, All notes first. All notes lists notes only, so straight in.
+        compose.runOnUiThread { org.inkstead.app.knowledge.KnowledgeNav.go(org.inkstead.app.ui.Place.Folder("Physics")) }
         val crumb = { name: String -> hasText(name) and hasAnyAncestor(hasTestTag("breadcrumb")) }
         compose.waitOrSay("the Physics folder") { compose.onAllNodes(crumb("Physics")).fetchSemanticsNodes().isNotEmpty() }
         problems += audit("a folder")
@@ -96,7 +96,7 @@ class PlacesReadersLargeTextRtlTest {
     }
 
     @Test
-    fun settingsAGroupAndSync() {
+    fun settingsAndAGroup() {
         steps.start("rtl-settings")
         val problems = mutableListOf<String?>()
         steps.openSettings()
@@ -106,11 +106,14 @@ class PlacesReadersLargeTextRtlTest {
         compose.waitOrSay("the Accessibility page") { steps.exists("settingsAnnounceRemote") }
         problems += audit("Settings, Accessibility")
         problems += ScreenAudit.onTheRight(compose, "Settings, Accessibility", "settingsSubPageBack")
-        steps.closeSettings()
-        steps.openSync()
-        problems += audit("Sync")
-        problems += ScreenAudit.onTheRight(compose, "Sync", "settingsSubPageBack")
         assertClean(problems)
+    }
+
+    @Test
+    fun sync() {
+        steps.start("rtl-sync")
+        steps.openSync()
+        assertClean(listOf<String?>() + audit("Sync") + ScreenAudit.onTheRight(compose, "Sync", "settingsSubPageBack"))
     }
 
     @Test
@@ -142,6 +145,16 @@ class PlacesReadersLargeTextRtlTest {
         }
         steps.openItem("Pendulum lab")
         compose.waitForTag("markdownEditor")
+        // The views (Live, Reading, Source) are the Advanced editor's: More › Editor › Advanced first.
+        if (!steps.exists("viewMode") && !steps.existsStarting("view-")) {
+            compose.onNodeWithTag("noteMore").performClick()
+            compose.waitForTag("editorMode")
+            compose.onNodeWithTag("editorMode").performClick()
+            compose.waitForTag("editorModeSheet")
+            compose.onNode(hasText(steps.str(R.string.md_mode_advanced)) and hasAnyAncestor(hasTestTag("editorModeCards"))).performClick()
+            compose.onNodeWithTag("editorModeDone").performClick()
+            compose.waitForTag("formattingBar")
+        }
         val problems = mutableListOf<String?>()
         problems += audit("a note")
         problems += ScreenAudit.onTheRight(compose, "a note", "noteBack")

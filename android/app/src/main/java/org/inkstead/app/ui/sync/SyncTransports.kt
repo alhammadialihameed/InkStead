@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui.sync
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -551,10 +552,12 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             },
             tag = "transport-Lan",
         ) {
+            // Phase 5 audit: the switch is named after its row, so TalkBack says what it turns on.
+            val lanLabel = stringResource(R.string.lan_title)
             InkSwitch(
                 checked = repository.lanEnabled,
                 onCheckedChange = { repository.setLanSync(it) },
-                modifier = Modifier.testTag("lanSwitch"),
+                modifier = Modifier.semantics { contentDescription = lanLabel }.testTag("lanSwitch"),
             )
         }
         peers.forEach { peer ->
