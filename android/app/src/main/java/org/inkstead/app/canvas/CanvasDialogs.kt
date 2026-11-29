@@ -233,46 +233,141 @@ fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit)
     }
 }
 
-/** What to export as PDF (PEN-20): pages, layers and whether tape is shown. */
-data class ExportChoice(val allPages: Boolean, val layerIds: List<String>, val tape: Boolean)
+/**
+ * What to export as PDF (PEN-20): pages, layers and whether tape is shown. [pages] (owner-kept rows, flow 13, Choose
+ * pages…) are page numbers from 1; null with [allPages] false is the page in view.
+ */
+data class ExportChoice(
+    val allPages: Boolean,
+    val layerIds: List<String>,
+    val tape: Boolean,
+    val pages: List<Int>? = null,
+    /** Format: Images (owner-kept rows, flow 13): one PNG per page, every page as it shows, instead of a PDF. */
+    val images: Boolean = false,
+)
+
+/**
+ * "1-3, 5, 8-" in Choose pages… (owner-kept rows, flow 13): page numbers from 1 to [count] in order, each once; an open
+ * end runs to the last page. Null when nothing in it is a page of this notebook.
+ */
+fun parsePageRange(text: String, count: Int): List<Int>? {
+    val out = sortedSetOf<Int>()
+    for (part in text.split(',', ';', '،')) {
+        val p = part.trim()
+        if (p.isEmpty()) continue
+        val dash = p.indexOfAny(charArrayOf('-', '–'))
+        val (from, to) = if (dash < 0) {
+            val n = p.toIntOrNull() ?: continue
+            n to n
+        } else {
+            val a = p.substring(0, dash).trim().ifEmpty { "1" }.toIntOrNull() ?: continue
+            val b = p.substring(dash + 1).trim().ifEmpty { count.toString() }.toIntOrNull() ?: continue
+            minOf(a, b) to maxOf(a, b)
+        }
+        for (n in from.coerceAtLeast(1)..to.coerceAtMost(count)) out += n
+    }
+    return out.toList().takeIf { it.isNotEmpty() }
+}
 
 @Composable
-fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit) {
+fun ExportPdfDialog(
+    state: CanvasState,
+    onDismiss: () -> Unit,
+    pageCount: Int = 1,
+    /** Whether Format: Images is offered (a core with export). */
+    imagesOffered: Boolean = false,
+    onExport: (ExportChoice) -> Unit,
+) {
     val live = state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }
     var all by remember { mutableStateOf(true) }
     var chosen by remember { mutableStateOf(live.filter { it.visible }.map { it.id }.toSet()) }
     var tape by remember { mutableStateOf(true) }
+    // Choose pages… (owner-kept rows, flow 13): a range such as "1-3, 5".
+    var choosing by remember { mutableStateOf(false) }
+    var range by remember { mutableStateOf("") }
+    val picked = if (choosing) parsePageRange(range, pageCount) else null
+    val hidden = live.filter { !it.visible }
+    var images by remember { mutableStateOf(false) }
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_export_pdf)) },
         text = {
             // Scrolls: with many layers (up to 64) the tape option went below the dialog.
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkRadio(selected = all, onClick = { all = true })
-                    Text(stringResource(R.string.cv_export_all_pages))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkRadio(selected = !all, onClick = { all = false })
-                    Text(stringResource(R.string.cv_export_this_page))
-                }
-                if (live.size > 1) {
-                    Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
-                    live.forEach { l ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            InkCheckbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
-                            Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                if (imagesOffered) {
+                    Text(stringResource(R.string.cv_export_format), style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InkRadio(selected = !images, onClick = { images = false })
+                        Text(stringResource(R.string.cv_export_format_pdf))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("exportImages")) {
+                        InkRadio(selected = images, onClick = { images = true })
+                        Text(stringResource(R.string.cv_export_format_images))
+                    }
+                    if (images) {
+                        Text(stringResource(R.string.cv_export_images_note), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+                    } else {
+                        Text(stringResource(R.string.cv_export_pages), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkCheckbox(checked = !tape, onCheckedChange = { tape = !it })
-                    Text(stringResource(R.string.cv_export_hide_tape))
+                if (!images) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InkRadio(selected = all && !choosing, onClick = { all = true; choosing = false })
+                        Text(stringResource(R.string.cv_export_all_pages))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InkRadio(selected = !all && !choosing, onClick = { all = false; choosing = false })
+                        Text(stringResource(R.string.cv_export_this_page))
+                    }
+                    if (pageCount > 1) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("exportChoosePages")) {
+                            InkRadio(selected = choosing, onClick = { choosing = true; all = false })
+                            Text(stringResource(R.string.cv_export_choose_pages))
+                        }
+                        if (choosing) {
+                            InkTextField(
+                                range,
+                                { range = it },
+                                stringResource(R.string.cv_export_pages_field, pageCount),
+                                modifier = Modifier.fillMaxWidth().testTag("exportPageRange"),
+                                placeholder = "1-3, 5",
+                                error = if (range.isNotBlank() && picked == null) stringResource(R.string.cv_export_pages_none, pageCount) else null,
+                            )
+                        }
+                    }
+                    if (live.size > 1) {
+                        Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
+                        // Include hidden layers (owner-kept rows, flow 13): all of them at once.
+                        if (hidden.isNotEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("exportHiddenLayers")) {
+                                InkCheckbox(
+                                    checked = hidden.all { it.id in chosen },
+                                    onCheckedChange = { on -> chosen = if (on) chosen + hidden.map { it.id } else chosen - hidden.map { it.id }.toSet() },
+                                )
+                                Text(stringResource(R.string.cv_export_hidden_layers))
+                            }
+                        }
+                        live.forEach { l ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                InkCheckbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
+                                Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InkCheckbox(checked = !tape, onCheckedChange = { tape = !it })
+                        Text(stringResource(R.string.cv_export_hide_tape))
+                    }
                 }
             }
         },
         confirmButton = {
-            InkButton(stringResource(R.string.cv_export), { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, style = InkButtonStyle.Quiet, enabled = chosen.isNotEmpty() || live.size <= 1)
+            InkButton(
+                stringResource(R.string.cv_export),
+                { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape, pages = picked, images = images)) },
+                style = InkButtonStyle.Quiet,
+                enabled = images || ((chosen.isNotEmpty() || live.size <= 1) && (!choosing || picked != null)),
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )

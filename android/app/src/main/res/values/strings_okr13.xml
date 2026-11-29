@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 13: Export and Other (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="cv_export_choose_pages">Choose pages…</string>
+    <string name="cv_export_pages_field">Pages (1 to %1$d)</string>
+    <string name="cv_export_pages_none">No pages between 1 and %1$d in that.</string>
+    <string name="cv_export_hidden_layers">Include hidden layers</string>
+    <string name="cv_export_format">Format</string>
+    <string name="cv_export_format_pdf">PDF</string>
+    <string name="cv_export_format_images">Images (one PNG per page)</string>
+    <string name="cv_export_images_note">Every page, as it shows now.</string>
+    <string name="cv_export_pages">Pages</string>
+</resources>

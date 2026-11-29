@@ -676,12 +676,39 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 else screen.viewCentre().let { (x, y) -> canvas.addLink(InkRect(x - 80f, y - 10f, 160f, 20f), target, target) }
             },
         )
-        CanvasDialog.Export -> ExportPdfDialog(screen.state, onDismiss = { screen.dialog = CanvasDialog.None }) { choice: ExportChoice ->
+        CanvasDialog.Export -> ExportPdfDialog(
+            screen.state,
+            onDismiss = { screen.dialog = CanvasDialog.None },
+            pageCount = canvas.editor.state.pages.size,
+            imagesOffered = org.inkstead.app.exchange.ExchangeBridge.support != null,
+        ) { choice: ExportChoice ->
             screen.dialog = CanvasDialog.None
+            // Format: Images (owner-kept rows, flow 13): every page as a PNG, through the library's export, then shared.
+            if (choice.images) {
+                val support = org.inkstead.app.exchange.ExchangeBridge.support
+                val lib = canvas.editor.libraryHandle
+                val path = canvas.editor.notebookPath
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                if (support != null) Thread {
+                    val files = runCatching {
+                        val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
+                        support.export(lib, path, org.inkstead.app.exchange.ExportFormat.Png, dir.absolutePath, 300, false).map(::File)
+                    }.getOrNull()
+                    main.post {
+                        if (files.isNullOrEmpty()) onDone(uiResources.getString(R.string.toast_edit_failed)) else org.inkstead.app.ui.shareFiles(context, files)
+                    }
+                }.start()
+                return@ExportPdfDialog
+            }
             val dir = File(context.cacheDir, "export").apply { mkdirs() }
             val name = canvas.editor.state.notebookTitle.ifBlank { "Notebook" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
             val dest = File(dir, "$name.pdf")
-            val pages = if (choice.allPages) canvas.editor.state.pages.map { it.id } else listOf(canvas.editor.state.currentPage.id)
+            val all = canvas.editor.state.pages
+            val pages = when {
+                choice.pages != null -> choice.pages.mapNotNull { all.getOrNull(it - 1)?.id }
+                choice.allPages -> all.map { it.id }
+                else -> listOf(canvas.editor.state.currentPage.id)
+            }
             if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
                 shareFile(context, dest, "application/pdf")
             } else {

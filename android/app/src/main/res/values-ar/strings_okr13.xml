@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 13: Export and Other (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="cv_export_choose_pages">اختيار الصفحات…</string>
+    <string name="cv_export_pages_field">الصفحات (من 1 إلى %1$d)</string>
+    <string name="cv_export_pages_none">لا توجد في ذلك صفحات بين 1 و%1$d.</string>
+    <string name="cv_export_hidden_layers">تضمين الطبقات المخفية</string>
+    <string name="cv_export_format">الصيغة</string>
+    <string name="cv_export_format_pdf">PDF</string>
+    <string name="cv_export_format_images">صور (ملف PNG لكل صفحة)</string>
+    <string name="cv_export_images_note">كل صفحة كما تظهر الآن.</string>
+    <string name="cv_export_pages">الصفحات</string>
+</resources>
