@@ -55,7 +55,7 @@ struct InkBlockDebugScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(CanvasL10n.tr("New block")) { create() }
+                InkBarButton(CanvasL10n.tr("New block")) { create() }
                     .accessibilityIdentifier("inkBlockDebug.new")
             }
         }
@@ -67,7 +67,7 @@ struct InkBlockDebugScreen: View {
             Text(verbatim: block.embed)
             Text(verbatim: block.inkjPath)
             Text(verbatim: block.svgPath)
-            Button(CanvasL10n.tr("Check the SVG")) { svgSize = readSVGSize(block) }
+            InkButton(CanvasL10n.tr("Check the SVG"), variant: .quiet) { svgSize = readSVGSize(block) }
             if let svgSize {
                 Text(verbatim: "SVG: \(svgSize) bytes")
             }

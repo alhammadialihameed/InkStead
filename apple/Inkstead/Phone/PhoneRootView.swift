@@ -74,7 +74,7 @@ struct PhoneRootView: View {
                         .toolbar {
                             // M6: todo.txt and calendar.txt from the Tasks tab.
                             ToolbarItem(placement: .topBarTrailing) {
-                                Menu {
+                                InkMenuButton {
                                     NavigationLink { KnowledgePlaceScreen(place: KnowledgePlace.todo) } label: {
                                         KLabel("todo.txt", systemImage: "text.badge.checkmark")
                                     }
@@ -159,7 +159,7 @@ struct PhoneRootView: View {
 
     private var settingsItem: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button {
+            InkBarButton {
                 showsSettings = true
             } label: {
                 Label("Settings", systemImage: "gearshape")
@@ -210,8 +210,7 @@ struct TodayView: View {
                             .accessibilityAddTraits(.isHeader)
                         LazyVStack(spacing: 0) {
                             ForEach(items) { entry in
-                                Button { store.open(entry, from: L10n.tr("Today")) } label: { EntryRow(entry: entry) }
-                                    .buttonStyle(.plain)
+                                InkTapArea { store.open(entry, from: L10n.tr("Today")) } label: { EntryRow(entry: entry) }
                                     .accessibilityIdentifier("today.item")
                                 if entry.id != items.last?.id { Divider() }
                             }
@@ -370,7 +369,7 @@ struct NotesHomeView: View {
                 .accessibilityIdentifier("notes.search")
             }
             ToolbarItem(placement: .topBarLeading) {
-                Button {
+                InkBarButton {
                     store.showsQuickSwitcher = true
                 } label: {
                     Label("Quick switcher", systemImage: "rectangle.stack")
