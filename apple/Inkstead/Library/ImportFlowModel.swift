@@ -594,9 +594,14 @@ final class ImportRun {
             total = work.count
             canStop = work.count > 1
             var folder = parent
+            /// The "Imported from X" folder this run made, if it did: left out again when nothing came into it.
+            var madeFolder: String?
             if app.makesFolder, !work.isEmpty {
                 let name = L10n.tr("Imported from \(app.name)")
-                if let made = try? backend.createFolder(in: parent, name: name) { folder = made.path }
+                if let made = try? backend.createFolder(in: parent, name: name) {
+                    folder = made.path
+                    madeFolder = made.path
+                }
             }
             var notebooks: [NotebookImportReport] = []
             var files: [LibraryEntry] = []
@@ -688,11 +693,27 @@ final class ImportRun {
                 done += 1
                 store.changed()
             }
+            // Nothing came over (flow 1, import-error): no empty "Imported from X" folder is left behind; the
+            // report says "Nothing came over." and points at the folder Import was opened in.
+            if let made = madeFolder, Self.discardIfEmpty(made, backend: backend) {
+                folder = parent
+                store.changed()
+            }
             let summary = ImportSummary.make(
                 app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed
             )
             finish(summary, store: store, onFinish: onFinish)
         }
+    }
+
+    /// Removes the folder `path` when it holds nothing: the folder an import made before any item came in. Trashed
+    /// and then removed from the trash, since it never held anything. True when it went.
+    @discardableResult
+    static func discardIfEmpty(_ path: String, backend: LibraryBackend) -> Bool {
+        guard !path.isEmpty, let children = try? backend.listFolder(path, sort: SortSpec()), children.isEmpty,
+              let trashed = try? backend.trash(path) else { return false }
+        try? backend.deleteTrash(id: trashed.id)
+        return true
     }
 
     /// The folder for `sub` (a folder inside a picked backup folder) in
@@ -763,6 +784,11 @@ final class ImportRun {
                 exchange.append(report)
                 done = max(done, total)
                 pages = report.notes + report.notebooks
+                // Nothing came over from the account: the folder the core made for it goes again.
+                if report.notes + report.notebooks == 0, report.folder != parent,
+                   Self.discardIfEmpty(report.folder, backend: backend) {
+                    break
+                }
                 if let entry = try? backend.item(report.folder) { arrived.append(entry) }
             case .failure(let error):
                 failed.append(error.localizedDescription)
