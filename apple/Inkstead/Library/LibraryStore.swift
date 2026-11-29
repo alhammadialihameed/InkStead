@@ -317,6 +317,10 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.epubReader") {
                 DemoContent.seedEpubReader(backend)
             }
+            // The UI tests of encrypted notes and locked notebooks (StatesEncryptedUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.encrypted") {
+                DemoContent.seedEncrypted(backend)
+            }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
             // device (docs/perf/measuring.md).
