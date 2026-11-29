@@ -889,6 +889,13 @@ struct PDFReaderView: View {
                 Label("Export as PDF…", systemImage: "arrow.up.doc")
             }
             .accessibilityIdentifier("pdf.more.export")
+            // Flow 13, share menu: a link that opens this PDF at this page from anywhere.
+            InkMenuItemButton {
+                if ItemLink.copy(path: model.path, pageID: String(model.currentPage)) { model.toast = ItemLink.copiedMessage }
+            } label: {
+                Label { Text(exportKept: "Copy link") } icon: { Image(systemName: "link") }
+            }
+            .accessibilityIdentifier("pdf.more.copyLink")
             if model.hasHistory {
                 InkMenuItemButton {
                     model.flushSaves()

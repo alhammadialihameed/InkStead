@@ -58,31 +58,64 @@ final class ExchangeController {
         let token = UUID()
         exporting = token
         Task {
-            let result: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
-                if STLTestState.isOn(.exportFails) {
-                    // UI tests: the progress card for a moment, then a failure (flow 13 `export-progress`).
-                    try? await Task.sleep(for: .seconds(3))
-                    return .failure(CocoaError(.fileWriteOutOfSpace))
-                }
-                do {
-                    let dir = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
-                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let files = try backend.export(path, as: format, to: dir.path(percentEncoded: false), dpi: 300, withHistory: withHistory)
-                    return .success(files.map { URL(fileURLWithPath: $0) })
-                } catch {
-                    return .failure(error)
-                }
-            }.value
+            let result = await Self.run(path, as: format, withHistory: withHistory, backend: backend)
             // Cancelled: the files are left in the temporary folder, unused.
             guard exporting == token else { return }
             exporting = nil
             busy = nil
             switch result {
             case .success(let urls): share = SharedFiles(urls: urls)
-            case .failure(let error): store.errorMessage = error.localizedDescription
+            case .failure(let error):
+                if withHistory {
+                    // Settings › Export the whole library: the library's toast is under the settings, so the
+                    // error shows on top there.
+                    store.errorMessage = error.localizedDescription
+                } else {
+                    reportFailure(path, as: format, error: error, store: store)
+                }
             }
         }
+    }
+
+    /// Flow 13, Errors: "1 item failed" with View list; Try these again exports the item once more and, when it
+    /// works, offers the files once the list has gone.
+    private func reportFailure(_ path: String, as format: ExportFormat, error: Error, store: LibraryStore) {
+        let name = path.isEmpty ? XKL.tr("All notes") : LibraryPath.lastComponent(path)
+        let item = FailedBatch.Item(name: name, reason: error.localizedDescription) { [weak self, weak store] in
+            guard let backend = store?.backend as? ExchangeBackend else { return error.localizedDescription }
+            switch await Self.run(path, as: format, withHistory: false, backend: backend) {
+            case .success(let urls):
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(700))
+                    self?.share = SharedFiles(urls: urls)
+                }
+                return nil
+            case .failure(let again):
+                return again.localizedDescription
+            }
+        }
+        FailedExports.report(FailedBatch(items: [item]), store: store)
+    }
+
+    /// The export itself, off the main thread, into a new temporary folder.
+    private nonisolated static func run(_ path: String, as format: ExportFormat, withHistory: Bool,
+                                        backend: ExchangeBackend) async -> Result<[URL], Error> {
+        await Task.detached(priority: .userInitiated) {
+            if STLTestState.isOn(.exportFails) {
+                // UI tests: the progress card for a moment, then a failure (flow 13 `export-progress`).
+                try? await Task.sleep(for: .seconds(3))
+                return .failure(CocoaError(.fileWriteOutOfSpace))
+            }
+            do {
+                let dir = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let files = try backend.export(path, as: format, to: dir.path(percentEncoded: false), dpi: 300, withHistory: withHistory)
+                return .success(files.map { URL(fileURLWithPath: $0) })
+            } catch {
+                return .failure(error)
+            }
+        }.value
     }
 
     /// Stops waiting for the export: the card goes and nothing is shared.

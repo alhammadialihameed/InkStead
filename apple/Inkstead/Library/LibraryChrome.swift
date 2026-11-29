@@ -312,6 +312,22 @@ private struct LibraryChrome: ViewModifier {
             }
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
+            // UI tests (flow 13, Copy details): `-test.storeError <text>` shows that error once the library is up.
+            .task(id: store.isLoaded) {
+                #if DEBUG
+                if store.isLoaded, let text = UserDefaults.standard.string(forKey: "test.storeError") {
+                    UserDefaults.standard.removeObject(forKey: "test.storeError")
+                    store.errorMessage = text
+                }
+                // Flow 13, Errors: `-test.failedExport <name>` reports an export of that item that failed; its Try
+                // these again works.
+                if store.isLoaded, let name = UserDefaults.standard.string(forKey: "test.failedExport") {
+                    UserDefaults.standard.removeObject(forKey: "test.failedExport")
+                    FailedExports.report(FailedBatch(items: [FailedBatch.Item(name: name, reason: "Test reason") { nil }]),
+                                         store: store)
+                }
+                #endif
+            }
             // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
             .inkAlert(
                 Text("Something went wrong"),
@@ -320,7 +336,13 @@ private struct LibraryChrome: ViewModifier {
                     set: { if !$0 { store.errorMessage = nil } }
                 ),
                 message: Text(verbatim: store.errorMessage ?? ""),
-                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+                actions: [
+                    // Flow 13: the error with the app's version and the time, for a message to support.
+                    InkAlertAction(Text(exportKept: "Copy details")) { [message = store.errorMessage ?? ""] in
+                        ErrorDetails.copy(message)
+                    },
+                    InkAlertAction(Text("OK"), role: .cancel),
+                ]
             )
             .inkAlert(
                 Text(verbatim: NotebookImportL10n.tr("Notebook imported")),

@@ -358,55 +358,137 @@ struct LinkedFromSheet: View {
 
 struct ExportSheet: View {
     let model: NotebookEditorModel
-    @State private var allPages = true
+
+    /// Flow 13: the pages a PDF or the images take.
+    enum PageChoice: Hashable { case all, current, chosen }
+    /// Flow 13: a PDF, or one PNG per page (the library's PNG export, kept to the chosen pages).
+    enum Format: Hashable { case pdf, images }
+
+    /// What the result was made with: changing any of it asks for a new file.
+    private struct Options: Equatable {
+        var format: Format
+        var pages: [String]
+        var layers: Set<String>
+        var tape: Bool
+    }
+
+    @State private var format = Format.pdf
+    @State private var pageChoice = PageChoice.all
+    @State private var chosenPages: Set<String> = []
     @State private var chosenLayers: Set<String> = []
+    @State private var hiddenLayers = false
     @State private var tape = true
-    @State private var result: URL?
+    @State private var result: [URL] = []
+    @State private var making = false
+    @State private var failure: String?
+    /// Flow 13, Errors: what failed in the last Make, with View list.
+    @State private var failed: FailedBatch?
     @Environment(\.dismiss) private var dismiss
 
+    /// `pageChoice`: the pages chosen to begin with (Export this page… starts on This page).
+    init(model: NotebookEditorModel, pageChoice: PageChoice = .all) {
+        self.model = model
+        _pageChoice = State(initialValue: pageChoice)
+    }
+
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
+    private var hiddenLayerIDs: [String] { liveLayers.filter { !$0.visible }.map(\.id) }
+    /// The layers the list offers: the hidden ones only with Include: Hidden layers on.
+    private var listedLayers: [InkLayer] { hiddenLayers ? liveLayers : liveLayers.filter(\.visible) }
+    /// Images come from the library's PNG export of the saved notebook.
+    private var canMakeImages: Bool { model.library is ExchangeBackend && !model.notebookPath.isEmpty }
+
+    private var pageIDs: [String] {
+        switch pageChoice {
+        case .all: model.pages.map(\.id)
+        case .current: [model.currentPage?.id].compactMap { $0 }
+        case .chosen: model.pages.map(\.id).filter { chosenPages.contains($0) }
+        }
+    }
+
+    private var options: Options {
+        Options(format: format, pages: pageIDs, layers: chosenLayers, tape: tape)
+    }
+
+    private var canMake: Bool {
+        guard !pageIDs.isEmpty, !making else { return false }
+        return format == .images || !(liveLayers.count > 1 && chosenLayers.isEmpty)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                InkPicker(selection: $allPages) {
-                    Text(canvas: "All pages").tag(true)
-                    Text(canvas: "This page").tag(false)
+                if canMakeImages {
+                    InkPicker(selection: $format, kind: .segmented) {
+                        Text(exportKept: "PDF").tag(Format.pdf)
+                        Text(exportKept: "Images (one PNG per page)").tag(Format.images)
+                    } label: {
+                        Text(exportKept: "Format")
+                    }
+                    .accessibilityIdentifier("export.format")
+                }
+                InkPicker(selection: $pageChoice) {
+                    Text(canvas: "All pages").tag(PageChoice.all)
+                    Text(canvas: "This page").tag(PageChoice.current)
+                    Text(exportKept: "Choose pages…").tag(PageChoice.chosen)
                 } label: {
                     Text(canvas: "Pages")
                 }
-                if liveLayers.count > 1 {
-                    Section {
-                        ForEach(liveLayers) { layer in
-                            InkToggle(isOn: Binding(
-                                get: { chosenLayers.contains(layer.id) },
-                                set: { on in if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) } }
-                            )) {
-                                Text(verbatim: layer.displayName)
+                .accessibilityIdentifier("export.pages")
+                if pageChoice == .chosen {
+                    pagesSection
+                }
+                if format == .pdf {
+                    if listedLayers.count > 1 {
+                        Section {
+                            ForEach(listedLayers) { layer in
+                                InkToggle(isOn: Binding(
+                                    get: { chosenLayers.contains(layer.id) },
+                                    set: { on in if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) } }
+                                )) {
+                                    Text(verbatim: layer.displayName)
+                                }
                             }
+                        } header: {
+                            Text(canvas: "Layers")
+                        }
+                    }
+                    Section {
+                        InkToggle(isOn: $tape) { Text(canvas: "Include tape") }
+                        if !hiddenLayerIDs.isEmpty {
+                            InkToggle(isOn: Binding(get: { hiddenLayers }, set: { setHiddenLayers($0) })) {
+                                Text(exportKept: "Hidden layers")
+                            }
+                            .accessibilityIdentifier("export.hiddenLayers")
                         }
                     } header: {
-                        Text(canvas: "Layers")
+                        Text(exportKept: "Include")
                     }
                 }
-                InkToggle(isOn: $tape) { Text(canvas: "Include tape") }
+                if let failed, !failed.items.isEmpty {
+                    failedSection(failed)
+                }
                 Section {
-                    if let result {
-                        ShareLink(item: result) {
-                            Label { Text(canvas: "Share PDF") } icon: { Image(systemName: "square.and.arrow.up") }
-                        }
+                    if !result.isEmpty {
+                        shareButton
                     } else {
-                        InkButton(CanvasL10n.tr("Make PDF"), variant: .quiet) {
-                            let pages = allPages ? model.pages.map(\.id) : [model.currentPage?.id].compactMap { $0 }
-                            result = model.exportPDF(pageIDs: pages, layerIDs: Array(chosenLayers), tape: tape)
+                        InkButton(variant: .quiet) {
+                            make()
+                        } label: {
+                            makeLabel
                         }
-                        .disabled(liveLayers.count > 1 && chosenLayers.isEmpty)
+                        .disabled(!canMake)
+                        .accessibilityIdentifier("export.make")
                     }
                 } footer: {
-                    Text(canvas: "The outline becomes the PDF's bookmarks.")
+                    if format == .pdf {
+                        Text(canvas: "The outline becomes the PDF's bookmarks.")
+                    } else {
+                        Text(exportKept: "Each image shows the page's visible layers, with tape.")
+                    }
                 }
             }
-            .navigationTitle(CanvasL10n.tr("Export as PDF"))
+            .navigationTitle(format == .pdf ? CanvasL10n.tr("Export as PDF") : XKL.tr("Export as images"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -416,7 +498,144 @@ struct ExportSheet: View {
         }
         .onAppear {
             chosenLayers = Set(liveLayers.filter(\.visible).map(\.id))
+            chosenPages = Set([model.currentPage?.id].compactMap { $0 })
         }
+        .onChange(of: options) { _, _ in
+            result = []
+            failed = nil
+        }
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+            message: Text(verbatim: failure ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
+    }
+
+    /// Flow 13, Errors: "1 item failed" with View list (its reason, Copy details, Try these again).
+    private func failedSection(_ batch: FailedBatch) -> some View {
+        Section {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Text(verbatim: batch.summary)
+                    .accessibilityIdentifier("export.failed")
+                Spacer(minLength: Tokens.Spacing.s2)
+                InkButton(variant: .quiet) {
+                    FailedExports.present(batch)
+                } label: {
+                    Text(exportKept: "View list")
+                }
+                .accessibilityIdentifier("export.failed.viewList")
+            }
+        }
+    }
+
+    /// Choose pages…: every page with a check box, the current one ticked to begin with.
+    private var pagesSection: some View {
+        Section {
+            ForEach(model.pages) { page in
+                InkToggle(isOn: Binding(
+                    get: { chosenPages.contains(page.id) },
+                    set: { on in if on { chosenPages.insert(page.id) } else { chosenPages.remove(page.id) } }
+                ), kind: .checkbox) {
+                    Text(verbatim: CanvasL10n.format("Page %lld", page.index + 1))
+                }
+                .accessibilityIdentifier("export.page")
+            }
+        } header: {
+            Text(verbatim: XKL.tr("\(pageIDs.count) of \(model.pages.count) pages"))
+                .accessibilityIdentifier("export.pageCount")
+        }
+    }
+
+    @ViewBuilder
+    private var makeLabel: some View {
+        switch (format, making) {
+        case (.pdf, _): Text(canvas: "Make PDF")
+        case (.images, false): Text(exportKept: "Make images")
+        case (.images, true): Text(exportKept: "Making images…")
+        }
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        if format == .pdf, let pdf = result.first {
+            ShareLink(item: pdf) {
+                Label { Text(canvas: "Share PDF") } icon: { Image(systemName: "square.and.arrow.up") }
+            }
+            .accessibilityIdentifier("export.share")
+        } else {
+            ShareLink(items: result) {
+                Label { Text(exportKept: "Share images") } icon: { Image(systemName: "square.and.arrow.up") }
+            }
+            .accessibilityIdentifier("export.share")
+        }
+    }
+
+    /// Include: Hidden layers adds the hidden layers to the Layers choice, or takes them out again.
+    private func setHiddenLayers(_ on: Bool) {
+        hiddenLayers = on
+        if on {
+            chosenLayers.formUnion(hiddenLayerIDs)
+        } else {
+            chosenLayers.subtract(hiddenLayerIDs)
+        }
+    }
+
+    private func make() {
+        failed = nil
+        switch format {
+        case .pdf:
+            result = model.exportPDF(pageIDs: pageIDs, layerIDs: Array(chosenLayers), tape: tape).map { [$0] } ?? []
+        case .images:
+            makeImages()
+        }
+    }
+
+    /// The library's PNG export renders every page of the saved notebook in page order (one file per page); the
+    /// files of the chosen pages are kept. A failure goes to the failed list, whose Try these again makes them again.
+    private func makeImages() {
+        guard model.library is ExchangeBackend else { return }
+        let pages = pageIDs
+        model.flushSaves()
+        making = true
+        Task {
+            let outcome = await images(of: pages)
+            making = false
+            switch outcome {
+            case .success(let urls):
+                result = urls
+            case .failure(let error):
+                failed = FailedBatch(items: [FailedBatch.Item(name: model.title, reason: error.userMessage) {
+                    model.flushSaves()
+                    switch await images(of: pages) {
+                    case .success(let urls):
+                        result = urls
+                        return nil
+                    case .failure(let again):
+                        return again.userMessage
+                    }
+                }])
+            }
+        }
+    }
+
+    private func images(of pages: [String]) async -> Result<[URL], Error> {
+        guard let exchange = model.library as? ExchangeBackend else { return .failure(CocoaError(.featureUnsupported)) }
+        let path = model.notebookPath
+        let wanted = Set(pages)
+        let indexes = Set(model.pages.filter { wanted.contains($0.id) }.map(\.index))
+        let backend = UncheckedSendable(exchange)
+        return await Task.detached(priority: .userInitiated) {
+            do {
+                let dir = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let files = try backend.value.export(path, as: .png, to: dir.path(percentEncoded: false), dpi: 300, withHistory: false)
+                return .success(files.enumerated().filter { indexes.contains($0.offset) }.map { URL(fileURLWithPath: $0.element) })
+            } catch {
+                return .failure(error)
+            }
+        }.value
     }
 }
 

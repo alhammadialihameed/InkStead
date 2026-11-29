@@ -341,6 +341,9 @@ private struct VersionPreview: View {
     @State private var confirmsRestore = false
     @State private var naming = false
     @State private var nameText = ""
+    /// Flow 13, Make a copy: the new note, for the alert that says where it is.
+    @State private var copied: LibraryEntry?
+    @State private var copyFailure: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -356,6 +359,18 @@ private struct VersionPreview: View {
         }
         .background(colors.surface)
         .task(id: showsChanges) { await load() }
+        .inkAlert(
+            Text(exportKept: "Copy made"),
+            isPresented: Binding(get: { copied != nil }, set: { if !$0 { copied = nil } }),
+            message: Text(verbatim: XKL.tr("“\(copied?.name ?? "")” is in the same folder as the original.")),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { copyFailure != nil }, set: { if !$0 { copyFailure = nil } }),
+            message: Text(verbatim: copyFailure ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .inkAlert(
             Text(history: "Restore this version?"),
             isPresented: $confirmsRestore,
@@ -419,6 +434,17 @@ private struct VersionPreview: View {
                     InkMenuItemButton(Text(history: "Name version…"), systemImage: "tag") {
                         nameText = version.name ?? ""
                         naming = true
+                    }
+                    // Flow 13: this version as a new item next to the original (notes; see VersionCopying).
+                    if let copier = source as? VersionCopying {
+                        InkMenuItemButton(Text(exportKept: "Make a copy"), systemImage: "plus.square.on.square") {
+                            do {
+                                copied = try copier.makeCopy(of: version)
+                            } catch {
+                                copyFailure = error.userMessage
+                            }
+                        }
+                        .accessibilityIdentifier("history.makeCopy")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")

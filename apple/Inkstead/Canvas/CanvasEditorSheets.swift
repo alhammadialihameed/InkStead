@@ -85,6 +85,8 @@ struct CanvasEditorSheets: ViewModifier {
                             .presentationDetents(detents([.medium, .large]))
                     case .export:
                         ExportSheet(model: model)
+                    case .exportPage:
+                        ExportSheet(model: model, pageChoice: .current)
                     case .restyle:
                         RestyleSheet(model: model)
                             .presentationDetents(detents([.medium]))

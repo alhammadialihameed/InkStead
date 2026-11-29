@@ -881,6 +881,8 @@ private struct MarkdownTitleBar: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Flow 13: Copy link's toast.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
     @State private var aiState = AIState()
 
     /// The views as a menu on a phone and at the accessibility text sizes,
@@ -998,6 +1000,11 @@ private struct MarkdownTitleBar: View {
                 InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
                 InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
                 ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
+                // Flow 13, share menu: a link that opens this note from anywhere.
+                InkMenuItemButton(Text(exportKept: "Copy link"), systemImage: "link") {
+                    if ItemLink.copy(path: model.path) { store?.show(ItemLink.copiedMessage) }
+                }
+                .accessibilityIdentifier("markdown.copyLink")
                 Divider()
                 InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
                 InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }

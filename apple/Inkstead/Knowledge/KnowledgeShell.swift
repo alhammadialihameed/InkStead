@@ -435,15 +435,22 @@ final class KnowledgeActions {
         case newBase(parent: String)
         case newChecklist(parent: String)
         case tasks
+        /// Flow 13: `inkstead://open?path=…&page=…&line=…`, a copied link to an item (ItemLink).
+        case openItem(path: String, pageID: String?, line: Int?)
     }
 
     var request: Request?
     /// Bumped by `inkstead://tasks`; the shells show the Tasks place.
     var tasksRevision = 0
 
-    /// `inkstead://capture?kind=note&via=widget`, `inkstead://daily`, `inkstead://tasks`.
+    /// `inkstead://capture?kind=note&via=widget`, `inkstead://daily`, `inkstead://tasks`,
+    /// `inkstead://open?path=…` (flow 13, Copy link).
     func handle(_ url: URL) -> Bool {
         guard url.scheme == "inkstead" else { return false }
+        if let target = ItemLink.target(of: url) {
+            request = .openItem(path: target.path, pageID: target.pageID, line: target.line)
+            return true
+        }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         switch url.host() {
@@ -640,6 +647,17 @@ private struct KnowledgeChrome: ViewModifier {
         actions.request = nil
         // The next request waiting for the unlock, once this one is handled.
         defer { WaitingRequests.shared.handOn() }
+        if case .openItem(let path, let pageID, let line) = request {
+            // Flow 13: a copied link. While the app lock is on it waits for the unlock; an item that has gone
+            // shows the store's "no longer in the library".
+            if KnowledgeLockGate.step(for: request, lockedNow: AppLockController.shared.isLockedNow,
+                                      capturesWhileLocked: false) == .waitForUnlock {
+                WaitingRequests.shared.add(.openNote(path))
+                return
+            }
+            store.open(path: path, line: line, pageID: pageID)
+            return
+        }
         guard let knowledge = store.backend?.knowledge else { return }
         do {
             switch request {
@@ -669,6 +687,8 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 if step != .captureLocked {
                     store.open(entry, from: KL.tr("Quick note"))
+                    // Flow 13: where it was saved, with Move to… to file it right away.
+                    QuickCaptureFiling.offer(entry, store: store)
                 } else if lock.isLocked {
                     lock.capture = entry
                 } else {
@@ -703,6 +723,8 @@ private struct KnowledgeChrome: ViewModifier {
                 store.open(entry)
             case .tasks:
                 actions.tasksRevision += 1
+            case .openItem:
+                break
             }
         } catch {
             store.errorMessage = error.userMessage

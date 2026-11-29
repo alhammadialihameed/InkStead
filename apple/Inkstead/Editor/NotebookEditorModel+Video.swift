@@ -64,6 +64,8 @@ extension NotebookEditorModel {
             return
         }
         stopVideo()
+        // A video still in Picture in Picture from a page that closed stops: one video plays at a time.
+        VideoPictureInPictureKeeper.shared.stopAll()
         let url = URL(fileURLWithPath: notebookCanvas.assetPath(video.src))
         let origin = canvas.pageView.origin
         let playback = VideoPlayback(objectID: object.id, url: url, frame: object.rect.offsetBy(dx: -origin.x, dy: -origin.y),
@@ -75,9 +77,14 @@ extension NotebookEditorModel {
         playback.play(from: seconds)
     }
 
-    /// Stops the video playing on the page, when leaving the page or the notebook.
+    /// Stops the video playing on the page, when leaving the page or the notebook. One in Picture in Picture plays
+    /// on there (flow 13) until Picture in Picture ends.
     func stopVideo() {
-        videoPlayback?.stop()
+        if let playing = videoPlayback, playing.isInPictureInPicture {
+            VideoPictureInPictureKeeper.shared.keep(playing)
+        } else {
+            videoPlayback?.stop()
+        }
         videoPlayback = nil
         try? board?.setVideoPlaying(nil, atMs: 0)
     }
