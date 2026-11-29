@@ -890,27 +890,33 @@ struct ImportReportView: View {
     /// The report as a text file, written when the report shows, for Save full report.
     @State private var reportURL: URL?
     @State private var unlockHelp: String?
+    @State private var showsHowTo = false
 
     var body: some View {
         // Done stays in the bar while the findings scroll.
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        top
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                            let columns = typeSize.isAccessibilitySize ? 1 : 3
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                                ForEach(summary.tiles) { tile in
-                                    CountTile(value: tile.value, label: tile.label, large: true)
+                if summary.isTotalFailure {
+                    // Flow 1 `import-error`: nothing could be read.
+                    ImportFailedView(summary: summary, onHowTo: { showsHowTo = true }, onChooseAnother: chooseAnother)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            top
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                                let columns = typeSize.isAccessibilitySize ? 1 : 3
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
+                                    ForEach(summary.tiles) { tile in
+                                        CountTile(value: tile.value, label: tile.label, large: true)
+                                    }
                                 }
+                                issues
                             }
-                            issues
+                            .padding(EdgeInsets(top: 18, leading: 24, bottom: 18, trailing: 24))
                         }
-                        .padding(EdgeInsets(top: 18, leading: 24, bottom: 18, trailing: 24))
                     }
+                    actions
                 }
-                actions
             }
             .background(colors.surfaceRaised)
             .navigationTitle(Text("Import report"))
@@ -922,7 +928,10 @@ struct ImportReportView: View {
                 }
             }
         }
-        .task { writeReport() }
+        .task { if !summary.isTotalFailure { writeReport() } }
+        .sheet(isPresented: $showsHowTo) {
+            HowToExportView().inkThemed()
+        }
         .storeErrorAlert(store)
         .inkAlert(
             Text("How to unlock"),
@@ -930,6 +939,20 @@ struct ImportReportView: View {
             message: Text(verbatim: unlockHelp ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
+    }
+
+    /// "Choose another file": back to the start of the import sheet, or the sheet anew where the report came from
+    /// the toolbar's menu.
+    private func chooseAnother() {
+        if store.importRun?.summary?.id == summary.id {
+            store.importRun = nil
+        } else {
+            onClose()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                store.openImport(into: "")
+            }
+        }
     }
 
     private func perform(_ action: ImportSummary.Action) {

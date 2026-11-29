@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 
 // The library's "New" entries of M4 (whiteboard PAG-13, planner PAG-22), the
 // planner builder and the planner's calendar menu.
@@ -264,7 +265,17 @@ struct PlannerCalendarMenu: View {
             InkToggle(isOn: Binding(get: { shows }, set: { on in setShows(on) }), kind: .menuItem) {
                 Text(canvas: "Show appointments")
             }
-            if shows {
+            if shows, PlannerCalendar.shared.wasAsked, !PlannerCalendar.shared.isAuthorized {
+                // Flow 2 `e2-planner-nocal`: no calendars to list, and the way to turn access on.
+                Section {
+                    InkMenuItemButton(Text(statesLib: "Open Settings"), systemImage: "gear") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .accessibilityIdentifier("planner.calendar.openSettings")
+                } header: {
+                    Text(statesLib: "Calendar access is off. Turn on Calendars for Inkstead in Settings to see your events here.")
+                }
+            } else if shows {
                 let chosen = Set(settings.plannerCalendars(model.notebookID))
                 ForEach(PlannerCalendar.shared.calendars()) { calendar in
                     InkToggle(isOn: Binding(
@@ -289,7 +300,10 @@ struct PlannerCalendarMenu: View {
         }
         if on, !PlannerCalendar.shared.isAuthorized {
             PlannerCalendar.shared.requestAccess { granted in
-                if granted { apply() } else {
+                // Without access it stays on, so the menu says how to turn access on (`e2-planner-nocal`); the
+                // planner goes on without events.
+                apply()
+                if !granted {
                     model.toast = EditorToast(message: CanvasL10n.tr("Inkstead can't read your calendar. You can allow it in Settings."))
                 }
             }

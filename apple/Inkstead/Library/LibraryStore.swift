@@ -279,7 +279,7 @@ final class LibraryStore {
                 // A new library on this iPad starts with the sample notebook;
                 // a picked folder or a shared library never gets it (UI-15).
                 if !sharedOpen, LibraryPlace.folder == nil, CoreBridge.isLinked,
-                   !ProcessInfo.processInfo.arguments.contains("-demo.seed") {
+                   !ProcessInfo.processInfo.arguments.contains("-demo.seed"), !SLBTestState.isOn(.emptyLibrary) {
                     sample = SampleNotebook.install(in: LibraryPlace.deviceURL, language: AppSettings.shared.languageCode)
                 }
                 backend = try Perf.measure("launch: open library") {
@@ -316,6 +316,10 @@ final class LibraryStore {
             // The UI tests of the ePub reader (EpubReaderUITests).
             if ProcessInfo.processInfo.arguments.contains("-demo.epubReader") {
                 DemoContent.seedEpubReader(backend)
+            }
+            // The import report states of flow 1 (StatesLibraryEditorUITests).
+            if SLBTestState.isOn(.importFailed) || SLBTestState.isOn(.importPartly) {
+                showTestImportReport(backend)
             }
             #endif
             // Performance runs: the same 50 pages of handwriting on every

@@ -35,13 +35,12 @@ struct NotebookEditorScreen: View {
                 }
                 .background(colors.surface)
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(colors.surface)
+                // Flow 2 `e2-loading`, only after 400 ms so a quick open never flashes.
+                EditorLoadingView(title: notebook.title)
             }
         }
         .task {
-            guard model == nil, failure == nil else { return }
+            guard model == nil, failure == nil, !SLBTestState.isOn(.editorLoading) else { return }
             Perf.begin(Perf.Mark.openNotebook)
             defer { Perf.endAtNextFrame(Perf.Mark.openNotebook) }
             do {

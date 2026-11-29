@@ -274,6 +274,14 @@ struct ImportSummary: Identifiable {
     var count: Int
     var tiles: [Tile]
     var issues: [Issue]
+    /// The picked files that could not be read at all.
+    var failedNames: [String] = []
+    /// Why nothing could be read, when it is not about one file (a OneNote account).
+    var failedReason: String?
+
+    /// Flow 1 `import-error`: nothing came over and something could not be read; the report says so instead of
+    /// "0 items are here".
+    var isTotalFailure: Bool { count == 0 && !failedNames.isEmpty }
 
     var folderName: String { folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder) }
 
@@ -410,10 +418,12 @@ struct ImportSummary: Identifiable {
             ))
         }
         let into = exchange.first?.folder ?? folder
-        return ImportSummary(
+        var summary = ImportSummary(
             appName: app == .other ? nil : app.name, folder: into, noun: noun, count: count,
             tiles: tiles, issues: issues
         )
+        summary.failedNames = failed
+        return summary
     }
 
     /// From an import the toolbar's menu started (a vault or a .zip).
@@ -456,6 +466,13 @@ final class ImportRun {
     private(set) var canStop = false
     /// Stop was asked: what came over so far stays, the rest is left out.
     private(set) var isStopping = false
+
+    #if DEBUG
+    /// A finished run with `summary`, for the report states of the UI tests (`-test.state importFailed`).
+    func finishForTest(_ summary: ImportSummary) {
+        self.summary = summary
+    }
+    #endif
 
     /// Stops after the item being read now; the report shows what came over.
     func stop() {
@@ -751,9 +768,11 @@ final class ImportRun {
                 failed.append(error.localizedDescription)
             }
             store.changed()
-            let summary = ImportSummary.make(
+            var summary = ImportSummary.make(
                 app: app, folder: parent, notebooks: [], files: [], exchange: exchange, failed: failed
             )
+            // From the account, what failed is the reason, not a file name.
+            summary.failedReason = failed.first
             finish(summary, store: store, onFinish: onFinish)
         }
     }
@@ -772,6 +791,28 @@ extension LibraryStore {
         if importRun?.isFinished == true { importRun = nil }
         importSheet = ImportSheetRequest(folder: folder)
     }
+
+    #if DEBUG
+    /// The import sheet on its report, for the UI tests of flow 1 `import-error` (nothing could be read) and
+    /// `import-report` (one file could not be read). `-test.state importFailed` or `importPartly`.
+    func showTestImportReport(_ backend: LibraryBackend) {
+        let summary: ImportSummary
+        if SLBTestState.isOn(.importFailed) {
+            summary = .make(app: .other, folder: "", notebooks: [], files: [], exchange: [], failed: ["Biology backup.zip"])
+        } else {
+            let first = ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind != .folder }.prefix(1)
+            summary = .make(app: .other, folder: "", notebooks: [], files: Array(first), exchange: [], failed: ["Old sketches.goodnotes"])
+        }
+        let run = ImportRun(app: .other, parent: "")
+        run.finishForTest(summary)
+        Task { @MainActor [weak self] in
+            // Once the library is on screen, so the sheet has a window to show in.
+            try? await Task.sleep(for: .seconds(1))
+            self?.importRun = run
+            self?.importSheet = ImportSheetRequest(folder: "")
+        }
+    }
+    #endif
 
     /// The toast after an import that finished with the sheet closed.
     func importFinishedInBackground(_ summary: ImportSummary, folder: String) {

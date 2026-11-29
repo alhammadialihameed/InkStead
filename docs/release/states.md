@@ -22,10 +22,10 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Empty library (iPad) | `empty` | `empty.new`, `empty.import` | `LibraryFolderUITests` |
-| Empty library (iPhone) | `library-phone-empty` | not found | — |
+| Empty library (iPhone) | `library-phone-empty` | built: `notes.start`, the four ways in and Get started on the Notes home (`apple/Inkstead/Phone/PhoneRootView.swift`) | `StatesLibraryEditorUITests.testEmptyLibraryOnIPhoneShowsTheWaysIn` |
 | Empty folder | `folder-empty` | "This folder is empty." | `LibraryFolderUITests` |
-| Import fails | `import-error` | `import.onenote.error`; "The file is damaged: Inkstead couldn't read it." | — |
-| Import partly fails | `import-report` | "Items that could not be read: %lld" | — |
+| Import fails | `import-error` | built: `import.failed` "This file can't be imported", what to try, `import.failed.howTo`, `import.failed.chooseAnother`, in the report when nothing came over (`apple/Inkstead/Library/ImportFailedView.swift`); `import.onenote.error` is the sign-in line | `StatesLibraryEditorUITests.testAnImportThatReadsNothingSaysWhatToTry` |
+| Import partly fails | `import-report` | `report.finding.failed` "Could not be read: %lld" (`ImportFlowModel.swift`, `ImportSheet.swift`); "Items that could not be read: %lld" in one notebook | `StatesLibraryEditorUITests.testAnImportThatPartlyFailsNamesWhatCouldNotBeRead` |
 | Recent, nothing opened yet | (library place) | "Notes you open show up here." | `StatesUITests.testRecentBeforeAnythingIsOpened` |
 | Tags, no tags yet | (library place) | "Use #tags in your notes." | `StatesUITests.testTagsWithoutTagsSayHowToAddThem` |
 
@@ -33,18 +33,18 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
-| Loading | `e2-loading` | not found | — |
-| Damaged page | `e2-error` | not found | — |
-| Locked (iPad, iPhone) | `e2-locked`, `e2-phone-locked` | not found | — |
+| Loading | `e2-loading` | built: `editor.loading` "Opening “%@”…" with the loader, after 400 ms (`apple/Inkstead/Editor/EditorLoadingView.swift`) | `StatesLibraryEditorUITests.testANotebookThatTakesAMomentSaysItIsOpening` |
+| Damaged page | `e2-error` | plan: the core says which page can't be read (a page error the canvas can show without closing the notebook), then the strip mark and the page's empty state with Restore yesterday's page | — |
+| Locked (iPad, iPhone) | `e2-locked`, `e2-phone-locked` | iPad: `tab.unlock` in a locked tab (`WorkspaceScreen.swift`); iPhone: Face ID or the password before it opens, Lock now closes it ("Notebook locked"); plan: the design's locked screen on both, and a locked notebook a test can seed | — |
 | Find, no matches | `e2-find-none` | "No matches" (NotebookFind) | `AudioUITests` (the find bar's "No matches") |
-| Pages panel, no headings | `e2-panel-outline-empty` | "No headings yet" | — |
-| Pages panel, no bookmarks | `e2-panel-bookmarks-empty` | "No bookmarks yet" | — |
-| Deleted pages, none | (Deleted pages) | "No deleted pages" | — |
-| Stickers, Mine empty | `e2-sticker-mine-empty` | not found ("No stickers found" is the search's) | — |
-| Insert image, Photos access off | `e2-image-denied` | not found | — |
-| Export in progress or failed | `e2-export-progress` | not found | — |
-| Shared notebook offline | `e2-presence-offline` | not found | — |
-| Make a planner, calendar access off | `e2-planner-nocal` | "Inkstead can't read your calendar. You can allow it in Settings." | — |
+| Pages panel, no headings | `e2-panel-outline-empty` | "No headings yet" (`Canvas/OutlinePanel.swift`) | `StatesLibraryEditorUITests.testPagesPanelWithoutHeadingsSaysHowToMakeThem` |
+| Pages panel, no bookmarks | `e2-panel-bookmarks-empty` | "No bookmarks yet" (`Editor/PagePanel.swift`) | `StatesLibraryEditorUITests.testPagesPanelWithoutBookmarksSaysHowToAddOne` |
+| Deleted pages, none | (Deleted pages) | "No deleted pages" (`Editor/DeletedPages.swift`) | `StatesLibraryEditorUITests.testDeletedPagesWithNothingLeftSaysSo` |
+| Stickers, Mine empty | `e2-sticker-mine-empty` | built: `stickers.mine`, `stickers.mine.empty` "No stickers of your own yet", `stickers.mine.lasso`, `stickers.mine.import` (`Canvas/CanvasSheets.swift`) | `StatesLibraryEditorUITests.testStickersMineBeforeAnyIsSavedSaysHowToMakeOne` |
+| Insert image, Photos access off | `e2-image-denied` | not needed: the system photo picker (`PhotoPicker`, `Canvas/CanvasSheets.swift`) needs no Photos access; From Files is `insert.files` | `StatesLibraryEditorUITests.testInsertImageNeedsNoPhotosAccess` |
+| Export in progress or failed | `e2-export-progress` | plan: export off the main thread with page progress and Cancel from the core; a failure is a toast today (`NotebookEditorModel+Canvas.swift`, `exportPDF`) | — |
+| Shared notebook offline | `e2-presence-offline` | built: `presence.offline` "Offline", "Your changes will send when you're back online.", `presence.offline.retry` (`Collaboration/PresenceViews.swift`) | `StatesLibraryEditorUITests.testASharedNotebookOfflineSaysChangesWillSend` |
+| Make a planner, calendar access off | `e2-planner-nocal` | "Inkstead can't read your calendar. You can allow it in Settings."; built: "Calendar access is off." and `planner.calendar.openSettings` in the Calendar menu (`Planner/PlannerViews.swift`) | `StatesLibraryEditorUITests.testMakeAPlannerWithCalendarAccessOff` |
 
 ## Flow 3: Markdown
 

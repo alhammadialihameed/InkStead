@@ -120,11 +120,19 @@ struct PresenceBar: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
 
+    /// Flow 2 `e2-presence-offline`: the shared library has no connection.
+    private var isOffline: Bool {
+        SLBTestState.isOn(.sharedOffline) || (store.isShared && store.syncInfo.phase == .offline)
+    }
+
     var body: some View {
         let here = store.peers(on: path)
         let others = store.peers.filter { $0.item != path || path == nil }
-        if store.isShared {
+        if store.isShared || isOffline {
             HStack(spacing: Tokens.Spacing.s2) {
+                if isOffline {
+                    PresenceOfflineChip { store.syncNow() }
+                }
                 if let target = store.followTarget {
                     followingChip(target)
                 } else if !store.followers.isEmpty {
@@ -199,6 +207,49 @@ struct PresenceBar: View {
         }
         .accessibilityLabel(Text(CLB.tr("Following \(target.name). Stop following")))
         .accessibilityIdentifier("presence.following")
+    }
+}
+
+/// The presence bar without a connection (flow 2 `e2-presence-offline`): Offline with its icon, that changes send
+/// when the connection is back, and Try again. Writing goes on as normal. Where the bar is narrow (an iPhone, large
+/// text) the line goes into the chip's accessibility label and the chip stays one line.
+private struct PresenceOfflineChip: View {
+    let onRetry: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            HStack(spacing: 6) {
+                Image(systemName: "wifi.slash")
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text(statesLib: "Offline")
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(colors.danger)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 28)
+            .background(Capsule().fill(colors.dangerContainer))
+            if sizeClass != .compact {
+                Text(statesLib: "Your changes will send when you're back online.")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(2)
+                    .accessibilityHidden(true)
+            }
+            InkButton(variant: .secondary, action: onRetry) {
+                Label { Text(statesLib: "Try again") } icon: { Image(systemName: "arrow.clockwise") }
+                    .labelStyle(.iconOnly)
+            }
+            .accessibilityLabel(Text(statesLib: "Try again"))
+            .accessibilityIdentifier("presence.offline.retry")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(statesLib: "Offline. Your changes will send when you're back online."))
+        .accessibilityIdentifier("presence.offline")
     }
 }
 

@@ -1,0 +1,534 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Calendar access is off. Turn on Calendars for Inkstead in Settings to see your events here.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is off. Turn on Calendars for Inkstead in Settings to see your events here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang tot je agenda staat uit. Zet Agenda's voor Inkstead aan in Instellingen om je afspraken hier te zien."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصول إلى التقويم متوقف. فعّل التقويمات لـ Inkstead في الإعدادات لترى مواعيدك هنا."
+          }
+        }
+      }
+    },
+    "Check that the file opens in the app it came from.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that the file opens in the app it came from."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kijk of het bestand opent in de app waar het vandaan komt."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق من أن الملف يُفتح في التطبيق الذي جاء منه."
+          }
+        }
+      }
+    },
+    "Choose another file": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another file"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een ander bestand"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر ملفًا آخر"
+          }
+        }
+      }
+    },
+    "Export again from the app, and wait until the download has finished.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export again from the app, and wait until the download has finished."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteer opnieuw vanuit de app en wacht tot de download klaar is."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدّر مجددًا من التطبيق وانتظر حتى يكتمل التنزيل."
+          }
+        }
+      }
+    },
+    "Export without a password, or as PDF, and import that.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export without a password, or as PDF, and import that."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteer zonder wachtwoord, of als PDF, en importeer dat."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدّر دون كلمة سر أو كملف PDF واستورده."
+          }
+        }
+      }
+    },
+    "How to export": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to export"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zo exporteer je"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيف تصدّر"
+          }
+        }
+      }
+    },
+    "Import a pack…": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a pack…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importeer een pakket…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استيراد مجموعة…"
+          }
+        }
+      }
+    },
+    "Lasso some ink, then More › Save as sticker. It shows up here.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lasso some ink, then More › Save as sticker. It shows up here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecteer wat inkt met de lasso en kies Meer › Bewaar als sticker. Hij verschijnt hier."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّد حبرًا بالتحديد الحر، ثم «المزيد» › «حفظ كملصق». سيظهر هنا."
+          }
+        }
+      }
+    },
+    "Mine": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mine"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Van mij"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملصقاتي"
+          }
+        }
+      }
+    },
+    "No stickers of your own yet": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No stickers of your own yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen eigen stickers"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا ملصقات خاصة بك بعد"
+          }
+        }
+      }
+    },
+    "Nothing came over.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing came over."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is niets overgekomen."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يصل شيء."
+          }
+        }
+      }
+    },
+    "Offline": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير متصل"
+          }
+        }
+      }
+    },
+    "Offline. Your changes will send when you're back online.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Your changes will send when you're back online."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Je wijzigingen worden verstuurd zodra je weer online bent."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير متصل. ستُرسل تغييراتك عند عودة الاتصال."
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Instellingen"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح الإعدادات"
+          }
+        }
+      }
+    },
+    "Opening “%@”…": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening “%@”…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” openen…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فتح «%@»…"
+          }
+        }
+      }
+    },
+    "These files are locked, damaged, or not backups Inkstead can read: %@. Nothing came over.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These files are locked, damaged, or not backups Inkstead can read: %@. Nothing came over."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze bestanden zijn vergrendeld, beschadigd of geen back-ups die Inkstead kan lezen: %@. Er is niets overgekomen."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الملفات مقفلة أو تالفة أو ليست نسخًا احتياطية يقرؤها Inkstead: %@. لم يصل شيء."
+          }
+        }
+      }
+    },
+    "This file can't be imported": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file can't be imported"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit bestand kan niet worden geïmporteerd"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن استيراد هذا الملف"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer opnieuw"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة"
+          }
+        }
+      }
+    },
+    "Use the lasso": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the lasso"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de lasso"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم التحديد"
+          }
+        }
+      }
+    },
+    "What you can try": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you can try"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat je kunt proberen"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما يمكنك تجربته"
+          }
+        }
+      }
+    },
+    "Your changes will send when you're back online.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes will send when you're back online."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je wijzigingen worden verstuurd zodra je weer online bent."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستُرسل تغييراتك عند عودة الاتصال."
+          }
+        }
+      }
+    },
+    "“%@” is locked, damaged, or not a backup Inkstead can read. Nothing came over.": {
+      "comment": "Provisional nl and ar (owner-kept rows, flows 1 and 2).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is locked, damaged, or not a backup Inkstead can read. Nothing came over."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is vergrendeld, beschadigd of geen back-up die Inkstead kan lezen. Er is niets overgekomen."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» مقفل أو تالف أو ليس نسخة احتياطية يقرؤها Inkstead. لم يصل شيء."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

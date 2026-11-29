@@ -293,9 +293,16 @@ struct NotesHomeView: View {
     /// What the details asked for, done once their sheet is gone.
     @State private var afterSyncDetails: (() -> Void)?
     @State private var showsAddDevice = false
+    /// Nothing in the library yet: the ways in show first (flow 1, empty library on iPhone).
+    @State private var isEmptyLibrary = false
 
     var body: some View {
         List {
+            if isEmptyLibrary {
+                Section {
+                    emptyLibrary
+                }
+            }
             Section {
                 if store.syncInfo.isEnabled {
                     // With sync on, the row opens the details as a sheet (state, ways, devices,
@@ -379,9 +386,11 @@ struct NotesHomeView: View {
         }
         .task(id: store.revision) {
             guard let backend = store.backend else { return }
-            folders = await Task.detached(priority: .utility) {
-                ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
+            let top = await Task.detached(priority: .utility) {
+                (try? backend.listFolder("", sort: SortSpec())) ?? []
             }.value
+            folders = top.filter { $0.kind == .folder }
+            isEmptyLibrary = top.isEmpty
         }
         .sheet(isPresented: $showsSyncDetails, onDismiss: {
             afterSyncDetails?()
@@ -408,6 +417,34 @@ struct NotesHomeView: View {
                 .environment(store)
                 .inkThemed()
         }
+    }
+
+    /// Flow 1 `library-phone-empty`: the empty library's ways in (New notebook, Quick note, Record, Import) and Get
+    /// started, as All notes shows them on iPad, above the places.
+    private var emptyLibrary: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LibraryStart(
+                onNotebook: {
+                    GetStarted.markWrote()
+                    if let entry = store.createNotebook(in: "") { store.open(entry, from: L10n.tr("Notes")) }
+                },
+                onQuickNote: {
+                    GetStarted.markWrote()
+                    KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
+                },
+                onRecord: {
+                    // A recording starts in a new voice note.
+                    VoiceNotesRequest.recordOnOpen = true
+                    store.sectionRequest = .voiceNotes
+                },
+                onImport: { store.openImport(into: "") },
+                onSync: { FirstRun.shared.requestedPage = .sync }
+            )
+        }
+        .padding(.vertical, Tokens.Spacing.s2)
+        .listRowBackground(colors.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("notes.start")
     }
 
     private func row(_ section: LibrarySection) -> some View {

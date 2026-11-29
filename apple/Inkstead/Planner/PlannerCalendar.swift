@@ -14,14 +14,21 @@ final class PlannerCalendar {
     private let queue = DispatchQueue(label: "org.inkstead.calendar", qos: .userInitiated)
 
     var isAuthorized: Bool {
-        EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        // `-test.state calendarOff` (debug builds): access is off, as after Don't Allow.
+        if SLBTestState.isOn(.calendarOff) { return false }
+        return EKEventStore.authorizationStatus(for: .event) == .fullAccess
     }
 
     var wasAsked: Bool {
-        EKEventStore.authorizationStatus(for: .event) != .notDetermined
+        if SLBTestState.isOn(.calendarOff) { return true }
+        return EKEventStore.authorizationStatus(for: .event) != .notDetermined
     }
 
     func requestAccess(_ done: @escaping (Bool) -> Void) {
+        if SLBTestState.isOn(.calendarOff) {
+            DispatchQueue.main.async { done(false) }
+            return
+        }
         store.requestFullAccessToEvents { granted, _ in
             DispatchQueue.main.async { done(granted) }
         }

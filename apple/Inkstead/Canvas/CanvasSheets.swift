@@ -17,10 +17,22 @@ struct StickerSheet: View {
     @State private var query = ""
     @State private var stickers: [InkSticker] = []
     @State private var importing = false
+    /// Mine before any sticker is saved: the core makes the pack with the first one (flow 2 `e2-sticker-mine-empty`).
+    @State private var showsMine = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
     private let columns = [GridItem(.adaptive(minimum: 72), spacing: Tokens.Spacing.s3)]
+
+    /// No pack of the person's own yet.
+    private var hasNoOwnPack: Bool { !packs.contains { !$0.builtin } }
+
+    /// Mine, or a pack of the person's own, with nothing in it.
+    private var mineIsEmpty: Bool {
+        if showsMine { return true }
+        guard query.isEmpty, stickers.isEmpty, let pack = packs.first(where: { $0.id == packID }) else { return false }
+        return !pack.builtin
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,6 +41,7 @@ struct StickerSheet: View {
                     HStack(spacing: Tokens.Spacing.s2) {
                         ForEach(packs.filter { !$0.hidden }) { pack in
                             InkTapArea {
+                                showsMine = false
                                 packID = pack.id
                                 reload()
                             } label: {
@@ -44,30 +57,49 @@ struct StickerSheet: View {
                                 }
                             }
                         }
-                    }
-                    .padding(Tokens.Spacing.s3)
-                }
-                ScrollView {
-                    if stickers.isEmpty {
-                        Text(canvas: "No stickers found")
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .padding(Tokens.Spacing.s8)
-                    }
-                    LazyVGrid(columns: columns, spacing: Tokens.Spacing.s3) {
-                        ForEach(stickers) { sticker in
+                        if hasNoOwnPack {
                             InkTapArea {
-                                model.placeSticker(sticker, packID: packID)
-                                dismiss()
+                                showsMine = true
+                                packID = ""
+                                stickers = []
                             } label: {
-                                StickerThumbnail(sticker: sticker, model: model)
-                                    .frame(width: 64, height: 64)
-                                    .frame(maxWidth: .infinity, minHeight: 72)
-                                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
+                                Text(statesLib: "Mine")
+                                    .font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, Tokens.Spacing.s3)
+                                    .frame(minHeight: 36)
+                                    .inkSelected(showsMine, in: Capsule(), unselectedFill: colors.surface)
                             }
-                            .accessibilityLabel(sticker.name)
+                            .accessibilityAddTraits(showsMine ? .isSelected : [])
+                            .accessibilityIdentifier("stickers.mine")
                         }
                     }
                     .padding(Tokens.Spacing.s3)
+                }
+                if mineIsEmpty {
+                    mineEmpty
+                } else {
+                    ScrollView {
+                        if stickers.isEmpty {
+                            Text(canvas: "No stickers found")
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .padding(Tokens.Spacing.s8)
+                        }
+                        LazyVGrid(columns: columns, spacing: Tokens.Spacing.s3) {
+                            ForEach(stickers) { sticker in
+                                InkTapArea {
+                                    model.placeSticker(sticker, packID: packID)
+                                    dismiss()
+                                } label: {
+                                    StickerThumbnail(sticker: sticker, model: model)
+                                        .frame(width: 64, height: 64)
+                                        .frame(maxWidth: .infinity, minHeight: 72)
+                                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
+                                }
+                                .accessibilityLabel(sticker.name)
+                            }
+                        }
+                        .padding(Tokens.Spacing.s3)
+                    }
                 }
             }
             .background(colors.surfaceRaised)
@@ -112,8 +144,26 @@ struct StickerSheet: View {
         .onAppear(perform: load)
     }
 
+    /// How stickers of your own get made, and a way to start: the lasso, or a pack from Files.
+    private var mineEmpty: some View {
+        InkEmptyState(
+            systemImage: "face.smiling",
+            title: Text(statesLib: "No stickers of your own yet"),
+            message: Text(statesLib: "Lasso some ink, then More › Save as sticker. It shows up here."),
+            primary: .init(label: Text(statesLib: "Use the lasso"), identifier: "stickers.mine.lasso") {
+                model.selectTool(.lasso)
+                dismiss()
+            },
+            secondary: .init(label: Text(statesLib: "Import a pack…"), identifier: "stickers.mine.import") {
+                importing = true
+            }
+        )
+        .accessibilityIdentifier("stickers.mine.empty")
+    }
+
     private func load() {
         packs = (try? model.libraryCanvas?.stickerPacks()) ?? []
+        if showsMine, !hasNoOwnPack { showsMine = false }
         if packID.isEmpty || !packs.contains(where: { $0.id == packID && !$0.hidden }) {
             packID = packs.first { !$0.hidden }?.id ?? ""
         }
