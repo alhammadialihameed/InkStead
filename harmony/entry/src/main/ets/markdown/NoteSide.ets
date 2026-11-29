@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * What a Markdown note shows beside its text (as Apple #871/#873 and Android #914/#915): Note info, Note views and
- * Listen share the one place beside the text on a wide pane, so opening one closes the others; on a narrow pane (a
- * phone, a side of a split view, the floating window) each is a sheet, one at a time. The editor keeps a flag per
- * panel and per sheet; these rules move them.
+ * What a Markdown note shows beside its text (as Apple #871/#873 and Android #914/#915): Note info, Note views,
+ * Listen and Make cards from this note share the one place beside the text on a wide pane, so opening one closes the
+ * others; on a narrow pane (a phone, a side of a split view, the floating window) each is a sheet, one at a time. The
+ * editor keeps a flag per panel and per sheet; these rules move them.
  */
 export const SIDE_INFO: string = 'info';
 export const SIDE_VIEWS: string = 'views';
 export const SIDE_LISTEN: string = 'listen';
+export const SIDE_CARDS: string = 'cards';
 
 export class NoteSide {
   /** What sits beside the text ('' for nothing). */

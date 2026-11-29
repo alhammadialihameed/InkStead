@@ -3,7 +3,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { Breakpoints } from '../main/ets/common/Breakpoints';
 import {
-  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS, toggleSide
+  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_CARDS, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS,
+  toggleSide
 } from '../main/ets/markdown/NoteSide';
 import { paneBreakpoint } from '../main/ets/workspace/WorkspaceModel';
 
@@ -73,6 +74,18 @@ export default function noteSideTest() {
       expect(narrow.sheet).assertEqual(SIDE_LISTEN);
       // On a phone the views sheet makes way for Listen's.
       expect(sheetOver(toggleSide(new NoteSide(), SIDE_VIEWS, false), SIDE_LISTEN).sheet).assertEqual(SIDE_LISTEN);
+    });
+
+    // LRN-16: Make cards from this note takes the same place.
+    it('makesCardsInThePlaceBesideTheText', 0, () => {
+      const listening = openSide(new NoteSide(), SIDE_LISTEN, true);
+      const cards = openSide(listening, SIDE_CARDS, true);
+      expect(cards.panel).assertEqual(SIDE_CARDS);
+      expect(toggleSide(cards, SIDE_INFO, true).panel).assertEqual(SIDE_INFO);
+      const phone = openSide(new NoteSide(), SIDE_CARDS, false);
+      expect(phone.sheet).assertEqual(SIDE_CARDS);
+      expect(keepSide(phone, true).panel).assertEqual(SIDE_CARDS);
+      expect(closeSide(cards, SIDE_CARDS).panel).assertEqual('');
     });
 
     it('followsThePaneAt840And1280', 0, () => {

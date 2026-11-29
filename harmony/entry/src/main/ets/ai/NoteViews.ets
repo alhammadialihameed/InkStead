@@ -55,8 +55,10 @@ export struct NoteViewsPanel {
   onOpenSource: (path: string, pageId: string) => void = () => {
   };
   /** Copy to notes went on a page (null for a Markdown note): the editor redraws and goes there. */
-  onCopied: (copy: AiViewCopy | null) => void = () => {
+  onCopied: (copy: AiViewCopy | null, viewName: string) => void = () => {
   };
+  /** The editor shows its own notice after Copy to notes (a Markdown note's Undo bar); the panel's toast stays off. */
+  ownsCopyNotice: boolean = false;
   /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
   onListen: (markdown: string, viewName: string) => void = () => {
   };
@@ -677,7 +679,10 @@ export struct NoteViewsPanel {
     }
     try {
       const copy = ai.copyViewToNote(v.path, this.path, this.pageId.length > 0 ? this.pageId : null, null);
-      this.onCopied(copy);
+      this.onCopied(copy, v.name);
+      if (this.ownsCopyNotice) {
+        return;
+      }
       const ctx = getContext(this);
       inkToast({
         message: copy === null ? ctx.resourceManager.getStringByNameSync('ai_views_copied_note', v.name) :

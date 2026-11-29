@@ -31,7 +31,9 @@ import { FoldRect } from 'inkdesign';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
 import { lastSegment } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
-import { NamePrompt } from '../components/Overlays';
+import { NamePrompt, UndoBar } from '../components/Overlays';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { ReadingFont } from '../design/ReadingFont';
 import { appLibrary, errorText, libraryRootPath, markdownHtml, markdownSpans, noteProperties } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
@@ -95,10 +97,11 @@ import { applyTextStyle, currentTextStyle, MdEditorMode, SimpleTextStyle } from 
 import { EditorModeSheet, SimpleBar } from './SimpleEditor';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
-import { aiIsOn, aiOf, noteViewsShow } from '../ai/AiDevice';
+import { aiIsOn, aiOf, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
 import { NoteViewsPanel } from '../ai/NoteViews';
 import {
-  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS, toggleSide
+  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_CARDS, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS,
+  toggleSide
 } from './NoteSide';
 import { ListenPanel } from '../listen/ListenPanel';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
@@ -162,6 +165,10 @@ const INFO_WIDTH = 320;
 const VIEWS_WIDTH = 380;
 /** AUD-26: Listen beside the text, as the notebook's. */
 const LISTEN_WIDTH = 360;
+/** LRN-16: Make cards from this note beside the text, as the notebook's. */
+const CARDS_WIDTH = 400;
+/** Copy to notes: how long its Undo stays (it goes at the next edit too). */
+const COPY_UNDO_MS = 6000;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
@@ -318,6 +325,9 @@ export struct MarkdownEditor {
   };
   onOpenTag: (tag: string) => void = () => {
   };
+  /** Study now from Make cards from this note: the library's Study place. Unset where the note opens alone (the
+   * capture while the app is locked), and then Make cards from this note isn't offered. */
+  onOpenStudy?: () => void = undefined;
   onRenamed: (path: string) => void = () => {
   };
 
@@ -349,6 +359,15 @@ export struct MarkdownEditor {
   @State listenView: string = '';
   /** Bumped on every Listen, so the panel starts again on what it is given. */
   @State listenCount: number = 0;
+  /** LRN-16 (f6-m12 "Cards from this note", as Apple #873 and Android #915): beside the text or a sheet. */
+  @State cardsOpen: boolean = false;
+  @State cardsSheet: boolean = false;
+  private cardsDecks: string[] = [];
+  private cardsNames: Map<string, string> = new Map<string, string>();
+  private cardsDeck: string = '';
+  /** Copy to notes put a view at the end of the note: "Key points copied to the note." with Undo; '' when gone. */
+  @State copyUndoText: string = '';
+  private copyUndoTimer: number = -1;
   /** AI and its Note views switch are on, with an engine to make views. */
   @State viewsShown: boolean = false;
   @State props: NoteProperty[] = [];
@@ -476,6 +495,7 @@ export struct MarkdownEditor {
   }
 
   aboutToDisappear(): void {
+    clearTimeout(this.copyUndoTimer);
     SyncCenter.removeDocumentListener(this.remoteListener);
     WindowSync.remove(this.windowListener);
     // M8: others no longer see this device in the note.
@@ -626,6 +646,16 @@ export struct MarkdownEditor {
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
+          if (this.usesSidePanel() && this.cardsOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.cardsBody()
+            }
+            .width(CARDS_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
           if (this.usesSidePanel() && this.listenOpen) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
@@ -654,6 +684,13 @@ export struct MarkdownEditor {
         dragBar: true,
         onDisappear: () => {
           this.setSide(sheetGone(this.side(), SIDE_VIEWS, this.usesSidePanel()));
+        }
+      }))
+      .bindSheet(this.cardsSheet, this.cardsBody(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.setSide(sheetGone(this.side(), SIDE_CARDS, this.usesSidePanel()));
         }
       }))
       .bindSheet(this.listenSheet, this.listenBody(), inkSheet({
@@ -737,6 +774,19 @@ export struct MarkdownEditor {
             this.presenting = false;
           }
         })
+      }
+
+      // Copy to notes (AUD-23, as Apple #871 and Android #914): Undo is the note's own, until the next edit.
+      if (this.copyUndoText.length > 0) {
+        UndoBar({
+          message: this.copyUndoText,
+          actionLabel: $r('app.string.undo'),
+          onAction: () => {
+            this.hideCopyUndo();
+            this.undoRedo(true);
+          }
+        })
+          .id('copyUndoBar')
       }
 
       if (this.renaming) {
@@ -1008,6 +1058,12 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
+      // LRN-16 (f6-m12, Apple #873, Android #915): drafts from this note; behind AI and its card switch.
+      if (this.onOpenStudy !== undefined && cardsFromNoteShows(aiOf(appLibrary(getContext(this))))) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_note') })
+          .onClick(() => this.openCardsFromNote())
+          .id('moreCardsFromNote')
+      }
       // AUD-26: the note read aloud with the device's voices (not an AI feature; the core writes the script).
       if (this.listenShows()) {
         MenuItem({ content: $r('app.string.listen_title') })
@@ -2276,6 +2332,10 @@ export struct MarkdownEditor {
     if (this.applying) {
       return true;
     }
+    // The next edit ends Copy to notes' Undo: the note's undo no longer takes back only the copy.
+    if (this.copyUndoText.length > 0) {
+      this.hideCopyUndo();
+    }
     const ds = value.range.start ?? 0;
     const de = value.range.end ?? ds;
     const start = this.live.map.toText(Math.min(ds, de));
@@ -3178,8 +3238,10 @@ export struct MarkdownEditor {
   }
 
   private side(): NoteSide {
-    const panel = this.infoOpen ? SIDE_INFO : this.viewsOpen ? SIDE_VIEWS : this.listenOpen ? SIDE_LISTEN : '';
-    const sheet = this.listenSheet ? SIDE_LISTEN : this.viewsSheet ? SIDE_VIEWS : this.infoSheet ? SIDE_INFO : '';
+    const panel = this.infoOpen ? SIDE_INFO : this.viewsOpen ? SIDE_VIEWS : this.listenOpen ? SIDE_LISTEN :
+      this.cardsOpen ? SIDE_CARDS : '';
+    const sheet = this.listenSheet ? SIDE_LISTEN : this.viewsSheet ? SIDE_VIEWS : this.cardsSheet ? SIDE_CARDS :
+      this.infoSheet ? SIDE_INFO : '';
     return NoteSide.of(panel, sheet);
   }
 
@@ -3187,9 +3249,66 @@ export struct MarkdownEditor {
     this.infoOpen = s.panel === SIDE_INFO;
     this.viewsOpen = s.panel === SIDE_VIEWS;
     this.listenOpen = s.panel === SIDE_LISTEN;
+    this.cardsOpen = s.panel === SIDE_CARDS;
     this.infoSheet = s.sheet === SIDE_INFO;
     this.viewsSheet = s.sheet === SIDE_VIEWS;
     this.listenSheet = s.sheet === SIDE_LISTEN;
+    this.cardsSheet = s.sheet === SIDE_CARDS;
+  }
+
+  /** Make cards from this note: the decks as Study lists them, the one named like the note's folder first. */
+  private openCardsFromNote(): void {
+    this.session.saveNow();
+    const names = new Map<string, string>();
+    this.cardsDecks = deckFilesOf(getContext(this), names);
+    this.cardsNames = names;
+    this.cardsDeck = deckForFolder(folderOfPath(this.session.path), this.cardsDecks, names);
+    this.setSide(openSide(this.side(), SIDE_CARDS, this.usesSidePanel()));
+  }
+
+  /** LRN-16: the drafts of this note's cards; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsBody() {
+    if (this.cardsOpen || this.cardsSheet) {
+      Column() {
+        CardsFromNoteSheet({
+          phone: this.onPhone(),
+          decks: this.cardsDecks,
+          deckNames: this.cardsNames,
+          firstDeck: this.cardsDeck,
+          fixedNote: this.session.path,
+          onStudy: (deckFile: string, deckName: string) => {
+            this.setSide(closeSide(this.side(), SIDE_CARDS));
+            const study = this.onOpenStudy;
+            if (study !== undefined) {
+              study();
+            }
+          },
+          onClose: () => {
+            this.setSide(closeSide(this.side(), SIDE_CARDS));
+          }
+        })
+      }
+      .id('cardsFromThisNote')
+    }
+  }
+
+  /** "Key points copied to the note." with Undo, for a few seconds or until the next edit. */
+  private showCopyUndo(viewName: string): void {
+    try {
+      this.copyUndoText = getContext(this).resourceManager.getStringByNameSync('ai_views_copied_note', viewName);
+    } catch (e) {
+      return;
+    }
+    clearTimeout(this.copyUndoTimer);
+    this.copyUndoTimer = setTimeout(() => {
+      this.hideCopyUndo();
+    }, COPY_UNDO_MS);
+  }
+
+  private hideCopyUndo(): void {
+    clearTimeout(this.copyUndoTimer);
+    this.copyUndoText = '';
   }
 
   private closeViews(): void {
@@ -3248,10 +3367,12 @@ export struct MarkdownEditor {
             this.openPath(path);
           }
         },
-        onCopied: (copy: AiViewCopy | null) => {
+        ownsCopyNotice: true,
+        onCopied: (copy: AiViewCopy | null, viewName: string) => {
           // The core put the view at the end of this note (one undo step): the editor takes it in.
           if (copy === null) {
             this.onRemoteChange(this.session.path);
+            this.showCopyUndo(viewName);
           }
         }
       })
