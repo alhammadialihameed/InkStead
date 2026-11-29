@@ -212,8 +212,8 @@ export struct InkLineIconButton {
         fillColor: this.fillColor
       })
     }
-    .width(this.size())
-    .height(this.size())
+    .width(this.side())
+    .height(this.side())
     .responseRegion(this.touchArea())
     .backgroundColor(InkButtonLook.TRANSPARENT)
     .enabled(this.available)
@@ -224,14 +224,14 @@ export struct InkLineIconButton {
     .onClick(() => this.onTap())
   }
 
-  private size(): number {
+  private side(): number {
     return this.buttonSize > 0 ? this.buttonSize : Size.hitTarget;
   }
 
   /** The touch target around a smaller visual (design/accessibility.md). */
   private touchArea(): Rectangle {
-    const pad = Math.max(0, (Size.hitTarget - this.size()) / 2);
-    return { x: -pad, y: -pad, width: this.size() + 2 * pad, height: this.size() + 2 * pad };
+    const pad = Math.max(0, (Size.hitTarget - this.side()) / 2);
+    return { x: -pad, y: -pad, width: this.side() + 2 * pad, height: this.side() + 2 * pad };
   }
 }
 
