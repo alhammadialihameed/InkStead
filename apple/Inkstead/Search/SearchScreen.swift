@@ -205,23 +205,17 @@ struct SearchScreen: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            // Kind beside the source tabs when both fit; else on its own row under the tabs, which scroll
+            // sideways, so it isn't carried off the screen with them (batch 11, largest size and Arabic).
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    // The source tabs on one sunken track, the open one raised.
-                    HStack(spacing: Tokens.Spacing.s1) {
-                        ForEach(SearchSourceTab.allCases) { source in
-                            let count = source.count(in: results.hits)
-                            FilterChip(
-                                title: source.title, count: trimmed.isEmpty ? nil : count,
-                                isOn: tab == source, isDimmed: source != .all && count == 0 && !trimmed.isEmpty
-                            ) {
-                                tab = source
-                            }
-                            .accessibilityIdentifier("search.source.\(source.rawValue)")
-                        }
+                    sourceTabs
+                    kindMenu
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        sourceTabs
                     }
-                    .padding(Tokens.Spacing.s1)
-                    .background(RoundedRectangle(cornerRadius: 13).fill(colors.surfaceSunken))
                     kindMenu
                 }
             }
@@ -238,6 +232,24 @@ struct SearchScreen: View {
         .padding(.bottom, Tokens.Spacing.s2)
         .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The source tabs on one sunken track, the open one raised.
+    private var sourceTabs: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            ForEach(SearchSourceTab.allCases) { source in
+                let count = source.count(in: results.hits)
+                FilterChip(
+                    title: source.title, count: trimmed.isEmpty ? nil : count,
+                    isOn: tab == source, isDimmed: source != .all && count == 0 && !trimmed.isEmpty
+                ) {
+                    tab = source
+                }
+                .accessibilityIdentifier("search.source.\(source.rawValue)")
+            }
+        }
+        .padding(Tokens.Spacing.s1)
+        .background(RoundedRectangle(cornerRadius: 13).fill(colors.surfaceSunken))
     }
 
     private var kindMenu: some View {
