@@ -5020,6 +5020,75 @@
           }
         }
       }
+    },
+    "No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is geen stem geïnstalleerd voor %@. Voeg er een toe in Instellingen › Toegankelijkheid › Lezen en spreken › Stemmen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد صوت مثبّت للغة %@. أضف صوتًا في الإعدادات › تسهيلات الاستخدام › القراءة والنطق › الأصوات."
+          }
+        }
+      }
+    },
+    "There is nothing to read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is nothing to read."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is niets om voor te lezen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد شيء لقراءته."
+          }
+        }
+      }
+    },
+    "The spoken version could not be saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The spoken version could not be saved."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De voorgelezen versie kon niet worden bewaard."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حفظ النسخة المقروءة."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
