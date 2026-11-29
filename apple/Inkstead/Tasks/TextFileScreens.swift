@@ -237,7 +237,7 @@ struct TodoTxtScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             // At the accessibility sizes the file name gets the row; the view choice and More go under it (UI-21 item 2).
-            textFileHeaderLayout(typeSize) {
+            textFileHeaderLayout(typeSize).callAsFunction {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
@@ -362,7 +362,7 @@ struct CalendarTxtScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             // At the accessibility sizes the file name gets the row; the view choice and More go under it (UI-21 item 2).
-            textFileHeaderLayout(typeSize) {
+            textFileHeaderLayout(typeSize).callAsFunction {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
