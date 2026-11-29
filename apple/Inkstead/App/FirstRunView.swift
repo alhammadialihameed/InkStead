@@ -238,8 +238,27 @@ struct FirstRunView: View {
                 choice(.folder, icon: "folder", title: "In a folder you choose", detail: "Such as an Obsidian vault, or a folder in iCloud Drive or another cloud.")
                 choice(.pair, icon: "qrcode.viewfinder", title: "From another device", detail: "Pair with it, and its library comes here.")
             }
+            if place == .folder, !ICloudContainer.isSignedIn || STLTestState.isOn(.icloudOff) {
+                icloudOff
+            }
             primary("Continue", identifier: "onboarding.next") { step = .hand }
         }
+    }
+
+    /// Flow 11 `where-icloud-off`: iCloud Drive is off on this device. A folder there can't be chosen until it is on;
+    /// a folder on the device or in another cloud works, and the other two places stay.
+    private var icloudOff: some View {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        return InkBanner(
+            .warning,
+            title: STL.resource(phone ? STL.tr("iCloud Drive is off on this iPhone") : STL.tr("iCloud Drive is off on this iPad")),
+            message: STL.resource(phone
+                ? STL.tr("To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPhone or in another cloud works too.")
+                : STL.tr("To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPad or in another cloud works too.")),
+            kindWord: STL.resource(STL.tr("Warning"))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+        .accessibilityIdentifier("onboarding.icloudOff")
     }
 
     private var stepLabel: String {

@@ -210,6 +210,8 @@ final class NotebookEditorModel {
     var liveMath = LiveMathReading()
     @ObservationIgnored var hiddenAnswers: Set<Int> = []
     @ObservationIgnored var liveMathTask: Task<Void, Never>?
+    /// The page is being read for live math and the reading has taken a moment (flow 12 `f12-math-reading`).
+    var liveMathReading = false
     /// When the page was last read for the one-time live math tip (at most every five seconds).
     @ObservationIgnored var liveMathTipCheckedAt = Date.distantPast
     /// Pages where "Couldn't read the sum" was said since the notebook opened.

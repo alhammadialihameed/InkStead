@@ -92,6 +92,10 @@ struct LibraryLocationView: View {
             }
         }
         .navigationTitle(Text("Library location"))
+        .onAppear {
+            // UI tests: the card a folder without access shows (flow 11, StatesTasksToolsUITests).
+            if STLTestState.isOn(.folderDenied), denied == nil { denied = "Obsidian vault" }
+        }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { result in
             picked(result)
         }

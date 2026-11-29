@@ -162,7 +162,7 @@ final class DocumentOCR {
             for page in plan {
                 guard let self, !Task.isCancelled, self.phase == .running else { return }
                 let read = await Task.detached(priority: .utility) { () -> Bool in
-                    guard let document = PDFDocument(url: url), let pdfPage = document.page(at: page),
+                    guard !STLTestState.isOn(.scanOCRFails), let document = PDFDocument(url: url), let pdfPage = document.page(at: page),
                           let image = Self.grayImage(pdfPage) else { return false }
                     let size = pdfPage.bounds(for: .mediaBox).size
                     return (try? box.value.ocrPage(path: path, page: page, size: size, image: image, languages: langs)) != nil

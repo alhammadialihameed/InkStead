@@ -133,51 +133,51 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Nothing left (iPad, iPhone) | `tasks-empty`, `tasks-phone-empty` | "Nothing left to do" | `StatesUITests.testTasksWithNothingLeftSayWhereTasksComeFrom` |
-| A filter that matches nothing | `tasks-filtered-none` | "No open tasks match", `tasks.clearFilters` | — |
-| Notifications off | (tasks) | `tasks.notificationsOff` | — |
-| Today with nothing | `today-empty` | not found | — |
-| Today, calendar access off | `today-nocal` | "Inkstead can't read your calendar. You can allow it in Settings." | — |
-| todo.txt line can't be read | `todotxt-error` | "This line can't be read yet" | — |
-| Handwriting correction, nothing to correct | (correct) | `tasks.correct.none` | — |
+| A filter that matches nothing | `tasks-filtered-none` | "No open tasks match", `tasks.clearFilters` (`Tasks/TasksScreen.swift`) | `StatesTasksToolsUITests.testAFilterThatMatchesNothingOffersClearFilters` |
+| Notifications off | (tasks) | `tasks.notificationsOff` (`Tasks/TasksScreen.swift`) | `StatesTasksToolsUITests.testNotificationsOffSayRemindersWillNotRing` |
+| Today with nothing | `today-empty` | "Nothing due today." under Today's note, Type, Write and Photo (`Knowledge/KnowledgeShell.swift`) | `StatesTasksToolsUITests.testTodayWithNothingSaysSo` |
+| Today, calendar access off | `today-nocal` | built in #971 (flow 9 kept rows): Today › More › Show events from Calendar asks for access, and when it is off says "Calendar access is off" with how to allow it (`today.more`, `Knowledge/KnowledgeShell.swift`) | `TaskKeptRowsUITests.testTodayMoreOpensCalendarTxt` (the menu); the refused-access alert needs a test once #971 is in |
+| todo.txt line can't be read | `todotxt-error` | built: `todo.unreadable` banner and `todo.line.unreadable` row, the line kept as it is (`Tasks/TextFileScreens.swift`); the words found before were live math's | `StatesTasksToolsUITests.testATodoLineThatCantBeReadIsKeptAsItIs` |
+| Handwriting correction, nothing to correct | (correct) | `tasks.correct.none` (`Tasks/TaskCorrect.swift`) | `StatesTasksToolsUITests.testCorrectWithNothingToCorrectSaysWhy` |
 
 ## Flow 10: Scanning
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Camera access off (iPad, iPhone) | `scan-camera-off`, `scan-camera-off-phone` | "Camera access is off" | `ScanUITests` |
-| No pages left | (review) | "No pages yet", `scan.empty.add` | — |
-| Text recognition failed | `scan-ocr-error` | not found | — |
-| Can't save | `save-error` | `scan.save.error` | — |
+| No pages left | (review) | "No pages yet", `scan.empty.add` (`Scan/ScanViews.swift`) | `StatesTasksToolsUITests.testDeletingEveryPageLeavesNoPagesYet` |
+| Text recognition failed | `scan-ocr-error` | toast "Page %lld couldn't be read. The other pages can be searched now." / "%lld pages couldn't be read…" (`Scan/ScanOCR.swift`) | `StatesTasksToolsUITests.testRecognitionThatFailsSaysWhichPages` |
+| Can't save | `save-error` | `scan.save.error` (`Scan/ScanSaveSheet.swift`); "Pick another folder" is an owner-kept row | `StatesTasksToolsUITests.testSavingAScanThatCantBeSavedSaysWhy` |
 
 ## Flow 11: Onboarding
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | No pen | (hand step) | "No pen?" | `FirstRunUITests` |
-| Folder can't be opened (iPad, iPhone) | (already drawn), `folder-access-phone` | "%@ can't be opened" | — |
-| iCloud Drive off | `where-icloud-off` | not found | — |
+| Folder can't be opened (iPad, iPhone) | (already drawn), `folder-access-phone` | `location.denied`, `location.pickAgain`: "Inkstead can’t open “%@” yet" (`Settings/LibraryLocationView.swift`) | `StatesTasksToolsUITests.testAFolderThatCantBeOpenedSaysHowToGiveAccess` |
+| iCloud Drive off | `where-icloud-off` | built: `onboarding.icloudOff` under the folder choice, the other places stay (`App/FirstRunView.swift`) | `StatesTasksToolsUITests.testICloudDriveOffKeepsTheOtherPlaces` |
 
 ## Flow 12: Ink tools and live math
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
-| A sum that can't be read | (live math) | "Couldn't read the sum. Write it a bit larger." | — |
-| Formula can't be read | (formula) | `math.readFailed`; "Inkstead could not read a formula here. Type it instead." | — |
-| Live math still reading | `f12-math-reading` | not found | — |
-| Nothing to plot | `f12-graph-error` | not found | — |
-| LaTeX can't be rendered | `f12-mathsheet-error` | not found | — |
-| Fill, shape not closed | `f12-fill-open` | not found | — |
+| A sum that can't be read | (live math) | "Couldn't read the sum. Write it a bit larger." (`Editor/NotebookEditorModel+InkTools.swift`) | `StatesTasksToolsUITests.testASumThatCantBeReadSaysToWriteItLarger` |
+| Formula can't be read | (formula) | `math.readFailed`; "Inkstead could not read a formula here. Type it instead." (`Math/MathSheet.swift`) | `StatesTasksToolsUITests.testAFormulaThatCantBeReadOffersTyping` |
+| Live math still reading | `f12-math-reading` | built: `livemath.reading` "Reading the new line…" at the editor's foot while a reading takes a moment (`Math/LiveMathReadingChip.swift`); not yet marked at the line itself | `StatesTasksToolsUITests.testLiveMathSaysItIsStillReading` |
+| Nothing to plot | `f12-graph-error` | built: `graph.nothing` over the plot, `graph.curveError` per function (`Math/GraphSheet.swift`) | `StatesTasksToolsUITests.testAGraphWithNothingToPlotSaysWhatToType` |
+| LaTeX can't be rendered | `f12-mathsheet-error` | `math.parseError`: the reason under the formula, Insert waits (`Math/MathSheet.swift`); the place isn't marked in the field | `StatesTasksToolsUITests.testAFormulaThatCantBeRenderedSaysWhy` |
+| Fill, shape not closed | `f12-fill-open` | plan: needs the core's fill to report the gap it couldn't close, and the canvas to mark it | — (plan) |
 
 ## Flow 13: Other
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Trash empty | (trash, already drawn) | `trash.empty`; "The trash is empty." | `TrashFlow13UITests` |
-| Version history empty | `version-history-empty` | "No versions yet" | — |
-| Version history loading | `version-history-loading` | not found | — |
-| Export in progress or failed | `export-progress` | not found | — |
-| Widget empty or locked | `widgets-empty` | not found | — |
-| Share offline | `share-menu-offline` | not found | — |
+| Version history empty | `version-history-empty` | `history.empty`, "No versions yet" (`History/VersionHistorySheet.swift`) | `StatesTasksToolsUITests.testVersionHistoryOfANewNotebookIsEmpty` |
+| Version history loading | `version-history-loading` | built: `history.loading` "Loading versions…" (`History/VersionHistorySheet.swift`) | `StatesTasksToolsUITests.testVersionHistorySaysItIsLoading` |
+| Export in progress or failed | `export-progress` | `exchange.progress` "Exporting…" with `exchange.cancel`; a failure in the "Something went wrong" alert, now also over Settings (`Library/ExchangeViews.swift`, `Settings/BackupSettingsView.swift`) | `StatesTasksToolsUITests.testAnExportShowsProgressThenWhyItFailed` |
+| Widget empty or locked | `widgets-empty` | "Nothing due today."; locked: "Open Inkstead to see today." (`InksteadWidgets/InksteadWidgets.swift`) | widget: by hand |
+| Share offline | `share-menu-offline` | built in Share library: `collab.offline`, Make an invite link off with "Needs a connection" (`Collaboration/ShareLibraryView.swift`); the item Share menu itself is an owner-kept row | `StatesTasksToolsUITests.testSharingOfflineSaysInvitingWaits` (iPad) |
 
 ## Flow 14: Smart notes
 

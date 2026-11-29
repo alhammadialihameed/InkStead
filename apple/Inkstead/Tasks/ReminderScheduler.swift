@@ -72,7 +72,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Reads whether Inkstead may notify (flow 9, Notify A3).
     func refreshPermission() async {
         let status = await center.notificationSettings().authorizationStatus
-        notificationsDenied = status == .denied
+        notificationsDenied = status == .denied || STLTestState.isOn(.notificationsOff)
     }
 
     /// Asks once, the first time a task gets a reminder.

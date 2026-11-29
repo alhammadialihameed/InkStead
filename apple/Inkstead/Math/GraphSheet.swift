@@ -116,7 +116,33 @@ struct GraphSheet: View {
             .accessibilityElement()
             .accessibilityLabel(MathL10n.format("Graph of %@", fields.series.map(\.expr).filter { !$0.isEmpty }.joined(separator: ", ")))
             .accessibilityValue(fields.series.map(\.expr).joined(separator: ", "))
+            .overlay {
+                if !plot.curves.contains(where: { !$0.segments.isEmpty || !$0.points.isEmpty }) {
+                    nothingToPlot
+                }
+            }
         }
+    }
+
+    /// f12-graph-error: no function yet, or none that can be drawn (a value missing, a typo); each line below says why.
+    private var nothingToPlot: some View {
+        let typed = fields.series.contains { !$0.expr.trimmingCharacters(in: .whitespaces).isEmpty }
+        return VStack(spacing: Tokens.Spacing.s1) {
+            Text(statesTools: typed ? "Nothing to plot" : "Nothing to plot yet")
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+            Text(statesTools: typed ? "Check the functions below: each says what is missing." : "Type a function below, like y = x^2.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
+        .padding(Tokens.Spacing.s4)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("graph.nothing")
     }
 
     private func panGesture(plot: InkGraphPlot, size: CGSize) -> some Gesture {
@@ -216,6 +242,7 @@ struct GraphSheet: View {
                         Text(verbatim: error)
                             .font(.footnote)
                             .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("graph.curveError")
                     }
                 }
             }

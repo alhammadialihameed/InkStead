@@ -90,7 +90,19 @@ struct VersionHistorySheet: View {
 
     private var timeline: some View {
         Group {
-            if isLoaded, versions.isEmpty {
+            if !isLoaded {
+                // version-history-loading: the versions, also those from other devices, are still being read.
+                VStack(spacing: Tokens.Spacing.s3) {
+                    ProgressView()
+                        .accessibilityHidden(true)
+                    Text(statesTools: "Loading versions…")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("history.loading")
+            } else if versions.isEmpty {
                 ContentUnavailableView {
                     Label { Text(history: "No versions yet") } icon: { Image(systemName: "clock.arrow.circlepath") }
                 } description: {
@@ -100,6 +112,7 @@ struct VersionHistorySheet: View {
                     case .document: Text(history: "Versions are saved while you annotate and when you close the document.")
                     }
                 }
+                .accessibilityIdentifier("history.empty")
             } else {
                 List(selection: sizeClass == .compact ? nil : $selection) {
                     ForEach(VersionDay.group(versions)) { day in
@@ -148,7 +161,8 @@ struct VersionHistorySheet: View {
 
     private func load() async {
         let source = source
-        let result = await Task.detached(priority: .userInitiated) { () -> Result<[NoteVersionInfo], Error> in
+        let result = await Task.detached(priority: .userInitiated) { () async -> Result<[NoteVersionInfo], Error> in
+            if STLTestState.isOn(.historySlow) { try? await Task.sleep(for: .seconds(3)) }
             do {
                 return .success(try source.versions())
             } catch {

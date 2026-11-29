@@ -59,6 +59,11 @@ final class ExchangeController {
         exporting = token
         Task {
             let result: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
+                if STLTestState.isOn(.exportFails) {
+                    // UI tests: the progress card for a moment, then a failure (flow 13 `export-progress`).
+                    try? await Task.sleep(for: .seconds(3))
+                    return .failure(CocoaError(.fileWriteOutOfSpace))
+                }
                 do {
                     let dir = FileManager.default.temporaryDirectory
                         .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)

@@ -175,7 +175,9 @@ struct MathSheet: View {
         } footer: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 if let parseError {
+                    // f12-mathsheet-error: why the formula can't be rendered; Insert waits until it can.
                     Text(verbatim: parseError).foregroundStyle(colors.danger)
+                        .accessibilityIdentifier("math.parseError")
                 } else if let latex {
                     Text(verbatim: latex)
                         .font(.footnote.monospaced())
@@ -371,7 +373,7 @@ struct MathSheet: View {
             do {
                 let result = try await model.recognizeMath(strokes: ids)
                 recognition = result
-                if let best = result.candidates.first {
+                if let best = result.candidates.first, !STLTestState.isOn(.formulaUnread) {
                     formula = best.latex
                 } else {
                     readFailed = true

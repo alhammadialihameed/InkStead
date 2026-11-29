@@ -63,6 +63,8 @@ struct BackupSettingsView: View {
             }
         }
         .background { ExchangeHost(controller: exchange) }
+        // An export that fails says why here: Settings is a sheet, and the shell's alert can't show over it.
+        .storeErrorAlert(store)
         .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { choosePicked(url) }
         }

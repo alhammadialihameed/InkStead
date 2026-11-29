@@ -26,11 +26,26 @@ struct ShareLibraryView: View {
     }
     /// No server: people join and work together over this network only.
     private var overLan: Bool { store.syncInfo.isEnabled && store.syncInfo.server == nil }
+    /// Flow 13 `share-menu-offline`: this device has no connection, so inviting waits for one.
+    private var isOffline: Bool {
+        store.syncInfo.phase == .offline || STLTestState.isOn(.shareOffline)
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                if !canShare {
+                if isOffline {
+                    Section {
+                        InkBanner(
+                            .warning,
+                            title: STL.resource(STL.tr("You're offline")),
+                            message: STL.resource(STL.tr("Inviting people waits for a connection. You can keep writing; your changes go to the others when this device is back online.")),
+                            kindWord: STL.resource(STL.tr("Warning"))
+                        )
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityIdentifier("collab.offline")
+                    }
+                } else if !canShare {
                     Section {
                         Label(CLB.tr("Sharing needs sync, with a server or over this network. Turn it on in Settings > Sync and devices."), systemImage: "server.rack")
                             .foregroundStyle(.inkMuted)
@@ -139,10 +154,16 @@ struct ShareLibraryView: View {
                 createInvite()
             } label: {
                 Label(CLB.tr("Make an invite link"), systemImage: "link.badge.plus")
-                    .foregroundStyle(busy || !canShare ? colors.onSurfaceDisabled : colors.accent)
+                    .foregroundStyle(busy || !canShare || isOffline ? colors.onSurfaceDisabled : colors.accent)
             }
-            .disabled(busy || !canShare)
+            .disabled(busy || !canShare || isOffline)
+            .accessibilityHint(isOffline ? Text(statesTools: "Needs a connection") : Text(verbatim: ""))
             .accessibilityIdentifier("collab.createInvite")
+            if isOffline {
+                Text(statesTools: "Needs a connection")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
             if let created, !created.link.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     // Its QR code, for someone in the same room (share-library); on a white tile in every theme.

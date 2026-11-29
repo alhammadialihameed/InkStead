@@ -1,0 +1,462 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld lines can't be read as tasks." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن قراءة %lld أسطر كمهام."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lines can't be read as tasks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld regels kunnen niet als taak worden gelezen."
+          }
+        }
+      }
+    },
+    "Check the functions below: each says what is missing." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 12).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "راجع الدوال أدناه: كل منها يذكر ما ينقصه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the functions below: each says what is missing."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer de functies hieronder: bij elke staat wat er ontbreekt."
+          }
+        }
+      }
+    },
+    "Error" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خطأ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fout"
+          }
+        }
+      }
+    },
+    "Inviting people waits for a connection. You can keep writing; your changes go to the others when this device is back online." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دعوة الأشخاص تنتظر الاتصال. يمكنك متابعة الكتابة؛ تصل تغييراتك إلى الآخرين عندما يعود هذا الجهاز إلى الاتصال."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviting people waits for a connection. You can keep writing; your changes go to the others when this device is back online."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensen uitnodigen wacht op een verbinding. Je kunt gewoon doorschrijven; je wijzigingen gaan naar de anderen zodra dit apparaat weer online is."
+          }
+        }
+      }
+    },
+    "Line %lld can't be read as a task." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن قراءة السطر %lld كمهمة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line %lld can't be read as a task."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel %lld kan niet als taak worden gelezen."
+          }
+        }
+      }
+    },
+    "Line %lld, can't be read as a task" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السطر %lld، لا يمكن قراءته كمهمة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line %lld, can't be read as a task"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel %lld, kan niet als taak worden gelezen"
+          }
+        }
+      }
+    },
+    "Loading versions…" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تحميل الإصدارات…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading versions…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versies laden…"
+          }
+        }
+      }
+    },
+    "Needs a connection" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج إلى اتصال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a connection"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heeft een verbinding nodig"
+          }
+        }
+      }
+    },
+    "Nothing to plot" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 12).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء لرسمه"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to plot"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets te tekenen"
+          }
+        }
+      }
+    },
+    "Nothing to plot yet" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 12).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء لرسمه بعد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to plot yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niets te tekenen"
+          }
+        }
+      }
+    },
+    "Reading the new line…" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 12).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ قراءة السطر الجديد…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the new line…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De nieuwe regel wordt gelezen…"
+          }
+        }
+      }
+    },
+    "They are kept as they are; nothing in the file was changed. Fix the date, or leave it: the line stays plain text and doesn't show in Tasks." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى كما هي؛ لم يتغير شيء في الملف. صحّح التاريخ أو اتركه: يبقى السطر نصًا عاديًا ولا يظهر في المهام."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are kept as they are; nothing in the file was changed. Fix the date, or leave it: the line stays plain text and doesn't show in Tasks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze blijven zoals ze zijn; er is niets in het bestand veranderd. Verbeter de datum, of laat hem staan: de regel blijft gewone tekst en verschijnt niet in Taken."
+          }
+        }
+      }
+    },
+    "To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPad or in another cloud works too." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 11).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاستخدام مجلد في iCloud Drive، سجّل الدخول إلى iCloud في تطبيق الإعدادات. يصلح أيضًا مجلد «على الـ iPad» أو في سحابة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPad or in another cloud works too."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in bij iCloud in de app Instellingen om een map in iCloud Drive te gebruiken. Een map Op mijn iPad of in een andere cloud werkt ook."
+          }
+        }
+      }
+    },
+    "To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPhone or in another cloud works too." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 11).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاستخدام مجلد في iCloud Drive، سجّل الدخول إلى iCloud في تطبيق الإعدادات. يصلح أيضًا مجلد «على الـ iPhone» أو في سحابة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To use a folder in iCloud Drive, sign in to iCloud in the Settings app. A folder On My iPhone or in another cloud works too."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in bij iCloud in de app Instellingen om een map in iCloud Drive te gebruiken. Een map Op mijn iPhone of in een andere cloud werkt ook."
+          }
+        }
+      }
+    },
+    "Type a function below, like y = x^2." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 12).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب دالة أدناه، مثل y = x^2."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type a function below, like y = x^2."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ hieronder een functie, zoals y = x^2."
+          }
+        }
+      }
+    },
+    "Warning" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 11).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحذير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waarschuwing"
+          }
+        }
+      }
+    },
+    "You're offline" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت غير متصل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je bent offline"
+          }
+        }
+      }
+    },
+    "iCloud Drive is off on this iPad" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 11).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive متوقف على هذا الـ iPad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive is off on this iPad"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive staat uit op deze iPad"
+          }
+        }
+      }
+    },
+    "iCloud Drive is off on this iPhone" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 11).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive متوقف على هذا الـ iPhone"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive is off on this iPhone"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive staat uit op deze iPhone"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

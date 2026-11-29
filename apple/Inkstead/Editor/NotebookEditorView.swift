@@ -601,6 +601,10 @@ struct NotebookEditorView: View {
                     }
                     .transition(.inkSlide(.bottom, Tokens.Motion.toast))
                 }
+                if model.liveMathReading, model.toast == nil {
+                    LiveMathReadingChip()
+                        .transition(.inkSlide(.bottom, Tokens.Motion.toast))
+                }
                 if model.cardDraft?.quick == true, !model.isReadOnly, !focused {
                     QuickModeBar(model: model)
                         .transition(.inkPop(anchor: .bottom))

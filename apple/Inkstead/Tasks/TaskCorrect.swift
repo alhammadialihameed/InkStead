@@ -172,7 +172,7 @@ struct TaskCorrectView: View {
         .task(id: task.id) {
             let box = UncheckedSendable(library)
             let found = await Task.detached(priority: .userInitiated) { [task] in
-                TaskCorrection.words(of: task, library: box.value)
+                STLTestState.isOn(.correctNone) ? [] : TaskCorrection.words(of: task, library: box.value)
             }.value
             words = found
             typed = found.map(\.text)

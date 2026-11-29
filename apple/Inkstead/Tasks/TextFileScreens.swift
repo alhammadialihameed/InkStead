@@ -191,6 +191,9 @@ struct TodoLine: Identifiable, Hashable {
     var text: String
     var due: String?
     var threshold: String?
+    /// A date in the line isn't a day (month 13, "due:soon"): the list shows the line as it is, with a warning
+    /// (flow 9 `todotxt-error`). Nothing in the file is changed.
+    var unreadable = false
 
     var id: Int { line }
 
@@ -207,15 +210,32 @@ struct TodoLine: Identifiable, Hashable {
             words.removeFirst()
         }
         // Completion and creation dates.
-        while let first = words.first, first.count == 10, DayString.date(first) != nil { words.removeFirst() }
+        while let first = words.first, first.count == 10, DayString.date(first) != nil {
+            if !Self.isDay(first) { unreadable = true }
+            words.removeFirst()
+        }
         var kept: [String] = []
         for word in words {
-            if word.hasPrefix("due:") { due = String(word.dropFirst(4)); continue }
-            if word.hasPrefix("t:") { threshold = String(word.dropFirst(2)); continue }
+            if word.hasPrefix("due:") {
+                due = String(word.dropFirst(4))
+                if !Self.isDay(due ?? "") { unreadable = true }
+                continue
+            }
+            if word.hasPrefix("t:") {
+                threshold = String(word.dropFirst(2))
+                if !Self.isDay(threshold ?? "") { unreadable = true }
+                continue
+            }
             if word.hasPrefix("pri:") { continue }
             kept.append(word)
         }
         text = kept.joined(separator: " ")
+    }
+
+    /// `YYYY-MM-DD` of a day that exists: the calendar would turn month 13 into January of the next year.
+    static func isDay(_ text: String) -> Bool {
+        guard text.count == 10, let date = DayString.date(text) else { return false }
+        return DayString.make(date) == text
     }
 
     static func parse(_ text: String) -> [TodoLine] {
@@ -285,7 +305,23 @@ struct TodoTxtScreen: View {
             if a.done != b.done { return !a.done }
             return (a.priority ?? "~") < (b.priority ?? "~")
         }
+        // Flow 9 `todotxt-error`: a line whose date isn't a day is said once, above the list, and shown as it is.
+        let unreadable = TodoLine.parse(model.text).filter(\.unreadable)
         List {
+            if let first = unreadable.first {
+                Section {
+                    InkBanner(
+                        .danger,
+                        title: STL.resource(unreadable.count == 1
+                            ? STL.tr("Line \(first.line + 1) can't be read as a task.")
+                            : STL.tr("\(unreadable.count) lines can't be read as tasks.")),
+                        message: STL.resource(STL.tr("They are kept as they are; nothing in the file was changed. Fix the date, or leave it: the line stays plain text and doesn't show in Tasks.")),
+                        kindWord: STL.resource(STL.tr("Error"))
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityIdentifier("todo.unreadable")
+                }
+            }
             Section {
                 HStack {
                     InkTextField(Text(k: "Add task"), text: $newText,
@@ -296,29 +332,11 @@ struct TodoTxtScreen: View {
                 }
             }
             ForEach(lines) { line in
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-                    // The design system's Checkbox (InkDesign); a done line stays done here, so its box is dimmed.
-                    InkCheckbox(
-                        isOn: Binding(get: { line.done }, set: { _ in model.change { try $0.todoComplete(path, line: line.line) } }),
-                        label: Text(k: "Mark as done")
-                    )
-                    .disabled(line.done)
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                    if let priority = line.priority {
-                        Text(verbatim: "(\(priority))").font(.system(.body, design: .monospaced).weight(.bold))
-                            .foregroundStyle(priority == "A" ? colors.danger : colors.accent)
-                    }
-                    Text(verbatim: line.text)
-                        .strikethrough(line.done)
-                        .foregroundStyle(line.done ? colors.onSurfaceMuted : colors.onSurface)
-                    Spacer(minLength: 0)
-                    if let due = line.due {
-                        Text(verbatim: TaskDates.display(due))
-                            .font(.footnote)
-                            .foregroundStyle(!line.done && due < today ? colors.danger : colors.onSurfaceMuted)
-                    }
+                if line.unreadable {
+                    unreadableRow(line)
+                } else {
+                    row(line, model: model, today: today)
                 }
-                .environment(\.layoutDirection, .leftToRight)
             }
         }
         .listStyle(.plain)
@@ -328,6 +346,51 @@ struct TodoTxtScreen: View {
             message: Text(verbatim: model.errorMessage ?? ""),
             actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
         )
+    }
+
+    /// One task line: its box, priority, words and due date.
+    private func row(_ line: TodoLine, model: TextFileModel, today: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+            // The design system's Checkbox (InkDesign); a done line stays done here, so its box is dimmed.
+            InkCheckbox(
+                isOn: Binding(get: { line.done }, set: { _ in model.change { try $0.todoComplete(path, line: line.line) } }),
+                label: Text(k: "Mark as done")
+            )
+            .disabled(line.done)
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            if let priority = line.priority {
+                Text(verbatim: "(\(priority))").font(.system(.body, design: .monospaced).weight(.bold))
+                    .foregroundStyle(priority == "A" ? colors.danger : colors.accent)
+            }
+            Text(verbatim: line.text)
+                .strikethrough(line.done)
+                .foregroundStyle(line.done ? colors.onSurfaceMuted : colors.onSurface)
+            Spacer(minLength: 0)
+            if let due = line.due {
+                Text(verbatim: TaskDates.display(due))
+                    .font(.footnote)
+                    .foregroundStyle(!line.done && due < today ? colors.danger : colors.onSurfaceMuted)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// A line that can't be read as a task (flow 9 `todotxt-error`): exactly as it is in the file, with a warning.
+    private func unreadableRow(_ line: TodoLine) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+            Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(colors.danger)
+                .accessibilityHidden(true)
+            Text(verbatim: line.raw)
+                .font(.system(.body, design: .monospaced))
+                .foregroundStyle(colors.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: STL.tr("Line \(line.line + 1), can't be read as a task") + ": " + line.raw))
+        .accessibilityIdentifier("todo.line.unreadable")
     }
 
     private func add() {

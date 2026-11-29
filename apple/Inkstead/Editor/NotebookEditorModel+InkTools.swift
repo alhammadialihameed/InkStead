@@ -125,8 +125,19 @@ extension NotebookEditorModel {
         liveMathTask = Task { @MainActor [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
+            // Flow 12 `f12-math-reading`: a reading that takes a moment says so, until its answers show.
+            let owner = self
+            let shows = Task { @MainActor [weak owner] in
+                try? await Task.sleep(for: .milliseconds(400))
+                if !Task.isCancelled { owner?.liveMathReading = true }
+            }
+            defer {
+                shows.cancel()
+                owner?.liveMathReading = false
+            }
             // The answers come from the recognized lines (.text.json).
-            let (reading, couldRead, text) = await Task.detached(priority: .userInitiated) { () -> (LiveMathReading?, Bool, String?) in
+            let (reading, couldRead, text) = await Task.detached(priority: .userInitiated) { () async -> (LiveMathReading?, Bool, String?) in
+                if STLTestState.isOn(.liveMathSlow) { try? await Task.sleep(for: .seconds(4)) }
                 var couldRead = true
                 var text: String?
                 do { text = try box.value.0.recognizePage() } catch { couldRead = false }
@@ -136,7 +147,7 @@ extension NotebookEditorModel {
             if fromSwitch, let notice = LiveMathNotice.afterSwitch(to: mode, couldRead: couldRead) {
                 self.toast = EditorToast(message: notice)
                 UIAccessibility.post(notification: .announcement, argument: notice)
-            } else if !fromSwitch, couldRead, let reading,
+            } else if !fromSwitch, couldRead || STLTestState.isOn(.liveMathUnread), let reading,
                       LiveMathNotice.couldntRead(text: text, reading: reading),
                       let pageID = self.currentPage?.id, !self.liveMathUnreadSaid.contains(pageID) {
                 // The reader ran but made no sum of writing that ends in "=": said once per page while it is open, the
@@ -285,6 +296,7 @@ enum LiveMathNotice {
 
     /// The reader ran, the page's text has a sum waiting for its answer, and live math made no line of it.
     static func couldntRead(text: String?, reading: LiveMathReading) -> Bool {
+        if STLTestState.isOn(.liveMathUnread) { return reading.on }
         guard reading.on, reading.lines.isEmpty, let text else { return false }
         return LiveMathTip.asksForAnswer(text)
     }
