@@ -14,6 +14,10 @@ import { snippetRuns, SnippetRun } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, errorText } from '../core/CoreBridge';
+import { aiOf, cardsFromNoteShows } from '../ai/AiDevice';
+import { ListenPanel } from '../listen/ListenPanel';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { LibraryApi } from '../core/LibraryApi';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { SyncCenter } from '../core/SyncCenter';
@@ -134,6 +138,8 @@ export struct PdfReader {
   };
   onOpenNote: (path: string) => void = () => {
   };
+  /** Study now from Make cards from this note: the library's Study place; unset where there is no Study to go to. */
+  onOpenStudy?: () => void = undefined;
 
   @State loaded: boolean = false;
   @State failed: string = '';
@@ -187,6 +193,14 @@ export struct PdfReader {
   @State marginAll: boolean = false;
   @State exportSheet: boolean = false;
   @State historySheet: boolean = false;
+  /** AUD-26 (Apple #873): Listen to the PDF's recognized text, in a sheet over the reader (no side slot here). */
+  @State listenSheet: boolean = false;
+  @State listenCount: number = 0;
+  /** LRN-16 (Apple #873): Make cards from this note, in a sheet over the reader. */
+  @State cardsNoteSheet: boolean = false;
+  private cardsNoteDecks: string[] = [];
+  private cardsNoteNames: Map<string, string> = new Map<string, string>();
+  private cardsNoteDeck: string = '';
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
   @State bookmarks: DocBookmark[] = [];
@@ -468,6 +482,20 @@ export struct PdfReader {
         this.cardSheet = false;
       }
     }))
+    .bindSheet($$this.listenSheet, this.listenContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.listenSheet = false;
+      }
+    }))
+    .bindSheet($$this.cardsNoteSheet, this.cardsNoteContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.cardsNoteSheet = false;
+      }
+    }))
     .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
       height: SheetSize.LARGE,
       width: '92%',
@@ -611,6 +639,72 @@ export struct PdfReader {
     }
   }
 
+  /** AUD-26: the PDF read aloud with the device's voices; Save as recording keeps it next to the PDF. */
+  @Builder
+  listenContent() {
+    if (this.listenSheet) {
+      ListenPanel({
+        path: this.docPath,
+        title: this.title,
+        notebookId: '',
+        openCount: this.listenCount,
+        onClose: () => {
+          this.listenSheet = false;
+        },
+        onSaved: () => bumpLibrary()
+      })
+    }
+  }
+
+  /** LRN-16: drafts of cards from this PDF; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsNoteContent() {
+    if (this.cardsNoteSheet) {
+      Column() {
+        CardsFromNoteSheet({
+          phone: Breakpoints.isPhone(this.bp()),
+          decks: this.cardsNoteDecks,
+          deckNames: this.cardsNoteNames,
+          firstDeck: this.cardsNoteDeck,
+          fixedNote: this.docPath,
+          onStudy: (deckFile: string, deckName: string) => {
+            this.cardsNoteSheet = false;
+            const study = this.onOpenStudy;
+            if (study !== undefined) {
+              study();
+            }
+          },
+          onClose: () => {
+            this.cardsNoteSheet = false;
+          }
+        })
+      }
+      .id('docCardsFromNote')
+    }
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(appLibrary(getContext(this)));
+    return ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  private openListen(): void {
+    this.session?.saveNow();
+    this.listenCount++;
+    this.listenSheet = true;
+  }
+
+  /** Make cards from this note: the decks as Study lists them, the one named like the PDF's folder first. */
+  private openCardsFromNote(): void {
+    this.session?.saveNow();
+    const names = new Map<string, string>();
+    this.cardsNoteDecks = deckFilesOf(getContext(this), names);
+    this.cardsNoteNames = names;
+    this.cardsNoteDeck = deckForFolder(folderOfPath(this.docPath), this.cardsNoteDecks, names);
+    this.cardsNoteSheet = true;
+  }
+
   @Builder
   moreMenu() {
     Menu() {
@@ -641,6 +735,17 @@ export struct PdfReader {
           this.historySheet = true;
         })
         .id('versionHistory')
+      // AUD-26 and LRN-16 (Apple #873; Android plans the same sheet): sheets over the reader.
+      if (this.listenShows()) {
+        MenuItem({ content: $r('app.string.listen_title') })
+          .onClick(() => this.openListen())
+          .id('docListen')
+      }
+      if (this.onOpenStudy !== undefined && cardsFromNoteShows(aiOf(appLibrary(getContext(this))))) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_note') })
+          .onClick(() => this.openCardsFromNote())
+          .id('docCardsFromNoteMore')
+      }
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
       MenuItem({ content: $r('app.string.reader_collection') })

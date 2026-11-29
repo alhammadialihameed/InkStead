@@ -16,6 +16,8 @@ export struct DocumentView {
   };
   onOpenNote: (path: string) => void = () => {
   };
+  /** Study now from Make cards from this note (a PDF); unset where there is no Study to go to. */
+  onOpenStudy?: () => void = undefined;
 
   build() {
     if (docKindOfPath(this.docPath) === 'epub') {
@@ -30,6 +32,7 @@ export struct DocumentView {
         docPath: this.docPath,
         initialPage: this.initialPage,
         paneBreakpoint: this.paneBreakpoint,
+        onOpenStudy: this.onOpenStudy,
         onClose: () => this.onClose(),
         onOpenNote: (path: string) => this.onOpenNote(path)
       })

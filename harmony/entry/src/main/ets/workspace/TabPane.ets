@@ -92,7 +92,8 @@ export struct TabPane {
           initialPage: this.page.length > 0 && Number.isFinite(Number(this.page)) ? Number(this.page) : -1,
           paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
-          onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
+          onOpenNote: (path: string) => this.onOpenPath(path, '', -1),
+          onOpenStudy: () => this.onOpenStudy()
         })
       } else {
         this.message($r('app.string.cannot_open_file'), false)
