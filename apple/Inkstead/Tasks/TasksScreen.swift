@@ -1060,7 +1060,8 @@ private struct TaskPanel: View {
     private var openLabel: String {
         switch task.source {
         case .notebook: pageNumber.map { KL.tr("Open page \($0)") } ?? KL.tr("Open the page")
-        case .todotxt: KL.tr("Open \(LibraryPath.lastComponent(task.path))")
+        // Flow 9, the task panel and sheet: "Show in todo.txt", the file's screen at the task's line.
+        case .todotxt: TL.tr("Show in \(LibraryPath.lastComponent(task.path))")
         case .markdown: KL.tr("Open \(LibraryPath.stem(task.path))")
         }
     }

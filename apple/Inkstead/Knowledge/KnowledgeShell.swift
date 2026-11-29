@@ -61,6 +61,10 @@ struct KnowledgePlaceScreen: View {
     private func open(_ task: TaskEntry) {
         switch task.source {
         case .notebook: store.open(path: task.path, pageID: task.pageID)
+        case .todotxt:
+            // Show in todo.txt (flow 9): the file's own screen, at the task's line.
+            TodoTxtFocus.line = task.line
+            store.open(path: task.path)
         default: store.open(path: task.path, line: task.path.lowercased().hasSuffix(".md") ? task.line : nil)
         }
     }
@@ -160,6 +164,9 @@ struct TodayKnowledgeView: View {
     @State private var tasks: [TaskEntry] = []
     @State private var agenda: [AgendaEntry] = []
     @State private var showsCamera = false
+    /// Flow 9, Today More: Go to a date… opens calendar.txt at the day picked here.
+    @State private var pickingDate = false
+    @State private var calendarDenied = false
 
     var body: some View {
         if embedded {
@@ -212,12 +219,31 @@ struct TodayKnowledgeView: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         dailyButton
                         captureButtons
+                        Spacer(minLength: 0)
+                        moreMenu
                     }
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        dailyButton
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            dailyButton
+                            Spacer(minLength: 0)
+                            moreMenu
+                        }
                         HStack(spacing: Tokens.Spacing.s3) { captureButtons }
                     }
                 }
+                .sheet(isPresented: $pickingDate) {
+                    GoToDateSheet(initial: Date()) { date in
+                        pickingDate = false
+                        if let date { openCalendar(at: date) }
+                    }
+                    .inkThemed()
+                }
+                .inkAlert(
+                    Text(tasks: "Calendar access is off"),
+                    isPresented: $calendarDenied,
+                    message: Text(tasks: "Allow Inkstead to read your calendars in Settings to see their events on Today."),
+                    actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+                )
                 .fullScreenCover(isPresented: $showsCamera) {
                     CameraPicker { data, ext in capturePhoto(data, ext: ext) }
                         .ignoresSafeArea()
@@ -230,6 +256,13 @@ struct TodayKnowledgeView: View {
                                 Text(verbatim: item.start ?? "").font(.system(.footnote, design: .monospaced))
                                     .foregroundStyle(colors.accent).frame(width: 52, alignment: .leading)
                                 Text(verbatim: item.title)
+                                if item.source == "system" {
+                                    // From the system calendar, not a file in the library.
+                                    Image(systemName: "calendar")
+                                        .font(.caption)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .accessibilityLabel(Text(tasks: "From Calendar"))
+                                }
                             }
                         }
                     }
@@ -246,6 +279,55 @@ struct TodayKnowledgeView: View {
         }
     }
 
+    /// Flow 9, Today More (9:today-more): the system calendar's events on Today, the file behind the agenda, a day in
+    /// it, and today's note.
+    private var moreMenu: some View {
+        InkMenuButton {
+            InkToggle(isOn: Binding(get: { TodayCalendarSetting.isOn }, set: setSystemCalendar), kind: .menuItem) {
+                Text(tasks: "Show events from Calendar")
+                if !TodayCalendarSetting.isOn { Text(tasks: "Now: calendar.txt only") }
+            }
+            InkMenuItemButton { store.open(path: KnowledgeSettings.shared.calendarPath) } label: {
+                TLabel("Open calendar.txt", systemImage: "calendar")
+            }
+            InkMenuItemButton { pickingDate = true } label: { TLabel("Go to a date…", systemImage: "calendar.badge.clock") }
+            InkMenuItemButton { KnowledgeActions.shared.request = .daily } label: {
+                TLabel("Open today's note", systemImage: "calendar.day.timeline.leading")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+        }
+        .accessibilityLabel(Text(k: "More"))
+        .accessibilityIdentifier("today.more")
+    }
+
+    private func setSystemCalendar(_ on: Bool) {
+        guard on else {
+            TodayCalendarSetting.isOn = false
+            Task { await load() }
+            return
+        }
+        let calendar = PlannerCalendar.shared
+        if calendar.isAuthorized {
+            TodayCalendarSetting.isOn = true
+            Task { await load() }
+        } else if !calendar.wasAsked {
+            calendar.requestAccess { granted in
+                TodayCalendarSetting.isOn = granted
+                if !granted { calendarDenied = true }
+                Task { await load() }
+            }
+        } else {
+            calendarDenied = true
+        }
+    }
+
+    /// calendar.txt at a day: its week.
+    private func openCalendar(at date: Date) {
+        CalendarTxtFocus.date = date
+        store.open(path: KnowledgeSettings.shared.calendarPath)
+    }
+
     private func load() async {
         guard let knowledge = store.backend?.knowledge else { return }
         let today = DayString.today
@@ -256,7 +338,15 @@ struct TodayKnowledgeView: View {
             return (tasks, (try? knowledge.agenda(from: today, to: today)) ?? [])
         }.value
         tasks = found.0
-        agenda = found.1
+        guard TodayCalendarSetting.isOn else {
+            agenda = found.1
+            return
+        }
+        let events = await withCheckedContinuation { (done: CheckedContinuation<[AgendaEntry], Never>) in
+            PlannerCalendar.shared.dayEvents(today) { done.resume(returning: $0) }
+        }
+        // All-day first, then by start, the library's entries and the calendar's together.
+        agenda = (found.1 + events).sorted { ($0.start ?? "") < ($1.start ?? "") }
     }
 
     /// Quick capture "Photo": a new notebook with the photo on its first page.
