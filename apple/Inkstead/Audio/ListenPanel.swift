@@ -298,6 +298,7 @@ struct ListenPanel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton(action: { model.stop(); onClose() }) { Text(audio: "Close") }
                         .accessibilityIdentifier("listen.close")
+                        .largeToolbarLabel(Text(audio: "Close"))
                 }
             }
         }

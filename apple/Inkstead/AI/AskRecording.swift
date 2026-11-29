@@ -224,6 +224,7 @@ struct AskRecordingPanel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton(action: { model.stop(); onClose() }) { Text(ai: "Close") }
                         .accessibilityIdentifier("askRec.close")
+                        .largeToolbarLabel(Text(ai: "Close"))
                 }
             }
             .onAppear { focused = true }

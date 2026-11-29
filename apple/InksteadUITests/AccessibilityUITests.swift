@@ -171,16 +171,24 @@ final class AccessibilityUITests: XCTestCase {
         _ app: XCUIApplication, _ screen: String,
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
         detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
-        contrastMeasured: Set<String> = [], into issues: inout [String]
+        contrastMeasured: Set<String> = [], barsCapText: Bool = false, into issues: inout [String]
     ) {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
+        let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
                 let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
                 if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
                 if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
+                // A sheet's navigation bar doesn't grow: its title and buttons stop growing and end in "…", and a
+                // long press shows a button whole in the Large Content Viewer (design/accessibility.md, HIG: Toolbars).
+                if issue.auditType == .dynamicType || issue.auditType == .textClipped, let frame = element?.frame,
+                   bars.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) {
+                    print("[\(screen)] \(issue.auditType) skipped, in a navigation bar: '\(element?.label ?? "")' \(frame)")
+                    return true
+                }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
                 // Contrast is measured on what is on screen: text cut off by
                 // the edge of a list, or under a bar's scroll edge effect,
@@ -306,7 +314,7 @@ extension AccessibilityUITests {
         var issues: [String] = []
         func check(_ screen: String) {
             Thread.sleep(forTimeInterval: 0.5)
-            audit(app, "\(screen) (\(size))", types: types, into: &issues)
+            audit(app, "\(screen) (\(size))", types: types, barsCapText: true, into: &issues)
         }
         m12TurnOnAI(app)
 
@@ -486,23 +494,33 @@ extension AccessibilityUITests {
             settings.tap()
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
-        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
-        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists {
-            // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
+        // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
+        func backToGroups() {
             let back = app.navigationBars.containing(.button, identifier: "settings.done").firstMatch.buttons.element(boundBy: 0)
             if back.exists, back.isHittable, back.identifier != "settings.done" { back.tap() }
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
+        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
+        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists { backToGroups() }
         for _ in 0..<12 where !(group.exists && group.isHittable) {
-            // A row on screen: the list's first match scrolls off after one swipe, and a swipe on it then moves
-            // nothing (M12d iPhone, largest text: "settings.group.audio" never reached).
-            if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
+            // A group page opened by the last drag (it began on a row): back to the list.
+            if !groups.firstMatch.exists, done.exists { backToGroups() }
+            // A press, then a slow drag, on the list that holds the groups, not a swipe on a row: on the iPad at the
+            // largest text a slow swipe on the last row on screen (PDF and ePub) opened that group, and the list was
+            // gone (M12h iPad: "settings.group.audio" never reached). A row on screen still marks where the list is
+            // (M12d iPhone: the list's first match had scrolled off).
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+            if list.exists, list.frame.height > 0 {
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            } else if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
                 anchor.swipeUp(velocity: .slow)
             } else {
                 app.swipeUp(velocity: .slow)
             }
             _ = group.waitForExistence(timeout: 1)
         }
+        if !groups.firstMatch.exists, done.exists { backToGroups() }
         group.tap()
         let ai = app.buttons["settings.ai"].firstMatch
         for _ in 0..<8 where !(ai.exists && ai.isHittable) {

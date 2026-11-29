@@ -345,6 +345,7 @@ struct NoteSourcesSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     InkBarButton(action: onClose) { Text(ai: "Done") }
                         .accessibilityIdentifier("views.sources.done")
+                        .largeToolbarLabel(Text(ai: "Done"))
                 }
             }
         }

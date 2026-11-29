@@ -209,7 +209,12 @@ enum SidebarList {
         // Settings sits on the sync card, the list's last section at the accessibility sizes: always down the list, and
         // farther (M12g iPad, Arabic, largest text: four drags down did not reach it, then four back up undid them).
         let atFoot = id == "settings.open"
-        for attempt in 0..<(atFoot ? 14 : 8) where !clear() {
+        // The rows on screen, to tell when a drag moved nothing: the list is at that end, so the row is the other way.
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'"))
+        func onScreen() -> [String] { rows.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier) }
+        // nil: not known yet; true: up the list (back), false: down.
+        var goingUp: Bool? = nil
+        for _ in 0..<(atFoot ? 14 : 16) where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
             // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
@@ -217,15 +222,18 @@ enum SidebarList {
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
             let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
-            // Down the list, or back up when the row is above the screen or four drags down found nothing: a list
-            // left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar").
+            // Back up when the row is above the screen, or when a drag down moved nothing (the list is at its foot):
+            // a list left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar";
+            // M12h iPad, Arabic, largest text: four drags up after four down did not reach Study).
             let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
-            let back = !atFoot && (above || (!row.exists && attempt >= 4))
+            let back = !atFoot && (above || goingUp == true)
             let (start, end): (CGFloat, CGFloat) = back ? (0.3, 0.75) : (0.75, 0.3)
+            let before = onScreen()
             let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
             let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
             from.press(forDuration: 0.1, thenDragTo: to)
             _ = row.waitForExistence(timeout: 1)
+            if !atFoot, !row.exists, onScreen() == before { goingUp = !back }
         }
         // Until the list has stopped: a tap on a list that is still gliding only stops it and opens nothing (run 5:
         // Study and Tasks were found, but their screens didn't open).

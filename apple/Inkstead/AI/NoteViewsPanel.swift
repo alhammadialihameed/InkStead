@@ -273,6 +273,7 @@ struct NoteViewsPanel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton { model.stop(); onClose() } label: { Text(ai: "Close") }
                         .accessibilityIdentifier("views.close")
+                        .largeToolbarLabel(Text(ai: "Close"))
                 }
                 ToolbarItem(placement: .primaryAction) { addMenu }
                 // AUD-26: the view shown, read aloud (f5-m12 "Listen to a note": "Key points · Pendulum lab").

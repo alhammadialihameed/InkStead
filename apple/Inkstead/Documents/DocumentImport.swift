@@ -408,51 +408,38 @@ struct WebPageImportSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    if let address {
-                        Text(verbatim: WebNoteText.shown(address))
-                            .font(.subheadline)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .environment(\.layoutDirection, .leftToRight)
-                            .accessibilityIdentifier("web.address")
-                    } else {
-                        InkTextField(Text("Web address"), text: $typed, prompt: Text(verbatim: "https://"), leftToRight: true, focus: $focused)
-                            .keyboardType(.URL)
-                            .textContentType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.go)
-                            .onSubmit(save)
-                            .accessibilityIdentifier("web.address")
-                    }
-                }
-                Section {
-                    InkChoiceCards(selection: $choice, choices: [
-                        InkChoice(WebSaveChoice.note, Text("Save as note"), line: Text("Clean, searchable text with its pictures")),
-                        InkChoice(WebSaveChoice.pdf, Text("Save as PDF"), line: Text("Keeps how the page looks")),
-                    ])
-                    .accessibilityIdentifier("web.choice")
-                    // The checkbox draws no label of its own: the words beside it toggle it too.
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        InkCheckbox(isOn: $remember, label: Text("Remember my choice"))
-                            .accessibilityIdentifier("web.remember")
-                        InkTapArea { remember.toggle() } label: {
-                            Text("Remember my choice")
-                                .foregroundStyle(colors.onSurface)
-                                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                                .contentShape(Rectangle())
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // At the accessibility sizes a plain scrolling column: in the Form's rows the field, the choices'
+                    // titles and lines were cut off at the largest size (M12h iPhone, en and ar). Same parts, same ids.
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                            addressField
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                                choiceCards
+                                rememberRow
+                                cookiesNote
+                                    .font(.footnote)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if let failure { failureText(failure) }
                         }
-                        .accessibilityHidden(true)
+                        .padding(Tokens.Spacing.s4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                } footer: {
-                    Text("The page opens without your browser's cookies or logins.")
-                }
-                if let failure {
-                    Section {
-                        Text(verbatim: failure)
-                            .foregroundStyle(colors.danger)
-                            .accessibilityIdentifier("web.failure")
+                } else {
+                    Form {
+                        Section { addressField }
+                        Section {
+                            choiceCards
+                            rememberRow
+                        } footer: {
+                            cookiesNote
+                        }
+                        if let failure {
+                            Section { failureText(failure) }
+                        }
                     }
                 }
             }
@@ -464,6 +451,7 @@ struct WebPageImportSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton("Cancel") { dismiss() }
+                        .largeToolbarLabel(Text("Cancel"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
@@ -472,6 +460,7 @@ struct WebPageImportSheet: View {
                         InkBarButton("Save", action: save)
                             .disabled(DocumentImporter.normalizedURL(target) == nil)
                             .accessibilityIdentifier("web.save")
+                            .largeToolbarLabel(Text("Save"))
                     }
                 }
             }
@@ -485,6 +474,62 @@ struct WebPageImportSheet: View {
         // An iPad's form sheet ignores the detents: at the accessibility sizes it held the address and one choice, and
         // Remember my choice stayed out of reach (M12g iPad, Arabic). The page size there.
         .presentationSizing(WebPageSheetSizing(large: typeSize.isAccessibilitySize))
+    }
+
+    @ViewBuilder
+    private var addressField: some View {
+        if let address {
+            Text(verbatim: WebNoteText.shown(address))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityIdentifier("web.address")
+        } else {
+            InkTextField(Text("Web address"), text: $typed, prompt: Text(verbatim: "https://"), leftToRight: true, focus: $focused)
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit(save)
+                .accessibilityIdentifier("web.address")
+        }
+    }
+
+    private var choiceCards: some View {
+        InkChoiceCards(selection: $choice, choices: [
+            InkChoice(WebSaveChoice.note, Text("Save as note"), line: Text("Clean, searchable text with its pictures")),
+            InkChoice(WebSaveChoice.pdf, Text("Save as PDF"), line: Text("Keeps how the page looks")),
+        ])
+        .accessibilityIdentifier("web.choice")
+    }
+
+    /// The checkbox draws no label of its own: the words beside it toggle it too.
+    private var rememberRow: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            InkCheckbox(isOn: $remember, label: Text("Remember my choice"))
+                .accessibilityIdentifier("web.remember")
+            InkTapArea { remember.toggle() } label: {
+                Text("Remember my choice")
+                    .foregroundStyle(colors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var cookiesNote: Text {
+        Text("The page opens without your browser's cookies or logins.")
+    }
+
+    private func failureText(_ failure: String) -> some View {
+        Text(verbatim: failure)
+            .foregroundStyle(colors.danger)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("web.failure")
     }
 
     /// The person's own Save: the only time the page is fetched.
