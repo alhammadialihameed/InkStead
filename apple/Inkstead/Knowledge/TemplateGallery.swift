@@ -75,10 +75,14 @@ enum TemplateGallery {
 
     /// A template matches a search by its name or the line its card shows; an empty search matches all.
     static func matches(_ entry: LibraryEntry, query: String, source: String) -> Bool {
+        matches(name: entry.name, line: summary(source), query: query)
+    }
+
+    static func matches(name: String, line: String, query: String) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return true }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return entry.name.range(of: q, options: options) != nil || summary(source).range(of: q, options: options) != nil
+        return name.range(of: q, options: options) != nil || line.range(of: q, options: options) != nil
     }
 
     /// Save this note as a template (flow 3, the owner's kept rows): a copy of the note in the templates folder,
@@ -218,6 +222,8 @@ struct TemplateGallerySheet: View {
     @State private var failure: String?
     /// The search over the templates' names and lines (flow 3 `md-gallery`).
     @State private var query = ""
+    /// The built-in templates not in the templates folder yet, by the path each would be written to.
+    @State private var builtIns: [String: BuiltInTemplate] = [:]
 
     private static let clipboardMarker = "\u{1}clipboard\u{1}"
     private var templatesFolder: String { KnowledgeSettings.shared.templatesFolder }
@@ -264,6 +270,8 @@ struct TemplateGallerySheet: View {
             for entry in templates {
                 read[entry.path] = (try? library.openNote(entry.path).text()) ?? ""
             }
+            loadBuiltIns()
+            for (path, template) in builtIns { read[path] = template.text }
             sources = read
             folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
             if let preselected, templates.contains(where: { $0.path == preselected }) {
@@ -313,6 +321,8 @@ struct TemplateGallerySheet: View {
             set: { on in
                 let template: String? = on && !selected.isEmpty ? selected : nil
                 if !on, !selected.isEmpty, folderDefault != selected { return }
+                // A built-in is a file only once used: it can be the default after that.
+                if builtIns[selected] != nil { return }
                 KnowledgeSettings.shared.setFolderTemplate(folder, template: template)
                 folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
             }
@@ -353,10 +363,16 @@ struct TemplateGallerySheet: View {
     }
 
     private var gridContent: some View {
-        let chips = TemplateGallery.chips(for: templates.map(\.path), folder: templatesFolder)
+        let chips = TemplateGallery.chips(for: templates.map(\.path) + builtIns.keys, folder: templatesFolder)
         let shown = templates.filter {
             TemplateGallery.matches($0.path, chip: chip, folder: templatesFolder)
                 && TemplateGallery.matches($0, query: query, source: sources[$0.path] ?? "")
+        }
+        let shownBuiltIns: [(key: String, value: BuiltInTemplate)] = builtIns.filter { item in
+            TemplateGallery.matches(item.key, chip: chip, folder: templatesFolder)
+                && TemplateGallery.matches(name: item.value.localizedName, line: item.value.localizedLine, query: query)
+        }.sorted { lhs, rhs in
+            (BuiltInTemplate.all.firstIndex(of: lhs.value) ?? 0) < (BuiltInTemplate.all.firstIndex(of: rhs.value) ?? 0)
         }
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         return VStack(alignment: .leading, spacing: 18) {
@@ -375,13 +391,17 @@ struct TemplateGallerySheet: View {
                 if chip == nil, !searching {
                     card(path: "", name: KL.tr("Blank"), line: KL.tr("Start from nothing"))
                 }
+                // Flow 3 `md-gallery`: the built-ins first, in the design's order, then the person's own.
+                ForEach(shownBuiltIns, id: \.key) { item in
+                    card(path: item.key, name: item.value.localizedName, line: item.value.localizedLine)
+                }
                 ForEach(shown) { entry in
                     card(path: entry.path, name: entry.name, line: TemplateGallery.summary(sources[entry.path] ?? ""))
                 }
             }
-            if searching, shown.isEmpty {
+            if searching, shown.isEmpty, shownBuiltIns.isEmpty {
                 noMatch
-            } else if templates.isEmpty {
+            } else if templates.isEmpty, builtIns.isEmpty {
                 Text(k: "Put notes in the “\(templatesFolder)” folder to use them as templates.")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -419,6 +439,12 @@ struct TemplateGallerySheet: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("template.noMatch")
+    }
+
+    private func loadBuiltIns() {
+        var map: [String: BuiltInTemplate] = [:]
+        for template in BuiltInTemplate.missing(from: templates) { map[template.path(in: templatesFolder)] = template }
+        builtIns = map
     }
 
     /// Copies the open note into the templates folder, then shows it chosen in the gallery.
@@ -633,6 +659,14 @@ struct TemplateGallerySheet: View {
         }
         guard let knowledge = library.knowledge else { return }
         do {
+            // A built-in becomes a file in the templates folder the first time it is used.
+            if let builtIn = builtIns[selected] {
+                let entry = try builtIn.write(to: templatesFolder, library: library)
+                templates.append(entry)
+                sources[entry.path] = builtIn.text
+                builtIns[selected] = nil
+                selected = entry.path
+            }
             // The clipboard is read only when the template uses it, so the
             // paste notice doesn't show for every template.
             var ctx = context(clipboard: Self.clipboardMarker)

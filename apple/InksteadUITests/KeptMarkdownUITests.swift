@@ -69,6 +69,18 @@ final class KeptMarkdownUITests: XCTestCase {
         if !name.isEmpty { XCTAssertTrue(card.identifier.contains(name), "\(card.identifier) is not \(name)") }
     }
 
+    /// The gallery's built-ins: Project (not among the seeded templates) makes a note with its sections.
+    @MainActor
+    func testABuiltInTemplateMakesANote() throws {
+        let app = launch()
+        openGallery(app)
+        tap(app.descendants(matching: .any)["template.card.Project"], "no Project among the templates")
+        tap(app.buttons["template.use"], "no Use template")
+        let text = app.textViews["markdown.text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "no note from the template")
+        XCTAssertTrue(waitUntil { (text.value as? String ?? "").contains("## Milestones") }, "not the Project template: \(text.value ?? "")")
+    }
+
     // MARK: Steps
 
     @MainActor
