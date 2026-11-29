@@ -18,7 +18,9 @@ use napi_derive_ohos::napi;
 /// Registers this device's keystore with the core; call it before any library opens. `keys_dir` is the app-private
 /// keys folder (`filesDir/keys`); the sealed items go in `secrets` under it. Only the first call registers. False
 /// on a platform without HUKS, where the core keeps its files.
+/// Only the napi glue calls it, which a build for the Mac's own tests (`cargo test`, clippy) leaves out.
 #[napi]
+#[cfg_attr(not(target_env = "ohos"), allow(dead_code))]
 pub fn use_device_keystore(keys_dir: String) -> bool {
     imp::register(PathBuf::from(keys_dir))
 }
@@ -27,6 +29,7 @@ pub fn use_device_keystore(keys_dir: String) -> bool {
 mod imp {
     use std::path::PathBuf;
 
+    #[allow(dead_code)]
     pub fn register(_: PathBuf) -> bool {
         false
     }
