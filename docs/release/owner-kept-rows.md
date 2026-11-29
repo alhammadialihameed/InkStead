@@ -301,3 +301,243 @@ Format: **row, option or control** — screen id(s) — what it does — code it
   icon. — `App/` quick actions.
 - **Quick capture: Move to a folder** — `13:quick-capture-phone`, `13:quick-type-phone`, `13:quick-photo-phone` — file a
   quick note right away. — `Capture/QuickCapture.swift`.
+
+## Status on main, 29 November 2026
+
+Checked against origin/main (7ce00621f and later) on all three platforms, by searching each row's text, key words and screens in `apple/`, `android/` and `harmony/`. **Built** means the control is there and does what the row says; **partly** names what is missing. Evidence is a file and line on main, or a PR. The two Apple Pencil rows are n/a on Android and HarmonyOS. Sizes: S under a day, M one to three days, L more.
+
+**116 rows: 8 built on every platform that has them, 108 not built (or only partly built) on at least one platform** (46 S, 50 M, 12 L). By platform, rows with something missing: Apple 88, Android 102, HarmonyOS 103.
+
+### Not built
+
+| Flow | Row | Platforms | Size |
+|---|---|---|---|
+| 1 | **Clear Recent** | Apple, Android, HarmonyOS | S |
+| 1 | **New in this folder / Move here (empty folder)** | Apple (partly), Android (partly) | S |
+| 1 | **Add library… / Manage libraries… in switcher** | HarmonyOS (partly) | S |
+| 1 | **Name clash: Use "Biology (2)" / Choose another name** | Android (partly) | S |
+| 1 | **Import duplicates: Import anyway / Do the same for the other N** | Apple, Android, HarmonyOS | M |
+| 1 | **Password-protected .zip: I don't know it** | Apple, Android, HarmonyOS | M |
+| 1 | **Import progress: Stop import, Show progress, Decide** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 1 | **I only have PDFs** | Apple, Android, HarmonyOS | S |
+| 2 | **Editor export: Format, Page template, Links and bookmarks, Hidden layers** | Apple (partly), Android (partly), HarmonyOS (partly) | L |
+| 3 | **Insert › Embed a note or file** | Apple, Android, HarmonyOS | S |
+| 3 | **Embed actions: Edit here, Create heading, Show pictures** | Apple, Android, HarmonyOS | M |
+| 3 | **Graph filters: daily notes, handwriting pages, PDFs and files** | Apple, Android, HarmonyOS | M |
+| 3 | **Template gallery built-ins (Daily note, Cornell, Meeting, Book notes, Weekly review, Project)** | Apple (partly), Android, HarmonyOS | M |
+| 3 | **Start blank / Save this note as a template** | Apple, Android, HarmonyOS | S |
+| 3 | **Code block: Block options, Make a base instead** | Apple, Android, HarmonyOS | M |
+| 3 | **Callout: Foldable** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 3 | **After a rename: Update links / Don't update** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 3 | **Tag sheet: Rename tag…, Merge tags, Remove from this note, Board view** | Apple, Android, HarmonyOS | L |
+| 3 | **Open as a page (handwriting block)** | Apple, Android, HarmonyOS | M |
+| 3 | **Present: split at H1 / H2 / one scrolling slide** | Apple, Android, HarmonyOS | M |
+| 3 | **Can't open a note: View as text, Convert to UTF-8** | Apple, Android, HarmonyOS | M |
+| 3 | **File gone: Save again** | Apple, Android, HarmonyOS | M |
+| 3 | **Conflict: Keep both, Keep mine, Take theirs** | Apple, Android, HarmonyOS | L |
+| 3 | **Open a vault: summary, View file, Rename N files** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 4 | **Export: Pages (All, the chapter, With notes, Range…)** | Apple, Android, HarmonyOS | M |
+| 4 | **Export: Include (Highlights and notes, Ink, Inserted pages, Notes as an appendix)** | Apple, Android, HarmonyOS | M |
+| 4 | **Export: Add searchable text** | Apple, Android, HarmonyOS | L |
+| 4 | **Export: Extra margins (Keep, Fit to page, Leave out)** | Apple, Android, HarmonyOS | M |
+| 4 | **Export: Protect with a password** | Apple, Android, HarmonyOS | M |
+| 4 | **Export: File name** | Apple, Android, HarmonyOS | S |
+| 4 | **Password-protected PDF: Remember on this device** | Android, HarmonyOS | M |
+| 4 | **Another app's annotations: Take over, Ask again for other pages** | Apple, Android, HarmonyOS | L |
+| 4 | **Look up: Search the web** | Android (partly), HarmonyOS (partly) | M |
+| 4 | **Office documents: A PDF or A Markdown note** | Apple, Android, HarmonyOS | M |
+| 4 | **Web page: Also save as a Markdown note** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 4 | **Import a copy (a PDF already here)** | Apple, Android, HarmonyOS | M |
+| 4 | **Excerpt collection: Make a note, Pick the excerpt pen** | Android, HarmonyOS | S |
+| 4 | **ePub More: Ink notes beside the text** | Apple, Android, HarmonyOS | L |
+| 5 | **Long recording: keep going or Stop recording** | Android, HarmonyOS | S |
+| 5 | **Recording storage: Free up space** | Apple (partly), Android, HarmonyOS | S |
+| 5 | **Export with transcript (a recording's menu)** | Android, HarmonyOS | M |
+| 5 | **Convert to text: Insert into note / Replace with text box** | Apple (partly), Android, HarmonyOS | M |
+| 5 | **Transcript options; Change language or model; Re-transcribe** | Android (partly), HarmonyOS (partly) | M |
+| 5 | **Speech models: Pause download, More models** | Apple (partly), Android (partly), HarmonyOS | M |
+| 5 | **Speech language: Detect per passage** | Android (partly), HarmonyOS (partly) | S |
+| 5 | **Voice notes: Search voice notes, Message options** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 5 | **Search: Save search (a smart folder)** | Apple, Android, HarmonyOS | L |
+| 5 | **Search: All libraries** | Apple, Android, HarmonyOS | L |
+| 5 | **Search filters: Folder, Tag, Date, Color, Titles** | Apple, Android (partly), HarmonyOS (partly) | M |
+| 5 | **Quick switcher: Create note, Search everywhere, commands** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 6 | **Deck presets: order, rating buttons, Revert to defaults** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 6 | **Card mark on the page: Review now** | Apple, Android, HarmonyOS | M |
+| 6 | **Tape: Cover all, Color and pattern…** | Apple (partly) | S |
+| 6 | **Handwriting can't be read: Question as text** | Apple (partly), Android, HarmonyOS | S |
+| 6 | **Study timer presets (Focus 25, Break 5, Long 15, Stopwatch)** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 7 | **Move to another server** | Apple, Android, HarmonyOS | L |
+| 7 | **Device details with the fingerprint** | Apple, Android, HarmonyOS | M |
+| 7 | **Diagnostics › Recent notices** | Apple, Android, HarmonyOS | M |
+| 8 | **Text size for new books** | Apple, Android, HarmonyOS | S |
+| 8 | **Page turn (Scroll / Page by page) for PDFs** | Apple, Android, HarmonyOS | M |
+| 8 | **Show the page strip** | Apple, Android, HarmonyOS | S |
+| 8 | **Offer to recognize text in scans** | Apple, Android, HarmonyOS | S |
+| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | Apple, Android, HarmonyOS | S |
+| 8 | **Recognition languages** | Apple (partly), Android, HarmonyOS | M |
+| 8 | **Increase contrast and Reduce motion as System / On / Off** | Android (partly), HarmonyOS (partly) | S |
+| 8 | **Colors for color blindness** | Android, HarmonyOS | M |
+| 8 | **Read recognized handwriting aloud** | Android (partly), HarmonyOS (partly) | S |
+| 8 | **Write dates as: Plain date** | Apple, Android, HarmonyOS | S |
+| 8 | **Tools in the bar as drag rows in Settings** | Android (partly) | S |
+| 8 | **Eye comfort schedule: Sunset to sunrise** | Android, HarmonyOS | S |
+| 8 | **What leaves this device (a page)** | Android (partly), HarmonyOS | S |
+| 8 | **Export the whole library (row in Backup and export)** | Android (partly), HarmonyOS (partly) | S |
+| 8 | **Export as an encrypted .zip.age** | Apple, Android, HarmonyOS | M |
+| 9 | **Show in todo.txt** | Apple (partly) | S |
+| 9 | **todo.txt list: Group, sort and filter, Change file…** | Apple, Android (partly), HarmonyOS (partly) | M |
+| 9 | **Create todo.txt / Use another folder** | Apple, Android, HarmonyOS | S |
+| 9 | **calendar.txt: Go to today, Go to a date…, month view** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 9 | **Today: Show events from Calendar, Open calendar.txt** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 9 | **Checklist menu: Uncheck all, Delete checked items, Copy as text** | Apple, HarmonyOS (partly) | S |
+| 10 | **Capture: Manual (besides automatic)** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 10 | **Recognition languages for the scan** | Apple (partly), Android (partly), HarmonyOS | S |
+| 10 | **Saving failed: Pick another folder** | Apple, Android, HarmonyOS | S |
+| 10 | **Recognition paused on low battery: Resume now** | Apple, Android, HarmonyOS | M |
+| 11 | **Language on the welcome screen** | Android, HarmonyOS | S |
+| 12 | **Held finger: Per tool, When the finger is held, Show what the pen does** | Android (partly), HarmonyOS (partly) | S |
+| 12 | **Live math: Previous answer / Next answer** | HarmonyOS | S |
+| 12 | **Live math: correct a recognized value (Value of t)** | Apple, Android, HarmonyOS | M |
+| 12 | **Math settings: answer pen color** | Apple, HarmonyOS | S |
+| 12 | **Solve: Insert result** | Android, HarmonyOS | S |
+| 13 Export | **Format: Images (one PNG per page)** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 13 Export | **Format: Inkstead notebook (the file itself)** | Apple, Android, HarmonyOS | L |
+| 13 Export | **Choose pages…** | Apple, Android, HarmonyOS | S |
+| 13 Export | **Include: Page template** | Apple, Android, HarmonyOS | M |
+| 13 Export | **Include: Links and bookmarks** | Apple, Android, HarmonyOS | S |
+| 13 Export | **Include: Recognized text** | Apple, Android, HarmonyOS | M |
+| 13 Export | **Include: Hidden layers** | Apple (partly), Android (partly), HarmonyOS (partly) | S |
+| 13 Export | **Include: Recordings** | Apple, Android, HarmonyOS | M |
+| 13 Export | **Include: Version history (named versions only)** | Apple, Android, HarmonyOS | M |
+| 13 Export | **Size estimate on the button area** | Apple, Android, HarmonyOS | M |
+| 13 Other | **Workspace: Scroll together, Close all tabs, Group notes** | Apple, Android, HarmonyOS | L |
+| 13 Other | **Version history: Make a copy** | Apple, Android, HarmonyOS | M |
+| 13 Other | **Share menu: Copy link to this item, Export this page…** | Apple, Android, HarmonyOS | M |
+| 13 Other | **Errors: Copy details; View list, Try these again** | Apple, Android, HarmonyOS | M |
+| 13 Other | **Storage full: Free up space, Inkstead's cache, Largest items** | Apple, Android, HarmonyOS | L |
+| 13 Other | **Picture in Picture for a video** | Apple, Android, HarmonyOS | M |
+| 13 Other | **Share extension: Save to, Add to a note…** | Apple (partly), Android (partly), HarmonyOS (partly) | M |
+| 13 Other | **Home-screen icon actions: New handwritten note, New voice note** | Apple, Android (partly), HarmonyOS (partly) | S |
+| 13 Other | **Quick capture: Move to a folder** | Apple, Android, HarmonyOS | S |
+
+### Every row
+
+| Flow | Row | Apple | Android | HarmonyOS | Size if not built |
+|---|---|---|---|---|---|
+| 1 | **Clear Recent** | not built (Recent strip has no clear control, `apple/Inkstead/Library/FolderScreen.swift:396`) | not built | not built | S |
+| 1 | **New in this folder / Move here (empty folder)** | partly: New in this folder and Import are there, Move here is missing `apple/Inkstead/Library/FolderScreen.swift:462` | partly: New in this folder and Import are there, Move here is missing `android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt:470` | built `harmony/entry/src/main/ets/components/LibraryView.ets:556` (Move here at :1130) | S |
+| 1 | **Add library… / Manage libraries… in switcher** | built `apple/Inkstead/Collaboration/PresenceViews.swift:45` (Manage at :57; PR #753) | built `android/app/src/main/java/org/inkstead/app/ui/RailHeader.kt:162` (Manage at :181) | partly: Manage libraries… is there, Add library… is missing `harmony/entry/src/main/ets/components/Sidebar.ets:282` | S |
+| 1 | **Name clash: Use "Biology (2)" / Choose another name** | built `apple/Inkstead/Library/FolderScreen.swift:233` (rename; `Library/NewFolderSheet.swift:77`, `Library/LibraryNaming.swift:43`) | partly: a new folder silently becomes "(2)"; no clash dialog with Use / Choose another name `android/app/src/main/java/org/inkstead/app/ink/InkCore.kt:212` | built `harmony/entry/src/main/ets/components/LibraryView.ets:2465` | S |
+| 1 | **Import duplicates: Import anyway / Do the same for the other N** | not built | not built | not built | M |
+| 1 | **Password-protected .zip: I don't know it** | not built (only "how to remove the password" help for encrypted sources, `apple/Inkstead/Library/ImportFlowModel.swift:256`) | not built | not built | M |
+| 1 | **Import progress: Stop import, Show progress, Decide** | partly: Stop import and the sidebar's "Importing, 62%" are there; no Show progress to reopen the import, no Decide for questions mid-way `apple/Inkstead/Library/ImportSheet.swift:714`, `apple/Inkstead/Sync/SyncStatusViews.swift:152` | partly: no Stop import, no Show progress banner (the import only comes back when Import is opened again), no Decide `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:323` | partly: Stop import and the "how far it got" banner are there; no Show progress, no Decide `harmony/entry/src/main/ets/components/ImportSheet.ets:1389` | M |
+| 1 | **I only have PDFs** | not built | not built | not built | S |
+| 2 | **Editor export: Format, Page template, Links and bookmarks, Hidden layers** | partly: only All pages / This page, a Layers picker (hidden layers can be ticked) and Include tape; no Format, Page template or Links and bookmarks `apple/Inkstead/Canvas/CanvasSheets.swift:378` | partly: same (pages, Layers checkboxes, tape); no Format, Page template or Links and bookmarks `android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt:260` | partly: same (pages, Layers, tape); no Format, Page template or Links and bookmarks `harmony/entry/src/main/ets/canvas/InsertSheets.ets:388` | L |
+| 3 | **Editor: Simple / Advanced per note, Use for every note** | built `apple/Inkstead/Markdown/SimpleFormattingBar.swift:155`, `apple/Inkstead/Markdown/MarkdownEditorView.swift:311` (PR #789) | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:210`, `android/app/src/main/java/org/inkstead/app/markdown/MarkdownEditorScreen.kt:1392` | built `harmony/entry/src/main/ets/markdown/SimpleEditor.ets:203` (port of #343) | - |
+| 3 | **Simple editor's Text style (Aa)** | built `apple/Inkstead/Markdown/SimpleFormattingBar.swift:107` (Bold and List are on the same bar) | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:147` | built `harmony/entry/src/main/ets/markdown/SimpleEditor.ets:55` | - |
+| 3 | **Insert › Embed a note or file** | not built (Insert has callouts, math, table and other blocks; no embed item, `apple/Inkstead/Knowledge/EditorKnowledge.swift:41`) | not built | not built | S |
+| 3 | **Embed actions: Edit here, Create heading, Show pictures** | not built | not built | not built | M |
+| 3 | **Graph filters: daily notes, handwriting pages, PDFs and files** | not built (only Missing, Tags, Folders and Depth, `apple/Inkstead/Markdown/NoteGraphPanel.swift:119`) | not built | not built | M |
+| 3 | **Template gallery built-ins (Daily note, Cornell, Meeting, Book notes, Weekly review, Project)** | partly: the gallery only lists the templates folder; Lab report, Lecture notes, Meeting and Weekly review exist only as seeded sample-library files; no built-in Daily note, Book notes or Project `apple/Inkstead/Library/LibraryStore.swift:877`, `apple/Inkstead/Knowledge/TemplateGallery.swift:342` | not built (gallery shows Blank plus the templates folder, `android/app/src/main/java/org/inkstead/app/knowledge/TemplateGalleryUi.kt:253`) | not built (`harmony/entry/src/main/ets/knowledge/Flow3Logic.ets:488`) | M |
+| 3 | **Start blank / Save this note as a template** | not built (empty state only says "Put notes in the … folder", `apple/Inkstead/Knowledge/TemplateGallery.swift:349`) | not built | not built | S |
+| 3 | **Code block: Block options, Make a base instead** | not built (Copy code only, `apple/Inkstead/Markdown/BlockOverlays.swift:765`) | not built | not built (Copy code only, `harmony/entry/src/main/ets/markdown/MarkdownEditor.ets:1503`) | M |
+| 3 | **Callout: Foldable** | partly: `> [!x]-` callouts render folded and toggle, but the callout picker has no Foldable option `apple/Inkstead/Knowledge/EditorKnowledge.swift:117`, `apple/Inkstead/Markdown/RichBlockStyling.swift:448` | partly: collapsed callouts render; no Foldable option when inserting `android/app/src/main/java/org/inkstead/app/markdown/RichBlocks.kt:596` | partly: fold state is parsed and rendered; no Foldable option in the callout menu `harmony/entry/src/main/ets/markdown/BlockModel.ets:232`, `harmony/entry/src/main/ets/markdown/MarkdownEditor.ets:1537` | S |
+| 3 | **After a rename: Update links / Don't update** | partly: links are always updated, then a toast "N links updated" with Undo; no choice `apple/Inkstead/Markdown/MarkdownEditorModel.swift:636` | partly: links are always updated, then a notice with Undo; no choice `android/app/src/main/java/org/inkstead/app/markdown/MarkdownEditorScreen.kt:553` | partly: links are always updated, then a toast; no choice and no Undo `harmony/entry/src/main/ets/markdown/MarkdownEditor.ets:3412` | S |
+| 3 | **Tag sheet: Rename tag…, Merge tags, Remove from this note, Board view** | not built (the tag sheet only lists the tagged items, `apple/Inkstead/Markdown/MarkdownEditorView.swift:274`) | not built | not built | L |
+| 3 | **Open as a page (handwriting block)** | not built | not built | not built | M |
+| 3 | **Present: split at H1 / H2 / one scrolling slide** | not built | not built | not built | M |
+| 3 | **Can't open a note: View as text, Convert to UTF-8** | not built | not built | not built | M |
+| 3 | **File gone: Save again** | not built | not built | not built | M |
+| 3 | **Conflict: Keep both, Keep mine, Take theirs** | not built (Keep mine exists only for web-note refresh, `apple/Inkstead/Documents/WebNote.swift:214`) | not built (other devices' edits are merged automatically, `android/app/src/main/java/org/inkstead/app/library/NoteSession.kt:60`) | not built | L |
+| 3 | **Open a vault: summary, View file, Rename N files** | partly: the import report shows what was left out (.obsidian settings, trash, plugins); no View file, no Rename N files, and only on import, not when opening a vault `apple/Inkstead/Library/ExchangeViews.swift:436` | partly: same import findings; no View file or Rename N files `android/app/src/main/java/org/inkstead/app/ui/ExchangeUi.kt:204` | partly: same import findings; no View file or Rename N files `harmony/entry/src/main/ets/components/ImportReportView.ets:53` | M |
+| 4 | **Export: Pages (All, the chapter, With notes, Range…)** | not built (sheet has only Type + Save next to the original) `apple/Inkstead/Documents/DocumentSheets.swift:392` | not built `android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt:118` | not built `harmony/entry/src/main/ets/document/PdfReader.ets:1636` | M |
+| 4 | **Export: Include (Highlights and notes, Ink, Inserted pages, Notes as an appendix)** | not built `apple/Inkstead/Documents/DocumentSheets.swift:358` | not built `android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt:122` | not built `harmony/entry/src/main/ets/document/PdfReader.ets:1636` | M |
+| 4 | **Export: Add searchable text** | not built | not built | not built | L |
+| 4 | **Export: Extra margins (Keep, Fit to page, Leave out)** | not built | not built | not built | M |
+| 4 | **Export: Protect with a password** | not built | not built | not built | M |
+| 4 | **Export: File name** | not built (fixed name "(annotated).pdf") `apple/Inkstead/Documents/DocumentSheets.swift:468` | not built | not built | S |
+| 4 | **Password-protected PDF: Remember on this device** | built `apple/Inkstead/Documents/DocumentReaderScreen.swift:265` (Keychain at :342) | not built (there is no PDF password prompt at all) | not built (there is no PDF password prompt at all) | M |
+| 4 | **Another app's annotations: Take over, Ask again for other pages** | not built | not built | not built | L |
+| 4 | **Look up: Search the web** | built (PDF and ePub) `apple/Inkstead/Documents/LookUpCard.swift:95`, ePub `apple/Inkstead/Documents/EpubReaderScreen.swift:805` | partly: PDF only, no Look up in the ePub reader `android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt:489` | partly: PDF only, no Look up in the ePub reader `harmony/entry/src/main/ets/document/PdfReader.ets:1082` | M |
+| 4 | **Office documents: A PDF or A Markdown note** | not built (Office files always become a PDF) `apple/Inkstead/Documents/DocumentImport.swift:354` | not built `android/app/src/main/java/org/inkstead/app/document/OfficeImport.kt` | not built `harmony/entry/src/main/ets/document/OfficeImport.ets` | M |
+| 4 | **Web page: Also save as a Markdown note** | partly: you pick note OR PDF, not both `apple/Inkstead/Documents/DocumentImport.swift:507` | partly: you pick note OR PDF, not both `android/app/src/main/java/org/inkstead/app/document/WebNote.kt:300` | partly: you pick note OR PDF, not both `harmony/entry/src/main/ets/document/WebPageSheet.ets:127` | S |
+| 4 | **Import a copy (a PDF already here)** | not built (no duplicate check) | not built | not built | M |
+| 4 | **Excerpt collection: Make a note, Pick the excerpt pen** | built `apple/Inkstead/Documents/PDFExcerptViews.swift:181`, `:195` | not built (the collection panel has neither button) `android/app/src/main/java/org/inkstead/app/reader/ReaderFlow4bViews.kt:340` | not built (the collection sheet has neither button) `harmony/entry/src/main/ets/document/PdfReader.ets:1182` | S |
+| 4 | **ePub More: Ink notes beside the text** | not built (the iPhone menu only says "Ink notes beside the text are on iPad."; the iPad has no such control) `apple/Inkstead/Documents/EpubReaderScreen.swift:1012` | not built | not built | L |
+| 5 | **Long recording: keep going or Stop recording** | built `apple/Inkstead/Audio/RecordingController.swift:291`, `apple/Inkstead/Audio/EditorAudioViews.swift:211` | not built | not built | S |
+| 5 | **Recording storage: Free up space** | partly: the recording toast is built; the speech-model download error has no Free up space `apple/Inkstead/Audio/EditorAudioViews.swift:73` | not built (low-storage alert offers only Record anyway/Cancel) `android/app/src/main/java/org/inkstead/app/audio/EditorAudio.kt:525` | not built | S |
+| 5 | **Export with transcript (a recording's menu)** | built `apple/Inkstead/Audio/PlayerViews.swift:719` | not built (only Export audio) `android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt:1058` | not built (no export in the recordings panel) `harmony/entry/src/main/ets/audio/AudioPanel.ets:296` | M |
+| 5 | **Convert to text: Insert into note / Replace with text box** | partly: always replaces the ink with a text box; no Insert into note choice `apple/Inkstead/Editor/NotebookEditorModel+Flow2.swift:250` | not built (no Convert to text on the lasso menu) `android/app/src/main/java/org/inkstead/app/canvas/CanvasBars.kt:301` | not built `harmony/entry/src/main/ets/editor/NotebookEditor.ets:4895` | M |
+| 5 | **Transcript options; Change language or model; Re-transcribe** | built `apple/Inkstead/Speech/TranscriptPanel.swift:232`, `:349`, `apple/Inkstead/Speech/VoiceNoteSheets.swift:20` | partly: no re-transcribe with another model (only another language, voice notes only) `android/app/src/main/java/org/inkstead/app/speech/TranscriptSheet.kt:309`, `android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt:480` | partly: only Transcribe again with the same settings; no Transcript options, Change language or model, or other model/language `harmony/entry/src/main/ets/speech/VoiceNotesView.ets:465` | M |
+| 5 | **Speech models: Pause download, More models** | partly: More models is built; downloads can only be stopped, not paused `apple/Inkstead/Speech/FirstSpeechModelSheet.swift:58`, `apple/Inkstead/Speech/SpeechSettingsView.swift:199` | partly: More models is built; Stop only, no Pause `android/app/src/main/java/org/inkstead/app/speech/FirstModelSheet.kt:153`, `android/app/src/main/java/org/inkstead/app/speech/SpeechSettingsSection.kt:194` | not built (no first-model sheet/More models; Stop only) `harmony/entry/src/main/ets/speech/SpeechSettingsSection.ets:343` | M |
+| 5 | **Speech language: Detect per passage** | built `apple/Inkstead/Speech/SpeechSettings.swift:169` | partly: the core detects language per piece (`core/crates/inkstead-core/src/speech/engine.rs:42`), but the option is labelled "Detect automatically" `android/app/src/main/java/org/inkstead/app/speech/SpeechSettingsSection.kt:58` | partly: same, labelled "Detect automatically" `harmony/entry/src/main/ets/speech/SpeechSettingsSection.ets:565` | S |
+| 5 | **Voice notes: Search voice notes, Message options** | partly: Message options is built; no Search voice notes `apple/Inkstead/Speech/VoiceNotesScreen.swift:462` | partly: message actions are built; no search `android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt:470` | partly: More menu is built; no search `harmony/entry/src/main/ets/speech/VoiceNotesView.ets:395` | S |
+| 5 | **Search: Save search (a smart folder)** | not built | not built | not built | L |
+| 5 | **Search: All libraries** | not built | not built | not built | L |
+| 5 | **Search filters: Folder, Tag, Date, Color, Titles** | not built (only Kind and source tabs) `apple/Inkstead/Search/SearchScreen.swift:29` | partly: Folder and Tag are built; Date, Color and Titles missing ("Date and Color wait for the core") `android/app/src/main/java/org/inkstead/app/ui/SearchFilters.kt:120` | partly: Folder and Tag are built; Date, Color and Titles missing `harmony/entry/src/main/ets/components/SearchView.ets:217` | M |
+| 5 | **Quick switcher: Create note, Search everywhere, commands** | partly: Create note “…” only; no Search everywhere and no commands `apple/Inkstead/Search/QuickSwitcher.swift:53` | partly: Create note only `android/app/src/main/java/org/inkstead/app/ui/SearchScreen.kt:574` | partly: Create note only `harmony/entry/src/main/ets/components/SearchView.ets:849` | M |
+| 6 | **Deck presets: order, rating buttons, Revert to defaults** | partly: the core preset has `order` and `buttons` fields, but no deck-settings UI to pick them and no Revert to defaults; Settings only has New cards per day `apple/Inkstead/Core/StudyTypes.swift:160`, `apple/Inkstead/Settings/SettingsGroups.swift:836` | partly: review honours a two-button preset, but no UI to set order or buttons and no Revert `android/app/src/main/java/org/inkstead/app/study/ReviewSession.kt:442` | partly: same, two buttons are honoured but cannot be set `harmony/entry/src/main/ets/study/ReviewModel.ets:94` | M |
+| 6 | **After a session: Review the cards you missed** | built `apple/Inkstead/Study/ReviewSession.swift:868` | built `android/app/src/main/java/org/inkstead/app/study/ReviewSession.kt:1006` | built `harmony/entry/src/main/ets/study/ReviewSession.ets:580` | - |
+| 6 | **Card mark on the page: Review now** | not built (page card marks are only drawn) `apple/Inkstead/Editor/InkCanvasView.swift:4334` | not built (the card-mark menu only shows info) `android/app/src/main/java/org/inkstead/app/study/CardMarks.kt:125` | not built | M |
+| 6 | **Tape: Cover all, Color and pattern…** | partly: color and pattern are in the tape tool options, but no Cover all in the tape menu; the study card's Peel all only becomes "Put all back" once every strip is peeled `apple/Inkstead/Study/FlashcardPanel.swift:420`, `apple/Inkstead/Canvas/ToolOptions.swift:127` | built (colors, patterns and open-all/close-all on the tape bar) `android/app/src/main/java/org/inkstead/app/canvas/CanvasBars.kt:599` | built (patterns and Cover all tape) `harmony/entry/src/main/ets/canvas/ToolPanels.ets:424` | S |
+| 6 | **Handwriting can't be read: Question as text** | partly: a "Convert question to text" toggle with an editable field exists, but no can't-read state or "Question as text" action `apple/Inkstead/Study/FlashcardPanel.swift:74` | not built (no recognizer, so no convert option) `android/app/src/main/java/org/inkstead/app/study/FlashcardPanel.kt:90` | not built | S |
+| 6 | **Study timer presets (Focus 25, Break 5, Long 15, Stopwatch)** | partly: the core can start any phase, including stopwatch, but the UI only starts "focus" and has no preset picker `apple/Inkstead/Study/StudyScreen.swift:434` | partly: same `android/app/src/main/java/org/inkstead/app/study/StudyTimerViews.kt:288` | partly: same `harmony/entry/src/main/ets/study/StudyTimerViews.ets:278` | S |
+| 7 | **Move to another server** | not built | not built | not built | L |
+| 7 | **Device details with the fingerprint** | not built (device rows only offer revoke) `apple/Inkstead/Sync/SyncOnPage.swift:99` | not built | not built | M |
+| 7 | **Diagnostics › Recent notices** | not built | not built (Diagnostics is a dialog with no notices) `android/app/src/main/java/org/inkstead/app/ui/sync/SyncDialogs.kt:755` | not built | M |
+| 8 | **Text size for new books** | not built (text size is per book in the reader only) `apple/Inkstead/Documents/EpubReaderScreen.swift:1652` | not built (the Documents group is only a static title) `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:583` | not built `harmony/entry/src/main/ets/components/SettingsView.ets:738` | S |
+| 8 | **Page turn (Scroll / Page by page) for PDFs** | not built (fixed `.singlePageContinuous`) `apple/Inkstead/Documents/PDFKitContainer.swift:94` | not built | not built | M |
+| 8 | **Show the page strip** | not built (the strip exists, no default setting) `apple/Inkstead/Documents/PDFReaderUI.swift:93` | not built | not built | S |
+| 8 | **Offer to recognize text in scans** | not built (the prompt exists but cannot be turned off) `apple/Inkstead/Scan/ScanOCR.swift:316` | not built `android/app/src/main/java/org/inkstead/app/scan/ScanTextBar.kt:64` | not built `harmony/entry/src/main/ets/scan/ScanReaderBar.ets:223` | S |
+| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | not built | not built | not built (a two-finger tap always undoes) `harmony/entry/src/main/ets/document/PdfCanvas.ets:1095` | S |
+| 8 | **Recognition languages** | partly: a 3-way picker (Automatic / English / English, Arabic) in the scan sheet and bar; not a multi-select row in Settings `apple/Inkstead/Scan/ScanModel.swift:163` | not built (automatic only) `android/app/src/main/java/org/inkstead/app/scan/ScanOcr.kt:75` | not built (automatic only) `harmony/entry/src/main/ets/scan/ScanOcr.ets:25` | M |
+| 8 | **Increase contrast and Reduce motion as System / On / Off** | built `apple/Inkstead/Settings/SettingsGroups.swift:981` | partly: Reduce motion is 3-way, Increase contrast is still a switch `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:653` | partly: Reduce motion is 3-way, no Increase contrast row `harmony/entry/src/main/ets/components/SettingsView.ets:1553` | S |
+| 8 | **Colors for color blindness** | built `apple/Inkstead/Settings/SettingsGroups.swift:1005` | not built | not built | M |
+| 8 | **Read recognized handwriting aloud** | built `apple/Inkstead/Settings/SettingsGroups.swift:1034` | partly: TalkBack always reads recognized text; no Settings switch `android/app/src/main/java/org/inkstead/app/editor/InkSurfaceView.kt:707` | partly: the screen reader always gets it; no switch `harmony/entry/src/main/ets/editor/PageCanvas.ets:1206` | S |
+| 8 | **New notes open in (Simple / Advanced)** | built `apple/Inkstead/Settings/KnowledgeSettingsSection.swift:33` | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:239` | built `harmony/entry/src/main/ets/components/SettingsView.ets:1185` | - |
+| 8 | **Write dates as: Plain date** | not built (only emoji/dataview) `apple/Inkstead/Settings/KnowledgeSettingsSection.swift:131` | not built `android/app/src/main/java/org/inkstead/app/knowledge/KnowledgeSettingsSection.kt:88` | not built `harmony/entry/src/main/ets/knowledge/KnowledgeSettingsSection.ets:83` | S |
+| 8 | **Tools in the bar as drag rows in Settings** | built (Settings › Toolbar reorder list with Move up / Move down) `apple/Inkstead/Settings/SettingsGroups.swift:332`, `apple/Inkstead/Settings/DisplaySettingsView.swift:59` | partly: the Settings row opens the ToolbarEditor dialog instead of rows in place `android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt:137` | built `harmony/entry/src/main/ets/components/DisplaySettingsSection.ets:217` | S |
+| 8 | **Double tap: Switch to the last tool** | built (as "Switch to previous tool") `apple/Inkstead/Canvas/CanvasSettings.swift:291` | n/a (Apple Pencil) | n/a (Apple Pencil) | - |
+| 8 | **Squeeze: Show tool palette** | built (as "Context palette") `apple/Inkstead/Canvas/CanvasSettings.swift:303` | n/a (Apple Pencil) | n/a (Apple Pencil) | - |
+| 8 | **Eye comfort schedule: Sunset to sunrise** | built `apple/Inkstead/Settings/DisplaySettingsView.swift:196` | not built (fixed-times schedule only) `android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt:98` | not built `harmony/entry/src/main/ets/components/DisplaySettingsSection.ets:147` | S |
+| 8 | **What leaves this device (a page)** | built `apple/Inkstead/Settings/SettingsPieces.swift:557` | partly: the page lists each feature, but the rows don't open their own settings `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:1069` | not built (only a static "collects" row) `harmony/entry/src/main/ets/components/SettingsView.ets:1473` | S |
+| 8 | **Encrypted notes, Lock after: When Inkstead closes** | built (as "When you leave Inkstead") `apple/Inkstead/Core/EncryptionTypes.swift:34` | built `android/app/src/main/java/org/inkstead/app/encryption/EncryptionSettingsScreen.kt:71` | built `harmony/entry/src/main/ets/encryption/EncryptionSettingsView.ets:30` | - |
+| 8 | **Export the whole library (row in Backup and export)** | built `apple/Inkstead/Settings/BackupSettingsView.swift:347` | partly: only in the library import sheet, not in Backup `android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt:874` | partly: only in the import sheet `harmony/entry/src/main/ets/components/ImportSheet.ets:123` | S |
+| 8 | **Export as an encrypted .zip.age** | not built | not built | not built | M |
+| 9 | **Show in todo.txt** | partly: "Open todo.txt" opens the file but not at the task's line `apple/Inkstead/Knowledge/KnowledgeShell.swift:64` | built `android/app/src/main/java/org/inkstead/app/tasks/TaskInspector.kt:214` | built `harmony/entry/src/main/ets/tasks/TasksView.ets:1566` | S |
+| 9 | **todo.txt list: Group, sort and filter, Change file…** | not built (fixed priority sort) `apple/Inkstead/Tasks/TextFileScreens.swift:284` | partly: project and context filter chips, but fixed sort, no grouping, no Change file… `android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt:251` | partly: groups by priority, project, context, due date or file order; no Change file… `harmony/entry/src/main/ets/tasks/TodoView.ets:101` | M |
+| 9 | **Create todo.txt / Use another folder** | not built | not built | not built | S |
+| 9 | **calendar.txt: Go to today, Go to a date…, month view** | partly: month view with previous/next; no Go to today and no Go to a date… `apple/Inkstead/Tasks/TextFileScreens.swift:372` | partly: month view and a Today chip; no Go to a date… `android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt:606` | partly: month view and Back to today; no Go to a date… `harmony/entry/src/main/ets/tasks/CalendarView.ets:229` | S |
+| 9 | **Today: Show events from Calendar, Open calendar.txt** | partly: system calendar events appear on planner pages only, not on Today; no Open calendar.txt `apple/Inkstead/Editor/NotebookEditorModel+Canvas.swift:1380` | partly: same `android/app/src/main/java/org/inkstead/app/editor/CanvasEditor.kt:471` | partly: same `harmony/entry/src/main/ets/planner/PlannerCalendar.ets:56` | M |
+| 9 | **Checklist menu: Uncheck all, Delete checked items, Copy as text** | not built | built `android/app/src/main/java/org/inkstead/app/tasks/ChecklistView.kt:125` | partly: uncheckAll and deleteChecked helpers exist but no menu calls them; no Copy as text `harmony/entry/src/main/ets/knowledge/TextEdits.ets:160` | S |
+| 10 | **Capture: Manual (besides automatic)** | partly: only the VisionKit system camera's own Auto/Manual switch, no Inkstead control `apple/Inkstead/Scan/DocumentScanner.swift:45` | partly: the ML Kit scanner is automatic; the fallback camera is manual only, with no choice between the two `android/app/src/main/java/org/inkstead/app/scan/ScanCamera.kt:213` | partly: the system DocumentScanner is fixed to `ShootingMode.AUTO`; no Manual option `harmony/entry/src/main/ets/scan/ScanView.ets:132` | M |
+| 10 | **Filter: Grayscale** | built `apple/Inkstead/Scan/ScanModel.swift:41`, `apple/Inkstead/Scan/ScanViews.swift:413` | built `android/app/src/main/java/org/inkstead/app/scan/ScanCamera.kt:275` | built `harmony/entry/src/main/ets/scan/ScanModel.ets:7` | - |
+| 10 | **Recognition languages for the scan** | partly: a picker with three fixed choices, not flow 8's language list `apple/Inkstead/Scan/ScanSaveSheet.swift:276` | partly: read-only "Languages: Automatic (…)" text, no choice `android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt:323` | not built (the Recognize switch only) `harmony/entry/src/main/ets/scan/ScanView.ets:832` | S |
+| 10 | **Saving failed: Pick another folder** | not built (inline error text only) `apple/Inkstead/Scan/ScanSaveSheet.swift:36` | not built (toast) `android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt:110` | not built (toast) `harmony/entry/src/main/ets/scan/ScanView.ets:257` | S |
+| 10 | **Recognition paused on low battery: Resume now** | not built (battery pause exists only for speech, `apple/Inkstead/Speech/SpeechQueue.swift:128`) | not built | not built | M |
+| 11 | **Language on the welcome screen** | built `apple/Inkstead/App/FirstRunView.swift:181` | not built (`android/app/src/main/java/org/inkstead/app/ui/FirstRun.kt` has no language control) | not built (`harmony/entry/src/main/ets/components/FirstRunView.ets` has no language control) | S |
+| 12 | **Held finger: Per tool, When the finger is held, Show what the pen does** | built `apple/Inkstead/Canvas/CanvasSettings.swift:515`, `:552` | partly: no "Show what the pen does" switch `android/app/src/main/java/org/inkstead/app/ui/FingerHeldSettings.kt:75` | partly: no "Show what the pen does" switch `harmony/entry/src/main/ets/components/FingerHeldSection.ets:121` | S |
+| 12 | **Live math: Previous answer / Next answer** | built `apple/Inkstead/Editor/InkCanvasView+InkTools.swift:537` | built `android/app/src/main/java/org/inkstead/app/editor/InkToolsLayer.kt:495` | not built (the card has only Keep/Copy/Hide) `harmony/entry/src/main/ets/editor/PageCanvas.ets:3787` | S |
+| 12 | **Live math: correct a recognized value (Value of t)** | not built ("Read as" shows LaTeX only) `apple/Inkstead/Editor/InkCanvasView+InkTools.swift:504` | not built (read-only) `android/app/src/main/java/org/inkstead/app/editor/InkToolsLayer.kt:534` | not built | M |
+| 12 | **Math settings: answer pen color** | not built (only Decimal places and Angles) `apple/Inkstead/Math/MathSheet.swift:339` | built `android/app/src/main/java/org/inkstead/app/math/MathSettingsSheet.kt:64` | not built (`harmony/entry/src/main/ets/math/MathModel.ets:34` stores only decimals and degrees) | S |
+| 12 | **Solve: Insert result** | built `apple/Inkstead/Math/MathSheet.swift:254` | not built (Solve shows the result only) `android/app/src/main/java/org/inkstead/app/math/MathSheets.kt:346` | not built | S |
+| 13 Export | **Format: Images (one PNG per page)** | partly: PNG export exists only from the library Export menu for a whole notebook, not in the notebook's export sheet `apple/Inkstead/Core/ExchangeTypes.swift:17` | partly: same, library menu only `android/app/src/main/java/org/inkstead/app/exchange/ExchangeApi.kt:15` | partly: same, library menu only `harmony/entry/src/main/ets/core/ExchangeBridge.ets:26` | M |
+| 13 Export | **Format: Inkstead notebook (the file itself)** | not built | not built | not built | L |
+| 13 Export | **Choose pages…** | not built (All pages / This page only) `apple/Inkstead/Canvas/CanvasSheets.swift:373` | not built `android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt:253` | not built `harmony/entry/src/main/ets/canvas/InsertSheets.ets:384` | S |
+| 13 Export | **Include: Page template** | not built | not built | not built | M |
+| 13 Export | **Include: Links and bookmarks** | not built (always on; note only) `apple/Inkstead/Canvas/CanvasSheets.swift:406` | not built | not built (note only) `harmony/entry/src/main/ets/canvas/InsertSheets.ets:425` | S |
+| 13 Export | **Include: Recognized text** | not built (`exportPDF` takes pages, layers and tape only) `apple/Inkstead/Core/CoreAdapter+Canvas.swift:467` | not built `android/app/src/main/java/org/inkstead/app/ink/CanvasApi.kt:254` | not built | M |
+| 13 Export | **Include: Hidden layers** | partly: a hidden layer can be ticked in the Layers list, but no Hidden layers switch `apple/Inkstead/Canvas/CanvasSheets.swift:378` | partly: same `android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt:243` | partly: same `harmony/entry/src/main/ets/canvas/InsertSheets.ets:377` | S |
+| 13 Export | **Include: Recordings** | not built | not built | not built | M |
+| 13 Export | **Include: Version history (named versions only)** | not built | not built | not built | M |
+| 13 Export | **Size estimate on the button area** | not built (a byte estimate exists only for scans, `apple/Inkstead/Scan/ScanSave.swift:206`) | not built | not built | M |
+| 13 Other | **Workspace: Scroll together, Close all tabs, Group notes** | not built (only "Close other tabs") `apple/Inkstead/Workspace/WorkspaceScreen.swift:415` | not built (only Close others) `android/app/src/main/java/org/inkstead/app/workspace/WorkspaceScreen.kt:504` | not built (only Close others) `harmony/entry/src/main/ets/workspace/WorkspaceView.ets:286` | L |
+| 13 Other | **Version history: Make a copy** | not built (Name version… and Restore only) `apple/Inkstead/History/VersionHistorySheet.swift:405` | not built | not built | M |
+| 13 Other | **Share menu: Copy link to this item, Export this page…** | not built | not built | not built | M |
+| 13 Other | **Errors: Copy details; View list, Try these again** | not built | not built | not built | M |
+| 13 Other | **Storage full: Free up space, Inkstead's cache, Largest items** | not built (only the recording toast's "Free up space" that opens Trash, `apple/Inkstead/Audio/EditorAudioViews.swift:73`) | not built | not built | L |
+| 13 Other | **Picture in Picture for a video** | not built | not built (`PipWindow` is a floating note window, not video) | not built (`pipWindow` is a floating note window) | M |
+| 13 Other | **Share extension: Save to, Add to a note…** | partly: takes web links only, saves them as a note or PDF; no Save to folder, no Add to a note `apple/InksteadShare/ShareViewController.swift:7` | partly: same, SEND text/plain links only `android/app/src/main/AndroidManifest.xml:72` | partly: same, link share target only `harmony/entry/src/main/module.json5:127` | M |
+| 13 Other | **Home-screen icon actions: New handwritten note, New voice note** | not built (no UIApplicationShortcutItems; only App Shortcuts, `apple/Inkstead/Capture/QuickCapture.swift:11`) | partly: "New handwritten page" exists, no New voice note `android/app/src/main/res/xml/shortcuts_knowledge.xml:43` | partly: "Write by hand" exists, no New voice note `harmony/entry/src/main/resources/base/profile/shortcuts_config.json:20` | S |
+| 13 Other | **Quick capture: Move to a folder** | not built (captures go to the fixed capture folder from settings) | not built | not built (settings default only, `harmony/entry/src/main/ets/knowledge/KnowledgeSettings.ets:43`) | S |

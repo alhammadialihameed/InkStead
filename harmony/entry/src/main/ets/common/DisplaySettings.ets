@@ -5,6 +5,7 @@ import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, { EyeComfort, Tint, ToolbarLayout, ToolbarOffer } from 'libinkstead_ohos.so';
+import { sunTimesHere } from './SunTimes';
 
 /** AppStorage keys of the M9 display settings. */
 export class DisplayKeys {
@@ -158,6 +159,8 @@ export class DisplaySettings {
   private static einkOn: boolean = false;
   private static einkOfferedValue: boolean = false;
   private static comfort: EyeComfort = stubComfort(undefined);
+  /** Eye comfort's schedule follows the sun (flow 8, pick-schedule), this device only. */
+  private static sunsetOn: boolean = false;
   private static timer: number = -1;
   /** Set by AppSettings: applies the theme again when e-ink mode changes. */
   static onEinkChanged: () => void = () => {
@@ -171,6 +174,7 @@ export class DisplaySettings {
       DisplaySettings.einkOn = store.getSync('ui.eink', false) as boolean;
       DisplaySettings.einkOfferedValue = store.getSync('ui.einkOffered', false) as boolean;
       DisplaySettings.comfort = DisplaySettings.parseComfort(store.getSync('ui.eyeComfort', '') as string);
+      DisplaySettings.sunsetOn = store.getSync('ui.eyeComfortSunset', false) as boolean;
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'display preferences unavailable: %{public}s', JSON.stringify(e));
     }
@@ -286,6 +290,27 @@ export class DisplaySettings {
     return DisplaySettings.comfort;
   }
 
+  /** Whether a scheduled eye comfort runs from sunset to sunrise instead of its own times. */
+  static eyeComfortSunset(): boolean {
+    return DisplaySettings.sunsetOn;
+  }
+
+  static setEyeComfortSunset(on: boolean): void {
+    DisplaySettings.sunsetOn = on;
+    DisplaySettings.write('ui.eyeComfortSunset', on);
+    DisplaySettings.refreshTint();
+  }
+
+  /** The schedule in force now: today's sunset and sunrise when it follows the sun. */
+  static comfortNow(): EyeComfort {
+    const c = DisplaySettings.comfort;
+    if (!DisplaySettings.sunsetOn || !c.scheduled) {
+      return c;
+    }
+    const sun = sunTimesHere();
+    return { on: c.on, strength: c.strength, scheduled: true, fromMinute: sun.sunset, toMinute: sun.sunrise };
+  }
+
   static setEyeComfort(c: EyeComfort, remote: DisplayRemote | undefined): void {
     DisplaySettings.applyComfort(c);
     if (remote !== undefined) {
@@ -333,7 +358,7 @@ export class DisplaySettings {
 
   /** Publishes the overlay color for now and sets one timer for the next edge of the schedule. */
   static refreshTint(): void {
-    const c = DisplaySettings.comfort;
+    const c = DisplaySettings.comfortNow();
     const minute = minuteNow();
     const t: Tint = hasNativeDisplay() ? inkstead.eyeComfortTint(c, minute) : stubTint(c, minute);
     AppStorage.setOrCreate<string>(DisplayKeys.EYE_TINT, tintHex(t));

@@ -768,7 +768,7 @@ fn notability_note_is_split_into_its_pages() {
 /// the repository: `cargo test -p inkstead-core read_local_samples --
 /// --ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "local samples: needs INKSTEAD_IMPORT_SAMPLES (files not in the repository)"]
 fn read_local_samples() {
     let Ok(dir) = std::env::var("INKSTEAD_IMPORT_SAMPLES") else {
         return;
@@ -828,7 +828,7 @@ fn read_local_samples() {
 /// the apps without anyone else's files. `cargo test -p inkstead-core
 /// write_demo_notebooks -- --ignored`.
 #[test]
-#[ignore]
+#[ignore = "a tool, not a check: writes the demo notebooks to INKSTEAD_IMPORT_DEMO"]
 fn write_demo_notebooks() {
     let Ok(dir) = std::env::var("INKSTEAD_IMPORT_DEMO") else {
         return;
