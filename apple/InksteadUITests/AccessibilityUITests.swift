@@ -164,74 +164,18 @@ final class AccessibilityUITests: XCTestCase {
         return app
     }
 
-    /// Collects every issue instead of stopping at the first, so one run
-    /// shows the whole list.
     @MainActor
     private func audit(
         _ app: XCUIApplication, _ screen: String,
-        types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
+        types: XCUIAccessibilityAuditType = AccessibilityAudit.defaultSize,
         detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
         contrastMeasured: Set<String> = [], barsCapText: Bool = false, into issues: inout [String]
     ) {
-        var found: [String] = []
-        let areas = Self.visibleAreas(app)
-        let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
-        // The keyboard's suggestion bar (iPhone: three 134 x 44 cells, iPad: 166 x 42) is the system's, unlabeled
-        // while it has no suggestions (b11, Ask during the recording).
-        // With a hardware keyboard the iPad shows only that bar, at the window's foot, and no keyboard (b11c iPad,
-        // Arabic: three 166 x 42 cells at y 751 in an 820 pt window): the foot, while a field has the keyboard.
-        let keyboard = app.keyboards.firstMatch
-        let window = app.windows.firstMatch.frame
-        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists
-        let keyboardArea: CGRect? = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60)
-            : typing ? CGRect(x: window.minX, y: window.maxY - 100, width: window.width, height: 100) : nil
-        do {
-            try app.performAccessibilityAudit(for: types) { issue in
-                // Read the element once: a second read can come back empty.
-                let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
-                if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
-                if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
-                // A sheet's navigation bar doesn't grow: its title and buttons stop growing and end in "…", and a
-                // long press shows a button whole in the Large Content Viewer (design/accessibility.md, HIG: Toolbars).
-                if issue.auditType == .dynamicType || issue.auditType == .textClipped, let frame = element?.frame,
-                   bars.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) {
-                    print("[\(screen)] \(issue.auditType) skipped, in a navigation bar: '\(element?.label ?? "")' \(frame)")
-                    return true
-                }
-                if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
-                // Texts the audit calls clipped that are whole on screen at the audit, checked by hand (b11c iPhone,
-                // largest text: screenshots at audit time in b11c-fails/iPhone-largest). Each wraps with fixedSize;
-                // only these ids, and only when the frame is inside the window.
-                if issue.auditType == .textClipped, let element, Self.wholeByHand.contains(element.id),
-                   window.contains(element.frame) {
-                    print("[\(screen)] text clipped skipped, whole on screen (checked by hand): '\(element.id)' \(element.frame)")
-                    return true
-                }
-                if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
-                   let keyboardArea, keyboardArea.intersects(element.frame) {
-                    print("[\(screen)] description skipped, the keyboard's bar: \(element.frame)")
-                    return true
-                }
-                // Contrast is measured on what is on screen: text cut off by
-                // the edge of a list, or under a bar's scroll edge effect,
-                // reads as low contrast. Scrolled into view it passes.
-                if issue.auditType == .contrast, let label = element?.label, contrastMeasured.contains(label) {
-                    print("[\(screen)] contrast skipped, measured by hand: '\(label)'")
-                    return true
-                }
-                if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {
-                    print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
-                    return true
-                }
-                // Without an element, the long description is all there is to go on.
-                let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)' \($0.frame)" } ?? issue.detailedDescription
-                found.append("[\(screen)] \(issue.auditType): \(issue.compactDescription) — \(what)")
-                return true
-            }
-        } catch {
-            found.append("[\(screen)] audit failed: \(error)")
-        }
-        issues += found
+        issues += AccessibilityAudit.run(
+            app, screen, types: types, allowedTruncation: Self.allowedTruncation,
+            detectingTextOutsideElements: detectingTextOutsideElements, describingElementsOffScreen: describingElementsOffScreen,
+            contrastMeasured: contrastMeasured, barsCapText: barsCapText, wholeByHand: Self.wholeByHand
+        )
     }
 
     /// Texts that wrap whole but that the audit reads as clipped (b11c iPhone, largest text, en and ar).
@@ -240,61 +184,10 @@ final class AccessibilityUITests: XCTestCase {
     ]
 
     /// Everything but the text size checks, which belong to the largest size.
-    private static let defaultSize: XCUIAccessibilityAuditType =
-        XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+    private static let defaultSize = AccessibilityAudit.defaultSize
 
-    /// System parts the app doesn't own (the status bar, the keyboard), and
-    /// what design/accessibility.md allows: titles in bars that don't grow
-    /// end in "…" (VoiceOver reads them whole), and the wordmark in the
-    /// navigation bar stops growing at the first accessibility size.
     /// Titles of bars that don't grow, read from the screen before the audit.
     private static var allowedTruncation: Set<String> = []
-
-    /// The part of each list and scroll view that no bar covers.
-    @MainActor
-    private static func visibleAreas(_ app: XCUIApplication) -> [CGRect] {
-        let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
-        let lists = app.collectionViews.allElementsBoundByIndex + app.scrollViews.allElementsBoundByIndex
-        // The sync card pinned at the sidebar's foot: the list scrolls on under it (r7 iPad: 'Trash' below the card).
-        let card = app.buttons["sidebar.sync"].firstMatch
-        let foot: CGRect? = card.exists && card.frame.height > 0 ? card.frame : nil
-        return lists.map(\.frame).map { list -> CGRect in
-            var area = list
-            if let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY {
-                // The scroll edge effect reaches a little below the bar.
-                let top = bar + 16
-                area = CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
-            }
-            if let foot, foot.intersects(area), foot.minY > area.minY {
-                area.size.height = max(0, foot.minY - area.minY)
-            }
-            return area
-        }
-    }
-
-    /// Text in a list or scroll view but not wholly in its visible part.
-    private static func partlyHidden(_ frame: CGRect, in areas: [CGRect]) -> Bool {
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        // The innermost list the text sits in, if any.
-        guard let list = areas.filter({ $0.insetBy(dx: 0, dy: -200).contains(center) && $0.minX <= frame.minX && $0.maxX >= frame.maxX })
-            .min(by: { $0.width * $0.height < $1.width * $1.height }) else { return false }
-        return !list.contains(frame)
-    }
-
-    private static func ignored(
-        _ type: XCUIAccessibilityAuditType, _ element: (type: XCUIElement.ElementType, id: String, label: String)?
-    ) -> Bool {
-        guard let element else { return false }
-        if type == .textClipped, allowedTruncation.contains(element.label) { return true }
-        if type == .dynamicType, element.label == "Inkstead" { return true }
-        // The kind on a sample tile's cover grows, but not all the way.
-        if type == .dynamicType, element.label == "Sample" { return true }
-        // The editor's title bar is 60 pt: its page line and title stop growing at the largest standard size, as a
-        // system bar's do (HIG: Toolbars, Large Content Viewer), and the Large Content Viewer shows them whole; the
-        // audit reads that cap as partial support (r7). Only these two, by id; the test checks they stay in the bar.
-        if type == .dynamicType, element.id == "editor.pageNumber" || element.id == "editor.title" { return true }
-        return element.id.hasPrefix("UIStatusBar") || element.type == .key || element.type == .keyboard
-    }
 }
 
 // MARK: - Phase 5: the M12 sheets and panels
