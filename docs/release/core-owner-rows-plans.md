@@ -270,3 +270,47 @@ refused".
 - **FFI:** the error enum's `Network { kind, message }` variant; the napi error carries `code: "network.<kind>"`.
 - **Tests:** a closed port (`Refused`), an address that doesn't resolve (`Offline`), a server answering 503
   (`Http(503)`), a slow server past the timeout (`Timeout`), and the status `Offline` after `set_online(false)`.
+
+## 15. Restyle one tape strip: its color and pattern (S, Apple #1008)
+
+A tape strip takes the tool's color and pattern when it is drawn (the style's `pattern` extra, `ink/mod.rs`:
+`solid`, `stripes`, `dots`, `checks`, `washi`). `set_style` (`edit/select.rs`) changes color and width only, so a
+strip can't be restyled afterwards.
+
+- **Core:** `set_style` gains `pattern: Option<&str>`, applied to the tape strokes in the selection only, checked
+  against the five names. The color applies as today. It's one undo step with the rest of the change. A tap on one
+  strip selects it, so "this strip" is a selection of one.
+- **FFI:** the extra argument on the existing call, and its napi twin.
+- **Tests:** a strip restyled to `dots` and red keeps its outline; a pen stroke in the same selection keeps its own
+  style but takes the color; undo puts both back; an unknown pattern is refused.
+
+## 16. A card's rating history: "Rated … the last N times" (S, Apple #1009)
+
+Every rating is an event in the study document (`study/history.rs`: `card`, `t`, `rating`, `elapsed`, `ms`, `n`).
+Nothing reads them back per card.
+
+- **Core:** `card_history(card_id, limit) -> Vec<CardRating { at_ms, rating, elapsed_days, ms }>`, newest first.
+  It covers rating events only, across every device, since the document is synced. A card moved between decks keeps
+  its history, because the card id stays. The app writes "Rated Good, Good, Again the last 3 times".
+- **FFI:** the record and the call.
+- **Tests:** three ratings on two devices come back in time order; other cards' events are left out; the limit is
+  kept.
+
+## 17. Convert to text: other readings (M, Apple #1009)
+
+The recognizers give alternatives per word (`EngineWord.alt`), and they are kept in the page's text file
+(`recognize/files.rs` `Word.alt`). The preview card shows only the first reading.
+
+- **Core:**
+  - `readings(page_id, stroke_ids, limit) -> Vec<Reading { text, confidence }>`.
+  - For the selected words, it combines each word's first reading and its alternatives into whole-line candidates,
+    ranked by the product of the confidences, with at most `limit` (3 on the card).
+  - Each alternative's confidence is spread under its word's own confidence, because the engines don't score
+    alternatives.
+  - `use_reading(page_id, stroke_ids, text)` keeps the chosen line as the correction (`TextFile::correct`, the same
+    as Correct under Read as), so it survives a new recognition until the ink changes.
+- **FFI:** the record and both calls.
+- **Tests:**
+  - two words with two alternatives each give the four lines in the right order;
+  - a word without alternatives stays fixed;
+  - the chosen reading is kept as the fix and returned on the next read.
