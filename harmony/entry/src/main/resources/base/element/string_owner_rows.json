@@ -111,6 +111,14 @@
     {
       "name": "okr_data_speech_detail",
       "value": "Never: transcripts are made on this device"
+    },
+    {
+      "name": "okr_export_library",
+      "value": "Export the whole library"
+    },
+    {
+      "name": "okr_export_library_detail",
+      "value": "One .zip with every note and its history"
     }
   ]
 }

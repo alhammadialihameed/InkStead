@@ -3,6 +3,7 @@
 import { DisplaySettingsSection } from './DisplaySettingsSection';
 import { FontsSettingsSection } from '../fonts/FontsSettingsSection';
 import { bundleManager, common } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { componentUtils } from '@kit.ArkUI';
 import { searchSettings, SettingsHit, settingsIndex, targetGroup, targetPart } from './SettingsSearch';
 import { SettingsGroupInfo, settingsGroups, settingsGroupTitle, ScopeLabel, SettingsSectionHeader } from './SettingsGroups';
@@ -75,6 +76,8 @@ import { DocumentSettingsSection } from './DocumentSettingsSection';
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { libraryExchanges } from '../core/ExchangeBridge';
+import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 
 function readAppVersion(): string {
   try {
@@ -244,6 +247,7 @@ export struct SettingsView {
   @State licensesSheet: boolean = false;
   /** Privacy › What leaves this device (PLT-13). */
   @State dataSheet: boolean = false;
+  @State exportingLibrary: boolean = false;
   @State lockPreview: boolean = false;
   /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
   @State assistantShows: boolean = true;
@@ -1393,10 +1397,63 @@ export struct SettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .onClick(() => this.onOpenBackup())
       .id('settingsBackup')
+      // Flow 8 (8:export-library): one .zip with every note and its history, as the library's import sheet offers.
+      if (this.canExportLibrary()) {
+        Divider().color(this.c().outline)
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
+          Column({ space: 2 }) {
+            Text($r('app.string.okr_export_library')).fontSize(TypeSize.body).fontColor(this.c().onSurface)
+            Text(this.exportingLibrary ? $r('app.string.ex_exporting') : $r('app.string.okr_export_library_detail'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .accessibilityGroup(true)
+        .enabled(!this.exportingLibrary)
+        .onClick(() => this.exportLibrary())
+        .id('settingsExportLibrary')
+      }
     }
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+  }
+
+  private canExportLibrary(): boolean {
+    try {
+      return libraryExchanges(appLibrary(getContext(this)));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** The whole library as one .zip, written to the cache, then saved where the person picks (DocumentViewPicker). */
+  private exportLibrary(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.exportingLibrary = true;
+    // The core call blocks; the next frame shows "Exporting…" first.
+    setTimeout(() => {
+      let dir = '';
+      let files: string[] = [];
+      try {
+        dir = freshCacheDir(context, 'export');
+        files = appLibrary(context).exportItem('', 'zip', dir, 300, false);
+      } catch (e) {
+        this.exportingLibrary = false;
+        inkToast({ message: $r('app.string.toast_failed') });
+        return;
+      }
+      this.exportingLibrary = false;
+      saveExports(context, files).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'save picker failed: %{public}s', e.message);
+      }).finally(() => removeDir(dir));
+    }, 50);
   }
 
   @Builder
