@@ -252,7 +252,8 @@ extension AccessibilityUITests {
         m12AllNotes(app)
         LibraryTestSteps.newItem(app, "new.webPage").tap()
         if app.buttons["web.save"].firstMatch.waitForExistence(timeout: 5) {
-            check("Save this web page")
+            // Until the sheet has stopped, and lifted over the keyboard where the address takes focus.
+            check("Save this web page", settling: app.descendants(matching: .any)["web.address"].firstMatch)
             m12Close(app, ["Cancel", "إلغاء", "Annuleren"])
         }
 
@@ -384,7 +385,9 @@ extension AccessibilityUITests {
     private func m12OpenStudy(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
             LibraryTestSteps.showSidebar(app)
-            SidebarList.row(app, "sidebar.study").tap()
+            let study = SidebarList.row(app, "sidebar.study")
+            XCTAssertTrue(study.exists, "Study not reached in the sidebar")
+            study.tap()
         } else {
             PhoneTabs.tab(app, 2).tap()
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
 
 /// The system accessibility audit (`performAccessibilityAudit`) as the UI tests run it
@@ -24,9 +25,11 @@ enum AccessibilityAudit {
         _ app: XCUIApplication, _ screen: String, types: XCUIAccessibilityAuditType = defaultSize,
         allowedTruncation: Set<String> = [], detectingTextOutsideElements: Bool = true,
         describingElementsOffScreen: Bool = true, contrastMeasured: Set<String> = [], barsCapText: Bool = false,
-        wholeByHand: Set<String> = []
+        wholeByHand: Set<String> = [], recheckingUnderKeyboard: Bool = true
     ) -> [String] {
         var found: [String] = []
+        // Contrast issues on text under the on-screen keyboard: checked again once the keyboard is down.
+        var underKeyboard: [String] = []
         let areas = visibleAreas(app)
         let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
         // The keyboard's suggestion bar (iPhone: three 134 x 44 cells, iPad: 166 x 42) is the system's, unlabeled
@@ -76,6 +79,20 @@ enum AccessibilityAudit {
                     print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
                     return true
                 }
+                // Text behind the on-screen keyboard is not on screen: its contrast is the keyboard's glass over it (b12
+                // iPad, Arabic: Save this web page opens with the address focused, and the PDF choice, Remember my
+                // choice and the cookies note under the keyboard read as low contrast; the tokens are 7:1 or more).
+                // Checked again with the keyboard down; only what still can't be reached is left out.
+                if issue.auditType == .contrast, let element, keyboard.exists, keyboard.frame.height > 0,
+                   keyboard.frame.intersects(element.frame) {
+                    if recheckingUnderKeyboard {
+                        underKeyboard.append(element.label)
+                        print("[\(screen)] contrast under the keyboard, checked again with it down: '\(element.label)'")
+                    } else {
+                        print("[\(screen)] contrast skipped, still under the keyboard: '\(element.label)' \(element.frame)")
+                    }
+                    return true
+                }
                 // Without an element, the long description is all there is to go on.
                 let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)' \($0.frame)" } ?? issue.detailedDescription
                 found.append("[\(screen)] \(issue.auditType): \(issue.compactDescription) — \(what)")
@@ -84,7 +101,57 @@ enum AccessibilityAudit {
         } catch {
             found.append("[\(screen)] audit failed: \(error)")
         }
+        if !underKeyboard.isEmpty {
+            if dismissKeyboard(app) {
+                // Contrast only, and only those texts: the rest was audited with the keyboard up.
+                let again = run(
+                    app, screen, types: .contrast, allowedTruncation: allowedTruncation,
+                    detectingTextOutsideElements: detectingTextOutsideElements,
+                    describingElementsOffScreen: describingElementsOffScreen, contrastMeasured: contrastMeasured,
+                    barsCapText: barsCapText, wholeByHand: wholeByHand, recheckingUnderKeyboard: false
+                )
+                found += again.filter { line in underKeyboard.contains { line.contains("'\($0)'") } }
+            } else {
+                for label in underKeyboard {
+                    print("[\(screen)] contrast skipped, the keyboard did not go down: '\(label)'")
+                }
+            }
+        }
+        // What the audit saw, for the issues it found: contrast and clipping are read off the screen.
+        if !found.isEmpty, recheckingUnderKeyboard {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "audit \(screen)"
+            shot.lifetime = .keepAlways
+            XCTContext.runActivity(named: "Audit screenshot: \(screen)") { $0.add(shot) }
+        }
         return found
+    }
+
+    /// Puts the on-screen keyboard down without Return, which would submit the field (Save this web page saves).
+    /// The iPad's hide-keyboard key is the bottom row's trailing key in every layout; on an iPhone, or if that key
+    /// is not found, a tap on the sheet's title.
+    @MainActor
+    private static func dismissKeyboard(_ app: XCUIApplication) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return true }
+        func down() -> Bool { keyboard.waitForNonExistence(timeout: 2) || keyboard.frame.height == 0 }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let keys = keyboard.descendants(matching: .any)
+                .matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.key, .button].map { NSNumber(value: $0.rawValue) }))
+                .allElementsBoundByIndex.filter { $0.frame.height > 0 }
+            if let bottom = keys.map(\.frame.maxY).max(),
+               let hide = keys.filter({ abs($0.frame.maxY - bottom) < 4 }).max(by: { $0.frame.maxX < $1.frame.maxX }) {
+                hide.tap()
+                if down() { return true }
+            }
+        }
+        let bar = app.navigationBars.allElementsBoundByIndex.last { $0.frame.height > 0 }
+        if let bar {
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if down() { return true }
+        }
+        // No drag on the sheet: a drag down can close it.
+        return false
     }
 
     /// The part of each list and scroll view that no bar covers.
