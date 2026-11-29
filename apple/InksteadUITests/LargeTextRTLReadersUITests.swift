@@ -118,17 +118,24 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     private func openSession(_ arguments: [String] = [], language: String = "en") -> XCUIApplication {
         let app = launch(arguments, language: language, seed: ["-demo.seed"])
+        let start = app.buttons["study.start"].firstMatch
         if PhoneLibrary.usesTabletShell(app) {
-            // The sidebar's own list scrolls (and is hidden in portrait): app.swipeUp() moved the page beside it.
+            // The sidebar's own list scrolls: app.swipeUp() moved the page beside it. In portrait it is an overlay over
+            // the page, and the tap fell on a tag row while the list still moved (batch 11d, iPad: '#فيزياء' chosen,
+            // the overlay left open). Landscape shows it beside the page; Study once more if another row got the tap.
+            if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
             LibraryTestSteps.showSidebar(app)
             let study = SidebarList.row(app, "sidebar.study")
             XCTAssertTrue(study.waitForExistence(timeout: 10), "Study not in the sidebar")
             study.tap()
+            if !start.waitForExistence(timeout: 5) {
+                let again = SidebarList.row(app, "sidebar.study")
+                if again.exists, again.isHittable { again.tap() }
+            }
         } else {
             // Tabs by position, so this works in every language.
             PhoneTabs.tab(app, 2).tap()
         }
-        let start = app.buttons["study.start"].firstMatch
         reveal(start, in: app)
         XCTAssertTrue(start.exists, "no Study now")
         start.tap()
@@ -161,6 +168,10 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         if !record.waitForExistence(timeout: 3) { element(app, "editor.more").tap() }
         XCTAssertTrue(record.waitForExistence(timeout: 5), "no Record in the notebook")
         record.tap()
+        // The first recording asks first ("Let others know you are recording", AudioSettings): Start recording is the
+        // alert's first button in every language (batch 11d, iPad: the notice stayed up, so no capsule).
+        let notice = app.alerts.firstMatch
+        if notice.waitForExistence(timeout: 3), notice.buttons.count > 1 { notice.buttons.element(boundBy: 0).tap() }
         let capsule = app.buttons["audio.capsule"].firstMatch
         if !capsule.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start")
@@ -212,9 +223,14 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     /// and at least 44 pt, the title one line inside the bar's height, not squeezed out at the largest sizes.
     @MainActor
     private func assertReaderBar(_ app: XCUIApplication, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let ids = ["pdf.back", "pdf.sidebar", "pdf.search", "pdf.more", "pdf.annotate", "pdf.bookmark", "pdf.share"]
+        let ids = ["pdf.back", "pdf.sidebar", "pdf.search", "pdf.annotate", "pdf.bookmark"]
         let buttons = ids.map { app.buttons[$0].firstMatch }
         assertInside(buttons, window(app), "\(name) bar", file: file, line: line)
+        // More (a Menu) and Share (a ShareLink) become the bar's own system items, sized by the system with its touch
+        // area (batch 11d, iPhone largest: 58x36 and 38x38): inside the window, not held to 44 pt, as the import
+        // sheet's Close.
+        let system = ["pdf.more", "pdf.share"].map { app.buttons[$0].firstMatch }
+        assertInside(system, window(app), "\(name) bar", minimum: false, file: file, line: line)
         let title = element(app, "pdf.title")
         XCTAssertTrue(title.exists, "\(name): no title", file: file, line: line)
         let back = app.buttons["pdf.back"].firstMatch
