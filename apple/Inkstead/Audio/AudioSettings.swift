@@ -210,13 +210,13 @@ final class AudioSettings {
         return (formatter.string(from: NSNumber(value: speed)) ?? "\(speed)") + "×"
     }
 
-    /// `1.25 times` for the screen reader, which reads `×` as a sign (M12g, iPad Arabic: "Label not human-readable").
+    /// `1.25 times speed` for the screen reader, which reads `×` as a sign (M12g, iPad Arabic: "Label not human-readable").
     static func spokenSpeed(_ speed: Float) -> String {
         let formatter = NumberFormatter()
         formatter.locale = AppSettings.shared.locale
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 2
-        return AudioL10n.format("%@ times", formatter.string(from: NSNumber(value: speed)) ?? "\(speed)")
+        return AudioL10n.format("%@ times speed", formatter.string(from: NSNumber(value: speed)) ?? "\(speed)")
     }
 
     /// The default title of a new recording, "Recording Oct 25, 2026, 09:14"

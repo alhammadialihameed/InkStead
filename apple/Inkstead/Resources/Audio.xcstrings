@@ -4998,25 +4998,25 @@
         }
       }
     },
-    "%@ times" : {
+    "%@ times speed" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ مرة"
+            "value" : "سرعة %@ مرة"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ times"
+            "value" : "%@ times speed"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ keer"
+            "value" : "%@ keer zo snel"
           }
         }
       }

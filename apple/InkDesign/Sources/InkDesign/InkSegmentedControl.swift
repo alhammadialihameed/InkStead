@@ -13,7 +13,7 @@ public struct InkSegment<Value: Hashable>: Identifiable {
     public let value: Value
     let title: Text
     let systemImage: String?
-    /// What the screen reader says when the title is a sign it can't read: "1.25 times" for `1.25×`.
+    /// What the screen reader says when the title is a sign it can't read: "1.25 times speed" for `1.25×`.
     let spokenTitle: Text?
 
     public var id: Value { value }
