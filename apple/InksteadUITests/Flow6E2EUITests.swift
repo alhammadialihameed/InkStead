@@ -162,19 +162,22 @@ final class Flow6E2EUITests: XCTestCase {
     }
 
     /// Flips and rates until the summary: Again on the first card when `missOne`, Easy on every other one (a new card
-    /// rated Easy graduates at once, so the session ends).
+    /// rated Easy graduates at once, so the session ends). The missed cards again are practice, rated Wrong or Right
+    /// only (study.rate.1 and study.rate.3, ReviewSession): Right there (b13 iPhone and iPad: no Easy, the run stalled).
     @MainActor
     private func studyUntilDone(_ app: XCUIApplication, missOne: Bool) {
         let flip = app.buttons["study.flip"].firstMatch
         let done = app.buttons["study.done"].firstMatch
+        let easy = app.buttons["study.rate.4"].firstMatch
+        let right = app.buttons["study.rate.3"].firstMatch
+        let again = app.buttons["study.rate.1"].firstMatch
         var missedOne = !missOne
         for _ in 0..<40 where !done.exists {
             if flip.waitForExistence(timeout: 3) { flip.tap() }
-            let rating = app.buttons[missedOne ? "study.rate.4" : "study.rate.1"].firstMatch
-            if rating.waitForExistence(timeout: 3) {
-                rating.tap()
-                missedOne = true
-            }
+            guard again.waitForExistence(timeout: 3) else { continue }
+            let rating = !missedOne ? again : easy.exists ? easy : right
+            rating.tap()
+            missedOne = true
         }
     }
 

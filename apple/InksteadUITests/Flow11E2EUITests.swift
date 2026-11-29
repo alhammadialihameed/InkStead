@@ -12,8 +12,9 @@ import XCTest
 /// 3. Hand and pen, Step 2 of 3: Back and on again; Continue waits for a hand; No pen writes with the finger on the
 ///    practice strip, which draws and clears; Use a pen goes back (on the iPad with the double-tap row); a hand.
 /// 4. Choose how to sync (flow 7), Step 3 of 3: a way names the button; Not now opens the library with its toast.
-/// 5. First open: the welcome notebook, with the pen line over the tray (the first tip).
-/// 6. Settings › General: Show tips on, the pen line among the tips seen, Reset tips, Show the welcome again.
+/// 5. First open: the welcome notebook, with the first tip: the pen line over the tray on the iPad, the lasso's tip on
+///    the iPhone (its compact tray has no pen line).
+/// 6. Settings › General: Show tips on, that tip among the tips seen, Reset tips, Show the welcome again.
 ///
 /// Branches walked elsewhere: the hand kept in Settings and the strip in FirstRunUITests, each sync way's page in
 /// FirstRunUITests and Flow7E2EUITests, the lasso tip in TipsUITests.
@@ -114,13 +115,31 @@ final class Flow11E2EUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "library.toast", "Sync stays off")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "no Sync stays off toast")
 
-        // 5. First open: the welcome notebook, with the pen line over the tray.
+        // 5. First open: the welcome notebook, with its first tip. On the iPad the pen line over the tray; the
+        // iPhone's compact tray has no pen line (NotebookEditorView: regular width only; b13 iPhone: no tip.pen), so
+        // its first tip is the lasso's, when the lasso is first picked from the fan.
         PhoneLibrary.openNotebook(app)
-        let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the first tip (the pen line) did not show")
+        let firstTip: String
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            firstTip = "pen"
+            let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 5), "the first tip (the pen line) did not show")
+        } else {
+            firstTip = "lasso"
+            let fan = app.buttons["tool.fan"].firstMatch
+            XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button in the editor")
+            fan.tap()
+            let lasso = app.buttons["tool.lasso"].firstMatch
+            XCTAssertTrue(lasso.waitForExistence(timeout: 5), "no lasso in the fan")
+            lasso.tap()
+            let tip = app.descendants(matching: .any).matching(identifier: "tip.lasso").firstMatch
+            XCTAssertTrue(tip.waitForExistence(timeout: 5), "the first tip (the lasso's) did not show")
+            let gotIt = app.buttons["tip.gotIt"].firstMatch
+            if gotIt.exists { gotIt.tap() }
+        }
         app.buttons["editor.back"].firstMatch.tap()
 
-        // 6. Settings › General: tips on, the pen line seen, Reset tips, Show the welcome again.
+        // 6. Settings › General: tips on, the first tip seen, Reset tips, Show the welcome again.
         XCTAssertTrue(settingsButton(app, timeout: 10), "Settings is not in the library")
         app.buttons["settings.open"].firstMatch.tap()
         // On a phone Settings opens on its groups; on an iPad General is there already.
@@ -130,8 +149,8 @@ final class Flow11E2EUITests: XCTestCase {
         XCTAssertTrue(generalRow(tips, in: app), "no Show tips in General")
         // A switch reads "1" (UISwitch) or "On" (a SwiftUI toggle in its own style).
         XCTAssertTrue(["1", "On", "on"].contains(tips.value as? String ?? ""), "Show tips is not on: \(String(describing: tips.value))")
-        let seenPen = app.descendants(matching: .any)["settings.tipsSeen.pen"].firstMatch
-        XCTAssertTrue(generalRow(seenPen, in: app), "the pen line is not among the tips seen")
+        let seen = app.descendants(matching: .any)["settings.tipsSeen.\(firstTip)"].firstMatch
+        XCTAssertTrue(generalRow(seen, in: app), "the first tip (\(firstTip)) is not among the tips seen")
         let reset = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "settings.resetTips", "Reset tips")).firstMatch
         XCTAssertTrue(generalRow(reset, in: app), "no Reset tips")
         reset.tap()
