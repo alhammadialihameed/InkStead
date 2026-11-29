@@ -90,13 +90,18 @@ extension StubLibraryBackend {
         return syncStatus()
     }
 
-    /// Any server works with any password except "wrong".
+    /// Any server works with any password except "wrong"; plain http:// only
+    /// to a server on the person's own network, as in the core (#877).
     func enableWebDavSync(_ credentials: WebDavCredentials) throws -> SyncInfo {
+        if Self.stubNeedsHttps(credentials.url) { throw StubError.insecureTransport }
         if credentials.password.isEmpty || credentials.password == "wrong" {
             throw StubError.invalid(L10n.tr("The server refused the user name or app password."))
         }
         startStubSync(deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform)
-        locked { syncState.webDav = (credentials.url, credentials.user) }
+        locked {
+            syncState.webDav = (credentials.url, credentials.user)
+            syncState.webDavNeedsHttps = false
+        }
         events.post(LibraryEvent(kind: .status, path: nil))
         return syncStatus()
     }
@@ -105,9 +110,23 @@ extension StubLibraryBackend {
         locked { syncState.webDav }
     }
 
+    func webDavNeedsHttps() -> Bool {
+        locked { syncState.webDav != nil && syncState.webDavNeedsHttps }
+    }
+
+    /// http:// to a name or address that is not plainly local.
+    static func stubNeedsHttps(_ url: String) -> Bool {
+        guard let parts = URLComponents(string: url), parts.scheme?.lowercased() == "http" else { return false }
+        let host = (parts.host ?? "").lowercased()
+        let local = host == "localhost" || host.hasSuffix(".local") || host.hasPrefix("127.")
+            || host.hasPrefix("10.") || host.hasPrefix("192.168.")
+        return !local
+    }
+
     func disableWebDavSync() throws {
         locked {
             syncState.webDav = nil
+            syncState.webDavNeedsHttps = false
             if syncState.server == nil && syncState.clouds.isEmpty && !syncState.lanEnabled {
                 syncState.enabled = false
                 syncState.devices = []

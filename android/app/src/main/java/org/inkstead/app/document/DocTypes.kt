@@ -248,6 +248,14 @@ interface DocumentSupport {
     /** "Refresh from the web": the note's new text, compared before replacing. */
     fun refreshWebNote(library: InkLibraryHandle, path: String): String
 
+    /**
+     * "Refresh from the web" (DOC-16): fetches the page again and merges only the paragraphs it changed into the
+     * note, keeping highlights and the person's own writing. The note is not changed here; show the comparison,
+     * then put [WebRefreshResult.text] in with [org.inkstead.app.library.NoteSession.setTextInParts]. Blocking.
+     */
+    fun mergeWebNote(library: InkLibraryHandle, path: String): WebRefreshResult =
+        throw UnsupportedOperationException("network: refreshing needs the native core")
+
     /** No network: keeps the link to save later (device data). */
     fun queueWebPage(library: InkLibraryHandle, url: String, parent: String)
 
@@ -268,6 +276,18 @@ interface DocumentSupport {
      */
     fun setDocumentMeta(library: InkLibraryHandle, path: String, meta: Map<String, String>) = Unit
 }
+
+/** "The page changed" (DOC-16): the note with the page's changes merged in, and what differs. */
+data class WebRefreshResult(
+    val text: String,
+    /** "N paragraphs differ": changed, added and removed. */
+    val paragraphsDiffer: Int,
+    /** What changed per paragraph, in the note's order; at most 100, [paragraphsDiffer] is complete. */
+    val changes: List<WebChange>,
+)
+
+/** One paragraph that differs: what the note had and what the page has now (either may be empty). */
+data class WebChange(val removed: String, val added: String)
 
 /** What "Save as note" made (DOC-16). */
 data class WebNoteResult(

@@ -27,6 +27,7 @@
   --page-edge-tinted: #00000000;
   --ink-display-cap: #1a1a1a;
   --lasso: #00687a;
+  --answer-ink: #1f5fbf;
   --scrim: rgba(10, 20, 22, 0.40);
   --ink-black: #1a1a1a;
   --ink-gray: #6b6b6b;
@@ -73,6 +74,7 @@
   --template-line-tinted: #434a4e;
   --page-edge-tinted: #ffffff14;
   --ink-display-cap: #ececec;
+  --lasso: #007e94;
   --scrim: rgba(0, 0, 0, 0.60);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --shadow-sheet: 0 16px 48px rgba(0, 0, 0, 0.60);
@@ -129,6 +131,7 @@
   --page-edge-tinted: #00000000;
   --ink-display-cap: #000000;
   --lasso: #004753;
+  --answer-ink: #17478f;
   --scrim: rgba(0, 0, 0, 0.60);
   --shadow-popover: none;
   --shadow-sheet: none;
@@ -161,6 +164,7 @@
   --page-edge-tinted: #ffffff29;
   --ink-display-cap: #ffffff;
   --lasso: #004753;
+  --answer-ink: #17478f;
   --scrim: rgba(0, 0, 0, 0.80);
   --shadow-popover: none;
   --shadow-sheet: none;
@@ -189,6 +193,7 @@
   --page-edge-tinted: #00000000;
   --ink-display-cap: #000000;
   --lasso: #000000;
+  --answer-ink: #17478f;
   --scrim: rgba(0, 0, 0, 0.50);
   --shadow-popover: none;
   --shadow-sheet: none;

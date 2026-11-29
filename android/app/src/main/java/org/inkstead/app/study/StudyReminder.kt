@@ -13,7 +13,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.inkstead.app.MainActivity
 import org.inkstead.app.R
@@ -79,7 +78,7 @@ object StudyReminder {
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(CODE, notification) }
+        org.inkstead.app.notify.PostNotification.post(context, CODE, notification)
     }
 
     private fun ensureChannel(context: Context) {

@@ -35,7 +35,7 @@ struct AudioGlassSurface<S: InsettableShape>: ViewModifier {
     private func filled(_ content: Content) -> some View {
         content
             .background(shape.fill(colors.surfaceRaised))
-            .overlay(shape.strokeBorder(colors.outline))
+            .overlay(shape.strokeBorder(colors.outlineStrong))
     }
 }
 
@@ -116,6 +116,8 @@ struct AudioPlayerBar: View {
                 if let recording { player.isPlaying ? player.pause() : model.play(recording, from: nil) }
             }
             .accessibilityIdentifier("audio.play")
+            // The bar's controls stop growing at AX2: a long press shows their names large (Large Content Viewer).
+            .largeToolbarLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
             round(icon: "goforward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Forward %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.forward") {
                 player.skip(by: AudioSettings.shared.skipSeconds)
             }
@@ -137,7 +139,8 @@ struct AudioPlayerBar: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
-                Text(verbatim: "\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
+                // Elapsed / length keeps its order in Arabic: the value is isolated left to right (UI-08).
+                Text(verbatim: "\u{2066}\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))\u{2069}")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -151,6 +154,7 @@ struct AudioPlayerBar: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Recordings"))
+        .largeToolbarLabel(Text(audio: "Recordings"))
         .accessibilityValue(Text(verbatim: recording?.title ?? ""))
         .accessibilityIdentifier("audio.recordings")
         .popover(isPresented: $showsList) {
@@ -189,7 +193,8 @@ struct AudioPlayerBar: View {
             }
         }
         .accessibilityLabel(Text(audio: "Playback speed"))
-        .accessibilityValue(Text(verbatim: AudioSettings.speedLabel(player.rate)))
+        .largeToolbarLabel(Text(audio: "Playback speed"))
+        .accessibilityValue(Text(verbatim: AudioSettings.spokenSpeed(player.rate)))
         .accessibilityIdentifier("audio.speed")
     }
 
@@ -198,11 +203,12 @@ struct AudioPlayerBar: View {
             Image(systemName: "ellipsis.circle")
                 .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(showsOptions ? colors.accentContainer : .clear))
+                .inkSelected(showsOptions, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Playback options"))
+        .largeToolbarLabel(Text(audio: "Playback options"))
         .accessibilityIdentifier("audio.options")
     }
 
@@ -215,6 +221,7 @@ struct AudioPlayerBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(audio: "Hide player"))
+        .largeToolbarLabel(Text(audio: "Hide player"))
         .accessibilityIdentifier("audio.hide")
     }
 
@@ -228,11 +235,12 @@ struct AudioPlayerBar: View {
         }
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
+        .largeToolbarLabel(Text(verbatim: label))
     }
 }
 
-/// Bars, marks and the playhead; tap or drag to move. Runs right to left in
-/// right-to-left layouts (AUD-05).
+/// Bars, marks and the playhead; tap or drag to move. Left to right in every
+/// language, as media timelines are (UI-08).
 struct AudioTimeline: View {
     let recording: InkRecording?
     let player: AudioPlayer
@@ -241,7 +249,6 @@ struct AudioTimeline: View {
     var hits: [Double] = []
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         GeometryReader { geo in
@@ -281,13 +288,12 @@ struct AudioTimeline: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 guard let recording, width > 0 else { return }
-                var f = min(1, max(0, drag.location.x / width))
-                if direction == .rightToLeft { f = 1 - f }
+                // Time runs left to right in every language (UI-08; Ali, A2, 27 Nov).
+                let f = min(1, max(0, drag.location.x / width))
                 player.seek(to: UInt64(Double(recording.durationMs) * f))
             })
         }
         .environment(\.layoutDirection, .leftToRight)
-        .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
         .accessibilityElement()
         .accessibilityLabel(Text(audio: "Position"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))
@@ -374,7 +380,9 @@ struct PlaybackOptions: View {
             InkSegmentedControl(
                 Text(audio: "Playback speed"),
                 selection: Binding(get: { AudioPlayer.shared.rate }, set: { AudioPlayer.shared.setRate($0) }),
-                segments: Self.speedChoices.map { InkSegment($0, Text(verbatim: AudioSettings.speedLabel($0))) }
+                segments: Self.speedChoices.map {
+                    InkSegment($0, Text(verbatim: AudioSettings.speedLabel($0)), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed($0)))
+                }
             )
             .accessibilityIdentifier("audio.speeds")
             // Flow 5: jumps over the quiet stretches the recording's level shows.
@@ -678,7 +686,7 @@ struct RecordingsList: View {
                         Text(verbatim: recording.title)
                             .font(.subheadline.weight(current ? .semibold : .regular))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Text(verbatim: RecordingRowMeta.text(
                             date: recording.startDate, durationMs: recording.durationMs, imported: recording.isImport,
                             local: local, isPad: isPad
@@ -739,7 +747,7 @@ struct RecordingsList: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 2)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer : .clear))
+        .inkSelected(current, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.recording")
     }
@@ -784,7 +792,7 @@ struct StrokeAudioMenu: View {
             Text(verbatim: AudioL10n.format("Written at %@ · %@", AudioTime.clock(menu.hit.atMs), menu.recordingTitle))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
                 .padding(.bottom, 8)
@@ -805,7 +813,7 @@ struct StrokeAudioMenu: View {
         .padding(6)
         .frame(width: 280)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outlineStrong))
         .shadow(color: .black.opacity(0.16), radius: 22, y: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.menu")

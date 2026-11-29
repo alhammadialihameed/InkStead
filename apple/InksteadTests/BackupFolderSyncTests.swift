@@ -2,6 +2,9 @@
 
 import XCTest
 @testable import Inkstead
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 
 /// SYN-19 on the iPad: backups to a folder, Nextcloud Login Flow v2 and
 /// folder sync over WebDAV, with the stub, pretend Nextcloud steps, and the
@@ -124,6 +127,66 @@ final class BackupFolderSyncTests: XCTestCase {
         try library.disableWebDavSync()
         XCTAssertNil(library.webDavSyncAccount())
     }
+
+    /// #877: plain http:// only to a server on the person's own network; the
+    /// refusal is known by its kind, so the form can offer "Edit address".
+    func testStubRefusesPlainHttpOutsideTheHomeNetwork() throws {
+        let library = StubLibraryBackend()
+        library.setLanEnabled(false)
+        XCTAssertThrowsError(try library.enableWebDavSync(WebDavCredentials(url: "http://cloud.example.org/dav/", user: "ali", password: "app"))) {
+            XCTAssertTrue($0.needsHttps)
+        }
+        XCTAssertNil(library.webDavSyncAccount())
+        XCTAssertThrowsError(try library.enableWebDavSync(WebDavCredentials(url: "https://x.org/", user: "ali", password: "wrong"))) {
+            XCTAssertFalse($0.needsHttps)
+        }
+        XCTAssertFalse(StubError.invalid("Use an https:// address.").needsHttps, "never matched on the text")
+        _ = try library.enableWebDavSync(WebDavCredentials(url: "http://nas.local/dav/", user: "ali", password: "app"))
+        XCTAssertEqual(library.webDavSyncAccount()?.url, "http://nas.local/dav/")
+        XCTAssertFalse(library.webDavNeedsHttps())
+    }
+
+    /// The running sync stopped on plain http: "Edit address" shows until the
+    /// sync is set up again or turned off.
+    func testTheRunningSyncSaysWhenItNeedsHttps() throws {
+        let library = StubLibraryBackend()
+        library.setLanEnabled(false)
+        XCTAssertFalse(library.webDavNeedsHttps())
+        _ = try library.enableWebDavSync(WebDavCredentials(url: "http://192.168.1.4/dav/", user: "ali", password: "app"))
+        locked { library.syncState.webDavNeedsHttps = true }
+        XCTAssertTrue(library.webDavNeedsHttps())
+        _ = try library.enableWebDavSync(WebDavCredentials(url: "https://x.org/dav/", user: "ali", password: "app"))
+        XCTAssertFalse(library.webDavNeedsHttps())
+        locked { library.syncState.webDavNeedsHttps = true }
+        try library.disableWebDavSync()
+        XCTAssertFalse(library.webDavNeedsHttps())
+    }
+
+    /// Setup: the store keeps whether the latest refusal was for plain http,
+    /// and a later attempt clears it.
+    @MainActor
+    func testSetupRefusedForPlainHttpOffersEditAddress() async {
+        let backend = StubLibraryBackend()
+        backend.setLanEnabled(false)
+        let store = LibraryStore(backend: backend)
+        let refused = await store.connectWebDav(WebDavCredentials(url: "http://cloud.example.org/dav/", user: "ali", password: "app"))
+        XCTAssertEqual(refused, .failed)
+        XCTAssertTrue(store.webDavSetupNeedsHttps)
+        XCTAssertNotNil(store.errorMessage)
+        let wrong = await store.connectWebDav(WebDavCredentials(url: "https://cloud.example.org/dav/", user: "ali", password: "wrong"))
+        XCTAssertEqual(wrong, .failed)
+        XCTAssertFalse(store.webDavSetupNeedsHttps)
+        let done = await store.connectWebDav(WebDavCredentials(url: "https://cloud.example.org/dav/", user: "ali", password: "app"))
+        guard case .done = done else { return XCTFail("\(done)") }
+        XCTAssertFalse(store.webDavSetupNeedsHttps)
+    }
+
+    #if canImport(InksteadCore)
+    func testTheCoresInsecureTransportErrorNeedsHttps() {
+        XCTAssertTrue(InksteadError.InsecureTransport(detail: "x").needsHttps)
+        XCTAssertFalse(InksteadError.InvalidArgument(detail: "Use an https:// address.").needsHttps)
+    }
+    #endif
 
     #if canImport(InksteadCore)
     /// The core makes the backup in the folder, lists it and restores it as

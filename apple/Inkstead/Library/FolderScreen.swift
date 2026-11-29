@@ -151,6 +151,16 @@ struct FolderScreen: View {
             // All notes says its name in the heading over the items, with the count: a large title said it twice.
             .navigationBarTitleDisplayMode(path.isEmpty ? .inline : .automatic)
             .toolbar { toolbar }
+            // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
+            // person's own Save).
+            .task(id: store.backend == nil) {
+                guard path.isEmpty, let backend = store.backend else { return }
+                let saved = await WebNoteSaver.savePending(backend: backend)
+                if saved > 0 {
+                    store.changed()
+                    store.show(L10n.tr("\(saved) web pages saved as notes."))
+                }
+            }
             .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
                 // Not while the open items cover the library: an edit there asks for a reload (Recent, the index), and
                 // All notes walks every folder, which then landed under the editor while it brought up a sheet
@@ -363,7 +373,7 @@ struct FolderScreen: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                        .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
                     .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
                 }
                 .accessibilityIdentifier("library.newFolderTile")
@@ -624,7 +634,7 @@ struct FolderScreen: View {
             Divider()
             NewCanvasItems(parent: path, origin: title, show: .planner)
             KnowledgeNewMenuItems(parent: path)
-            InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
+            InkMenuItemButton { savingWebPage = true } label: { Label("Web page", systemImage: "globe") }
                 .accessibilityIdentifier("new.webPage")
         } label: {
             Label("More", systemImage: "ellipsis.circle")

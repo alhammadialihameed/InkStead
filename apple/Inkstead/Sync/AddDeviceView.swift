@@ -40,6 +40,16 @@ struct AddDeviceView: View {
 
     private var request: PairingRequestInfo? { answering ?? store.pairingRequest }
 
+    /// Chose "Same Wi-Fi? Scan a code instead" from the cloud steps.
+    @State private var usesCode = false
+
+    /// The cloud a device joins through when this library syncs only through a cloud folder (AddDeviceWay); nil
+    /// shows the code.
+    private var cloudWay: CloudService? {
+        guard !usesCode, case .cloud(let cloud) = AddDeviceWay.way(for: store.syncInfo.transports) else { return nil }
+        return cloud
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -50,6 +60,9 @@ struct AddDeviceView: View {
                         turnedAwayView(turnedAway)
                     } else if answersOnly {
                         if let request { requestPanel(request) }
+                    } else if let cloud = cloudWay {
+                        // The new device asks through the cloud; its question shows here when it comes.
+                        if let request { requestPanel(request) } else { cloudSteps(cloud) }
                     } else {
                         columns
                     }
@@ -127,7 +140,7 @@ struct AddDeviceView: View {
     /// "Can't scan?" in the bottom bar (Pair A1), while the code shows.
     /// Over the LAN only the QR code works: no words there.
     private var showsWordsSwitch: Bool {
-        joined == nil && turnedAway == nil && !answersOnly && request == nil && offer?.words.isEmpty != true
+        joined == nil && turnedAway == nil && !answersOnly && request == nil && cloudWay == nil && offer?.words.isEmpty != true
     }
 
     private var wordsSwitch: some View {
@@ -248,6 +261,41 @@ struct AddDeviceView: View {
         .transition(.inkFade)
     }
 
+    /// Add a device through the cloud (provisional wording, waiting for Ali; design/sync.md).
+    private func cloudSteps(_ cloud: CloudService) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            Text("Add a device through \(cloud.name)")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Text("Your notes reach your other devices through \(cloud.name). A device joins from there, and you say yes here.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+            if cloud == .iCloud {
+                PairingStep(number: 1, title: "Sign in with the same Apple ID on the other iPad or iPhone",
+                            detail: "With iCloud Drive on, in the Settings app.")
+            } else {
+                PairingStep(number: 1, title: "Sign in to \(cloud.name) on the other device",
+                            detail: "With the same account as on this one.")
+            }
+            PairingStep(number: 2, title: "Open Inkstead there and tap “Join through your own cloud”",
+                        detail: "In Settings › Sync and devices, then choose \(cloud.name).")
+            PairingStep(number: 3, title: "Tap Add here when it asks",
+                        detail: "This device shows the other one's name with six digits. Check that both screens show the same digits.")
+            InkButton(variant: .quiet) {
+                withInkAnimation(Tokens.Motion.crossfade) { usesCode = true }
+                Task { await refresh() }
+            } label: {
+                Text("Same Wi-Fi? Scan a code instead")
+            }
+            .accessibilityIdentifier("sync.addDevice.useCode")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A container with the id: set on the stack alone, every child took it (as the PDF search's empty state).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sync.addDevice.cloudSteps")
+    }
+
     private var steps: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             Text("Scan this code with your other tablet")
@@ -346,7 +394,7 @@ struct AddDeviceView: View {
             Task { await answer(request, accept: false) }
         } label: {
             Text("Not mine")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .fixedSize()
         }
         .accessibilityIdentifier("sync.rejectDevice")
@@ -436,7 +484,8 @@ struct AddDeviceView: View {
             let devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
             knownDevices = Set(devices.map(\.id))
         }
-        if !answersOnly { await refresh() }
+        // No code over the local network while the cloud steps show: it is made when the code is asked for.
+        if !answersOnly, cloudWay == nil { await refresh() }
     }
 
     private func refresh() async {
@@ -610,6 +659,8 @@ struct PairingStep: View {
 struct PairingWords: View {
     let words: [String]
     @Environment(\.inkColors) private var colors
+    /// The word's number column grows with the text (UI-21).
+    @ScaledMetric(relativeTo: .caption) private var numberWidth: CGFloat = 14
 
     var body: some View {
         Grid(horizontalSpacing: Tokens.Spacing.s2, verticalSpacing: Tokens.Spacing.s2) {
@@ -636,7 +687,7 @@ struct PairingWords: View {
             Text(verbatim: "\(number)")
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: numberWidth, alignment: .trailing)
             Text(verbatim: word)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)

@@ -22,6 +22,8 @@ struct SyncOnPage: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 0
+    /// The question about a waiting device, opened from its row under Devices.
+    @State private var answersWaiting = false
 
     /// The diagram beside the card's words on a wide page, under them on a
     /// narrower one, and not at all at the accessibility text sizes.
@@ -42,6 +44,13 @@ struct SyncOnPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        // On the List, not on the Devices section: a sheet on a section inside a List is not presented (K6: the
+        // Waiting for you row opened nothing, on the iPhone and the iPad).
+        .sheet(isPresented: $answersWaiting) {
+            AddDeviceView(answersOnly: true)
+                .environment(store)
+                .inkThemed()
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -59,6 +68,34 @@ struct SyncOnPage: View {
 
     private var devicesSection: some View {
         Section {
+            // A device that asked to join and waits for a yes: here too, so a question that came while the app was
+            // away or was closed without an answer isn't missed (provisional wording, waiting for Ali).
+            if let request = store.pairingRequest {
+                InkTapArea(inList: true) { answersWaiting = true } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "person.crop.circle.badge.questionmark")
+                            .foregroundStyle(colors.accent)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Waiting for you")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(colors.accent)
+                            Text(verbatim: L10n.tr("\(request.deviceName) wants to join"))
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onSurface)
+                        }
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sync.waitingDevice")
+            }
             ForEach(devices) { device in
                 if device.isThisDevice {
                     SyncDeviceLine(device: device)
@@ -92,7 +129,12 @@ struct SyncOnPage: View {
         } header: {
             Text("Devices")
         } footer: {
-            Text("Swipe a device or touch and hold it to revoke it, for example when it is lost or sold.")
+            if let alone = SyncDeviceWords.onlyThisDevice(devices) {
+                Text(verbatim: alone)
+                    .accessibilityIdentifier("sync.onlyThisDevice")
+            } else {
+                Text("Swipe a device or touch and hold it to revoke it, for example when it is lost or sold.")
+            }
         }
     }
 
@@ -324,13 +366,13 @@ struct DevicesDiagram: View {
                 .frame(width: 40, height: 40)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
+                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device in the diagram, not a choice; Devices below names it "This iPad"
                 )
                 .padding(.vertical, 4)
             Text(verbatim: device.platformName)
                 .font(.caption2)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .fixedSize()
         }
     }
@@ -369,5 +411,18 @@ struct SyncWaysView: View {
         .navigationBarTitleDisplayMode(.inline)
         // A failed Disconnect says why, over the Settings sheet.
         .storeErrorAlert(store)
+    }
+}
+
+/// What Devices says about itself (provisional wording, waiting for Ali). Pure, for the tests.
+enum SyncDeviceWords {
+    /// "Only this iPad so far…" while this device is the only one; nil once another has joined.
+    static func onlyThisDevice(_ devices: [SyncDevice]) -> String? {
+        // Empty while the list loads: nothing to say yet.
+        guard !devices.isEmpty, devices.allSatisfy(\.isThisDevice) else { return nil }
+        let this = devices.first?.platform ?? SyncIdentity.platform
+        return this == "ios"
+            ? L10n.tr("Only this iPhone so far. Add a device to sync with your iPad or Mac.")
+            : L10n.tr("Only this iPad so far. Add a device to sync with your iPhone or Mac.")
     }
 }

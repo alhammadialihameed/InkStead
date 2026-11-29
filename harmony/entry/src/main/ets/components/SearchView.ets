@@ -166,7 +166,8 @@ export struct SearchView {
   @State tagNames: string[] = [];
   @State tagPick: string = '';
   /** Flow 5 R9: on a phone the filters are one Filters sheet, with Clear all and Show N results. */
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @State filtersSheet: boolean = false;
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];

@@ -186,6 +186,9 @@ final class NotebookEditorModel {
     // Presentation the pencil can trigger.
     var showsPenBox = false
     var toast: EditorToast?
+    /// Called once at the next edit, then cleared: the views' Copy to notes toast goes then, so its Undo only ever
+    /// takes back the copy (flow 14).
+    @ObservationIgnored var onNextEdit: (() -> Void)?
     /// The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26).
     var stickyOpenedByTap: String?
     /// The video playing in place on this page (PAG-27).
@@ -981,6 +984,10 @@ final class NotebookEditorModel {
     // MARK: - Saving
 
     func markEdited() {
+        if let next = onNextEdit {
+            onNextEdit = nil
+            next()
+        }
         strokesWithoutCanvas = nil
         if !hasEdits { hasEdits = true }
         dirty = true
@@ -1463,7 +1470,7 @@ final class ThumbnailCache {
 
     /// Renders the thumbnail in the background and calls `done` on the main thread.
     func load(
-        _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor,
+        _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor, rtl: Bool = false,
         svg: @escaping () -> String?, pictures: ((String) -> CGImage?)? = nil, done: @escaping (UIImage) -> Void
     ) {
         let key = key(page)
@@ -1488,7 +1495,8 @@ final class ThumbnailCache {
                 ctx.saveGState()
                 ctx.scaleBy(x: scale, y: scale)
                 ctx.concatenate(InkPageTurn(rotation: page.rotation, size: page.size).toView)
-                PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor)
+                // The margin on the side the notebook starts from, as on the page (Arabic audit).
+                PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor, rtl: rtl)
                 ctx.restoreGState()
                 if let text, let svg = SVGImage(text) {
                     // A scanned page shows its scan, not a blank page.
@@ -1552,4 +1560,39 @@ struct ReadAheadPage {
     let page: PageBackend
     let strokes: [InkStroke]
     var read = ContinuousClock.now
+}
+
+// MARK: - Flow 14: Copy to notes
+
+extension NotebookEditorModel {
+    /// A note view went on a page (`copyViewToNote`): the core added a text box as one undo step on that page and
+    /// saved it. Redraw it when the page is in view; a new page joins the pages and is shown. `onEdit` runs at the
+    /// next edit after the copy (the toast with Undo goes then).
+    func viewCopied(_ copy: AIViewCopy, onEdit: @escaping () -> Void) {
+        thumbnails.invalidate(copy.pageId)
+        if copy.newPage {
+            pullRemoteChanges()
+            go(toPage: copy.pageId)
+        } else if copy.pageId == currentPage?.id {
+            apply(copy.change)
+        } else {
+            go(toPage: copy.pageId)
+        }
+        // Set after the redraw, which counts as an edit itself.
+        onNextEdit = onEdit
+    }
+
+    /// Undo in the views' toast, offered only until the next edit: the page's own undo takes the copy off again; a
+    /// page made for the copy goes to Deleted pages, as on Android, so no empty page is left.
+    func undoViewCopy(_ copy: AIViewCopy) {
+        onNextEdit = nil
+        if copy.newPage {
+            deletePage(copy.pageId)
+            return
+        }
+        if copy.pageId != currentPage?.id { go(toPage: copy.pageId) }
+        guard copy.pageId == currentPage?.id else { return }
+        undo()
+        thumbnails.invalidate(copy.pageId)
+    }
 }

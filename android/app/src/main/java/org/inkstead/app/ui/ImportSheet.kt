@@ -837,8 +837,9 @@ private fun SheetHeader(flow: ImportFlow) {
 private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val apps = flow.apps
-    val groups = ImportApps.groups(flow.query, apps) { app -> context.getString(app.what) + " " + context.getString(app.accepts) }
+    val groups = ImportApps.groups(flow.query, apps) { app -> uiResources.getString(app.what) + " " + uiResources.getString(app.accepts) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),

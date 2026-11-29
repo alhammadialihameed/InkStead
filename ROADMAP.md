@@ -387,21 +387,40 @@ the rest with the flows in Phase 4.
 
 - [x] Design: flow 14 "Smart notes" and the M12 screens in flows 2, 3, 4, 5, 6, 8 and 12, for Apple (Liquid Glass),
   Android (Material 3 Expressive) and HarmonyOS (HDS), on tablets, phones and foldables, with references from Mobbin
-- [ ] AI features on and off (AUD-22): one switch in Settings › Audio and AI, one per feature, off by default
-- [ ] Note views (AUD-23): Overview, Key points, Action items, Cornell, Mind map and more, plus your own, as
+- [x] AI features on and off (AUD-22): one switch in Settings › Audio and AI, one per feature, off by default
+- [x] Note views (AUD-23): Overview, Key points, Action items, Cornell, Mind map and more, plus your own, as
   Markdown next to the note, kept up to date
-- [ ] Ask about a selection (AUD-24) and Ask during a recording (AUD-25)
-- [ ] Listen to a note, also as a conversation, with the device's own voices (AUD-26)
-- [ ] Cards from a whole note, always as a draft first (LRN-16)
-- [ ] Web page as a Markdown note (DOC-16)
-- [ ] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
-  Functions, Celia and Intents Kit
+- [x] Ask about a selection (AUD-24) and Ask during a recording (AUD-25)
+- [x] Listen to a note, also as a conversation, with the device's own voices (AUD-26)
+- [x] Cards from a whole note, always as a draft first (LRN-16)
+- [x] Web page as a Markdown note (DOC-16)
+- [x] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
+  Functions, Celia and Intents Kit (built with unit tests on all three: #859, #863, #860; the spoken checks on
+  devices are under Before release)
 - [x] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
 - [x] More shapes (PEN-33) and a watercolor brush (PEN-34): built on all three apps with the core's shape groups,
   handles and watercolor (unit tests on each; on Android also an instrumented watercolor render test)
-- [ ] Circle to lasso (PEN-35): built on all three apps; Android still lacks the "Circle to select" switch under Pen
-  and handwriting
+- [x] Circle to lasso (PEN-35): built on all three apps, with the "Circle to select" switch under Pen and handwriting
 - [ ] More fonts from Inkstead's own catalog (UI-27); look up, translate and search the web from a selection (UI-28)
+  (Apple: #865 for UI-27, #864 for UI-28)
+
+Where the open M12 items are, per platform (checked against main bffe8c1c on 29 November 2026, docs only). "Main"
+means merged; a number is an open pull request.
+
+| Item | Apple | Android | HarmonyOS |
+|---|---|---|---|
+| AUD-22 AI on/off | Main (#841) | Main (#793) | Main (#860) |
+| AUD-23 Note views | Main (#841, #852, #871) | Main (#793, #914) | Main (#838, #926) |
+| AUD-24 Ask a selection | Main (#841) | Main (#793) | Main (#838) |
+| AUD-25 Ask during a recording | Main (#870) | Main (#913) | Main (#886) |
+| AUD-26 Listen | Main (#868, #873) | Main (#912, #915) | Main (#883, #927) |
+| LRN-16 Cards from a note | Main (#867, #873) | Main (#911, #915) | Main (#884, #887, #928) |
+| DOC-16 Web page as a note | Main (#866, #872) | Main (#910) | Main (#885, #906) |
+| PEN-35 Circle to lasso | Main (#408) | Main (#408, #894, #925) | Main (#408) |
+| UI-27 More fonts | #865 | Main (#902, #899) | Main (#891) |
+| UI-28 Selection tools | #864 | Main (#909) | Main (#890) |
+
+The Apple M12 chain (#852 to #878) merged after the M12h run; Apple's UI-27 (#865) and UI-28 (#864) are apart from it.
 
 ## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
 

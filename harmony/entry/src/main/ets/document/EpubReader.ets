@@ -44,7 +44,7 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -182,7 +182,13 @@ enum Popup {
 export struct EpubReader {
   @StorageProp('inkstead.colorMode') @Watch('onAppTheme') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onAppTheme') tintedPages: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop paneBreakpoint: string = '';
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @Prop docPath: string = '';
@@ -229,6 +235,11 @@ export struct EpubReader {
   private readium: boolean = false;
   private startUrl: string = 'about:blank';
   private lastCfi: string = '';
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     this.loadAssets();
@@ -664,7 +675,7 @@ export struct EpubReader {
           s.theme = v;
         }))
     }
-    .width(this.breakpoint === Breakpoints.SM ? '94%' : 360)
+    .width(this.bp() === Breakpoints.SM ? '94%' : 360)
     .padding(Spacing.s4)
     .margin(Spacing.s2)
     .borderRadius(Radius.l)
@@ -765,7 +776,7 @@ export struct EpubReader {
       .layoutWeight(1)
       .width('100%')
     }
-    .width(this.breakpoint === Breakpoints.SM ? '94%' : 340)
+    .width(this.bp() === Breakpoints.SM ? '94%' : 340)
     .height('70%')
     .padding(Spacing.s3)
     .margin(Spacing.s2)
@@ -1118,7 +1129,7 @@ export struct EpubReader {
     const runs = snippetRuns(hit.snippet);
     const match = runs.find((r: SnippetRun) => r.hit);
     this.openHref(hit.href ?? '', match === undefined ? this.query : match.text);
-    if (this.breakpoint === Breakpoints.SM) {
+    if (this.bp() === Breakpoints.SM) {
       this.searchOpen = false;
     }
   }
@@ -1414,7 +1425,7 @@ export struct EpubReader {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
   }
 
   private close(): void {
@@ -1432,7 +1443,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

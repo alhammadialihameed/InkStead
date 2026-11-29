@@ -95,6 +95,14 @@
     {
       "name": "join_webdav_confirm",
       "value": "Via deze server aansluiten"
+    },
+    {
+      "name": "wd_use_https",
+      "value": "Gebruik een https://-adres. Gewoon http:// werkt alleen voor een server in je eigen netwerk."
+    },
+    {
+      "name": "wd_edit_address",
+      "value": "Adres aanpassen"
     }
   ]
 }

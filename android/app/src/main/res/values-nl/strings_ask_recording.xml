@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- AUD-25: ask during a recording (f5-m12), as Apple #870 and HarmonyOS #886. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="askrec_field">Vraag over wat er gezegd is</string>
+    <string name="askrec_title">Vragen tijdens de opname</string>
+    <string name="askrec_footer_device">Uit het transcript tot nu toe · op dit apparaat</string>
+    <string name="askrec_footer_sent">Uit het transcript tot nu toe · naar %1$s gestuurd</string>
+    <string name="askrec_not_found">Niet in wat er tot nu toe gezegd is.</string>
+    <string name="askrec_live_on">Het live transcript staat aan. Vraag het over een paar seconden opnieuw.</string>
+    <string name="askrec_turn_on_live">Live transcript aanzetten</string>
+    <string name="askrec_at">om %1$s</string>
+    <string name="askrec_ask">Vragen</string>
+    <string name="askrec_close">Sluit</string>
+    <string name="askrec_send">Versturen</string>
+</resources>

@@ -116,6 +116,12 @@ interface NoteHandle {
 
     /** Replaces the whole text; the core turns it into minimal edits. */
     fun setText(text: String)
+
+    /**
+     * "Update the note" (DOC-16): the whole text, each changed part edited on its own, so text in between (and
+     * highlights there) is not touched. One undo step; the core keeps the text from before as a version.
+     */
+    fun setTextInParts(text: String) = setText(text)
     fun undo(): Boolean
     fun redo(): Boolean
     fun canUndo(): Boolean

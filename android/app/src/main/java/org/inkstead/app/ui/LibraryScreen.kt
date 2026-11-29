@@ -237,6 +237,7 @@ fun LibraryScreen(
     onOpenSync: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
     var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
@@ -280,7 +281,7 @@ fun LibraryScreen(
     val looks = org.inkstead.app.looks.LocalLooks.current
 
     fun showError() {
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
     }
 
     fun setView(new: FolderView) {
@@ -322,8 +323,8 @@ fun LibraryScreen(
             val item = runCatching { repository.io { listFolder(LibraryPaths.parentOf(path), SortOrder.Default) } }
                 .getOrNull()?.firstOrNull { it.path == path } ?: return@launch
             val result = snackbar.showSnackbar(
-                context.getString(R.string.first_notebook_saved_as, isolate(LibraryPaths.stem(path))),
-                actionLabel = context.getString(R.string.action_rename),
+                uiResources.getString(R.string.first_notebook_saved_as, isolate(LibraryPaths.stem(path))),
+                actionLabel = uiResources.getString(R.string.action_rename),
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,
             )
@@ -780,6 +781,16 @@ private fun FolderToolbar(
                         },
                         modifier = Modifier.testTag("new-Import"),
                     )
+                    // DOC-16 (f4-m12 "Save a web page"): New › Web page asks how to keep it.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.web_new_page)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_globe), contentDescription = null) },
+                        onClick = {
+                            newMenu = false
+                            org.inkstead.app.document.WebPageAsk.open()
+                        },
+                        modifier = Modifier.testTag("new-WebPage"),
+                    )
                     // M6: checklist, note from a template, database view.
                     org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
                     org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
@@ -813,6 +824,8 @@ private fun LayoutSwitch(layout: FolderLayout, onLayout: (FolderLayout) -> Unit)
                 modifier = Modifier
                     .size(width = 44.dp, height = 38.dp)
                     .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(9.dp))
+                    // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen layout.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), RoundedCornerShape(9.dp)) else Modifier)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onLayout(option) })
                     .testTag("layout-${option.name}"),
             ) {

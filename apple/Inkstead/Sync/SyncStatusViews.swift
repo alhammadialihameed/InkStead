@@ -146,7 +146,7 @@ struct SidebarSyncCard: View {
                         Text(verbatim: info.health.title)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                             .minimumScaleFactor(0.7)
                             .allowsTightening(true)
                         if let run = importing {
@@ -154,7 +154,7 @@ struct SidebarSyncCard: View {
                             Text(verbatim: ImportRun.sidebarLabel(percent: run.percent))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                                 .contentTransition(.numericText())
                                 .accessibilityIdentifier("sidebar.importing")
                             ProgressView(value: Double(run.percent) / 100)
@@ -168,7 +168,7 @@ struct SidebarSyncCard: View {
                             Text(verbatim: IndexingHint.label(store.indexState))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                                 .accessibilityIdentifier("sidebar.indexing")
                             ProgressView(value: store.indexState.fraction)
                                 .progressViewStyle(.linear)
@@ -386,13 +386,13 @@ extension SyncDetailsView {
     @ViewBuilder fileprivate var detailButtons: some View {
         InkButton(variant: .secondary, action: onAddDevice) {
             Label("Add device", systemImage: "plus")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.addDevice")
         InkButton(variant: .secondary, action: onSettings) {
             Label("Sync settings", systemImage: "gearshape")
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.settings")
@@ -475,11 +475,15 @@ enum SyncFacts {
 
     /// The line under the state: "Everything sent and received, just now".
     static func summary(_ info: SyncInfo, now: Date = .now) -> String {
+        if info.secretsUnavailable { return keysWaitForUnlock }
         if case .upToDate = info.health {
             return L10n.tr("Everything sent and received, \(SyncTime.relative(info.lastSynced, now: now).localizedLowercase)")
         }
         return info.health.detail(deviceCount: info.deviceCount)
     }
+
+    /// ADR 0002: the Keychain cannot be read before the first unlock; sync starts when the app comes back.
+    static var keysWaitForUnlock: String { L10n.tr("Sync keys aren't readable yet. Unlock this device.") }
 
     static func connection(_ info: SyncInfo) -> String {
         let host = info.serverHost ?? ""
@@ -487,7 +491,7 @@ enum SyncFacts {
         case .off: return L10n.tr("Off")
         case .connecting: return L10n.tr("Connecting to \(host)")
         case .online: return ways(info) ?? L10n.tr("Server \(host)")
-        case .offline: return L10n.tr("No connection")
+        case .offline: return info.secretsUnavailable ? keysWaitForUnlock : L10n.tr("No connection")
         case .error: return info.message ?? L10n.tr("Error")
         }
     }
@@ -513,15 +517,20 @@ struct SyncFactRow: View {
     let value: String
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // At the accessibility sizes the value goes under its name (UI-21 item 2).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text(verbatim: title)
                 .foregroundStyle(colors.onSurfaceMuted)
-            Spacer(minLength: Tokens.Spacing.s4)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: Tokens.Spacing.s4) }
             Text(verbatim: value)
                 .foregroundStyle(colors.onSurface)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.subheadline)
         .padding(.vertical, Tokens.Spacing.s2)
@@ -546,7 +555,7 @@ struct DeviceRow: View {
                 .frame(width: box, height: box)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
+                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device, not a choice; "This iPad" says it
                 )
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -603,7 +612,7 @@ struct SyncStatusRow: View {
                 Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
             }
         }
         .accessibilityElement(children: .combine)

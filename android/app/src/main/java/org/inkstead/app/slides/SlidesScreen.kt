@@ -198,6 +198,7 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
@@ -350,7 +351,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                         .then(if (maxWidth / maxHeight > SlideHtml.ratio(d.aspect)) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
                         .aspectRatio(SlideHtml.ratio(d.aspect))
                         .semantics {
-                            contentDescription = context.getString(R.string.kb_slide_of, index + 1, count)
+                            contentDescription = uiResources.getString(R.string.kb_slide_of, index + 1, count)
                             liveRegion = LiveRegionMode.Polite
                         },
                 ) {

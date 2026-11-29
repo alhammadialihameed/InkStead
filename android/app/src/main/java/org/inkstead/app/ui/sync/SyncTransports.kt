@@ -70,6 +70,7 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.library.isInsecureTransport
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkRadio
@@ -385,6 +386,7 @@ class CloudSignInState internal constructor(
 @Composable
 fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String?) -> Unit, onFailed: (Throwable) -> Unit): CloudSignInState {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     // "connect:GoogleDrive" or "join:Dropbox" while the browser is open; survives rotation.
     val pending = rememberSaveable { mutableStateOf<String?>(null) }
@@ -393,7 +395,7 @@ fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String
             repository = repository,
             scope = scope,
             openPage = { url -> CloudSignIn.open(context, url) },
-            noBrowser = { context.getString(R.string.cloud_no_browser) },
+            noBrowser = { uiResources.getString(R.string.cloud_no_browser) },
             pendingState = pending,
         )
     }
@@ -423,14 +425,20 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     var webDavOpen by remember { mutableStateOf(false) }
     var webDavBusy by remember { mutableStateOf(false) }
     var webDavProblem by remember { mutableStateOf<String?>(null) }
+    // #877: the setup was refused for plain http, or the running sync stopped on it.
+    var webDavSetupNeedsHttps by remember { mutableStateOf(false) }
+    var webDavNeedsHttps by remember { mutableStateOf(false) }
+    var webDavAccount by remember { mutableStateOf<Pair<String, String>?>(null) }
     var webDavLine by remember { mutableStateOf<String?>(null) }
     var disconnectWebDav by remember { mutableStateOf(false) }
     // Y4 (Ali 2026-11-27): only the ways in use show; the others wait behind "Add another way".
     var moreWays by remember { mutableStateOf(false) }
     LaunchedEffect(status) {
-        webDavLine = runCatching { repository.webDavAccount() }.getOrNull()?.let { (url, user) ->
+        webDavAccount = runCatching { repository.webDavAccount() }.getOrNull()
+        webDavLine = webDavAccount?.let { (url, user) ->
             org.inkstead.app.backup.BackupText.serverLine(org.inkstead.app.backup.BackupSettings.NONE.copy(url = url, user = user))
         }
+        webDavNeedsHttps = webDavAccount != null && runCatching { repository.webDavNeedsHttps() }.getOrDefault(false)
     }
     val signIn = rememberCloudSignIn(repository, onDone = {}, onFailed = onFailed)
     LaunchedEffect(status, repository.lanEnabled) {
@@ -453,7 +461,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (server != null) {
             TransportRow(
                 icon = R.drawable.ic_server,
-                title = "⁦${hostOf(server)}⁩",
+                title = "\u2066${hostOf(server)}\u2069",
                 detail = stringResource(if (Transport.Server in active) R.string.server_reachable else R.string.server_unreachable),
                 tag = "transport-Server",
             )
@@ -486,7 +494,11 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             title = stringResource(R.string.sync_webdav_title),
-            detail = webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint),
+            detail = if (webDavNeedsHttps) {
+                stringResource(R.string.wd_use_https)
+            } else {
+                webDavLine?.let { "\u2066$it\u2069" } ?: stringResource(R.string.sync_webdav_hint)
+            },
             tag = "transport-WebDav",
         ) {
             if (webDavInUse) {
@@ -495,10 +507,11 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             InkButton(stringResource(
                         when {
                             webDavOpen -> R.string.cancel
+                            webDavNeedsHttps -> R.string.wd_edit_address
                             webDavInUse -> R.string.sync_webdav_sign_in_again
                             else -> R.string.sync_webdav_set_up
                         },
-                    ), { webDavOpen = !webDavOpen }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
+                    ), { webDavOpen = !webDavOpen; webDavSetupNeedsHttps = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
         }
         if (webDavOpen) {
             Column(Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3)) {
@@ -507,13 +520,20 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                     busy = webDavBusy,
                     problem = webDavProblem,
                     tagPrefix = "syncWebdav",
+                    // The running sync stopped on plain http (#877): its address and user name to edit.
+                    needsHttps = webDavSetupNeedsHttps || (webDavNeedsHttps && webDavProblem == null),
+                    prefill = webDavAccount.takeIf { webDavNeedsHttps },
                 ) { c ->
                     webDavBusy = true
                     webDavProblem = null
+                    webDavSetupNeedsHttps = false
                     scope.launch {
                         runCatching { repository.connectWebDav(c.url, c.user, c.password) }
                             .onSuccess { webDavOpen = false }
-                            .onFailure { webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message }
+                            .onFailure {
+                                webDavSetupNeedsHttps = it.isInsecureTransport()
+                                webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message
+                            }
                         webDavBusy = false
                     }
                 }
@@ -601,7 +621,7 @@ fun transportsSummary(status: SyncStatus): String {
     if (labels.isNotEmpty()) return labels.joinToString(" · ")
     val server = TransportText.serverOf(status)
     return when {
-        server != null -> "⁦${hostOf(server)}⁩"
+        server != null -> "\u2066${hostOf(server)}\u2069"
         status.state == SyncState.Off -> ""
         else -> stringResource(R.string.transports_none)
     }
@@ -609,7 +629,7 @@ fun transportsSummary(status: SyncStatus): String {
 
 @Composable
 fun transportLabel(transport: Transport, status: SyncStatus): String = when (transport) {
-    Transport.Server -> "⁦${hostOf(TransportText.serverOf(status))}⁩"
+    Transport.Server -> "\u2066${hostOf(TransportText.serverOf(status))}\u2069"
     Transport.Lan -> stringResource(R.string.lan_title)
     Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox ->
         TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)

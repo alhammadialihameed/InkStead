@@ -129,6 +129,8 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.settings_check_pen, SettingsTarget.PenTest, R.string.syn_pen_test),
     SettingsEntry(R.string.settings_group_pen, SettingsTarget.Pen, R.string.syn_pen),
     SettingsEntry(R.string.cv_set_hold_for_shape, SettingsTarget.Pen),
+    // PEN-35, as Apple's "Circle to select" entry.
+    SettingsEntry(R.string.cv_set_circle_select, SettingsTarget.Pen, R.string.syn_circle_select),
     SettingsEntry(R.string.cv_set_scribble, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_lasso_rect, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_ruler_unit, SettingsTarget.Pen),
@@ -278,14 +280,15 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
 fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val hits = SettingsSearch.hits(
         query,
         SETTINGS_INDEX,
         text = { e ->
-            listOfNotNull(context.getString(e.title), context.getString(e.target.place), e.synonyms?.let { context.getString(it) }).joinToString(" ")
+            listOfNotNull(uiResources.getString(e.title), uiResources.getString(e.target.place), e.synonyms?.let { uiResources.getString(it) }).joinToString(" ")
         },
-        title = { e -> context.getString(e.title) },
-        others = { e -> listOfNotNull(e.synonyms?.let { context.getString(it) }, context.getString(e.target.place)).joinToString(", ") },
+        title = { e -> uiResources.getString(e.title) },
+        others = { e -> listOfNotNull(e.synonyms?.let { uiResources.getString(it) }, uiResources.getString(e.target.place)).joinToString(", ") },
     )
     if (hits.isEmpty()) {
         val words = listOf(R.string.settings_search_try_1, R.string.settings_search_try_2, R.string.settings_search_try_3).map { stringResource(it) }

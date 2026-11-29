@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
@@ -221,7 +223,7 @@ internal fun ReaderOpening(path: String, onBack: () -> Unit) {
 internal fun ReaderOpenFailed(path: String, onBack: () -> Unit, onRetry: () -> Unit) {
     val ink = LocalInkColors.current
     val name = LibraryPaths.fileName(path)
-    val compact = org.inkstead.app.ui.WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     ReaderStateFrame(path, onBack) {
         Text(
             stringResource(R.string.reader_cant_open_title, name),
@@ -250,6 +252,7 @@ private enum class Sheet { Export, GoTo, NotePicker, NoteBeside, HideMarginInk, 
 @Composable
 private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val controller = session.controller
     val state = session.editorState
@@ -279,6 +282,45 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var recognizeAsk by remember { mutableIntStateOf(0) }
     val canRecognize = remember(session) { org.inkstead.app.scan.canRecognizeScans(session.repository.library) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    // AUD-26 and LRN-16 (Apple #873, HarmonyOS #929): Listen and Make cards from this note, as sheets over the reader
+    // (the reader has no room beside the page for them). One at a time.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(session.repository.library)
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
+    val sideScope = rememberCoroutineScope()
+
+    /** Listen to the PDF's recognized text (the core's script); Save as recording keeps it next to the PDF. */
+    fun listenToPdf() {
+        val service = aiSheets.service ?: return
+        session.save()
+        noteSide = org.inkstead.app.study.NoteSide.Listen(
+            org.inkstead.app.listen.ListenModel(
+                context = context,
+                service = service,
+                audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(session.repository.library) }.getOrNull(),
+                path = item.path,
+                title = item.name,
+                notebookId = null,
+                conversationOn = runCatching {
+                    service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
+                        service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+                }.getOrDefault(false),
+                key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize))) }.getOrNull() },
+            ),
+        )
+    }
+
+    /** Make cards from this PDF: drafts first, the deck named like its folder first. */
+    fun makeCardsFromPdf() {
+        val service = aiSheets.service ?: return
+        session.save()
+        sideScope.launch {
+            val repo = session.repository
+            val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
+            noteSide = org.inkstead.app.study.NoteSide.Cards(
+                org.inkstead.app.study.CardsFromNoteModel(service, repo, org.inkstead.app.study.cardDecks(repo), key, note = item, startAtOnce = true),
+            )
+        }
+    }
     var editing by remember { mutableStateOf<Highlight?>(null) }
     var pendingExcerpt by remember { mutableStateOf<DocRect?>(null) }
     var pendingMargin by remember { mutableStateOf<Pair<Float, Boolean>?>(null) }
@@ -373,7 +415,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         ) { path ->
             session.repository.changed()
             collectionRevision++
-            show(context.getString(R.string.doc_excerpt_saved, LibraryPaths.stem(path)))
+            show(uiResources.getString(R.string.doc_excerpt_saved, LibraryPaths.stem(path)))
         }
     }
 
@@ -383,7 +425,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             session.tool = ReaderTool.Ink
         } else {
             session.tool = ReaderTool.Excerpt
-            if (excerptShape == ExcerptShape.Loop) show(context.getString(R.string.reader_excerpt_pen_hint))
+            if (excerptShape == ExcerptShape.Loop) show(uiResources.getString(R.string.reader_excerpt_pen_hint))
         }
     }
 
@@ -393,14 +435,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         when (outcome) {
             is MarginPull.Outcome.Add -> {
                 session.setMargin(all, outcome.fraction) { view?.fitToWidth() }
-                show(context.getString(R.string.reader_margin_added))
+                show(uiResources.getString(R.string.reader_margin_added))
             }
             MarginPull.Outcome.Remove -> if (marginHasInk(session, session.currentPage)) {
                 pendingMargin = 0f to true
                 sheet = Sheet.HideMarginInk
             } else {
                 session.setMargin(all, 0f) { view?.fitToWidth() }
-                show(context.getString(R.string.reader_margin_removed))
+                show(uiResources.getString(R.string.reader_margin_removed))
             }
             MarginPull.Outcome.Nothing -> Unit
         }
@@ -408,7 +450,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
 
     val pageNumber = session.currentPage
     val penSettings = remember(context) {
-        val base = PenPrefs(context) { show(context.getString(R.string.toast_pen_only)) }
+        val base = PenPrefs(context) { show(uiResources.getString(R.string.toast_pen_only)) }
         // While reading (P1) a finger never draws; the stylus writes as always.
         object : org.inkstead.app.editor.InkSurfaceView.InputSettings by base {
             override val fingerWrites: Boolean get() = base.fingerWrites && !session.reading
@@ -456,7 +498,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     /** The page menu of the page grid (Nav A2). */
     fun pageAction(page: Int, action: PageAction) {
         when (action) {
-            PageAction.Bookmark -> session.toggleBookmark(page, session.sectionOf(page)?.title ?: context.getString(R.string.doc_page_heading, page + 1))
+            PageAction.Bookmark -> session.toggleBookmark(page, session.sectionOf(page)?.title ?: uiResources.getString(R.string.doc_page_heading, page + 1))
             PageAction.InsertAfter -> insertPage(session, page, context, ::show)
             PageAction.CopyImage, PageAction.Export -> session.run(
                 { PageImages.write(context, session, item, page) },
@@ -464,7 +506,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             ) { file ->
                 if (action == PageAction.CopyImage) {
                     PageImages.copy(context, file)
-                    show(context.getString(R.string.doc_copied))
+                    show(uiResources.getString(R.string.doc_copied))
                 } else {
                     runCatching { PageImages.share(context, file) }.onFailure { show(failedText) }
                 }
@@ -496,15 +538,15 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         }
         // P3: Share hands a flattened copy to the share sheet in one tap; More › Export as PDF… has the options.
         val shareCopy = {
-            show(context.getString(R.string.doc_exporting))
+            show(uiResources.getString(R.string.doc_exporting))
             val choice = ExportChoice(ExportType.Flattened, saveNext = false, share = true)
-            session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (_, file) ->
+            session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (_, file) ->
                 runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }
         }
         val openSearch = { searchOpen = !searchOpen; marginOpen = false }
         val pageTitle = session.doc.title()
-        val toggleBookmark = { session.toggleBookmark(pageNumber, session.sectionOf(pageNumber)?.title ?: context.getString(R.string.doc_page_heading, pageNumber + 1)) }
+        val toggleBookmark = { session.toggleBookmark(pageNumber, session.sectionOf(pageNumber)?.title ?: uiResources.getString(R.string.doc_page_heading, pageNumber + 1)) }
         val bookmarked = session.isBookmarked(pageNumber)
         val besideOk = split != null && !compact
         val sideBySide = {
@@ -560,6 +602,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     })
                     // Flow 10: recognize the text of a scan (Result A1, "later from More").
                     if (canRecognize) add(OverflowItem(R.drawable.ic_scan, R.string.scan_recognize, tag = "menuRecognize") { recognizeAsk++ })
+                    // AUD-26 (not an AI feature; "As a conversation" is) and LRN-16, as sheets over the reader.
+                    if (aiSheets.service != null) add(OverflowItem(R.drawable.ic_play, R.string.listen_title, tag = "pdfListen") { listenToPdf() })
+                    if (aiSheets.makesCards) add(OverflowItem(R.drawable.ic_lasso, R.string.cfn_from_this_note, tag = "pdfCardsFromNote") { makeCardsFromPdf() })
                     add(OverflowItem(R.drawable.ic_share, R.string.reader_export_menu, tag = "menuExport") { sheet = Sheet.Export })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
@@ -716,14 +761,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 onCollection = { area -> excerptTo(area, "") },
                                 shape = excerptShape,
                                 onShape = { excerptShape = it },
-                                source = context.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
+                                source = uiResources.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
                                 onCopy = { area ->
                                     val text = Excerpts.text(session.pageText, area)
                                     if (text.isEmpty()) {
-                                        show(context.getString(R.string.doc_no_text))
+                                        show(uiResources.getString(R.string.doc_no_text))
                                     } else {
                                         copyText(context, text)
-                                        show(context.getString(R.string.doc_copied))
+                                        show(uiResources.getString(R.string.doc_copied))
                                     }
                                 },
                             )
@@ -786,7 +831,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                         actions = PenBoxActions(
                                             onPreset = { controller.applyPreset(it) },
                                             onSavePreset = { name ->
-                                                if (controller.saveCurrentAsPreset(name) != null) show(context.getString(R.string.toast_preset_saved))
+                                                if (controller.saveCurrentAsPreset(name) != null) show(uiResources.getString(R.string.toast_preset_saved))
                                             },
                                             onDeletePreset = { controller.deletePreset(it) },
                                             onPenType = { controller.setPenType(it) },
@@ -924,7 +969,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             },
             onCopy = {
                 copyText(context, h.quote)
-                show(context.getString(R.string.doc_copied))
+                show(uiResources.getString(R.string.doc_copied))
             },
             // Mark A2: a mark switches between highlight, underline and strikethrough.
             onKind = { kind -> session.setKind(h, kind) { editing = it } },
@@ -940,13 +985,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     flashcard?.let { (quote, page) ->
         FlashcardDialog(
             back = quote,
-            source = context.getString(R.string.reader_source_page, session.doc.title(), page + 1),
+            source = uiResources.getString(R.string.reader_source_page, session.doc.title(), page + 1),
             onDismiss = { flashcard = null },
         ) { front, back ->
             flashcard = null
             session.run({ addSelectionFlashcard(session.repository.library, item.path, front, back, page) }, failed = { show(failedText) }) { path ->
                 session.repository.changed()
-                show(context.getString(R.string.reader_card_added, LibraryPaths.stem(path)))
+                show(uiResources.getString(R.string.reader_card_added, LibraryPaths.stem(path)))
             }
         }
     }
@@ -954,11 +999,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     when (sheet) {
         Sheet.Export -> ExportSheet(LibraryPaths.fileName(item.path), onDismiss = { sheet = null }) { choice ->
             sheet = null
-            show(context.getString(R.string.doc_exporting))
-            session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (saved, file) ->
+            show(uiResources.getString(R.string.doc_exporting))
+            session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->
                 if (saved != null) {
                     session.repository.changed()
-                    show(context.getString(R.string.doc_exported, saved.name))
+                    show(uiResources.getString(R.string.doc_exported, saved.name))
                 }
                 if (choice.share) runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }
@@ -1001,6 +1046,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         }
         null -> Unit
     }
+    // AUD-26 and LRN-16: a sheet on a phone, a dialog on a tablet; Study now goes to Study.
+    noteSide?.let { side -> org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null }) }
 }
 
 /**

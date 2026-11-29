@@ -22,6 +22,7 @@ public struct InkListRow<Leading: View, Trailing: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - dot: a folder's stored color with its spoken name, or nil.
@@ -41,6 +42,9 @@ public struct InkListRow<Leading: View, Trailing: View>: View {
 
     public var body: some View {
         let text = !isEnabled ? ListRowTokens.disabled(colors) : isSelected ? ListRowTokens.selectedText(colors) : ListRowTokens.title(colors)
+        // One line each, but at the accessibility sizes they wrap instead of being cut off (design/accessibility.md;
+        // M12h: a source's "Handwriting, recognized" was clipped at the largest text).
+        let lines: Int? = typeSize.isAccessibilitySize ? nil : 1
         HStack(spacing: Tokens.Spacing.s3) {
             HStack(spacing: Tokens.Spacing.s3) {
                 leading
@@ -48,12 +52,13 @@ public struct InkListRow<Leading: View, Trailing: View>: View {
                     .frame(minWidth: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    title.foregroundStyle(text).lineLimit(1).truncationMode(.tail)
+                    title.foregroundStyle(text).lineLimit(lines).truncationMode(.tail)
                     if let meta {
                         meta.font(.footnote).foregroundStyle(isEnabled ? ListRowTokens.meta(colors) : ListRowTokens.disabled(colors))
-                            .lineLimit(1)
+                            .lineLimit(lines)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Spacer(minLength: Tokens.Spacing.s2)
                 if let dot {
                     Circle().fill(dot.color).frame(width: 10, height: 10)

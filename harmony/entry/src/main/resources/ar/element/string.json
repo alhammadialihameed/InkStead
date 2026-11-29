@@ -2967,6 +2967,42 @@
     {
       "name": "back_swipe_again",
       "value": "اسحب مرة أخرى للرجوع"
+    },
+    {
+      "name": "selection_translate",
+      "value": "ترجمة"
+    },
+    {
+      "name": "selection_search_web",
+      "value": "ابحث في الويب"
+    },
+    {
+      "name": "selection_web_title",
+      "value": "هل تبحث في الويب عن «%s»؟"
+    },
+    {
+      "name": "selection_web_line",
+      "value": "يفتح المتصفح بهذا البحث. لا يرسل Inkstead شيئًا آخر."
+    },
+    {
+      "name": "selection_translate_line",
+      "value": "«%s»\n\nلا توجد على هذا الجهاز ترجمة يمكن لـ Inkstead استخدامها. شارك الكلمات مع تطبيق ترجمة، أو انسخها."
+    },
+    {
+      "name": "selection_look_up_title",
+      "value": "«%s»"
+    },
+    {
+      "name": "selection_share",
+      "value": "مشاركة…"
+    },
+    {
+      "name": "selection_no_handwriting",
+      "value": "لا يوجد خط يد لقراءته هنا"
+    },
+    {
+      "name": "selection_look_up_short",
+      "value": "«ابحث عن» يعمل مع كلمة أو عبارة قصيرة"
     }
   ]
 }

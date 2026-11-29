@@ -35,6 +35,19 @@ enum AllNotes {
         return (sorted(notes, by: sort), hasFolders)
     }
 
+    /// Every note, notebook and file, the newest change first: what a picker offers after the recents.
+    static func newestFirst(_ backend: LibraryBackend) -> [LibraryEntry] {
+        list(backend, sort: SortSpec(key: .modified, ascending: false, foldersFirst: false)).notes
+    }
+
+    /// A picker's list with no search (Make cards from a note, the [[ link picker): the recents, then the other
+    /// notes once each, `limit` in all. The quick switcher gives only the recents for an empty search, and a library
+    /// where nothing was opened yet has none (M12d: "no notes to pick", "[[ did not offer the notes").
+    static func recentsFirst(_ recents: [LibraryEntry], then rest: [LibraryEntry], limit: Int) -> [LibraryEntry] {
+        let listed = Set(recents.map(\.path))
+        return Array((recents + rest.filter { !listed.contains($0.path) }).prefix(limit))
+    }
+
     /// The paths of the pinned items.
     static func pinnedPaths(_ backend: LibraryBackend) -> Set<String> {
         Set(((try? backend.pinnedItems()) ?? []).map(\.path))

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- LRN-16: cards from a whole note, as drafts first (f6-m12), as Apple #867 and HarmonyOS #884. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="cfn_count">%1$d kaarten · %2$d gehouden</string>
+    <string name="cfn_amount">Ongeveer %1$d per 1.000 woorden · %2$s</string>
+    <string name="cfn_already_in">Al in %1$s</string>
+    <string name="cfn_title">Kaarten uit deze notitie</string>
+    <string name="cfn_from_note_line">Concepten die je eerst doorloopt</string>
+    <string name="cfn_drop_rest">De rest laten vallen</string>
+    <string name="cfn_edit_hint">De kaart bewerken</string>
+    <string name="cfn_keep_in">%1$d in %2$s houden</string>
+    <string name="cfn_keep_all">Alles houden</string>
+    <string name="cfn_keep_anyway">Toch in dit pakket bewaren</string>
+    <string name="cfn_keep_anyway_title">Toch in dit pakket bewaren?</string>
+    <string name="cfn_from_this_note">Kaarten maken van deze notitie</string>
+    <string name="cfn_from_this_view">Kaarten maken van deze weergave</string>
+    <string name="cfn_from_note">Kaarten maken van een notitie</string>
+    <string name="cfn_making">Kaarten maken op dit apparaat…</string>
+    <string name="cfn_kind_markdown">Markdown</string>
+    <string name="cfn_kind_pdf">pdf</string>
+    <string name="cfn_kind_notebook">notitieboek</string>
+    <string name="cfn_question">Vraag</string>
+    <string name="cfn_reading_page">Handschrift lezen, pagina %1$d van %2$d…</string>
+    <string name="cfn_reading">Handschrift lezen…</string>
+    <string name="cfn_search">Notities zoeken</string>
+    <string name="cfn_sentence">Zin</string>
+    <string name="cfn_private_body">Sommige kaarten komen uit een versleutelde notitie. Het pakket is niet versleuteld.</string>
+    <string name="cfn_stop">Stoppen</string>
+    <string name="cfn_study_now">Nu leren</string>
+    <string name="cfn_types_cloze">cloze</string>
+    <string name="cfn_types_questions">vragen</string>
+    <string name="cfn_types_both">vragen en cloze</string>
+    <string name="cfn_cloze">Invuloefening</string>
+    <string name="cfn_answer">Antwoord</string>
+    <string name="cfn_edit_card">Kaart bewerken</string>
+    <string name="cfn_from_handwriting">Uit handschrift</string>
+    <string name="cfn_deck">Deck</string>
+    <string name="cfn_cards">Kaarten</string>
+    <string name="cfn_done">Klaar</string>
+    <string name="cfn_close">Sluiten</string>
+    <string name="cfn_make">Kaarten maken</string>
+    <plurals name="cfn_added">
+        <item quantity="one">%1$d kaart toegevoegd aan %2$s. Eerste herhaling vandaag.</item>
+        <item quantity="other">%1$d kaarten toegevoegd aan %2$s. Eerste herhaling vandaag.</item>
+    </plurals>
+    <plurals name="cfn_left_out">
+        <item quantity="one">%1$d kaart weggelaten: het antwoord staat niet in de notitie.</item>
+        <item quantity="other">%1$d kaarten weggelaten: hun antwoord staat niet in de notitie.</item>
+    </plurals>
+</resources>

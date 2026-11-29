@@ -23,4 +23,7 @@
     <string name="join_webdav_button">Continue with WebDAV or Nextcloud</string>
     <string name="join_webdav_body">Sign in to the same server your other device syncs through. The library comes over once that device approves.</string>
     <string name="join_webdav_confirm">Join through this server</string>
+    <!-- #877: plain http:// only on the person's own network; "Edit address" puts the address back to fix. -->
+    <string name="wd_use_https">Use an https:// address. Plain http:// works only for a server on your own network.</string>
+    <string name="wd_edit_address">Edit address</string>
 </resources>

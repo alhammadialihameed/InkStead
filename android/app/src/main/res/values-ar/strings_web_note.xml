@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- DOC-16: a web page as a note (f4-m12), as Apple #866 and HarmonyOS #885. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="web_new_page">صفحة ويب</string>
+    <string name="web_address">عنوان الويب</string>
+    <string name="web_save">حفظ</string>
+    <string name="web_sheet_title">حفظ صفحة الويب هذه</string>
+    <string name="web_as_note">حفظ كملاحظة</string>
+    <string name="web_as_note_line">نص نظيف قابل للبحث مع صوره</string>
+    <string name="web_as_pdf">حفظ كملف PDF</string>
+    <string name="web_as_pdf_line">يحتفظ بشكل الصفحة</string>
+    <string name="web_remember">تذكّر اختياري</string>
+    <string name="web_no_cookies">تُفتح الصفحة دون ملفات تعريف الارتباط أو تسجيلات الدخول في متصفحك.</string>
+    <string name="web_no_readable_part">لا تحتوي هذه الصفحة على نص يُحفظ كملاحظة. احفظها كملف PDF بدلًا من ذلك.</string>
+    <string name="web_offline_kept">لا يوجد اتصال. ستُحفظ الصفحة كملاحظة عند اتصالك بالإنترنت.</string>
+    <string name="web_offline_refresh">لا يوجد اتصال. حاول مجددًا عند اتصالك بالإنترنت.</string>
+    <string name="web_refresh">تحديث من الويب</string>
+    <string name="web_saved_as_text">حُفظت كنص من الصفحة؛ دون القوائم والإعلانات.</string>
+    <string name="web_not_changed">لم تتغيّر الصفحة منذ حفظها.</string>
+    <string name="web_changed_title">تغيّرت الصفحة</string>
+    <string name="web_keep_mine">الإبقاء على نسختي</string>
+    <string name="web_update_note">تحديث الملاحظة</string>
+    <string name="web_saved_a11y">المحفوظ:</string>
+    <string name="web_now_a11y">الآن:</string>
+    <string name="web_stays">تبقى تظليلاتك وكتابتك اليدوية في مكانها. يبقى النص القديم في سجل النسخ.</string>
+    <string name="web_saving">جارٍ حفظ الصفحة…</string>
+    <string name="web_failed">تعذّر حفظ هذه الصفحة.</string>
+    <plurals name="web_differ_on">
+        <item quantity="zero">لا تختلف أي فقرة عمّا حفظته في %2$s.</item>
+        <item quantity="one">تختلف فقرة واحدة عمّا حفظته في %2$s.</item>
+        <item quantity="two">تختلف فقرتان عمّا حفظته في %2$s.</item>
+        <item quantity="few">تختلف %1$d فقرات عمّا حفظته في %2$s.</item>
+        <item quantity="many">تختلف %1$d فقرة عمّا حفظته في %2$s.</item>
+        <item quantity="other">تختلف %1$d فقرة عمّا حفظته في %2$s.</item>
+    </plurals>
+    <plurals name="web_differ">
+        <item quantity="zero">لا تختلف أي فقرة عمّا حفظته.</item>
+        <item quantity="one">تختلف فقرة واحدة عمّا حفظته.</item>
+        <item quantity="two">تختلف فقرتان عمّا حفظته.</item>
+        <item quantity="few">تختلف %1$d فقرات عمّا حفظته.</item>
+        <item quantity="many">تختلف %1$d فقرة عمّا حفظته.</item>
+        <item quantity="other">تختلف %1$d فقرة عمّا حفظته.</item>
+    </plurals>
+    <plurals name="web_more">
+        <item quantity="zero">ولا فقرات أخرى.</item>
+        <item quantity="one">وفقرة أخرى.</item>
+        <item quantity="two">وفقرتان أخريان.</item>
+        <item quantity="few">و%1$d فقرات أخرى.</item>
+        <item quantity="many">و%1$d فقرة أخرى.</item>
+        <item quantity="other">و%1$d فقرة أخرى.</item>
+    </plurals>
+    <plurals name="web_pending_saved">
+        <item quantity="zero">لم تُحفظ أي صفحة ويب.</item>
+        <item quantity="one">حُفظت صفحة ويب واحدة كملاحظة.</item>
+        <item quantity="two">حُفظت صفحتا ويب كملاحظتين.</item>
+        <item quantity="few">حُفظت %1$d صفحات ويب كملاحظات.</item>
+        <item quantity="many">حُفظت %1$d صفحة ويب كملاحظات.</item>
+        <item quantity="other">حُفظت %1$d صفحة ويب كملاحظات.</item>
+    </plurals>
+</resources>

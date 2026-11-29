@@ -33,6 +33,11 @@ extension StubLibraryBackend: AssistantBackend {
         try note.setText(old.isEmpty ? text : old + "\n\n" + text)
     }
 
+    func assistantNewNotebook(title: String, lock: AssistantLock) throws -> String {
+        if lock.appLocked { throw AssistantFailure.locked }
+        return try createNotebook(in: "", title: AssistantLibrary.notebookTitle(title)).path
+    }
+
     func assistantAddTask(_ text: String, due: String?, lock: AssistantLock) throws {
         _ = try assistantNewNote(text: "- [ ] " + text + (due.map { " 📅 " + $0 } ?? ""), lock: lock)
     }

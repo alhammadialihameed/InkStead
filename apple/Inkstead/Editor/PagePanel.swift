@@ -118,7 +118,7 @@ struct PagePanel: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                        .strokeBorder(colors.outline, lineWidth: 1)
+                        .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: a card around the panel's section, not a control
                 )
         }
         .accessibilityIdentifier(id)
@@ -153,9 +153,11 @@ struct PagePanel: View {
                     LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                         ForEach(model.pages) { page in
                             PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                .appDirection()
                                 .id(page.id)
                         }
                     }
+                    .notebookPageOrder(rightToLeft: model.isRightToLeft)
                     .padding(.horizontal, Tokens.Spacing.s3 + 2)
                     .padding(.bottom, Tokens.Spacing.s3)
                 } else {
@@ -165,9 +167,11 @@ struct PagePanel: View {
                             LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
                                 ForEach(group.pages) { page in
                                     PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                        .appDirection()
                                         .id(page.id)
                                 }
                             }
+                            .notebookPageOrder(rightToLeft: model.isRightToLeft)
                         }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3 + 2)
@@ -284,7 +288,7 @@ struct PageStrip: View {
                             .frame(width: 84, height: 40)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                    .strokeBorder(colors.outlineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) // the tile's only edge: outline-strong (DS-3)
                             )
                             .contentShape(Rectangle())
                     }
@@ -328,7 +332,7 @@ private struct StripCell: View {
                     .padding(isCurrent ? 2.5 : 1)
                     .background(
                         RoundedRectangle(cornerRadius: isCurrent ? 6 : 5)
-                            .fill(isCurrent ? colors.accent : colors.outline)
+                            .fill(isCurrent ? colors.accent : colors.outlineStrong)
                     )
                     .padding(isCurrent ? 0 : 1.5)
                     .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
@@ -400,7 +404,7 @@ private struct PageCell: View {
                 PageThumbnail(model: model, page: page)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outline, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
+                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outlineStrong, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
                     )
                     .overlay(alignment: .topLeading) {
                         FindCountBadge(count: model.findCounts[page.id] ?? 0).offset(x: -6, y: -6)
@@ -480,7 +484,7 @@ struct PageThumbnail: View {
         }
         let id = page.id
         model.thumbnails.load(
-            page, size: size, background: UIColor(colors.page), line: UIColor(colors.templateLine),
+            page, size: size, background: UIColor(colors.page), line: UIColor(colors.templateLine), rtl: model.isRightToLeft,
             svg: { [model] in model.pageSVG(id) },
             pictures: { [model] in model.thumbnailPicture($0) },
             done: { image = $0 }
@@ -677,5 +681,19 @@ private struct PageMenuSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("pageMenu.sheet")
+    }
+}
+
+extension View {
+    /// Page order follows the notebook, not the app's language (spec 02, UI-08.6): page 1 on the right in a
+    /// right-to-left notebook, on the left otherwise. Put it on a grid of pages, and `appDirection()` on each tile so
+    /// its badges and words keep the app's direction.
+    func notebookPageOrder(rightToLeft: Bool) -> some View {
+        environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    /// Back to the app's own direction, inside a grid laid out in the notebook's.
+    func appDirection() -> some View {
+        environment(\.layoutDirection, AppSettings.shared.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 }

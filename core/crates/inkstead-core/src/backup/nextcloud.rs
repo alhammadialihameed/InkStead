@@ -46,23 +46,45 @@ pub struct NextcloudCredentials {
 fn http() -> reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT
+        .get_or_init(|| builder().build().unwrap_or_default())
+        .clone()
+}
+
+/// For a plain `http://` server: names resolve to the person's own network only (#877).
+fn plain_http() -> reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
-                .connect_timeout(Duration::from_secs(15))
-                .timeout(Duration::from_secs(30))
-                // Nextcloud names the app password after the user agent.
-                .user_agent("Inkstead")
+            builder()
+                .dns_resolver(std::sync::Arc::new(super::webdav::LocalOnly))
                 .build()
                 .unwrap_or_default()
         })
         .clone()
 }
 
+fn builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
+        // Nextcloud names the app password after the user agent.
+        .user_agent("Inkstead")
+        .redirect(super::webdav::redirects())
+}
+
+/// The client for `url`, after the plain-http rule (#877): the sign-in hands back an app password.
+fn client_for(url: &str) -> Result<reqwest::Client> {
+    super::webdav::check_transport(url)?;
+    Ok(if url.starts_with("http://") {
+        plain_http()
+    } else {
+        http()
+    })
+}
+
 fn net(e: reqwest::Error) -> Error {
-    Error::Sync(format!(
-        "The server could not be reached ({}).",
-        e.to_string().chars().take(120).collect::<String>()
-    ))
+    // The same words as WebDAV, including a refused plain-http address (#877).
+    super::webdav::net(e)
 }
 
 #[derive(Deserialize)]
@@ -101,12 +123,11 @@ pub(crate) fn server_root(address: &str) -> Result<String> {
 /// Blocks; call it off the main thread.
 pub fn nextcloud_login_start(server: &str) -> Result<NextcloudLogin> {
     let root = server_root(server)?;
+    // The sign-in hands back an app password: plain http only on the person's own network (#877).
+    let start = format!("{root}index.php/login/v2");
+    let client = client_for(&start)?;
     runtime().block_on(async {
-        let resp = http()
-            .post(format!("{root}index.php/login/v2"))
-            .send()
-            .await
-            .map_err(net)?;
+        let resp = client.post(&start).send().await.map_err(net)?;
         if !resp.status().is_success() {
             return Err(Error::Sync(format!(
                 "This server does not offer a Nextcloud sign-in ({}). Check the address, or \
@@ -129,8 +150,10 @@ pub fn nextcloud_login_start(server: &str) -> Result<NextcloudLogin> {
 /// signing in. The token is good for 20 minutes; after that the server
 /// answers 404 for good, so the app stops polling then. Blocks.
 pub fn nextcloud_login_poll(endpoint: &str, token: &str) -> Result<Option<NextcloudCredentials>> {
+    // The server names this address: it carries the app password back, so the same rule (#877).
+    let client = client_for(endpoint)?;
     runtime().block_on(async {
-        let resp = http()
+        let resp = client
             .post(endpoint)
             .form(&[("token", token)])
             .send()

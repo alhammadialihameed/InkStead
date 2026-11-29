@@ -8,6 +8,7 @@ import UIKit
 struct EditorAudioOverlay: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
+    @Environment(\.layoutDirection) private var audioDirection
 
     private var player: AudioPlayer { .shared }
     private var recorder: RecordingController { .shared }
@@ -29,7 +30,10 @@ struct EditorAudioOverlay: View {
                         onMakeCard: model.canMakeCardFromMenu ? model.makeCardFromMenu : nil
                     )
                     .position(
-                        x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
+                        // The tapped ink's point is the screen's; `position` mirrors in Arabic, so it is mirrored
+                        // back and the menu opens at the ink.
+                        x: { let x = min(max(menu.point.x, 150), max(150, geo.size.width - 150))
+                             return audioDirection == .rightToLeft ? geo.size.width - x : x }(),
                         y: StrokeAudioMenu.centerY(at: menu.point.y, height: height, in: geo.size.height)
                     )
                     .transition(.inkPop(anchor: .top))
@@ -130,6 +134,8 @@ struct ShowPlayerCapsule: View {
         .accessibilityLabel(Text(audio: "Show player"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))
         .accessibilityIdentifier("audio.showPlayer")
+        // Its name large on a long press: the capsule stops growing at xxxLarge (Large Content Viewer).
+        .largeToolbarLabel(Text(audio: "Show player"))
     }
 }
 
@@ -274,6 +280,7 @@ struct LibraryMiniPlayer: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var player: AudioPlayer { .shared }
 
@@ -293,26 +300,32 @@ struct LibraryMiniPlayer: View {
                 InkTapArea {
                     store.open(path: player.notebookPath)
                 } label: {
+                    // At the accessibility sizes the notebook's name and the bar only: with the recording's title
+                    // and the time wrapped in full the player stood 270 pt tall over the screen (M12g iPhone, AX5:
+                    // Study's Make cards under it). The screen reader still hears all of it.
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: "\(player.notebookTitle) · \(recording.title)")
+                        Text(verbatim: typeSize.isAccessibilitySize ? player.notebookTitle : "\(player.notebookTitle) · \(recording.title)")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         ProgressView(value: progress)
                             .tint(colors.accent)
                             .environment(\.layoutDirection, .leftToRight)
                             .accessibilityHidden(true)
-                        Text(verbatim: AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs)))
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                        if !typeSize.isAccessibilitySize {
+                            Text(verbatim: AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs)))
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(wrappingAtLargeSizes: 1)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(audio: "Open the notebook"))
-                .accessibilityValue(Text(verbatim: "\(player.notebookTitle) · \(recording.title)"))
+                .accessibilityValue(Text(verbatim: "\(player.notebookTitle) · \(recording.title), "
+                    + AudioL10n.format("%1$@ of %2$@", AudioTime.clock(player.positionMs), AudioTime.clock(player.durationMs))))
                 InkIconButton(Text(audio: "Close player"), systemImage: "xmark") { player.stop(save: true) }
                     .accessibilityIdentifier("audio.libraryPlayer.close")
             }

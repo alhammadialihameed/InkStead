@@ -470,7 +470,8 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) ink.accentContainer else ink.surfaceRaised)
-            .border(1.dp, if (selected) ink.accentContainer else ink.outline, RoundedCornerShape(999.dp))
+            // Phase 5 (M3 sizes, 5.7): selected keeps an edge, the accent one, instead of losing it to the fill.
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) org.inkstead.inkdesign.PenBoxTokens.selectedEdge(ink) else ink.outline, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
             .semantics { role = Role.Button; this.selected = selected }
             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -519,7 +520,8 @@ private fun ColorWheelButton(selected: Boolean, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(org.inkstead.app.design.InkTokens.Size.swatch + 8.dp)
+            // Phase 5 (M3 sizes, 4.1): a 48 dp touch box.
+            .size(maxOf(org.inkstead.app.design.InkTokens.Size.swatch + 8.dp, org.inkstead.app.design.InkTokens.Size.hitTarget))
             .clip(androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label; role = Role.Button; this.selected = selected }

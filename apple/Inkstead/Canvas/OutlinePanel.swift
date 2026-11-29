@@ -93,7 +93,7 @@ struct CanvasOutlinePanel: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                             .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-                            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
                     }
                     .accessibilityIdentifier("outline.add")
                     InkMenuButton {

@@ -217,6 +217,13 @@ fun NoteViewsPanel(
     onCopied: (CopiedView) -> Unit = {},
     onOpenSource: (ViewSourceRef) -> Unit = {},
     show: (String, Pair<String, () -> Unit>?) -> Unit = { _, _ -> },
+    /** AUD-26: the view shown, read aloud ("Key points · Pendulum lab"): its Markdown and its name. */
+    onListen: ((String, String) -> Unit)? = null,
+    /**
+     * LRN-16 from a note view (HarmonyOS #930): the editor opens Make cards on the view shown (its file and name), so the
+     * view's text is the source and the cards come as drafts first. Null where the editor can't make cards.
+     */
+    onMakeCards: ((SavedView) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(state) { state.load() }
@@ -245,7 +252,20 @@ fun NoteViewsPanel(
             },
             add = InkAssistAction(stringResource(R.string.ai_views_add)) { state.adding = true },
             moreLabel = stringResource(R.string.more),
-            more = listOf(InkMenuItem.Action(stringResource(R.string.ai_sources), { state.sourcesOpen = true })),
+            more = listOfNotNull(
+                InkMenuItem.Action(stringResource(R.string.ai_sources), { state.sourcesOpen = true }),
+                // AUD-26: Listen reads the view shown, through the core's script of a Markdown text.
+                onListen?.let { listen ->
+                    val shown = view?.takeIf { state.making == null }
+                    val text = state.text
+                    if (shown != null && text != null) InkMenuItem.Action(stringResource(R.string.listen_title), { listen(text, shown.name) }) else null
+                },
+                // LRN-16: Make cards from this view, while a view is shown and not being made.
+                onMakeCards?.let { make ->
+                    val shown = view?.takeIf { state.making == null }
+                    if (shown != null) InkMenuItem.Action(stringResource(R.string.cfn_from_this_view), { make(shown) }) else null
+                },
+            ),
             modifier = m.testTag("noteViews"),
         ) {
             state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.danger) }
@@ -302,10 +322,11 @@ private fun ViewBody(markdown: String, state: NoteViewsState, onOpenSource: (Vie
     val lines = remember(markdown) { viewLines(markdown) }
     val sources = state.sources
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     lines.forEach { line ->
         // The numbers this line cites (flow 14), at its end; a tap opens the page or the moment.
         val refs = sources.lines[line.at].orEmpty().mapNotNull { n ->
-            sources.ref(n)?.let { r -> InkSource(n.toString(), context.getString(R.string.ai_source_n, n) + ", " + r.title) { onOpenSource(r) } }
+            sources.ref(n)?.let { r -> InkSource(n.toString(), uiResources.getString(R.string.ai_source_n, n) + ", " + r.title) { onOpenSource(r) } }
         }
         val drawn = @Composable { m: Modifier ->
             when (line) {

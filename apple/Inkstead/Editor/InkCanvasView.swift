@@ -315,6 +315,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowNumberHide: DispatchWorkItem?
     /// The view size the page number was last placed for.
     var flowNumberPlacement: CGSize = .zero
+    /// The page chip's height when it was last placed: it follows the text size (DS-4).
+    var flowNumberHeight: CGFloat = 0
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false
@@ -1775,7 +1777,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The stroke count and handwriting. Read when VoiceOver next reaches
     /// the page; no notification.
     private func updateAccessibilityValue() {
-        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        // Settings › Accessibility › Read recognized handwriting aloud (flow 8, UI-20).
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText,
+                                                                  readsHandwriting: AppSettings.shared.readHandwriting)
     }
 
     /// The text boxes', images' and other objects' elements, made again only when the objects, the
@@ -2375,13 +2379,23 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         updateTouchRules()
         var stroke: UITouch?
+        // Two fingers: neither draws (they landed together, or the second took the first one's stroke back).
+        var twoFingers = touches.filter { $0.type == .direct }.count >= 2
         // The pen first, so a finger in the same event lands while it writes.
         // A secondary click (right button) draws nothing (#197).
         let secondary = event.map { !$0.buttonMask.isEmpty && $0.buttonMask != .primary } ?? false
         for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil })
         where !(touch.type == .indirectPointer && secondary) {
+            // A second finger just after a finger's stroke began: the two scroll or pinch, so the stroke goes, ink
+            // and all, before the pan takes the touches.
+            if let first = activeTouch, first !== touch,
+               Self.secondFingerCancelsStroke(strokeIsFinger: first.type == .direct, landingIsFinger: touch.type == .direct,
+                                              sinceStroke: touch.timestamp - startTime) {
+                cancelInput()
+                twoFingers = true
+            }
             let wasHeld = touchState.isHeld
-            if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil {
+            if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil, !(twoFingers && touch.type == .direct) {
                 stroke = touch
             }
             // A finger landing while the pen writes, or one resting when it lands.
@@ -2393,10 +2407,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if touch.type == .pencil {
             delegate.canvasDidSeePencil()
-            // The pen wins over a scroll that just started (PEN-04).
-            if let pan = canvas?.scrollView.panGestureRecognizer, pan.state == .began || pan.state == .changed {
-                pan.isEnabled = false
-                pan.isEnabled = true
+            // The fingers scroll: the pen leaves the scroll going and draws nothing (it was stopping the scroll and
+            // writing, PEN-04, which Ali met as "it touches the page" while scrolling).
+            if !Self.penWrites(scrolling: fingersScroll) {
+                super.touchesBegan(touches, with: event)
+                return
             }
         }
         activeTouch = touch
@@ -2489,13 +2504,43 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// two-finger scroll, not "Straight line" (Ali, 2026-11-24; Android does the
     /// same with !penIsFinger).
     private func noticeRestingFinger(wasHeld: Bool) {
-        guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown) else { return }
+        guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown,
+                                    scrolling: fingersScroll) else { return }
         if !wasHeld, let at = touchState.model.heldFinger { fingerHeld(above: at) }
     }
 
-    /// Whether a resting finger may give the stroke its second behavior: not while a finger draws the stroke itself.
-    static func allowsHeldFinger(strokeIsFinger: Bool, externalPen: Bool) -> Bool {
-        externalPen || !strokeIsFinger
+    /// Whether a resting finger may give the stroke its second behavior: not while a finger draws the stroke itself,
+    /// and not while the fingers scroll the page. The touch model calls a finger resting until it has moved 10 pt, so
+    /// a pen that landed (or grazed the glass) just after a scroll began turned the scrolling finger into a held one:
+    /// "Straight line" showed and the stroke came out straight (Ali: "every time I want to scroll, it says straight
+    /// line and touches the page"; #182).
+    static func allowsHeldFinger(strokeIsFinger: Bool, externalPen: Bool, scrolling: Bool = false) -> Bool {
+        !scrolling && (externalPen || !strokeIsFinger)
+    }
+
+    /// Whether the scroll view's pan is under way (it has begun and not ended).
+    static func scrollUnderway(_ state: UIGestureRecognizer.State) -> Bool {
+        state == .began || state == .changed
+    }
+
+    /// A pen that lands while the fingers scroll leaves the scroll going and draws nothing until it lifts: the
+    /// hand holding the pen grazes the glass while it scrolls (Ali, #182). Before, the pen stopped the scroll and drew.
+    static func penWrites(scrolling: Bool) -> Bool {
+        !scrolling
+    }
+
+    /// With finger drawing on, a second finger that lands within this time of the first finger's stroke makes the two
+    /// a scroll or pinch: the first finger's ink is taken back, so no mark is left (as note apps do).
+    static let secondFingerWindow: TimeInterval = 0.25
+
+    /// Whether a finger landing now takes back the finger stroke that began `sinceStroke` seconds ago.
+    static func secondFingerCancelsStroke(strokeIsFinger: Bool, landingIsFinger: Bool, sinceStroke: TimeInterval) -> Bool {
+        strokeIsFinger && landingIsFinger && sinceStroke < secondFingerWindow
+    }
+
+    /// The scroll view's pan is under way.
+    private var fingersScroll: Bool {
+        canvas.map { Self.scrollUnderway($0.scrollView.panGestureRecognizer.state) } ?? false
     }
 
     /// A finger rests while the pen writes: it gives the pen its second

@@ -261,6 +261,7 @@ private enum class EpubPanel { Contents, Highlights, Bookmarks }
 @Composable
 private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val activity = context as? FragmentActivity
@@ -629,7 +630,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                                 runCatching { work(); book.doc.save(); book.doc.ownOutline() }.onSuccess { ownOutline = it }.isSuccess
                             }
                             val text = if (ok) message else R.string.toast_action_failed
-                            if (text != null) android.widget.Toast.makeText(context, context.getString(text), android.widget.Toast.LENGTH_SHORT).show()
+                            if (text != null) android.widget.Toast.makeText(context, uiResources.getString(text), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                     OwnOutlineSection(

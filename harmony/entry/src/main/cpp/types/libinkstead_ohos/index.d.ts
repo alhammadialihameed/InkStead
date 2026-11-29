@@ -87,6 +87,32 @@ export interface Affine {
   ty: number;
 }
 
+/** DOC-16 "Update the note": the note with only the changed paragraphs updated. */
+export interface WebRefresh {
+  text: string;
+  /** Paragraphs the page rewrote. */
+  changed: number;
+  /** New paragraphs from the page. */
+  added: number;
+  /** Note paragraphs no longer on the page that were kept. */
+  kept: number;
+  /** Unmarked paragraphs the page dropped: removed. */
+  removed: number;
+  /** Highlights whose words left the page (their old paragraph was kept). */
+  unplacedHighlights: number;
+  /** "N paragraphs differ": changed + added + removed. */
+  paragraphsDiffer: number;
+  /** What changed per paragraph, in the note's order ("− old / + new"); at most 100, the counts are complete. */
+  changes: ParagraphChange[];
+}
+
+/** One paragraph of "The page changed": `old` for changed and removed, `new` for changed and added. */
+export interface ParagraphChange {
+  kind: 'changed' | 'added' | 'removed';
+  old?: string | null;
+  new?: string | null;
+}
+
 /** DOC-16: what "Save as note" made. */
 export interface WebNote {
   path: string;
@@ -118,6 +144,14 @@ export interface SelectionTools {
 export function selectionSearchUrl(template: string, text: string): string;
 /** UI-27: the name to use for a font a note names; an old `mono` becomes `monospace`, `caveat` becomes `handwriting`. Menus write those. */
 export function fontName(name: string): string;
+
+/** #877: whether a thrown error's message is the plain-http refusal; offer "Edit address" on this, not on the sentence. */
+export function isInsecureTransportError(message: string): boolean;
+/**
+ * ADR 0002: registers this device's keystore (items sealed by a HUKS key, in `keysDir`/secrets) before any library
+ * opens; only the first call registers. False where there is no HUKS.
+ */
+export function useDeviceKeystore(keysDir: string): boolean;
 
 export interface InkLibrary {
   /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
@@ -338,6 +372,12 @@ export interface InkLibrary {
     platform: string): Promise<SyncStatus>;
   /** The WebDAV folder this library syncs through, or null. */
   webdavSyncAccount?(): WebDavAccount | null;
+  /** #877: WebDAV sync stopped on a plain-http address outside the person's own network; offer "Edit address". */
+  webdavNeedsHttps?(): boolean;
+  /** ADR 0002: set up to sync, but this device's keys are gone from the keystore; offer the recovery code. */
+  syncSecretsMissing?(): boolean;
+  /** ADR 0002: set up to sync, but the keys cannot be read until the device is unlocked; sync starts at `resume`. */
+  syncSecretsUnavailable?(): boolean;
 
   // M8: per-file encryption (SYN-23). The calls that run scrypt or rewrite the log return
   // Promises. Errors start with `locked:` while locked, or read `wrong password` or `the
@@ -398,9 +438,16 @@ export interface InkLibrary {
   saveWebNote(url: string, parent: string): Promise<WebNote>;
   /** "Refresh from the web": the note's new text, compared before replacing. */
   refreshWebNote(path: string): Promise<string>;
+  /** "Update the note": only the paragraphs the page changed, merged in; the note is not changed here. */
+  mergeWebNote?(path: string): Promise<WebRefresh>;
   /** No network: keeps the link to save later (device data). */
   queueWebPage(url: string, parent: string): void;
   pendingWebPages(): PendingWebPage[];
+  /**
+   * Back online: saves the waiting links as notes and takes them off the list; resolves to the
+   * notes made. Links that still fail for the network stay. Optional: older cores lack it.
+   */
+  savePendingWebPages?(): Promise<WebNote[]>;
   /** "Download pictures" (synced, on by default). */
   webPictures(): boolean;
   setWebPictures(on: boolean): void;
@@ -773,6 +820,8 @@ export interface InkNote {
   replace(start: number, len: number, text: string): void;
   /** Whole-text replace, diffed into minimal edits. */
   setText(text: string): void;
+  /** Whole-text replace, each changed part its own edit: one undo step (DOC-16 "Update the note"). */
+  setTextInParts?(text: string): void;
   undo(): boolean;
   redo(): boolean;
   canUndo(): boolean;

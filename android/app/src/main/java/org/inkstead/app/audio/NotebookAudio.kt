@@ -45,6 +45,9 @@ class NotebookAudio(
     /** Set by the overlays, which own the file picker (Import audio). */
     var onImport: () -> Unit = {}
 
+    /** AUD-25: set by the editor while Ask during a recording can be shown; the recording card offers it. */
+    var onAsk by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+
     private val prefs = AudioPrefs(context)
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "inkstead-audio-io").apply { isDaemon = true } }

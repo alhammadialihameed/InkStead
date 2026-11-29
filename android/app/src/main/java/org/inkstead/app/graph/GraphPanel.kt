@@ -202,7 +202,7 @@ private fun GraphControls(
         Box(Modifier.weight(1f))
         Box {
             val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
-            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
@@ -234,9 +234,9 @@ private fun GraphControls(
                 }
             }
         }
-        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.size(40.dp).testTag("graphFit"), tint = ink.onSurface)
+        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.testTag("graphFit"), tint = ink.onSurface)
         if (onExpand != null) {
-            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand"), tint = ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.testTag("graphExpand"), tint = ink.onSurface)
         }
     }
 }
@@ -348,6 +348,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
 private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val r = radiusDp(node)
     val hit = maxOf(2 * r, 32f)
     var details by remember { mutableStateOf(false) }
@@ -355,8 +356,8 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
     // The column is LABEL_WIDTH wide with the circle at its top centre, on the node's point.
     val links = context.resources.getQuantityString(R.plurals.graph_links, node.links, node.links)
     val state = when {
-        node.kind == GraphNodeKind.Missing -> context.getString(R.string.graph_missing) + ", " + links
-        node.locked -> context.getString(R.string.graph_locked) + ", " + links
+        node.kind == GraphNodeKind.Missing -> uiResources.getString(R.string.graph_missing) + ", " + links
+        node.locked -> uiResources.getString(R.string.graph_locked) + ", " + links
         else -> links
     }
     Column(

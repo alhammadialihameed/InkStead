@@ -22,8 +22,31 @@ import {
   splitWords,
   statusKind,
   SyncView,
-  typeWord
+  typeWord,
+  withKeys
 } from '../main/ets/core/SyncModel';
+
+/** A library whose keystore was reset (ADR 0002): set up to sync, the keys gone. */
+class KeysGoneLibrary extends StubLibrary {
+  syncSecretsMissing(): boolean {
+    return true;
+  }
+
+  syncSecretsUnavailable(): boolean {
+    return false;
+  }
+}
+
+/** A library opened before the first unlock: the keys are there but cannot be read yet. */
+class KeysLockedLibrary extends StubLibrary {
+  syncSecretsMissing(): boolean {
+    return false;
+  }
+
+  syncSecretsUnavailable(): boolean {
+    return true;
+  }
+}
 
 function edit(start: number, len: number, text: string): TextEdit {
   return { start: start, len: len, text: text };
@@ -59,6 +82,19 @@ export default function syncTest() {
       v.state = 'error';
       expect(statusKind(v)).assertEqual('attention');
       expect(statusKind(SyncView.unavailable())).assertEqual('local');
+    });
+
+    it('readsTheKeystoreStatesFromTheCore', 0, () => {
+      // ADR 0002: missing keys send Sync to the recovery code; locked ones wait for the unlock.
+      const gone = withKeys(SyncView.from(new KeysGoneLibrary().syncStatus()), new KeysGoneLibrary());
+      expect(gone.secretsMissing).assertTrue();
+      expect(gone.secretsUnavailable).assertFalse();
+      const locked = withKeys(SyncView.from(new KeysLockedLibrary().syncStatus()), new KeysLockedLibrary());
+      expect(locked.secretsMissing).assertFalse();
+      expect(locked.secretsUnavailable).assertTrue();
+      // A core without the calls: neither.
+      const older = withKeys(SyncView.from(new StubLibrary().syncStatus()), new StubLibrary());
+      expect(older.secretsMissing || older.secretsUnavailable).assertFalse();
     });
 
     it('readsStatusFromTheCore', 0, () => {

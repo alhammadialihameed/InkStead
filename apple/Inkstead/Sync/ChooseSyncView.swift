@@ -14,7 +14,9 @@ struct SyncMethodSections: View {
 
     var body: some View {
         Section {
-            SyncOptionRow(way: .inkstead, verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet")
+            // Dimmed while the hosted service isn't running, with the reason at full contrast (sync-off-dim).
+            SyncOptionRow(way: .inkstead, verbatimTitle: "Inkstead Sync", detail: "Under a second · 14 days free, then from the App Store",
+                          reason: "Not available yet: the hosted service isn't running.")
             .disabled(true)
             .accessibilityIdentifier("sync.choose.inkstead")
 
@@ -45,20 +47,20 @@ struct SyncMethodSections: View {
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             } label: {
-                SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free")
+                SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free", note: "Google Drive, OneDrive, Dropbox")
             }
             .accessibilityIdentifier("sync.choose.cloud")
 
             NavigationLink {
                 TurnOnSyncView()
             } label: {
-                SyncOptionRow(way: .server, title: "Your own server", detail: "Under a second · Free")
+                SyncOptionRow(way: .server, title: "Your own server", detail: "Under a second · Free", note: "inkstead-sync, WebDAV or Nextcloud")
             }
             .accessibilityIdentifier("sync.choose.server")
             NavigationLink {
                 LanOnlySetupView()
             } label: {
-                SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free")
+                SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free", note: "No server, no account")
             }
             .accessibilityIdentifier("sync.choose.lan")
         } header: {
@@ -81,6 +83,10 @@ struct SyncMethodSections: View {
 struct SyncOptionRow: View {
     private let title: Text
     private let detail: Text
+    /// A third line: what the way covers ("Google Drive, OneDrive, Dropbox").
+    private var note: Text?
+    /// Why a dimmed way can't be picked; shown at full contrast.
+    private var reason: Text?
     private let systemImage: String
     private let way: SyncWay?
 
@@ -88,16 +94,18 @@ struct SyncOptionRow: View {
     @Environment(\.isEnabled) private var isEnabled
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 36
 
-    init(way: SyncWay, title: LocalizedStringKey, detail: LocalizedStringKey) {
+    init(way: SyncWay, title: LocalizedStringKey, detail: LocalizedStringKey, note: LocalizedStringKey? = nil) {
         self.title = Text(title)
         self.detail = Text(detail)
+        self.note = note.map { Text($0) }
         self.systemImage = ""
         self.way = way
     }
 
-    init(way: SyncWay, verbatimTitle: String, detail: LocalizedStringKey) {
+    init(way: SyncWay, verbatimTitle: String, detail: LocalizedStringKey, reason: LocalizedStringKey? = nil) {
         self.title = Text(verbatim: verbatimTitle)
         self.detail = Text(detail)
+        self.reason = reason.map { Text($0) }
         self.systemImage = ""
         self.way = way
     }
@@ -110,27 +118,42 @@ struct SyncOptionRow: View {
     }
 
     var body: some View {
+        // Only the icon and the title dim: the words that say why stay readable.
+        let dim = isEnabled ? 1.0 : 0.5
         HStack(spacing: Tokens.Spacing.s3) {
-            if let way {
-                SyncWayIcon(way: way)
-            } else {
-                Image(systemName: systemImage)
-                    .font(.body)
-                    .foregroundStyle(colors.onAccentContainer)
-                    .frame(width: box, height: box)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
-                    .accessibilityHidden(true)
+            Group {
+                if let way {
+                    SyncWayIcon(way: way)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.body)
+                        .foregroundStyle(colors.onAccentContainer)
+                        .frame(width: box, height: box)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
+                        .accessibilityHidden(true)
+                }
             }
+            .opacity(dim)
             VStack(alignment: .leading, spacing: 2) {
                 title
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
+                    .opacity(dim)
                 detail
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
+                if let note {
+                    note
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                if let reason {
+                    reason
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurface)
+                }
             }
         }
-        .opacity(isEnabled ? 1 : 0.5)
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
@@ -212,7 +235,7 @@ struct CloudSyncSetupView: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                     SyncSetupPoint(
                         systemImage: "folder", title: "Only its own folder",
-                        detail: Text(verbatim: L10n.tr("\(service.folderPath). Your other files stay out of reach."))
+                        detail: Text(verbatim: L10n.tr("\(PlacesBidi.leftToRight(service.folderPath)). Your other files stay out of reach."))
                     )
                     SyncSetupPoint(
                         systemImage: "lock", title: "Encrypted pieces",

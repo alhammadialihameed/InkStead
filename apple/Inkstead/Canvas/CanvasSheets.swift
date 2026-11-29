@@ -36,7 +36,7 @@ struct StickerSheet: View {
                                     .font(.subheadline.weight(.medium))
                                     .padding(.horizontal, Tokens.Spacing.s3)
                                     .frame(minHeight: 36)
-                                    .background(Capsule().fill(pack.id == packID ? colors.accentContainer : colors.surface))
+                                    .inkSelected(pack.id == packID, in: Capsule(), unselectedFill: colors.surface)
                             }
                             .contextMenu {
                                 if !pack.builtin || packs.filter({ !$0.hidden }).count > 1 {
@@ -613,6 +613,8 @@ struct CropSheet: View {
                         handle(fit: fit.size, corner: 0)
                         handle(fit: fit.size, corner: 1)
                     }
+                    // The picture isn't mirrored, so its crop box isn't either (Arabic).
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: fit.width, height: fit.height)
                     .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
                 } else {

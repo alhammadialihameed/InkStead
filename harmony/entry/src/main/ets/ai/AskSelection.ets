@@ -3,7 +3,7 @@
 import { promptAction } from '@kit.ArkUI';
 import { AiAssistant, AiChat, AiOutcome, AiPlan } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Motion } from '../design/Tokens';
 import { aiOf, AiKeys } from './AiDevice';
@@ -143,7 +143,7 @@ export struct AskSelectionCard {
     this.streaming = false;
     plan.run('cancel', null).catch(() => {
     });
-    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
+    inkToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
   }
 
   private run(plan: AiPlan): void {
@@ -161,10 +161,10 @@ export struct AskSelectionCard {
     this.streaming = false;
     const f: AiFailure = failureOf(e);
     if (f.kind === 'noConsent') {
-      promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
       return;
     }
-    promptAction.showToast({ message: f.detail.length > 0 ? f.detail : getContext(this).resourceManager
+    inkToast({ message: f.detail.length > 0 ? f.detail : getContext(this).resourceManager
       .getStringByNameSync('toast_failed'), duration: Motion.toastHold });
   }
 }

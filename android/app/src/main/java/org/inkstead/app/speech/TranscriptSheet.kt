@@ -2,6 +2,8 @@
 
 package org.inkstead.app.speech
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -148,10 +150,13 @@ fun TranscriptPanel(
     modifier: Modifier = Modifier,
     recordings: List<Recording> = emptyList(),
     onPick: ((Recording) -> Unit)? = null,
+    /** Flow 5 R3: the player, in the panel's foot while the panel lies over the page. */
+    foot: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     Column(modifier.fillMaxHeight().background(ink.surface).testTag("transcriptPanel")) {
         TranscriptBody(controller, lib, recording, selection, onPlayFrom, onDismiss, show, panel = true, recordings = recordings, onPick = onPick)
+        foot?.invoke()
     }
 }
 
@@ -183,6 +188,7 @@ private fun ColumnScope.TranscriptBody(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { SpeechPrefs(context).load() }
     val audio = remember(recording.id, controller.notebookPath) { audioLibraryPath(controller.notebookPath, recording) }
@@ -195,7 +201,8 @@ private fun ColumnScope.TranscriptBody(
     }
     val revision by SpeechQueue.revision.collectAsState()
     val heldBack by SpeechQueue.heldBack.collectAsState()
-    val player by AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): which recording plays, without the position; the word being said comes from nowWord below.
+    val player by org.inkstead.app.audio.PlayerReaders.state(0)
     var transcript by remember { mutableStateOf<Transcript?>(null) }
     var job by remember { mutableStateOf<SpeechJob?>(null) }
     var query by remember { mutableStateOf("") }
@@ -228,7 +235,7 @@ private fun ColumnScope.TranscriptBody(
         }
         if (wasRunning && job?.state != SpeechJobState.Running && transcript?.complete == true) {
             wasRunning = false
-            show(context.getString(R.string.transcript_ready))
+            show(uiResources.getString(R.string.transcript_ready))
         }
     }
     LaunchedEffect(query) {
@@ -244,12 +251,12 @@ private fun ColumnScope.TranscriptBody(
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { lib.block() } }
                 .onSuccess { transcript = it; done(it) }
-                .onFailure { show(it.message ?: context.getString(R.string.toast_action_failed)) }
+                .onFailure { show(it.message ?: uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
     fun insert(text: String, fromMs: Long, toMs: Long) {
-        val page = controller.canvasPage ?: return show(context.getString(R.string.transcript_no_canvas))
+        val page = controller.canvasPage ?: return show(uiResources.getString(R.string.transcript_no_canvas))
         val x = controller.state.currentPage.width / 2 - 160f
         val json = Json.write(
             linkedMapOf(
@@ -259,8 +266,8 @@ private fun ColumnScope.TranscriptBody(
             ),
         )
         runCatching { page.addObject(json) }
-            .onSuccess { controller.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(it))); show(context.getString(R.string.transcript_inserted)) }
-            .onFailure { show(it.message ?: context.getString(R.string.toast_action_failed)) }
+            .onSuccess { controller.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(it))); show(uiResources.getString(R.string.transcript_inserted)) }
+            .onFailure { show(it.message ?: uiResources.getString(R.string.toast_action_failed)) }
     }
 
     fun queue(again: Boolean) = SpeechQueue.queue(audio, settings.jobOptions(again = again), user = true)
@@ -342,7 +349,7 @@ private fun ColumnScope.TranscriptBody(
                                         val dir = File(context.cacheDir, "export").apply { mkdirs() }
                                         File(dir, SpeechLogic.exportName(recording.title, f)).apply { writeText(lib.exportTranscript(audio, f, settings.pauseMs)) }
                                     }.getOrNull()
-                                } ?: return@launch show(context.getString(R.string.toast_action_failed))
+                                } ?: return@launch show(uiResources.getString(R.string.toast_action_failed))
                                 val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                                 val send = Intent(Intent.ACTION_SEND).setType(f.mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 context.startActivity(Intent.createChooser(send, null))
@@ -364,7 +371,7 @@ private fun ColumnScope.TranscriptBody(
                 recording.title,
                 false,
                 { pick = true },
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = context.getString(R.string.transcript_choose_recording) + ", " + recording.title }.testTag("transcriptRecording"),
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = uiResources.getString(R.string.transcript_choose_recording) + ", " + recording.title }.testTag("transcriptRecording"),
             )
             InkDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
                 recordings.forEach { r ->
@@ -449,8 +456,15 @@ private fun ColumnScope.TranscriptBody(
     if (t != null && t.cues.isNotEmpty()) {
         val paragraphs = remember(t) { SpeechLogic.paragraphs(t.cues) }
         val playing = player?.recording?.id == recording.id
-        val position = player?.positionMs?.takeIf { playing }
-        val nowCue = position?.let { SpeechLogic.position(t.cues, it)?.first }
+        // The word being said, which changes a few times a second, not with every position tick.
+        val cues by androidx.compose.runtime.rememberUpdatedState(t.cues)
+        val nowWord by remember(recording.id) {
+            AudioPlayer.state
+                .map { s -> s?.takeIf { it.recording.id == recording.id }?.positionMs?.let { SpeechLogic.position(cues, it) } }
+                .distinctUntilChanged()
+        }.collectAsState(null)
+        val now = if (playing) nowWord else null
+        val nowCue = now?.first
         val nowPara = nowCue?.let { c -> paragraphs.indexOfFirst { c in it } }?.takeIf { it >= 0 }
         val selected = range?.let { r -> SpeechLogic.passagesIn(t.cues, paragraphs, r) }.orEmpty()
         val list = rememberLazyListState()
@@ -471,7 +485,7 @@ private fun ColumnScope.TranscriptBody(
                     future = nowPara != null && p > nowPara,
                     inSelection = p in selected,
                     hit = r.any { it in hits },
-                    positionMs = position,
+                    now = now?.takeIf { it.first in r },
                     onSeek = onPlayFrom,
                     onCueMenu = { cueMenu = it },
                     menuCue = cueMenu?.takeIf { it.index in r },
@@ -525,7 +539,7 @@ private fun ColumnScope.TranscriptBody(
                 passages = selected.size,
                 onInsert = {
                     val words = SpeechLogic.wordsBetween(t.cues, range.first, range.last).joinToString(" ") { it.text }
-                    if (words.isNotEmpty()) insert(words, range.first, range.last) else show(context.getString(R.string.transcript_nothing_said))
+                    if (words.isNotEmpty()) insert(words, range.first, range.last) else show(uiResources.getString(R.string.transcript_nothing_said))
                 },
                 onCopy = {
                     val text = selected.joinToString("\n\n") { p -> paragraphs[p].joinToString(" ") { t.cues[it].text } }
@@ -567,7 +581,8 @@ private fun Paragraph(
     future: Boolean,
     inSelection: Boolean,
     hit: Boolean,
-    positionMs: Long?,
+    /** The cue and word being said, when they are in this paragraph. */
+    now: Pair<Int, Int>?,
     onSeek: (Long) -> Unit,
     onCueMenu: (TranscriptCue) -> Unit,
     menuCue: TranscriptCue?,
@@ -583,7 +598,6 @@ private fun Paragraph(
     val rtlUi = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = RoundedCornerShape(12.dp)
     val accent = ink.accent
-    val now = positionMs?.let { SpeechLogic.position(cues, it) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -891,5 +905,5 @@ private fun recordingDay(r: Recording): String {
     val day = runCatching { java.time.OffsetDateTime.parse(r.started).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull()
         ?: return ""
     if (day == java.time.LocalDate.now()) return stringResource(R.string.kb_today)
-    return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM")).format(day)
+    return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], "dMMM")).format(day)
 }

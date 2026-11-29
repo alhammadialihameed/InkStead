@@ -20,6 +20,13 @@ enum PhoneTabs {
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
     static func tab(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
         let bar = app.tabBars.firstMatch
+        // Scrolled down, the bar folds to the current tab alone (iOS 26, value "Collapsed"; M12e: All notes scrolled
+        // after Back, no Study tab): its one button unfolds it.
+        let shown = bar.exists ? bar.buttons.count : 0
+        if shown > 0, shown < symbols.count {
+            bar.buttons.firstMatch.tap()
+            _ = bar.buttons.element(boundBy: symbols.count - 1).waitForExistence(timeout: 2)
+        }
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
         let byIdentifier = scope.matching(identifier: symbol).firstMatch
@@ -54,7 +61,11 @@ enum PhoneLibrary {
     /// width alone could be read just after launch, before the open Duo's window has its wide size, and sent a
     /// test down the phone path there (run 1 on the open Duo: "no All notes", "Pinned is not on the Notes tab").
     static func usesTabletShell(_ app: XCUIApplication) -> Bool {
-        if UIDevice.current.userInterfaceIdiom == .pad { return true }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // An iPad window narrowed for a test (`-ui.windowWidth`, IPadSizesUITests) has the tab bar when compact.
+            guard let width = testWindowWidth(app) else { return true }
+            return width >= 640
+        }
         let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar.allNotes").firstMatch
         let today = app.buttons.matching(identifier: PhoneTabs.symbols[0]).firstMatch
         for _ in 0..<20 {
@@ -63,6 +74,14 @@ enum PhoneLibrary {
             _ = sidebar.waitForExistence(timeout: 0.5)
         }
         return isWideWindow(app)
+    }
+
+    /// The width an iPad test window was narrowed to with `-ui.windowWidth`, if any.
+    static func testWindowWidth(_ app: XCUIApplication) -> Double? {
+        guard let index = app.launchArguments.firstIndex(of: "-ui.windowWidth"), index + 1 < app.launchArguments.count else {
+            return nil
+        }
+        return Double(app.launchArguments[index + 1])
     }
 
     /// Whether the window is as wide as the open Duo's (700 pt and more): for a test that is already past the
@@ -155,7 +174,9 @@ enum PhoneLibrary {
         // tall and the notebooks come after the folders, in the tree but below the screen (run 5c: "canvas not
         // shown", the tile never hittable). The column with the tiles is swiped, not the window's middle (the hinge).
         let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.file"])).firstMatch
-        for _ in 0..<6 where !(notebook.waitForExistence(timeout: 3) && notebook.isHittable) {
+        // At the largest text size a tile fills the screen's width and the notes come first: more swipes there
+        // (M12f iPhone, largest size: no notebook after six).
+        for attempt in 0..<14 where !(notebook.waitForExistence(timeout: attempt == 0 ? 3 : 1) && notebook.isHittable) {
             if grid.exists { grid.swipeUp() } else { app.swipeUp() }
         }
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
@@ -173,17 +194,35 @@ enum SidebarList {
     /// rows on screen, so a row below the fold is not in the tree until the list itself scrolls; `app.swipeUp()`
     /// scrolls the content beside it (run 4: "Tasks not in the sidebar" with the demo library's folders).
     static func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        let row = app.buttons[id].firstMatch
+        // A button or a pop-up button: a row with a menu reads as a pop-up button (b11c iPad: "sidebar.study" not
+        // among the buttons, "computed Button from legacy attributes vs PopUpButton").
+        let rowTypes = [XCUIElement.ElementType.button, .popUpButton].map { NSNumber(value: $0.rawValue) }
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND elementType IN %@", id, rowTypes)).firstMatch
         let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
         // Clear of the sync card pinned at the sidebar's foot too: a row scrolled under it counts as hittable, but a
         // tap there opens Sync and devices (run 6: Study and Tasks never opened, Settings did).
         let card = app.buttons["sidebar.sync"].firstMatch
         func clear() -> Bool {
             guard row.exists, row.isHittable else { return false }
-            guard card.exists, card.frame.height > 0 else { return true }
+            // Settings is on the card itself, beside Sync (M12f iPad, largest size: never clear of it, so the list
+            // was dragged away from it).
+            guard id != "settings.open", card.exists, card.frame.height > 0 else { return true }
             return row.frame.maxY <= card.frame.minY - 4
         }
-        for _ in 0..<8 where !clear() {
+        // Settings sits on the sync card, the list's last section at the accessibility sizes: always down the list, and
+        // farther (M12g iPad, Arabic, largest text: four drags down did not reach it, then four back up undid them).
+        let atFoot = id == "settings.open"
+        // The rows on screen, to tell when a drag moved nothing: the list is at that end, so the row is the other way.
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.' AND elementType IN %@", rowTypes))
+        func onScreen() -> [String] { rows.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier) }
+        // nil: not known yet; true: up the list (back), false: down.
+        var goingUp: Bool? = nil
+        // Drags in a row that moved nothing: one can be a drag that didn't take (b11c iPad, largest text: one still drag
+        // turned the search up the list for good, and Study, farther down, was never reached), so the way turns at two.
+        var still = 0
+        for _ in 0..<(atFoot ? 14 : 16) where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
             // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
@@ -191,10 +230,23 @@ enum SidebarList {
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
             let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
-            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.75))
-            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3))
+            // Back up when the row is above the screen, or when a drag down moved nothing (the list is at its foot):
+            // a list left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar";
+            // M12h iPad, Arabic, largest text: four drags up after four down did not reach Study).
+            let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
+            let back = !atFoot && (above || goingUp == true)
+            let (start, end): (CGFloat, CGFloat) = back ? (0.3, 0.75) : (0.75, 0.3)
+            let before = onScreen()
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
             from.press(forDuration: 0.1, thenDragTo: to)
             _ = row.waitForExistence(timeout: 1)
+            if !atFoot, !row.exists, onScreen() == before {
+                still += 1
+                if still >= 2 { goingUp = !back; still = 0 }
+            } else {
+                still = 0
+            }
         }
         // Until the list has stopped: a tap on a list that is still gliding only stops it and opens nothing (run 5:
         // Study and Tasks were found, but their screens didn't open).

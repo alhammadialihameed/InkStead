@@ -131,7 +131,7 @@ struct PresenceBar: View {
                     Text(CLB.tr("\(store.followers.map(\.name).formatted(.list(type: .and))) following you"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                         .accessibilityIdentifier("presence.followers")
                 }
                 Menu {
@@ -186,7 +186,7 @@ struct PresenceBar: View {
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(Color(argb: target.color)).frame(width: 8, height: 8)
-                Text(CLB.tr("Following \(target.name)")).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(CLB.tr("Following \(target.name)")).font(.caption.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
             }
             .foregroundStyle(PeerColor.words(onARGB: target.color))

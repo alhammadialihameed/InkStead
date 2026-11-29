@@ -89,7 +89,7 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val today = LocalDate.now()
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var agenda by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
@@ -278,7 +278,7 @@ private fun MonthHeader(month: YearMonth, locale: Locale, onMonth: (YearMonth) -
 fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, onOpenPath: (String) -> Unit) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     var calendar by remember { mutableStateOf(false) }
     // The day the bar shows: the open note's, or a day without a note (Ali 2026-11-26, M10: browsing makes no files).
     var shown by remember(date) { mutableStateOf(date) }

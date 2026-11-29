@@ -294,7 +294,7 @@ object Reminders {
                 .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), actionPending(context, code, ACTION_LATER, intent))
         }
         val notification = builder.build()
-        runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
+        org.inkstead.app.notify.PostNotification.post(context, code, notification)
     }
 
     private fun base(context: Context, code: Int, intent: Intent): NotificationCompat.Builder =
@@ -331,7 +331,7 @@ object Reminders {
             .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_in_1_hour), actionPending(context, code, ACTION_SNOOZE, intent, TaskDates.Later.Hour1))
             .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_tomorrow_9), actionPending(context, code, ACTION_SNOOZE, intent, TaskDates.Later.Tomorrow9))
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
+        org.inkstead.app.notify.PostNotification.post(context, code, notification)
     }
 
     /**
@@ -343,7 +343,6 @@ object Reminders {
     private fun showMissed(context: Context, missed: List<Reminder>) {
         if (!canNotify(context)) return
         ensureChannel(context)
-        val manager = NotificationManagerCompat.from(context)
         missed.forEach { markShown(context, it.id) }
         val title = context.resources.getQuantityString(R.plurals.kb_missed_reminders, missed.size, missed.size)
         val body = context.getString(R.string.kb_missed_body)
@@ -384,7 +383,7 @@ object Reminders {
             }
             .private(context)
             .build()
-        runCatching { manager.notify(SUMMARY_ID, summary) }
+        org.inkstead.app.notify.PostNotification.post(context, SUMMARY_ID, summary)
     }
 
     private const val HELD = "held-reminders.json"

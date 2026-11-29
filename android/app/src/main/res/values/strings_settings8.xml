@@ -87,6 +87,7 @@
     <string name="syn_finger">touch, stylus, pencil</string>
     <string name="syn_palm">hand, rejection, resting</string>
     <string name="syn_pen_test">pressure, tilt, test, calibrate</string>
+    <string name="syn_circle_select">lasso, loop, select, hold</string>
     <string name="syn_finger_tap">undo, redo, gesture</string>
     <string name="syn_shortcuts">keys, hotkeys, command, ctrl</string>
     <string name="syn_lock_after">timeout, minutes, immediately</string>

@@ -72,6 +72,7 @@ fun FirstModelSheet(lib: SpeechLibrary, onDismiss: () -> Unit) {
 private fun FirstModelBody(lib: SpeechLibrary, phone: Boolean, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val prefs = remember { SpeechPrefs(context) }
     var settings by remember { mutableStateOf(prefs.load()) }
     val ram = remember { deviceRamMb(context) }
@@ -169,7 +170,7 @@ private fun FirstModelBody(lib: SpeechLibrary, phone: Boolean, onDismiss: () -> 
             {
                 val m = pick ?: return@InkButton
                 if (settings.wifiOnly && onMeteredNetwork(context)) {
-                    message = context.getString(R.string.speech_wifi_needed)
+                    message = uiResources.getString(R.string.speech_wifi_needed)
                     return@InkButton
                 }
                 // Outlives the sheet: the model is chosen once it is here, and waiting transcripts start.

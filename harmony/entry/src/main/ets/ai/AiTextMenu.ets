@@ -7,7 +7,8 @@ import { aiWriterAllowed } from './AiDevice';
 // switch and Writing Tools in every text field, as Writing Tools do on the iPad and iPhone. The menu is made when it
 // opens, so a switch turned meanwhile counts at once.
 
-function withoutAiWriter(items: Array<TextMenuItem>): Array<TextMenuItem> {
+/** `items` without the system's AI writer while AI or Writing Tools are off. */
+export function withoutAiWriter(items: Array<TextMenuItem>): Array<TextMenuItem> {
   if (aiWriterAllowed()) {
     return items;
   }

@@ -286,7 +286,7 @@ fun CrashSettingsSection() {
                         .testTag("crashReport"),
                 ) {
                     Text(
-                        "⁦${r.title}⁩",
+                        "\u2066${r.title}\u2069",
                         maxLines = 2,
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink.onSurface,

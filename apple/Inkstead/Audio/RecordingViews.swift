@@ -25,8 +25,9 @@ struct RecordingCapsule: View {
             spoken: Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"),
             action: action
         )
-        // It lives in the title bar, which keeps its height.
+        // It lives in the title bar, which keeps its height; a long press shows its name large (Large Content Viewer).
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .largeToolbarLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
         .layoutPriority(1)
         .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
         .accessibilityIdentifier("audio.capsule")
@@ -125,6 +126,8 @@ struct RecordingCard: View {
     let onRename: (_ mark: RecordingController.Mark, _ number: Int) -> Void
     let onStop: () -> Void
     let onClose: () -> Void
+    /// AUD-25: Ask about what was said so far; nil while AI or its "Ask during a recording" switch is off.
+    var onAsk: (() -> Void)? = nil
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -166,7 +169,8 @@ struct RecordingCard: View {
                 timelineLabel: Text(verbatim: "\(AudioTime.clock(0)) · \(AudioL10n.tr("Timeline so far")) · \(AudioTime.clock(recorder.elapsedMs))"),
                 recorded: 1,
                 marks: RecordingCopy.marks(recorder),
-                live: Text(verbatim: RecordingCopy.body(recorder))
+                live: Text(verbatim: RecordingCopy.body(recorder)),
+                timeIdentifier: "audio.elapsed"
             ) {
                 buttons
             }
@@ -183,10 +187,28 @@ struct RecordingCard: View {
         .padding(Tokens.Spacing.s3)
     }
 
+    /// In a row while their words fit on one line, else one under the other: with Ask the four buttons wrapped letter by
+    /// letter in Arabic (M12g iPad: إيقاف مؤقت, علامة, اسأل, إيقاف in narrow capsules).
     @ViewBuilder
     private var buttons: some View {
-        let layout = large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
-        layout {
+        if large {
+            VStack(spacing: Tokens.Spacing.s2) { controls }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { controls }
+                VStack(spacing: Tokens.Spacing.s2) { controls }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        Group {
+            // f5-m12 "Recording: Ask": Ask before Mark moment.
+            if let onAsk {
+                InkRecordingButton(systemImage: "bubble.left.and.text.bubble.right", label: Text(ai: "Ask"), action: onAsk)
+                    .accessibilityIdentifier("audio.ask")
+            }
             if recorder.isPaused {
                 InkRecordingButton(systemImage: "record.circle", label: Text(audio: "Resume")) { recorder.resume() }
                     .accessibilityIdentifier("audio.pause")
@@ -253,6 +275,8 @@ struct PhoneRecordingBar: View {
                 }
                 .accessibilityLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
                 .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
+                // The bar stops growing at AX2: a long press on a control shows its name large (Large Content Viewer).
+                .largeToolbarLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
                 Spacer(minLength: 0)
                 InkRecordingButton(systemImage: "flag.fill", label: Text(audio: "Mark moment")) {
                     if let mark = recorder.mark() { onMark(mark, recorder.marks.count, false) }
@@ -260,21 +284,24 @@ struct PhoneRecordingBar: View {
                 .labelStyle(.iconOnly)
                 .disabled(recorder.isPaused)
                 .accessibilityIdentifier("audio.bar.mark")
+                .largeToolbarLabel(Text(audio: "Mark moment"))
                 InkRecordingButton(systemImage: recorder.isPaused ? "record.circle" : "pause.fill",
                                    label: Text(audio: recorder.isPaused ? "Resume" : "Pause")) {
                     recorder.isPaused ? recorder.resume() : recorder.pause()
                 }
                 .labelStyle(.iconOnly)
                 .accessibilityIdentifier("audio.bar.pause")
+                .largeToolbarLabel(Text(audio: recorder.isPaused ? "Resume" : "Pause"))
                 InkRecordingButton(systemImage: "stop.fill", label: Text(audio: "Stop"), isStop: true, action: onStop)
                     .labelStyle(.iconOnly)
                     .disabled(recorder.isStopping)
                     .accessibilityIdentifier("audio.bar.stop")
+                    .largeToolbarLabel(Text(audio: "Stop"))
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .padding(.vertical, Tokens.Spacing.s1)
             .background(Capsule().fill(colors.surfaceRaised))
-            .overlay(Capsule().strokeBorder(colors.outline))
+            .overlay(Capsule().strokeBorder(colors.outlineStrong))
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
