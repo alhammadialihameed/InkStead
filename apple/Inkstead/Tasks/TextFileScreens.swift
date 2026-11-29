@@ -708,6 +708,7 @@ struct CalendarTxtScreen: View {
                     Image(systemName: "ellipsis.circle").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 }
                 .accessibilityLabel(Text(k: "More"))
+                .accessibilityIdentifier("calendar.more")
             }
             .padding(.horizontal, Tokens.Spacing.s6)
             .padding(.vertical, Tokens.Spacing.s3)
