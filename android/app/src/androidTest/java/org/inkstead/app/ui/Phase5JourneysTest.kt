@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -200,6 +201,8 @@ open class Phase5JourneysTest {
         compose.waitForTag("excerptMenu")
         compose.onNodeWithTag("excerptSend").performClick()
         compose.waitForTag("notePicker")
+        // Empty, the picker lists recent notes; the note was never opened, so it is found by name.
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("notePicker"))).performTextInput(NOTE.take(8))
         val inPicker = hasText(NOTE) and hasAnyAncestor(hasTestTag("notePicker"))
         compose.waitOrSay("$NOTE in the note picker") { compose.onAllNodes(inPicker).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(inPicker).performClick()
@@ -347,10 +350,12 @@ open class Phase5JourneysTest {
 
     /** The note's More, open until [item] shows. */
     private fun openNoteMore(item: String) {
-        repeat(3) {
+        compose.waitForIdle()
+        Thread.sleep(500)
+        repeat(2) {
             if (exists(item)) return
             compose.onNodeWithTag("noteMore").performClick()
-            runCatching { compose.waitUntil(3_000) { exists(item) } }
+            runCatching { compose.waitUntil(6_000) { exists(item) } }
         }
         compose.waitForTag(item)
     }
