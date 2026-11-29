@@ -5,10 +5,14 @@
 
 import appLockTest from './AppLock.test';
 import designGalleryTest from './DesignGallery.test';
+import editorFlowTest from './EditorFlow.test';
+import flashcardsFlowTest from './FlashcardsFlow.test';
 import libraryFlowTest from './LibraryFlow.test';
 import liveMathTest from './LiveMath.test';
+import markdownFlowTest from './MarkdownFlow.test';
 import pageChangeBuildsTest from './PageChangeBuilds.test';
 import pageMenuTest from './PageMenu.test';
+import pdfFlowTest from './PdfFlow.test';
 import penWritingTest from './PenWriting.test';
 import pinchTest from './Pinch.test';
 import screenReaderLabelsTest from './ScreenReaderLabels.test';
@@ -29,4 +33,8 @@ export default function testsuite() {
   designGalleryTest();
   windowLayoutTest();
   libraryFlowTest();
+  editorFlowTest();
+  markdownFlowTest();
+  pdfFlowTest();
+  flashcardsFlowTest();
 }

@@ -246,7 +246,7 @@ export struct PhoneFrame {
 
   @Builder
   tabBar(tab: NavItem, index: number) {
-    InkTabBarItem({ icon: tab.icon, label: tab.label, selected: index === this.currentTab })
+    InkTabBarItem({ icon: tab.icon, label: tab.label, selected: index === this.currentTab, controlId: `tab-${tab.id}` })
   }
 
   /** Back is shown everywhere in the Notes tab but on the Notes home. */

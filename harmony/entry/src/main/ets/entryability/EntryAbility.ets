@@ -6,7 +6,7 @@ import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want 
 import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { AppSettings } from '../common/AppSettings';
+import { AppSettings, LanguageChoice } from '../common/AppSettings';
 import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
 import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -56,6 +56,7 @@ export default class EntryAbility extends UIAbility {
     // M9: before the theme, which e-ink mode overrides.
     DisplaySettings.init(this.context);
     AppSettings.init(this.context);
+    this.testLanguage(want);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
     this.route(want.uri);
@@ -79,9 +80,25 @@ export default class EntryAbility extends UIAbility {
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.testLanguage(want);
     this.route(want.uri);
     IntentRouter.handle(want);
     receiveSharedWebPage(want);
+  }
+
+  /**
+   * The device tests walk each flow in English and in Arabic (`--pb ui.language ar`, ohosTest GateSupport.ets): the
+   * same as choosing it in Settings › Language, and kept until set again.
+   */
+  private testLanguage(want: Want): void {
+    const lang = want.parameters?.['ui.language'];
+    if (lang !== 'system' && lang !== 'en' && lang !== 'nl' && lang !== 'ar') {
+      return;
+    }
+    const choice: LanguageChoice = lang === 'ar' ? 'ar' : lang === 'nl' ? 'nl' : lang === 'en' ? 'en' : 'system';
+    if (AppSettings.language() !== choice) {
+      AppSettings.setLanguage(choice);
+    }
   }
 
   /** A OneNote sign-in goes to the import sheet (ORG-19), the others to sync (SYN-29). */
