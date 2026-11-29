@@ -69,6 +69,10 @@ inserted in front of it". Nothing is reported, so there is never a conflict to c
 - **Core, step 2:** `resolve_conflict(path, id, choice)`: Keep mine drops the inserted text, Take theirs replaces
   the range with theirs, Keep both writes theirs as a new note "Name (conflict).md" next to it and keeps mine; each
   is one undo step.
+- **The notice when an open note changes outside Inkstead (md-conflict, Apple #1005):** the merge of an external
+  change (`materialize.rs`, through `three_way`) also sends a change event `ExternalEdit { path, overlapped }` for the
+  open note. The app shows "Changed outside Inkstead" for a merge that needed nothing, and the conflict bar when
+  `overlapped` is true. Both come from the same place.
 - **App:** a bar over the note while it has conflicts, opening a sheet with the three choices per conflict.
 - **Tests:** overlapping and non-overlapping changes; each choice; a resolved conflict is gone after reopening.
 - **Size:** two to three days for the core, a day per app.
@@ -213,3 +217,56 @@ and pairing every device again.
   - an unsigned or wrongly signed "moved" entry ignored;
   - the old copy kept until the last acknowledgment, however long that takes;
   - `remove_old_server_copy` deleting it before then.
+
+## 12. Progress and Cancel for opening a PDF and for exports (M, Apple #1005)
+
+Opening a large PDF (`open_document`) and every export (`export_item`, `export_pdf_with`, `export_pngs`,
+`export_encrypted`) run as one call with no word on how far they are.
+
+- **Core:** a `Progress` trait passed in where it applies: `fn step(&self, done: u64, total: u64)` and
+  `fn cancelled(&self) -> bool`.
+  - Exports call it per page and per file, and stop at the next step when cancelled. Nothing half-written is left:
+    they already write to a temporary name.
+  - Opening a PDF reports the stages: reading the file, the page sizes, the outline and the text of the first pages.
+    A cancel closes it.
+  - The `_with` calls of plans 1, 5 and 4 take it as their last argument, `Option<…>`.
+- **FFI:** a UniFFI callback interface `ProgressListener`. On HarmonyOS, a `ThreadsafeFunction` for the step and a
+  shared cancel flag (`cancel()` on a returned handle). The calls run off the main thread as today.
+- **Tests:** an export cancelled after its first page leaves no file and returns `Cancelled`; the steps count up to
+  the total; opening a large fixture PDF reports its stages.
+
+## 13. Pages kept twice after a sync conflict (S to M, Apple #1006)
+
+The cloud-folder mirror keeps a file changed on two devices twice, this device's version under a conflict name
+(`mirror.rs` `KeepBoth`, `cloudfolder.rs` `conflict_copy_name`: "Plan (conflict iPad 2026-10-31 1405).md"). Nothing
+lists them afterwards.
+
+- **Core:**
+  - `conflict_copies() -> Vec<ConflictCopy { original, copy, device, at_ms, kind }>`, read from the mirror's records
+    (kept in the library's app data) and from conflict names found on disk.
+  - `kind` is note, page (an `.inkj` of a notebook) or file.
+  - `resolve_conflict_copy(copy, keep: Original | Copy | Both)`: Keep this one deletes the other through the Trash;
+    Both renames the copy to a plain free name.
+  - For a page, "Both" adds the copy as a new page after the original in the notebook, so it isn't a loose file.
+- **App:** "2 pages were kept twice" in Sync, with each pair opening side by side, and the three choices.
+- **Tests:** a mirrored conflict on a note and on a page listed; each choice; a page copy kept as a page.
+
+## 14. Typed network errors: offline is not failed (S, Apple #1006)
+
+Every sync and network failure is `Error::Sync(String)`, so the apps can't tell "you're offline" from "the server
+refused".
+
+- **Core:** `Error::Network { kind: NetworkKind, detail }` with `NetworkKind`:
+  - `Offline` (no route, DNS down)
+  - `Timeout`
+  - `Tls`
+  - `Refused`
+  - `Http(u16)`
+  - `Server` (an answer it couldn't read)
+
+  These come from the HTTP client's errors (`is_connect`, `is_timeout`, the status) in `sync/http.rs`, in model
+  downloads and in the AI engine calls. `SyncStatus.state` gains `Offline` beside `Failed`, set from `Offline` and
+  from `set_online(false)`. `Error::Sync` stays for what isn't the network (a key, a code).
+- **FFI:** the error enum's `Network { kind, message }` variant; the napi error carries `code: "network.<kind>"`.
+- **Tests:** a closed port (`Refused`), an address that doesn't resolve (`Offline`), a server answering 503
+  (`Http(503)`), a slow server past the timeout (`Timeout`), and the status `Offline` after `set_online(false)`.
