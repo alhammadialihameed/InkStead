@@ -106,6 +106,13 @@ private sealed interface FolderDialog {
     data class Rename(val item: LibraryItem) : FolderDialog
     data class Move(val item: LibraryItem) : FolderDialog
     data class MoveMany(val items: List<LibraryItem>) : FolderDialog
+
+    /** Name clash (owner-kept rows, flow 1, `1:name-clash`): [name] is taken; [free] is the next free one. */
+    data class Clash(val note: Boolean, val name: String, val free: String) : FolderDialog
+
+    /** The name dialog again, after Choose another name, with [initial] in the field. */
+    data class NewFolderNamed(val initial: String) : FolderDialog
+    data class NewNoteNamed(val initial: String) : FolderDialog
 }
 
 /**
@@ -355,6 +362,20 @@ fun LibraryScreen(
     val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
     val whiteboardTitle = stringResource(R.string.cv_whiteboard_default_title)
     var menuRequests by remember { mutableStateOf(0) }
+    var movingHere by remember(folder) { mutableStateOf(false) }
+
+    /**
+     * Name clash (owner-kept rows, flow 1): [create] runs when no note (or folder) in this folder has [name]; otherwise
+     * the clash question offers the next free name or another one.
+     */
+    fun whenNameFree(note: Boolean, name: String, create: () -> Unit) {
+        scope.launch {
+            val siblings = runCatching { repository.io { listFolder(folder, SortOrder.Default) } }.getOrDefault(emptyList())
+                .filter { if (note) it.kind == ItemKind.Note else it.kind == ItemKind.Folder }
+                .map { it.name }
+            if (NameClash.isTaken(name, siblings)) dialog = FolderDialog.Clash(note, name, NameClash.nextFree(name, siblings)) else create()
+        }
+    }
     // The library on screen makes what New outside it picked (the phone's FAB menu, the rail's New).
     val request = LibraryNewRequest.pending
     LaunchedEffect(request) {
@@ -474,6 +495,8 @@ fun LibraryScreen(
                 detail = stringResource(R.string.empty_folder_line),
                 primary = stringResource(R.string.new_in_folder) to { menuRequests++ },
                 secondary = stringResource(R.string.import_action) to startImport,
+                // Move here (owner-kept rows, flow 1, `1:folder-empty`): notes from elsewhere into this folder.
+                tertiary = if (folder.isNotEmpty()) stringResource(R.string.lib_move_here) to { movingHere = true } else null,
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
@@ -580,6 +603,13 @@ fun LibraryScreen(
     }
     }
 
+    if (movingHere) {
+        MoveHereDialog(repository, folder, onDismiss = { movingHere = false }) { moved ->
+            movingHere = false
+            repository.changed()
+            scope.launch { snackbar.showSnackbar(uiResources.getQuantityString(R.plurals.lib_moved_here, moved, moved)) }
+        }
+    }
     exchange?.let { ExchangeDialogs(it) }
     ImportSheet(
         importFlow,
@@ -593,29 +623,55 @@ fun LibraryScreen(
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
     when (val d = dialog) {
         null -> Unit
-        FolderDialog.NewFolder -> NameDialog(
+        FolderDialog.NewFolder, is FolderDialog.NewFolderNamed -> NameDialog(
             title = stringResource(R.string.new_folder),
-            initial = stringResource(R.string.new_folder_name),
+            initial = (d as? FolderDialog.NewFolderNamed)?.initial ?: stringResource(R.string.new_folder_name),
             confirmLabel = stringResource(R.string.create),
             onDismiss = { dialog = null },
             placeholder = stringResource(R.string.name_placeholder_folder),
         ) { name ->
             dialog = null
-            // Flow 1 (`f1_new_folder`): Create opens the new folder.
-            mutate(open = true) { createFolder(folder, name) }
+            // A name already in this folder asks first (owner-kept rows, flow 1); Create opens the new folder.
+            whenNameFree(note = false, name) { mutate(open = true) { createFolder(folder, name) } }
         }
-        FolderDialog.NewNote -> NameDialog(
+        is FolderDialog.Clash -> InkAlertDialog(
+            onDismissRequest = { dialog = null },
+            modifier = Modifier.testTag("nameClash"),
+            title = { Text(stringResource(R.string.lib_name_taken_title, isolate(d.name))) },
+            text = { Text(stringResource(if (d.note) R.string.lib_name_taken_note else R.string.lib_name_taken_folder)) },
+            confirmButton = {
+                InkButton(stringResource(R.string.lib_name_use, isolate(d.free)), {
+                    dialog = null
+                    if (d.note) {
+                        val kb = org.inkstead.app.knowledge.KnowledgeSettings.forApp(context)
+                        if (!org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(kb, folder, d.free)) {
+                            mutate(open = true) { createNote(folder, d.free) }
+                        }
+                    } else {
+                        mutate(open = true) { createFolder(folder, d.free) }
+                    }
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("nameClashUse"))
+            },
+            dismissButton = {
+                InkButton(stringResource(R.string.lib_name_choose_another), {
+                    dialog = if (d.note) FolderDialog.NewNoteNamed(d.name) else FolderDialog.NewFolderNamed(d.name)
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("nameClashOther"))
+            },
+        )
+        FolderDialog.NewNote, is FolderDialog.NewNoteNamed -> NameDialog(
             title = stringResource(R.string.new_note),
-            initial = stringResource(R.string.new_note_name),
+            initial = (d as? FolderDialog.NewNoteNamed)?.initial ?: stringResource(R.string.new_note_name),
             confirmLabel = stringResource(R.string.create),
             onDismiss = { dialog = null },
             placeholder = stringResource(R.string.name_placeholder_note),
         ) { name ->
             dialog = null
-            // A folder with a default template starts its notes from it (MD-11 step 7).
-            val kb = org.inkstead.app.knowledge.KnowledgeSettings.forApp(context)
-            if (!org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(kb, folder, name)) {
-                mutate(open = true) { createNote(folder, name) }
+            whenNameFree(note = true, name) {
+                // A folder with a default template starts its notes from it (MD-11 step 7).
+                val kb = org.inkstead.app.knowledge.KnowledgeSettings.forApp(context)
+                if (!org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(kb, folder, name)) {
+                    mutate(open = true) { createNote(folder, name) }
+                }
             }
         }
         FolderDialog.NewNotebook -> NameDialog(

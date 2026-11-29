@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 1: Library and import (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <plurals name="lib_moved_here">
+        <item quantity="one">%d item hierheen verplaatst</item>
+        <item quantity="other">%d items hierheen verplaatst</item>
+    </plurals>
+    <string name="lib_move_here">Hierheen verplaatsen</string>
+    <string name="lib_move_here_title">Verplaatsen naar %1$s</string>
+    <string name="lib_move_here_find">Zoek notities en bestanden</string>
+    <string name="lib_move_here_go">%1$d verplaatsen</string>
+    <string name="lib_name_taken_title">%1$s staat hier al</string>
+    <string name="lib_name_taken_folder">Deze map heeft al een map met die naam.</string>
+    <string name="lib_name_taken_note">Deze map heeft al een notitie met die naam.</string>
+    <string name="lib_name_use">%1$s gebruiken</string>
+    <string name="lib_name_choose_another">Andere naam kiezen</string>
+    <string name="imp_only_pdfs">Ik heb alleen pdf’s</string>
+</resources>

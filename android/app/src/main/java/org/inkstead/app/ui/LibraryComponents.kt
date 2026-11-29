@@ -607,6 +607,8 @@ fun EmptyState(
     detail: String? = null,
     primary: Pair<String, () -> Unit>? = null,
     secondary: Pair<String, () -> Unit>? = null,
+    /** A third action under the two (owner-kept rows, flow 1: an empty folder's Move here). */
+    tertiary: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -633,6 +635,7 @@ fun EmptyState(
                     secondary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet) }
                 }
             }
+            tertiary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("emptyTertiary")) }
         }
     }
 }

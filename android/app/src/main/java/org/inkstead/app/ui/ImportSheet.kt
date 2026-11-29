@@ -352,6 +352,11 @@ class ImportFlow internal constructor(
         pickFolder()
     }
 
+    /** I only have PDFs (owner-kept rows, flow 1, `1:import-steps`): the other app's PDFs, whatever its own export is. */
+    fun choosePdfs() {
+        pickDocuments(arrayOf("application/pdf"))
+    }
+
     fun chooseExport() {
         val app = app ?: return
         if (app.pick == ImportPick.Folder) {
@@ -1061,6 +1066,10 @@ private fun SourceStep(flow: ImportFlow) {
             GroupTitle(stringResource(R.string.imp_choose_export))
             if (picked == null) {
                 ChooseButton(app) { flow.chooseExport() }
+                // A way out of the steps above, for an app whose own export isn't a PDF.
+                if (app.bringsNotebooks) {
+                    InkButton(stringResource(R.string.imp_only_pdfs), { flow.choosePdfs() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_file), modifier = Modifier.testTag("importOnlyPdfs"))
+                }
                 if (app.takesBackup) {
                     InkButton(stringResource(R.string.imp_choose_folder), { flow.chooseBackupFolder() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("importChooseFolder"))
                 }

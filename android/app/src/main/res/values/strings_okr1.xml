@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 1: Library and import (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <plurals name="lib_moved_here">
+        <item quantity="one">%d item moved here</item>
+        <item quantity="other">%d items moved here</item>
+    </plurals>
+    <string name="lib_move_here">Move here</string>
+    <string name="lib_move_here_title">Move into %1$s</string>
+    <string name="lib_move_here_find">Find notes and files</string>
+    <string name="lib_move_here_go">Move %1$d</string>
+    <string name="lib_name_taken_title">%1$s is already here</string>
+    <string name="lib_name_taken_folder">This folder already has a folder with that name.</string>
+    <string name="lib_name_taken_note">This folder already has a note with that name.</string>
+    <string name="lib_name_use">Use %1$s</string>
+    <string name="lib_name_choose_another">Choose another name</string>
+    <string name="imp_only_pdfs">I only have PDFs</string>
+</resources>

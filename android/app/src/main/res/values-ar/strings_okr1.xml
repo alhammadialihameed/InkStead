@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 1: Library and import (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <plurals name="lib_moved_here">
+        <item quantity="zero">لم يُنقل أي عنصر إلى هنا</item>
+        <item quantity="one">نُقل عنصر واحد إلى هنا</item>
+        <item quantity="two">نُقل عنصران إلى هنا</item>
+        <item quantity="few">نُقلت %d عناصر إلى هنا</item>
+        <item quantity="many">نُقل %d عنصرًا إلى هنا</item>
+        <item quantity="other">نُقل %d عنصر إلى هنا</item>
+    </plurals>
+    <string name="lib_move_here">النقل إلى هنا</string>
+    <string name="lib_move_here_title">النقل إلى %1$s</string>
+    <string name="lib_move_here_find">ابحث عن ملاحظات وملفات</string>
+    <string name="lib_move_here_go">نقل %1$d</string>
+    <string name="lib_name_taken_title">‏%1$s موجود هنا بالفعل</string>
+    <string name="lib_name_taken_folder">يحتوي هذا المجلد على مجلد بهذا الاسم.</string>
+    <string name="lib_name_taken_note">يحتوي هذا المجلد على ملاحظة بهذا الاسم.</string>
+    <string name="lib_name_use">استخدام %1$s</string>
+    <string name="lib_name_choose_another">اختيار اسم آخر</string>
+    <string name="imp_only_pdfs">لدي ملفات PDF فقط</string>
+</resources>
