@@ -634,6 +634,8 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("Text and display")
         }
+        // UI-27: the fonts this library keeps, and the catalog.
+        FontsInLibrarySection(library: store.backend)
     }
 
     private enum ComfortMode: Hashable { case off, on, scheduled }

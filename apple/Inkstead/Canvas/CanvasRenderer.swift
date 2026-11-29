@@ -817,12 +817,13 @@ enum TextBoxLayout {
     /// Handwriting (Caveat), Naskh or Sans for Arabic. Fonts that aren't
     /// bundled fall back to System.
     static func font(name: String, size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
-        switch name {
+        // An older name (`mono`, `caveat`) reads as today's through the core.
+        switch FontNames.current(name) {
         case "serif", "inkstead-text":
             return ReadingFont.uiFont(size: size, weight: weight)
-        case "mono", "monospace":
+        case "monospace":
             return UIFont.monospacedSystemFont(ofSize: size, weight: weight)
-        case "handwriting", "caveat":
+        case "handwriting":
             return UIFont(name: weight >= .semibold ? "Caveat-SemiBold" : "Caveat-Medium", size: size)
                 ?? UIFont.systemFont(ofSize: size, weight: weight)
         case "naskh":

@@ -86,6 +86,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String)
     func canvasTextEditingEnded(_ id: String, cell: String?)
     func canvasTableAction(_ op: String, id: String, cell: String)
+    /// The font menu for the text box being typed (UI-27); `apply` shows the pick in the open box.
+    func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void)
     func canvasEventTapped(_ event: PlannerEventChip)
 
     // M5 (AUD-02). While the audio panel is open, a finger taps stamped ink
@@ -137,6 +139,7 @@ protocol InkCanvasDelegate: AnyObject {
 }
 
 extension InkCanvasDelegate {
+    func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void) {}
     func canvasDoubleTap(at point: CGPoint) -> Bool { false }
     func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
     var canvasFlowPages: [InkPageInfo] { [] }
@@ -4218,6 +4221,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let id = object.id
             editor.onTableAction = { [weak self] op in
                 self?.delegate?.canvasTableAction(op, id: id, cell: cell)
+            }
+        }
+        if cell == nil {
+            let id = object.id
+            let current = FontNames.current((object.fields["style"] as? [String: Any])?["font"] as? String ?? "system")
+            editor.onFont = { [weak self, weak editor] in
+                self?.delegate?.canvasPickFont(id, current: current) { name in editor?.applyFont(name) }
             }
         }
         addSubview(editor)
