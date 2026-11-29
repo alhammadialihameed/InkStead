@@ -1377,6 +1377,7 @@ export struct PdfReader {
           .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
           .onClick(() => pick(color))
           .accessibilityText($r('app.string.doc_highlight_color', i + 1))
+          .id(`highlight-${i}`)
       }, (color: string) => color)
     }
   }
