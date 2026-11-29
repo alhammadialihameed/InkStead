@@ -209,7 +209,10 @@ enum SidebarList {
         // Settings sits on the sync card, the list's last section at the accessibility sizes: always down the list, and
         // farther (M12g iPad, Arabic, largest text: four drags down did not reach it, then four back up undid them).
         let atFoot = id == "settings.open"
-        for attempt in 0..<(atFoot ? 14 : 8) where !clear() {
+        // The list's first row: not in the tree when the list is scrolled away from its top (left at its foot by the
+        // way to Settings, M12h iPad, Arabic, largest text: four drags down from the foot, four up, no Study).
+        let top = app.buttons["sidebar.libraries"].firstMatch
+        for attempt in 0..<(atFoot ? 14 : 12) where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
             // scroll it (run 4b: the scroll bar stayed at 0 %; the sidebar starts 100 pt left of the screen in
@@ -217,10 +220,13 @@ enum SidebarList {
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
             let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
-            // Down the list, or back up when the row is above the screen or four drags down found nothing: a list
-            // left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar").
+            // Down the list, or back up when the row is above the screen: a list left scrolled to its foot hides the
+            // rows at its top (M12e iPad: "Study not in the sidebar").
             let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
-            let back = !atFoot && (above || (!row.exists && attempt >= 4))
+            // Up while the row is missing and the list is away from its top (its first row not in the tree); from the
+            // top, down.
+            let missingAwayFromTop = !row.exists && !top.exists && attempt < 8
+            let back = !atFoot && (above || missingAwayFromTop)
             let (start, end): (CGFloat, CGFloat) = back ? (0.3, 0.75) : (0.75, 0.3)
             let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
             let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))

@@ -350,7 +350,7 @@ struct NoteSourcesSheet: View {
         }
         .accessibilityIdentifier("views.sources")
         .task { model.reload() }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 }

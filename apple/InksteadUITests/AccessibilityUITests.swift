@@ -171,15 +171,23 @@ final class AccessibilityUITests: XCTestCase {
         _ app: XCUIApplication, _ screen: String,
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
         detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
-        contrastMeasured: Set<String> = [], into issues: inout [String]
+        contrastMeasured: Set<String> = [], barsCap: Bool = false, into issues: inout [String]
     ) {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
+        // design/accessibility.md: bars that can't grow cap what is in them (the system's navigation bar keeps its
+        // buttons and inline title at a set size); the Large Content Viewer shows them whole.
+        let bars = barsCap ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
                 let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
                 if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
+                if issue.auditType == .dynamicType || issue.auditType == .textClipped, let frame = element?.frame,
+                   bars.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) {
+                    print("[\(screen)] in a navigation bar, capped: '\(element?.label ?? "")' \(frame)")
+                    return true
+                }
                 if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
                 // Contrast is measured on what is on screen: text cut off by
@@ -306,7 +314,7 @@ extension AccessibilityUITests {
         var issues: [String] = []
         func check(_ screen: String) {
             Thread.sleep(forTimeInterval: 0.5)
-            audit(app, "\(screen) (\(size))", types: types, into: &issues)
+            audit(app, "\(screen) (\(size))", types: types, barsCap: true, into: &issues)
         }
         m12TurnOnAI(app)
 
@@ -486,18 +494,23 @@ extension AccessibilityUITests {
             settings.tap()
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
-        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
-        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists {
-            // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
-            let back = app.navigationBars.containing(.button, identifier: "settings.done").firstMatch.buttons.element(boundBy: 0)
-            if back.exists, back.isHittable, back.identifier != "settings.done" { back.tap() }
+        // A group page open instead of the list: back to the list. The sheet's own bar (the library's bars under the
+        // sheet are in the tree too): its first button is Back.
+        let back = app.navigationBars.containing(.button, identifier: "settings.done").firstMatch.buttons.element(boundBy: 0)
+        func backToList() {
+            guard !groups.firstMatch.exists, done.exists, back.exists, back.isHittable, back.identifier != "settings.done" else { return }
+            back.tap()
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
+        if !groups.firstMatch.waitForExistence(timeout: 5) { backToList() }
+        // The list itself dragged by a press, not a swipe on a row: a swipe on PDF and ePub opened it, and the rows
+        // were gone (M12h iPad, largest text: one swipe on settings.group.documents, then no group).
+        let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
         for _ in 0..<12 where !(group.exists && group.isHittable) {
-            // A row on screen: the list's first match scrolls off after one swipe, and a swipe on it then moves
-            // nothing (M12d iPhone, largest text: "settings.group.audio" never reached).
-            if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
-                anchor.swipeUp(velocity: .slow)
+            backToList()
+            if list.exists {
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
             } else {
                 app.swipeUp(velocity: .slow)
             }

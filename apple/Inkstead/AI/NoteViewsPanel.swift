@@ -516,7 +516,7 @@ struct NoteViewsPanel: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 }

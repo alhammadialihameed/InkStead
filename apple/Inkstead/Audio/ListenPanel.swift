@@ -310,7 +310,7 @@ struct ListenPanel: View {
                     .inkThemed()
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 
