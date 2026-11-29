@@ -42,7 +42,10 @@ final class PenPathUITests: XCTestCase {
     func testAHeldPenLoopRoundInkSelectsItAndLeavesNoInk() throws {
         let (app, _) = try openNotebook(paths: [
             "poly 0.35 0.75 0.55 0.76",
-            "ellipse 0.45 0.755 0.16 0.05 1.1 hold",
+            // Once round and back to its start: a loop closes within 8 mm of where it began (circle.rs CLOSE_PT); on
+            // this wide ellipse 1.1 turns ended some 56 pt past its start, so hold to shape made it a polygon
+            // (batch 15 iPad: "9 strokes; shapes: polygon; selected: 0").
+            "ellipse 0.45 0.755 0.16 0.05 1.0 hold",
         ])
         let drawn = play(app, 1)
         let held = play(app, 2)
