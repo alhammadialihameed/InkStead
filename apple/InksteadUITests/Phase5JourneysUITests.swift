@@ -344,12 +344,26 @@ final class Phase5JourneysUITests: XCTestCase {
                              "\(what) is not on the right in Arabic", file: file, line: line)
     }
 
-    /// The library is there: Settings in the bar (iPhone) or the sidebar (tablet shell).
+    /// The library is there: Settings in the bar (iPhone) or the sidebar (tablet shell), or New in the library's bar.
+    /// At the largest sizes Settings sits at the iPad sidebar's foot, scrolled out of its list and not in the tree
+    /// (batch 15 iPad, Arabic: "the library did not show"; LargeTextRTLPlacesUITests waits the same way).
     @MainActor
     private func waitForLibrary(_ app: XCUIApplication) {
+        let started = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["settings.open", "library.new"])).firstMatch
+        if !started.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
+        XCTAssertTrue(started.waitForExistence(timeout: 15), "the library did not show")
+    }
+
+    /// Settings: in the library's bar on an iPhone, at the sidebar's foot in the tablet shell (scrolled to at the
+    /// largest sizes).
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons["settings.open"].firstMatch
-        if !settings.waitForExistence(timeout: 15) { LibraryTestSteps.showSidebar(app) }
-        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the library did not show")
+        if PhoneLibrary.usesTabletShell(app), !(settings.waitForExistence(timeout: 3) && settings.isHittable) {
+            LibraryTestSteps.showSidebar(app)
+            _ = SidebarList.row(app, "settings.open")
+        }
+        tap(settings, "no Settings")
     }
 
     /// All notes: the sidebar's in the tablet shell (iPad, open Duo), the Notes tab's row on an iPhone.
@@ -426,7 +440,7 @@ final class Phase5JourneysUITests: XCTestCase {
     /// Settings › Speech and AI › AI › AI features on, then Done.
     @MainActor
     private func turnOnAI(_ app: XCUIApplication) {
-        tap(app.buttons["settings.open"], "no Settings")
+        openSettings(app)
         let group = app.buttons["settings.group.audio"].firstMatch
         for _ in 0..<8 where !(group.exists && group.isHittable) {
             // A drag inside the list of groups, not a swipe on its first row: after one swipe that row sits under the
