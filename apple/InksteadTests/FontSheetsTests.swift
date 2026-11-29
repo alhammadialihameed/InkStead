@@ -3,7 +3,8 @@
 import XCTest
 @testable import Inkstead
 
-/// UI-27: the font menu and the catalog.
+/// UI-27: the font menu and the catalog. On the main actor: MarkdownEditorModel and the views are (batch 13 build).
+@MainActor
 final class FontSheetsTests: XCTestCase {
     /// The menu's built-in fonts, in the design's order, by the names the text style keeps.
     func testTheBuiltInFontsComeFirstInTheirOrder() {
