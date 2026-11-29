@@ -10127,7 +10127,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Overzicht"
+            "value" : "Inhoud"
           }
         },
         "ar" : {
@@ -18435,13 +18435,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Graaf passend maken"
+            "value" : "Grafiek passend maken"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ملاءمة المخطط"
+            "value" : "ملاءمة الرسم البياني"
           }
         }
       }
@@ -18520,13 +18520,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Graaf filteren"
+            "value" : "Grafiek filteren"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تصفية المخطط"
+            "value" : "تصفية الرسم البياني"
           }
         }
       }
@@ -18639,13 +18639,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Graaf"
+            "value" : "Grafiek"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "المخطط"
+            "value" : "الرسم البياني"
           }
         }
       }
@@ -23019,7 +23019,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opnemen"
+            "value" : "Neem op"
           }
         },
         "ar" : {
@@ -26368,7 +26368,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ongedaan maken, gebaar"
+            "value" : "herstel, ongedaan maken, gebaar"
           }
         },
         "ar" : {
@@ -32272,7 +32272,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je overzicht"
+            "value" : "Jouw inhoud"
           }
         },
         "ar" : {
