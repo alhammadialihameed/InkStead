@@ -275,6 +275,8 @@ struct ListenPanel: View {
                     Text(verbatim: model.subtitle)
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
+                        // Whole at the largest text: it wraps, and the scroll view gives it the height (M12h).
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("listen.title")
                     if model.conversation { conversation } else { player }
                     if let failure = model.failure {

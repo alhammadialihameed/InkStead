@@ -366,6 +366,8 @@ struct NoteViewsPanel: View {
             Text(ai: "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
+                // Whole at the largest text: it wraps, and the scroll view gives it the height (M12h).
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("views.empty")
         }
         if let error = model.errorMessage {

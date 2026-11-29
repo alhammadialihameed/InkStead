@@ -158,6 +158,7 @@ struct AskRecordingPanel: View {
 
     @Environment(\.inkColors) private var colors
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -208,7 +209,12 @@ struct AskRecordingPanel: View {
                     Text(verbatim: AskRecordingText.footer(external: model.external, engine: model.engineName))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    InkTextField(Text(ai: "Ask about what was said"), text: $model.question, labelHidden: true)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // At the accessibility sizes the one-line field cut its words off: the label shows above it, where
+                    // it wraps, and the field stays empty until typed in (M12h).
+                    InkTextField(Text(ai: "Ask about what was said"), text: $model.question,
+                                 prompt: typeSize.isAccessibilitySize ? Text(verbatim: "") : nil,
+                                 labelHidden: !typeSize.isAccessibilitySize)
                         .focused($focused)
                         .submitLabel(.send)
                         .onSubmit { Task { await model.ask() } }
