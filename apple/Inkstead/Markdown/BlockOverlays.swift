@@ -739,6 +739,11 @@ final class CodeOverlayView: BlockOverlayView {
     private let scroll = UIScrollView()
     private let code = UILabel()
     private let hint = UILabel()
+    // Flow 3 kept rows: Block options, and Make a base instead under a Dataview query.
+    private let optionsButton = UIButton(type: .system) // ink-native: a UIKit menu button over the text view, as Copy
+    private let baseButton = UIButton(type: .system) // ink-native: a UIKit button over the text view, as Copy
+    private var library: LibraryBackend?
+    private var notePath = ""
     private var source = ""
     private var lang = ""
     private var settings: (numbers: Bool, wrap: Bool) = (false, false)
@@ -764,6 +769,28 @@ final class CodeOverlayView: BlockOverlayView {
         copyButton.addGestureRecognizer(copyTap)
         copyButton.accessibilityLabel = KL.tr("Copy code")
         addSubview(copyButton)
+        optionsButton.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
+        optionsButton.showsMenuAsPrimaryAction = true
+        optionsButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.optionsMenu() ?? [])
+        }])
+        optionsButton.accessibilityLabel = KeptMarkdownL10n.tr("Block options")
+        optionsButton.accessibilityIdentifier = "code.options"
+        // The text view's taps wait for the button, so they don't move the cursor into the block first.
+        let optionsTap = UITapGestureRecognizer(target: nil, action: nil)
+        optionsTap.delegate = OverlayControlTap.shared
+        optionsTap.cancelsTouchesInView = false
+        optionsButton.addGestureRecognizer(optionsTap)
+        addSubview(optionsButton)
+        baseButton.setTitle(KeptMarkdownL10n.tr("Make a base instead"), for: .normal)
+        baseButton.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+        baseButton.contentHorizontalAlignment = .leading
+        baseButton.addAction(UIAction { [weak self] _ in self?.makeBase() }, for: .primaryActionTriggered)
+        let baseTap = UITapGestureRecognizer(target: self, action: #selector(baseTapped))
+        baseTap.delegate = OverlayControlTap.shared
+        baseButton.addGestureRecognizer(baseTap)
+        baseButton.accessibilityIdentifier = "code.makeBase"
+        addSubview(baseButton)
         numbers.numberOfLines = 0
         numbers.textAlignment = .right
         addSubview(numbers)
@@ -785,6 +812,10 @@ final class CodeOverlayView: BlockOverlayView {
         backgroundColor = context.theme.sunken
         header.textColor = context.theme.muted
         copyButton.tintColor = context.theme.muted
+        optionsButton.tintColor = context.theme.muted
+        baseButton.tintColor = context.theme.accent
+        library = context.library
+        notePath = context.notePath
         numbers.textColor = context.theme.muted
         hint.textColor = context.theme.muted
         guard key != styleKey else { return }
@@ -794,8 +825,9 @@ final class CodeOverlayView: BlockOverlayView {
         isDataview = block.kind == .dataview
         settings = (context.lineNumbers, context.wrap)
         header.text = lang.isEmpty ? KL.tr("Code") : lang
-        hint.text = isDataview ? KL.tr("Dataview is an Obsidian plugin. Use a database view.") : nil
+        hint.text = isDataview ? KeptMarkdownL10n.tr("Dataview queries are kept as text. For a live table of notes, use a base.") : nil
         hint.isHidden = !isDataview
+        baseButton.isHidden = !isDataview || DataviewBase.text(fromQuery: source) == nil
 
         let font = context.theme.mono(Tokens.TypeSize.code)
         lineHeight = Tokens.LineHeight.code * context.theme.scale
@@ -837,17 +869,18 @@ final class CodeOverlayView: BlockOverlayView {
 
     override func desiredHeight(width: CGFloat) -> CGFloat {
         let inner = width - 24 - numbersWidth
-        return 30 + codeSize(width: inner).height + 14 + (isDataview ? 40 : 0) + (settings.wrap ? 0 : 8)
+        return 30 + codeSize(width: inner).height + 14 + (isDataview ? 80 : 0) + (settings.wrap ? 0 : 8)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         header.frame = CGRect(x: 12, y: 6, width: bounds.width - 100, height: 20)
         copyButton.frame = CGRect(x: bounds.width - 44, y: 0, width: 40, height: 32)
+        optionsButton.frame = CGRect(x: bounds.width - 88, y: 0, width: 44, height: 32)
         let top: CGFloat = 30
         let inner = bounds.width - 24 - numbersWidth
         let size = codeSize(width: inner)
-        let hintHeight: CGFloat = isDataview ? 40 : 0
+        let hintHeight: CGFloat = isDataview ? 80 : 0
         let height = bounds.height - top - 8 - hintHeight
         scroll.frame = CGRect(x: 12 + numbersWidth, y: top, width: inner, height: height)
         code.frame = CGRect(x: 0, y: 0, width: settings.wrap ? inner : max(inner, size.width), height: size.height)
@@ -856,7 +889,8 @@ final class CodeOverlayView: BlockOverlayView {
             numbers.attributedText = lineNumbers(width: inner)
             numbers.frame = CGRect(x: 4, y: top, width: numbersWidth - 6, height: height)
         }
-        hint.frame = CGRect(x: 12, y: bounds.height - hintHeight - 4, width: bounds.width - 24, height: hintHeight)
+        hint.frame = CGRect(x: 12, y: bounds.height - hintHeight - 4, width: bounds.width - 24, height: 40)
+        baseButton.frame = CGRect(x: 12, y: bounds.height - 44, width: bounds.width - 24, height: 44)
     }
 
     /// One number per line of code; with wrapping, a line's number gets the
@@ -884,6 +918,39 @@ final class CodeOverlayView: BlockOverlayView {
 
     /// Exactly the code, without line numbers (MD-15).
     @objc private func copyTapped() { copyCode() }
+
+    @objc private func baseTapped() { makeBase() }
+
+    /// Block options: Copy code, and for a Dataview query, Make a base instead.
+    private func optionsMenu() -> [UIMenuElement] {
+        var items: [UIMenuElement] = [UIAction(title: KL.tr("Copy code"), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
+            self?.copyCode()
+        }]
+        if isDataview, DataviewBase.text(fromQuery: source) != nil {
+            items.append(UIAction(title: KeptMarkdownL10n.tr("Make a base instead"), image: UIImage(systemName: "tablecells")) { [weak self] _ in
+                self?.makeBase()
+            })
+        }
+        return items
+    }
+
+    /// The query as a base next to the note, and an embed of it where the block was.
+    private func makeBase() {
+        guard let library, let knowledge = library.knowledge, let block, let text = DataviewBase.text(fromQuery: source) else { return }
+        let parent = LibraryPath.parent(notePath)
+        let name = LibraryPath.stem(notePath)
+        do {
+            let entry = try knowledge.newBase(in: parent, name: name, scope: parent)
+            let base = try library.openNote(entry.path)
+            try base.setText(text)
+            try base.save()
+            host?.delegate?.overlayReplace(range: NSRange(location: block.start, length: block.end - block.start),
+                                           with: "![[\(LibraryPath.lastComponent(entry.path))]]")
+            UIAccessibility.post(notification: .announcement, argument: KeptMarkdownL10n.tr("Made a base"))
+        } catch {
+            ToastCenter.post(error.userMessage)
+        }
+    }
 
     private func copyCode() {
         UIPasteboard.general.string = source

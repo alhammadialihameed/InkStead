@@ -81,13 +81,51 @@ final class KeptMarkdownUITests: XCTestCase {
         XCTAssertTrue(waitUntil { (text.value as? String ?? "").contains("## Milestones") }, "not the Project template: \(text.value ?? "")")
     }
 
+    /// Graph filters: unticking PDFs and files leaves the linked PDF out of the note's graph.
+    @MainActor
+    func testTheGraphLeavesOutFilesWhenUnticked() throws {
+        let app = launch(["-demo.coreGaps"])
+        let text = newNote(app)
+        app.typeText("See [[Mechanics.pdf]] for the derivation.")
+        tap(app.descendants(matching: .any)["markdown.graph"], "no graph in the note")
+        XCTAssertTrue(app.descendants(matching: .any)["graph.panel"].firstMatch.waitForExistence(timeout: 5), "the graph did not open")
+        let nodes = app.descendants(matching: .any).matching(identifier: "graph.node")
+        XCTAssertTrue(waitUntil(timeout: 10) { nodes.count >= 1 }, "the linked PDF is not in the graph")
+        let before = nodes.count
+        tap(app.buttons["graph.filter"], "no graph filter")
+        tap(app.descendants(matching: .any)["graph.show.files"], "no PDFs and files in the filter")
+        XCTAssertTrue(waitUntil(timeout: 10) { nodes.count == before - 1 }, "the PDF stayed: \(nodes.count) of \(before)")
+        _ = text
+    }
+
+    /// Code block: Block options holds Copy code and Make a base instead; the base replaces the Dataview query.
+    @MainActor
+    func testADataviewQueryBecomesABase() throws {
+        let app = launch()
+        let text = newNote(app)
+        // The block, then a line below it, so the cursor leaves it and the block shows as a block.
+        app.typeText("Labs\n\n```dataview\nTABLE status, date FROM #lab\n```\n\nEnd")
+        let options = app.buttons["code.options"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 10), "no Block options on the code block")
+        options.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Copy code")).firstMatch.waitForExistence(timeout: 5),
+                      "no Copy code in Block options")
+        let make = app.buttons.matching(NSPredicate(format: "label == %@", "Make a base instead")).firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 5), "no Make a base instead in Block options")
+        make.tap()
+        XCTAssertTrue(waitUntil(timeout: 10) {
+            let value = text.value as? String ?? ""
+            return value.contains(".base]]") && !value.contains("```dataview")
+        }, "the query was not replaced by a base: \(text.value ?? "")")
+    }
+
     // MARK: Steps
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed", "-markdown.editorMode", "advanced", "-markdown.calloutFoldable", "NO"]
+        app.launchArguments += ["-demo.seed", "-markdown.editorMode", "advanced", "-markdown.calloutFoldable", "NO"] + extra
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()

@@ -18,6 +18,8 @@ struct NoteGraphPanel: View {
     @State private var options = NoteGraphOptions()
     @State private var loadedOptions = false
     @State private var graph: NoteGraph?
+    /// The kinds the filter menu leaves out, for this look only (as the tag and folder filters).
+    @State private var hiddenKinds: Set<NoteGraphKindFilter> = []
     @State private var zoom: CGFloat = 1
     @State private var pan: CGSize = .zero
     @GestureState private var pinch: (scale: CGFloat, anchor: CGPoint)?
@@ -46,7 +48,7 @@ struct NoteGraphPanel: View {
                     .accessibilityIdentifier("graph.hidden")
             }
         }
-        .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.tags)|\(options.folders)") {
+        .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.tags)|\(options.folders)|\(hiddenKinds.map(\.rawValue).sorted())") {
             await load()
         }
         .accessibilityElement(children: .contain)
@@ -72,7 +74,7 @@ struct NoteGraphPanel: View {
             zoom = 1
             pan = .zero
         }
-        graph = result ?? NoteGraph()
+        graph = (result ?? NoteGraph()).hiding(hiddenKinds, dailyFolder: KnowledgeSettings.shared.dailyFolder)
     }
 
     private func setOptions(_ change: (inout NoteGraphOptions) -> Void) {
@@ -111,13 +113,22 @@ struct NoteGraphPanel: View {
     }
 
     private var filtering: Bool {
-        !options.tags.isEmpty || !options.folders.isEmpty || !options.showMissing
+        !options.tags.isEmpty || !options.folders.isEmpty || !options.showMissing || !hiddenKinds.isEmpty
     }
 
     private var filterMenu: some View {
         InkMenuButton {
             InkToggle(isOn: Binding(get: { options.showMissing }, set: { on in setOptions { $0.showMissing = on } }), kind: .menuItem) {
                 Label("Notes that don't exist yet", systemImage: "circle.dashed")
+            }
+            // Flow 3 kept rows: daily notes, handwriting pages, PDFs and files, each shown or left out.
+            ForEach(NoteGraphKindFilter.allCases, id: \.self) { kind in
+                InkToggle(isOn: Binding(get: { !hiddenKinds.contains(kind) }, set: { on in
+                    if on { hiddenKinds.remove(kind) } else { hiddenKinds.insert(kind) }
+                }), kind: .menuItem) {
+                    Label { Text(verbatim: kind.title) } icon: { Image(systemName: kind.systemImage) }
+                }
+                .accessibilityIdentifier("graph.show.\(kind.rawValue)")
             }
             if let tags = graph?.tags, !tags.isEmpty {
                 Section("Tags") {
@@ -141,10 +152,11 @@ struct NoteGraphPanel: View {
                     }
                 }
             }
-            if !options.tags.isEmpty || !options.folders.isEmpty {
+            if !options.tags.isEmpty || !options.folders.isEmpty || !hiddenKinds.isEmpty {
                 InkMenuItemButton("Clear filters", systemImage: "xmark.circle") {
                     options.tags = []
                     options.folders = []
+                    hiddenKinds = []
                 }
             }
         } label: {

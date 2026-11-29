@@ -155,3 +155,53 @@ struct GraphViewport: Equatable {
         return next
     }
 }
+
+/// What the local graph's filter menu can leave out (flow 3, the owner's kept rows): daily notes, handwriting pages
+/// (notebooks) and PDFs and other files. The note itself always stays.
+enum NoteGraphKindFilter: String, CaseIterable, Hashable {
+    case daily, handwriting, files
+
+    var title: String {
+        switch self {
+        case .daily: KeptMarkdownL10n.tr("Daily notes")
+        case .handwriting: KeptMarkdownL10n.tr("Handwriting pages")
+        case .files: KeptMarkdownL10n.tr("PDFs and files")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .daily: "calendar"
+        case .handwriting: "pencil.tip"
+        case .files: "doc"
+        }
+    }
+
+    func hides(_ node: NoteGraphNode, dailyFolder: String) -> Bool {
+        switch self {
+        case .daily: node.kind == .note && !dailyFolder.isEmpty && node.path.hasPrefix(dailyFolder + "/")
+        case .handwriting: node.kind == .notebook
+        case .files: node.kind == .file
+        }
+    }
+}
+
+extension NoteGraph {
+    /// The graph without the nodes `hidden` leaves out, and without their links; the note itself stays.
+    func hiding(_ hidden: Set<NoteGraphKindFilter>, dailyFolder: String) -> NoteGraph {
+        guard !hidden.isEmpty else { return self }
+        var kept: [Int: Int] = [:]
+        var result = self
+        result.nodes = []
+        for (index, node) in nodes.enumerated()
+        where index == 0 || !hidden.contains(where: { $0.hides(node, dailyFolder: dailyFolder) }) {
+            kept[index] = result.nodes.count
+            result.nodes.append(node)
+        }
+        result.edges = edges.compactMap { edge in
+            guard let from = kept[edge.from], let to = kept[edge.to] else { return nil }
+            return NoteGraphEdge(from: from, to: to, both: edge.both)
+        }
+        return result
+    }
+}
