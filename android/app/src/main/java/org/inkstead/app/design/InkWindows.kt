@@ -126,7 +126,7 @@ fun InkAlertDialog(
     properties: DialogProperties = DialogProperties(),
 ) {
     val colors = currentSheetColors()
-    AlertDialog(
+    AlertDialog( // ink-native: dialog.json names Material 3 AlertDialog as Android's step; the app's one wrapper
         onDismissRequest = onDismissRequest,
         confirmButton = { InWindowTextScale(confirmButton) },
         modifier = modifier.comfortTint(),
@@ -199,7 +199,7 @@ private fun SheetHandle() {
         Box(
             Modifier
                 .size(width = 32.dp, height = 4.dp)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                .background(org.inkstead.inkdesign.SheetTokens.grabber(LocalInkColors.current), RoundedCornerShape(2.dp)),
         )
     }
 }
@@ -213,7 +213,7 @@ fun InkDropdownMenu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = currentSheetColors()
-    DropdownMenu(
+    DropdownMenu( // ink-native: list-menu.json names Material 3 DropdownMenu as Android's step; the app's one wrapper
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         // The modifier goes to the menu's column, which fills the menu's surface.

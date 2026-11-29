@@ -307,6 +307,16 @@ struct NotebookEditorView: View {
                 }
                 views.onUndoCopy = { [weak editor] copy in editor?.undoViewCopy(copy) }
                 views.onOpenSource = { path, pageID in openViewSource(path: path, pageID: pageID) }
+                // LRN-16: the editor's own Make cards on the view's file, beside the page or as a sheet; the views
+                // close (one panel at a time), and a cards panel already open gives way to this one.
+                views.onMakeCards = { view in
+                    guard let entry = try? model.library.item(model.notebookPath) else { return }
+                    model.flushSaves()
+                    showsViews = false
+                    Task { @MainActor in
+                        notePanel = .cards(await CardsFromNoteModel.forView(view, of: entry, service: service, library: model.library))
+                    }
+                }
                 viewsModel = views
             }
         }
