@@ -181,6 +181,16 @@ export default function cardsFromNoteTest() {
       expect(folderName(item('Top.md', 'note', ''))).assertEqual('');
     });
 
+    // LRN-16 from a note view: the view's file is a Markdown note, so it makes cards as a note does (drafts first);
+    // the deck still follows the note's own folder, not its views folder.
+    it('aNoteViewMakesCardsFromItsFile', 0, () => {
+      const view = item('Physics/Pendulum lab.views/Key points.md', 'note', 'Physics/Pendulum lab.views');
+      expect(canMakeCards(view)).assertTrue();
+      expect(noteKind(view)).assertEqual(NOTE_KIND_MARKDOWN);
+      expect(folderOfPath('Physics/Pendulum lab.ink')).assertEqual('Physics');
+      expect(folderOfPath(view.path)).assertEqual('Pendulum lab.views');
+    });
+
     it('cardsFromThisNoteTakeTheDeckNamedLikeItsFolder', 0, () => {
       // Apple #873: the deck named like the note's folder, else the first deck.
       expect(folderOfPath('Courses/Physics/Pendulum.ink')).assertEqual('Physics');

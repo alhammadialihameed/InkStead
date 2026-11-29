@@ -34,6 +34,9 @@ M2 adds the library and Markdown notes:
   (the note's own undo) until the next edit (Apple #871, Android #914).
 - PDF reader More › Listen and Make cards from this note (Apple #873; Android plans the same): sheets over the reader,
   which has no side slot. Listen reads the PDF's recognized text; Save as recording keeps it next to the PDF.
+- Make cards from this view (LRN-16 from a note view, HarmonyOS first): the Views panel's More, in a notebook and a
+  Markdown note, behind AI and its card switch. The cards panel or sheet opens on the view's file, so its text is the
+  source and the cards come as drafts first; the deck is still the one named like the note's folder.
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.
