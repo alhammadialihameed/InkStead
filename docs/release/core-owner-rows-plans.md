@@ -115,3 +115,55 @@ the index lists them (`index/api.rs` `tags`).
   - merge without duplicates
   - one undo per note
   - the index count after the rename
+
+## 7. A Color filter in search: a color on each hit (S to M, Apple #998)
+
+Search hits (`index/everywhere.rs` `SourceHit`) carry the path, source, page and snippet, but no color.
+
+- **Core:** `SourceHit.color: Option<String>` (`#RRGGBBAA`):
+  - for handwriting, the color of most of the matched word's ink: the word's `strokes` in `p-….text.json`, looked up
+    on the page;
+  - for a PDF highlight or note, the mark's color;
+  - for typed text and others, `None`.
+- **Query syntax:** `color:yellow` (the five highlight names and the pen palette's names, in English and in the app
+  language) and `color:#RRGGBB`, matched within a small distance, so a yellow from another app counts too. Hits
+  without a color drop out when the filter is on.
+- **App:** a Color chip row in the search filters (flow 5), each chip a swatch with its name (the color-blind shapes
+  of flow 8 on the highlight colors).
+- **Tests:** a page with red and blue ink, each word found with its color, and `color:red` keeping only the red word;
+  a yellow PDF highlight found by `color:yellow`.
+
+## 8. Model downloads: Pause and Resume (S, Apple #998)
+
+Downloads already go on from their `.part` file with an HTTP Range request (`speech/models.rs` `fetch`), and
+`stop_speech_model_download` keeps the part. What's missing is that a paused download is forgotten when the app
+closes: the download list lives in memory only.
+
+- **Core:**
+  - `ModelState.paused_bytes: Option<u64>`, from the `.part` file's size, so the list shows "Paused · 120 of 466 MB"
+    after a restart.
+  - `pause_model_download(id)`, the same as today's stop, named for what it does.
+  - `resume_model_download(id)`, which is `download_speech_model` and goes on from the part.
+  - Language models (AI) share `download_into`, so they get the same.
+  - A part older than the manifest's model (another version) is deleted, not resumed.
+- **Tests:** a local HTTP server that sends half and is paused, a `ModelState` read again that shows the paused
+  bytes, and a resume that sends a Range request and installs the checked file.
+
+## 9. Search across all libraries (L, Apple #998)
+
+Each library has its own index (`Library::search_all`); the app opens one library at a time.
+
+- **Core:**
+  - `search_libraries(libraries: Vec<LibraryRef>, query, limit) -> Vec<LibraryHit { library_id, library_name,
+    hit: SourceHit }>`.
+  - It opens each other library's index read-only (`attach_index` without opening its notes or sync) and runs the
+    same query.
+  - It merges by rank and caps the total. It stops early at the limit, and takes a cancel token for the next
+    keystroke.
+  - Encrypted libraries that are locked are skipped and counted (`skipped_locked`).
+- **App:** an "All libraries" scope in search. A hit from another library switches to it (the library switcher's
+  call), then opens the hit.
+- **FFI:** `search_libraries(paths, query, limit)` on a free function (no `InkLibrary` needed), and the HarmonyOS
+  twin.
+- **Tests:** two libraries with the same word, hits from both ranked together; a locked one skipped; the limit kept.
+
