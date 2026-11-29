@@ -247,7 +247,7 @@ struct MarkdownEditorView: View {
         .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
             if let viewsModel {
                 NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                    .presentationDetents([.medium, .large])
+                    .inkSheetDetents()
                     .inkThemed()
             }
         }
@@ -907,6 +907,7 @@ private struct MarkdownTitleBar: View {
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
+            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
             .accessibilityIdentifier("markdown.title")
             }
             .beforeFold()
@@ -1020,6 +1021,10 @@ private struct MarkdownTitleBar: View {
             .accessibilityIdentifier("markdown.more")
         }
         .font(.body)
+        // A bar: its glyphs and title stop growing at the largest standard size, and the Large Content Viewer names
+        // them (UI-21 item 3; HIG: Toolbars). At AX5 the icons grew past their 44 pt and squeezed the title out.
+        // The views stay a menu: `viewsAsMenu` reads the size outside this cap.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Tokens.Spacing.s3)
         // 60 high, taller when the text sizes need it.
         .frame(minHeight: 60)
@@ -1027,6 +1032,8 @@ private struct MarkdownTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("markdown.titleBar")
         .readsAIState(aiService, into: $aiState)
     }
 
@@ -1125,10 +1132,7 @@ private struct TitleBarButton<Content: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1273,10 +1277,7 @@ private struct FormattingBar: View {
             .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, 6)
             .frame(minWidth: minWidth, minHeight: 40)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(isOn ? colors.accentContainer : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
     }
 

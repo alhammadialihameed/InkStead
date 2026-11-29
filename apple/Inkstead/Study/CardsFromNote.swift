@@ -412,12 +412,14 @@ struct CardsFromNoteSheet: View {
         ToolbarItem(placement: .cancellationAction) {
             InkBarButton(action: { model.stop(); onClose() }) { Text(verbatim: SL.tr(model.step == .pick ? "Cancel" : "Close")) }
                 .accessibilityIdentifier("cards.close")
+                .largeToolbarLabel(Text(verbatim: SL.tr(model.step == .pick ? "Cancel" : "Close")))
         }
         if model.step == .pick {
             ToolbarItem(placement: .confirmationAction) {
                 InkBarButton(action: { Task { await model.make() } }) { Text(s: "Make cards") }
                     .disabled(model.note == nil || model.decks.isEmpty)
                     .accessibilityIdentifier("cards.make")
+                    .largeToolbarLabel(Text(s: "Make cards"))
             }
         }
     }
@@ -450,6 +452,6 @@ struct CardDraftEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
     }
 }

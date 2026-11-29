@@ -366,13 +366,13 @@ struct DevicesDiagram: View {
                 .frame(width: 40, height: 40)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
+                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken) // selected-edge: marks this device in the diagram, not a choice; Devices below names it "This iPad"
                 )
                 .padding(.vertical, 4)
             Text(verbatim: device.platformName)
                 .font(.caption2)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .fixedSize()
         }
     }

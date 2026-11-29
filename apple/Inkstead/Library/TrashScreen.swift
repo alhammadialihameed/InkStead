@@ -27,6 +27,7 @@ struct TrashScreen: View {
                                     InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
+                                    .accessibilityIdentifier("trash.restore")
                                     .tint(colors.accent)
                                 }
                                 .swipeActions(edge: .trailing) {
@@ -38,6 +39,7 @@ struct TrashScreen: View {
                                     InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
+                                    .accessibilityIdentifier("trash.restore")
                                     InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
@@ -157,7 +159,7 @@ private struct TrashRow: View {
                     if item.originalParent.isEmpty {
                         Text("From All notes")
                     } else {
-                        Text("From \(LibraryPath.lastComponent(item.originalParent))")
+                        Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
                     }
                     Text(verbatim: "·")
                     Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")

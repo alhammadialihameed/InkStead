@@ -211,13 +211,6 @@ struct NotebookEditorView: View {
                         .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
                 }
             }
-            // Flow 14 (AUD-23): the note's views beside the page on iPad, so the handwriting stays in sight.
-            .inspector(isPresented: Binding(get: { showsViews && !isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
-                if let viewsModel {
-                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                        .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
-                }
-            }
         }
         .background(colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
@@ -267,6 +260,9 @@ struct NotebookEditorView: View {
         }
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, onOpen: openSource)
+                // The open Duo: Ask and the other AI sheets in one half, as Settings › AI (M12h).
+                .inFoldHalf()
+                .environment(\.foldOffset, foldOffset)
                 .environment(store)
                 .inkThemed()
         }
@@ -280,6 +276,9 @@ struct NotebookEditorView: View {
                         }
                     }
             }
+            // The open Duo: the switch's row in one half, not across the hinge (M12h).
+            .inFoldHalf()
+            .environment(\.foldOffset, foldOffset)
             .environment(store)
             .inkThemed()
         }
@@ -287,12 +286,13 @@ struct NotebookEditorView: View {
         .sheet(isPresented: Binding(get: { showsViews && isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
             if let viewsModel {
                 NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                    .presentationDetents([.medium, .large])
+                    .inkSheetDetents()
                     .inkThemed()
             }
         }
         .onChange(of: showsViews) { _, open in
             guard open else { return }
+            if !isCompact { notePanel = nil }
             model.flushSaves()
             if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
                 let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
@@ -310,8 +310,16 @@ struct NotebookEditorView: View {
                 viewsModel = views
             }
         }
-        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note").
-        .noteSidePanel($notePanel, isCompact: isCompact)
+        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note"). The
+        // note's views (AUD-23) share that inspector: one column beside the page, the handwriting still in sight.
+        .noteSidePanel($notePanel, isCompact: isCompact, other: showsViews && foldOffset == nil && viewsModel != nil,
+                       onCloseOther: { showsViews = false }) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+            }
+        }
+        // One of the two at a time in that column.
+        .onChange(of: notePanel == nil) { _, closed in if !closed, !isCompact { showsViews = false } }
         // Opened once the recording card's popover has gone.
         .sheet(item: $askRecording) { ask in
             AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
@@ -813,6 +821,7 @@ private struct EditorTitleBar: View {
 
     /// The workspace tab this bar belongs to: More › Open side by side (`e2-narrow`).
     @Environment(\.workspacePane) private var pane
+    @Environment(\.foldOffset) private var foldOffset
     @State private var showsInfo = false
     @State private var showsMore = false
     /// AUD-22: what the AI switches show.
@@ -1125,7 +1134,11 @@ private struct EditorTitleBar: View {
         .sheet(isPresented: Binding(get: { showsMore && isCompact }, set: { showsMore = $0 })) {
             // Full height only (e2-phone-more): iOS 26 draws a sheet at the medium detent at about 96 %,
             // which takes the 44 pt rows under the HIG's 44 pt hit target (#284).
+            // On the open Duo the sheet spans the window: its rows in the half after the fold, not across the hinge
+            // (M12h Duo: every row centred on the hinge, a tap there did nothing).
             moreContent(asSheet: true)
+                .inFoldHalf()
+                .environment(\.foldOffset, foldOffset)
                 .presentationDetents([.large])
                 .inkThemed()
         }

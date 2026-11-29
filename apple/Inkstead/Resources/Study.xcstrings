@@ -1813,13 +1813,13 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uitgebreid"
+            "value": "Geavanceerd"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "متقدّم"
+            "value": "متقدم"
           }
         }
       }
@@ -7316,7 +7316,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ongedaan maken"
+            "value": "Herstel"
           }
         },
         "ar": {
@@ -7822,7 +7822,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "ongedaan maken"
+            "value": "herstel"
           }
         },
         "ar": {

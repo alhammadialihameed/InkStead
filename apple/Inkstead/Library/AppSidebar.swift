@@ -25,6 +25,7 @@ struct AppSidebar: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var showsTags = true
     /// Flow 1: the counts beside Pinned and All notes, from what the
@@ -152,7 +153,7 @@ struct AppSidebar: View {
                     } label: {
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(showsTags ? 90 : 0))
+                            .rotationEffect(.degrees(showsTags ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                             .foregroundStyle(colors.onSurfaceMuted)
                             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
@@ -214,6 +215,7 @@ private struct SidebarFolderRow: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
     /// The folder icon's slot grows with the text, so it never covers the name.
     @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 22
     @State private var isExpanded = false
@@ -229,7 +231,7 @@ private struct SidebarFolderRow: View {
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
@@ -271,10 +273,9 @@ private struct SidebarFolderRow: View {
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(isTargeted ? colors.accentContainer : (isSelected ? colors.surfaceRaised : Color.clear))
-            )
+            // A drop target shows the selected look: fill and accent edge (DS-1).
+            .inkSelected(isTargeted, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: isSelected ? colors.surfaceRaised : Color.clear)
             // Dropping items on a sidebar folder moves them (UI-01).
             .dropDestination(for: String.self) { paths, _ in
                 var moved = false
@@ -300,6 +301,7 @@ private struct SidebarTagRow: View {
     let onSelect: (SidebarSelection) -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var isExpanded = false
 
     private var isSelected: Bool { selection == .tag(node.tag) }
@@ -312,7 +314,7 @@ private struct SidebarTagRow: View {
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? PlacesBidi.openDisclosure(layoutDirection) : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())

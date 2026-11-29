@@ -171,17 +171,47 @@ final class AccessibilityUITests: XCTestCase {
         _ app: XCUIApplication, _ screen: String,
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
         detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
-        contrastMeasured: Set<String> = [], into issues: inout [String]
+        contrastMeasured: Set<String> = [], barsCapText: Bool = false, into issues: inout [String]
     ) {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
+        let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
+        // The keyboard's suggestion bar (iPhone: three 134 x 44 cells, iPad: 166 x 42) is the system's, unlabeled
+        // while it has no suggestions (b11, Ask during the recording).
+        // With a hardware keyboard the iPad shows only that bar, at the window's foot, and no keyboard (b11c iPad,
+        // Arabic: three 166 x 42 cells at y 751 in an 820 pt window): the foot, while a field has the keyboard.
+        let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch.frame
+        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists
+        let keyboardArea: CGRect? = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60)
+            : typing ? CGRect(x: window.minX, y: window.maxY - 100, width: window.width, height: 100) : nil
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
                 let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
                 if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
                 if !detectingTextOutsideElements, issue.auditType == .elementDetection, element == nil { return true }
+                // A sheet's navigation bar doesn't grow: its title and buttons stop growing and end in "…", and a
+                // long press shows a button whole in the Large Content Viewer (design/accessibility.md, HIG: Toolbars).
+                if issue.auditType == .dynamicType || issue.auditType == .textClipped, let frame = element?.frame,
+                   bars.contains(where: { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }) {
+                    print("[\(screen)] \(issue.auditType) skipped, in a navigation bar: '\(element?.label ?? "")' \(frame)")
+                    return true
+                }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
+                // Texts the audit calls clipped that are whole on screen at the audit, checked by hand (b11c iPhone,
+                // largest text: screenshots at audit time in b11c-fails/iPhone-largest). Each wraps with fixedSize;
+                // only these ids, and only when the frame is inside the window.
+                if issue.auditType == .textClipped, let element, Self.wholeByHand.contains(element.id),
+                   window.contains(element.frame) {
+                    print("[\(screen)] text clipped skipped, whole on screen (checked by hand): '\(element.id)' \(element.frame)")
+                    return true
+                }
+                if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
+                   let keyboardArea, keyboardArea.intersects(element.frame) {
+                    print("[\(screen)] description skipped, the keyboard's bar: \(element.frame)")
+                    return true
+                }
                 // Contrast is measured on what is on screen: text cut off by
                 // the edge of a list, or under a bar's scroll edge effect,
                 // reads as low contrast. Scrolled into view it passes.
@@ -203,6 +233,11 @@ final class AccessibilityUITests: XCTestCase {
         }
         issues += found
     }
+
+    /// Texts that wrap whole but that the audit reads as clipped (b11c iPhone, largest text, en and ar).
+    private static let wholeByHand: Set<String> = [
+        "listen.title", "listen.conversation.title", "listen.conversation.detail", "views.empty", "askRec.footer",
+    ]
 
     /// Everything but the text size checks, which belong to the largest size.
     private static let defaultSize: XCUIAccessibilityAuditType =
@@ -304,9 +339,19 @@ extension AccessibilityUITests {
         let types: XCUIAccessibilityAuditType = largest ? Self.defaultSize.union([.dynamicType, .textClipped]) : Self.defaultSize
         let size = (largest ? "largest text, " : "") + language
         var issues: [String] = []
-        func check(_ screen: String) {
+        func check(_ screen: String, settling sheet: XCUIElement? = nil) {
             Thread.sleep(forTimeInterval: 0.5)
-            audit(app, "\(screen) (\(size))", types: types, into: &issues)
+            // Until the sheet has stopped: mid-slide its text reads as clipped (b11 iPhone: Listen and Views at the
+            // largest text, though each text wraps whole), as Sources' row read as low contrast (M12f).
+            if let sheet {
+                var last = sheet.frame
+                for _ in 0..<10 {
+                    Thread.sleep(forTimeInterval: 0.2)
+                    if sheet.frame == last { break }
+                    last = sheet.frame
+                }
+            }
+            audit(app, "\(screen) (\(size))", types: types, barsCapText: true, into: &issues)
         }
         m12TurnOnAI(app)
 
@@ -326,8 +371,9 @@ extension AccessibilityUITests {
         more.tap()
         if app.buttons["editor.listen"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["editor.listen"].firstMatch.tap()
-            if app.descendants(matching: .any)["listen.panel"].firstMatch.waitForExistence(timeout: 5) {
-                check("Listen")
+            let panel = app.descendants(matching: .any)["listen.panel"].firstMatch
+            if panel.waitForExistence(timeout: 5) {
+                check("Listen", settling: panel)
                 app.buttons["listen.close"].firstMatch.tap()
             }
         } else {
@@ -346,8 +392,9 @@ extension AccessibilityUITests {
         let views = app.buttons["editor.views"].firstMatch
         if views.waitForExistence(timeout: 5) {
             views.tap()
-            if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
-                check("Views")
+            let panel = app.descendants(matching: .any)["views.panel"].firstMatch
+            if panel.waitForExistence(timeout: 5) {
+                check("Views", settling: panel)
                 let sources = app.buttons["views.sourcesButton"].firstMatch
                 if sources.exists {
                     sources.tap()
@@ -403,8 +450,9 @@ extension AccessibilityUITests {
             let mdViews = app.buttons["markdown.views"].firstMatch
             if mdViews.waitForExistence(timeout: 10) {
                 mdViews.tap()
-                if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
-                    check("Markdown views")
+                let panel = app.descendants(matching: .any)["views.panel"].firstMatch
+                if panel.waitForExistence(timeout: 5) {
+                    check("Markdown views", settling: panel)
                     app.buttons["views.close"].firstMatch.tap()
                 }
             }
@@ -486,23 +534,33 @@ extension AccessibilityUITests {
             settings.tap()
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
-        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
-        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists {
-            // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
+        // The sheet's own bar (the library's bars under the sheet are in the tree too): its first button is Back.
+        func backToGroups() {
             let back = app.navigationBars.containing(.button, identifier: "settings.done").firstMatch.buttons.element(boundBy: 0)
             if back.exists, back.isHittable, back.identifier != "settings.done" { back.tap() }
             _ = groups.firstMatch.waitForExistence(timeout: 5)
         }
+        // A group page open instead of the list (the sheet turned to one column at this size): back to the list.
+        if !groups.firstMatch.waitForExistence(timeout: 5), done.exists { backToGroups() }
         for _ in 0..<12 where !(group.exists && group.isHittable) {
-            // A row on screen: the list's first match scrolls off after one swipe, and a swipe on it then moves
-            // nothing (M12d iPhone, largest text: "settings.group.audio" never reached).
-            if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
+            // A group page opened by the last drag (it began on a row): back to the list.
+            if !groups.firstMatch.exists, done.exists { backToGroups() }
+            // A press, then a slow drag, on the list that holds the groups, not a swipe on a row: on the iPad at the
+            // largest text a slow swipe on the last row on screen (PDF and ePub) opened that group, and the list was
+            // gone (M12h iPad: "settings.group.audio" never reached). A row on screen still marks where the list is
+            // (M12d iPhone: the list's first match had scrolled off).
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+            if list.exists, list.frame.height > 0 {
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            } else if let anchor = groups.allElementsBoundByIndex.last(where: { $0.isHittable }) {
                 anchor.swipeUp(velocity: .slow)
             } else {
                 app.swipeUp(velocity: .slow)
             }
             _ = group.waitForExistence(timeout: 1)
         }
+        if !groups.firstMatch.exists, done.exists { backToGroups() }
         group.tap()
         let ai = app.buttons["settings.ai"].firstMatch
         for _ in 0..<8 where !(ai.exists && ai.isHittable) {

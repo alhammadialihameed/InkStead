@@ -91,6 +91,7 @@ public struct InkTextField: View {
             if !labelHidden {
                 HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s1) {
                     label.font(.subheadline.weight(.semibold)).foregroundStyle(look.label)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let optional {
                         optional.font(.subheadline).foregroundStyle(look.hint)
                     }

@@ -129,7 +129,7 @@ private struct CloudChip: View {
                     Text(verbatim: service.name)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(isAvailable ? colors.onSurface : colors.onSurfaceDisabled)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 } icon: {
                     Image(systemName: service.transport.symbol)
                         .font(.caption)

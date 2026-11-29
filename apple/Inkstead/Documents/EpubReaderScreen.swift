@@ -621,7 +621,8 @@ struct EpubReaderView: View {
         EpubContentsPanel(model: model, tab: $contentsTab, onSearch: openSearch) {
             withInkAnimation(Tokens.Motion.panel) { showsContents = false }
         }
-        .frame(width: 360)
+        // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
+        .frame(width: typeSize.isAccessibilitySize ? 460 : 360)
         .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
     }
     private var chrome: Color { model.pageTheme.background }
@@ -1062,7 +1063,9 @@ struct EpubReaderView: View {
         let progression = model.position?.progression ?? 0
         return VStack(spacing: Tokens.Spacing.s2) {
             GeometryReader { proxy in
-                ZStack(alignment: .leading) {
+                // Drawn and read in screen points, so the book's direction decides once: an Arabic book fills from
+                // the right, a left-to-right book from the left, in any app language (UI-08.6).
+                ZStack(alignment: model.isRightToLeft ? .trailing : .leading) {
                     Capsule().fill(ink.opacity(0.12))
                     Capsule().fill(colors.accent)
                         .frame(width: max(0, proxy.size.width * progression))
@@ -1078,6 +1081,7 @@ struct EpubReaderView: View {
                         }
                 )
             }
+            .environment(\.layoutDirection, .leftToRight)
             .frame(height: 20)
             .accessibilityElement()
             .accessibilityLabel(Text("Reading progress"))

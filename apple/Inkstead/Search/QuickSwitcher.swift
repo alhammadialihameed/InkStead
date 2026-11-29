@@ -137,13 +137,13 @@ private struct SwitcherRow: View {
                 .frame(width: 24)
             Text(verbatim: entry.shownName)
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: Tokens.Spacing.s2)
             if !entry.parent.isEmpty {
                 Text(verbatim: entry.parent.split(separator: "/").joined(separator: " › "))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .truncationMode(.head)
             }
         }
