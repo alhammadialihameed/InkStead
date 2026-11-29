@@ -52,6 +52,11 @@ fun InkSlider(
     hint: String? = null,
     enabled: Boolean = true,
     onValueEnd: ((Float) -> Unit)? = null,
+    /**
+     * False where the screen shows the label and value itself, beside the bar (the replay timeline, text size): the
+     * bar alone then, [label] and [valueText] still read with it, and [modifier] (a test tag, a weight) on the bar.
+     */
+    showLabel: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
@@ -76,12 +81,7 @@ fun InkSlider(
         disabledInactiveTickColor = SliderTokens.fillDisabled(ink),
     )
     val muted = if (enabled) SliderTokens.value(ink) else SliderTokens.labelDisabled(ink)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Read once, with the slider.
-        SideOrUnder(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) SliderTokens.label(ink) else SliderTokens.labelDisabled(ink))
-            Text(valueText, style = MaterialTheme.typography.bodyLarge, color = muted)
-        }
+    val bar: @Composable (Modifier) -> Unit = { barModifier ->
         Slider(
             value = shown,
             onValueChange = { next ->
@@ -111,7 +111,7 @@ fun InkSlider(
                     thumbSize = DpSize(4.dp, 48.dp),
                 )
             },
-            modifier = Modifier
+            modifier = barModifier
                 .fillMaxWidth()
                 .inkFocusRing(interactions, SliderTokens.focus(ink), corner = 12.dp)
                 .semantics {
@@ -119,6 +119,20 @@ fun InkSlider(
                     stateDescription = valueText
                 },
         )
+    }
+    if (!showLabel && hint == null) {
+        bar(modifier)
+        return
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Read once, with the slider.
+        if (showLabel) {
+            SideOrUnder(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) SliderTokens.label(ink) else SliderTokens.labelDisabled(ink))
+                Text(valueText, style = MaterialTheme.typography.bodyLarge, color = muted)
+            }
+        }
+        bar(Modifier)
         if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = muted)
     }
 }
