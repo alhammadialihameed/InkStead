@@ -110,3 +110,101 @@ Tests per part:
 - PNGs only for the chosen pages
 - an estimate within a few percent of the written file
 - an archive that imports as the same notebook, with and without recordings and named history
+
+## 5. A PDF document's export (flow 4), the same API family as plan 1
+
+Apple's flow 4 (#986) builds Pages and File name in the app. Include, Extra margins and Add searchable text change
+what the core draws, and `InkDocument.export_pdf(dest, flatten)` (`document/mod.rs:1331`) takes no options. This
+is plan 1 for documents: one options record beside the notebook's.
+
+```rust
+pub enum MarginExport { Keep, Fit, LeaveOut }
+pub struct DocumentExportOptions {
+    pub pages: Vec<u32>,          // 0-based, in order; empty for all (the app works out the chapter, With notes, Range…)
+    pub highlights: bool,         // highlights, underlines, strike-throughs and their notes; default true
+    pub ink: bool,                // the strokes written on the pages; default true
+    pub inserted_pages: bool,     // pages added in Inkstead; default true
+    pub notes_appendix: bool,     // the notes again at the end, each with its page and highlighted text; default false
+    pub margins: MarginExport,    // Keep (as today: the page grows), Fit (page and margin scaled to the page's size),
+                                  // LeaveOut (the margin and the ink in it dropped); default Keep
+    pub searchable_text: bool,    // scanned pages get the recognized words as invisible text; default false
+    pub flatten: bool,            // as today
+}
+impl Document { pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExportOptions) -> Result<()>; }
+```
+
+- **Include:** `export_request` builds the `ExportPage` list from the document's ink and marks today. The flags filter
+  marks, strokes and the inserted pages (`page_of_ink_id`) before it is written. `pages` picks and orders the pages
+  through PDFium's page import into a new document, so the original is never changed.
+- **Notes appendix:** after the last page, pages from the core's text PDF writer (`pdf::text_pdf`, the note export's).
+  Each note gets its page number, the highlighted text quoted, and the note.
+- **Extra margins:** `Fit` draws each page as a form XObject scaled into the original media box, with its margin
+  (DOC-05). `LeaveOut` writes the page without the margin and clips the ink at the page edge.
+- **Searchable text:** the words of `ocr_path(file)` (`OcrFile`, page by page, the scan bar's recognition) written as
+  text objects in render mode 3 through PDFium (`FPDFPageObj_NewTextObj`, `FPDFText_SetText`), on scanned pages only.
+  Pages with their own text keep it. This is the document twin of plan 1's `recognized_text`.
+- **Protect with a password:** Apple sets it with PDFKit. PDFium can't write encryption, so for Android and HarmonyOS
+  the core would need its own AES-256 writer (a PDF 2.0 security handler over the finished bytes). That's L, and a
+  separate item, so it is left out here.
+- **FFI:** a `DocumentExportOptions` record (margins as an enum), `export_pdf_with(dest, options)` on `InkDocument`,
+  and `exportPdfWith` on HarmonyOS. `export_pdf(dest, flatten)` stays.
+- **Tests:**
+  - each flag on a fixture PDF with a highlight, a note, ink and an inserted page
+  - the appendix text
+  - Fit keeping the media box
+  - LeaveOut dropping the margin's ink
+  - invisible words found by the core's own text extraction on a scanned page
+- **Size:** M, the searchable text included.
+
+## 6. Office documents as a Markdown note
+
+`import_office(source, parent)` (`document/mod.rs:477`) reads the file (`office::read_office`) and always writes a PDF.
+
+- **Core:** `import_office_as(source, parent, target: OfficeTarget { Pdf, Markdown })`. Markdown is built from the
+  same reading: headings, paragraphs with bold and italic, lists (nested), tables as Markdown tables (merged cells
+  repeated), and pictures written to the note's attachments folder as `![[picture.png]]`. A file that has nothing
+  but pictures stays a PDF. The PDF path keeps today's code.
+- **FFI:** `import_office_as(source, parent, target)`; HarmonyOS `importOfficeAs`.
+- **Tests:** a .docx with two heading levels, a nested list, a table and a picture; a .pptx as one heading per slide.
+- **Size:** M.
+
+## 7. "Already here": find_same_file for Import a copy
+
+- **Core:** `find_same_file(source_path) -> Vec<LibraryItem>`.
+  1. Candidates are items of the same size (the index has every file's size).
+  2. Then it streams a BLAKE3 hash of the source and of each candidate. `blake3` is MIT/Apache-2.0; `sha2` is already
+     in the lock file if a new crate isn't wanted.
+  3. The hash is kept in the index by path and mtime, so the next lookup is quick.
+  4. The library is searched with the same name first, so the common case (the same download again) is one hash.
+- **App:** before `importFile`, "“Mechanics.pdf” is already here" with Open it and Import a copy (flow 1's import
+  code, coordinated with that session).
+- **FFI:** `find_same_file(source_path) -> Vec<LibraryItem>`; HarmonyOS `findSameFile`.
+- **Tests:** a byte-identical copy under another name is found; the same name with other bytes isn't; a second
+  lookup uses the stored hash.
+- **Size:** S to M.
+
+## 8. Another app's PDF annotations: Take over
+
+A PDF from Goodnotes, Acrobat or Preview carries its own annotations. Inkstead shows them as part of the page, but
+can't edit them.
+
+- **Core, reading:** `foreign_annotations(page) -> Vec<ForeignAnnot>` through PDFium (`FPDFPage_GetAnnotCount`,
+  `FPDFPage_GetAnnot`, subtype, `QuadPoints`, `InkList`, color, contents, author). It covers Highlight, Underline,
+  StrikeOut, Ink, Text (sticky note) and FreeText. Others are listed as "kept as they are".
+- **Core, taking over:** `take_over_annotations(pages: Option<Vec<u32>>) -> TakeOverReport`.
+  - Text marks become Inkstead marks (the same kinds and colors, the note kept).
+  - Ink becomes strokes on a layer named after the app.
+  - Notes become margin notes.
+  - The originals are hidden in Inkstead's view and dropped from Inkstead's exports, but stay in the file, so
+    another app still sees them.
+  - Each page is one undo step.
+  - "Ask again for other pages" is the app's: it remembers the pages already answered.
+- **FFI:** `foreign_annotations(page)` and `take_over_annotations(pages)`, plus the HarmonyOS twins.
+- **Tests:** a fixture PDF with one of each kind (written by the test through PDFium's annotation API); the counts
+  in the report; the marks and strokes made; the original untouched on disk.
+- **Size:** L.
+
+## Order after plans 1–3
+
+5 (it shares plan 1's ideas and unblocks flow 4's three rows), then 7 (small), then 6, then 8. Plan 4 (the
+`.inkstead` archive) stays after them unless the coordinator moves it.
