@@ -11,6 +11,7 @@ import libraryFlowTest from './LibraryFlow.test';
 import liveMathTest from './LiveMath.test';
 import markdownFlowTest from './MarkdownFlow.test';
 import pageChangeBuildsTest from './PageChangeBuilds.test';
+import ownerRowsSettingsTest from './OwnerRowsSettings.test';
 import pageMenuTest from './PageMenu.test';
 import pdfFlowTest from './PdfFlow.test';
 import penWritingTest from './PenWriting.test';
@@ -47,4 +48,5 @@ export default function testsuite() {
   settingsFirstRunFlowTest();
   syncSmartNotesFlowTest();
   scanFlowTest();
+  ownerRowsSettingsTest();
 }
