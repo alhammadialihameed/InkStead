@@ -337,7 +337,7 @@ fn handwriting_becomes_a_notebook_next_to_its_note() {
 /// in; with `INKSTEAD_ONENOTE_OUT` the handwriting is drawn there as PNG.
 /// `cargo test -- --ignored onenote_samples --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "local samples: needs INKSTEAD_ONENOTE_SAMPLES (files not in the repository)"]
 fn onenote_samples() {
     let Ok(samples) = std::env::var("INKSTEAD_ONENOTE_SAMPLES") else {
         return;

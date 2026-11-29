@@ -20,6 +20,7 @@ import {
   scanPathLine, ScanPage, ScanPoint, SCAN_FILTERS, selectionAfterDelete, usableQuad, wholeQuad
 } from './ScanModel';
 import { canRecognize } from './ScanOcr';
+import { ScanSamples } from './ScanSamples';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
@@ -90,6 +91,12 @@ export struct ScanView {
     if (this.target !== undefined) {
       this.dest = 'notebook';
       this.insertAt = this.target.current >= this.target.pageCount - 1 ? 'end' : 'after';
+    }
+    // A device test's pictures (ScanSamples) instead of the camera: straight to Review.
+    const samples = ScanSamples.take();
+    if (samples.length > 0) {
+      this.phase = 'review';
+      this.scanned(0, samples);
     }
   }
 

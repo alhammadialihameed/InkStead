@@ -1390,6 +1390,7 @@ export struct PdfReader {
           .overlay(highlightShape(i, this.colorBlind))
           .onClick(() => pick(color))
           .accessibilityText($r('app.string.doc_highlight_color', i + 1))
+          .id(`highlight-${i}`)
       }, (color: string) => color)
     }
   }
