@@ -614,10 +614,6 @@ private fun AppFrameBody(
         // Clearing the pending link restarts this effect, which would cancel the saving, so it
         // runs in the frame's scope.
         scope.launch {
-<<<<<<< HEAD
-            launch { snackbar.showSnackbar(uiResources.getString(R.string.doc_saving_web_page)) }
-            val result = runCatching { WebClipper.save(context, repository, url) }
-=======
             // DOC-16: "Save this web page" asks note or PDF, unless the person said to remember the choice.
             val remembered = org.inkstead.app.document.WebSaveChoice.remembered(context)
             if (remembered == null) {
@@ -625,7 +621,7 @@ private fun AppFrameBody(
                 org.inkstead.app.document.WebPageAsk.open(url)
                 return@launch
             }
-            launch { snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page)) }
+            launch { snackbar.showSnackbar(uiResources.getString(R.string.doc_saving_web_page)) }
             val result = runCatching {
                 if (remembered == org.inkstead.app.document.WebSaveChoice.Note) {
                     org.inkstead.app.document.WebNoteSaver.saveAsNote(repository, url)
@@ -633,7 +629,6 @@ private fun AppFrameBody(
                     WebClipper.save(context, repository, url)
                 }
             }
->>>>>>> origin/android/doc16-web-note
             // Off the disk only now that the save has finished; the next link's turn comes.
             PendingShare.done(url)
             result
@@ -641,21 +636,18 @@ private fun AppFrameBody(
                     repository.changed()
                     open(saved)
                 }
-<<<<<<< HEAD
-                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed)) }
-=======
                 .onFailure { e ->
                     when (org.inkstead.app.document.WebNoteText.failure(e.message.orEmpty())) {
                         // No connection: the link is kept and saved as a note once the app is back.
                         org.inkstead.app.document.WebNoteText.Failure.Offline -> if (remembered == org.inkstead.app.document.WebSaveChoice.Note) {
                             org.inkstead.app.document.WebNoteSaver.keepForLater(repository, url)
-                            snackbar.showSnackbar(context.getString(R.string.web_offline_kept))
+                            snackbar.showSnackbar(uiResources.getString(R.string.web_offline_kept))
                         } else {
-                            snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed))
+                            snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed))
                         }
                         // No readable part: the sheet offers Save as PDF.
                         org.inkstead.app.document.WebNoteText.Failure.NoReadablePart -> org.inkstead.app.document.WebPageAsk.open(url)
-                        else -> snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed))
+                        else -> snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed))
                     }
                 }
         }
@@ -680,8 +672,7 @@ private fun AppFrameBody(
         val saved = org.inkstead.app.document.WebNoteSaver.savePending(repository)
         if (saved > 0) {
             repository.changed()
-            snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.web_pending_saved, saved, saved))
->>>>>>> origin/android/doc16-web-note
+            snackbar.showSnackbar(uiResources.getQuantityString(R.plurals.web_pending_saved, saved, saved))
         }
     }
 

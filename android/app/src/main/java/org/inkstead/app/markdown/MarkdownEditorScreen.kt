@@ -250,13 +250,7 @@ private fun NoteEditor(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-<<<<<<< HEAD
-<<<<<<< HEAD
     val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-=======
->>>>>>> origin/android/doc16-web-note
-=======
->>>>>>> origin/android/markdown-views
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -507,7 +501,6 @@ private fun NoteEditor(
         value = next
     }
 
-<<<<<<< HEAD
     // UI-28: Look up, Translate and Search the web in the text's menu; a translation may replace the selection, which
     // is the person's own text. Search the web asks first.
     var selectionTool by remember { mutableStateOf<SelectionToolCall?>(null) }
@@ -515,7 +508,8 @@ private fun NoteEditor(
     val toolsMenu = Modifier.selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
         val at = value
         selectionTool = SelectionToolCall(kind, text) { translated -> onValueChange(SelectionText.replaced(at, translated)) }
-=======
+    }
+
     // DOC-16 (f4-m12 "Web page as a note"): "Refresh from the web" on a note saved from a web page; the page is
     // fetched again only on that tap and compared before anything changes.
     var refreshingWeb by remember { mutableStateOf(false) }
@@ -545,7 +539,6 @@ private fun NoteEditor(
         if (!session.setTextInParts(merged)) return
         val t = session.text
         value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
->>>>>>> origin/android/doc16-web-note
     }
 
     /**
@@ -733,11 +726,8 @@ private fun NoteEditor(
     var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
     BackHandler {
         when {
-<<<<<<< HEAD
             viewsOpen -> viewsOpen = false
-=======
             noteSide != null -> noteSide = null
->>>>>>> origin/android/side-panel-entries
             infoOpen -> infoOpen = false
             outlineOpen -> outlineOpen = false
             else -> navigation.onBack()
@@ -773,7 +763,6 @@ private fun NoteEditor(
 
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
-<<<<<<< HEAD
     // AUD-23 (provisional, not on a board: as the notebook has them): the note's views beside the text on a tablet,
     // a sheet on a phone. Note info and the views share the place beside the text: opening one closes the other.
     val noteViews = remember(aiSheets, path) { aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, repository.library, path) } }
@@ -803,9 +792,10 @@ private fun NoteEditor(
         session.saveNow()
         viewsOpen = false
         navigation.onOpenPath(sourcePath, null)
-=======
+    }
     fun openSide(side: org.inkstead.app.study.NoteSide) {
         infoOpen = false
+        viewsOpen = false
         noteSide = side
     }
 
@@ -841,7 +831,6 @@ private fun NoteEditor(
             val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
             openSide(org.inkstead.app.study.NoteSide.Cards(org.inkstead.app.study.CardsFromNoteModel(service, repository, org.inkstead.app.study.cardDecks(repository), key, note = item, startAtOnce = true)))
         }
->>>>>>> origin/android/side-panel-entries
     }
 
     val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
@@ -940,11 +929,8 @@ private fun NoteEditor(
                 onOutline = { outlineOpen = !outlineOpen },
                 onInfo = {
                     infoOpen = !infoOpen
-<<<<<<< HEAD
                     if (infoOpen) viewsOpen = false
-=======
                     if (infoOpen) noteSide = null
->>>>>>> origin/android/side-panel-entries
                 },
                 onUndo = ::undo,
                 onRedo = ::redo,
@@ -978,6 +964,7 @@ private fun NoteEditor(
                             if (viewsOpen) {
                                 session.saveNow()
                                 infoOpen = false
+                                noteSide = null
                             }
                         }
                     }
@@ -1290,7 +1277,6 @@ private fun NoteEditor(
                         )
                     }
                 }
-<<<<<<< HEAD
                 if (wide && viewsOpen && noteViews != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     org.inkstead.app.ai.NoteViewsPanel(
@@ -1302,11 +1288,10 @@ private fun NoteEditor(
                         onOpenSource = { ref -> openViewSource(ref.path) },
                         show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
                     )
-=======
+                }
                 noteSide?.takeIf { wide }?.let { side ->
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
->>>>>>> origin/android/side-panel-entries
                 }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
@@ -1335,9 +1320,7 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
-<<<<<<< HEAD
         SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
-=======
         webRefresh?.let { refresh ->
             WebNoteChangesSheet(
                 savedOn = WebNoteText.saved(value.text),
@@ -1350,7 +1333,6 @@ private fun NoteEditor(
                 },
             )
         }
->>>>>>> origin/android/doc16-web-note
 
         if (showsHistory) {
             VersionHistoryDialog(
@@ -1436,7 +1418,6 @@ private fun NoteEditor(
                 OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
         }
-<<<<<<< HEAD
         if (!wide && viewsOpen && noteViews != null) {
             org.inkstead.app.ai.NoteViewsPanel(
                 noteViews,
@@ -1446,10 +1427,9 @@ private fun NoteEditor(
                 onOpenSource = { ref -> openViewSource(ref.path) },
                 show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
             )
-=======
+        }
         noteSide?.takeIf { !wide }?.let { side ->
             org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
->>>>>>> origin/android/side-panel-entries
         }
         if (!wide && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).
