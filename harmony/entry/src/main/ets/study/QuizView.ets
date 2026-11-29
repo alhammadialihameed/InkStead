@@ -2,7 +2,9 @@
 
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
-import { fileIo as fs, picker } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
+import { systemShare } from '@kit.ShareKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeckCount, LibraryItem, Quiz, QuizAnswer, QuizOptions, QuizQuestion } from 'libinkstead_ohos.so';
@@ -20,11 +22,12 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
 import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from './QuizModel';
 import { defaultQuizOptions, Study } from './StudyCore';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
-import { inkDialog, inkMenu } from '../design/SheetStyle';
+import { inkDialog, inkMenu, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
+import { solidMix } from '../design/ColorMix';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -75,6 +78,8 @@ export function quizTitle(context: common.Context, quiz: Quiz): string {
 export struct QuizSetup {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop decks: DeckCount[] = [];
+  /** The list of decks and notes to quiz from, opened from the From button. */
+  @State sourceMenuShown: boolean = false;
   @State source: QuizSource = new QuizSource('', '', '');
   @State files: LibraryItem[] = [];
   @State options: QuizOptions = defaultQuizOptions();
@@ -101,23 +106,24 @@ export struct QuizSetup {
   build() {
     Column() {
       Row() {
-        Button($r('app.string.study_cancel'), { type: ButtonType.Normal })
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.onCancel())
+        InkButton({
+          label: $r('app.string.study_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.onCancel()
+        })
         Text($r('app.string.study_quiz'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
-        Button($r('app.string.study_quiz_start'), { type: ButtonType.Normal })
-          .fontColor(this.c().accent)
-          .fontWeight(FontWeights.headline)
-          .backgroundColor(Color.Transparent)
-          .enabled(this.options.kinds.length > 0)
-          .onClick(() => this.start())
-          .id('quizStart')
+        InkButton({
+          label: $r('app.string.study_quiz_start'),
+          variant: InkButtonVariant.QUIET,
+          available: this.options.kinds.length > 0,
+          controlId: 'quizStart',
+          onTap: () => this.start()
+        })
       }
       .width('100%')
       .padding(edges(Spacing.s2, Spacing.s2, Spacing.s2, Spacing.s2))
@@ -126,26 +132,24 @@ export struct QuizSetup {
       Scroll() {
         Column({ space: Spacing.s4 }) {
           this.label($r('app.string.study_quiz_from'))
-          Button() {
-            Row({ space: Spacing.s2 }) {
-              Text(this.sourceLabel())
-                .fontSize(TypeSize.body)
-                .fontColor(this.c().onSurface)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .layoutWeight(1)
-              InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 18 })
-            }
-            .width('100%')
+          // The deck or note the quiz comes from; a tap opens the list to pick another.
+          Column() {
+            InkButton({
+              label: this.sourceLabel(),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'quizSource',
+              onTap: () => {
+                this.sourceMenuShown = true;
+              }
+            })
           }
-          .type(ButtonType.Normal)
           .width('100%')
-          .height(Size.hitTarget)
-          .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .bindMenu(this.sourceMenu(), inkMenu())
-          .id('quizSource')
+          .bindMenu(this.sourceMenuShown, this.sourceMenu(), inkMenu({
+            onDisappear: () => {
+              this.sourceMenuShown = false;
+            }
+          }))
 
           this.label($r('app.string.study_quiz_questions'))
           Row({ space: Spacing.s3 }) {
@@ -177,14 +181,12 @@ export struct QuizSetup {
           this.label($r('app.string.study_quiz_time_limit'))
           Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
             ForEach(LIMITS, (m: number) => {
-              Button(m === 0 ? $r('app.string.study_quiz_no_limit') : $r('app.string.study_quiz_minutes', m),
-                { type: ButtonType.Capsule })
-                .height(36)
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.options.timeLimit === m * 60 ? this.c().onAccentContainer : this.c().onSurface)
-                .backgroundColor(this.options.timeLimit === m * 60 ? this.c().accentContainer : this.c().surfaceSunken)
-                .onClick(() => this.setLimit(m * 60))
-                .id(`quizLimit:${m}`)
+              InkButton({
+                label: m === 0 ? $r('app.string.study_quiz_no_limit') : $r('app.string.study_quiz_minutes', m),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: `quizLimit:${m}`,
+                onTap: () => this.setLimit(m * 60)
+              })
             }, (m: number) => `${m}:${this.options.timeLimit}`)
           }
 
@@ -228,14 +230,13 @@ export struct QuizSetup {
 
   @Builder
   stepButton(text: string, enabled: boolean, action: () => void) {
-    Button(text, { type: ButtonType.Circle })
+    InkButton({
+      label: text,
+      variant: InkButtonVariant.SECONDARY,
+      available: enabled,
+      onTap: action
+    })
       .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .fontSize(TypeSize.title)
-      .fontColor(enabled ? this.c().onSurface : this.c().outlineStrong)
-      .backgroundColor(this.c().surfaceSunken)
-      .enabled(enabled)
-      .onClick(action)
   }
 
   @Builder
@@ -373,6 +374,36 @@ export function confirmQuizClose(context: common.Context, model: QuizModel, colo
   });
 }
 
+/** A quiz as one HTML file in the cache, handed to the system share sheet. */
+function shareHtml(context: common.UIAbilityContext, name: string, html: string): void {
+  try {
+    const dir = `${context.cacheDir}/quiz-export`;
+    if (!fs.accessSync(dir)) {
+      fs.mkdirSync(dir);
+    }
+    const path = `${dir}/${name.replace(/[\/\\:]/g, '-')}.html`;
+    const f = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(f.fd, html);
+    } finally {
+      fs.closeSync(f);
+    }
+    const data = new systemShare.SharedData({
+      utd: utd.UniformDataType.HTML,
+      uri: fileUri.getUriFromPath(path),
+      title: `${name}.html`
+    });
+    new systemShare.ShareController(data).show(context, {
+      selectionMode: systemShare.SelectionMode.SINGLE,
+      previewMode: systemShare.SharePreviewMode.DEFAULT
+    }).catch(() => {
+      inkToast({ message: str(context, $r('app.string.toast_failed')), duration: Motion.toastHold });
+    });
+  } catch (e) {
+    inkToast({ message: errorText(e), duration: Motion.toastHold });
+  }
+}
+
 /** A quiz as one HTML file, saved where the person picks; false when cancelled or failed. */
 async function saveHtml(context: common.UIAbilityContext, name: string, html: string): Promise<boolean> {
   const options = new picker.DocumentSaveOptions();
@@ -428,15 +459,12 @@ export struct QuizRun {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_close'))
-        .onClick(() => this.askClose())
-        .id('quizClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.study_close'),
+          controlId: 'quizClose',
+          onTap: () => this.askClose()
+        })
 
         Column() {
           Text($r('app.string.study_quiz')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
@@ -605,7 +633,7 @@ export struct QuizRun {
     .layoutWeight(inRow ? 1 : 0)
     .width(inRow ? undefined : '100%')
     .padding(Spacing.s4)
-    .backgroundColor(this.optionState(index, right).length > 0 ? withAlpha(this.optionState(index, right), 0.15) :
+    .backgroundColor(this.optionState(index, right).length > 0 ? solidMix(this.optionState(index, right), this.c().surfaceRaised, 0.15) :
       this.c().surfaceRaised)
     .border({
       width: this.optionState(index, right).length > 0 || this.model.chosen === index ? 2 : 1,
@@ -622,9 +650,9 @@ export struct QuizRun {
       return '';
     }
     if (right) {
-      return StudyColors.GOOD;
+      return StudyColors.of(this.c()).good;
     }
-    return this.model.chosen === index ? StudyColors.AGAIN : '';
+    return this.model.chosen === index ? StudyColors.of(this.c()).again : '';
   }
 
   @Builder
@@ -645,10 +673,10 @@ export struct QuizRun {
     }
     .width('100%')
     .padding(Spacing.s3)
-    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised)
+    .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised) // selected-edge: accent edge below
     .border({
-      width: selected ? 2 : 1,
-      color: wrong ? StudyColors.AGAIN : (selected ? this.c().accent : this.c().outline),
+      width: selected ? 2 : (paired ? 1.5 : 1),
+      color: wrong ? StudyColors.of(this.c()).again : (selected || paired ? this.c().accent : this.c().outlineStrong),
       radius: Radius.m
     })
     .enabled(this.model.checked === UNCHECKED)
@@ -665,12 +693,12 @@ export struct QuizRun {
         Row({ space: Spacing.s2 }) {
           InkIcon({
             path: this.model.checked === RIGHT ? KIcons.check : IconPaths.close,
-            color: this.model.checked === RIGHT ? StudyColors.GOOD : StudyColors.AGAIN,
+            color: this.model.checked === RIGHT ? StudyColors.of(this.c()).good : StudyColors.of(this.c()).again,
             iconSize: 22
           })
           Text(this.model.checked === RIGHT ? $r('app.string.study_right') : $r('app.string.study_wrong'))
             .fontSize(TypeSize.headline)
-            .fontColor(this.model.checked === RIGHT ? StudyColors.GOOD : StudyColors.AGAIN)
+            .fontColor(this.model.checked === RIGHT ? StudyColors.of(this.c()).good : StudyColors.of(this.c()).again)
         }
         .id('quizVerdict')
 
@@ -703,14 +731,14 @@ export struct QuizRun {
 
   @Builder
   wideButton(label: Resource, id: string, action: () => void) {
-    Button(label, { type: ButtonType.Normal })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      fill: true,
+      controlId: id,
+      onTap: action
+    })
       .width('100%')
-      .height(48)
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
-      .borderRadius(Radius.m)
-      .onClick(action)
-      .id(id)
   }
 
   /** A question to the user with a no and a yes, as "Almost right: count it?". */
@@ -718,19 +746,18 @@ export struct QuizRun {
   verdictRow(text: Resource, no: Resource, yes: Resource) {
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
       Text(text).fontSize(TypeSize.body).fontColor(this.c().onSurface).flexGrow(1)
-      Button(no, { type: ButtonType.Capsule })
-        .height(40)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().surface)
-        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-        .onClick(() => this.model.finish(false))
-        .id('quizVerdictNo')
-      Button(yes, { type: ButtonType.Capsule })
-        .height(40)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .onClick(() => this.model.finish(true))
-        .id('quizVerdictYes')
+      InkButton({
+        label: no,
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'quizVerdictNo',
+        onTap: () => this.model.finish(false)
+      })
+      InkButton({
+        label: yes,
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'quizVerdictYes',
+        onTap: () => this.model.finish(true)
+      })
     }
     .width('100%')
   }
@@ -762,7 +789,7 @@ export struct QuizRun {
               }
               Text(this.answerOf(a))
                 .fontSize(TypeSize.body)
-                .fontColor(StudyColors.GOOD)
+                .fontColor(StudyColors.of(this.c()).good)
                 .width('100%')
                 .textAlign(TextAlign.Start)
             }
@@ -780,13 +807,13 @@ export struct QuizRun {
           }
           this.outlineButton(IconPaths.importFile, $r('app.string.study_quiz_export'), 'quizExport', () => this.exportHtml())
           Blank().flexGrow(1)
-          Button($r('app.string.study_done'), { type: ButtonType.Capsule })
-            .height(48)
+          InkButton({
+            label: $r('app.string.study_done'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'quizDone',
+            onTap: () => this.onClose()
+          })
             .constraintSize({ minWidth: 100 })
-            .fontColor(this.c().onAccent)
-            .backgroundColor(this.c().accent)
-            .onClick(() => this.onClose())
-            .id('quizDone')
         }
         .width('100%')
         .padding({ top: Spacing.s2 })
@@ -803,19 +830,12 @@ export struct QuizRun {
 
   @Builder
   outlineButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button() {
-      Row({ space: Spacing.s2 }) {
-        InkIcon({ path: icon, color: this.c().accent, iconSize: 18 })
-        Text(label).fontSize(TypeSize.subhead).fontColor(this.c().accent)
-      }
-    }
-    .type(ButtonType.Capsule)
-    .height(48)
-    .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-    .backgroundColor(this.c().surface)
-    .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-    .onClick(action)
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      controlId: id,
+      onTap: action
+    })
   }
 
   private questionOf(a: QuizAnswer): QuizQuestion | undefined {
@@ -852,11 +872,26 @@ export struct QuizRun {
     try {
       html = Study.of(ctx).quizHtml(this.model.quiz, lang);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
       return;
     }
-    saveHtml(ctx, quizTitle(ctx, this.model.quiz), html).catch((e: Error) => {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+    // F7 (Ali 2026-11-26): the share sheet, with Save to Files beside it.
+    const name = quizTitle(ctx, this.model.quiz);
+    promptAction.showActionMenu({
+      buttons: [
+        { text: str(ctx, $r('app.string.study_quiz_share')), color: this.c().accent },
+        { text: str(ctx, $r('app.string.study_quiz_save_files')), color: this.c().accent }
+      ]
+    }).then((r: promptAction.ActionMenuSuccessResponse) => {
+      if (r.index === 0) {
+        shareHtml(ctx, name, html);
+      } else {
+        saveHtml(ctx, name, html).catch((e: Error) => {
+          inkToast({ message: errorText(e), duration: Motion.toastHold });
+        });
+      }
+    }).catch(() => {
+      // Dismissed.
     });
   }
 

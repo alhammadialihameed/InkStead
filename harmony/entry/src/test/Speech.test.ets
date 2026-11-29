@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { SpeechModel, TranscriptCue, TranscriptWord, VoiceMessage } from 'libinkstead_ohos.so';
 import { StubSpeech } from '../main/ets/core/StubSpeech';
+import { transcribeWhen } from '../main/ets/speech/SpeechModel';
 import {
   cleanSpeechError,
   DayGroup,
@@ -68,6 +69,15 @@ function model(id: string, recommended: boolean, installed: boolean): SpeechMode
 
 export default function speechTest() {
   describe('SpeechModel', () => {
+    // Flow 5 R2 (Ali, 26 Nov 2026): Ask (default), Always, Never; the values before it read on.
+    it('readsWhenToTranscribe', 0, () => {
+      expect(transcribeWhen('')).assertEqual('ask');
+      expect(transcribeWhen('ask')).assertEqual('ask');
+      expect(transcribeWhen('now')).assertEqual('always');
+      expect(transcribeWhen('charging')).assertEqual('always');
+      expect(transcribeWhen('manual')).assertEqual('never');
+    });
+
     it('keepsParagraphsInPlainText', 0, () => {
       expect(plainText(cues())).assertEqual('Goedemorgen allemaal vandaag\n\nصباح الخير');
     });

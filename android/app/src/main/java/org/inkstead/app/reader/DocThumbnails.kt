@@ -69,7 +69,15 @@ object DocThumbnails {
         memory.put(f.path, bitmap)
         runCatching {
             f.parentFile?.mkdirs()
-            f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }
+            f.outputStream().use {
+                val format = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
+                bitmap.compress(format, 80, it)
+            }
         }
     }
 

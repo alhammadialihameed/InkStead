@@ -14,6 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { TaskFields } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { rewriteTaskLine, stepTime } from './TaskLine';
+import { InkButton, InkButtonVariant, InkSelection, InkToolbarButton } from 'inkdesign';
 import {
   clockOf,
   dueLabelOf,
@@ -67,7 +68,10 @@ const TIMES: string[] = ['09:00', '13:00', '18:00'];
 @Component
 export struct TaskDatePicker {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /** The workspace pane's breakpoint, passed on by the editor; '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   @Prop fields: TaskFields = { priority: 0 };
   /** The task's words, for the head. */
   @Prop title: string = '';
@@ -117,6 +121,10 @@ export struct TaskDatePicker {
     this.priority = this.fields.priority;
   }
 
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
+
   build() {
     Column({ space: Spacing.s3 }) {
       Row({ space: Spacing.s2 }) {
@@ -128,19 +136,16 @@ export struct TaskDatePicker {
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.t9_close'))
-        .onClick(() => this.onCancel())
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.t9_close'),
+          onTap: () => this.onCancel()
+        })
       }
       .width('100%')
 
       Scroll() {
-        Flex({ direction: this.breakpoint === Breakpoints.SM ? FlexDirection.Column : FlexDirection.Row }) {
+        Flex({ direction: this.bp() === Breakpoints.SM ? FlexDirection.Column : FlexDirection.Row }) {
           Column() {
             MonthCalendar({
               month: this.month,
@@ -157,7 +162,7 @@ export struct TaskDatePicker {
               }
             })
           }
-          .width(this.breakpoint === Breakpoints.SM ? '100%' : 280)
+          .width(this.bp() === Breakpoints.SM ? '100%' : 280)
           .margin({ right: Spacing.s4, bottom: Spacing.s3 })
 
           Column({ space: Spacing.s3 }) {
@@ -228,8 +233,8 @@ export struct TaskDatePicker {
               this.priority = priorityChoiceOf(this.priority) === pick ? this.priority : pick;
             })
           }
-          .layoutWeight(this.breakpoint === Breakpoints.SM ? 0 : 1)
-          .width(this.breakpoint === Breakpoints.SM ? '100%' : undefined)
+          .layoutWeight(this.bp() === Breakpoints.SM ? 0 : 1)
+          .width(this.bp() === Breakpoints.SM ? '100%' : undefined)
         }
         .width('100%')
       }
@@ -262,25 +267,24 @@ export struct TaskDatePicker {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.t9_clear'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .height(Size.hitTarget)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_clear'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'pickerClear',
+          onTap: () => {
             this.date = '';
             this.time = '';
             this.remindDay = '';
             this.other = false;
             this.repeat = '';
-          })
-          .id('pickerClear')
-        Button($r('app.string.kn_done'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .height(Size.hitTarget)
-          .onClick(() => this.onDone(this.result()))
-          .id('dateDone')
+          }
+        })
+        InkButton({
+          label: $r('app.string.kn_done'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'dateDone',
+          onTap: () => this.onDone(this.result())
+        })
       }
       .width('100%')
     }
@@ -310,7 +314,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(this.date === d ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.date === d ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), this.date === d))
     .accessibilityChecked(this.date === d)
     .onClick(() => {
       this.date = d;
@@ -348,7 +352,7 @@ export struct TaskDatePicker {
     .margin({ right: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(on ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: on ? 0 : 1, color: this.c().outline })
+    .border(InkSelection.controlEdge(this.c(), on))
     .accessibilityChecked(on)
     .onClick(action)
   }
@@ -368,6 +372,9 @@ export struct TaskDatePicker {
           .height(40)
           .borderRadius(Radius.s)
           .backgroundColor(c.id === selected ? this.c().surfaceRaised : Color.Transparent)
+          .border(InkSelection.edge(this.c(), c.id === selected))
+          .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+          .accessibilitySelected(c.id === selected)
           .accessibilityChecked(c.id === selected)
           .onClick(() => onPick(c.id))
       }, (c: Choice) => `${c.id}:${c.id === selected}`)
@@ -403,15 +410,12 @@ export struct TaskDatePicker {
 
   @Builder
   stepButton(label: string, a11y: Resource, action: () => void) {
-    Button(label, { type: ButtonType.Circle })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      onTap: action
+    })
       .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .fontSize(TypeSize.title)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
-      .accessibilityText(a11y)
-      .onClick(action)
   }
 
   private unitLabel(u: string): Resource {

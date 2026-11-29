@@ -201,8 +201,8 @@
     <string name="cv_set_scale_width">تغيير سماكة الخط مع التحديد</string>
     <string name="cv_set_scribble">الشطب للمسح</string>
     <string name="cv_set_show_minimap">نظرة عامة على السبورة</string>
-    <string name="cv_set_side_click">نقرة الزر الجانبي</string>
-    <string name="cv_set_side_hold">الضغط على الزر الجانبي</string>
+    <string name="cv_set_side_click">زر القلم: نقرة</string>
+    <string name="cv_set_side_hold">زر القلم: الضغط مع الاستمرار</string>
     <string name="cv_set_smart_align">خطوط محاذاة ذكية</string>
     <string name="cv_set_snap_angles">الالتقاط للزوايا الشائعة</string>
     <string name="cv_set_square">المثلث</string>
@@ -382,4 +382,10 @@
     <!-- Circle to lasso (PEN-35) -->
     <string name="cv_circle_tip">أبقِ القلم ثابتًا لتحديد ما بداخله</string>
     <string name="cv_circle_tip_phone">أبقِ القلم ثابتًا للتحديد</string>
+    <string name="cv_settings_stylus">القلم</string>
+    <string name="cv_show_palette">إظهار لوحة الألوان</string>
+    <string name="cv_stylus_footer">للأقلام التي فيها زر جانبي.</string>
+    <string name="cv_on_the_toolbar">على شريط الأدوات</string>
+    <!-- PEN-35: as on the iPad. -->
+    <string name="cv_set_circle_select">أحِط للتحديد</string>
 </resources>

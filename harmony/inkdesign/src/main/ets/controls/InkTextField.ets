@@ -3,7 +3,7 @@
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { TextFieldTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString } from '../InkText';
+import { INK_PLAIN_MENU, inkString } from '../InkText';
 
 /** The colors of a Text field (design/elements/text-field.json). Pure, for the tests. */
 export class InkTextFieldLook {
@@ -78,6 +78,23 @@ export struct InkTextField {
   @Prop optional: boolean = false;
   /** Shows the clear button while there is text. */
   @Prop clearable: boolean = true;
+  /** Takes the focus when it appears. */
+  @Prop focusFirst: boolean = false;
+  /** What the keyboard offers: an address, an e-mail, a number. Password kinds set their own. */
+  @Prop inputType: InputType = InputType.Normal;
+  /** Selects the whole value when the field opens (Rename). */
+  @Prop selectAll: boolean = false;
+  @Prop enterKey: EnterKeyType = EnterKeyType.Done;
+  /** A value written left to right in any language (an address, a key, a code). */
+  @Prop ltr: boolean = false;
+  /** The longest value; 0 for no limit. */
+  @Prop maxLength: number = 0;
+  /** The screen reader's name for a field without a visible label, when the placeholder isn't it. */
+  @Prop spoken: ResourceStr = '';
+  /** Monospaced, for codes read character by character (a recovery code). */
+  @Prop mono: boolean = false;
+  /** The text menu (the app's own, with its AI items); the system's by default. */
+  editMenu: EditMenuOptions = INK_PLAIN_MENU;
   @Prop available: boolean = true;
   @Prop theme: string = '';
   /** The id of the control inside, for tests (a custom component's own id is not the control's). */
@@ -88,19 +105,21 @@ export struct InkTextField {
 
   build() {
     Column({ space: Spacing.s1 }) {
-      Row({ space: Spacing.s1 }) {
-        Text(this.label)
-          .fontSize(TypeSize.subhead)
-          .lineHeight(LineHeight.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.look().label)
-          .accessibilityLevel('no')
-        if (this.optional) {
-          Text($r('app.string.ink_text_field_optional'))
+      if (InkTextField.isSet(this.label)) {
+        Row({ space: Spacing.s1 }) {
+          Text(this.label)
             .fontSize(TypeSize.subhead)
             .lineHeight(LineHeight.subhead)
-            .fontColor(this.look().hint)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.look().label)
             .accessibilityLevel('no')
+          if (this.optional) {
+            Text($r('app.string.ink_text_field_optional'))
+              .fontSize(TypeSize.subhead)
+              .lineHeight(LineHeight.subhead)
+              .fontColor(this.look().hint)
+              .accessibilityLevel('no')
+          }
         }
       }
 
@@ -118,11 +137,18 @@ export struct InkTextField {
           .constraintSize({ maxHeight: LineHeight.body * 6 + Spacing.s4 })
           .enabled(this.available)
           .id(this.controlId)
+          .defaultFocus(this.focusFirst)
+          .editMenuOptions(this.editMenu)
+          .maxLength(this.maxLength > 0 ? this.maxLength : 100000)
+          .attributeModifier(new InkMonoArea(this.mono))
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
       } else {
         TextInput({ text: this.value, placeholder: this.placeholder })
-          .type(this.isPassword() ? InputType.Password : InputType.Normal)
+          .type(this.isPassword() ? InputType.Password : this.inputType)
+          .selectAll(this.selectAll)
+          .enterKeyType(this.enterKey)
+          .direction(this.isLtr() ? Direction.Ltr : Direction.Auto)
           .showPasswordIcon(this.isPassword())
           .fontSize(TypeSize.body)
           .fontColor(this.look().value)
@@ -146,6 +172,10 @@ export struct InkTextField {
           .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
           .enabled(this.available)
           .id(this.controlId)
+          .defaultFocus(this.focusFirst)
+          .editMenuOptions(this.editMenu)
+          .maxLength(this.maxLength > 0 ? this.maxLength : 100000)
+          .attributeModifier(new InkMonoInput(this.mono))
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
           .onSubmit(() => this.onDone(this.value))
@@ -187,12 +217,19 @@ export struct InkTextField {
 
   private spokenLabel(): string {
     const ctx = this.getUIContext().getHostContext();
-    const label = inkString(ctx, this.label);
+    const label = inkString(ctx, InkTextField.isSet(this.label) ? this.label :
+      InkTextField.isSet(this.spoken) ? this.spoken : this.placeholder);
     return this.optional ? `${label}, ${inkString(ctx, $r('app.string.ink_text_field_optional'))}` : label;
   }
 
+  /** Addresses, e-mail and passwords stay left to right in Arabic too (the element's RTL rule). */
+  private isLtr(): boolean {
+    return this.ltr || this.isPassword() || this.inputType === InputType.URL || this.inputType === InputType.Email;
+  }
+
   private isPassword(): boolean {
-    return this.kind === InkTextFieldKind.PASSWORD || this.kind === InkTextFieldKind.NEW_PASSWORD;
+    return this.kind === InkTextFieldKind.PASSWORD || this.kind === InkTextFieldKind.NEW_PASSWORD ||
+      this.inputType === InputType.Password;
   }
 
   private hasError(): boolean {
@@ -213,5 +250,34 @@ export struct InkTextField {
 
   private look(): InkTextFieldLook {
     return InkTextFieldLook.of(this.colors(), this.available);
+  }
+}
+
+/** A monospaced field only when asked; otherwise the system's font. */
+class InkMonoInput implements AttributeModifier<TextInputAttribute> {
+  mono: boolean = false;
+
+  constructor(mono: boolean) {
+    this.mono = mono;
+  }
+
+  applyNormalAttribute(instance: TextInputAttribute): void {
+    if (this.mono) {
+      instance.fontFamily('monospace');
+    }
+  }
+}
+
+class InkMonoArea implements AttributeModifier<TextAreaAttribute> {
+  mono: boolean = false;
+
+  constructor(mono: boolean) {
+    this.mono = mono;
+  }
+
+  applyNormalAttribute(instance: TextAreaAttribute): void {
+    if (this.mono) {
+      instance.fontFamily('monospace');
+    }
   }
 }

@@ -2,6 +2,7 @@
 
 import PDFKit
 import SwiftUI
+import UIKit
 
 enum DocumentSidebarTab: String, CaseIterable, Identifiable {
     case contents, pages, bookmarks, notes
@@ -35,8 +36,8 @@ struct DocumentSidebar: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     ScrollView(.horizontal, showsIndicators: false) { tabRow(equal: false) }
                 } else {
-                    // The equal segments come last: they always fit, since
-                    // their labels shrink, so ViewThatFits never measures past them.
+                    // The equal segments come last: they always fit, since a
+                    // long label wraps, so ViewThatFits never measures past them.
                     ViewThatFits(in: .horizontal) {
                         tabRow(equal: false)
                         tabRow(equal: true)
@@ -60,33 +61,154 @@ struct DocumentSidebar: View {
 
     /// The tabs at their natural width; when that is too wide (longer
     /// Arabic or Dutch labels) they share the row in equal segments, where
-    /// a long label shrinks a little or wraps to a second line. At
+    /// a long label wraps to a second line (it never shrinks). At
     /// accessibility text sizes they scroll instead.
     private func tabRow(equal: Bool) -> some View {
         HStack(spacing: equal ? 0 : Tokens.Spacing.s1) {
             ForEach(DocumentSidebarTab.allCases) { item in
-                Button { tab = item } label: {
+                InkTapArea { tab = item } label: {
                     Text(item.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
                         .lineLimit(equal ? 2 : 1)
                         .multilineTextAlignment(.center)
-                        .minimumScaleFactor(equal ? 0.85 : 1)
                         .fixedSize(horizontal: !equal, vertical: equal)
                         .padding(.horizontal, equal ? Tokens.Spacing.s1 : Tokens.Spacing.s2)
-                        .frame(maxWidth: equal ? .infinity : nil, minHeight: 42)
+                        .frame(maxWidth: equal ? .infinity : nil, minHeight: Tokens.Size.hitTarget)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(tab == item ? colors.accent : .clear).frame(height: 2)
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("pdf.sidebar.\(item.rawValue)")
             }
             if !equal { Spacer(minLength: 0) }
         }
     }
+}
+
+// MARK: - The panels' logic
+
+extension PDFReaderModel {
+    /// "Mechanics.pdf.md": the notes file next to the PDF.
+    var notesFileName: String { LibraryPath.lastComponent(path) + ".md" }
+}
+
+/// What the Notes tab shows (P6): every kind, or one of them.
+enum NotesKindFilter: String, CaseIterable, Hashable {
+    case all, highlights, notes, ink
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .all: "All"
+        case .highlights: "Highlights"
+        case .notes: "Notes"
+        case .ink: "Ink"
+        }
+    }
+
+    /// Highlights are the marks on the text (highlight, underline, strikethrough); notes are the marks with a note
+    /// and the notes on their own; ink is the writing on the pages.
+    func shows(_ highlight: DocHighlight) -> Bool {
+        switch self {
+        case .all: true
+        case .highlights: highlight.kind != .note
+        case .notes: highlight.kind == .note || !highlight.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .ink: false
+        }
+    }
+
+    var showsInk: Bool { self == .all || self == .ink }
+
+    /// The pages with something to show, in order.
+    func pages(highlights: [DocHighlight], inkedPages: Set<Int>) -> [Int] {
+        var set = Set(highlights.filter(shows).compactMap(\.page))
+        if showsInk { set.formUnion(inkedPages) }
+        return set.sorted()
+    }
+}
+
+/// The pure parts of the panels: section ranges, chapter groups and the close spelling.
+enum ReaderPanels {
+    /// The pages of an outline entry at any level: up to the next entry at its level or above.
+    static func pages(of item: DocOutlineItem, in outline: [DocOutlineItem], pageCount: Int) -> Range<Int> {
+        let start = item.page ?? 0
+        let end = outline.first { $0.index > item.index && $0.level <= item.level && ($0.page ?? 0) > start }?.page ?? pageCount
+        return start..<max(start + 1, min(end, pageCount))
+    }
+
+    /// "4.2" for an entry titled "4.2  Damped oscillations", else the title.
+    static func sectionLabel(_ title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        let number = trimmed.prefix { $0.isNumber || $0 == "." }
+        let label = number.hasSuffix(".") ? String(number.dropLast()) : String(number)
+        guard !label.isEmpty, label.contains(where: \.isNumber) else { return trimmed }
+        return label
+    }
+
+    /// Page tiles in runs under the heading of the chapter they fall in; an inserted page goes with the page it follows.
+    static func chapterGroups(_ entries: [ReaderPageEntry], heading: (Int) -> String?) -> [(heading: String?, entries: [ReaderPageEntry])] {
+        var groups: [(heading: String?, entries: [ReaderPageEntry])] = []
+        for entry in entries {
+            let page: Int
+            switch entry {
+            case .pdf(let index): page = index
+            case .inserted(_, let after, _): page = after
+            }
+            let title = heading(page)
+            if let last = groups.last, last.heading == title {
+                groups[groups.count - 1].entries.append(entry)
+            } else {
+                groups.append((heading: title, entries: [entry]))
+            }
+        }
+        return groups
+    }
+
+    /// The first spelling guess that the document's text holds, as a whole word; any first guess when the text is
+    /// unknown (a scan). Only for one word.
+    static func closeSpelling(for query: String, guesses: [String], in text: String?) -> String? {
+        let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !word.isEmpty, !word.contains(where: \.isWhitespace) else { return nil }
+        let candidates = guesses.filter { $0.caseInsensitiveCompare(word) != .orderedSame && !$0.contains(where: \.isWhitespace) }
+        guard let text, !text.isEmpty else { return candidates.first }
+        return candidates.first { contains(word: $0, in: text) }
+    }
+
+    static func contains(word: String, in text: String) -> Bool {
+        var searchRange = text.startIndex..<text.endIndex
+        while let range = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive], range: searchRange) {
+            let before = range.lowerBound == text.startIndex ? nil : text[text.index(before: range.lowerBound)]
+            let after = range.upperBound == text.endIndex ? nil : text[range.upperBound]
+            if !(before?.isLetter ?? false), !(after?.isLetter ?? false) { return true }
+            searchRange = range.upperBound..<text.endIndex
+        }
+        return false
+    }
+
+    /// The system spell checker's guesses for a word, in the in-app language when it has one, else English.
+    @MainActor
+    static func spellingGuesses(for word: String) -> [String] {
+        let available = UITextChecker.availableLanguages
+        let locale = AppSettings.shared.locale
+        let wanted = [locale.identifier, locale.language.languageCode?.identifier ?? "", "en_US", "en"].filter { !$0.isEmpty }
+        let language = wanted.lazy.compactMap { want in
+            available.first { $0 == want || $0.hasPrefix(want + "_") || $0.hasPrefix(want + "-") }
+        }.first
+        guard let language else { return [] }
+        let checker = UITextChecker()
+        let length = (word as NSString).length
+        let range = checker.rangeOfMisspelledWord(in: word, range: NSRange(location: 0, length: length), startingAt: 0,
+                                                  wrap: false, language: language)
+        guard range.location != NSNotFound else { return [] }
+        return checker.guesses(forWordRange: range, in: word, language: language) ?? []
+    }
+}
+
+/// PDFKit's document, read off the main thread for its text.
+private struct UncheckedDocument: @unchecked Sendable {
+    let pdf: PDFDocument
 }
 
 /// "Go to page" with "of 486" beside it (Nav A1).
@@ -98,21 +220,12 @@ private struct GoToPageField: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-                TextField("Go to page", text: $entry)
-                    .keyboardType(.numbersAndPunctuation)
-                    .submitLabel(.go)
-                    .autocorrectionDisabled()
-                    .onSubmit(go)
-                    .accessibilityIdentifier("pdf.goToPage")
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            // The Search field element, for a page number.
+            InkSearchField(Text("Go to page"), text: $entry, cancelLabel: Text("Cancel"), onSubmit: go)
+                .keyboardType(.numbersAndPunctuation)
+                .submitLabel(.go)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("pdf.goToPage")
             Text("of \(model.pageCount)")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -124,6 +237,7 @@ private struct GoToPageField: View {
         }
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s3)
+        .background(colors.surface)
     }
 
     private func go() {
@@ -138,6 +252,38 @@ private struct GoToPageField: View {
     }
 }
 
+/// The section heading over a run of rows or tiles ("CHAPTER 4 · OSCILLATIONS").
+private struct PanelHeading: View {
+    let text: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Text(verbatim: text.localizedUppercase)
+            .font(.footnote.weight(.semibold))
+            .tracking(0.6)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(Text(verbatim: text))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// "Here": the current place in a list.
+private struct HereBadge: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Text("Here")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(colors.onAccent)
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.accent))
+    }
+}
+
 // MARK: - Contents (Nav A1)
 
 private struct OutlineList: View {
@@ -149,16 +295,16 @@ private struct OutlineList: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        VStack(spacing: 0) {
-            GoToPageField(model: model)
+        Group {
             if model.outline.isEmpty {
                 ScrollView {
                     VStack(spacing: Tokens.Spacing.s2) {
                         ContentUnavailableView {
-                            Label("No contents", systemImage: "list.bullet.indent")
+                            Label("This PDF has no contents", systemImage: "list.bullet.indent")
                         } description: {
-                            Text("This PDF has no table of contents.")
+                            Text("Long press a page or a heading on it to add your own entry. Entries are saved in \(model.notesFileName), not in the PDF.")
                         }
+                        .accessibilityIdentifier("pdf.contents.none")
                         // Nav A1: your own outline, beside the book's (here, none).
                         OwnOutlineSection(model: model)
                     }
@@ -186,6 +332,8 @@ private struct OutlineList: View {
                 }
             }
         }
+        // Go to page stays on top while the contents scroll (also in the iPhone's sheet).
+        .safeAreaInset(edge: .top, spacing: 0) { GoToPageField(model: model) }
         .onChange(of: model.outline.count) { _, _ in openCurrent() }
     }
 
@@ -219,9 +367,9 @@ private struct OutlineList: View {
         let current = item.index == model.currentSection?.index
         let folds = hasChildren(item)
         let isOpen = open.contains(item.index)
-        return HStack(spacing: Tokens.Spacing.s2) {
+        return HStack(spacing: Tokens.Spacing.s1) {
             if folds {
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.select) {
                         if isOpen { open.remove(item.index) } else { open.insert(item.index) }
                     }
@@ -231,16 +379,15 @@ private struct OutlineList: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .flipsForRightToLeftLayoutDirection(true)
-                        .frame(width: 28, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: item.title.replacingOccurrences(of: "  ", with: " ")))
                 .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
             } else {
-                Color.clear.frame(width: 28, height: 1)
+                Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
             }
-            Button {
+            InkTapArea {
                 if let page = item.page { model.jump(toPage: page) }
             } label: {
                 HStack(spacing: Tokens.Spacing.s2) {
@@ -249,14 +396,7 @@ private struct OutlineList: View {
                         .foregroundStyle(item.page == nil ? colors.onSurfaceMuted : (current ? colors.accent : colors.onSurface))
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if current {
-                        Text("Here")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(colors.onAccent)
-                            .padding(.horizontal, Tokens.Spacing.s2)
-                            .padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.accent))
-                    }
+                    if current { HereBadge() }
                     if let page = item.page {
                         Text(verbatim: model.pageLabel(page))
                             .font(.subheadline)
@@ -268,7 +408,6 @@ private struct OutlineList: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             // DOC-04: an entry that points nowhere is grayed out.
             .disabled(item.page == nil)
             .accessibilityAddTraits(current ? .isSelected : [])
@@ -292,6 +431,8 @@ private struct PageGrid: View {
     @State private var filter: Filter = .all
     @State private var shared: SharedFile?
     @Environment(\.inkColors) private var colors
+    /// Decision 29 B: on a compact width each page has its menu under it; a long press works everywhere.
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var chapter: DocOutlineItem? { model.chapter(forPage: model.currentPage) }
 
@@ -304,6 +445,11 @@ private struct PageGrid: View {
         }
     }
 
+    /// The segmented filter's choice; the chapter chip sits beside it.
+    private var segment: Binding<Filter> {
+        Binding(get: { filter == .chapter ? .all : filter }, set: { filter = $0 })
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             GoToPageField(model: model)
@@ -313,8 +459,8 @@ private struct PageGrid: View {
                     Spacer(minLength: Tokens.Spacing.s1)
                     chapterFilter
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    ScrollView(.horizontal, showsIndicators: false) { filters }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                    filters
                     chapterFilter
                 }
             }
@@ -324,11 +470,23 @@ private struct PageGrid: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
                         if filter == .all {
-                            // In reading order, with the pages inserted after a page (Nav A2).
-                            ForEach(model.pageEntries) { entry in
-                                switch entry {
-                                case .pdf(let index): thumbnail(index)
-                                case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
+                            // In reading order, with the pages inserted after a page (Nav A2), under their chapter.
+                            let groups = ReaderPanels.chapterGroups(model.pageEntries) { page in
+                                model.chapter(forPage: page).map { PDFReaderModel.chapterHeading($0.title) }
+                            }
+                            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                                Section {
+                                    ForEach(group.entries) { entry in
+                                        switch entry {
+                                        case .pdf(let index): thumbnail(index)
+                                        case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
+                                        }
+                                    }
+                                } header: {
+                                    if let heading = group.heading {
+                                        PanelHeading(text: heading)
+                                            .padding(.top, Tokens.Spacing.s2)
+                                    }
                                 }
                             }
                         } else {
@@ -341,13 +499,7 @@ private struct PageGrid: View {
                 }
                 .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
                 .overlay {
-                    if pages.isEmpty {
-                        ContentUnavailableView {
-                            Label("No notes yet", systemImage: "highlighter")
-                        } description: {
-                            Text("Highlights and ink you add show up here.")
-                        }
-                    }
+                    if pages.isEmpty { emptyState }
                 }
             }
         }
@@ -357,98 +509,134 @@ private struct PageGrid: View {
         }
     }
 
-    private var filters: some View {
-        HStack(spacing: 2) {
-            chip("All", .all)
-            chip("Annotated", .annotated)
-            chip("Bookmarked", .bookmarked)
+    @ViewBuilder
+    private var emptyState: some View {
+        if filter == .bookmarked {
+            ContentUnavailableView {
+                Label("No bookmarks yet", systemImage: "bookmark")
+            } description: {
+                Text("Tap the bookmark in the bar to keep your place")
+            }
+        } else {
+            ContentUnavailableView {
+                Label("No notes on this PDF yet", systemImage: "highlighter")
+            } description: {
+                Text("Highlights, notes and ink you add show up here by page. Select text to highlight it, or write with the pen.")
+            }
         }
-        .padding(3)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+    }
+
+    private var filters: some View {
+        InkSegmentedControl(Text("Pages"), selection: segment, segments: [
+            InkSegment(Filter.all, Text("All")),
+            InkSegment(Filter.annotated, Text("Annotated")),
+            InkSegment(Filter.bookmarked, Text("Bookmarked")),
+        ])
+        .fixedSize()
+        .accessibilityIdentifier("pdf.pages.filter")
     }
 
     @ViewBuilder
     private var chapterFilter: some View {
         if let chapter {
-            Button { filter = filter == .chapter ? .all : .chapter } label: {
+            InkTapArea { filter = filter == .chapter ? .all : .chapter } label: {
                 Text(verbatim: PDFReaderModel.chapterName(chapter.title))
                     .font(.subheadline.weight(filter == .chapter ? .semibold : .regular))
                     .foregroundStyle(filter == .chapter ? colors.accent : colors.onSurfaceMuted)
                     .lineLimit(1)
                     .fixedSize()
                     .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(filter == .chapter ? .isSelected : [])
             .accessibilityIdentifier("pdf.pages.chapter")
         }
     }
 
-    private func chip(_ title: LocalizedStringKey, _ value: Filter) -> some View {
-        Button { filter = value } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(filter == value ? colors.accent : colors.onSurface)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, Tokens.Spacing.s2 + 2)
-                .frame(minHeight: 36)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.s + 2, style: .continuous)
-                        .fill(filter == value ? colors.surfaceRaised : Color.clear)
-                        .shadow(color: .black.opacity(filter == value ? 0.08 : 0), radius: 2, y: 1)
-                )
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(filter == value ? .isSelected : [])
-    }
-
     private func thumbnail(_ index: Int) -> some View {
         let current = index == model.currentPage && model.insertedPageShown == nil
-        return Button {
-            model.insertedPageShown = nil
-            model.jump(toPage: index)
-        } label: {
-            VStack(spacing: Tokens.Spacing.s1) {
-                PDFPageThumbnail(pdf: model.pdf, index: index)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
-                    )
-                    .overlay(alignment: .topTrailing) {
-                        if model.isBookmarked(index) {
-                            BookmarkRibbon(width: 14).padding(.trailing, 6)
-                        } else if hasNotes(index) {
-                            Circle().fill(colors.accent).frame(width: 8, height: 8).padding(4)
+        let compact = sizeClass == .compact
+        return VStack(spacing: 0) {
+            InkTapArea {
+                model.insertedPageShown = nil
+                model.jump(toPage: index)
+            } label: {
+                VStack(spacing: Tokens.Spacing.s1) {
+                    PDFPageThumbnail(pdf: model.pdf, index: index)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3)
+                                .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            if model.isBookmarked(index) {
+                                BookmarkRibbon(width: 14).padding(.trailing, 6)
+                            } else if hasNotes(index) {
+                                Circle().fill(colors.accent).frame(width: 8, height: 8).padding(4)
+                            }
                         }
+                    if !compact { number(index, current: current) }
+                }
+            }
+            .accessibilityLabel(Text("Page \(index + 1)"))
+            .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
+            .accessibilityAddTraits(current ? .isSelected : [])
+            .contextMenu { pageMenu(index) }
+            if compact {
+                // Decision 29 B: the number and a 44 pt chevron that opens the page's menu.
+                HStack(spacing: 0) {
+                    number(index, current: current)
+                        .accessibilityHidden(true)
+                    InkMenuButton {
+                        pageMenu(index)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
                     }
-                Text(verbatim: model.pageLabel(index))
-                    .font(.caption.weight(current ? .semibold : .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
+                    // Its own 44 pt, not squeezed by the number beside it in a narrow tile (r18b iPhone: 42.25 pt).
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .layoutPriority(1)
+                    .accessibilityLabel(Text("Page \(model.pageLabel(index)) menu"))
+                    .accessibilityIdentifier("pdf.pages.menu")
+                }
             }
         }
-        .buttonStyle(.plain)
         .id(index)
-        .accessibilityLabel(Text("Page \(index + 1)"))
-        .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
-        .accessibilityAddTraits(current ? .isSelected : [])
-        .contextMenu {
-            Button { model.toggleBookmark(page: index) } label: {
+    }
+
+    private func number(_ index: Int, current: Bool) -> some View {
+        Text(verbatim: model.pageLabel(index))
+            .font(.caption.weight(current ? .semibold : .regular))
+            .monospacedDigit()
+            .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
+    }
+
+    /// The page's actions, in the long-press menu and the chevron's: titled with the page and its section.
+    @ViewBuilder
+    private func pageMenu(_ index: Int) -> some View {
+        let section = model.section(forPage: index).map { PDFReaderModel.chapterHeading($0.title) }
+        Section {
+            InkMenuItemButton { model.toggleBookmark(page: index) } label: {
                 Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
                       systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
             }
-            Button { model.insertPage(after: index) } label: {
+            InkMenuItemButton { model.insertPage(after: index) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }
-            Button { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
-            Button {
+            InkMenuItemButton { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
+            InkMenuItemButton {
                 if let url = model.exportPage(index) { shared = SharedFile(url: url) }
             } label: {
-                Label("Export page", systemImage: "square.and.arrow.up")
+                Label("Export page…", systemImage: "square.and.arrow.up")
+            }
+        } header: {
+            if let section {
+                Text("Page \(model.pageLabel(index))") + Text(verbatim: " · " + section)
+            } else {
+                Text("Page \(model.pageLabel(index))")
             }
         }
     }
@@ -469,7 +657,7 @@ struct PDFPageThumbnail: View {
     var body: some View {
         let ratio = aspect
         ZStack {
-            Color.white
+            Color.white // ink-content: the paper of a PDF page
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
             }
@@ -507,47 +695,71 @@ private struct BookmarkList: View {
         VStack(spacing: 0) {
             GoToPageField(model: model)
             if model.bookmarks.isEmpty {
-                Text("No bookmarks yet. Tap the bookmark at the top to keep a page.")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .padding(.vertical, Tokens.Spacing.s6)
-                Spacer(minLength: 0)
+                ContentUnavailableView {
+                    Label("No bookmarks yet", systemImage: "bookmark")
+                } description: {
+                    Text("Tap the bookmark in the bar to keep your place")
+                }
+                .accessibilityIdentifier("pdf.bookmarks.none")
+                .frame(maxHeight: .infinity)
             } else {
                 List {
-                    ForEach(model.bookmarks) { bookmark in
-                        let page = bookmark.page ?? 0
-                        Button { model.jump(toPage: page) } label: {
-                            HStack(spacing: Tokens.Spacing.s3) {
-                                BookmarkRibbon(width: 12)
-                                Text(verbatim: bookmark.title)
-                                    .font(.subheadline.weight(page == model.currentPage ? .semibold : .regular))
-                                    .foregroundStyle(page == model.currentPage ? colors.accent : colors.onSurface)
-                                    .lineLimit(2)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(verbatim: model.pageLabel(page))
-                                    .font(.subheadline)
-                                    .monospacedDigit()
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                            }
-                            .frame(minHeight: Tokens.Size.hitTarget)
-                            .wholeRowTappable()
+                    Section {
+                        ForEach(model.bookmarks) { bookmark in
+                            row(bookmark)
                         }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .accessibilityLabel(Text(verbatim: bookmark.title) + Text(verbatim: ", ") + Text("Page \(page + 1)"))
-                        .swipeActions {
-                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
-                        }
-                        .contextMenu {
-                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
-                        }
+                    } footer: {
+                        Text("Swipe a bookmark to remove it.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
                     }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             }
+        }
+    }
+
+    private func row(_ bookmark: DocumentBookmark) -> some View {
+        let page = bookmark.page ?? 0
+        let current = page == model.currentPage
+        // The heading the page falls under.
+        let section = model.section(forPage: page).map { PDFReaderModel.chapterHeading($0.title) }
+        return InkTapArea(inList: true) { model.jump(toPage: page) } label: {
+            HStack(spacing: Tokens.Spacing.s3) {
+                BookmarkRibbon(width: 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: bookmark.title)
+                        .font(.subheadline.weight(current ? .semibold : .regular))
+                        .foregroundStyle(current ? colors.accent : colors.onSurface)
+                        .lineLimit(2)
+                    if let section {
+                        Text(verbatim: section)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if current { HereBadge() }
+                Text(verbatim: model.pageLabel(page))
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .wholeRowTappable()
+        }
+        .listRowBackground(Color.clear)
+        .accessibilityLabel(Text(verbatim: [bookmark.title, section].compactMap { $0 }.joined(separator: ", ") + ", ")
+            + Text("Page \(page + 1)"))
+        .accessibilityAddTraits(current ? .isSelected : [])
+        .accessibilityIdentifier("pdf.bookmarks.row")
+        .swipeActions {
+            InkBarButton("Remove bookmark", systemImage: "bookmark.slash", role: .destructive) { model.remove(bookmark) }
+        }
+        .contextMenu {
+            InkMenuItemButton("Remove bookmark", systemImage: "bookmark.slash", role: .destructive) { model.remove(bookmark) }
         }
     }
 }
@@ -558,68 +770,36 @@ private struct AnnotationList: View {
     @Bindable var model: PDFReaderModel
     var onOpenNotesFile: (() -> Void)?
 
-    /// Colors shown; all when empty.
-    @State private var colorsShown: Set<String> = []
-    @State private var showsInk = true
+    /// P6: the kind of marks shown.
+    @State private var filter: NotesKindFilter = .all
     @Environment(\.inkColors) private var colors
 
-    private var notesFileName: String { LibraryPath.lastComponent(model.path) + ".md" }
+    private var shownHighlights: [DocHighlight] { model.highlights.filter(filter.shows) }
 
-    private var shownHighlights: [DocHighlight] {
-        guard !colorsShown.isEmpty else { return model.highlights }
-        return model.highlights.filter { colorsShown.contains(InkColor.normalized($0.color)) }
-    }
+    private var pages: [Int] { filter.pages(highlights: model.highlights, inkedPages: model.inkedPages) }
 
-    private var pages: [Int] {
-        var set = Set(shownHighlights.compactMap(\.page))
-        if showsInk { set.formUnion(model.inkedPages) }
-        return set.sorted()
-    }
+    private var hasAnything: Bool { !model.highlights.isEmpty || !model.inkedPages.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Tokens.Spacing.s1) {
-                ForEach(HighlightPalette.all) { entry in
-                    let on = colorsShown.contains(entry.hex)
-                    Button {
-                        if on { colorsShown.remove(entry.hex) } else { colorsShown.insert(entry.hex) }
-                    } label: {
-                        Circle()
-                            .fill(entry.color)
-                            .frame(width: 26, height: 26)
-                            .padding(3)
-                            .overlay(Circle().strokeBorder(on ? colors.accent : Color.clear, lineWidth: 2))
-                            .frame(width: 40, height: Tokens.Size.hitTarget)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("\(entry.title) highlight"))
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-                Spacer(minLength: Tokens.Spacing.s1)
-                Button { showsInk.toggle() } label: {
-                    Label("Ink", systemImage: "pencil")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(showsInk ? colors.onSurface : colors.onSurfaceMuted)
-                        .padding(.horizontal, Tokens.Spacing.s3)
-                        .frame(minHeight: 32)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.s + 2).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.s + 2).strokeBorder(showsInk ? colors.outlineStrong : colors.outline, lineWidth: 1))
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(showsInk ? .isSelected : [])
-                .accessibilityIdentifier("pdf.notes.ink")
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .padding(.vertical, Tokens.Spacing.s2)
+            InkSegmentedControl(Text("Show"), selection: $filter, segments: NotesKindFilter.allCases.map { InkSegment($0, $0.title) })
+                .accessibilityIdentifier("pdf.notes.filter")
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .padding(.vertical, Tokens.Spacing.s2)
 
-            if pages.isEmpty {
+            if !hasAnything {
                 ContentUnavailableView {
-                    Label("No notes yet", systemImage: "highlighter")
+                    Label("No notes on this PDF yet", systemImage: "highlighter")
                 } description: {
-                    Text("Highlights and ink you add show up here.")
+                    Text("Highlights, notes and ink you add show up here by page. Select text to highlight it, or write with the pen.")
                 }
+                .accessibilityIdentifier("pdf.notes.none")
+                .frame(maxHeight: .infinity)
+            } else if pages.isEmpty {
+                ContentUnavailableView {
+                    Label("Nothing found", systemImage: "line.3.horizontal.decrease")
+                }
+                .accessibilityIdentifier("pdf.notes.none")
                 .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -635,7 +815,7 @@ private struct AnnotationList: View {
                             ForEach(shownHighlights.filter { $0.page == page }) { highlight in
                                 card(highlight)
                             }
-                            if showsInk, model.inkedPages.contains(page) {
+                            if filter.showsInk, model.inkedPages.contains(page) {
                                 inkCard(page)
                             }
                         }
@@ -649,7 +829,7 @@ private struct AnnotationList: View {
     }
 
     private func card(_ highlight: DocHighlight) -> some View {
-        Button { model.show(highlight) } label: {
+        InkTapArea { model.show(highlight) } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(HighlightPalette.entry(for: highlight.color)?.color ?? InkColor(hex: highlight.color)?.color ?? .yellow)
@@ -674,18 +854,18 @@ private struct AnnotationList: View {
             }
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityIdentifier("pdf.notes.mark")
         .contextMenu {
-            Button { model.activeHighlight = highlight } label: { Label("Edit", systemImage: "pencil") }
-            Button(role: .destructive) { model.delete(highlight) } label: { Label("Delete", systemImage: "trash") }
+            InkMenuItemButton("Edit", systemImage: "pencil") { model.activeHighlight = highlight }
+            InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { model.delete(highlight) }
         }
     }
 
     private func inkCard(_ page: Int) -> some View {
-        Button { model.jump(toPage: page) } label: {
+        InkTapArea { model.jump(toPage: page) } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(colors.accent)
@@ -701,20 +881,20 @@ private struct AnnotationList: View {
             }
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityIdentifier("pdf.notes.ink")
     }
 
-    /// "Mechanics.pdf.md · 23 notes, kept next to the PDF · Open".
+    /// "Mechanics.pdf.md · 23 notes, kept next to the PDF · Open"; it opens to read (P7).
     private var notesFileCard: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: "doc.text")
                 .foregroundStyle(colors.onSurfaceMuted)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: notesFileName)
+                Text(verbatim: model.notesFileName)
                     .font(.system(.subheadline, design: .monospaced).weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
@@ -725,15 +905,13 @@ private struct AnnotationList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let onOpenNotesFile {
-                Button("Open", action: onOpenNotesFile)
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.inkSecondary)
+                InkButton("Open", variant: .secondary, action: onOpenNotesFile)
                     .accessibilityIdentifier("pdf.notes.open")
             }
         }
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .padding(Tokens.Spacing.s4)
         .background(colors.surface)
         .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
@@ -749,7 +927,8 @@ struct DocumentSearchPanel: View {
     @Bindable var model: PDFReaderModel
     var onClose: (() -> Void)?
 
-    enum Scope: Hashable { case book, chapter, notes }
+    /// Whole book (or This document, when it has no contents), This section, My notes.
+    enum Scope: Hashable { case book, section, notes }
 
     /// A result: a hit in the text or a highlight with its note.
     struct Row: Identifiable {
@@ -762,20 +941,40 @@ struct DocumentSearchPanel: View {
 
     @State private var scope: Scope = .book
     @State private var focused: String?
+    /// The close spelling for a search without results ("Did you mean “pendulum”?").
+    @State private var suggestion: String?
+    /// The document's text, read once for the close spelling.
+    @State private var documentText: String?
     @FocusState private var fieldFocused: Bool
     @Environment(\.inkColors) private var colors
 
+    private var query: String { model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The section the reader is in, when the PDF has contents.
+    private var section: DocOutlineItem? { model.section(forPage: model.currentPage) }
+
+    private var sectionPages: Range<Int>? {
+        section.map { ReaderPanels.pages(of: $0, in: model.outline, pageCount: model.pageCount) }
+    }
+
+    private var hasContents: Bool { !model.outline.isEmpty }
+
+    private var bookRows: [Row] {
+        guard !query.isEmpty else { return [] }
+        return model.searchHits.compactMap { hit in
+            guard let page = hit.page else { return nil }
+            return Row(id: "h\(hit.index)", page: page, snippet: hit.snippet, hit: hit)
+        }
+    }
+
     private var rows: [Row] {
-        let query = model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
         switch scope {
-        case .book, .chapter:
-            let range = model.chapter(forPage: model.currentPage).map { model.pages(of: $0) }
-            return model.searchHits.compactMap { hit in
-                guard let page = hit.page else { return nil }
-                if scope == .chapter, let range, !range.contains(page) { return nil }
-                return Row(id: "h\(hit.index)", page: page, snippet: hit.snippet, hit: hit)
-            }
+        case .book:
+            return bookRows
+        case .section:
+            guard let range = sectionPages else { return bookRows }
+            return bookRows.filter { range.contains($0.page) }
         case .notes:
             return model.highlights.compactMap { highlight in
                 guard let page = highlight.page else { return nil }
@@ -804,7 +1003,7 @@ struct DocumentSearchPanel: View {
         return String(text[..<range.lowerBound]) + "\u{2}" + String(text[range]) + "\u{3}" + String(text[range.upperBound...])
     }
 
-    private var groups: [(title: String, rows: [Row])] {
+    private func groups(_ rows: [Row]) -> [(title: String, rows: [Row])] {
         var out: [(String, [Row])] = []
         for row in rows {
             let title = model.chapter(forPage: row.page).map { PDFReaderModel.chapterHeading($0.title) } ?? ""
@@ -817,83 +1016,58 @@ struct DocumentSearchPanel: View {
         return out.map { (title: $0.0, rows: $0.1) }
     }
 
+    private var scopes: [InkSegment<Scope>] {
+        if hasContents {
+            [InkSegment(Scope.book, Text("Whole book")), InkSegment(Scope.section, Text("This section")),
+             InkSegment(Scope.notes, Text("My notes"))]
+        } else {
+            [InkSegment(Scope.book, Text("This document")), InkSegment(Scope.notes, Text("My notes"))]
+        }
+    }
+
     var body: some View {
         let rows = rows
         VStack(spacing: 0) {
             HStack(spacing: Tokens.Spacing.s2) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityHidden(true)
-                    TextField("Search in this document", text: $model.searchQuery)
-                        .focused($fieldFocused)
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                        .onChange(of: model.searchQuery) { _, _ in
-                            focused = nil
-                            model.search()
-                        }
-                        .accessibilityIdentifier("pdf.search.field")
-                    if !model.searchQuery.isEmpty {
-                        Button { model.clearSearch() } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(colors.onSurfaceMuted)
-                                .frame(width: 32, height: Tokens.Size.hitTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("Clear"))
+                // The Search field element, with the focus when the search opens; clearing it clears the hits too.
+                InkSearchField(Text("Search in this document"), text: $model.searchQuery, cancelLabel: Text("Cancel"),
+                               focus: $fieldFocused, fieldIdentifier: "pdf.search.field")
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onChange(of: model.searchQuery) { _, query in
+                        focused = nil
+                        suggestion = nil
+                        if query.isEmpty { model.clearSearch() } else { model.search() }
                     }
-                }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                 if let onClose {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Close"))
-                    .accessibilityIdentifier("pdf.search.close")
+                    InkIconButton("Close", systemImage: "xmark", action: onClose)
+                        .accessibilityIdentifier("pdf.search.close")
                 }
             }
             .padding([.horizontal, .top], Tokens.Spacing.s3)
 
-            Picker(selection: $scope) {
-                Text("Whole book").tag(Scope.book)
-                Text("This chapter").tag(Scope.chapter)
-                Text("My notes").tag(Scope.notes)
-            } label: {
-                EmptyView()
-            }
-            .pickerStyle(.segmented)
-            .padding(Tokens.Spacing.s3)
-            .accessibilityIdentifier("pdf.search.scope")
+            InkSegmentedControl(Text("Search"), selection: $scope, segments: scopes)
+                .padding(Tokens.Spacing.s3)
+                .accessibilityIdentifier("pdf.search.scope")
 
             if model.isSearching && scope != .notes {
                 ProgressView().padding()
                 Spacer(minLength: 0)
-            } else if !model.searchQuery.isEmpty && rows.isEmpty {
-                ContentUnavailableView.search(text: model.searchQuery)
+            } else if !query.isEmpty && rows.isEmpty {
+                noResults
+                    .frame(maxHeight: .infinity)
+                    .task(id: query) { await findCloseSpelling() }
             } else if !rows.isEmpty {
-                HStack {
-                    Text(rows.count == 1 ? L10n.tr("1 result") : L10n.tr("\(rows.count) results"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    Spacer()
-                }
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .padding(.bottom, Tokens.Spacing.s1)
+                header(rows)
                 ScrollViewReader { proxy in
                     List {
-                        ForEach(groups, id: \.title) { group in
+                        ForEach(groups(rows), id: \.title) { group in
                             Section {
                                 ForEach(group.rows) { row in
                                     resultRow(row)
                                         .id(row.id)
-                                        .listRowBackground(focused == row.id ? colors.accentContainer.opacity(0.5) : Color.clear)
+                                        .listRowBackground(focused == row.id ? colors.surface.mix(with: colors.accentContainer, by: 0.5) : Color.clear)
                                 }
                             } header: {
                                 HStack {
@@ -913,6 +1087,7 @@ struct DocumentSearchPanel: View {
                                 .listRowInsets(EdgeInsets())
                             }
                         }
+                        moreInTheBook(shown: rows.count)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
@@ -927,10 +1102,102 @@ struct DocumentSearchPanel: View {
         }
         .background(colors.surfaceRaised)
         .onAppear { fieldFocused = model.searchQuery.isEmpty }
+        .onChange(of: hasContents) { _, has in
+            if !has, scope == .section { scope = .book }
+        }
+    }
+
+    /// "4 results in 4.2" for the section, else "4 results".
+    private func header(_ rows: [Row]) -> some View {
+        HStack {
+            Group {
+                if scope == .section, let section {
+                    Text("\(rows.count) results in \(ReaderPanels.sectionLabel(section.title))")
+                } else {
+                    Text(rows.count == 1 ? L10n.tr("1 result") : L10n.tr("\(rows.count) results"))
+                }
+            }
+            .textCase(.uppercase)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityIdentifier("pdf.search.count")
+            Spacer()
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.bottom, Tokens.Spacing.s1)
+    }
+
+    /// "23 more in the whole book.", when This section hides hits; a tap widens the search.
+    @ViewBuilder
+    private func moreInTheBook(shown: Int) -> some View {
+        let more = bookRows.count - shown
+        if scope == .section, more > 0 {
+            InkTapArea(inList: true) { scope = .book } label: {
+                Text("\(more) more in the whole book.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .wholeRowTappable()
+            }
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("pdf.search.more")
+        }
+    }
+
+    /// Our empty state: what was searched, where, and the close spelling when the book has it.
+    @ViewBuilder
+    private var noResults: some View {
+        if !hasContents, model.pageCount == 1, scope != .notes {
+            ContentUnavailableView {
+                Label { Text("No results for “\(query)” in \(LibraryPath.lastComponent(model.path))") } icon: {
+                    Image(systemName: "magnifyingglass")
+                }
+            } description: {
+                Text("This form has one page and the word isn't on it. Your notes are the other place to look.")
+            }
+            // A container with the id: set on the view alone, the id went to every child, Search for "…" included
+            // (r18b iPhone: the suggestion read as pdf.search.none).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("pdf.search.none")
+        } else {
+            ContentUnavailableView {
+                Label { Text("No results for “\(query)”") } icon: { Image(systemName: "magnifyingglass") }
+            } description: {
+                if let suggestion {
+                    Text("Nothing in the book or your notes matches. Did you mean “\(suggestion)”?")
+                } else {
+                    Text("Nothing in the book or your notes matches.")
+                }
+            } actions: {
+                if let suggestion {
+                    InkButton(Text("Search for “\(suggestion)”"), variant: .secondary) {
+                        model.searchQuery = suggestion
+                    }
+                    .accessibilityIdentifier("pdf.search.suggestion")
+                }
+            }
+            // A container with the id: set on the view alone, the id went to every child, Search for "…" included
+            // (r18b iPhone: the suggestion read as pdf.search.none).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("pdf.search.none")
+        }
+    }
+
+    /// The spell checker's guesses, kept to a word the document has.
+    private func findCloseSpelling() async {
+        let word = query
+        let guesses = ReaderPanels.spellingGuesses(for: word)
+        guard !guesses.isEmpty else { return }
+        if documentText == nil {
+            let box = UncheckedDocument(pdf: model.pdf)
+            documentText = await Task.detached(priority: .utility) { box.pdf.string ?? "" }.value
+        }
+        guard !Task.isCancelled, word == query else { return }
+        suggestion = ReaderPanels.closeSpelling(for: word, guesses: guesses, in: documentText)
     }
 
     private func resultRow(_ row: Row) -> some View {
-        Button { show(row) } label: {
+        InkTapArea(inList: true) { show(row) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
                 Text(verbatim: model.pageLabel(row.page))
                     .font(.footnote.weight(.semibold))
@@ -942,9 +1209,9 @@ struct DocumentSearchPanel: View {
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(3)
             }
+            .frame(minHeight: Tokens.Size.hitTarget)
             .wholeRowTappable()
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(row.page + 1)") + Text(verbatim: ", " + DocSnippet.plain(row.snippet)))
     }
 
@@ -957,29 +1224,18 @@ struct DocumentSearchPanel: View {
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurface)
             Spacer()
-            Button {
+            InkIconButton("Previous result", systemImage: "chevron.up") {
                 let i = ((index ?? 0) - 1 + rows.count) % rows.count
                 show(rows[i])
-            } label: {
-                Image(systemName: "chevron.up")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Previous result"))
             .accessibilityIdentifier("pdf.search.previous")
-            Button {
+            InkIconButton("Next result", systemImage: "chevron.down") {
                 let i = index.map { ($0 + 1) % rows.count }
                     ?? rows.firstIndex { $0.page >= model.currentPage } ?? 0
                 show(rows[i])
-            } label: {
-                Image(systemName: "chevron.down")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Next result"))
             .accessibilityIdentifier("pdf.search.next")
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s1)

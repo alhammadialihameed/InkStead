@@ -10,11 +10,24 @@ struct FlashcardPanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.inkColors) private var colors
     @State private var decks: [String] = []
+    /// On the iPhone the inspector is a sheet: it drops to a peek while Select on page waits for a lasso (F10).
+    @State private var detent = PresentationDetent.medium
     private let written = ScratchModel()
+
+    /// Tall enough for the title and what to lasso, low enough to lasso on the page above it.
+    static let peek = PresentationDetent.height(140)
 
     var body: some View {
         if let draft = model.cardDraft {
             content(draft)
+                // Ignored beside the page on the iPad, where the inspector is a column.
+                .presentationDetents([Self.peek, .medium, .large], selection: $detent)
+                .presentationBackgroundInteraction(.enabled(upThrough: Self.peek))
+                .presentationDragIndicator(.visible)
+                .onAppear { detent = draft.waitingForAnswer ? Self.peek : .medium }
+                .onChange(of: draft.waitingForAnswer) { _, waiting in
+                    withInkAnimation(Tokens.Motion.sheet) { detent = waiting ? Self.peek : .medium }
+                }
         }
     }
 
@@ -28,10 +41,15 @@ struct FlashcardPanel: View {
     private func content(_ draft: CardDraft) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
+                    // What the lasso picks next, readable while the sheet is down to its peek (F10).
+                    if draft.waitingForAnswer {
+                        Text(s: "Now lasso its answer").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
                 Spacer()
-                Button { model.endCards() } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel(Text(s: "Close"))
+                InkIconButton(Text(s: "Close"), systemImage: "xmark") { model.endCards() }
             }
             .padding(Tokens.Spacing.s4)
             Divider()
@@ -53,19 +71,16 @@ struct FlashcardPanel: View {
                                 }
                             }
                     }
-                    Toggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
+                    InkToggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
                     if draft.convertQuestion {
-                        TextField(SL.tr("Recognized text, check it before saving"), text: binding(\.questionText), axis: .vertical)
-                            .textFieldStyle(.roundedBorder)
+                        InkTextField(Text(verbatim: SL.tr("Recognized text, check it before saving")), text: binding(\.questionText), kind: .multiline)
                             .task(id: draft.question?.selection) { await recognizeQuestion() }
                     }
                     section(SL.tr("Answer")) {
-                        Picker(selection: binding(\.answerMode)) {
-                            Text(s: "Type").tag(CardDraft.AnswerMode.type)
-                            Text(s: "Write").tag(CardDraft.AnswerMode.write)
-                            Text(s: "Select on page").tag(CardDraft.AnswerMode.select)
-                        } label: { EmptyView() }
-                            .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(s: "Answer"), selection: binding(\.answerMode), segments: [
+                            InkSegment(CardDraft.AnswerMode.type, Text(s: "Type")), InkSegment(CardDraft.AnswerMode.write, Text(s: "Write")),
+                            InkSegment(CardDraft.AnswerMode.select, Text(s: "Select on page")),
+                        ])
                             .onChange(of: draft.answerMode) { _, mode in
                                 // One read, then one write: reading the draft inside its own
                                 // write is an overlapping access and stops the app.
@@ -75,30 +90,28 @@ struct FlashcardPanel: View {
                         switch draft.answerMode {
                         case .select:
                             sidePicture(draft.answer, empty: SL.tr("Lasso the answer on any page"))
-                            Toggle(SL.tr("Convert answer to text"), isOn: binding(\.convertAnswer))
+                            InkToggle(SL.tr("Convert answer to text"), isOn: binding(\.convertAnswer))
                         case .type:
-                            TextField(SL.tr("Answer"), text: binding(\.answerText), axis: .vertical)
-                                .lineLimit(2...6)
-                                .textFieldStyle(.roundedBorder)
+                            InkTextField(Text(verbatim: SL.tr("Answer")), text: binding(\.answerText), kind: .multiline)
                                 .accessibilityIdentifier("card.answerText")
                         case .write:
                             ScratchPad(model: written, library: model.library, revision: written.revision, lined: false,
                                        ink: UIColor(colors.onSurface), line: UIColor(colors.outline))
                                 .frame(height: 140)
                                 .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+                                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong))
                         }
                     }
                     section(SL.tr("Deck")) {
-                        Menu {
+                        InkMenuButton {
                             ForEach(decks, id: \.self) { file in
-                                Button(file) { model.cardDraft?.deckFile = file }
+                                InkMenuItemButton(file) { model.cardDraft?.deckFile = file }
                             }
                         } label: {
                             HStack {
                                 Image(systemName: "rectangle.on.rectangle")
                                 Text(draft.deckFile.isEmpty ? SL.tr("This notebook's deck") : draft.deckFile)
-                                    .lineLimit(1)
+                                    .lineLimit(wrappingAtLargeSizes: 1)
                                 Spacer()
                                 Image(systemName: "chevron.down")
                             }
@@ -109,14 +122,12 @@ struct FlashcardPanel: View {
                     HStack {
                         Text(s: "Direction")
                         Spacer()
-                        Picker(selection: binding(\.bothWays)) {
-                            Text(s: "One way").tag(false)
-                            Text(s: "Both ways").tag(true)
-                        } label: { EmptyView() }
-                            .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(s: "Direction"), selection: binding(\.bothWays), segments: [
+                            InkSegment(false, Text(s: "One way")), InkSegment(true, Text(s: "Both ways")),
+                        ])
                             .frame(maxWidth: 220)
                     }
-                    Toggle(isOn: Binding(
+                    InkToggle(isOn: Binding(
                         get: { model.cardDraft?.quick ?? false },
                         set: { on in
                             // Changed as a copy: reading the draft inside its own write
@@ -140,18 +151,16 @@ struct FlashcardPanel: View {
             }
             Divider()
             HStack(spacing: Tokens.Spacing.s3) {
-                Button { model.endCards() } label: {
+                InkButton(variant: .secondary) { model.endCards() } label: {
                     Text(s: draft.quick ? "Done" : "Cancel").frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.inkSecondary)
-                Button {
+                InkButton(variant: .primary) {
                     let strokes = written.strokes
                     Task { await model.saveFlashcard(written: strokes) }
                 } label: {
                     Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.inkProminent)
                 .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
                 .accessibilityIdentifier("card.save")
             }
@@ -204,7 +213,7 @@ struct FlashcardPanel: View {
         }
         .padding(Tokens.Spacing.s2)
         .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline, style: StrokeStyle(lineWidth: 1, dash: side == nil ? [4, 3] : [])))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong, style: StrokeStyle(lineWidth: 1, dash: side == nil ? [4, 3] : [])))
     }
 
     private func recognizeQuestion() async {
@@ -242,16 +251,14 @@ struct OcclusionEditor: View {
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                     canvas(draft)
-                    Picker(selection: Binding(get: { draft.hideAll }, set: { model.occlusionDraft?.hideAll = $0 })) {
-                        Text(s: "Hide all, guess one").tag(true)
-                        Text(s: "Hide one, guess one").tag(false)
-                    } label: { EmptyView() }
-                        .pickerStyle(.segmented)
+                    InkSegmentedControl(Text(verbatim: ""), selection: Binding(get: { draft.hideAll }, set: { model.occlusionDraft?.hideAll = $0 }), segments: [
+                        InkSegment(true, Text(s: "Hide all, guess one")), InkSegment(false, Text(s: "Hide one, guess one")),
+                    ])
                     List {
                         ForEach(draft.shapes) { shape in
                             HStack {
                                 Text("\(shape.id)").font(.headline.monospacedDigit()).frame(width: 28)
-                                TextField(SL.tr("Label (the answer)"), text: Binding(
+                                InkTextField(Text(verbatim: SL.tr("Label (the answer)")), text: Binding(
                                     get: { shape.label ?? "" },
                                     set: { text in
                                         guard let i = model.occlusionDraft?.shapes.firstIndex(where: { $0.id == shape.id }) else { return }
@@ -270,10 +277,10 @@ struct OcclusionEditor: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(SL.tr("Cancel")) { model.occlusionDraft = nil }
+                        InkBarButton(SL.tr("Cancel")) { model.occlusionDraft = nil }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(SL.tr("Save \(draft.shapes.count) cards")) {
+                        InkBarButton(SL.tr("Save \(draft.shapes.count) cards")) {
                             Task { await model.saveOcclusion() }
                         }
                         .disabled(draft.shapes.isEmpty)
@@ -294,7 +301,7 @@ struct OcclusionEditor: View {
                 }
                 ForEach(draft.shapes) { shape in
                     OcclusionMaskShape(mask: shape)
-                        .fill(Color.gray.opacity(0.75))
+                        .fill(Color.gray.opacity(0.75)) // ink-content: the mask over the hidden part of the picture
                         .overlay(OcclusionMaskShape(mask: shape).stroke(colors.accent, lineWidth: 1.5))
                         .frame(width: size.width, height: size.height)
                     Text("\(shape.id)")
@@ -355,9 +362,9 @@ struct TapeCard: View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
             Image(systemName: "bandage")
                 .font(.title3)
-                .foregroundStyle(Color(hex: 0x6B5200))
+                .foregroundStyle(colors.warning)
                 .frame(width: 40, height: 40)
-                .background(Color(hex: 0xFFF1C2), in: RoundedRectangle(cornerRadius: 10))
+                .background(colors.warningContainer, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 if let made = model.tapeCardsMade {
@@ -370,11 +377,7 @@ struct TapeCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     // Tape A3: a session of just these cards.
                     if model.tapeMade != nil {
-                        Button { model.studyTapeCards() } label: {
-                            Label(AO.tr("Study them now"), systemImage: "play.fill")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(StudyActionStyle(prominent: true))
+                        InkButton(AO.tr("Study them now"), systemImage: "play.fill") { model.studyTapeCards() }
                         .fixedSize()
                         .padding(.top, Tokens.Spacing.s1)
                         .accessibilityIdentifier("tape.studyNow")
@@ -395,11 +398,10 @@ struct TapeCard: View {
                 }
             }
             Spacer(minLength: 0)
-            Button { model.toggleTapeCard() } label: {
+            InkTapArea { model.toggleTapeCard() } label: {
                 Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: 28, height: 28)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(s: "Close"))
         }
         .padding(.horizontal, 20)
@@ -412,17 +414,12 @@ struct TapeCard: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button { model.occlusionFromTape() } label: {
-            Label(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle")
-                .font(.subheadline.weight(.semibold))
-        }
-        .buttonStyle(StudyActionStyle(prominent: true))
+        InkButton(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle") { model.occlusionFromTape() }
         .fixedSize()
         .accessibilityIdentifier("tape.make")
-        Button { model.peelAllTape() } label: {
+        InkButton(variant: .secondary) { model.peelAllTape() } label: {
             Text(s: model.peeledTape >= model.tapeStrips && model.tapeStrips > 0 ? "Put all back" : "Peel all")
         }
-        .buttonStyle(StudyActionStyle())
         .fixedSize()
         .accessibilityIdentifier("tape.peelAll")
     }

@@ -2,6 +2,8 @@
 
 package org.inkstead.app.math
 
+import org.inkstead.inkdesign.InkSlider
+import org.inkstead.inkdesign.InkFilterChip
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,14 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -85,6 +83,11 @@ import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Selection
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /** The math settings of this device (AUD-18). The separator follows the app's language. */
 object MathPrefs {
@@ -94,9 +97,20 @@ object MathPrefs {
     var settings = MathSettings()
         private set
 
+    /** Live math answers in the pen's color instead of ink blue (A1). */
+    @Volatile
+    var answerPenColor = false
+        private set
+
     fun load(context: Context, locale: Locale) {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         settings = MathSettings(p.getInt("decimals", 4).coerceIn(0, 10), p.getBoolean("degrees", false), separatorFor(locale))
+        answerPenColor = p.getBoolean("answerPenColor", false)
+    }
+
+    fun saveAnswerPenColor(context: Context, on: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("answerPenColor", on).apply()
+        answerPenColor = on
     }
 
     fun save(context: Context, value: MathSettings) {
@@ -224,6 +238,7 @@ private fun SheetFrame(tag: String, onClose: () -> Unit, content: @Composable Co
 private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: MathRequest, show: (String) -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var settings by remember { mutableStateOf(MathPrefs.settings) }
     var formula by remember(request) {
         mutableStateOf(
@@ -276,14 +291,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         LeftToRight {
-            OutlinedTextField(
-                value = formula,
-                onValueChange = { formula = it; outcome = null },
-                label = { Text(stringResource(R.string.math_type_formula)) },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                modifier = Modifier.fillMaxWidth().testTag("mathFormula"),
-            )
+            InkTextField(formula, { formula = it; outcome = null }, stringResource(R.string.math_type_formula), modifier = Modifier.fillMaxWidth().testTag("mathFormula"), lines = 2, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
         }
         LeftToRight {
             Column(Modifier.fillMaxWidth()) {
@@ -324,65 +332,56 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             LeftToRight {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     others.forEach { c ->
-                        OutlinedButton(onClick = { formula = c.latex; outcome = null }) {
-                            Text(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), fontFamily = FontFamily.Serif)
-                        }
+                        InkButton(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), { formula = c.latex; outcome = null }, style = InkButtonStyle.Secondary)
                     }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             if (can.evaluate) {
-                OutlinedButton(onClick = { compute { MathOutcome.Answer(math.evaluate(trimmed, settings).text) } }, modifier = Modifier.testTag("mathEvaluate")) {
-                    Text(stringResource(R.string.math_evaluate))
-                }
+                InkButton(stringResource(R.string.math_evaluate), { compute { MathOutcome.Answer(math.evaluate(trimmed, settings).text) } }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathEvaluate"))
             }
             val unknown = can.unknowns.firstOrNull()
             if (can.solve && unknown != null) {
-                OutlinedButton(onClick = {
+                InkButton(stringResource(R.string.math_solve_for, unknown), {
                     compute {
                         val s = math.solve(trimmed, settings, SOLVE_FROM, SOLVE_TO)
                         MathOutcome.Solutions(s.variable, s.texts, s.exact)
                     }
-                }, modifier = Modifier.testTag("mathSolve")) {
-                    Text(stringResource(R.string.math_solve_for, unknown))
-                }
+                }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathSolve"))
             }
             if (can.graph) {
-                OutlinedButton(onClick = { MathActions.insertGraph(screen, listOf(trimmed)) }, modifier = Modifier.testTag("mathGraph")) {
-                    Text(stringResource(R.string.math_graph))
-                }
+                InkButton(stringResource(R.string.math_graph), { MathActions.insertGraph(screen, listOf(trimmed)) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathGraph"))
             }
-            OutlinedButton(enabled = latex != null, onClick = {
+            InkButton(stringResource(R.string.math_copy_latex), {
                 latex?.let {
                     copyToClipboard(context, it, "latex")
-                    show(context.getString(R.string.math_latex_copied))
+                    show(uiResources.getString(R.string.math_latex_copied))
                 }
-            }) { Text(stringResource(R.string.math_copy_latex)) }
+            }, style = InkButtonStyle.Secondary, enabled = latex != null)
         }
         outcome?.let { o -> OutcomeView(o, settings) }
-        SettingsRow(settings) { next ->
-            settings = next
-            MathPrefs.save(context, next)
-            outcome = null
+        // Decimals and angles live in Math settings (Ali 2026-11-26, A1), linked from here.
+        var mathSettings by remember { mutableStateOf(false) }
+        InkButton(stringResource(R.string.math_settings_menu), { mathSettings = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("formulaMathSettings"))
+        if (mathSettings) {
+            MathSettingsSheet(onDone = {
+                mathSettings = false
+                settings = MathPrefs.settings
+                outcome = null
+            })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.align(Alignment.End)) {
-            TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
-            Button(
-                enabled = latex != null,
-                onClick = {
-                    val l = latex ?: return@Button
+            InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet)
+            InkButton(stringResource(if (request is MathRequest.Formula) R.string.math_save_formula else R.string.math_insert_as_formula), {
+                    val l = latex ?: return@InkButton
                     when (request) {
                         is MathRequest.Formula -> screen.canvas.updateObject(request.id, "latex" to l)
                         is MathRequest.Strokes -> screen.canvas.addObjectJson(math.mathObjectJson(l, request.x, request.bottom + 8f, request.ids))
                         else -> screen.viewCentre().let { (x, y) -> screen.canvas.addObjectJson(math.mathObjectJson(l, x - 80f, y - 20f, emptyList())) }
                     }
                     onClose()
-                },
-                modifier = Modifier.testTag("mathInsert"),
-            ) {
-                Text(stringResource(if (request is MathRequest.Formula) R.string.math_save_formula else R.string.math_insert_as_formula))
-            }
+                }, enabled = latex != null, modifier = Modifier.testTag("mathInsert"))
         }
     }
 }
@@ -411,29 +410,6 @@ private fun OutcomeView(outcome: MathOutcome, settings: MathSettings) {
                 }
                 is MathOutcome.Failed -> Text(failureText(outcome.code, outcome.detail), color = ink.danger)
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingsRow(settings: MathSettings, onChange: (MathSettings) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.math_decimals, settings.decimals), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        TextButton(enabled = settings.decimals > 0, onClick = { onChange(settings.copy(decimals = settings.decimals - 1)) }) {
-            Text("−")
-        }
-        TextButton(enabled = settings.decimals < 10, onClick = { onChange(settings.copy(decimals = settings.decimals + 1)) }) {
-            Text("+")
-        }
-        Spacer(Modifier.size(Spacing.s2))
-        listOf(false to R.string.math_radians, true to R.string.math_degrees).forEach { (degrees, label) ->
-            FilterChip(
-                selected = settings.degrees == degrees,
-                onClick = { onChange(settings.copy(degrees = degrees)) },
-                label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ink.accentContainer, selectedLabelColor = ink.onAccentContainer),
-            )
         }
     }
 }
@@ -475,11 +451,11 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
     SheetFrame("graphSheet", { onClose(false) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.math_graph), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onClose(false) }) { Text(stringResource(R.string.cancel)) }
-            Button(onClick = {
+            InkButton(stringResource(R.string.cancel), { onClose(false) }, style = InkButtonStyle.Quiet)
+            InkButton(stringResource(R.string.math_save_graph), {
                 screen.canvas.updateObject(id, *fields.patch().toList().toTypedArray())
                 onClose(true)
-            }, modifier = Modifier.testTag("graphSave")) { Text(stringResource(R.string.math_save_graph)) }
+            }, modifier = Modifier.testTag("graphSave"))
         }
         val features = if (showFeatures) runCatching { math.features(json, settings) }.getOrDefault(emptyList()) else emptyList()
         GraphCanvas(math, json, fields, settings, features, traced, onFields = { fields = it; traced = null }, onTrace = { traced = it }, label = ::coordinates)
@@ -492,41 +468,30 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                         Box(Modifier.size(12.dp).background(Color(runCatching { InkColor.toArgb(s.color) }.getOrDefault(0xFF1F6FEB.toInt())), CircleShape))
-                        OutlinedTextField(
-                            value = s.expr,
-                            onValueChange = { v -> fields = fields.copy(series = fields.series.mapIndexed { j, old -> if (j == i) old.copy(expr = v) else old }) },
-                            placeholder = { Text(stringResource(R.string.math_series_hint)) },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                            modifier = Modifier.weight(1f).testTag("graphSeries-$i"),
-                        )
-                        IconButton(onClick = { fields = fields.copy(series = fields.series.filterIndexed { j, _ -> j != i }) }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.math_remove_function))
-                        }
+                        InkTextField(s.expr, { v -> fields = fields.copy(series = fields.series.mapIndexed { j, old -> if (j == i) old.copy(expr = v) else old }) }, stringResource(R.string.math_series_hint), modifier = Modifier.weight(1f).testTag("graphSeries-$i"), showLabel = false, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.math_remove_function), { fields = fields.copy(series = fields.series.filterIndexed { j, _ -> j != i }) })
                     }
                     val error = small?.curves?.getOrNull(i)?.error
                     if (error != null && s.expr.isNotBlank()) Text(error, style = MaterialTheme.typography.bodySmall, color = ink.danger)
                 }
             }
         }
-        TextButton(onClick = {
+        InkButton(stringResource(R.string.math_add_function), {
             fields = fields.copy(series = fields.series + GraphFields.Series("", GraphFields.COLORS[fields.series.size % GraphFields.COLORS.size], "solid"))
-        }) { Text(stringResource(R.string.math_add_function)) }
+        }, style = InkButtonStyle.Quiet)
 
         if (fields.params.isNotEmpty()) {
             Text(stringResource(R.string.math_sliders), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
             fields.params.toSortedMap().forEach { (name, p) ->
                 LeftToRight {
-                    Column {
-                        Text("$name = ${math.formatNumber(p.value, settings)}", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-                        Slider(
-                            value = p.value.toFloat(),
-                            onValueChange = { v -> fields = fields.copy(params = fields.params + (name to p.copy(value = v.toDouble()))); traced = null },
-                            valueRange = p.min.toFloat()..maxOf(p.max, p.min + 1e-6).toFloat(),
-                            modifier = Modifier.testTag("graphSlider-$name"),
-                        )
-                    }
+                    InkSlider(
+                        label = name,
+                        value = p.value.toFloat(),
+                        onValue = { v -> fields = fields.copy(params = fields.params + (name to p.copy(value = v.toDouble()))); traced = null },
+                        valueText = math.formatNumber(p.value, settings),
+                        valueRange = p.min.toFloat()..maxOf(p.max, p.min + 1e-6).toFloat(),
+                        modifier = Modifier.testTag("graphSlider-$name"),
+                    )
                 }
             }
         }
@@ -534,9 +499,7 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
         ToggleRow(stringResource(R.string.math_grid), fields.grid) { fields = fields.copy(grid = it) }
         ToggleRow(stringResource(R.string.math_equal_scale), fields.equal) { fields = fields.copy(equal = it) }
         ToggleRow(stringResource(R.string.math_mark_points), showFeatures) { showFeatures = it }
-        TextButton(onClick = { fields = fields.copy(xmin = -10.0, xmax = 10.0, ymin = null, ymax = null); traced = null }) {
-            Text(stringResource(R.string.math_reset_view))
-        }
+        InkButton(stringResource(R.string.math_reset_view), { fields = fields.copy(xmin = -10.0, xmax = 10.0, ymin = null, ymax = null); traced = null }, style = InkButtonStyle.Quiet)
         if (showFeatures) {
             if (features.isEmpty()) Text(stringResource(R.string.math_nothing_to_mark), color = ink.onSurfaceMuted)
             features.forEach { f ->
@@ -565,7 +528,7 @@ private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = onChange)
+        InkSwitch(checked = on, onCheckedChange = onChange)
     }
 }
 
@@ -660,7 +623,10 @@ private fun GraphCanvas(
                     val tw = paint.measureText(text)
                     val x = (c.x + 8.dp.toPx()).coerceAtMost(w - tw - 4.dp.toPx()).coerceAtLeast(4.dp.toPx())
                     val y = if (c.y - 8.dp.toPx() - paint.textSize < 0f) c.y + 8.dp.toPx() + paint.textSize else c.y - 8.dp.toPx()
-                    val bg = android.graphics.Paint().apply { color = ink.surfaceRaised.copy(alpha = 0.92f).toArgb() }
+                    val bg = android.graphics.Paint().apply {
+                        color = ink.surfaceRaised.toArgb()
+                        alpha = 235 // 92 %: the curve shows faintly through the label.
+                    }
                     canvas.nativeCanvas.drawRect(x - 4.dp.toPx(), y - paint.textSize - 2.dp.toPx(), x + tw + 4.dp.toPx(), y + 4.dp.toPx(), bg)
                     canvas.nativeCanvas.drawText(text, x, y, paint)
                 }

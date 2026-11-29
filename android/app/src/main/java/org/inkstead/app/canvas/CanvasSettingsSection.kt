@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.HoldToShape
@@ -61,6 +62,8 @@ fun CanvasSettingsSection() {
             ),
             p.holdToShape.stored,
         ) { set(p.copy(holdToShape = HoldToShape.fromStored(it))) }
+        // PEN-35: a held closed loop selects what it holds (Knowledge's M12 audit, #858).
+        Toggle(R.string.cv_set_circle_select, p.circleToSelect) { set(p.copy(circleToSelect = it)) }
         Toggle(R.string.cv_set_snap_angles, p.snapAngles) { set(p.copy(snapAngles = it)) }
         Toggle(R.string.cv_set_diagram_mode, p.diagramMode) { set(p.copy(diagramMode = it)) }
         Choices(
@@ -68,26 +71,41 @@ fun CanvasSettingsSection() {
             listOf("straight" to stringResource(R.string.cv_route_straight), "elbow" to stringResource(R.string.cv_route_elbow), "curved" to stringResource(R.string.cv_route_curved)),
             p.connectorRoute,
         ) { set(p.copy(connectorRoute = it)) }
-        Choices(
-            R.string.cv_set_hover,
-            listOf("on" to stringResource(R.string.cv_on), "off" to stringResource(R.string.cv_off)),
-            if (p.hoverPreview) "on" else "off",
-        ) { set(p.copy(hoverPreview = it == "on")) }
-        Choices(
-            R.string.cv_set_side_hold,
-            listOf(
-                "eraser" to stringResource(R.string.tool_eraser),
-                "lasso" to stringResource(R.string.tool_lasso),
-                "highlighter" to stringResource(R.string.tool_highlighter),
-                "nothing" to stringResource(R.string.cv_nothing),
-            ),
-            p.sideButtonHold,
-        ) { set(p.copy(sideButtonHold = it)) }
-        Choices(
-            R.string.cv_set_side_click,
-            listOf("lasso" to stringResource(R.string.tool_lasso), "previous" to stringResource(R.string.cv_previous_tool), "nothing" to stringResource(R.string.cv_nothing)),
-            p.sideButtonClick,
-        ) { set(p.copy(sideButtonClick = it)) }
+    }
+    // Z2/Z3 (Ali 2026-11-27): a Stylus section on any device once a stylus has been seen or the system reports one
+    // (Android phones can have pens). Android has no general pen double tap, so it is the side button's press and hold
+    // and its click.
+    val stylus = remember(context) { stylusKnown(context) }
+    if (stylus) {
+        Group(stringResource(R.string.cv_settings_stylus)) {
+            Toggle(R.string.cv_set_hover, p.hoverPreview) { set(p.copy(hoverPreview = it)) }
+            MenuChoice(
+                R.string.cv_set_side_hold,
+                listOf(
+                    "eraser" to stringResource(R.string.tool_eraser),
+                    "lasso" to stringResource(R.string.tool_lasso),
+                    "highlighter" to stringResource(R.string.tool_highlighter),
+                    "nothing" to stringResource(R.string.cv_nothing),
+                ),
+                p.sideButtonHold,
+            ) { set(p.copy(sideButtonHold = it)) }
+            MenuChoice(
+                R.string.cv_set_side_click,
+                listOf(
+                    "lasso" to stringResource(R.string.tool_lasso),
+                    "previous" to stringResource(R.string.cv_previous_tool),
+                    "palette" to stringResource(R.string.cv_show_palette),
+                    "nothing" to stringResource(R.string.cv_nothing),
+                ),
+                p.sideButtonClick,
+            ) { set(p.copy(sideButtonClick = it)) }
+        }
+        Text(
+            stringResource(R.string.cv_stylus_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalInkColors.current.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        )
     }
     Group(stringResource(R.string.cv_settings_erase_select)) {
         Toggle(R.string.cv_set_scribble, p.scribbleToErase) { set(p.copy(scribbleToErase = it)) }
@@ -147,22 +165,12 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun Toggle(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag("canvasSetting-$label"),
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(
-            checked = value,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-        )
-    }
+    InkSwitchRow(
+        title = stringResource(label),
+        checked = value,
+        onCheckedChange = onChange,
+        modifier = Modifier.testTag("canvasSetting-$label"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 
@@ -179,4 +187,37 @@ private fun Choices(label: Int, options: List<Pair<String, String>>, selected: S
         }
     }
     HorizontalDivider(color = ink.outline, modifier = Modifier.padding(top = 2.dp))
+}
+
+/** A setting whose value opens a menu of [options] (flow 8 menu rows). */
+@Composable
+private fun MenuChoice(label: Int, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        org.inkstead.inkdesign.InkSettingsValueRow(
+            title = stringResource(label),
+            value = options.firstOrNull { it.first == selected }?.second ?: options.first().second,
+            onClick = { open = true },
+            modifier = Modifier.testTag("canvasSetting-$label"),
+        )
+        org.inkstead.inkdesign.InkListMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            items = options.map { (value, name) ->
+                org.inkstead.inkdesign.InkMenuItem.Tick(name, value == selected) {
+                    open = false
+                    onPick(value)
+                }
+            },
+        )
+    }
+    HorizontalDivider(color = ink.outline)
+}
+
+/** A stylus has written here before, or the system reports an input device with a stylus source. */
+private fun stylusKnown(context: android.content.Context): Boolean {
+    if (context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).getBoolean("penSeen", false)) return true
+    val input = context.getSystemService(android.hardware.input.InputManager::class.java) ?: return false
+    return input.inputDeviceIds.any { id -> input.getInputDevice(id)?.supportsSource(android.view.InputDevice.SOURCE_STYLUS) == true }
 }

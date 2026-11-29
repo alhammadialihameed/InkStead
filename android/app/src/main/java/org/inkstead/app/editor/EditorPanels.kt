@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.inkdesign.ToastTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ViewTransform
 import org.inkstead.app.study.studying
+import org.inkstead.inkdesign.InkIconButton
 
 /** Notebook info (flow 2, Writing): what the app knows about the notebook, beside the page. */
 @Composable
@@ -68,9 +70,7 @@ fun NotebookInfoPanel(facts: NotebookFacts, paper: String, onClose: () -> Unit, 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(onClick = onClose, modifier = Modifier.testTag("notebookInfoClose")) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("notebookInfoClose"), tint = ink.onSurface)
             }
             InfoSection(R.string.info_properties) {
                 InfoRow(R.string.info_folder, facts.folder ?: stringResource(R.string.all_notes))
@@ -126,19 +126,21 @@ fun WriteHintPill(onDone: () -> Unit, modifier: Modifier = Modifier) {
         delay(4200)
         onDone()
     }
+    // A toast (toast.json): the inverted surface, its words and mark in the surface color.
+    val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF152022))
+            .background(ToastTokens.container(ink))
             .clickable(onClick = onDone)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
             .testTag("writeHint"),
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF7FD0DC)))
-        Text(stringResource(R.string.tip_write_hint), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFF6F8F8))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(ToastTokens.action(ink)))
+        Text(stringResource(R.string.tip_write_hint), style = MaterialTheme.typography.bodyMedium, color = ToastTokens.text(ink))
     }
 }
 

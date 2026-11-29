@@ -67,7 +67,24 @@ final class StudyModel {
         return max(1, Int((Double(overview.waiting) * perCard / 60_000).rounded()))
     }
 
-    /// Creates `Flashcards/<name>.md` with the deck tag and returns its path.
+    /// The New flashcard sheet's model (#185): the shelf decks' files first, each under its deck's name, then the
+    /// deck files of `Flashcards/` (F8); on `initialDeck` when one was just made.
+    func newCardModel(initialDeck: String? = nil) -> NewCardModel? {
+        guard let study = library.study else { return nil }
+        var files: [String] = []
+        var names: [String: String] = [:]
+        for deck in shelf {
+            guard let path = samples[deck.deck]?.path, !path.isEmpty, names[path] == nil else { continue }
+            files.append(path)
+            names[path] = deck.name
+        }
+        let entries = (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        files += entries.map(\.path).filter { $0.hasSuffix(".md") && !files.contains($0) }
+        return NewCardModel(maker: .of(study), deckFiles: files, names: names, initialDeck: initialDeck)
+    }
+
+    /// Creates `Flashcards/<name>.md` with the deck tag and returns its path. It holds no card yet: New flashcard
+    /// opens on it.
     func newDeck(named name: String) throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw StubError.invalid("name") }
@@ -77,7 +94,7 @@ final class StudyModel {
         let entry = try library.createNote(in: "Flashcards", title: clean)
         let note = try library.openNote(entry.path)
         let tag = clean.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: "-")
-        try note.setText("#flashcards/\(tag)\n\nQuestion::Answer\n")
+        try note.setText("#flashcards/\(tag)\n")
         try note.save()
         return entry.path
     }
@@ -103,9 +120,18 @@ struct StudyScreen: View {
     @State private var session: StudySessionRequest?
     @State private var settingUpQuiz = false
     @State private var runningQuiz: RunningQuiz?
+    /// LRN-16: cards from a whole note, as drafts first.
+    @State private var cardsFromNote: CardsFromNoteModel?
+    /// "Study now" after keeping: the session starts once the sheet has gone.
+    @State private var studyAfterCards: StudySessionRequest?
     @State private var naming = false
     @State private var newName = ""
     @State private var statsModel: StudyStatsModel?
+    /// The New flashcard sheet (#185), and the one on screen, kept when it is swiped away with a card on it (F11).
+    @State private var newCard: NewCardModel?
+    @State private var shownCard: NewCardModel?
+    /// The timer panel (F1, F2).
+    @State private var showsTimer = false
     /// The width of the decks tab's content.
     @State private var width: CGFloat = 0
 
@@ -134,6 +160,50 @@ struct StudyScreen: View {
         }
         .background(colors.surface)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                // The timer sits in the title bar while it runs (F1); a tap opens its panel.
+                StudyTimerBarItem { showsTimer = true }
+                InkBarButton(Text(s: "New flashcard"), systemImage: "plus") { openNewCard() }
+                    .disabled(model == nil)
+                    .accessibilityIdentifier("study.newCard")
+            }
+        }
+        .onAppear { StudyTimer.shared.shownInBar += 1 }
+        .onDisappear { StudyTimer.shared.shownInBar = max(0, StudyTimer.shared.shownInBar - 1) }
+        .sheet(item: $newCard, onDismiss: {
+            // A swipe-away keeps what was typed until Done or Close (F11).
+            shownCard?.keep()
+            shownCard = nil
+            Task { await model?.load() }
+        }) { card in
+            if let backend = store.backend {
+                NewCardSheet(model: card, library: backend) { _ in
+                    // From handwriting and Picture with covers are made on a page.
+                    Task { @MainActor in makeCards() }
+                }
+                .inkThemed()
+            }
+        }
+        .sheet(item: $cardsFromNote, onDismiss: {
+            Task { await model?.load() }
+            if let request = studyAfterCards {
+                studyAfterCards = nil
+                session = request
+            }
+        }) { cards in
+            CardsFromNoteSheet(model: cards, onStudy: { file in
+                // The deck the cards went into, by the file that holds it; all decks when it has no card shown yet.
+                let deck = model?.samples.first { $0.value.path == file }?.key ?? ""
+                studyAfterCards = StudySessionRequest(deck: deck, title: cards.deckName)
+                cardsFromNote = nil
+            }, onClose: { cardsFromNote = nil })
+        }
+        .sheet(isPresented: $showsTimer) {
+            StudyTimerPanel()
+                .presentationDetents([.medium, .large])
+                .inkThemed()
+        }
         .task {
             if model == nil, let backend = store.backend {
                 model = StudyModel(library: backend)
@@ -169,13 +239,28 @@ struct StudyScreen: View {
                     .inkThemed()
             }
         }
-        .alert(Text(s: "New deck"), isPresented: $naming) {
-            TextField(SL.tr("Name"), text: $newName)
-            Button(SL.tr("Create")) { createDeck() }
-            Button(SL.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(s: "A deck is a note tagged #flashcards. Write a card as Question::Answer.")
-        }
+        // The Dialog element with its Text field.
+        .inkAlert(Text(s: "New deck"), isPresented: $naming,
+                  message: Text(s: "A deck is a note tagged #flashcards. Write a card as Question::Answer."),
+                  actions: [
+                      InkAlertAction(Text(verbatim: SL.tr("Cancel")), role: .cancel),
+                      InkAlertAction(Text(verbatim: SL.tr("Create")), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { createDeck() },
+                  ],
+                  field: AnyView(InkTextField(Text(verbatim: SL.tr("Name")), text: $newName)))
+    }
+
+    /// The AI service while cards from a note can be made: AI on and its card switch on.
+    private var cardsService: AIService? {
+        guard let service = libraryAI(store.backend) else { return nil }
+        let state = service.aiState
+        return state.enabled && (state.features[.generateCards] ?? true) ? service : nil
+    }
+
+    /// "Make cards from a note" (LRN-16): the decks as New flashcard lists them.
+    private func openCardsFromNote(_ service: AIService, _ model: StudyModel) {
+        let cards = model.newCardModel()
+        let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
+        cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
     }
 
     private func makeCards() {
@@ -190,12 +275,21 @@ struct StudyScreen: View {
         }
     }
 
+    /// + in the title bar, or a deck just made: the sheet that was swiped away with a card on it, else a new one.
+    private func openNewCard(deck: String? = nil) {
+        guard let model else { return }
+        let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck) }
+        shownCard = card
+        newCard = card
+    }
+
     private func createDeck() {
         guard let model else { return }
         do {
             let path = try model.newDeck(named: newName)
             newName = ""
-            store.open(path: path)
+            // New deck › Create opens the card form on it (flow 6, card-simple-genetics), once the dialog has gone.
+            Task { @MainActor in openNewCard(deck: path) }
         } catch {
             model.errorMessage = error.localizedDescription
         }
@@ -229,10 +323,10 @@ struct StudyScreen: View {
     }
 
     private func moreMenu(_ model: StudyModel) -> some View {
-        Menu {
-            Button { naming = true } label: { SLabel("New deck", systemImage: "plus") }
+        InkMenuButton {
+            InkMenuItemButton { naming = true } label: { SLabel("New deck", systemImage: "plus") }
                 .accessibilityIdentifier("study.newDeck")
-            Button { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
+            InkMenuItemButton { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
                 .disabled(model.overview.decks.isEmpty)
                 .accessibilityIdentifier("study.quiz")
         } label: {
@@ -256,8 +350,7 @@ struct StudyScreen: View {
             } description: {
                 Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
             } actions: {
-                Button { naming = true } label: { Text(s: "New deck") }
-                    .buttonStyle(.inkProminent)
+                InkButton(Text(s: "New deck")) { naming = true }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -329,33 +422,49 @@ struct StudyScreen: View {
 
     @ViewBuilder
     private func actions(_ model: StudyModel) -> some View {
-        Button {
+        InkButton(variant: .primary) {
             session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
         } label: {
             SLabel("Start studying", systemImage: "play")
         }
-        .buttonStyle(StudyActionStyle(prominent: true))
         .disabled(model.overview.waiting == 0)
         .accessibilityIdentifier("study.start")
-        Button { StudyTimer.shared.start("focus", subject: "") } label: {
+        // Starts a focus block at once and opens the timer's panel (F2).
+        InkButton(variant: .secondary) {
+            if !StudyTimer.shared.state.running { StudyTimer.shared.start("focus", subject: "") }
+            showsTimer = true
+        } label: {
             SLabel("Study timer", systemImage: "timer")
         }
-        .buttonStyle(StudyActionStyle())
         .accessibilityIdentifier("study.timer")
-        // "Make cards" opens the last notebook with the lasso picking
-        // cards, or a new deck when there is no notebook to lasso in.
-        Button { makeCards() } label: {
-            SLabel("Make cards", systemImage: "lasso")
+        // "Make cards": from a whole note as drafts first (LRN-16, f6-m12) while AI's card switch is on, or with the
+        // lasso on the last notebook's page (a new deck when there is no notebook to lasso in).
+        if let service = cardsService {
+            InkMenuButton {
+                InkMenuItemButton { openCardsFromNote(service, model) } label: {
+                    Label { Text(s: "Make cards from a note"); Text(s: "Drafts you go through first") } icon: { Image(systemName: "sparkles.rectangle.stack") }
+                }
+                .accessibilityIdentifier("study.cardsFromNote")
+                InkMenuItemButton { makeCards() } label: {
+                    Label { Text(s: "From handwriting") } icon: { Image(systemName: "lasso") }
+                }
+                .accessibilityIdentifier("study.cardsLasso")
+            } label: {
+                SLabel("Make cards", systemImage: "rectangle.stack.badge.plus")
+            }
+            .accessibilityIdentifier("study.makeCards")
+        } else {
+            InkButton(variant: .secondary) { makeCards() } label: {
+                SLabel("Make cards", systemImage: "lasso")
+            }
+            .accessibilityIdentifier("study.makeCards")
         }
-        .buttonStyle(StudyActionStyle())
-        .accessibilityIdentifier("study.makeCards")
         if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
-            Button {
+            InkButton(variant: .secondary) {
                 session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
             } label: {
                 SLabel("Practice more", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(StudyActionStyle())
         }
     }
 
@@ -401,9 +510,9 @@ struct StudyScreen: View {
 
     private func color(of card: FlashcardEntry, _ model: StudyModel) -> Color {
         switch model.phases[card.id] {
-        case "new": StudyColors.new
-        case "learning", "relearning": StudyColors.learning
-        default: StudyColors.due
+        case "new": StudyColors.of(colors).new
+        case "learning", "relearning": StudyColors.of(colors).learning
+        default: StudyColors.of(colors).due
         }
     }
 
@@ -422,7 +531,7 @@ struct StudyScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 if model.overview.dailyGoal > 0 {
                     GoalCard(done: model.overview.studiedToday, goal: model.overview.dailyGoal)
-                    Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1).padding(.vertical, 14)
+                    Rectangle().fill(colors.outline).frame(height: 1).padding(.vertical, 14)
                 }
                 WeekCard(days: Array(model.stats.rightPerDay.indices.map { model.stats.rightPerDay[$0] + model.stats.againPerDay[$0] }), best: model.overview.bestStreak)
             }
@@ -447,12 +556,11 @@ struct StudyScreen: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 26)], spacing: 22) {
                 ForEach(model.shelf) { deck in
-                    Button {
+                    InkTapArea {
                         session = StudySessionRequest(deck: deck.deck, title: deck.deck.replacingOccurrences(of: "/", with: " / "))
                     } label: {
                         DeckTile(deck: deck, parent: deck.parent, sample: model.samples[deck.deck], library: model.library)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("study.deck.\(deck.deck)")
                 }
             }
@@ -486,9 +594,9 @@ struct CountLegend: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            dot(StudyColors.new, "New")
-            dot(StudyColors.learning, "Learning")
-            dot(StudyColors.due, "Due")
+            dot(StudyColors.of(colors).new, "New")
+            dot(StudyColors.of(colors).learning, "Learning")
+            dot(StudyColors.of(colors).due, "Due")
         }
         .font(.caption)
         .foregroundStyle(colors.onSurfaceMuted)
@@ -510,12 +618,12 @@ struct DeckCounts: View {
         if deck.waiting == 0 {
             Label { Text(s: "All done today") } icon: { Image(systemName: "checkmark") }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(StudyColors.due)
+                .foregroundStyle(StudyColors.of(colors).due)
         } else {
             HStack(spacing: 10) {
-                count(deck.new, StudyColors.new)
-                count(deck.learning, StudyColors.learning)
-                count(deck.due, StudyColors.due)
+                count(deck.new, StudyColors.of(colors).new)
+                count(deck.learning, StudyColors.of(colors).learning)
+                count(deck.due, StudyColors.of(colors).due)
             }
             .font(.footnote.monospacedDigit().weight(.semibold))
             .accessibilityElement(children: .ignore)
@@ -535,6 +643,10 @@ struct DeckTile: View {
     let sample: FlashcardEntry?
     let library: LibraryBackend
     @Environment(\.inkColors) private var colors
+    /// The card stack's height grows with the text, so the sample card's three lines fit at the larger sizes
+    /// (UI-21); 110 at the default size, at most twice that.
+    @ScaledMetric(relativeTo: .footnote) private var scaledStack: CGFloat = 110
+    private var stackHeight: CGFloat { min(scaledStack, 220) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -542,20 +654,20 @@ struct DeckTile: View {
                 // A small stack of three cards, 128 high, as in the prototype.
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
-                    .frame(height: 110)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .frame(height: stackHeight)
                     .padding(.horizontal, 18)
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
-                    .frame(height: 110)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .frame(height: stackHeight)
                     .padding(.horizontal, 9)
                     .padding(.top, 7)
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outlineStrong))
                     .shadow(color: .black.opacity(0.07), radius: 11, y: 8)
                     .overlay {
                         Group {
@@ -581,14 +693,15 @@ struct DeckTile: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .frame(minWidth: 12)
                         .padding(.horizontal, 7)
-                        .frame(height: 22)
-                        .background(StudyColors.due, in: Capsule())
+                        // At least 22 high: the count grows with the text (UI-21).
+                        .frame(minHeight: 22)
+                        .background(StudyColors.of(colors).due, in: Capsule())
                         .foregroundStyle(.white)
                         .padding(.top, 26)
                         .padding(.trailing, 10)
                 }
             }
-            .frame(height: 128)
+            .frame(height: stackHeight + 18)
             .padding(.bottom, 2)
             Text(deck.name)
                 .font(.subheadline.weight(.semibold))
@@ -670,7 +783,7 @@ struct WeekDots: View {
                             Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: today ? 2 : 1.2, dash: [3, 2]))
                         } else {
                             Image(systemName: "checkmark").font(.caption2.bold())
-                                .foregroundStyle(today ? Color(hex: 0x3D2F00) : colors.onAccent)
+                                .foregroundStyle(today ? Tokens.Ink.inkBlack : colors.onAccent)
                         }
                     }
                     .frame(width: 30, height: 30)
@@ -733,9 +846,9 @@ struct Heatmap: View {
     static func color(level: Int, colors: Tokens.Color) -> Color {
         switch level {
         case 0: colors.surfaceSunken
-        case 1: colors.accent.opacity(0.25)
-        case 2: colors.accent.opacity(0.45)
-        case 3: colors.accent.opacity(0.7)
+        case 1: colors.surfaceSunken.mix(with: colors.accent, by: 0.25)
+        case 2: colors.surfaceSunken.mix(with: colors.accent, by: 0.45)
+        case 3: colors.surfaceSunken.mix(with: colors.accent, by: 0.7)
         default: colors.accent
         }
     }
@@ -780,7 +893,7 @@ struct StudyTabs: View {
 
     private func item(_ value: StudyScreen.Tab, _ key: LocalizedStringKey, id: String) -> some View {
         let selected = tab == value
-        return Button {
+        return InkTapArea {
             withInkAnimation(Tokens.Motion.select) { tab = value }
         } label: {
             Text(s: key)
@@ -797,34 +910,8 @@ struct StudyTabs: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(id)
-    }
-}
-
-/// The buttons of today's plan: 40 high with 11 corners, the first filled
-/// with the accent, the others raised with an outline.
-struct StudyActionStyle: ButtonStyle {
-    var prominent = false
-    @Environment(\.inkColors) private var colors
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            .foregroundStyle(prominent ? colors.onAccent : colors.onSurface)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 40)
-            .background(prominent ? colors.accent : colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 11))
-            .overlay {
-                if !prominent {
-                    RoundedRectangle(cornerRadius: 11).strokeBorder(colors.outline)
-                }
-            }
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }
 

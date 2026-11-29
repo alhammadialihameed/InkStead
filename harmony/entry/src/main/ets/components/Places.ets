@@ -17,7 +17,8 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
 
@@ -75,6 +76,9 @@ export struct RecentView {
   @State items: LibraryItem[] = [];
   onOpenItem: (item: LibraryItem) => void = () => {
   };
+  /** Go to All notes, from the empty state. */
+  onPlace: (id: string) => void = () => {
+  };
 
   aboutToAppear(): void {
     this.reload();
@@ -92,7 +96,14 @@ export struct RecentView {
   build() {
     Column() {
       if (this.items.length === 0) {
-        EmptyState({ icon: IconPaths.recent, message: $r('app.string.empty_recent') })
+        // Flow 1 `recent-empty`: what shows up here, and one way on.
+        EmptyState({
+          icon: IconPaths.recent,
+          message: $r('app.string.lib4_recent_empty'),
+          detail: $r('app.string.lib4_recent_empty_line'),
+          secondaryLabel: $r('app.string.lib4_go_all_notes'),
+          onSecondary: () => this.onPlace('allNotes')
+        })
       } else {
         List() {
           ForEach(this.items, (item: LibraryItem) => {
@@ -137,7 +148,12 @@ export struct PinnedView {
   build() {
     Column() {
       if (this.items.length === 0) {
-        EmptyState({ icon: IconPaths.pin, message: $r('app.string.empty_pinned') })
+        // Flow 1 `pinned-empty`.
+        EmptyState({
+          icon: IconPaths.pin,
+          message: $r('app.string.lib4_pinned_empty'),
+          detail: $r('app.string.lib4_pinned_empty_line')
+        })
       } else {
         List() {
           ForEach(this.items, (item: LibraryItem) => {
@@ -188,15 +204,13 @@ export struct TagsView {
     Column() {
       if (this.selectedTag.length > 0) {
         Row({ space: Spacing.s2 }) {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.back'))
-          .onClick(() => {
-            this.selectedTag = '';
+          InkToolbarButton({
+            icon: IconPaths.back,
+            label: $r('app.string.back'),
+            directional: true,
+            onTap: () => {
+              this.selectedTag = '';
+            }
           })
           Text(isolate(`#${this.selectedTag}`))
             .fontSize(TypeSize.headline)
@@ -216,7 +230,12 @@ export struct TagsView {
         .layoutWeight(1)
         .divider({ strokeWidth: 1, color: this.c().outline, startMargin: Spacing.s4 })
       } else if (this.nodes.length === 0) {
-        EmptyState({ icon: IconPaths.tag, message: $r('app.string.empty_tags') })
+        // Flow 1 `tags-empty`.
+        EmptyState({
+          icon: IconPaths.tag,
+          message: $r('app.string.lib4_tags_empty'),
+          detail: $r('app.string.lib4_tags_empty_line')
+        })
       } else {
         List() {
           ForEach(this.nodes, (node: TagNode) => {
@@ -283,12 +302,12 @@ export struct TrashView {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
             .layoutWeight(1)
-          Button($r('app.string.empty_trash_action'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.confirmEmpty())
-            .id('emptyTrash')
+          InkButton({
+            label: $r('app.string.empty_trash_action'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'emptyTrash',
+            onTap: () => this.confirmEmpty()
+          })
         }
         .width('100%')
         .padding(edges(Spacing.s4, Spacing.s2, 0, 0))
@@ -330,20 +349,17 @@ export struct TrashView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.restore'))
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().surfaceSunken)
-        .height(Size.hitTarget - 8)
-        .borderRadius(Radius.full)
-        .onClick(() => this.restore(e))
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.trash, color: this.c().danger })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.delete_permanently'))
-      .onClick(() => this.confirmDelete(e))
+      InkButton({
+        label: $r('app.string.restore'),
+        variant: InkButtonVariant.SECONDARY,
+        onTap: () => this.restore(e)
+      })
+      InkToolbarButton({
+        icon: IconPaths.trash,
+        label: $r('app.string.delete_permanently'),
+        danger: true,
+        onTap: () => this.confirmDelete(e)
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))
@@ -361,10 +377,10 @@ export struct TrashView {
     try {
       LibraryApi.of(getContext(this)).restore(e.id);
       bumpLibrary();
-      promptAction.showToast({ message: $r('app.string.toast_restored'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_restored'), duration: Motion.toastHold });
     } catch (err) {
       hilog.error(0x0000, 'Inkstead', 'restoreTrash failed: %{public}s', errorText(err));
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     }
   }
 

@@ -86,6 +86,12 @@ enum class EditorMessage {
 
     /** Live math was turned on, but nothing here can read handwriting (AUD-21 T1). */
     LiveMathNoReader,
+
+    /** A sum ending in "=" was written while live math is off: the one-time "Turn on live math?" (owner, 2026-11-27). */
+    LiveMathOffSum,
+
+    /** Live math is on but the reader failed on the page's handwriting; once per page until it is reopened. */
+    LiveMathCouldntRead,
 }
 
 data class EditorState(
@@ -565,7 +571,8 @@ class EditorController(
 
     /** Selects the topmost unlocked object at a point, for a finger long press (PAG-19). */
     fun selectObjectAt(x: Float, y: Float): Boolean {
-        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.contains(x, y) } ?: return false
+        // A finger near an object's edge still takes it (flow 2: holding an object opens its menu).
+        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.inset(-HOLD_SLOP_PT).contains(x, y) } ?: return false
         return select(CanvasSelection(emptyList(), listOf(o.id)))
     }
 
@@ -695,6 +702,9 @@ class EditorController(
 
     /** The page Delete page moved to Deleted pages last, for the toast's Undo (PAG-08). */
     var lastDeletedPage: String? = null
+
+    /** The number the last deleted page had, for "Page 48 deleted" (flow 2, `e2_toast`). */
+    var lastDeletedPageNumber: Int = 0
         private set
 
     /** Moves a page to Deleted pages; its ink is saved first, so it comes back as it was. */
@@ -703,6 +713,7 @@ class EditorController(
         openPages[id]?.let { runCatching { it.save() } }
         notebook.deletePage(id)
         lastDeletedPage = id
+        lastDeletedPageNumber = index + 1
         openPages.remove(id)
         canvasPages.remove(id)
         val next = state.pages.getOrNull(index + 1)?.id ?: state.pages.getOrNull(index - 1)?.id
@@ -1178,10 +1189,18 @@ class EditorController(
         val id = state.currentPage.id
         val handle = page
         val run = ++liveMathRun
+        // The off tip reads the page's last strokes; taken here, on the main thread.
+        val lastStrokes = if (offSumCheck) runCatching { scene.strokes().takeLast(OFF_SUM_STROKES).map { it.id } }.getOrDefault(emptyList()) else emptyList()
         background.execute {
             val on = runCatching { inkTools.liveMathMode(notebook, id) != org.inkstead.app.inktools.LiveMathMode.Off }.getOrDefault(false)
             if (on && recognize && runCatching { handle.canRecognize }.getOrDefault(false)) {
-                runCatching { handle.save(); handle.recognizePage() }
+                // The recognizer's model first: a read during its download got nothing (beta "werkt niet").
+                org.inkstead.app.recognize.HandwritingModel.ensure()
+                val read = runCatching { handle.save(); handle.recognizePage() }
+                // "Couldn't read the sum. Write it a bit larger." once per page while it stays open; nothing is guessed.
+                if (read.isFailure && couldntReadSaid.add(id)) callbackExecutor.execute { onMessage(EditorMessage.LiveMathCouldntRead) }
+            } else if (!on && recognize && offSumCheck) {
+                offSumOnPage(handle, lastStrokes)
             }
             val result = runCatching { inkTools.liveMath(handle, settings) }.getOrDefault(org.inkstead.app.inktools.LiveMathPage())
             callbackExecutor.execute {
@@ -1210,6 +1229,34 @@ class EditorController(
 
     private var liveMathHook: (() -> Unit)? = null
 
+    /** Pages that said "Couldn't read the sum" since they were opened. */
+    private val couldntReadSaid: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    /**
+     * Whether a written sum is looked for while live math is off; the editor sets it while the one-time tip may still
+     * show (tips on, not seen on this device) and turns it off once it has.
+     */
+    @Volatile
+    var offSumCheck = false
+
+    /**
+     * Off tip: the page's last handwriting, read only when the recognizer's model is already here (a tip never starts a
+     * download), ends in a sum and "=". On the recognize thread.
+     */
+    private fun offSumOnPage(handle: InkPageHandle, last: List<String>) {
+        if (!org.inkstead.app.recognize.HandwritingModel.ready && org.inkstead.app.recognize.HandwritingReaders.platform?.hasModel(
+                org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(),
+            ) != true
+        ) {
+            return
+        }
+        if (last.isEmpty()) return
+        val text = runCatching { handle.readStrokes(last) }.getOrNull() ?: return
+        if (looksLikeSum(text)) callbackExecutor.execute {
+            if (offSumCheck) onMessage(EditorMessage.LiveMathOffSum)
+        }
+    }
+
     init {
         reloadInkToolSettings()
         liveMathHook = { refreshLiveMath(recognize = true) }
@@ -1233,7 +1280,7 @@ class EditorController(
                 if (ok) {
                     update { it.copy(savedVersions = it.savedVersions + (pageId to (it.savedVersions[pageId] ?: 0) + 1)) }
                     // Live math reads the page again once writing stops (AUD-21).
-                    if (edited && pageId == state.currentPage.id && liveMath.on) refreshLiveMath(recognize = true)
+                    if (edited && pageId == state.currentPage.id && (liveMath.on || offSumCheck)) refreshLiveMath(recognize = true)
                 } else {
                     onMessage(EditorMessage.SaveFailed)
                 }
@@ -1269,4 +1316,18 @@ class EditorController(
         sceneListeners.clear()
         recognitionListeners.clear()
     }
+}
+
+/** How far beside an object a held finger still selects it, in page points. */
+private const val HOLD_SLOP_PT = 8f
+
+/** The last strokes read for the off tip: enough for a short sum such as "12 + 30 =". */
+private const val OFF_SUM_STROKES = 12
+
+/** "12 + 30 =", "3.5 × 4=": digits, an operator and a closing "=" on the last line (the off tip). */
+internal fun looksLikeSum(text: String): Boolean {
+    val line = text.trim().lines().lastOrNull()?.trim().orEmpty()
+    if (!line.endsWith("=")) return false
+    val body = line.dropLast(1)
+    return body.any { it.isDigit() } && body.any { it in "+-−×x*/÷^" } && body.length <= 40
 }

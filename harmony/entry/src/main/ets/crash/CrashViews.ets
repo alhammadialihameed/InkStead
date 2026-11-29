@@ -6,13 +6,13 @@ import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
 import { CrashReportSummary } from 'libinkstead_ohos.so';
-import { inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkGallery } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkGallery, InkSettingsRow, InkSettingsRowKind, InkTextField } from 'inkdesign';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -59,7 +59,7 @@ async function sendAll(context: common.UIAbilityContext): Promise<void> {
       $r('app.string.crash_no_server') : $r('app.string.crash_send_failed');
   }
   try {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     // No window to show it in.
   }
@@ -122,10 +122,13 @@ export struct CrashPromptPanel {
         .fontColor(this.c().onSurface)
       if (this.viewing.length > 0) {
         CrashReportText({ text: this.viewing }).layoutWeight(1)
-        Button($r('app.string.crash_close'))
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.crash_close'),
+          variant: InkButtonVariant.PRIMARY,
+          onTap: () => {
             this.viewing = '';
-          })
+          }
+        })
       } else {
         if (CrashCenter.safeModeShown) {
           Text($r('app.string.crash_prompt_safe_mode'))
@@ -154,27 +157,39 @@ export struct CrashPromptPanel {
           }
           .constraintSize({ minHeight: Size.hitTarget })
           Row({ space: Spacing.s2 }) {
-            Button($r('app.string.crash_view'), { buttonStyle: ButtonStyleMode.NORMAL })
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.crash_view'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'crashView',
+              onTap: () => {
                 this.viewing = this.reports.map((r: CrashReportSummary) => CrashCenter.view(r.id)).join('\n\n');
-              })
-              .id('crashView')
-            Button($r('app.string.crash_not_now'), { buttonStyle: ButtonStyleMode.NORMAL })
-              .onClick(() => this.onDone())
-              .id('crashNotNow')
-            Button($r('app.string.crash_send'), { buttonStyle: ButtonStyleMode.EMPHASIZED })
-              .onClick(() => {
+              }
+            })
+            InkButton({
+              label: $r('app.string.crash_not_now'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'crashNotNow',
+              onTap: () => this.onDone()
+            })
+            InkButton({
+              label: $r('app.string.crash_send'),
+              variant: InkButtonVariant.PRIMARY,
+              controlId: 'crashSend',
+              onTap: () => {
                 const answer = promptAnswer(CrashCenter.setting(), true, this.always);
                 CrashCenter.setSetting(answer.setting);
                 const context = getContext(this) as common.UIAbilityContext;
                 this.onDone();
                 sendAll(context);
-              })
-              .id('crashSend')
+              }
+            })
           }
         } else {
-          Button($r('app.string.crash_close'))
-            .onClick(() => this.onDone())
+          InkButton({
+            label: $r('app.string.crash_close'),
+            variant: InkButtonVariant.PRIMARY,
+            onTap: () => this.onDone()
+          })
         }
       }
     }
@@ -234,22 +249,22 @@ export struct CrashSettingsSection {
           })
         }, (kind: string) => `${kind}:${this.target.kind}`)
         if (this.target.kind !== 'inkstead') {
-          TextInput({
-            text: this.target.address,
-            placeholder: this.target.kind === 'email' ? $r('app.string.crash_email_hint') : $r('app.string.crash_dsn_hint')
-          })
-            .editMenuOptions(aiTextMenu())
-            .direction(Direction.Ltr)
-            .type(this.target.kind === 'email' ? InputType.Email : InputType.URL)
-            .onChange((value: string) => {
+          InkTextField({
+            value: this.target.address,
+            placeholder: this.target.kind === 'email' ? $r('app.string.crash_email_hint') : $r('app.string.crash_dsn_hint'),
+            inputType: this.target.kind === 'email' ? InputType.Email : InputType.URL,
+            ltr: true,
+            controlId: 'crashAddress',
+            editMenu: aiTextMenu(),
+            onValue: (value: string) => {
               const next = new CrashTarget(this.target.kind, value);
               this.target = next;
               if (targetValid(next)) {
                 CrashCenter.setTarget(next);
               }
-            })
+            }
+          })
             .margin({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
-            .id('crashAddress')
           if (!targetValid(this.target)) {
             Text($r('app.string.crash_invalid'))
               .fontSize(TypeSize.footnote)
@@ -276,11 +291,14 @@ export struct CrashSettingsSection {
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
-            Button($r('app.string.crash_delete'), { buttonStyle: ButtonStyleMode.TEXTUAL })
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.crash_delete'),
+              variant: InkButtonVariant.QUIET,
+              onTap: () => {
                 CrashCenter.delete(r.id);
                 this.reports = CrashCenter.list();
-              })
+              }
+            })
           }
           .width('100%')
           .constraintSize({ minHeight: Size.hitTarget })
@@ -293,18 +311,24 @@ export struct CrashSettingsSection {
         }, (r: CrashReportSummary) => r.id)
         if (this.reports.length > 0) {
           Row({ space: Spacing.s2 }) {
-            Button($r('app.string.crash_send'), { buttonStyle: ButtonStyleMode.TEXTUAL })
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.crash_send'),
+              variant: InkButtonVariant.QUIET,
+              onTap: () => {
                 sendAll(getContext(this) as common.UIAbilityContext).then(() => {
                   this.reports = CrashCenter.list();
                 });
-              })
-            Button($r('app.string.crash_delete_all'), { buttonStyle: ButtonStyleMode.TEXTUAL })
-              .onClick(() => {
+              }
+            })
+            InkButton({
+              label: $r('app.string.crash_delete_all'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'crashDeleteAll',
+              onTap: () => {
                 CrashCenter.deleteAll();
                 this.reports = [];
-              })
-              .id('crashDeleteAll')
+              }
+            })
           }
           .padding({ left: Spacing.s2, right: Spacing.s2 })
         }
@@ -312,15 +336,21 @@ export struct CrashSettingsSection {
         if (BuildProfile.DEBUG) {
           Divider().color(this.c().outline)
           Row({ space: Spacing.s2 }) {
-            Button($r('app.string.crash_test_arkts'), { buttonStyle: ButtonStyleMode.TEXTUAL })
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.crash_test_arkts'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'crashTestArkts',
+              onTap: () => {
                 throw new Error('deliberate test crash');
-              })
-              .id('crashTestArkts')
+              }
+            })
             if (CrashCenter.available()) {
-              Button($r('app.string.crash_test_rust'), { buttonStyle: ButtonStyleMode.TEXTUAL })
-                .onClick(() => CrashCenter.testPanic())
-                .id('crashTestRust')
+              InkButton({
+                label: $r('app.string.crash_test_rust'),
+                variant: InkButtonVariant.QUIET,
+                controlId: 'crashTestRust',
+                onTap: () => CrashCenter.testPanic()
+              })
             }
             InkButton({
               label: $r('app.string.design_gallery'),
@@ -381,24 +411,15 @@ export struct CrashSettingsSection {
 
   @Builder
   choice(label: Resource, selected: boolean, id: string, onPick: () => void) {
-    Row({ space: Spacing.s3 }) {
-      Radio({ value: id, group: id.split(':')[0] })
-        .checked(selected)
-        .onChange((on: boolean) => {
-          if (on) {
-            onPick();
-          }
-        })
-      Text(label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .padding({ left: Spacing.s4, right: Spacing.s4 })
-    .onClick(() => onPick())
-    .id(id)
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: selected,
+      group: id.split(':')[0],
+      divider: false,
+      controlId: id,
+      onTap: () => onPick()
+    })
   }
 
   private c(): ThemeColors {

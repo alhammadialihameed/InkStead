@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- UI-28: look up, translate and search the web from a selection (f3-m12), as Apple #864 and HarmonyOS #890. -->
+<resources>
+    <string name="sel_translate">ترجمة</string>
+    <string name="sel_search_web">ابحث في الويب</string>
+    <string name="sel_lookup_text">ابحث عنها في تطبيق يشرح الكلمات أو في الويب. الويب يسأل أولًا.</string>
+    <string name="sel_failed">تعذّر الفتح.</string>
+    <string name="sel_no_translator">لا يوجد تطبيق ترجمة على هذا الجهاز.</string>
+    <string name="sel_translating">جارٍ الترجمة على هذا الجهاز…</string>
+    <string name="sel_translate_meta">تُرجم على هذا الجهاز، وقد لا تكون الترجمة دقيقة.</string>
+    <string name="sel_translate_download_meta">يُنزَّل مرة واحدة ثم يعمل دون اتصال</string>
+    <string name="sel_translate_download">هل تريد تنزيل %1$s للترجمة على هذا الجهاز؟ نحو 30 ميغابايت.</string>
+    <string name="sel_download">تنزيل</string>
+    <string name="sel_translate_failed">لا يمكن ترجمة هذا النص على هذا الجهاز.</string>
+    <string name="sel_copy">نسخ</string>
+    <string name="sel_replace">استبدال</string>
+    <string name="sel_copied">نُسخت الترجمة</string>
+    <string name="sel_change_language">تغيير اللغة</string>
+    <string name="sel_no_handwriting">لا يوجد خط يد لقراءته هنا</string>
+</resources>

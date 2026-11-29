@@ -2,6 +2,7 @@
 
 package org.inkstead.app.crash
 
+import org.inkstead.inkdesign.InkTextField
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +54,10 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkRadio
 
 /**
  * The prompt on the next launch (PLT-14): "Inkstead quit unexpectedly last time…" with View,
@@ -96,7 +100,7 @@ fun CrashPromptGate() {
                             .heightIn(min = Size.hitTarget)
                             .testTag("crashAlways"),
                     ) {
-                        Checkbox(checked = always, onCheckedChange = null)
+                        InkCheckbox(checked = always, onCheckedChange = null)
                         Text(stringResource(R.string.crash_always), modifier = Modifier.padding(start = Spacing.s2))
                     }
                 }
@@ -104,23 +108,23 @@ fun CrashPromptGate() {
         },
         confirmButton = {
             if (reports.isNotEmpty()) {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.crash_send), {
                     val (setting, _) = CrashPromptRules.answer(CrashCenter.setting(context), send = true, alwaysTicked = always)
                     CrashCenter.setSetting(context, setting)
                     close()
                     scope.launch { sendAll(context, service) }
-                }, modifier = Modifier.testTag("crashSend")) { Text(stringResource(R.string.crash_send)) }
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashSend"))
             } else {
-                TextButton(onClick = close) { Text(stringResource(R.string.crash_close)) }
+                InkButton(stringResource(R.string.crash_close), close, style = InkButtonStyle.Quiet)
             }
         },
         dismissButton = {
             if (reports.isNotEmpty()) {
                 Row {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.crash_view), {
                         viewing = reports.joinToString("\n\n") { r -> runCatching { service.view(r.id) }.getOrDefault("") }
-                    }, modifier = Modifier.testTag("crashView")) { Text(stringResource(R.string.crash_view)) }
-                    TextButton(onClick = close, modifier = Modifier.testTag("crashNotNow")) { Text(stringResource(R.string.crash_not_now)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashView"))
+                    InkButton(stringResource(R.string.crash_not_now), close, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashNotNow"))
                 }
             }
         },
@@ -187,7 +191,7 @@ private fun ReportText(text: String, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.crash_close)) } },
+        confirmButton = { InkButton(stringResource(R.string.crash_close), onClose, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -243,19 +247,15 @@ fun CrashSettingsSection() {
             if (endpoint.kind != CrashEndpoint.Kind.Inkstead) {
                 val next = endpoint.copy(address = address)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = {
+                    InkTextField(
+                        address,
+                        {
                             address = it
                             val e = endpoint.copy(address = it)
                             if (e.valid) CrashCenter.setEndpoint(context, e)
                         },
-                        singleLine = true,
-                        isError = !next.valid,
-                        supportingText = if (!next.valid) ({ Text(stringResource(R.string.crash_invalid)) }) else null,
-                        label = {
-                            Text(stringResource(if (endpoint.kind == CrashEndpoint.Kind.Email) R.string.crash_email_hint else R.string.crash_dsn_hint))
-                        },
+                        stringResource(if (endpoint.kind == CrashEndpoint.Kind.Email) R.string.crash_email_hint else R.string.crash_dsn_hint),
+                        error = if (!next.valid) stringResource(R.string.crash_invalid) else null,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("crashAddress"),
                     )
                 }
@@ -286,43 +286,39 @@ fun CrashSettingsSection() {
                         .testTag("crashReport"),
                 ) {
                     Text(
-                        "⁦${r.title}⁩",
+                        "\u2066${r.title}\u2069",
                         maxLines = 2,
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.crash_delete), {
                         runCatching { service?.delete(r.id) }
                         reports = service?.reports().orEmpty()
-                    }) { Text(stringResource(R.string.crash_delete)) }
+                    }, style = InkButtonStyle.Quiet)
                 }
             }
             if (reports.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(horizontal = Spacing.s2)) {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.crash_send), {
                         scope.launch {
                             if (service != null) sendAll(context, service)
                             reports = service?.reports().orEmpty()
                         }
-                    }) { Text(stringResource(R.string.crash_send)) }
-                    TextButton(onClick = {
+                    }, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.crash_delete_all), {
                         runCatching { service?.deleteAll() }
                         reports = emptyList()
-                    }, modifier = Modifier.testTag("crashDeleteAll")) { Text(stringResource(R.string.crash_delete_all)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashDeleteAll"))
                 }
             }
             // Developer builds: a deliberate crash, to see the report and the prompt.
             if (BuildConfig.DEBUG) {
                 HorizontalDivider(color = ink.outline)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(horizontal = Spacing.s2)) {
-                    TextButton(onClick = { throw IllegalStateException("deliberate test crash") }, modifier = Modifier.testTag("crashTestKotlin")) {
-                        Text(stringResource(R.string.crash_test_kotlin))
-                    }
+                    InkButton(stringResource(R.string.crash_test_kotlin), { throw IllegalStateException("deliberate test crash") }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashTestKotlin"))
                     CrashBridge.support?.let { support ->
-                        TextButton(onClick = { support.testPanic() }, modifier = Modifier.testTag("crashTestRust")) {
-                            Text(stringResource(R.string.crash_test_rust))
-                        }
+                        InkButton(stringResource(R.string.crash_test_rust), { support.testPanic() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("crashTestRust"))
                     }
                 }
             }
@@ -342,7 +338,7 @@ private fun Choice(@StringRes label: Int, selected: Boolean, tag: String, onClic
             .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
             .testTag(tag),
     ) {
-        RadioButton(selected = selected, onClick = null)
+        InkRadio(selected = selected, onClick = null)
         Text(stringResource(label), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s3))
     }
 }

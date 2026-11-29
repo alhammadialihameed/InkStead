@@ -12,7 +12,7 @@ import {
   scaleAbout,
   tiltToAngles
 } from '../main/ets/editor/InkGeometry';
-import { widthStep } from '../main/ets/editor/PenState';
+import { DEFAULT_PEN_WIDTHS, mmToPt, penIndex, widthOptionsMm, widthStep } from '../main/ets/editor/PenState';
 import { templateLabel } from '../main/ets/editor/TemplateRenderer';
 
 const PEN: StrokeStyle = { tool: 'ballpoint', color: '#1A1A1AFF', width: 2 };
@@ -79,10 +79,19 @@ export default function inkEditorTest() {
   });
 
   describe('PenState', () => {
-    it('findsTheNearestWidthStep', 0, () => {
-      expect(widthStep('ballpoint', 2.2)).assertEqual(1);
-      expect(widthStep('highlighter', 16)).assertEqual(2);
-      expect(widthStep('pencil', 100)).assertEqual(4);
+    it('findsThePensThreeWidthSteps', 0, () => {
+      // docs/spec/tools/width-steps.md: thin, default, thick per pen, in mm.
+      expect(widthOptionsMm('ballpoint').join(' ')).assertEqual('0.3 0.5 1');
+      expect(widthOptionsMm('fountain').join(' ')).assertEqual('0.5 0.7 1.4');
+      expect(widthOptionsMm('highlighter').join(' ')).assertEqual('3 5 8');
+      expect(widthOptionsMm('watercolor').join(' ')).assertEqual('8 14 20');
+      expect(widthOptionsMm('tape').join(' ')).assertEqual('5 8 12');
+      expect(widthStep('ballpoint', mmToPt(0.5))).assertEqual(1);
+      expect(widthStep('highlighter', mmToPt(8))).assertEqual(2);
+      // A width from the slider is none of the three.
+      expect(widthStep('pencil', mmToPt(2.5))).assertEqual(-1);
+      // Each pen starts on its middle step.
+      expect(widthStep('fountain', DEFAULT_PEN_WIDTHS[penIndex('fountain')])).assertEqual(1);
     });
 
     it('namesTemplates', 0, () => {

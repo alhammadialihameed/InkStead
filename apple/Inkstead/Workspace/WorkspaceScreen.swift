@@ -288,7 +288,7 @@ private struct WorkspaceLockedTab: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
             Button(EL.tr("Unlock"), action: onUnlock)
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .tint(colors.accent)
                 .accessibilityIdentifier("tab.unlock")
         }
@@ -311,7 +311,7 @@ private struct WorkspaceTabStrip: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inksteadWindow) private var window
 
-    /// M9: moves a tab to a window of its own (like Android's "Open in new window").
+    /// M9: moves a tab to a window of its own (like Android's "Open in New Window").
     private func openInNewWindow(_ tab: OpenTab) {
         if InksteadWindows.open(path: tab.path, page: workspace.page(of: tab)) { onClose(tab.id) }
     }
@@ -395,7 +395,8 @@ private struct WorkspaceTabStrip: View {
                     }
                 }
                 .padding(.leading, Tokens.Spacing.s3)
-                .frame(minHeight: 36)
+                .padding(.trailing, isActive ? 0 : Tokens.Spacing.s3)
+                .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("workspace.tab")
@@ -416,15 +417,18 @@ private struct WorkspaceTabStrip: View {
                     Button(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
                 }
             }
-            Button { onClose(tab.id) } label: {
-                Image(systemName: "xmark")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: 28, height: 36)
-                    .contentShape(Rectangle())
+            // Close on the open tab only, as Safari's tabs (ws-tabs); the others close from their menu or VoiceOver.
+            if isActive {
+                Button { onClose(tab.id) } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
+                .accessibilityIdentifier("workspace.tab.close")
             }
-            .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
-            .accessibilityIdentifier("workspace.tab.close")
         }
         .padding(.trailing, Tokens.Spacing.s1)
         .buttonStyle(.plain)

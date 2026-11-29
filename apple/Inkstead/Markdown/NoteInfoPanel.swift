@@ -53,29 +53,37 @@ struct NoteInfoPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.surface)
         .task(id: "\(model.path)|\(store.revision)|\(reload)") { await load() }
-        .alert(Text("Add property"), isPresented: $addingProperty) {
-            TextField(text: $newKey) { Text("Name") }
-                .textInputAutocapitalization(.never)
-            TextField(text: $newValue) { Text("Value") }
-            Button(role: .cancel) { newKey = ""; newValue = "" } label: { Text("Cancel") }
-            Button {
-                let key = newKey.trimmingCharacters(in: .whitespaces)
-                if !key.isEmpty, !key.contains(":"), !key.contains(" ") {
-                    model.setProperty(key, yamlValue: NoteProperties.yaml(newValue.trimmingCharacters(in: .whitespaces)))
-                }
-                newKey = ""
-                newValue = ""
-            } label: { Text("Add") }
-        }
-        .alert(Text("Add tag"), isPresented: $addingTag) {
-            TextField(text: $newTag) { Text("Tag") }
-                .textInputAutocapitalization(.never)
-            Button(role: .cancel) { newTag = "" } label: { Text("Cancel") }
-            Button {
-                model.addTag(newTag)
-                newTag = ""
-            } label: { Text("Add") }
-        }
+        .inkAlert(
+            Text("Add property"),
+            isPresented: $addingProperty,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { newKey = ""; newValue = "" },
+                InkAlertAction(Text("Add")) {
+                    let key = newKey.trimmingCharacters(in: .whitespaces)
+                    if !key.isEmpty, !key.contains(":"), !key.contains(" ") {
+                        model.setProperty(key, yamlValue: NoteProperties.yaml(newValue.trimmingCharacters(in: .whitespaces)))
+                    }
+                    newKey = ""
+                    newValue = ""
+                },
+            ],
+            field: AnyView(VStack(spacing: Tokens.Spacing.s2) {
+                InkTextField(Text("Name"), text: $newKey).textInputAutocapitalization(.never)
+                InkTextField(Text("Value"), text: $newValue)
+            })
+        )
+        .inkAlert(
+            Text("Add tag"),
+            isPresented: $addingTag,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { newTag = "" },
+                InkAlertAction(Text("Add")) {
+                    model.addTag(newTag)
+                    newTag = ""
+                },
+            ],
+            field: AnyView(InkTextField(Text("Tag"), text: $newTag).textInputAutocapitalization(.never))
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown.infoPanel")
     }
@@ -90,14 +98,13 @@ struct NoteInfoPanel: View {
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Button(action: onClose) {
+                InkTapArea(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.body.weight(.medium))
                         .foregroundStyle(colors.onSurface)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text("Close"))
                 .accessibilityIdentifier("info.done")
             }
@@ -118,7 +125,7 @@ struct NoteInfoPanel: View {
 
     private func tabButton(_ value: Tab, _ label: Text) -> some View {
         let selected = tab == value
-        return Button {
+        return InkTapArea {
             withInkAnimation(Tokens.Motion.select) { tab = value }
         } label: {
             label
@@ -135,7 +142,6 @@ struct NoteInfoPanel: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
@@ -176,7 +182,7 @@ struct NoteInfoPanel: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline.opacity(0.7), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NoteInfoTokens.divider(colors), lineWidth: 1))
     }
 
     /// The name in a 96 wide column, the value beside it; under each other
@@ -209,7 +215,7 @@ struct NoteInfoPanel: View {
         stack {
             label(Text("Properties"))
             if !yamlBelow { Spacer(minLength: Tokens.Spacing.s2) }
-            Button {
+            InkTapArea {
                 model.setMode(.source)
                 model.reveal(NSRange(location: 0, length: 0))
                 onClose()
@@ -220,7 +226,6 @@ struct NoteInfoPanel: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("info.editYAML")
         }
         .padding(.horizontal, 2)
@@ -250,14 +255,13 @@ struct NoteInfoPanel: View {
 
     /// "+ Add property" and "+ Add tag" in the accent.
     private func addButton(_ title: Text, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Label { title } icon: { Image(systemName: "plus") }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.accent)
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 
@@ -289,13 +293,12 @@ struct NoteInfoPanel: View {
             }
         } else {
             ForEach(backlinks) { mention in
-                Button {
+                InkTapArea {
                     onClose()
                     onOpenNote(mention.sourcePath, mention.line, nil)
                 } label: {
                     MentionRow(mention: mention)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("info.backlink")
             }
         }
@@ -309,20 +312,18 @@ struct NoteInfoPanel: View {
                 .padding(.top, Tokens.Spacing.s1)
             ForEach(unlinked) { mention in
                 HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                    Button {
+                    InkTapArea {
                         onClose()
                         onOpenNote(mention.sourcePath, mention.line, nil)
                     } label: {
                         MentionRow(mention: mention)
                     }
-                    .buttonStyle(.plain)
-                    Button("Link") {
+                    InkButton("Link", variant: .secondary) {
                         if model.link(mention) {
                             store.changed()
                             reload += 1
                         }
                     }
-                    .buttonStyle(.inkSecondary)
                     .controlSize(.small)
                     .accessibilityIdentifier("info.linkMention")
                 }
@@ -340,11 +341,8 @@ struct NoteInfoPanel: View {
             .padding(.horizontal, 2)
             .padding(.top, Tokens.Spacing.s1)
         card {
+            // Words, Created and Modified (flow 3, M7): links are counted under Linked mentions.
             row(Text("Words")) { Text(Self.wordCount(model.text), format: .number) }
-            if let tasks = Self.taskCount(in: model.text), tasks.total > 0 {
-                row(Text(k: "Tasks")) { Text("\(tasks.done) of \(tasks.total) done") }
-            }
-            row(Text("Links out")) { Text(Self.linkCount(in: model), format: .number) }
             if let created {
                 row(Text("Created")) { Text(created, format: .dateTime.day().month().year().hour().minute()) }
             }
@@ -369,7 +367,7 @@ struct NoteInfoPanel: View {
         .foregroundStyle(colors.onSurfaceMuted)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(NoteInfoTokens.field(colors), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Path"))
         .accessibilityValue(Text(verbatim: model.path))
@@ -453,8 +451,8 @@ private struct MentionRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline.opacity(0.7), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(BacklinksTokens.card(colors)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(BacklinksTokens.cardEdge(colors), lineWidth: 1))
         .contentShape(Rectangle())
     }
 }
@@ -479,7 +477,7 @@ struct OutlinePanel: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(headings.enumerated()), id: \.offset) { _, heading in
-                            Button {
+                            InkTapArea {
                                 onSelect(heading.range)
                             } label: {
                                 Text(verbatim: heading.title.isEmpty ? "#" : heading.title)
@@ -492,7 +490,6 @@ struct OutlinePanel: View {
                                     .frame(minHeight: 36)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
                             .accessibilityIdentifier("outline.heading")
                         }
                     }

@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -78,6 +80,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -93,6 +96,13 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.CameraControlsTokens
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.QrPairingTokens
+import org.inkstead.app.library.isInsecureTransport
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -119,6 +129,7 @@ fun SyncSettingsScreen(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var page by rememberSaveable { mutableStateOf(startPage) }
@@ -135,8 +146,8 @@ fun SyncSettingsScreen(
     fun failed(e: Throwable) {
         scope.launch {
             snackbar.showSnackbar(
-                org.inkstead.app.library.SyncErrors.clean(e.message)?.let { context.getString(R.string.sync_failed, it) }
-                    ?: context.getString(R.string.sync_failed_unknown),
+                org.inkstead.app.library.SyncErrors.clean(e.message)?.let { uiResources.getString(R.string.sync_failed, it) }
+                    ?: uiResources.getString(R.string.sync_failed_unknown),
             )
         }
     }
@@ -157,9 +168,7 @@ fun SyncSettingsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::back, modifier = Modifier.testTag("syncBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -180,17 +189,23 @@ fun SyncSettingsScreen(
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
-                    SyncPage.Main -> if (status.isOn) {
+                    // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
+                    SyncPage.Main -> if (status.secretsMissing) {
+                        KeysMissing(onRecover = { page = SyncPage.Recover })
+                    } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
                             onAddDevice = { addDevice = true },
+                            // SYN-08: showing the recovery code asks for the fingerprint, face or screen lock first.
                             onRecovery = {
-                                scope.launch {
-                                    runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                DeviceAuth.confirm(context, uiResources.getString(R.string.sync_recovery_auth)) {
+                                    scope.launch {
+                                        runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                    }
                                 }
                             },
                             onDiagnostics = { diagnostics = true },
-                            onRevoked = { name -> scope.launch { snackbar.showSnackbar(context.getString(R.string.sync_revoked, isolate(name))) } },
+                            onRevoked = { name -> scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.sync_revoked, isolate(name))) } },
                             onFailed = ::failed,
                             onShareLibrary = onShareLibrary,
                         )
@@ -216,7 +231,7 @@ fun SyncSettingsScreen(
                         repository = repository,
                         onRecovered = {
                             page = SyncPage.Main
-                            scope.launch { snackbar.showSnackbar(context.getString(R.string.recover_after)) }
+                            scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.recover_after)) }
                             onLibraryChanged()
                         },
                         onFailed = ::failed,
@@ -267,27 +282,24 @@ private fun SyncOff(
             Spacer(Modifier.height(Spacing.s1))
             Text(stringResource(R.string.sync_off_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
-            OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
-                label = { Text(stringResource(R.string.sync_server_label)) },
-                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                singleLine = true,
-                isError = tried && url == null,
-                supportingText = {
-                    Text(stringResource(if (tried && url == null) R.string.sync_server_invalid else R.string.sync_server_hint))
-                },
+            val invalid = tried && url == null
+            InkTextField(
+                server,
+                { server = it },
+                stringResource(R.string.sync_server_label),
+                modifier = Modifier.testTag("syncServer"),
+                placeholder = stringResource(R.string.sync_server_placeholder),
+                hint = if (invalid) null else stringResource(R.string.sync_server_hint),
+                error = if (invalid) stringResource(R.string.sync_server_invalid) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("syncServer"),
             )
             Spacer(Modifier.height(Spacing.s2))
             DeviceNameField(name, { name = it }, "syncDeviceName")
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.sync_turn_on), {
                         tried = true
-                        val target = url ?: return@Button
+                        val target = url ?: return@InkButton
                         working = true
                         scope.launch {
                             val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
@@ -302,11 +314,7 @@ private fun SyncOff(
                             }.onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working && server.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("syncTurnOn"),
-                ) { Text(stringResource(R.string.sync_turn_on)) }
+                    }, enabled = !working && server.isNotBlank(), modifier = Modifier.testTag("syncTurnOn"))
                 if (working) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
                     Text(
@@ -339,6 +347,7 @@ private fun SyncOn(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val status = repository.syncStatus
     val now = rememberNow()
@@ -346,6 +355,8 @@ private fun SyncOn(
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    var askPairing by remember { mutableStateOf(false) }
+    if (askPairing) PairingRequestDialog(repository) { askPairing = false }
     // "Last seen" changes with every contact, over the server or the same Wi-Fi, and not every
     // contact announces a status change: read the list again on each status and every little while.
     LaunchedEffect(status, reload) {
@@ -369,18 +380,29 @@ private fun SyncOn(
                 Column(m) {
                     SectionTitle(stringResource(R.string.sync_devices))
                     Card {
+                        // A device that asked to join and still waits comes first; it opens the same question.
+                        repository.pairingRequest?.let { request ->
+                            WaitingDeviceRow(request.deviceName) { askPairing = true }
+                            HorizontalDivider(color = ink.outline)
+                        }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
                             DeviceListRow(device, now) {
                                 if (!device.thisDevice) {
-                                    TextButton(onClick = { revoke = device }, modifier = Modifier.testTag("revoke-${device.id}")) {
-                                        Text(stringResource(R.string.sync_revoke), color = ink.danger)
-                                    }
+                                    InkButton(stringResource(R.string.sync_revoke), { revoke = device }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("revoke-${device.id}"))
                                 }
                             }
                         }
                         if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                    }
+                    if (org.inkstead.app.library.AddDeviceWay.onlyThisDevice(devices)) {
+                        Text(
+                            stringResource(onlyThisLine()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("syncOnlyThis"),
+                        )
                     }
                 }
             }
@@ -450,12 +472,15 @@ private fun SyncOn(
     revoke?.let { device ->
         ConfirmDialog(
             title = stringResource(R.string.sync_revoke_title, isolate(device.name)),
-            text = stringResource(R.string.sync_revoke_text, isolate(device.name)),
+            // Y7 (Ali 2026-11-27): say the screen lock is asked only when the device has one.
+            text = stringResource(R.string.sync_revoke_text, isolate(device.name)) + "\n\n" + stringResource(
+                if (org.inkstead.app.encryption.DeviceAuth.available(context)) R.string.sync_revoke_asks_lock else R.string.sync_revoke_set_lock,
+            ),
             confirmLabel = stringResource(R.string.sync_revoke),
             onDismiss = { revoke = null },
             onConfirm = {
                 revoke = null
-                DeviceAuth.confirm(context, context.getString(R.string.sync_revoke_auth)) {
+                DeviceAuth.confirm(context, uiResources.getString(R.string.sync_revoke_auth)) {
                     scope.launch {
                         runCatching { repository.io { revokeDevice(device.id) } }
                             .onSuccess {
@@ -592,7 +617,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     // tick as they happen.
     val left: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            if (failure != null && !connecting && !added && waiting == null) {
+            // #877: a plain-http WebDAV address shows under its form, with "Edit address".
+            if (failure != null && !failure.isInsecureTransport() && !connecting && !added && waiting == null) {
                 val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
                     org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
                     org.inkstead.app.library.SyncErrors.Kind.WrongWords -> stringResource(R.string.join_words_wrong)
@@ -644,7 +670,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                             )
                         }
                         Spacer(Modifier.height(Spacing.s3))
-                        OutlinedButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                        InkButton(stringResource(R.string.cancel), ::cancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("joinCancel"))
                     }
                 }
                 !typing -> {
@@ -667,17 +693,17 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                                 Text(
                                     stringResource(R.string.join_point_at),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = androidx.compose.ui.graphics.Color.White,
+                                    color = CameraControlsTokens.label(JoinDark),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.s4),
                                 )
                             }
                         } else {
                             Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = CameraControlsTokens.label(JoinDark))
                                 Spacer(Modifier.height(Spacing.s2))
-                                Text(stringResource(R.string.join_camera_denied), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                                TextButton(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.join_allow_camera), color = androidx.compose.ui.graphics.Color.White) }
+                                Text(stringResource(R.string.join_camera_denied), color = CameraControlsTokens.label(JoinDark), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                                InkButton(stringResource(R.string.join_allow_camera), { request.launch(Manifest.permission.CAMERA) }, style = InkButtonStyle.Quiet)
                             }
                         }
                     }
@@ -727,22 +753,9 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                             }
                         }
                         Spacer(Modifier.height(Spacing.s2))
-                        OutlinedTextField(
-                            value = server,
-                            onValueChange = { server = it },
-                            label = { Text(stringResource(R.string.sync_server_label)) },
-                            placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                            modifier = Modifier.fillMaxWidth().testTag("joinServer"),
-                        )
+                        InkTextField(server, { server = it }, stringResource(R.string.sync_server_label), modifier = Modifier.fillMaxWidth().testTag("joinServer"), placeholder = stringResource(R.string.sync_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
                         Spacer(Modifier.height(Spacing.s3))
-                        Button(
-                            onClick = { join(SyncText.joinedWords(words), url) },
-                            enabled = valid.all { it } && url != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.testTag("joinPair"),
-                        ) { Text(stringResource(R.string.join_button)) }
+                        InkButton(stringResource(R.string.join_button), { join(SyncText.joinedWords(words), url) }, enabled = valid.all { it } && url != null, modifier = Modifier.testTag("joinPair"))
                     }
                 }
             }
@@ -772,13 +785,9 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             Spacer(Modifier.height(Spacing.s3))
             DeviceNameField(name, { name = it }, "joinDeviceName")
             if (!typing) {
-                TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) {
-                    Icon(painterResource(R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(Spacing.s2))
-                    Text(stringResource(R.string.join_type_instead))
-                }
+                InkButton(stringResource(R.string.join_type_instead), { typing = true }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("joinType"))
             } else if (camera) {
-                TextButton(onClick = { typing = false }) { Text(stringResource(R.string.join_scan_instead)) }
+                InkButton(stringResource(R.string.join_scan_instead), { typing = false }, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -804,18 +813,31 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         modifier = Modifier.padding(top = Spacing.s3),
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
-    JoinThroughWebDav(onSignedIn = ::joinThroughWebDav)
+    JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
+}
+
+/** The sync keys are gone from the Keystore (ADR 0002): the notes stay; the recovery code syncs the library again. */
+@Composable
+private fun KeysMissing(onRecover: () -> Unit) {
+    org.inkstead.inkdesign.InkBanner(
+        title = stringResource(R.string.sync_keys_missing_title),
+        kind = org.inkstead.inkdesign.InkBannerKind.Warning,
+        message = stringResource(R.string.sync_keys_missing_body),
+        actionLabel = stringResource(R.string.sync_recover_title),
+        onAction = onRecover,
+        modifier = Modifier.fillMaxWidth().testTag("syncKeysMissing"),
+    )
 }
 
 /** "Continue with WebDAV or Nextcloud" on the join page (SYN-19). */
 @Composable
-private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
+private fun JoinThroughWebDav(needsHttps: Boolean, onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
     val ink = LocalInkColors.current
     var open by remember { mutableStateOf(false) }
+    // Refused for plain http (#877): the form opens again, with "Edit address".
+    LaunchedEffect(needsHttps) { if (needsHttps) open = true }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
-        OutlinedButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth().testTag("joinWebdav")) {
-            Text(stringResource(R.string.join_webdav_button))
-        }
+        InkButton(stringResource(R.string.join_webdav_button), { open = !open }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("joinWebdav"))
         if (open) {
             Text(
                 stringResource(R.string.join_webdav_body),
@@ -828,6 +850,7 @@ private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredent
                 busy = false,
                 problem = null,
                 tagPrefix = "joinWebdav",
+                needsHttps = needsHttps,
                 onSignedIn = onSignedIn,
             )
         }
@@ -861,20 +884,14 @@ private fun TickStep(number: Int, title: String, detail: String, done: Boolean) 
 }
 
 /** The dark frame behind the camera, as on the board, in both themes. */
-private val JOIN_CAMERA_BACKGROUND = androidx.compose.ui.graphics.Color(0xFF1E2426)
+/** The camera finder is always dark (qr-pairing.json's camera): the dark set's colors, whatever the theme. */
+private val JoinDark = InkTokens.Theme.DARK.colors
+private val JOIN_CAMERA_BACKGROUND = QrPairingTokens.camera(JoinDark)
 
 /** The name other devices show for this one, as in the Turn on sync form. */
 @Composable
 private fun DeviceNameField(value: String, onValueChange: (String) -> Unit, tag: String) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.sync_device_name)) },
-        supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
+    InkTextField(value, onValueChange, stringResource(R.string.sync_device_name), modifier = Modifier.fillMaxWidth().testTag(tag), hint = stringResource(R.string.sync_device_name_hint), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
 }
 
 /** "I lost my other devices" (SYN-08): the recovery code and the server. */
@@ -892,28 +909,13 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
     Spacer(Modifier.height(Spacing.s4))
     Card {
         Column(Modifier.padding(Spacing.s4)) {
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it },
-                label = { Text(stringResource(R.string.recover_code_label)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("recoverCode"),
-            )
+            InkTextField(code, { code = it }, stringResource(R.string.recover_code_label), modifier = Modifier.fillMaxWidth().testTag("recoverCode"), lines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
-                label = { Text(stringResource(R.string.sync_server_label)) },
-                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("recoverServer"),
-            )
+            InkTextField(server, { server = it }, stringResource(R.string.sync_server_label), modifier = Modifier.fillMaxWidth().testTag("recoverServer"), placeholder = stringResource(R.string.sync_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
-                        val target = url ?: return@Button
+                InkButton(stringResource(R.string.recover_button), {
+                        val target = url ?: return@InkButton
                         working = true
                         scope.launch {
                             runCatching { repository.recover(normalized, target, repository.defaultDeviceName) }
@@ -924,11 +926,7 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
                                 .onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working && normalized.isNotEmpty() && url != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("recoverButton"),
-                ) { Text(stringResource(R.string.recover_button)) }
+                    }, enabled = !working && normalized.isNotEmpty() && url != null, modifier = Modifier.testTag("recoverButton"))
                 if (working) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
                     Text(
@@ -979,6 +977,51 @@ private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onCli
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Waiting for you" over "<name> wants to join" (design/sync.md, provisional): first under Devices, a tap answers it. */
+@Composable
+private fun WaitingDeviceRow(name: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("syncWaitingDevice"),
+    ) {
+        Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(stringResource(R.string.sync_waiting_for_you), style = MaterialTheme.typography.labelMedium, color = ink.accent)
+            Text(
+                stringResource(R.string.sync_wants_to_join, "\u2068$name\u2069"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Only this phone (tablet, computer) so far…": a Chromebook or desktop window is a computer. */
+@Composable
+private fun onlyThisLine(): Int {
+    val context = LocalContext.current
+    val smallest = LocalConfiguration.current.smallestScreenWidthDp
+    val computer = remember(context) {
+        val pm = context.packageManager
+        pm.hasSystemFeature("android.hardware.type.pc") || pm.hasSystemFeature("org.chromium.arc.device_management")
+    }
+    return when (org.inkstead.app.library.AddDeviceWay.form(smallest, computer)) {
+        org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.sync_only_this_phone
+        org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.sync_only_this_tablet
+        org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.sync_only_this_computer
     }
 }
 

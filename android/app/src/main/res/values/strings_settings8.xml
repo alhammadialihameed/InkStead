@@ -9,7 +9,7 @@
     <string name="settings_resume">Resume where you left off</string>
     <string name="settings_resume_detail">Same notebooks, same page</string>
     <string name="settings_switch_library">Switch library…</string>
-    <string name="settings_welcome_tour">Start the welcome tour again</string>
+    <string name="settings_welcome_tour">Show the welcome again</string>
     <string name="settings_restore_defaults">Restore %1$s defaults</string>
     <string name="settings_restored">%1$s is back to its defaults</string>
     <string name="dark_pages_keep_light">Keep light</string>
@@ -64,7 +64,7 @@
     <string name="shortcut_link">Link</string>
     <string name="shortcut_wikilink">Wikilink</string>
     <string name="shortcut_reading">Reading view</string>
-    <string name="privacy_lock_footer">The lock covers the app, not your files. For notebooks that must stay unreadable, use a locked notebook.</string>
+    <string name="privacy_lock_footer">The lock covers the whole app, its widgets\' contents and the Recents screen. Files stay readable in other apps; encrypt notes for that. Without a screen lock the lock can\'t be turned on.</string>
     <string name="privacy_preview">Preview</string>
     <string name="privacy_see_what">See what others see</string>
     <string name="privacy_see_what_detail">The same blank screen shows in the app switcher</string>
@@ -87,6 +87,7 @@
     <string name="syn_finger">touch, stylus, pencil</string>
     <string name="syn_palm">hand, rejection, resting</string>
     <string name="syn_pen_test">pressure, tilt, test, calibrate</string>
+    <string name="syn_circle_select">lasso, loop, select, hold</string>
     <string name="syn_finger_tap">undo, redo, gesture</string>
     <string name="syn_shortcuts">keys, hotkeys, command, ctrl</string>
     <string name="syn_lock_after">timeout, minutes, immediately</string>
@@ -115,4 +116,15 @@
     <string name="settings_pressure_footer">Changes new strokes only. Every device shows them as you wrote them.</string>
     <string name="settings_pressure_now">Pressure now: %1$s</string>
     <string name="syn_pressure">pressure, light, firm, sensitivity, curve</string>
+    <string name="applock_toggle_detail">Fingerprint or face, with your screen lock as fallback</string>
+    <string name="privacy_what_leaves">What leaves this device</string>
+    <string name="privacy_leaves_intro">Inkstead has no analytics and no tracking. This is everything that can leave this device, and when.</string>
+    <string name="privacy_leaves_sync_title">Sync</string>
+    <string name="privacy_leaves_sync">Encrypted pieces, only to the way you chose</string>
+    <string name="privacy_leaves_ai_title">AI</string>
+    <string name="privacy_leaves_ai">With your own key: only the text you ask about</string>
+    <string name="privacy_leaves_crash_title">Crash reports</string>
+    <string name="privacy_leaves_crash">Only when you send one</string>
+    <string name="privacy_leaves_speech_title">Speech</string>
+    <string name="privacy_leaves_speech">Never: transcripts are made on this device</string>
 </resources>

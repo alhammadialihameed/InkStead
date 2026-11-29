@@ -201,8 +201,8 @@
     <string name="cv_set_scale_width">Scale line width with the selection</string>
     <string name="cv_set_scribble">Scribble to erase</string>
     <string name="cv_set_show_minimap">Whiteboard overview</string>
-    <string name="cv_set_side_click">Side button click</string>
-    <string name="cv_set_side_hold">Side button held</string>
+    <string name="cv_set_side_click">Stylus button: click</string>
+    <string name="cv_set_side_hold">Stylus button: press and hold</string>
     <string name="cv_set_smart_align">Smart alignment guides</string>
     <string name="cv_set_snap_angles">Snap to common angles</string>
     <string name="cv_set_square">Set square</string>
@@ -366,4 +366,10 @@
     <!-- Circle to lasso (PEN-35) -->
     <string name="cv_circle_tip">Hold still to select what’s inside</string>
     <string name="cv_circle_tip_phone">Hold still to select</string>
+    <string name="cv_settings_stylus">Stylus</string>
+    <string name="cv_show_palette">Show color palette</string>
+    <string name="cv_stylus_footer">On styluses with a side button.</string>
+    <string name="cv_on_the_toolbar">On the toolbar</string>
+    <!-- PEN-35: as on the iPad. -->
+    <string name="cv_set_circle_select">Circle to select</string>
 </resources>

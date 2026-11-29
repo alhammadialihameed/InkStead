@@ -64,6 +64,8 @@ targets:
       - package: InkDesign
       # M6: the widgets and the Control Center control (ORG-14).
       - target: InksteadWidgets
+      # DOC-16: "Inkstead" in other apps' share sheet, for a web link.
+      - target: InksteadShare
     sources:
       - path: Inkstead
         excludes:
@@ -71,6 +73,8 @@ targets:
           - Info.plist
       # M6: the capture intent and the widget data, shared with the widget extension.
       - path: InksteadWidgets/Shared
+      # DOC-16: the links the share extension leaves for the app.
+      - path: InksteadShare/Shared
       # M6: the render service (KaTeX, Mermaid) from tools/render-service, copied as
       # the folder "render-service". Without it formulas and diagrams show as source.
       - path: ../tools/render-service
@@ -164,6 +168,9 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.org.inkstead.app
+    # The widget, Live Activity and control draw with the design system's System elements (InkSystem).
+    dependencies:
+      - package: InkDesign
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.widgets
@@ -176,6 +183,33 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Inkstead
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+        SKIP_INSTALL: YES
+
+  # DOC-16: "Inkstead" in other apps' share sheet. It only leaves the link in the app group (no network here);
+  # the app opens "Save this web page" with it. Same app group as the widgets; for TestFlight its bundle id
+  # (org.inkstead.app.share) needs registering under automatic signing.
+  InksteadShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: InksteadShare
+        excludes:
+          - Info.plist
+    entitlements:
+      path: InksteadShare/InksteadShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.org.inkstead.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.share
+        PRODUCT_NAME: InksteadShare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: InksteadShare/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Inkstead
         SKIP_INSTALL: YES
 
   InksteadTests:

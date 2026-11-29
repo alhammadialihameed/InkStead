@@ -136,6 +136,11 @@
       "$value": "#004753",
       "$description": "Lasso path and selection handles on the canvas."
     },
+    "answer-ink": {
+      "$type": "color",
+      "$value": "#17478f",
+      "$description": "Live math answers written on the page: ink blue, 4.5:1 or more on the page; darker in the high-contrast and e-ink themes, 7:1 or more (the app uses the same blue with Increase Contrast)."
+    },
     "scrim": {
       "$type": "color",
       "$value": "rgba(0, 0, 0, 0.80)",

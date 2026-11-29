@@ -50,6 +50,10 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private var startTime: TimeInterval = 0
     private var samples: [InkSample] = []
     private var strokeStyle = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
+    /// The tool of the stroke in progress: the reader's, or the last pen for an Apple Pencil stroke while reading (P1).
+    private var strokeTool: ReaderTool = .select
+    /// The stroke in progress came through the reader's Pencil recognizer, not this view's own touches.
+    private var strokeFromReader = false
     /// The loop the Excerpt Pen or the lasso is drawing, in visible page space.
     private var loop: [CGPoint] = []
     /// Where a drag of the lasso's strokes started, in visible page space.
@@ -96,10 +100,10 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         hitLayer.compositingFilter = "multiplyBlendMode"
         focusLayer.fillColor = yellow.withAlphaComponent(0.9).cgColor
         focusLayer.compositingFilter = "multiplyBlendMode"
-        focusLayer.strokeColor = UIColor(red: 0.85, green: 0.64, blue: 0.0, alpha: 1).cgColor
+        focusLayer.strokeColor = UIColor(red: 0.85, green: 0.64, blue: 0.0, alpha: 1).cgColor // ink-content: the edge of the current search hit, drawn on the page with the highlighter yellow
         focusLayer.lineWidth = 1
         trailLayer.fillColor = nil
-        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor
+        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor // ink-content: the faint trail of a selection stroke on the page
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
         // The loop of Margin A3: a dashed line in the accent over a faint wash.
@@ -282,7 +286,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private func rebuildNoteButtons() {
         noteButtons.forEach { $0.removeFromSuperview() }
         noteButtons = highlights.filter { !$0.note.isEmpty }.map { highlight in
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .system) // ink-native: a note badge placed on the PDF page at its highlight (UIKit overlay)
             button.setImage(UIImage(systemName: "text.bubble.fill"), for: .normal)
             button.tintColor = UIColor(cgColor: HighlightPalette.fill(for: highlight.color)).withAlphaComponent(1)
             button.accessibilityLabel = L10n.tr("Note")
@@ -339,7 +343,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
                 }, for: .editingDidEnd)
                 view = text
             case .checkbox, .radio:
-                let button = UIButton(type: .custom)
+                let button = UIButton(type: .custom) // ink-native: a PDF form checkbox or radio in the form's own rectangle
                 let on = field.kind == .checkbox ? "checkmark.square.fill" : "largecircle.fill.circle"
                 let off = field.kind == .checkbox ? "square" : "circle"
                 button.setImage(UIImage(systemName: field.isChecked ? on : off), for: .normal)
@@ -440,13 +444,50 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
             super.touchesBegan(touches, with: event)
             return
         }
+        strokeFromReader = false
+        begin(touch, event: event, tool: model.tool)
+    }
+
+    // MARK: Pencil while reading (P1)
+
+    /// The reader's Pencil recognizer starts a stroke with the last pen on this page while the reader is in reading
+    /// mode. False when a stroke is already under way here.
+    func beginReadingStroke(_ touch: UITouch, event: UIEvent?) -> Bool {
+        guard activeTouch == nil else { return false }
+        strokeFromReader = true
+        begin(touch, event: event, tool: model.tool.pencilTool(lastPen: model.lastPen))
+        return true
+    }
+
+    func moveReadingStroke(_ touch: UITouch, event: UIEvent?) {
+        guard strokeFromReader, activeTouch === touch else { return }
+        move(touch, event: event)
+    }
+
+    func endReadingStroke(_ touch: UITouch, event: UIEvent?) {
+        guard strokeFromReader, activeTouch === touch else { return }
+        append(touch, event: event)
+        finish(at: visible(touch))
+        activeTouch = nil
+        strokeFromReader = false
+    }
+
+    /// A tap of the Pencil, or the system took the touch: nothing is kept.
+    func cancelReadingStroke() {
+        guard strokeFromReader, activeTouch != nil else { return }
+        cancelStroke()
+        strokeFromReader = false
+    }
+
+    private func begin(_ touch: UITouch, event: UIEvent?, tool: ReaderTool) {
         activeTouch = touch
+        strokeTool = tool
         startTime = touch.timestamp
         samples = []
         append(touch, event: event)
-        switch model.tool {
-        case .pen:
-            strokeStyle = model.activeStyle
+        switch tool {
+        case .pen(let pen):
+            strokeStyle = model.style(for: pen)
             wetLayer.fillColor = fill(strokeStyle, opacity: StubGeometry.opacity(for: strokeStyle.tool))
             wetLayer.compositingFilter = strokeStyle.tool == .highlighter ? "multiplyBlendMode" : nil
             updateWet(predicted: [])
@@ -472,12 +513,16 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = activeTouch, touches.contains(touch) else {
+        guard !strokeFromReader, let touch = activeTouch, touches.contains(touch) else {
             super.touchesMoved(touches, with: event)
             return
         }
+        move(touch, event: event)
+    }
+
+    private func move(_ touch: UITouch, event: UIEvent?) {
         append(touch, event: event)
-        switch model.tool {
+        switch strokeTool {
         case .pen:
             let predicted = (event?.predictedTouches(for: touch) ?? []).map(sample)
             updateWet(predicted: predicted)
@@ -501,7 +546,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = activeTouch, touches.contains(touch) else {
+        guard !strokeFromReader, let touch = activeTouch, touches.contains(touch) else {
             super.touchesEnded(touches, with: event)
             return
         }
@@ -511,10 +556,14 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = activeTouch, touches.contains(touch) else {
+        guard !strokeFromReader, let touch = activeTouch, touches.contains(touch) else {
             super.touchesCancelled(touches, with: event)
             return
         }
+        cancelStroke()
+    }
+
+    private func cancelStroke() {
         activeTouch = nil
         samples = []
         loop = []
@@ -534,7 +583,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         samples = []
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        switch model.tool {
+        switch strokeTool {
         case .pen:
             if let stroke = model.commitStroke(page: pageIndex, style: strokeStyle, points: points) {
                 apply(InkPageChange(added: [stroke], removed: []))

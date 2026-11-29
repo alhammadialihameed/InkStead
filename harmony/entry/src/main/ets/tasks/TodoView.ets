@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -29,9 +30,15 @@ import {
   tokenQueryAt,
   uncompleteTodo
 } from './TodoTxt';
-import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkSelection,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -179,23 +186,18 @@ export struct TodoView {
       .backgroundColor(this.c().surfaceSunken)
       .padding(2)
       Blank()
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.list, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_group_by'))
-      .bindMenu(this.groupMenu(), inkMenu())
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.archive, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_archive_done'))
-      .onClick(() => this.archive())
-      .id('todoArchive')
+      InkToolbarButton({
+        icon: KIcons.list,
+        label: $r('app.string.kn_group_by'),
+        hasMenu: true,
+        menu: (): void => this.groupMenu()
+      })
+      InkToolbarButton({
+        icon: KIcons.archive,
+        label: $r('app.string.kn_archive_done'),
+        controlId: 'todoArchive',
+        onTap: () => this.archive()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
@@ -210,6 +212,9 @@ export struct TodoView {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), on))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(on)
       .onClick(action)
   }
 
@@ -311,23 +316,22 @@ export struct TodoView {
         .width('100%')
       }
       Row({ space: Spacing.s2 }) {
-        TextInput({ text: this.input, placeholder: $r('app.string.kn_todo_hint'), controller: this.inputController })
-          .editMenuOptions(aiTextMenu())
+        InkTextField({
+          value: this.input,
+          placeholder: $r('app.string.kn_todo_hint'),
+          ltr: true,
+          controlId: 'todoInput',
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => this.onInput(v),
+          onDone: () => this.add()
+        })
           .layoutWeight(1)
-          .height(Size.hitTarget)
-          .direction(Direction.Ltr)
-          .onChange((v: string) => this.onInput(v))
-          .onSubmit(() => this.add())
-          .id('todoInput')
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(this.c().accent)
-        .enabled(this.input.trim().length > 0)
-        .accessibilityText($r('app.string.kn_add'))
-        .onClick(() => this.add())
+        InkButton({
+          label: $r('app.string.kn_add'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.input.trim().length > 0,
+          onTap: () => this.add()
+        })
       }
       .width('100%')
     }
@@ -428,7 +432,7 @@ export struct TodoView {
       const done = settingString(k.library(), KnowledgeKeys.TODO_DONE_PATH, KnowledgeDefaults.DONE_PATH);
       const n = k.todoArchive(this.path, done);
       this.changed();
-      promptAction.showToast({ message: $r('app.string.kn_archived', n), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_archived', n), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -443,7 +447,7 @@ export struct TodoView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'todo.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

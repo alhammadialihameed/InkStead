@@ -7,7 +7,11 @@ import UIKit
 /// time…" with View, Send, Not now and "Always send from now on". In safe
 /// mode it says so too.
 struct CrashPromptView: View {
+    /// Settings › Crash reports › Preview the question (flow 8): the same
+    /// question, whose buttons only close it. Nothing is sent or changed.
+    var preview = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     @State private var always = false
     @State private var viewing: String?
     @State private var reports: [CrashSummary] = []
@@ -17,29 +21,32 @@ struct CrashPromptView: View {
     var body: some View {
         NavigationStack {
             List {
-                if center.safeModeShown {
+                if center.safeModeShown && !preview {
                     Section {
                         Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
                             .accessibilityIdentifier("crash.safeMode")
                     }
                 }
-                if !reports.isEmpty {
+                if !reports.isEmpty || preview {
                     Section {
                         Text(verbatim: CL.tr("Inkstead quit unexpectedly last time. Send a report to help?"))
-                        Toggle(CL.tr("Always send from now on"), isOn: $always)
+                        InkToggle(CL.tr("Always send from now on"), isOn: $always)
                             .accessibilityIdentifier("crash.always")
                     } footer: {
-                        Text(verbatim: CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad."))
+                        Text(verbatim: DeviceName.isPad
+                            ? CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad.")
+                            : CL.tr("The report has no note content, no file names and nothing that identifies you or this iPhone."))
                     }
                     Section {
-                        Button(CL.tr("View")) {
-                            viewing = reports.compactMap { try? center.backend?.view($0.id) }.joined(separator: "\n\n")
+                        if !reports.isEmpty {
+                            InkButton(CL.tr("View"), variant: .quiet) {
+                                viewing = reports.compactMap { try? center.backend?.view($0.id) }.joined(separator: "\n\n")
+                            }
+                            .accessibilityIdentifier("crash.view")
                         }
-                        .accessibilityIdentifier("crash.view")
-                        Button(CL.tr("Send")) { send() }
-                            .bold()
+                        InkButton(CL.tr("Send")) { if preview { dismiss() } else { send() } }
                             .accessibilityIdentifier("crash.send")
-                        Button(CL.tr("Not now"), role: .cancel) { center.closePrompt() }
+                        InkButton(CL.tr("Not now"), variant: .quiet, role: .cancel) { if preview { dismiss() } else { center.closePrompt() } }
                             .accessibilityIdentifier("crash.notNow")
                     }
                 }
@@ -47,9 +54,9 @@ struct CrashPromptView: View {
             .navigationTitle(CL.tr("Inkstead quit unexpectedly"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if reports.isEmpty {
+                if reports.isEmpty && !preview {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(CL.tr("Close")) { center.closePrompt() }
+                        InkBarButton(CL.tr("Close")) { center.closePrompt() }
                     }
                 }
             }
@@ -58,7 +65,7 @@ struct CrashPromptView: View {
             }
         }
         .onAppear { reports = center.backend?.reports() ?? [] }
-        .interactiveDismissDisabled()
+        .interactiveDismissDisabled(!preview)
     }
 
     private func send() {
@@ -108,7 +115,8 @@ struct CrashReportText: View {
     let text: String
 
     var body: some View {
-        ScrollView([.vertical, .horizontal]) {
+        // The text wraps, as the design's report block (flow 8, crash-report-view).
+        ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(verbatim: CL.tr("This is exactly what would be sent."))
                     .font(.footnote)
@@ -117,6 +125,8 @@ struct CrashReportText: View {
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("crash.reportText")
             }
             .padding()
@@ -131,10 +141,11 @@ struct CrashReportText: View {
 struct CrashSettingsRow: View {
     var body: some View {
         NavigationLink {
-            CrashReportsSettingsView()
+            CrashReportsSettingsView().settingsDone()
         } label: {
+            // No leading icon, as the other rows of Privacy.
             HStack {
-                Label(CL.tr("Crash reports"), systemImage: "exclamationmark.bubble")
+                SettingLabel(Text(verbatim: CL.tr("Crash reports")))
                 Spacer()
                 Text(verbatim: CrashCenter.shared.setting.title)
                     .foregroundStyle(.inkMuted)
@@ -151,30 +162,38 @@ struct CrashReportsSettingsView: View {
     @State private var endpoint = CrashCenter.shared.endpoint
     @State private var reports: [CrashSummary] = []
     @State private var viewing: String?
+    @State private var confirmsDeleteAll = false
+    @State private var previewsPrompt = false
+    @Environment(\.inkColors) private var colors
 
     private var center: CrashCenter { CrashCenter.shared }
 
     var body: some View {
         List {
             Section {
-                Picker(CL.tr("Crash reports"), selection: $setting) {
+                InkPicker(CL.tr("Crash reports"), selection: $setting, kind: .inline) {
                     ForEach(CrashSetting.allCases) { Text(verbatim: $0.title).tag($0) }
                 }
-                .pickerStyle(.inline)
                 .labelsHidden()
                 .accessibilityIdentifier("crash.setting")
+                // Flow 8: the question as it shows after a crash.
+                InkButton(CL.tr("Preview the question"), systemImage: "eye", variant: .quiet) { previewsPrompt = true }
+                    .accessibilityIdentifier("crash.previewPrompt")
+            } header: {
+                Text(verbatim: CL.tr("When Inkstead crashes"))
             } footer: {
                 Text(verbatim: CL.tr("A report holds the app version, device model, memory and where the crash happened. Never note content, file names or identifiers."))
             }
             Section {
-                Picker(CL.tr("Send to"), selection: $endpoint.kind) {
+                InkPicker(CL.tr("Send to"), selection: $endpoint.kind) {
                     ForEach(CrashEndpoint.Kind.allCases) { Text(verbatim: $0.title).tag($0) }
                 }
                 .accessibilityIdentifier("crash.endpoint")
                 if endpoint.kind != .inkstead {
-                    TextField(
-                        endpoint.kind == .email ? CL.tr("Email address (empty: Inkstead)") : CL.tr("DSN, such as https://key@crash.example.org/1"),
-                        text: $endpoint.address
+                    InkTextField(
+                        Text(verbatim: endpoint.kind == .email ? CL.tr("Email address (empty: Inkstead)") : CL.tr("DSN, such as https://key@crash.example.org/1")),
+                        text: $endpoint.address,
+                        leftToRight: true
                     )
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -182,7 +201,7 @@ struct CrashReportsSettingsView: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("crash.address")
                     if !endpoint.isValid {
-                        Text(verbatim: CL.tr("That address doesn't look right.")).foregroundStyle(.red)
+                        Text(verbatim: CL.tr("That address doesn't look right.")).foregroundStyle(colors.danger)
                     }
                 }
                 if endpoint.kind == .inkstead, !CrashCore.hasBuiltInServer {
@@ -192,34 +211,40 @@ struct CrashReportsSettingsView: View {
             }
             Section {
                 if reports.isEmpty {
-                    Text(verbatim: CL.tr("No crash reports on this iPad."))
-                        .foregroundStyle(.inkMuted)
+                    // Flow 8 (crash-reports-empty): a check and the words.
+                    Label {
+                        Text(verbatim: DeviceName.isPad ? CL.tr("No crash reports on this iPad.") : CL.tr("No crash reports on this iPhone."))
+                            .foregroundStyle(.inkMuted)
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                            .foregroundStyle(colors.success)
+                    }
                 }
                 ForEach(reports) { report in
-                    Button {
+                    InkTapArea(inList: true) {
                         viewing = try? center.backend?.view(report.id)
                     } label: {
                         Text(verbatim: "\u{2066}\(report.title)\u{2069}").lineLimit(2)
                     }
                     .accessibilityIdentifier("crash.report")
                     .swipeActions {
-                        Button(CL.tr("Delete"), role: .destructive) {
+                        InkBarButton(CL.tr("Delete"), role: .destructive) {
                             try? center.backend?.delete(report.id)
                             reload()
                         }
                     }
                 }
                 if !reports.isEmpty {
-                    Button(CL.tr("Send")) {
+                    InkButton(CL.tr("Send"), variant: .quiet) {
                         CrashSending.sendAll(openURL: openURL)
                         Task {
                             try? await Task.sleep(for: .seconds(2))
                             reload()
                         }
                     }
-                    Button(CL.tr("Delete all"), role: .destructive) {
-                        try? center.backend?.deleteAll()
-                        reload()
+                    // Asks first (flow 8, crash-delete).
+                    InkButton(CL.tr("Delete all"), variant: .quietDanger, role: .destructive) {
+                        confirmsDeleteAll = true
                     }
                     .accessibilityIdentifier("crash.deleteAll")
                 }
@@ -229,10 +254,10 @@ struct CrashReportsSettingsView: View {
             #if DEBUG
             // Developer builds: a deliberate crash, to see the report and the prompt.
             Section {
-                Button(CL.tr("Crash in Swift")) { fatalError("deliberate test crash") }
+                InkButton(CL.tr("Crash in Swift"), variant: .quietDanger) { fatalError("deliberate test crash") }
                     .accessibilityIdentifier("crash.testSwift")
                 if CrashCore.canPanic {
-                    Button(CL.tr("Crash in the core")) { CrashCore.testPanic() }
+                    InkButton(CL.tr("Crash in the core"), variant: .quietDanger) { CrashCore.testPanic() }
                         .accessibilityIdentifier("crash.testRust")
                 }
             } header: {
@@ -241,7 +266,20 @@ struct CrashReportsSettingsView: View {
             #endif
         }
         .navigationTitle(CL.tr("Crash reports"))
-        .navigationDestination(item: $viewing) { CrashReportText(text: $0) }
+        .navigationDestination(item: $viewing) { CrashReportText(text: $0).settingsDone() }
+        .sheet(isPresented: $previewsPrompt) { CrashPromptView(preview: true).inkThemed() }
+        .inkAlert(
+            Text(verbatim: reports.count == 1 ? CL.tr("Delete 1 crash report?") : CL.tr("Delete \(reports.count) crash reports?")),
+            isPresented: $confirmsDeleteAll,
+            message: Text(verbatim: CL.tr("They are removed from this device. Reports already sent stay with whoever got them.")),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: CL.tr("Delete")), role: .destructive) {
+                    try? center.backend?.deleteAll()
+                    reload()
+                },
+            ]
+        )
         .onAppear(perform: reload)
         .onChange(of: setting) { _, value in center.setting = value }
         .onChange(of: endpoint) { _, value in

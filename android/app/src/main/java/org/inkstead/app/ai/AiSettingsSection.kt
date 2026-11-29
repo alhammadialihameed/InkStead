@@ -47,9 +47,14 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20): the engine, the connection with its
@@ -89,11 +94,16 @@ fun AiSettingsSection(service: AiService?) {
         runCatching { service.setSettings(next) }
     }
 
+    // The AI features switch comes first (AUD-22; Ali 2026-11-27, S1–S6).
+    AiFeaturesGroup(service, config.engine)
     Group(stringResource(R.string.ai_speech_and_ai)) {
         if (managedOff) {
             Column(Modifier.padding(Spacing.s3)) { AiBanner(BannerTone.Info, stringResource(R.string.ai_managed_off)) }
         }
-        val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.OwnKey, EngineKind.OwnServer)
+        // "System model" only where the system has one (R14). Android has no AICore engine yet, so it shows only
+        // while another device's choice is synced in, so the list never shows nothing chosen.
+        val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.System, EngineKind.OwnKey, EngineKind.OwnServer)
+            .filter { it != EngineKind.System || config.engine == it }
             .filter { !managedOff || !it.isExternal || config.engine == it }
         Choices(R.string.ai_language_model, kinds.map { it.key to engineTitle(it) }, config.engine.key) { key ->
             val kind = EngineKind.of(key)
@@ -176,28 +186,16 @@ fun AiSettingsSection(service: AiService?) {
         var folders by remember { mutableStateOf(rules.folders.joinToString(", ")) }
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
-            OutlinedTextField(
-                value = tags,
-                onValueChange = {
+            InkTextField(tags, {
                     tags = it
                     rules = rules.copy(tags = AiLogic.parseTags(it))
                     runCatching { service.setExcludeRules(rules) }
-                },
-                label = { Text(stringResource(R.string.ai_tags_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"),
-            )
-            OutlinedTextField(
-                value = folders,
-                onValueChange = {
+                }, stringResource(R.string.ai_tags_hint), modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
+            InkTextField(folders, {
                     folders = it
                     rules = rules.copy(folders = AiLogic.parseFolders(it))
                     runCatching { service.setExcludeRules(rules) }
-                },
-                label = { Text(stringResource(R.string.ai_folders)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"),
-            )
+                }, stringResource(R.string.ai_folders), modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
         }
         Toggle(R.string.ai_private_local, values.privateLocal) { saveValues(values.copy(privateLocal = it)) }
         Footer(stringResource(R.string.ai_never_send_footer))
@@ -222,7 +220,7 @@ fun AiSettingsSection(service: AiService?) {
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
         ) {
             Text(stringResource(R.string.ai_log), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { showsLog = true }, modifier = Modifier.testTag("aiOpenLog")) { Text(stringResource(R.string.ai_open_log)) }
+            InkButton(stringResource(R.string.ai_open_log), { showsLog = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiOpenLog"))
         }
         Footer(stringResource(R.string.ai_log_footer))
     }
@@ -239,6 +237,7 @@ private fun ConnectionGroup(
     save: (EngineConfig) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val keyId = remember(config.baseUrl, config.name) { runCatching { service.keyId(config) }.getOrDefault("") }
@@ -249,31 +248,12 @@ private fun ConnectionGroup(
 
     Group(stringResource(R.string.ai_connection)) {
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            OutlinedTextField(
-                value = config.name,
-                onValueChange = { save(config.copy(name = it)) },
-                label = { Text(stringResource(R.string.ai_connection_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiName"),
-            )
-            OutlinedTextField(
-                value = config.baseUrl,
-                onValueChange = { save(config.copy(baseUrl = it.trim())) },
-                label = { Text(stringResource(R.string.ai_base_url)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth().testTag("aiBaseUrl"),
-            )
+            InkTextField(config.name, { save(config.copy(name = it)) }, stringResource(R.string.ai_connection_name), modifier = Modifier.fillMaxWidth().testTag("aiName"))
+            InkTextField(config.baseUrl, { save(config.copy(baseUrl = it.trim())) }, stringResource(R.string.ai_base_url), modifier = Modifier.fillMaxWidth().testTag("aiBaseUrl"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             if (config.baseUrl.startsWith("http://")) {
                 Text(stringResource(R.string.ai_http_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
-            OutlinedTextField(
-                value = config.model,
-                onValueChange = { save(config.copy(model = it.trim())) },
-                label = { Text(stringResource(R.string.ai_model_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiModel"),
-            )
+            InkTextField(config.model, { save(config.copy(model = it.trim())) }, stringResource(R.string.ai_model_name), modifier = Modifier.fillMaxWidth().testTag("aiModel"))
         }
         if (adapters.isNotEmpty()) {
             Choices(R.string.ai_protocol, adapters.map { (if (it.name == "openai-compatible") "" else it.name) to it.label }, config.adapter) {
@@ -281,38 +261,32 @@ private fun ConnectionGroup(
             }
         }
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlinedTextField(
-                value = key,
-                onValueChange = { key = it },
-                label = { Text(stringResource(if (hasKey) R.string.ai_key_saved else R.string.ai_api_key)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth().testTag("aiKey"),
+            InkPasswordField(
+                key,
+                { key = it },
+                stringResource(if (hasKey) R.string.ai_key_saved else R.string.ai_api_key),
+                stringResource(R.string.password_show), stringResource(R.string.password_hide),
+                fieldModifier = Modifier.testTag("aiKey"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.ai_save_key), {
                         keys.setKey(keyId, key.trim())
                         hasKey = key.isNotBlank()
                         key = ""
-                    },
-                    enabled = keyId.isNotEmpty() && key.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                ) { Text(stringResource(R.string.ai_save_key)) }
+                    }, enabled = keyId.isNotEmpty() && key.isNotBlank())
                 if (hasKey) {
-                    OutlinedButton(onClick = {
+                    InkButton(stringResource(R.string.ai_remove_key), {
                         keys.setKey(keyId, null)
                         hasKey = false
-                    }) { Text(stringResource(R.string.ai_remove_key)) }
+                    }, style = InkButtonStyle.Secondary)
                 }
             }
             Text(stringResource(R.string.ai_key_footer_device), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
         HorizontalDivider(color = ink.outline)
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlinedButton(
-                onClick = {
+            // While it runs it says so, as on HarmonyOS.
+            InkButton(stringResource(if (testing) R.string.ai_test_checking else R.string.ai_test_connection), {
                     testing = true
                     result = null
                     scope.launch {
@@ -320,15 +294,12 @@ private fun ConnectionGroup(
                         result = withContext(Dispatchers.IO) {
                             runCatching { service.testConnection(config, k) }
                         }.fold(
-                            { true to context.getString(R.string.ai_engine_answered, it) },
+                            { true to uiResources.getString(R.string.ai_engine_answered, it) },
                             { false to aiFailureText(context, it) },
                         )
                         testing = false
                     }
-                },
-                enabled = !testing && config.baseUrl.isNotBlank(),
-                modifier = Modifier.testTag("aiTest"),
-            ) { Text(stringResource(R.string.ai_test_connection)) }
+                }, style = InkButtonStyle.Secondary, enabled = !testing && config.baseUrl.isNotBlank(), modifier = Modifier.testTag("aiTest"))
             result?.let { (ok, text) -> AiBanner(if (ok) BannerTone.Info else BannerTone.Danger, text) }
             Text(stringResource(R.string.ai_test_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
@@ -358,11 +329,9 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ai_close)) } },
+        confirmButton = { InkButton(stringResource(R.string.ai_close), onDismiss, style = InkButtonStyle.Quiet) },
         dismissButton = {
-            TextButton(onClick = { confirmClear = true }, enabled = !entries.isNullOrEmpty()) {
-                Text(stringResource(R.string.ai_clear_log), color = ink.danger)
-            }
+            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !entries.isNullOrEmpty())
         },
     )
     if (confirmClear) {
@@ -370,15 +339,15 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.ai_clear_log_q)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.ai_clear_log), {
                     confirmClear = false
                     scope.launch {
                         withContext(Dispatchers.IO) { runCatching { service.clearLog() } }
                         entries = emptyList()
                     }
-                }) { Text(stringResource(R.string.ai_clear_log), color = ink.danger) }
+                }, style = InkButtonStyle.QuietDanger)
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.ai_cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.ai_cancel), { confirmClear = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -449,18 +418,12 @@ private fun Footer(text: String) {
 @Composable
 private fun Toggle(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag("aiSetting-$label"),
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
-    }
+    InkSwitchRow(
+        title = stringResource(label),
+        checked = value,
+        onCheckedChange = onChange,
+        modifier = Modifier.testTag("aiSetting-$label"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 

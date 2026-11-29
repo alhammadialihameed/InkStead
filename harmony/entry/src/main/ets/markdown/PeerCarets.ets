@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Peer } from 'libinkstead_ohos.so';
-import { argbCss, peersOn } from '../collab/CollabModel';
+import { argbCss, onPeerColor, peersOn } from '../collab/CollabModel';
 
 // Other people's cursors in a Markdown note on HarmonyOS (M8, SYN-26), as iPad and Android draw
 // them: a 2 vp bar in the person's color with their name above it, and a light highlight for a
@@ -268,7 +268,7 @@ export function paintMarks(ctx: CanvasRenderingContext2D, marks: PeerMark[], wid
     const w = ctx.measureText(m.name).width + 8;
     const at = labelAt(c, w, width);
     ctx.fillRect(at[0], at[1], w, PEER_LABEL_HEIGHT);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = onPeerColor(m.color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(m.name, at[0] + 4, at[1] + PEER_LABEL_HEIGHT / 2);

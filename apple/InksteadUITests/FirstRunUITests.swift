@@ -8,12 +8,18 @@ import XCTest
 /// last step is "Choose how to sync"; a dimmed way can't be picked, and the
 /// button names the choice and opens what it needs.
 final class FirstRunUITests: XCTestCase {
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     @MainActor
     func testFirstRunOpensTheLibraryAndComesBackFromSettings() throws {
+        // (Settings is in the sidebar on an iPad, which portrait keeps collapsed: settingsButton opens it.)
         let app = XCUIApplication()
         // No hand chosen before (a run before this one may have picked one).
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
@@ -38,8 +44,7 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(app.buttons["onboarding.continue"].firstMatch.exists)
         notNow.tap()
 
-        let settings = app.buttons["settings.open"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the library did not open")
+        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
         XCTAssertFalse(app.buttons["onboarding.start"].exists)
 
         // Not again on the next launch.
@@ -48,13 +53,24 @@ final class FirstRunUITests: XCTestCase {
             app.launchArguments.removeSubrange(i...i + 1)
         }
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(settingsButton(app, timeout: 15), "the library did not open again")
         XCTAssertFalse(app.buttons["onboarding.start"].waitForExistence(timeout: 2))
 
         // Settings › General › Show the welcome again.
         app.buttons["settings.open"].firstMatch.tap()
-        let again = app.buttons["settings.welcome"].firstMatch
-        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        // On a phone Settings opens on its groups: General first. On an iPad General is there already.
+        let general = app.buttons["settings.group.general"].firstMatch
+        if general.waitForExistence(timeout: 5) { general.tap() }
+        // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
+        let again = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                     "settings.welcome", "Show the welcome again")).firstMatch
+        // Swipe the General list itself (two columns on an iPad); the list makes a row only when it scrolls into view.
+        let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
+        for _ in 0..<6 where !(again.exists && again.isHittable) {
+            let list: XCUIElement = generalList.exists ? generalList : app
+            list.swipeUp()
+        }
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "no Show the welcome again")
         again.tap()
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5), "the welcome did not come back")
     }
@@ -63,7 +79,9 @@ final class FirstRunUITests: XCTestCase {
     /// No pen switches to the finger, and the hand is in Settings afterwards.
     @MainActor
     func testHandStepKeepsTheHandAndTheStripDraws() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
@@ -104,7 +122,13 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let pen = app.buttons["settings.group.pen"].firstMatch
-        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        // The groups list makes only the rows on screen; on a short window (the open Duo) Pen and handwriting can
+        // be below the fold (run 5c), so the list itself is dragged up until it shows.
+        let groups = app.collectionViews.containing(.button, identifier: "settings.group.general").firstMatch
+        for _ in 0..<5 where !(pen.waitForExistence(timeout: 1) && pen.isHittable) {
+            if groups.exists { groups.swipeUp(velocity: .slow) } else { break }
+        }
+        XCTAssertTrue(pen.waitForExistence(timeout: 5), "no Pen and handwriting in Settings")
         pen.tap()
         let card = app.buttons["settings.hand.left"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the Writing hand cards are missing")
@@ -116,7 +140,9 @@ final class FirstRunUITests: XCTestCase {
     /// Sync and devices with "Use same Wi-Fi only".
     @MainActor
     func testChooseHowToSyncOpensWhatTheWayNeeds() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // Landscape on the iPad only: the iPhone app is portrait only, and a turned iPhone (the open Duo) only turns
+        // the tests' coordinates and screenshots, then leaves the next tests turned too (run 4 on the open Duo).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         UITestLaunch.silenceLogs(app)
@@ -150,8 +176,32 @@ final class FirstRunUITests: XCTestCase {
         next.tap()
 
         // Settings opens on Sync and devices › Same Wi-Fi, with its own button.
+        let name = app.textFields["sync.lan.deviceName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
+        // On the closed Duo's small screen the button is below the fold, and the page's list makes it only once
+        // scrolled to (run e5: the page was open with its name field, the button not yet in the tree).
         let use = app.buttons["sync.lan.start"].firstMatch
-        XCTAssertTrue(use.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
-        XCTAssertTrue(app.textFields["sync.lan.deviceName"].firstMatch.exists)
+        // Scroll the page's own list (a collection view) with a press-and-drag on its empty middle, not on the name
+        // field (run e6: swiping the first "sync.lan." element left the button unmade).
+        let list = app.collectionViews.containing(.textField, identifier: "sync.lan.deviceName").firstMatch
+        for _ in 0..<6 where !(use.exists && use.isHittable) {
+            let target = list.exists ? list : app.collectionViews.firstMatch
+            let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            from.press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            _ = use.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(use.exists, "no Use Same Wi-Fi button on the Same Wi-Fi page")
+    }
+}
+
+extension FirstRunUITests {
+    /// Settings, in the library: on an iPad in portrait the sidebar that holds it starts collapsed (E3, iPad Air 11:
+    /// the library was open with only Show Sidebar in the bar), so the sidebar is shown when Settings isn't there.
+    @MainActor
+    func settingsButton(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let settings = app.buttons["settings.open"].firstMatch
+        if settings.waitForExistence(timeout: timeout), settings.isHittable { return true }
+        LibraryTestSteps.showSidebar(app)
+        return settings.waitForExistence(timeout: 5) && settings.isHittable
     }
 }

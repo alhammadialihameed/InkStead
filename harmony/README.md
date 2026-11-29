@@ -22,6 +22,21 @@ M2 adds the library and Markdown notes:
   Formatting bar, `[[` link picker, undo and redo, Ctrl+E to switch views. Front matter shows
   as a properties block. Wikilinks and embeds open on tap and create the note when it is missing.
 - Info panel: properties, outline, backlinks, unlinked mentions with a Link button, file path.
+- Note views in a Markdown note (AUD-23, as Apple #871 and Android #914): Views in the title bar (under More on a
+  phone) while AI and its Note views switch are on. Beside the text at lg, sharing the place with the info panel
+  (opening one closes the other), a sheet when the pane is narrower (`NoteSide`). Copy to notes puts the view at the
+  end of the note, one undo step, and the editor takes it in; a source in another note opens it.
+- Listen in a Markdown note (AUD-26, as Apple #873 and Android #915): More › Listen reads the note beside the text at
+  lg (sharing the place with Note info and Views) or in a sheet; Listen in the Views panel reads the view in a sheet
+  over it. Save as recording keeps the spoken version next to the note (`ListenPanel` with no notebook id).
+- Make cards from this note in a Markdown note (LRN-16, as Apple #873 and Android #915): More, behind AI and its card
+  switch; in the same place beside the text or a sheet. Copy to notes there shows "… copied to the note." with Undo
+  (the note's own undo) until the next edit (Apple #871, Android #914).
+- PDF reader More › Listen and Make cards from this note (Apple #873; Android plans the same): sheets over the reader,
+  which has no side slot. Listen reads the PDF's recognized text; Save as recording keeps it next to the PDF.
+- Make cards from this view (LRN-16 from a note view, HarmonyOS first): the Views panel's More, in a notebook and a
+  Markdown note, behind AI and its card switch. The cards panel or sheet opens on the view's file, so its text is the
+  source and the cards come as drafts first; the deck is still the one named like the note's folder.
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.
@@ -767,6 +782,11 @@ them the way the core does (`normalizeWorkspace`).
   close-split buttons in the strip; the floating window (320×420 vp, drag by its title bar, resize
   from the corner, kept inside the workspace) with bring to front and close. Below it: one pane,
   no split and no window, but the tabs work the same.
+- Each pane's editor lays itself out by the pane (HDS component-level breakpoints): in split view each
+  side by its own width (`paneBreakpoint` in WorkspaceModel, by the saved ratio: it changes when the divider is let go),
+  so an 840 vp window gives two phone-form editors and a 1280 vp one two md editors; the floating
+  window is always sm (phone tray and title bar). Alone, an editor follows its window. The notebook,
+  Markdown, PDF and EPUB editors (and Views and the task date picker inside them) read it through `bp()`.
 - Drag and drop between the panes: the lasso bar has a grip (hold and drag) that carries the
   selection as `application/x-inkstead-inkj` (the `copy` fragment), its text boxes as plain text
   and its SVG picture as an image. On another page it is pasted at the drop point (`paste`); on a
@@ -925,6 +945,10 @@ M7 block of `index.d.ts`); the stub library answers with a small sample deck fro
   one way or both. Quick mode saves a card for every two lassos and counts them. The core
   writes the card with SVG snapshots of the strokes and a link back to them
   (`NotebookCards.save`, `makeInkCard`).
+- New flashcard (+ on Study, F9): each side is Text or Handwriting, in Simple and in Advanced. A
+  written side is lined paper with Clear; its strokes go to the core as a `written` side, drawn into
+  the deck as an SVG. A card half made (typed or written) survives a swipe-away of the sheet (F11).
+  Tests: NewCard (a written front and a typed back, switching faces, a written card both ways).
 - Occlusion card (lasso menu, "Tape" A2/A3): the lassoed ink is the picture, and tape in the
   lasso gives the first shapes. In the editor over the whole window, drag over a part to add a
   shape, tap one to label or delete it, and choose Hide all, guess one or Hide one, guess one.

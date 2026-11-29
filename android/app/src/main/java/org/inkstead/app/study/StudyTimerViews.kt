@@ -36,6 +36,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +67,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkPopIn
 import org.inkstead.app.design.inkPopOut
 import kotlin.math.abs
+import org.inkstead.inkdesign.InkButton
 
 /**
  * The small floating timer (flow 6 "Review" A4) in a corner of [this] box. Drag it to another
@@ -199,11 +206,7 @@ private fun TimerPill(s: TimerStateInfo) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurface,
                 )
-                Button(
-                    onClick = { StudyTimer.start(s.next, s.subject) },
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.padding(end = Spacing.s1).testTag("timerStartNext"),
-                ) { Text(stringResource(R.string.timer_start)) }
+                InkButton(stringResource(R.string.timer_start), { StudyTimer.start(s.next, s.subject) }, modifier = Modifier.padding(end = Spacing.s1).testTag("timerStartNext"))
             }
         }
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -226,7 +229,7 @@ fun LeaveFocusButton(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = modifier
-            .background(ink.surfaceRaised.copy(alpha = 0.9f), CircleShape)
+            .background(ink.surfaceRaised, CircleShape)
             .clickable(role = Role.Button) { FocusMode.request(false) }
             .heightIn(min = 40.dp)
             .padding(horizontal = Spacing.s3)
@@ -235,6 +238,41 @@ fun LeaveFocusButton(modifier: Modifier = Modifier) {
     ) {
         Icon(painterResource(R.drawable.ic_focus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+    }
+}
+
+/**
+ * The one-line bar under the title while focus mode is on (`focus`): "Focus · Other tabs and notifications wait …"
+ * with Leave focus at its end (F3).
+ */
+@Composable
+fun FocusBanner(modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ink.surface)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = Spacing.s3)
+            .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite }
+            .testTag("focusBanner"),
+    ) {
+        Icon(painterResource(R.drawable.ic_focus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = ink.onSurface)) { append(stringResource(R.string.timer_focus)) }
+                append(" · ")
+                append(stringResource(R.string.focus_banner))
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurfaceMuted,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        LeaveFocusButton()
     }
 }
 

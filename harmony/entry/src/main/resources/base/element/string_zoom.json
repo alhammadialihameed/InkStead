@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "zoom_window",
+      "value": "Zoom window"
+    },
+    {
+      "name": "zoom_move_back",
+      "value": "Move back"
+    },
+    {
+      "name": "zoom_new_line",
+      "value": "New line"
+    },
+    {
+      "name": "zoom_close",
+      "value": "Close zoom window"
+    },
+    {
+      "name": "zoom_area",
+      "value": "Zoom window, writing area"
+    },
+    {
+      "name": "zoom_last_line",
+      "value": "Last line of the page. Add a page to go on."
+    }
+  ]
+}

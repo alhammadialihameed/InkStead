@@ -39,6 +39,31 @@ class Counting(unittest.TestCase):
         ]:
             self.assertEqual(check.count(text, platform), {}, text)
 
+    def test_a_native_control_marked_with_its_reason_is_not_counted(self):
+        marked = "Tabs({ barPosition: BarPosition.End }) {  // ink-native: HDS tab bar is the system Tabs (#236)"
+        self.assertEqual(check.count(marked, "arkts"), {})
+        # The mark needs a reason, and only covers its own line.
+        self.assertEqual(check.count("Tabs({ index: 0 }) {  // ink-native:", "arkts"), {"raw-control": 1})
+        self.assertEqual(check.count("// ink-native: HDS tab bar is the system Tabs\nTabs({ index: 0 }) {", "arkts"),
+                         {"raw-control": 1})
+
+    def test_content_colors_marked_with_their_reason_are_not_counted(self):
+        line = "const STAGE = '#000000';  // ink-content: the presentation stage is black on every theme"
+        self.assertEqual(check.count(line, "arkts"), {})
+        table = "\n".join([
+            "// ink-content-begin: the folder colors a person picks from",
+            "new PaletteColor('red', '#D62828', '#F06A6A'),",
+            "new PaletteColor('blue', '#1F5FBF', '#6A9BEF'),",
+            "// ink-content-end",
+            "const EDGE = '#1A1A1A';",
+        ])
+        self.assertEqual(check.count(table, "arkts"), {"fixed-color": 1})
+        # Only fixed colors: a raw control or opacity on a token on a content line still counts.
+        self.assertEqual(check.count("Button({ type: ButtonType.Circle }) // ink-content: the stage's own button",
+                                     "arkts"), {"raw-control": 1})
+        # The mark needs a reason.
+        self.assertEqual(check.count("const A = '#000000'; // ink-content:", "arkts"), {"fixed-color": 1})
+
     def test_fixed_colors_and_opacity_on_tokens(self):
         self.assertEqual(check.count("Color(red: 0.2, green: 0.4, blue: 0.6)", "swift"), {"fixed-color": 1})
         self.assertEqual(check.count("colors.accent.opacity(0.4)", "swift"), {"token-opacity": 1})

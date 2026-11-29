@@ -31,6 +31,7 @@ import org.inkstead.app.MainActivity
 import org.inkstead.app.R
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.tasks.Reminders
+import org.inkstead.inkdesign.InkSystemColors
 
 /*
  * The study timer (LRN-09) on Android. The timer itself lives in the core, as times in the synced
@@ -240,6 +241,7 @@ object TimerSignals {
         ensureChannels(context)
         val builder = NotificationCompat.Builder(context, CHANNEL_COUNTDOWN)
             .setSmallIcon(R.drawable.ic_kb_timer)
+            .setColor(InkSystemColors.liveUpdate(InkSystemColors.isDark(context)).accentArgb)
             .setContentTitle(StudyTimer.phaseTitle(context, s.phase))
             .setContentText(if (s.paused) context.getString(R.string.timer_paused) else StudyTimer.subtitle(context, s))
             .setOngoing(true)
@@ -259,7 +261,7 @@ object TimerSignals {
             val left = if (s.paused) s.remainingMs else (s.endsAtMs - System.currentTimeMillis()).coerceAtLeast(0)
             builder.setProgress(1000, (1000 * (s.durationMs - left) / s.durationMs).toInt(), false)
         }
-        runCatching { manager.notify(ID_COUNTDOWN, builder.build()) }
+        org.inkstead.app.notify.PostNotification.post(context, ID_COUNTDOWN, builder.build())
     }
 
     /** The end of a block or a break, with sound unless turned off. */
@@ -278,7 +280,7 @@ object TimerSignals {
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(ID_END, notification) }
+        org.inkstead.app.notify.PostNotification.post(context, ID_END, notification)
     }
 
     private fun canNotify(context: Context): Boolean =

@@ -126,7 +126,8 @@ final class ReviewModel {
     }
 
     func rate(_ rating: Int) async {
-        guard let card, flipped || isPractice else {
+        // Practice turns the card first too, then Wrong or Right (F4).
+        guard let card, flipped else {
             if card != nil { flip() }
             return
         }
@@ -232,6 +233,7 @@ struct ReviewSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: ReviewModel?
     @AppStorage("study.showScratch") private var showScratch = true
     @AppStorage("study.showIntervals") private var showIntervals = true
@@ -252,7 +254,7 @@ struct ReviewSessionView: View {
         VStack(spacing: 0) {
             if let model {
                 if FocusMode.shared.isActive {
-                    HStack { LeaveFocusButton(); Spacer() }.padding(Tokens.Spacing.s3)
+                    focusBanner
                 } else {
                     topBar(model)
                 }
@@ -283,60 +285,87 @@ struct ReviewSessionView: View {
 
     private func topBar(_ model: ReviewModel) -> some View {
         HStack(spacing: Tokens.Spacing.s4) {
-            Button { dismiss() } label: { Image(systemName: "xmark") }
-                .accessibilityLabel(Text(s: "Close"))
+            InkIconButton(Text(s: "Close"), systemImage: "xmark") { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("study.close")
             VStack(alignment: .leading, spacing: 0) {
-                Text(s: "Study").font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                Text(s: "Study").font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
                 Text(request.title).font(.headline).foregroundStyle(colors.onSurface).lineLimit(1)
             }
-            Spacer()
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityShowsLargeContentViewer { Text(request.title) }
+            Spacer(minLength: 0)
             Text(SL.tr("\(min(model.done + 1, max(model.total, 1))) of \(max(model.total, 1))"))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(colors.onSurfaceMuted)
             // Source: the card's page beside it when it was made from
             // handwriting, its note otherwise.
             if sizeClass != .compact {
-                Button { source(model) } label: { SLabel("Source", systemImage: "arrow.up.right.square") }
-                    .font(.subheadline.weight(.medium))
-                    .disabled(model.card == nil)
-                    .accessibilityAddTraits(showsSource ? .isSelected : [])
-                    .accessibilityIdentifier("study.sourceButton")
+                Group {
+                    if iconsOnly {
+                        InkIconButton(Text(s: "Source"), systemImage: "arrow.up.right.square") { source(model) }
+                    } else {
+                        InkButton(variant: .quiet) { source(model) } label: { SLabel("Source", systemImage: "arrow.up.right.square") }
+                    }
+                }
+                .disabled(model.card == nil)
+                .accessibilityAddTraits(showsSource ? .isSelected : [])
+                .accessibilityIdentifier("study.sourceButton")
             }
-            // Focus sits in the bar with its name, as in the prototype.
-            Button { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
-                .font(.subheadline.weight(.medium))
+            // Focus sits in the bar with its name, as in the prototype; as an icon at the largest sizes, where the name
+            // pushed the title out of the bar (Phase 5). Not on the iPhone, where the system's Focus does this (F3).
+            if sizeClass != .compact {
+                Group {
+                    if iconsOnly {
+                        InkIconButton(Text(s: "Focus"), systemImage: "scope") { FocusMode.shared.isActive = true }
+                    } else {
+                        InkButton(variant: .quiet) { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
+                    }
+                }
                 .accessibilityIdentifier("study.focus")
-            Button { Task { await model.undo() } } label: { Image(systemName: "arrow.uturn.backward") }
-                .accessibilityLabel(Text(s: "Undo"))
-                .keyboardShortcut("u", modifiers: [])
-                .disabled(model.done == 0 || model.isPractice)
-            Button {
+            }
+            // On the iPhone Undo is the first row of More (F5).
+            if sizeClass != .compact {
+                InkIconButton(Text(s: "Undo"), systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
+                    .keyboardShortcut("u", modifiers: [])
+                    .disabled(model.done == 0 || model.isPractice)
+                    .accessibilityIdentifier("study.undo")
+            }
+            InkIconButton(Text(s: "Edit card"), systemImage: "pencil") {
                 if let card = model.card { onOpen(card.path, card.line) }
-            } label: { Image(systemName: "pencil") }
-                .accessibilityLabel(Text(s: "Edit card"))
+            }
                 .keyboardShortcut("e", modifiers: [])
                 .disabled(model.card == nil)
-            Menu {
-                Button { Task { await model.bury() } } label: { SLabel("Bury until tomorrow", systemImage: "moon.zzz") }
-                Button { Task { await model.suspend() } } label: { SLabel("Suspend", systemImage: "pause.circle") }
+            InkMenuButton {
+                if sizeClass == .compact {
+                    InkMenuItemButton { Task { await model.undo() } } label: { SLabel("Undo", systemImage: "arrow.uturn.backward") }
+                        .disabled(model.done == 0 || model.isPractice)
+                        .accessibilityIdentifier("study.undo")
+                    Divider()
+                }
+                InkMenuItemButton { Task { await model.bury() } } label: { SLabel("Bury until tomorrow", systemImage: "moon.zzz") }
+                InkMenuItemButton { Task { await model.suspend() } } label: { SLabel("Suspend", systemImage: "pause.circle") }
                 if let card = model.card {
-                    Button { onOpen(card.path, card.line) } label: { SLabel("Open source", systemImage: "arrow.up.right.square") }
+                    InkMenuItemButton { onOpen(card.path, card.line) } label: { SLabel("Open source", systemImage: "arrow.up.right.square") }
                     if card.source != nil {
-                        Button { model.updateFromSource() } label: { SLabel("Update from source", systemImage: "arrow.clockwise") }
+                        InkMenuItemButton { model.updateFromSource() } label: { SLabel("Update from source", systemImage: "arrow.clockwise") }
                     }
                 }
                 Divider()
-                Toggle(isOn: $showScratch) { Text(s: "Show scratch area") }
-                Toggle(isOn: $showIntervals) { Text(s: "Show next interval on buttons") }
+                InkToggle(isOn: $showScratch, kind: .menuItem) { Text(s: "Show scratch area") }
+                InkToggle(isOn: $showIntervals, kind: .menuItem) { Text(s: "Show next interval on buttons") }
             } label: {
+                // A whole hit target, not the dots' own 7 pt height (batch 11, iPhone: 25 x 7.7 pt).
                 Image(systemName: "ellipsis")
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(s: "More"))
             .accessibilityIdentifier("study.more")
             .disabled(model.card == nil)
             // S suspends without opening the menu.
-            Button { Task { await model.suspend() } } label: { EmptyView() }
+            InkTapArea { Task { await model.suspend() } } label: { EmptyView() }
                 .keyboardShortcut("s", modifiers: [])
                 .opacity(0)
                 .frame(width: 0, height: 0)
@@ -344,8 +373,31 @@ struct ReviewSessionView: View {
         }
         .font(.body)
         .tint(colors.onSurface)
-        .padding(.horizontal, Tokens.Spacing.s6)
+        // A bar: it stops growing at the largest standard size, with the Large Content Viewer (UI-21 item 3).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, iconsOnly ? Tokens.Spacing.s3 : Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("study.topBar")
+    }
+
+    /// Source and Focus without their names: on a phone and at the accessibility sizes.
+    private var iconsOnly: Bool { sizeClass == .compact || typeSize.isAccessibilitySize }
+
+    /// Focus mode's one line (F3): what waits, and Leave focus at its end.
+    private var focusBanner: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Label { Text(s: "Focus · Other tabs and notifications wait until you leave focus.") } icon: { Image(systemName: "scope") }
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(2)
+            Spacer(minLength: Tokens.Spacing.s2)
+            LeaveFocusButton()
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("study.focusBanner")
     }
 
     private func source(_ model: ReviewModel) {
@@ -398,11 +450,8 @@ struct ReviewSessionView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .alert(Text(s: "Could not save the rating"), isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
-            Button(SL.tr("OK"), role: .cancel) {}
-        } message: {
-            Text(model.message ?? "")
-        }
+        .inkAlert(Text(s: "Could not save the rating"), isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } }),
+                  message: Text(model.message ?? ""), actions: [InkAlertAction(Text(verbatim: SL.tr("OK")), role: .cancel)])
     }
 
     private func scratchArea(_ model: ReviewModel) -> some View {
@@ -428,7 +477,7 @@ struct ReviewSessionView: View {
                 SLabel("Scratch area, not saved", systemImage: "pencil")
                     .allowsHitTesting(false)
                 Spacer()
-                Button { model.scratch.clear() } label: { SLabel("Clear", systemImage: "eraser") }
+                InkButton(variant: .quiet) { model.scratch.clear() } label: { SLabel("Clear", systemImage: "eraser") }
                     .disabled(model.scratch.isEmpty)
             }
             .font(.caption.weight(.medium))
@@ -437,40 +486,41 @@ struct ReviewSessionView: View {
             .padding(.vertical, Tokens.Spacing.s2)
         }
         .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outline, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outlineStrong, lineWidth: 1.5))
         .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
     @ViewBuilder
     private func buttons(_ model: ReviewModel) -> some View {
-        if !model.flipped && !model.isPractice {
-            Button { model.flip() } label: {
-                Text(s: "Show answer")
-                    .font(.headline)
-                    .foregroundStyle(colors.onAccent)
-                    .padding(.horizontal, 44)
-                    .frame(minHeight: 58)
-                    .background(colors.accent, in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
-                    .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l))
+        // Practice too: Show answer first, then Wrong and Right with no intervals (F4).
+        if !model.flipped {
+            InkButton(variant: .primary) { model.flip() } label: {
+                Text(s: "Show answer").padding(.horizontal, Tokens.Spacing.s6)
             }
-            .buttonStyle(.plain)
             .keyboardShortcut(.space, modifiers: [])
             .accessibilityIdentifier("study.flip")
         } else {
             let ratings: [Int] = model.isPractice ? [1, 3] : model.previews.map(\.rating)
-            HStack(spacing: Tokens.Spacing.s3) {
-                ForEach(ratings, id: \.self) { rating in
-                    RatingButton(
-                        rating: rating, twoButtons: ratings.count == 2,
-                        interval: showIntervals ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
-                    ) {
-                        Task { await model.rate(rating) }
+            // Four in a row, or two rows of two at the accessibility sizes, where a row of four cut the words off.
+            let rows: [[Int]] = typeSize.isAccessibilitySize && ratings.count > 2
+                ? [Array(ratings.prefix(2)), Array(ratings.dropFirst(2))] : [ratings]
+            VStack(spacing: Tokens.Spacing.s3) {
+                ForEach(rows, id: \.self) { row in
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        ForEach(row, id: \.self) { rating in
+                            RatingButton(
+                                rating: rating, twoButtons: ratings.count == 2,
+                                interval: showIntervals && !model.isPractice ? model.previews.first { $0.rating == rating }.map { SL.interval(ms: $0.intervalMs) } : nil
+                            ) {
+                                Task { await model.rate(rating) }
+                            }
+                            .keyboardShortcut(KeyEquivalent(Character("\(ratings.count == 2 ? (rating == 1 ? 1 : 2) : rating)")), modifiers: [])
+                        }
                     }
-                    .keyboardShortcut(KeyEquivalent(Character("\(ratings.count == 2 ? (rating == 1 ? 1 : 2) : rating)")), modifiers: [])
                 }
             }
             // Right to left: Again sits on the right, as the layout mirrors.
-            Button { model.flip() } label: { EmptyView() }
+            InkTapArea { model.flip() } label: { EmptyView() }
                 .keyboardShortcut(.space, modifiers: [])
                 .opacity(0)
                 .frame(width: 0, height: 0)
@@ -520,21 +570,10 @@ struct RatingButton: View {
         }
     }
 
+    /// The Review buttons element: Good is the main one; the interval under the word when it is shown.
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 1) {
-                Text(title).font(twoButtons ? .title3.weight(.semibold) : .callout.weight(.semibold))
-                if let interval {
-                    Text(interval).font(.caption).opacity(0.85)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: twoButtons ? 64 : 60)
-            .foregroundStyle(StudyColors.rating(rating))
-            .background(StudyColors.rating(rating).opacity(0.14), in: RoundedRectangle(cornerRadius: twoButtons ? 18 : Tokens.Radius.l))
-            .overlay(RoundedRectangle(cornerRadius: twoButtons ? 18 : Tokens.Radius.l).stroke(StudyColors.rating(rating).opacity(0.45)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(interval.map { "\(title), \($0)" } ?? title))
+        InkReviewButton(Text(verbatim: title), interval: Text(verbatim: interval ?? ""),
+                        spoken: Text(verbatim: interval.map { "\(title), \($0)" } ?? title), isMain: rating == 3, action: action)
         .accessibilityIdentifier("study.rate.\(rating)")
     }
 }
@@ -561,16 +600,12 @@ struct FlashcardView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                 Text("· " + kind).font(.caption).foregroundStyle(colors.onSurfaceMuted)
                 Spacer()
-                Button { CardSpeech.shared.speak(card, back: flipped) } label: { Image(systemName: "speaker.wave.2") }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityLabel(Text(s: "Read aloud"))
+                InkIconButton(Text(s: "Read aloud"), systemImage: "speaker.wave.2") { CardSpeech.shared.speak(card, back: flipped) }
                 if let onStar {
-                    Button(action: onStar) {
+                    InkTapArea(action: onStar) {
                         Image(systemName: starred ? "star.fill" : "star")
                             .contentTransition(.symbolEffect(.replace))
                     }
-                    .buttonStyle(.plain)
                     .foregroundStyle(starred ? colors.warning : colors.onSurfaceMuted)
                     .frame(minWidth: 32, minHeight: 32)
                     .contentShape(Rectangle())
@@ -598,10 +633,9 @@ struct FlashcardView: View {
             Spacer(minLength: 0)
             HStack {
                 if let source = card.source {
-                    Button { } label: {
+                    InkTapArea { } label: {
                         SLabel("From handwriting", systemImage: "pencil")
                     }
-                    .buttonStyle(.plain)
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityHint(Text(source))
@@ -630,7 +664,7 @@ struct FlashcardView: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.08), radius: 22, y: 18)
         )
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outlineStrong))
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)
@@ -678,13 +712,13 @@ struct OcclusionCardView: View {
                                         .frame(width: geo.size.width, height: geo.size.height)
                                 } else if card.mode != "hide-one-guess-one" || asked {
                                     OcclusionMaskShape(mask: mask)
-                                        .fill(asked ? Color(hex: 0xC94A4A).opacity(0.9) : Color(hex: 0xB9C2C2))
+                                        .fill(asked ? Color(hex: 0xC94A4A).opacity(0.9) : Color(hex: 0xB9C2C2)) // ink-content: the masks over the picture, the asked one in red
                                         .overlay(OcclusionMaskShape(mask: mask).stroke(.white.opacity(0.6), lineWidth: 1))
                                         .frame(width: geo.size.width, height: geo.size.height)
                                     if !asked, mask.shape == "rect" {
                                         Text("\(number(of: mask))")
                                             .font(.caption.weight(.bold))
-                                            .foregroundStyle(Color(hex: 0x1F2A2B))
+                                            .foregroundStyle(Color(hex: 0x1F2A2B)) // ink-content: the number on a mask over the picture
                                             .position(x: mask.rect.midX * geo.size.width, y: mask.rect.midY * geo.size.height)
                                     }
                                 }
@@ -791,7 +825,7 @@ struct SessionSummaryView: View {
     var body: some View {
         let s = model.summary ?? StudySummaryInfo()
         ZStack {
-            Color.black.opacity(0.16).ignoresSafeArea().accessibilityHidden(true)
+            colors.scrim.ignoresSafeArea().accessibilityHidden(true)
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                     if model.streak > 0, AppSettings.shared.showStreak {
@@ -818,40 +852,22 @@ struct SessionSummaryView: View {
                     if !model.week.isEmpty {
                         WeekDots(days: model.week)
                             .padding(.vertical, Tokens.Spacing.s3)
-                            .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                            .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 14))
                     }
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Button { Task { await model.studyMoreNew() } } label: {
-                            SLabel("Study 10 more new", systemImage: "plus")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(colors.onSurface)
-                                .frame(maxWidth: .infinity, minHeight: 46)
-                                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(colors.outline))
-                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                        InkButton(variant: .secondary) { Task { await model.studyMoreNew() } } label: {
+                            SLabel("Study 10 more new", systemImage: "plus").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.plain)
                         .disabled(model.request.practice)
-                        .opacity(model.request.practice ? 0.45 : 1)
-                        Button(action: onDone) {
-                            Text(s: "Done")
-                                .font(.headline)
-                                .foregroundStyle(colors.onAccent)
-                                .frame(maxWidth: .infinity, minHeight: 46)
-                                .background(colors.accent, in: RoundedRectangle(cornerRadius: 12))
-                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                        InkButton(variant: .primary, action: onDone) {
+                            Text(s: "Done").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("study.done")
                     }
                     if !model.tally.missed.isEmpty && !model.isPractice {
-                        Button { Task { await model.reviewMissed() } } label: {
-                            Text(SL.tr("Review the \(model.tally.missed.count) cards you missed"))
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(colors.accent)
-                                .frame(maxWidth: .infinity, minHeight: 32)
+                        InkButton(variant: .quiet) { Task { await model.reviewMissed() } } label: {
+                            Text(SL.tr("Review the \(model.tally.missed.count) cards you missed")).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("study.reviewMissed")
                     }
                 }
@@ -908,7 +924,7 @@ struct RatingBar: View {
                 HStack(spacing: 2) {
                     ForEach(Array(counts.enumerated()), id: \.offset) { i, n in
                         if n > 0 {
-                            Rectangle().fill(StudyColors.rating(i + 1))
+                            Rectangle().fill(StudyColors.of(colors).rating(i + 1))
                                 .frame(width: max(4, geo.size.width * CGFloat(n) / CGFloat(total) - 2))
                         }
                     }
@@ -919,7 +935,7 @@ struct RatingBar: View {
             HStack(spacing: Tokens.Spacing.s3) {
                 ForEach(Array(["Again", "Hard", "Good", "Easy"].enumerated()), id: \.offset) { i, name in
                     HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 2).fill(StudyColors.rating(i + 1)).frame(width: 8, height: 8)
+                        RoundedRectangle(cornerRadius: 2).fill(StudyColors.of(colors).rating(i + 1)).frame(width: 8, height: 8)
                         Text(SL.tr(String.LocalizationValue(name)) + " \(counts.count > i ? counts[i] : 0)")
                     }
                 }

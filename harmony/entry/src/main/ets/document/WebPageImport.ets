@@ -10,6 +10,7 @@ import { bytesOf, importPrintedWebPage, importWebPage } from '../core/DocumentBr
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { decodeScriptResult, WebImportFailure, webImportFailureOf, webPdfFileName, webSavedStamp } from './DocModel';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // Web page to PDF (DOC-12). A hidden, private web view loads the page so scripts can build it.
 // Two routes:
@@ -108,14 +109,15 @@ export struct WebPageImport {
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.finished = true;
             this.gone = true;
             this.onCancel();
-          })
+          }
+        })
       }
       .width('80%')
       .constraintSize({ maxWidth: 420 })

@@ -26,6 +26,7 @@ import org.inkstead.app.canvas.Overlay
 import org.inkstead.app.canvas.OverlayItem
 import org.inkstead.app.canvas.TableLayout
 import org.inkstead.app.ink.CanvasObject
+import org.inkstead.app.ink.FontNames
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.Json.num
@@ -188,15 +189,15 @@ object CanvasPainter {
      * The typeface of a text box font (PAG-15): System, Serif (Inkstead Text), Monospace,
      * Handwriting, Naskh or Sans for Arabic. Fonts the device lacks fall back to System, as on iPad.
      */
-    fun typefaceOf(font: String?): Typeface = when (font) {
+    fun typefaceOf(font: String?): Typeface = when (val name = font?.let(FontNames::of)) {
         "serif", "inkstead", "inkstead-text" -> serifTypeface ?: Typeface.SERIF
-        "mono", "monospace" -> Typeface.MONOSPACE
-        "caveat", "handwriting" -> handwritingTypeface ?: Typeface.create("casual", Typeface.NORMAL)
+        "monospace" -> Typeface.MONOSPACE
+        "handwriting" -> handwritingTypeface ?: Typeface.create("casual", Typeface.NORMAL)
         "naskh" -> naskhTypeface
         "sans-arabic", "noto-sans-arabic" -> Typeface.SANS_SERIF
         // A font the library keeps from the catalog (UI-27), by its family id.
         null -> Typeface.DEFAULT
-        else -> org.inkstead.app.ink.CatalogFonts.typeface(font) { path -> Typeface.Builder(java.io.File(path)).build() }
+        else -> org.inkstead.app.ink.CatalogFonts.typeface(name) { path -> Typeface.Builder(java.io.File(path)).build() }
             ?: Typeface.DEFAULT
     }
 
@@ -768,7 +769,7 @@ object CanvasPainter {
             while (i + 1 < r.size) { path.lineTo(r[i], r[i + 1]); i += 2 }
             path.close()
         }
-        val color = runCatching { android.graphics.Color.parseColor((m["color"] as? String)?.take(7) ?: "#FFD633") }.getOrDefault(0xFFFFD633.toInt())
+        val color = runCatching { android.graphics.Color.parseColor((m["color"] as? String)?.take(7) ?: "#FFD633") }.getOrDefault(0xFFFFD633.toInt()) // ink-content: the saved highlight's own color, yellow when the file has none
         val opacity = ((m["opacity"] as? Number)?.toFloat() ?: 0.6f).coerceIn(0f, 1f)
         fillPaint.color = color
         fillPaint.alpha = (opacity * 255).toInt()

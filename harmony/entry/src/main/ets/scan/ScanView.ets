@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { DocType, DocumentScanner, DocumentScannerConfig, FilterId, SaveOption, ShootingMode } from '@kit.VisionKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
@@ -21,10 +22,19 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
+import { Breakpoints } from '../common/Breakpoints';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
-const DESK = '#262B2C';
+const DESK = '#262B2C'; // ink-content: the camera view: dark desk and labels over the live picture
 const STRIP_W = 132;
 
 /**
@@ -53,6 +63,10 @@ export struct ScanView {
   @State stageH: number = 0;
   @State saveOpen: boolean = false;
   @State discardOpen: boolean = false;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
+  /** The crop corner the nudge bar moves (-1: none). */
+  @State nudgeCorner: number = -1;
   @State dest: ScanDestination = 'pdf';
   @State name: string = '';
   @State recognize: boolean = true;
@@ -102,7 +116,7 @@ export struct ScanView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }
@@ -278,15 +292,12 @@ export struct ScanView {
   review() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 22 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.sc_discard_a11y'))
-        .onClick(() => this.close())
-        .id('scanClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.sc_discard_a11y'),
+          controlId: 'scanClose',
+          onTap: () => this.close()
+        })
         Column() {
           Text(this.subtitle())
             .fontSize(TypeSize.footnote)
@@ -300,27 +311,25 @@ export struct ScanView {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.sc_add_pages'))
-          .height(44)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: 12 })
-          .enabled(!this.cropping)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.sc_add_pages'),
+          variant: InkButtonVariant.SECONDARY,
+          available: !this.cropping,
+          controlId: 'scanAddPages',
+          onTap: () => {
             this.retake = -1;
             this.phase = 'scanner';
-          })
-          .id('scanAddPages')
-        Button(this.plural($r('app.plural.sc_save_pages'), this.pages.length))
-          .height(44)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(12)
-          .enabled(!this.cropping && this.pages.length > 0)
-          .onClick(() => {
+          }
+        })
+        InkButton({
+          label: this.plural($r('app.plural.sc_save_pages'), this.pages.length),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.cropping && this.pages.length > 0,
+          controlId: 'scanSaveOpen',
+          onTap: () => {
             this.saveOpen = true;
-          })
-          .id('scanSaveOpen')
+          }
+        })
       }
       .width('100%')
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
@@ -357,21 +366,9 @@ export struct ScanView {
     .height('100%')
   }
 
+  /** Flow 10 C8 (Ali, 27 Nov 2026): the review subtitle is the page count only ("4 pages"). */
   private subtitle(): string {
-    const pages = this.plural($r('app.plural.sc_pages'), this.pages.length);
-    if (this.target !== undefined) {
-      try {
-        return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_notebook').id, pages, isolate(this.target.title));
-      } catch (e) {
-        return pages;
-      }
-    }
-    const folder = this.folder.length > 0 ? this.folder : this.text($r('app.string.sc_all_notes'), 'All notes');
-    try {
-      return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_pdf').id, pages, isolate(folder));
-    } catch (e) {
-      return pages;
-    }
+    return this.plural($r('app.plural.sc_pages'), this.pages.length);
   }
 
   private plural(res: Resource, n: number): string {
@@ -409,34 +406,30 @@ export struct ScanView {
                 .border({ width: i === this.sel ? 2.5 : 1, color: i === this.sel ? this.c().accent : this.c().outline, radius: 4 })
               Row({ space: 2 }) {
                 if (i === this.sel && i > 0) {
-                  Button({ type: ButtonType.Circle }) {
-                    InkIcon({ path: IconPaths.arrowUp, color: this.c().onSurface, iconSize: 16 })
-                  }
-                  .width(32)
-                  .height(32)
-                  .backgroundColor(Color.Transparent)
-                  .accessibilityText($r('app.string.sc_move_up'))
-                  .onClick(() => this.move(i, i - 1))
+                  InkToolbarButton({
+                    icon: IconPaths.arrowUp,
+                    label: $r('app.string.sc_move_up'),
+                    onTap: () => this.move(i, i - 1)
+                  })
                 }
                 Text(String(i + 1))
                   .fontSize(TypeSize.footnote)
                   .fontWeight(i === this.sel ? FontWeights.headline : FontWeight.Normal)
                   .fontColor(i === this.sel ? this.c().accent : this.c().onSurfaceMuted)
                 if (i === this.sel && i < this.pages.length - 1) {
-                  Button({ type: ButtonType.Circle }) {
-                    InkIcon({ path: IconPaths.arrowDown, color: this.c().onSurface, iconSize: 16 })
-                  }
-                  .width(32)
-                  .height(32)
-                  .backgroundColor(Color.Transparent)
-                  .accessibilityText($r('app.string.sc_move_down'))
-                  .onClick(() => this.move(i, i + 1))
+                  InkToolbarButton({
+                    icon: IconPaths.arrowDown,
+                    label: $r('app.string.sc_move_down'),
+                    onTap: () => this.move(i, i + 1)
+                  })
                 }
               }
             }
             .padding(Spacing.s2)
             .borderRadius(12)
             .backgroundColor(i === this.sel ? this.c().surfaceRaised : Color.Transparent)
+            .border({ width: i === this.sel ? 2 : 0, color: this.c().accent })
+            .accessibilitySelected(i === this.sel)
             .accessibilityText(this.fmt($r('app.string.sc_scanned_page'), i + 1, 0))
             .onClick(() => {
               this.sel = i;
@@ -489,8 +482,8 @@ export struct ScanView {
     }
     Text(this.pillText())
       .fontSize(TypeSize.subhead)
-      .fontColor(Color.White)
-      .backgroundColor('#CC0E1415')
+      .fontColor(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
+      .backgroundColor('#CC0E1415') // ink-content: the camera view: dark desk and labels over the live picture
       .borderRadius(Radius.full)
       .padding({ left: 14, right: 14, top: 7, bottom: 7 })
       .position({ top: Spacing.s4 })
@@ -515,7 +508,7 @@ export struct ScanView {
         .position({ x: this.fit()[0], y: this.fit()[1] })
       Polygon()
         .points(this.draft.map((q: ScanPoint) => this.toStage(q)))
-        .fill('#00000000')
+        .fill('#00000000') // ink-content: the camera view: dark desk and labels over the live picture
         .stroke(this.c().accent)
         .strokeWidth(3)
         .width('100%')
@@ -524,7 +517,7 @@ export struct ScanView {
       ForEach(this.draft, (q: ScanPoint, i: number) => {
         Column() {
           Circle({ width: 22, height: 22 })
-            .fill(Color.White)
+            .fill(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
             .stroke(this.c().accent)
             .strokeWidth(2)
         }
@@ -533,6 +526,11 @@ export struct ScanView {
         .justifyContent(FlexAlign.Center)
         .position({ x: this.toStage(q)[0] - 22, y: this.toStage(q)[1] - 22 })
         .accessibilityText(this.fmt($r('app.string.sc_corner'), i + 1, 0))
+        .accessibilityDescription($r('app.string.sc_corner_nudge_hint'))
+        // Flow 10 bug: a corner can't be dragged with a screen reader; a tap picks it for the nudge bar.
+        .onClick(() => {
+          this.nudgeCorner = i;
+        })
         .gesture(PanGesture({ distance: 1 })
           .onActionStart(() => {
             this.dragStart = new ScanPoint(this.draft[i].x, this.draft[i].y);
@@ -543,10 +541,13 @@ export struct ScanView {
           }))
         .id('scanCorner' + i)
       }, (q: ScanPoint, i: number) => i + ':' + q.x + ',' + q.y)
+      if (this.nudgeCorner >= 0 && this.nudgeCorner < this.draft.length) {
+        this.nudgeBar()
+      }
       Text(this.fmt($r('app.string.sc_crop_hint'), this.sel + 1, this.pages.length))
         .fontSize(TypeSize.subhead)
-        .fontColor(Color.White)
-        .backgroundColor('#CC0E1415')
+        .fontColor(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
+        .backgroundColor('#CC0E1415') // ink-content: the camera view: dark desk and labels over the live picture
         .borderRadius(Radius.full)
         .padding({ left: 14, right: 14, top: 7, bottom: 7 })
         .position({ x: Spacing.s4, y: Spacing.s4 })
@@ -577,29 +578,27 @@ export struct ScanView {
   @Builder
   cropBar() {
     Row({ space: Spacing.s3 }) {
-      Button($r('app.string.sc_whole_photo'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline, radius: 12 })
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.sc_whole_photo'),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'scanCropWhole',
+        onTap: () => {
           this.draft = wholeQuad();
-        })
-        .id('scanCropWhole')
+        }
+      })
       Blank()
-      Button($r('app.string.sc_cancel'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.sc_cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => {
           this.cropping = false;
-        })
-      Button($r('app.string.sc_done'))
-        .height(44)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .borderRadius(12)
-        .onClick(() => {
+        }
+      })
+      InkButton({
+        label: $r('app.string.sc_done'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'scanCropDone',
+        onTap: () => {
           if (!usableQuad(this.draft)) {
             this.toast($r('app.string.sc_crop_unusable'));
             return;
@@ -609,8 +608,8 @@ export struct ScanView {
           this.update((p: ScanPage) => {
             p.quad = quad;
           });
-        })
-        .id('scanCropDone')
+        }
+      })
     }
     .width('100%')
     .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s3, bottom: Spacing.s3 })
@@ -656,6 +655,8 @@ export struct ScanView {
                 .fontWeight(this.selected()?.filter === f ? FontWeights.headline : FontWeight.Medium)
                 .fontColor(this.selected()?.filter === f ? this.c().accent : this.c().onSurface)
                 .backgroundColor(this.selected()?.filter === f ? this.c().surfaceRaised : this.c().surfaceSunken)
+                .border(InkSelection.edge(this.c(), this.selected()?.filter === f))
+                .accessibilitySelected(this.selected()?.filter === f)
                 .borderRadius(10)
                 .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
                 .accessibilityChecked(this.selected()?.filter === f)
@@ -668,24 +669,30 @@ export struct ScanView {
           .padding(3)
           .borderRadius(12)
           .backgroundColor(this.c().surfaceSunken)
-          Button($r('app.string.sc_use_for_all'))
-            .height(44)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.sc_use_for_all'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'scanFilterAll',
+            onTap: () => {
               const f = this.selected()?.filter ?? 'original';
               this.pages = this.pages.map((p: ScanPage) => {
                 const c = p.copy();
                 c.filter = f;
                 return c;
               });
-            })
-            .id('scanFilterAll')
+            }
+          })
           this.toolButton(IconPaths.scan, $r('app.string.sc_retake'), 'scanRetake', () => {
             this.retake = this.sel;
             this.phase = 'scanner';
           })
           this.toolButton(IconPaths.trash, $r('app.string.sc_delete'), 'scanDelete', () => {
+            // Flow 10 bug (as on Android): deleting the last page relaunched the camera, and cancelling that lost the
+            // scan with no way back. The last page asks the Discard question instead; Keep keeps it.
+            if (this.pages.length <= 1) {
+              this.discardOpen = true;
+              return;
+            }
             const count = this.pages.length;
             this.pages = deletePage(this.pages, this.sel);
             this.sel = selectionAfterDelete(this.sel, count);
@@ -723,7 +730,7 @@ export struct ScanView {
     .padding(Spacing.s3)
     .borderRadius(16)
     .backgroundColor(this.dest === value ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.dest === value ? 2 : 1, color: this.dest === value ? this.c().accent : this.c().outline, radius: 16 })
+    .border(InkSelection.controlEdge(this.c(), this.dest === value))
     .accessibilityGroup(true)
     .accessibilityChecked(this.dest === value)
     .onClick(() => {
@@ -761,13 +768,16 @@ export struct ScanView {
           } else if (this.dest === 'note') {
             this.noteChoice()
           } else {
-            TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
-              .editMenuOptions(aiTextMenu())
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.name,
+              placeholder: $r('app.string.sc_name'),
+              spoken: $r('app.string.sc_name'),
+              controlId: 'scanName',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.name = v;
-              })
-              .accessibilityText($r('app.string.sc_name'))
-              .id('scanName')
+              }
+            })
             Text(this.dest === 'pdf' ? scanPathLine(this.saveFolder(), this.name) : this.text($r('app.string.sc_new_notebook_hint'), ''))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
@@ -777,27 +787,27 @@ export struct ScanView {
             this.recognizeRow()
           }
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.sc_cancel'))
-              .layoutWeight(1)
-              .height(48)
-              .fontColor(this.c().onSurface)
-              .backgroundColor(this.c().surfaceRaised)
-              .border({ width: 1, color: this.c().outline, radius: 12 })
-              .enabled(!this.saving)
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.sc_cancel'),
+              variant: InkButtonVariant.SECONDARY,
+              available: !this.saving,
+              fill: true,
+              onTap: () => {
                 this.saveOpen = false;
-              })
-            Button(this.saveLabel())
-              .layoutWeight(2)
-              .height(48)
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .borderRadius(12)
-              .enabled(!this.saving && this.problem().length === 0)
-              .onClick(() => {
+              }
+            })
+              .layoutWeight(1)
+            InkButton({
+              label: this.saveLabel(),
+              variant: InkButtonVariant.PRIMARY,
+              available: !this.saving && this.problem().length === 0,
+              fill: true,
+              controlId: 'scanSaveGo',
+              onTap: () => {
                 this.save();
-              })
-              .id('scanSaveGo')
+              }
+            })
+              .layoutWeight(2)
           }
           .width('100%')
         }
@@ -878,9 +888,11 @@ export struct ScanView {
             .fontWeight(this.insertAt === at ? FontWeights.headline : FontWeight.Medium)
             .fontColor(this.insertAt === at ? this.c().accent : this.c().onSurface)
             .backgroundColor(this.insertAt === at ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), this.insertAt === at))
+            .accessibilitySelected(this.insertAt === at)
             .borderRadius(10)
             .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
-            .constraintSize({ minHeight: 44 })
+            .constraintSize({ minHeight: Size.hitTarget })
             .accessibilityRole(AccessibilityRoleType.RADIO)
             .accessibilityChecked(this.insertAt === at)
             .onClick(() => {
@@ -962,13 +974,16 @@ export struct ScanView {
       Text($r('app.string.sc_note_end')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
       Text($r('app.string.sc_file_name')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
         .margin({ top: Spacing.s2 })
-      TextInput({ text: this.name, placeholder: $r('app.string.sc_file_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.name,
+        placeholder: $r('app.string.sc_file_name'),
+        spoken: $r('app.string.sc_file_name'),
+        controlId: 'scanFileName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.name = v;
-        })
-        .accessibilityText($r('app.string.sc_file_name'))
-        .id('scanFileName')
+        }
+      })
       if (this.notePath.length > 0) {
         Text(this.text($r('app.string.sc_saved_in'), isolate(this.folderLabel(folderOfPath(this.notePath)))))
           .fontSize(TypeSize.footnote)
@@ -1019,26 +1034,25 @@ export struct ScanView {
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.sc_cancel'))
-          .onClick(() => {
-            this.pickerOpen = false;
+          InkToolbarButton({
+            icon: IconPaths.close,
+            label: $r('app.string.sc_cancel'),
+            onTap: () => {
+              this.pickerOpen = false;
+            }
           })
         }
         .width('100%')
-        TextInput({ text: this.noteQuery, placeholder: $r('app.string.sc_find_note') })
-          .editMenuOptions(aiTextMenu())
-          .onChange((v: string) => {
+        InkSearchField({
+          value: this.noteQuery,
+          placeholder: $r('app.string.sc_find_note'),
+          controlId: 'scanNoteQuery',
+          editMenu: aiTextMenu(),
+          onQuery: (v: string) => {
             this.noteQuery = v;
             this.refreshNotes();
-          })
-          .accessibilityText($r('app.string.sc_find_note'))
-          .id('scanNoteQuery')
+          }
+        })
         if (this.notes.length === 0) {
           Text($r('app.string.sc_no_notes'))
             .fontSize(TypeSize.subhead)
@@ -1070,6 +1084,7 @@ export struct ScanView {
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .borderRadius(12)
               .backgroundColor(n.path === this.notePath ? this.c().accentContainer : Color.Transparent)
+              .border(InkSelection.edge(this.c(), n.path === this.notePath))
               .accessibilityGroup(true)
               .accessibilityText(n.name)
               .onClick(() => {
@@ -1099,8 +1114,51 @@ export struct ScanView {
     .id('scanNotePicker')
   }
 
+  /** Up, Down, Left and Right move the picked corner a little (1 % of the page); Done ends it. */
+  @Builder
+  nudgeBar() {
+    Row({ space: Spacing.s1 }) {
+      Text(this.fmt($r('app.string.sc_corner'), this.nudgeCorner + 1, 0))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurface)
+        .padding({ left: Spacing.s2, right: Spacing.s2 })
+      InkToolbarButton({ icon: IconPaths.arrowUp, label: $r('app.string.sc_corner_up'), controlId: 'cornerUp',
+        onTap: () => this.nudge(0, -0.01) })
+      InkToolbarButton({ icon: IconPaths.arrowDown, label: $r('app.string.sc_corner_down'), controlId: 'cornerDown',
+        onTap: () => this.nudge(0, 0.01) })
+      InkToolbarButton({ icon: IconPaths.back, label: $r('app.string.sc_corner_left'), controlId: 'cornerLeft',
+        onTap: () => this.nudge(-0.01, 0) })
+      InkToolbarButton({ icon: IconPaths.chevronRight, label: $r('app.string.sc_corner_right'), controlId: 'cornerRight',
+        onTap: () => this.nudge(0.01, 0) })
+      InkButton({
+        label: $r('app.string.done'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'cornerDone',
+        onTap: () => {
+          this.nudgeCorner = -1;
+        }
+      })
+    }
+    .padding(Spacing.s1)
+    .borderRadius(Radius.full)
+    .backgroundColor(this.c().surfaceRaised)
+    .position({ x: '50%', y: '100%' })
+    .markAnchor({ x: '50%', y: 64 })
+    .id('scanNudgeBar')
+  }
+
+  private nudge(dx: number, dy: number): void {
+    const i = this.nudgeCorner;
+    const q = this.draft[i];
+    if (q === undefined) {
+      return;
+    }
+    this.draft = moveCorner(this.draft, i, q.x + dx, q.y + dy);
+  }
+
   @Builder
   discardDialog() {
+    // Flow 10 C7 (Ali, 27 Nov 2026): a bottom sheet with Discard first on phones; a dialog on tablets.
     Column() {
       Column({ space: Spacing.s3 }) {
         Text(this.plural($r('app.plural.sc_discard_title'), this.pages.length))
@@ -1108,35 +1166,64 @@ export struct ScanView {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
         Text($r('app.string.sc_discard_body')).fontSize(TypeSize.body).fontColor(this.c().onSurfaceMuted)
-        Row({ space: Spacing.s3 }) {
-          Blank()
-          Button($r('app.string.sc_keep'))
-            .fontColor(this.c().onSurface)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
-              this.discardOpen = false;
+        if (Breakpoints.isPhone(this.breakpoint)) {
+          Column({ space: Spacing.s2 }) {
+            InkButton({
+              label: $r('app.string.sc_discard'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              fill: true,
+              controlId: 'scanDiscardConfirm',
+              onTap: () => {
+                this.discardOpen = false;
+                this.onClose();
+              }
             })
-          Button($r('app.string.sc_discard'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
-              this.discardOpen = false;
-              this.onClose();
+            InkButton({
+              label: $r('app.string.sc_keep'),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'scanDiscardKeep',
+              onTap: () => {
+                this.discardOpen = false;
+              }
             })
-            .id('scanDiscardConfirm')
+          }
+          .width('100%')
+        } else {
+          Row({ space: Spacing.s3 }) {
+            Blank()
+            InkButton({
+              label: $r('app.string.sc_keep'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'scanDiscardKeep',
+              onTap: () => {
+                this.discardOpen = false;
+              }
+            })
+            InkButton({
+              label: $r('app.string.sc_discard'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              controlId: 'scanDiscardConfirm',
+              onTap: () => {
+                this.discardOpen = false;
+                this.onClose();
+              }
+            })
+          }
+          .width('100%')
         }
-        .width('100%')
       }
       .width('100%')
-      .constraintSize({ maxWidth: 440 })
+      .constraintSize({ maxWidth: Breakpoints.isPhone(this.breakpoint) ? '100%' : 440 })
       .padding(Spacing.s6)
       .backgroundColor(this.c().surfaceRaised)
-      .borderRadius(24)
+      .borderRadius(Breakpoints.isPhone(this.breakpoint) ?
+        { topLeft: 24, topRight: 24, bottomLeft: 0, bottomRight: 0 } : 24)
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Center)
+    .justifyContent(Breakpoints.isPhone(this.breakpoint) ? FlexAlign.End : FlexAlign.Center)
     .backgroundColor(this.c().scrim)
   }
 }

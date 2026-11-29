@@ -29,13 +29,16 @@ import {
   NoteVersion,
   HandwritingHeading,
   PagePaper,
-  StrokeView
+  StrokeView,
+  AiChat,
+  AiViewCopy,
+  RecognizedWord
 } from 'libinkstead_ohos.so';
 import { paperColorName, plainPaper, withHandwriting } from './Paper';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { PartVersion } from '../history/HistoryLogic';
 import {
-  CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
+  CanvasLibrary, CanvasNotebook, CanvasObject, emptySelection, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
@@ -47,6 +50,10 @@ import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, n
 import { LinkSheet, PdfExportSheet, StickerSheet, TablePicker } from '../canvas/InsertSheets';
 import { LayersPanel, OutlinePanel, SidebarTabs } from '../canvas/StructurePanels';
 import { TextBoxEditor } from '../canvas/TextBoxEditor';
+import { SelectionTool, toolOffered } from '../selection/SelectionText';
+import { selectionToolsOf } from '../selection/SelectionActions';
+import { SelectionToolsPresenter } from '../selection/SelectionTools';
+import { readPageForSearch } from './PageRecognizer';
 import { LaserPanel, MoreToolsPanel, ShapePanel, TapePanel } from '../canvas/ToolPanels';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
@@ -54,13 +61,21 @@ import { AudioPrefs } from '../audio/AudioPrefs';
 import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
+import { boxOf, clearOfCrease, FoldState } from '../common/Folds';
+import { FoldRect } from 'inkdesign';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { panelAtEnd, popoverSide, PopoverSide, TipId, WritingHand } from '../common/Onboarding';
 import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
-import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { aiIsOn, aiOf, askRecordingShows, askSelectionShows, cardsFromNoteShows, noteViewsShow } from '../ai/AiDevice';
+import { NoteViewsPanel } from '../ai/NoteViews';
+import { AskSelectionCard } from '../ai/AskSelection';
+import { AskRecordingPanel } from '../ai/AskRecordingPanel';
+import { keepsInMemory, NotebookPrivacy } from '../ai/AskRecordingModel';
+import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
+import { DeviceStore } from '../knowledge/DeviceStore';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
@@ -82,7 +97,7 @@ import { GraphSheet, MathSheet } from '../math/MathSheets';
 import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
-import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FIND_UP, FindMatch, NotebookFindRules } from '../search/NotebookFind';
+import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FindMatch, NotebookFindRules } from '../search/NotebookFind';
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
 import { PageOverviewScreen } from './PageOverviewScreen';
@@ -101,15 +116,18 @@ import {
 } from './PenState';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
+import { PhoneToolBar } from './PhoneToolBar';
 import { hasNativeInkTools } from './InkTools';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
 import { convertedPath, keptAsIs, placeholderBars } from '../audio/AudioDecodeModel';
-import { hasSpeech, SpeechCenter, SpeechPrefs } from '../speech/SpeechCenter';
+import { hasSpeech, SpeechCenter, SpeechKeys, SpeechPrefs } from '../speech/SpeechCenter';
 import { recordingAudioPath } from '../speech/SpeechModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
+import { NowPlaying } from '../audio/NowPlaying';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
+import { ListenPanel } from '../listen/ListenPanel';
 import { PlayerCapsule } from '../audio/PlayerCapsule';
 import { TranscriptView } from '../speech/TranscriptView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
@@ -139,16 +157,40 @@ import { ReviewModel, StudyRequest } from '../study/ReviewModel';
 import { ReviewSession } from '../study/ReviewSession';
 import { OcclusionEditor } from '../study/OcclusionEditor';
 import { Study } from '../study/StudyCore';
+import { CardsFromNoteSheet } from '../study/CardsFromNoteSheet';
+import { deckFilesOf, deckForFolder, folderOfPath } from '../study/CardDecks';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
-import { PageMenuActions } from './PageMenuItems';
+import { canAddPage, canChangePage, canDeletePage, PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { ZoomWindow } from '../canvas/ZoomWindow';
+import { ZOOM_AREA_HEIGHT, ZoomWindowPane } from './ZoomWindowPane';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkFindBar,
+  InkFlashcardLook,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSidePanelLook,
+  InkSlider,
+  InkSwitch,
+  inkPanelShadow,
+  InkTagChip,
+  InkTheme,
+  InkTip,
+  InkStickyPaper,
+  InkToastView,
+  InkToolbarButton,
+  InkToolbarLook
+} from 'inkdesign';
 
 const PANEL_WIDTH = 280;
+/** Flow 5 R3: the player's lift off the page's bottom edge, clear of the floating pen tray. */
+const PLAYER_ABOVE_TRAY = 86 + Spacing.s4;
 const STICKER_SIZE_PT = 96;
 /** How often the open page looks for strokes from other devices while sync is on. */
 const REMOTE_POLL_MS = 1000;
@@ -157,6 +199,8 @@ const CHECKBOX_SIZE_PT = 18;
 const MY_STICKERS = 'my-stickers';
 /** The audio panel's width in vp, on the right side of the editor. */
 const AUDIO_PANEL_WIDTH = 360;
+/** Cards from this note beside the page (f6-m12): room for a card's question and its line. */
+const CARDS_PANEL_WIDTH = 400;
 /** The transcript beside the page (flow 5). */
 const TRANSCRIPT_PANEL_WIDTH = 420;
 /** Bars on the capsule's waveform, and the finer levels Skip silence reads. */
@@ -176,6 +220,9 @@ function titleOfAudio(name: string): string {
  * floating pen tray with its panels. All core work goes through EditorController; the M4 canvas tools
  * appear only when the core has them.
  */
+/** A dimmed More row, as Material's and HDS's disabled text. */
+const MORE_DIMMED: number = 0.38;
+
 /** One row of the note's More (#174, flow 2 `e2-more`). */
 interface MoreRow {
   id: string;
@@ -185,13 +232,23 @@ interface MoreRow {
   shortcut: string;
   /** A switch's state; undefined for a plain row. */
   isOn?: boolean;
+  /** False dims the row (read mode, a locked page; note-menu T5: dim, don't hide). */
+  enabled?: boolean;
   action: () => void;
 }
 
 @Component
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop @Watch('keepPanels') paneBreakpoint: string = '';
+  // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
+  @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   // M8: Follow (SYN-26): turn to the page the person followed has open; PageCanvas shows the part
   // of it they see.
@@ -204,6 +261,9 @@ export struct NotebookEditor {
   /** Page to open first ("Continue where you left off"), '' for the first page. */
   @Prop initialPageId: string = '';
   onClose: () => void = () => {
+  };
+  /** Study now after Make cards from this note (LRN-16, Apple #873): the editor's tab gives way to Study. */
+  onOpenStudy: () => void = () => {
   };
   /**
    * Opens another library item from a link (PAG-12): a notebook at a page, a note or a document. Without it
@@ -256,7 +316,7 @@ export struct NotebookEditor {
   @State settingsDefaults: PagePaper | null = null;
   @State settingsDirection: string = 'ltr';
   @State settingsLiveMath: boolean = false;
-  @State pageIndex: number = 0;
+  @State @Watch('onZoomPage') pageIndex: number = 0;
   @StorageProp(EDITOR_BUILDS_KEY) debugBuilds: string = '';
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
@@ -353,6 +413,21 @@ export struct NotebookEditor {
   private mathAt: number[] = [];
   /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
   @State aiSheet: boolean = false;
+  /** Flow 14 S2-S4: Ask in the lasso bar, its card, and the chat Continue in Ask carries on. */
+  @State askShown: boolean = false;
+  @State askOpen: boolean = false;
+  @State viewsShown: boolean = false;
+  @State viewsOpen: boolean = false;
+  private askText: string = '';
+  private askChat: AiChat | undefined = undefined;
+  /** AUD-25: Ask in the recording card, "Ask during the recording" beside the page (a sheet on a phone). */
+  @State askRecShown: boolean = false;
+  @State askRecOpen: boolean = false;
+  /** The recording the panel asks about; its chat stays while the panel is closed. */
+  private askRecId: string = '';
+  private askRecChat: AiChat | undefined = undefined;
+  private askRecPrivate: boolean = true;
+  @StorageProp('inkstead.aiSwitched') @Watch('readAsk') aiSwitched: number = 0;
   @State aiMode: string = 'summary';
   @State backlinks: LinkRef[] = [];
   /** layer, outline, outlineAdd or sticker: the name prompt that is open. */
@@ -370,9 +445,30 @@ export struct NotebookEditor {
   @State editY: number = 0;
   @State editW: number = 240;
   @State viewW: number = 400;
+  /** The page area in window vp, and the width of a centered tray: where the folds are measured from. */
+  @State pageBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  /** The title bar's box, to keep it clear of a crease. */
+  @State titleBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  @State centeredTrayW: number = 0;
+  @State centeredTrayTop: number = 0;
+  @State centeredTrayH: number = 0;
 
   // Audio (M5, AUD-01 to AUD-06)
   @State audioPanelOpen: boolean = false;
+  /** LRN-16 (f6-m12 "Cards from this note", Apple #873): beside the page from md up, a sheet on a phone. */
+  @State cardsNoteOpen: boolean = false;
+  private cardsNoteDecks: string[] = [];
+  private cardsNoteNames: Map<string, string> = new Map<string, string>();
+  private cardsNoteDeck: string = '';
+  /** What the cards are made from: this notebook, or one of its views (LRN-16 from a note view). */
+  @State cardsNoteSource: string = '';
+  /** AUD-26 Listen (f5-m12): beside the page from md up, a sheet on a phone; one flag, as the audio panel. */
+  @State listenOpen: boolean = false;
+  /** A note view's Markdown and name for Listen from the Views panel; empty for the notebook. */
+  @State listenMarkdown: string = '';
+  @State listenView: string = '';
+  /** Bumped each time Listen opens, so it starts over with what it reads now. */
+  @State listenCount: number = 0;
   @State recordings: RecordingInfo[] = [];
   @State selectedRec: string = '';
   @State audioPlaying: boolean = false;
@@ -388,6 +484,11 @@ export struct NotebookEditor {
   @State recordingMarks: number[] = [];
   /** Stamped strokes, shown with a dotted underline while the panel is open. */
   @State stampedIds: string[] = [];
+  /** The zoom window's frame on the current page (PEN-26), x, y, width, height in pt; empty when off. */
+  @State zoomFrame: number[] = [];
+  /** PEN-26: each page keeps its own frame while the notebook is open. */
+  private zoomFrames: Map<string, number[]> = new Map();
+  private zoomPageId: string = '';
   /** The audio long-press menu: the hit and where to show it (view vp). */
   @State audioMenuHit: AudioHit | undefined = undefined;
   @State audioMenuX: number = 0;
@@ -399,6 +500,10 @@ export struct NotebookEditor {
   @State audioRev: number = 0;
   /** Flow 5: the audio capsule under the title bar, or its pill when hidden. */
   @State playerShown: boolean = true;
+  /** A lasso selection with its bar is showing: the player tucks into its pill at the top (flow 5 R3). */
+  @State selectionShown: boolean = false;
+  /** Tools the phone's tray left out (HDS sizes): More shows them first. */
+  @State trayHidden: string[] = [];
   /** Flow 5: the transcript beside the page. */
   @State transcriptOpen: boolean = false;
   /** Skip silence in the player's options (flow 5, Main). */
@@ -430,9 +535,15 @@ export struct NotebookEditor {
   private remotePoll: number = -1;
   private reportedPage: string = '';
 
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
+
   aboutToAppear(): void {
     const context = getContext(this);
     this.library = appLibrary(context);
+    this.readAsk();
     MathPrefs.load(context);
     // Settings › Pen and canvas and › Audio, speech and AI, kept on this tablet.
     CanvasPrefs.load(context);
@@ -550,7 +661,13 @@ export struct NotebookEditor {
     CollabCenter.view(null, null);
     // A recording keeps going with the continuous task; the notebook closing only releases the
     // editor-side player, not the recorder (it may be bound to a recovered notebook elsewhere).
-    this.player?.close();
+    // Flow 5 R11: a recording that plays goes on, with the library's mini player.
+    const player = this.player;
+    if (player !== undefined && player.playing && AudioPrefs.keepPlaying()) {
+      NowPlaying.keep(player, this.notebookPath, this.selectedTitle());
+    } else {
+      player?.close();
+    }
     this.controller?.close();
   }
 
@@ -580,6 +697,10 @@ export struct NotebookEditor {
       this.audioRev++;
     };
     recorder.onStopped = (info: RecordingInfo) => {
+      // AUD-25: questions asked during it go into its transcript once that is made.
+      if (this.notebookPath.length > 0) {
+        PendingQuestionsCenter.store(context).recordingSaved(info.id, recordingAudioPath(this.notebookPath, info.file));
+      }
       this.reloadRecordings();
       this.toast($r('app.string.audio_stopped'));
       this.transcribeRecording(info);
@@ -587,12 +708,22 @@ export struct NotebookEditor {
     recorder.onError = (message: string) => this.toast(message);
     this.recorder = recorder;
 
-    const player = new AudioPlayer();
+    // Flow 5 R11: back in the notebook whose recording played on, its player comes back.
+    const kept = NowPlaying.take(this.notebookPath);
+    const player = kept ?? new AudioPlayer();
+    player.onEnded = () => {
+    };
     player.onState = () => this.onPlayerState();
     player.onError = (message: string) => this.toast(message);
-    player.setSpeed(AudioPrefs.speed());
+    if (kept === undefined) {
+      player.setSpeed(AudioPrefs.speed());
+    }
     this.skipSilence = AudioPrefs.skipSilence();
     this.player = player;
+    if (kept !== undefined) {
+      this.selectedRec = kept.currentRec;
+      this.onPlayerState();
+    }
 
     this.reloadRecordings();
     this.reloadReplay();
@@ -670,7 +801,10 @@ export struct NotebookEditor {
       this.toast($r('app.string.audio_let_others_know'));
     }
     const title = this.defaultTitle();
-    const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId());
+    // AUD-25: with Ask during a recording on, the live transcript runs when Settings › Speech has it on.
+    const prefs = SpeechPrefs.load(getContext(this));
+    const liveLang = this.askRecShown && prefs.liveTranscript ? prefs.language : null;
+    const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId(), liveLang);
     if (ok) {
       this.recording = true;
       this.recordingMarks = [];
@@ -738,8 +872,25 @@ export struct NotebookEditor {
       return;
     }
     const context = getContext(this);
-    if (SpeechPrefs.load(context).whenToRun !== 'manual') {
-      SpeechCenter.queue(context, library, recordingAudioPath(this.notebookPath, info.file), false, false, '');
+    const path = recordingAudioPath(this.notebookPath, info.file);
+    const when = SpeechPrefs.load(context).whenToRun;
+    if (when === 'always') {
+      SpeechCenter.queue(context, library, path, false, false, '');
+    } else if (when === 'ask') {
+      // Flow 5 R2: Ask offers it after Stop (HarmonyOS toasts carry no buttons, so a short question).
+      promptAction.showDialog(inkDialog({
+        title: $r('app.string.speech_ask_title'),
+        message: $r('app.string.speech_ask_line'),
+        buttons: [
+          { text: $r('app.string.speech_ask_not_now'), color: this.c().accent },
+          { text: $r('app.string.speech_ask_transcribe'), color: this.c().accent }
+        ]
+      })).then((r: promptAction.ShowDialogSuccessResponse) => {
+        if (r.index === 1) {
+          SpeechCenter.queue(context, library, path, false, true, '');
+        }
+      }).catch(() => {
+      });
     }
   }
 
@@ -1053,6 +1204,7 @@ export struct NotebookEditor {
   private toggleAudioPanel(): void {
     this.audioPanelOpen = !this.audioPanelOpen;
     if (this.audioPanelOpen) {
+      this.onePanel('audio');
       this.reloadRecordings();
       this.refreshStamped();
     } else if (!this.audioActive()) {
@@ -1106,10 +1258,92 @@ export struct NotebookEditor {
     AudioPrefs.set('audio.skipSilence', on ? 1 : 0);
   }
 
-  /** The audio capsule under the title bar, or the pill that shows it again (flow 5). */
+  /** Flow 5 R3: playback in the title bar's capsule (tablets) while the player is tucked away; a tap brings it back. */
+  @Builder
+  playbackCapsule() {
+    Row({ space: 6 }) {
+      InkIcon({ path: IconPaths.pause, color: this.c().accent, iconSize: 14 })
+      Text(mmss(this.audioPositionMs))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.subhead)
+        .fontColor(this.c().onSurface)
+    }
+    .height(36)
+    .padding({ start: LengthMetrics.vp(10), end: LengthMetrics.vp(12) })
+    .borderRadius(18)
+    .backgroundColor(this.c().accentContainer) // selected-edge: not a state; the capsule is the player's
+    .border({ width: 1, color: this.c().accent })
+    .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
+    .accessibilityText(`${this.selectedTitle()}, ${mmss(this.audioPositionMs)}`)
+    .onClick(() => {
+      this.playerShown = true;
+    })
+    .id('playbackCapsule')
+  }
+
+  @Builder
+  audioPanelBody() {
+    AudioPanel({
+      recordings: this.recordings,
+      selectedRec: this.selectedRec,
+      notebookPath: this.notebookPath,
+      playing: this.audioPlaying,
+      positionMs: this.audioPositionMs,
+      durationMs: this.audioDurationMs,
+      speed: this.audioSpeed,
+      skipMs: AudioPrefs.skipMs(),
+      replay: this.replay,
+      onSelect: (rec: string) => this.selectRecording(rec),
+      onTogglePlay: () => this.togglePlay(),
+      onSkip: (deltaMs: number) => this.skip(deltaMs),
+      onSpeed: (speed: number) => this.setSpeed(speed),
+      onSeek: (ms: number) => this.seek(ms),
+      onImport: () => this.importAudio(),
+      onRename: (rec: string) => this.renameRecording(rec),
+      onDelete: (rec: string) => this.deleteRecording(rec),
+      onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
+      onFollowPage: (on: boolean) => this.setFollowPage(on),
+      onClose: () => this.toggleAudioPanel()
+    })
+  }
+
+  /** AUD-26: Listen to the notebook, or to the note view chosen in the Views panel. */
+  @Builder
+  listenBody() {
+    ListenPanel({
+      path: this.notebookPath,
+      title: this.title,
+      notebookId: this.notebookId,
+      markdown: this.listenMarkdown,
+      viewName: this.listenView,
+      openCount: this.listenCount,
+      onClose: () => {
+        this.listenOpen = false;
+      },
+      onSaved: () => this.reloadRecordings()
+    })
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(this.library);
+    return this.notebookPath.length > 0 && ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  /** Listen to the notebook (More › Listen) or to a view (`markdown` and its name, from the Views panel). */
+  private openListen(markdown: string, viewName: string): void {
+    this.controller?.saveNow();
+    this.listenMarkdown = markdown;
+    this.listenView = viewName;
+    this.listenCount++;
+    this.listenOpen = true;
+    this.onePanel('listen');
+  }
+
+  /** The audio capsule above the pen tray, or the pill that shows it again (flow 5 R3). */
   @Builder
   playerOverlay() {
-    if (this.playerShown) {
+    if (this.playerShown && !this.selectionShown) {
       PlayerCapsule({
         title: this.selectedTitle(),
         playing: this.audioPlaying,
@@ -1153,9 +1387,10 @@ export struct NotebookEditor {
       }
       .height(36)
       .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(14) })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outlineStrong })
       .accessibilityText($r('app.string.audio_show_player'))
       .id('showPlayer')
       .onClick(() => {
@@ -1267,25 +1502,6 @@ export struct NotebookEditor {
           PeerAvatars({ item: this.notebookPath })
         }
 
-        if (this.recording) {
-          Column() {
-            RecordingCapsule({
-              elapsedMs: this.recordingElapsed,
-              level: this.recordingLevel,
-              paused: this.recordingPaused,
-              marks: this.recordingMarks,
-              onMark: () => this.markMoment(),
-              onTogglePause: () => this.togglePause(),
-              onStop: () => {
-                this.stopRecording();
-              }
-            })
-          }
-          .width('100%')
-          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-          .transition(InkMotion.slide(TransitionEdge.TOP))
-          Divider().color(this.c().outline)
-        }
 
         Row() {
           if (!this.panelAtEnd()) {
@@ -1317,14 +1533,18 @@ export struct NotebookEditor {
                 onOpenObject: (o: CanvasObject, view: Rect, cell: string) => this.openObject(o, view, cell),
                 onFollowLink: (target: string) => this.followLink(target),
                 onSelectionAction: (action: string) => this.selectionAction(action),
+                askShown: this.askShown,
                 onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
                 onAudioLongPress: (x: number, y: number): boolean => this.onAudioLongPress(x, y),
+                onLiveMathTip: () => this.offerTip('liveMathOff'),
                 onInsertImageAt: (x: number, y: number) => this.insertImage([x, y]),
                 replayActive: this.audioPlaying && this.selectedRec.length > 0 && this.replay.mode !== 'off',
                 replayRec: this.selectedRec,
                 replayMs: this.audioPositionMs,
                 replaySettings: this.replay,
                 stampedIds: this.audioActive() ? this.stampedIds : [],
+                zoomFrame: this.zoomFrame,
+                onZoomFrame: (frame: number[]) => this.setZoomFrame(frame),
                 strokeReplayOn: this.replayOn,
                 strokeReplayHidden: this.replayHidden,
                 replayDot: this.replayDot
@@ -1364,42 +1584,46 @@ export struct NotebookEditor {
                 onCell: (cell: string) => {
                   this.editCell = cell;
                 },
-                onToast: (message: ResourceStr) => this.toast(message)
+                onToast: (message: ResourceStr) => this.toast(message),
+                toolsFor: (text: string) => selectionToolsOf(this.library, this.notebookPath, text, 'text-box'),
+                onSelectionTool: (tool: SelectionTool, text: string) => this.selectionTools().run(tool, text)
               })
             }
 
             if (this.backIndex >= 0) {
-              Button($r('app.string.canvas_back_to_page', this.backIndex + 1))
-                .fontSize(TypeSize.callout)
-                .height(Size.hitTarget)
-                .backgroundColor(this.c().surfaceRaised)
-                .fontColor(this.c().accent)
-                .border({ width: 1, color: this.c().outline })
-                .position({ x: Spacing.s4, y: Spacing.s4 })
-                .id('backToPage')
-                .onClick(() => {
+              InkButton({
+                label: $r('app.string.canvas_back_to_page', this.backIndex + 1),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: 'backToPage',
+                onTap: () => {
                   const i = this.backIndex;
                   this.backIndex = -1;
                   this.controller?.openPageAt(i);
-                })
+                }
+              })
+                .position({ x: Spacing.s4, y: Spacing.s4 })
             }
 
-            // Flow 5: the audio capsule under the title bar, at the top of the page.
+            // Flow 5 R3 (Ali 2026-11-27): the player at the bottom of the page, above the pen tray.
             if (this.hasAudio() && this.recordings.length > 0 && !this.recording && !this.focus && !this.readMode) {
               Column() {
                 this.playerOverlay()
               }
               .width('100%')
               .alignItems(HorizontalAlign.Center)
-              .padding({ left: Spacing.s4, right: Spacing.s4, top: 8 })
-              .position({ x: 0, y: 0 })
+              // While the lasso bar shows above the tray, the player waits as its pill at the top.
+              .padding({ left: Spacing.s4, right: Spacing.s4, top: this.selectionShown ? 8 : 0,
+                bottom: this.selectionShown ? 0 : 8 })
+              .position({ x: 0, y: this.selectionShown ? 0 : '100%' })
+              .markAnchor({ x: 0, y: this.selectionShown ? 0 : '100%' })
+              .offset({ y: this.selectionShown ? 0 : -PLAYER_ABOVE_TRAY })
               .zIndex(3)
             }
 
             // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them; Tape
             // A3 once they are cards, with "Study them now".
             if (this.cards !== undefined && this.tool === 'tape' && !this.readMode && !this.focus &&
-              this.breakpoint !== Breakpoints.SM && (this.cards.tapeStrips() > 0 || this.cards.tapeMade !== undefined)) {
+              this.bp() !== Breakpoints.SM && (this.cards.tapeStrips() > 0 || this.cards.tapeMade !== undefined)) {
               if (this.cards.tapeMade !== undefined) {
                 this.tapeMadeCard(this.cards.tapeMade as TapeMade)
               } else {
@@ -1414,7 +1638,7 @@ export struct NotebookEditor {
             }
 
             if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
-              this.breakpoint === Breakpoints.SM) {
+              this.bp() === Breakpoints.SM) {
               Column() {
                 this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
               }
@@ -1436,10 +1660,17 @@ export struct NotebookEditor {
                   this.tipBubble()
                 }
                 this.toolPanels()
+                if (this.zoomFrame.length === 4 && !this.replayOn) {
+                  this.zoomPane()
+                }
                 if (this.replayOn) {
                   this.replayBar()
                 } else if (this.trayPosition() === 'floating') {
-                  this.tray(false)
+                  Column() {
+                    this.tray(false)
+                  }
+                  .onAreaChange((o: Area, n: Area) => this.measureCenteredTray(n))
+                  .translate({ x: this.trayFoldShift() })
                 }
               }
               .alignItems(HorizontalAlign.Center)
@@ -1460,6 +1691,12 @@ export struct NotebookEditor {
                 })
                 .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 }) // physical: the side the person put the tray on
                 .constraintSize({ maxHeight: '90%', maxWidth: '96%' })
+                .onAreaChange((o: Area, n: Area) => {
+                  if (this.trayPosition() === 'top') {
+                    this.measureCenteredTray(n);
+                  }
+                })
+                .translate({ x: this.trayPosition() === 'top' ? this.trayFoldShift() : 0 })
               }
             }
           }
@@ -1467,46 +1704,66 @@ export struct NotebookEditor {
           .height('100%')
           .onAreaChange((oldArea: Area, newArea: Area) => {
             this.viewW = newArea.width as number;
+            this.pageBox = boxOf(newArea);
+            // PEN-26: the zoom window comes back on when the notebook opens with it on.
+            if (this.settings.zoomWindow && this.zoomFrame.length === 0) {
+              this.setZoomWindow(true);
+            }
           })
 
-          if (this.transcriptOpen && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+          if (this.transcriptOpen && this.recordings.length > 0 && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             this.transcriptPanel()
           }
 
-          if (this.audioPanelOpen) {
+          // AUD-25: Ask during the recording beside the page from md up; a phone gets it as a sheet.
+          if (this.askRecOpen && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
-              AudioPanel({
-                recordings: this.recordings,
-                selectedRec: this.selectedRec,
-                notebookPath: this.notebookPath,
-                playing: this.audioPlaying,
-                positionMs: this.audioPositionMs,
-                durationMs: this.audioDurationMs,
-                speed: this.audioSpeed,
-                skipMs: AudioPrefs.skipMs(),
-                replay: this.replay,
-                onSelect: (rec: string) => this.selectRecording(rec),
-                onTogglePlay: () => this.togglePlay(),
-                onSkip: (deltaMs: number) => this.skip(deltaMs),
-                onSpeed: (speed: number) => this.setSpeed(speed),
-                onSeek: (ms: number) => this.seek(ms),
-                onImport: () => this.importAudio(),
-                onRename: (rec: string) => this.renameRecording(rec),
-                onDelete: (rec: string) => this.deleteRecording(rec),
-                onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
-                onFollowPage: (on: boolean) => this.setFollowPage(on),
-                onClose: () => this.toggleAudioPanel()
-              })
+              this.askRecordingBody(false)
+            }
+            .width(TRANSCRIPT_PANEL_WIDTH)
+            .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
+          // HDS sizes: beside the page from md up; a phone gets the same panel as a sheet (one flag, so a fold keeps it open).
+          if (this.audioPanelOpen && this.bp() !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.audioPanelBody()
             }
             .width(AUDIO_PANEL_WIDTH)
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
 
+          // AUD-26 (f5-m12 "Listen to a note"): Listen beside the page from md up; a phone gets it as a sheet.
+          if (this.listenOpen && this.bp() !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.listenBody()
+            }
+            .width(AUDIO_PANEL_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
+          // LRN-16 (Apple #873): Cards from this note beside the page from md up; a phone gets it as a sheet.
+          if (this.cardsNoteOpen && this.bp() !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.cardsNoteBody()
+            }
+            .width(CARDS_PANEL_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
+
           if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
-            this.breakpoint !== Breakpoints.SM) {
+            this.bp() !== Breakpoints.SM) {
             Column() {
               this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
             }
@@ -1527,6 +1784,31 @@ export struct NotebookEditor {
             this.overviewSheet = false;
           }
         }))
+        // Flow 5 R1 (Ali 2026-11-27): on a phone, the recording bar above the home bar; also when a
+        // crease narrows the title bar (half-folded), kept wholly in one half.
+        if (this.recording && this.compactBar()) {
+          Column() {
+            RecordingCapsule({
+              phoneBar: true,
+              elapsedMs: this.recordingElapsed,
+              level: this.recordingLevel,
+              paused: this.recordingPaused,
+              marks: this.recordingMarks,
+              askShown: this.askRecShown,
+              onAsk: () => this.openAskRecording(),
+              onMark: () => this.markMoment(),
+              onTogglePause: () => this.togglePause(),
+              onStop: () => {
+                this.stopRecording();
+              }
+            })
+          }
+          .width('100%')
+          .constraintSize({ maxWidth: clearOfCrease(this.foldsJson, this.viewW)[1] })
+          .offset({ x: clearOfCrease(this.foldsJson, this.viewW)[0] })
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+          .transition(InkMotion.slide(TransitionEdge.BOTTOM))
+        }
       }
       .width('100%')
       .height('100%')
@@ -1598,12 +1880,16 @@ export struct NotebookEditor {
       }
 
       if (this.audioMenuOpen) {
-        Button()
+        // An invisible anchor for the audio menu at the place that was held.
+        Column()
           .width(1)
           .height(1)
-          .backgroundColor(Color.Transparent)
           .position({ x: this.audioMenuX, y: this.audioMenuY })
-          .bindMenu(this.audioMenu(), inkMenu())
+          .bindMenu(true, this.audioMenu(), inkMenu({
+            onDisappear: () => {
+              this.audioMenuOpen = false;
+            }
+          }))
       }
     }
     .width('100%')
@@ -1646,6 +1932,60 @@ export struct NotebookEditor {
         this.aiSheet = false;
       }
     }))
+    .bindSheet(this.audioPanelOpen && this.bp() === Breakpoints.SM, this.audioPanelBody(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.bp() === Breakpoints.SM && this.audioPanelOpen) {
+          this.toggleAudioPanel();
+        }
+      }
+    }))
+    .bindSheet(this.listenOpen && this.bp() === Breakpoints.SM, this.listenBody(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.bp() === Breakpoints.SM) {
+          this.listenOpen = false;
+        }
+      }
+    }))
+    .bindSheet(this.cardsNoteOpen && this.bp() === Breakpoints.SM, this.cardsNoteBody(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone drops the drafts; a fold to md keeps the panel beside the page.
+        if (this.bp() === Breakpoints.SM) {
+          this.cardsNoteOpen = false;
+        }
+      }
+    }))
+    .bindSheet($$this.viewsOpen, this.viewsContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.viewsOpen = false;
+      }
+    }))
+    .bindSheet($$this.askOpen, this.askContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        this.askOpen = false;
+      }
+    }))
+    .bindSheet(this.askRecOpen && this.bp() === Breakpoints.SM, this.askRecordingBody(true), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
+        if (this.bp() === Breakpoints.SM) {
+          this.askRecOpen = false;
+        }
+      }
+    }))
   }
 
   @Builder
@@ -1669,72 +2009,36 @@ export struct NotebookEditor {
   /** "Lasso picks cards": a pill in the title bar, tinted while the lasso picks cards. */
   @Builder
   lassoPicksButton() {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Row({ space: 6 }) {
-        InkIcon({
-          path: IconPaths.lasso,
-          color: this.cardPicking ? this.c().onAccentContainer : this.c().onSurface,
-          iconSize: 18
-        })
-        Text($r('app.string.study_lasso_picks'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.cardPicking ? this.c().onAccentContainer : this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .height(40)
-    .padding({ left: 12, right: 12 })
-    .borderRadius(10)
-    .backgroundColor(this.cardPicking ? this.c().accentContainer : Color.Transparent)
-    .accessibilityRole(AccessibilityRoleType.TOGGLER)
-    .accessibilityChecked(this.cardPicking)
-    .onClick(() => this.pickCards(!this.cardPicking))
-    .id('lassoPicksCards')
+    // A chip that is on or off (Tag chip, group 1): read as selected while the lasso picks cards.
+    InkTagChip({
+      label: $r('app.string.study_lasso_picks'),
+      selected: this.cardPicking,
+      controlId: 'lassoPicksCards',
+      onTap: () => this.pickCards(!this.cardPicking)
+    })
   }
 
   /** The find bar under the title bar (flow 5, Main and Search A3), as on Android. */
   @Builder
   findBar() {
     Column({ space: Spacing.s1 }) {
-      Row({ space: Spacing.s2 }) {
-        Row({ space: 8 }) {
-          InkIcon({ path: IconPaths.search, color: this.c().onSurfaceMuted, iconSize: 18 })
-          TextInput({ text: this.findQuery, placeholder: $r('app.string.r2_find') })
-            .editMenuOptions(aiTextMenu())
-            .layoutWeight(1)
-            .backgroundColor(Color.Transparent)
-            .padding(0)
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
-            .defaultFocus(true)
-            .enterKeyType(EnterKeyType.Search)
-            .onChange((v: string) => {
-              this.findQuery = v;
-              this.scheduleFind();
-            })
-            .onSubmit(() => this.stepFind(1))
-            .accessibilityText($r('app.string.r2_find'))
-            .id('findField')
-        }
-        .layoutWeight(1)
-        .height(40)
-        .padding({ left: 12, right: 12 })
-        .borderRadius(11)
-        .border({ width: 1.5, color: this.c().accent })
-        .backgroundColor(this.c().surfaceRaised)
-
-        Text(this.findMatches.length > 0 ?
+      InkFindBar({
+        query: this.findQuery,
+        placeholder: $r('app.string.r2_find'),
+        countText: this.findMatches.length > 0 ?
           $r('app.string.r2_find_position', this.findIndex + 1, this.findMatches.length) :
-          (this.findQuery.trim().length > 0 ? $r('app.string.r2_find_none') : ''))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .id('findPosition')
-        this.barButton(FIND_UP, $r('app.string.r2_find_previous'), 'findPrevious', () => this.stepFind(-1))
-        this.barButton(IconPaths.chevronDown, $r('app.string.r2_find_next'), 'findNext', () => this.stepFind(1))
+          (this.findQuery.trim().length > 0 ? $r('app.string.r2_find_none') : ''),
+        hasMatches: this.findMatches.length > 0,
+        controlId: 'findField',
+        editMenu: aiTextMenu(),
+        onQuery: (v: string) => {
+          this.findQuery = v;
+          this.scheduleFind();
+        },
+        onPrevious: () => this.stepFind(-1),
+        onNext: () => this.stepFind(1),
+        onDone: () => this.closeFind()
+      }) {
         if (this.hasAudio()) {
           Row({ space: 2 }) {
             this.findScopeChip(FIND_INK, $r('app.string.r2_find_ink'))
@@ -1744,16 +2048,7 @@ export struct NotebookEditor {
           .borderRadius(12)
           .backgroundColor(this.c().surfaceSunken)
         }
-        Button($r('app.string.r2_find_done'), { type: ButtonType.Normal })
-          .height(40)
-          .borderRadius(11)
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.closeFind())
-          .id('findDone')
       }
-      .width('100%')
       if (this.currentFindUnplaced()) {
         Text($r('app.string.r2_find_unplaced'))
           .fontSize(TypeSize.caption)
@@ -1782,6 +2077,7 @@ export struct NotebookEditor {
       .fontColor(this.findScope === scope ? this.c().onAccent : this.c().onSurface)
       .constraintSize({ minHeight: 36 })
       .padding({ left: 10, right: 10 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(10)
       .backgroundColor(this.findScope === scope ? this.c().accent : Color.Transparent)
       .accessibilityRole(AccessibilityRoleType.RADIO)
@@ -1891,33 +2187,19 @@ export struct NotebookEditor {
   /** The Tape pill in the title bar (flow 6, Main): takes the tape out and puts it away again. */
   @Builder
   tapePill() {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Row({ space: 8 }) {
-        InkIcon({ path: CanvasIcons.tape, color: this.c().onSurface, iconSize: 18 })
-        Text($r('app.string.r2_tape_pill'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .height(40)
-    .padding({ left: 12, right: 12 })
-    .borderRadius(11)
-    .backgroundColor(this.tool === 'tape' ? this.c().warningContainer : Color.Transparent)
-    .accessibilityRole(AccessibilityRoleType.TOGGLER)
-    .accessibilityChecked(this.tool === 'tape')
-    .accessibilityText(this.tool === 'tape' ? $r('app.string.r2_tape_pill_on') : $r('app.string.r2_tape_pill_off'))
-    .onClick(() => {
-      if (this.tool === 'tape') {
-        this.pickTool(this.beforeTape);
-      } else {
-        this.beforeTape = this.tool;
-        this.pickTool('tape');
+    InkTagChip({
+      label: $r('app.string.r2_tape_pill'),
+      selected: this.tool === 'tape',
+      controlId: 'tapePill',
+      onTap: () => {
+        if (this.tool === 'tape') {
+          this.pickTool(this.beforeTape);
+        } else {
+          this.beforeTape = this.tool;
+          this.pickTool('tape');
+        }
       }
     })
-    .id('tapePill')
   }
 
   /**
@@ -1949,40 +2231,23 @@ export struct NotebookEditor {
         .alignItems(HorizontalAlign.Start)
 
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
-          Button() {
-            Row({ space: 7 }) {
-              InkIcon({ path: KIcons.cards, color: this.c().onAccent, iconSize: 16 })
-              Text(plural(getContext(this), $r('app.plural.study_make_occlusion'), strips))
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.headline)
-                .fontColor(this.c().onAccent)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-            }
-          }
-          .type(ButtonType.Normal)
-          .height(40)
-          .padding({ left: 14, right: 14 })
-          .borderRadius(11)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.cardsFromTape())
-          .id('tapeMakeCards')
+          InkButton({
+            label: plural(getContext(this), $r('app.plural.study_make_occlusion'), strips),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'tapeMakeCards',
+            onTap: () => this.cardsFromTape()
+          })
 
-          Button($r('app.string.study_peel_all'), { type: ButtonType.Normal })
-            .height(40)
-            .padding({ left: 14, right: 14 })
-            .borderRadius(11)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline, radius: 11 })
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.study_peel_all'),
+            variant: InkButtonVariant.SECONDARY,
+            controlId: 'tapePeelAll',
+            onTap: () => {
               // Peels every strip, or covers them all again once they are all peeled.
               this.tapePeeled = !this.tapePeeled;
               this.setAllTape(this.tapePeeled);
-            })
-            .id('tapePeelAll')
+            }
+          })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -1992,8 +2257,8 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
-    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
     .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
@@ -2030,40 +2295,23 @@ export struct NotebookEditor {
         .alignItems(HorizontalAlign.Start)
 
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
-          Button() {
-            Row({ space: 7 }) {
-              InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 16 })
-              Text($r('app.string.cg_study_them_now'))
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.headline)
-                .fontColor(this.c().onAccent)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-            }
-          }
-          .type(ButtonType.Normal)
-          .height(Size.hitTarget)
-          .padding({ left: 14, right: 14 })
-          .borderRadius(11)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.studyTapeCards(made))
-          .id('tapeStudyNow')
+          InkButton({
+            label: $r('app.string.cg_study_them_now'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'tapeStudyNow',
+            onTap: () => this.studyTapeCards(made)
+          })
 
-          Button($r('app.string.cg_not_now'), { type: ButtonType.Normal })
-            .height(Size.hitTarget)
-            .padding({ left: 14, right: 14 })
-            .borderRadius(11)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline, radius: 11 })
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.cg_not_now'),
+            variant: InkButtonVariant.SECONDARY,
+            controlId: 'tapeNotNow',
+            onTap: () => {
               if (this.cards !== undefined) {
                 this.cards.tapeMade = undefined;
               }
-            })
-            .id('tapeNotNow')
+            }
+          })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -2073,8 +2321,8 @@ export struct NotebookEditor {
     .width(380)
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
-    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l }) // outline-ok: a panel container
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
     .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
@@ -2158,9 +2406,10 @@ export struct NotebookEditor {
               }
               .width(196)
               .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-              .backgroundColor('#FFFFFF')
-              .border({ width: 1, color: this.c().outline, radius: 14 })
-              .shadow({ radius: 2, color: '#14000000', offsetY: 1 })
+              // A flashcard's face (group 7) with its edge.
+              .backgroundColor(InkFlashcardLook.of(this.c()).face)
+              .border({ width: 1, color: InkFlashcardLook.of(this.c()).edge, radius: 14 })
+              .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 2))
               .accessibilityGroup(true)
               .accessibilityText(getContext(this).resourceManager.getStringByNameSync('cg_card_both'))
             }, (card: MadeHereCard, i: number) => `${cards.madeHere.length - i}`)
@@ -2194,26 +2443,23 @@ export struct NotebookEditor {
           .borderRadius(16)
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .id('quickCount')
-        Button($r('app.string.study_done'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(18)
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.study_done'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'quickDone',
+          onTap: () => {
             const made = cards.end();
             if (made > 0) {
               this.toast(plural(getContext(this), $r('app.plural.study_cards_made'), made));
             }
             this.applyCardMarks();
-          })
-          .id('quickDone')
+          }
+        })
       }
       .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: 24 })
-      .shadow({ radius: 10, color: '#1F000000', offsetY: 2 })
+      .border({ width: 1, color: this.c().outline, radius: 24 }) // outline-ok: a bar container
+      .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
       .id('quickPill')
     }
     .width('100%')
@@ -2340,6 +2586,7 @@ export struct NotebookEditor {
     Scroll() {
       AiPanel({
         mode: this.aiMode,
+        startChat: this.askChat,
         path: this.notebookPath,
         folder: parentOf(this.notebookPath),
         canInsert: false,
@@ -2360,8 +2607,247 @@ export struct NotebookEditor {
 
   private openAi(mode: string): void {
     this.controller?.saveNow();
+    this.askChat = undefined;
     this.aiMode = mode;
     this.aiSheet = true;
+  }
+
+  /** The Ask card about the lasso's selection (flow 14 S3, S4). */
+  @Builder
+  askContent() {
+    Column() {
+      AskSelectionCard({
+        path: this.notebookPath,
+        text: this.askText,
+        onPut: (answer: string) => this.putAnswer(answer),
+        onContinue: (chat: AiChat) => {
+          this.askOpen = false;
+          this.controller?.saveNow();
+          this.askChat = chat;
+          this.aiMode = 'ask';
+          this.aiSheet = true;
+        },
+        onClose: () => {
+          this.askOpen = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(Spacing.s2)
+  }
+
+  /** AUD-25: "Ask during the recording", beside the page or in a phone's sheet. */
+  @Builder
+  askRecordingBody(inSheet: boolean) {
+    AskRecordingPanel({
+      recording: this.recording,
+      inSheet: inSheet,
+      notebookPath: this.notebookPath,
+      recordingId: this.askRecId,
+      isPrivate: this.askRecPrivate,
+      chat: this.askRecChat,
+      offsetMs: () => this.recorder?.liveOffsetMs ?? 0,
+      onTurnOnLive: () => this.turnOnLiveTranscript(),
+      onPlay: (ms: number) => this.playAskMoment(ms),
+      onClose: () => {
+        this.askRecOpen = false;
+      }
+    })
+  }
+
+  /** Ask in the recording card: the panel about this recording; its chat goes on where it was. */
+  private openAskRecording(): void {
+    const recorder = this.recorder;
+    if (recorder === undefined || !recorder.isRecording() || !this.askRecShown) {
+      return;
+    }
+    const id = recorder.recordingId();
+    if (id !== this.askRecId || this.askRecChat === undefined) {
+      this.askRecId = id;
+      this.askRecChat = aiOf(this.library)?.newChat();
+    }
+    this.askRecPrivate = keepsInMemory(this.notebookPrivacy());
+    this.controller?.saveNow();
+    this.askRecOpen = true;
+    this.onePanel('askRec');
+  }
+
+  /** Whether the notebook is encrypted (itself or a folder above it) or locked; unknown counts as private. */
+  private notebookPrivacy(): NotebookPrivacy {
+    const p = new NotebookPrivacy();
+    const lib = this.library;
+    if (lib === undefined || this.notebookPath.length === 0) {
+      return p;
+    }
+    try {
+      const item = lib.item(this.notebookPath);
+      p.known = true;
+      p.encrypted = item.encrypted === true;
+      p.locked = item.locked === true || AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0;
+      let folder = parentOf(this.notebookPath);
+      while (!p.encrypted && folder.length > 0) {
+        p.encrypted = lib.item(folder).encrypted === true;
+        folder = parentOf(folder);
+      }
+    } catch (e) {
+      p.known = false;
+    }
+    return p;
+  }
+
+  /** "Turn on live transcript": Settings › Speech on, and the live transcript for this recording from now. */
+  private turnOnLiveTranscript(): boolean {
+    const context = getContext(this);
+    DeviceStore.put(context, SpeechKeys.LIVE, 'true');
+    const recorder = this.recorder;
+    return recorder !== undefined && recorder.startLive(SpeechPrefs.load(context).language);
+  }
+
+  /** After Stop: an answer's moment plays the recording from there. */
+  private playAskMoment(ms: number): void {
+    const rec = this.askRecId;
+    if (rec.length === 0) {
+      return;
+    }
+    if (this.bp() === Breakpoints.SM) {
+      this.askRecOpen = false;
+    }
+    if (this.recordings.find((r: RecordingInfo) => r.id === rec) === undefined) {
+      this.reloadRecordings();
+    }
+    if (this.selectedRec === rec && this.player !== undefined && this.player.currentRec === rec) {
+      this.player.seek(ms);
+      this.player.play();
+      return;
+    }
+    this.openRecording(rec, ms);
+  }
+
+  private readAsk(): void {
+    this.askShown = askSelectionShows(aiOf(this.library));
+    this.viewsShown = noteViewsShow(aiOf(this.library));
+    this.askRecShown = askRecordingShows(aiOf(this.library));
+    if (!this.askRecShown) {
+      // Off means gone (AUD-22).
+      this.askRecOpen = false;
+    }
+  }
+
+  /** Note views (flow 14 S5, S6): the note's views as tabs, in a sheet. */
+  @Builder
+  viewsContent() {
+    Column() {
+      NoteViewsPanel({
+        paneBreakpoint: this.paneBreakpoint,
+        path: this.notebookPath,
+        pageId: this.currentPageId(),
+        onClose: () => {
+          this.viewsOpen = false;
+        },
+        onOpenSource: (path: string, pageId: string) => {
+          this.viewsOpen = false;
+          this.openPath(path, pageId);
+        },
+        onCopied: (copy: AiViewCopy | null) => {
+          if (copy !== null) {
+            this.controller?.applyViewCopy(copy);
+          }
+        },
+        onListen: (markdown: string, viewName: string) => {
+          this.viewsOpen = false;
+          this.openListen(markdown, viewName);
+        },
+        onMakeCards: (viewPath: string) => {
+          this.viewsOpen = false;
+          this.openCardsFromNote(viewPath);
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  /** Ask on the lasso: the words read in the selection's strokes, in reading order. */
+  private openAsk(): void {
+    // Nothing read yet: the card asks about the selection without its words.
+    this.askText = this.selectedWords();
+    this.askOpen = true;
+  }
+
+  /** The words the page's recognition read in the lasso's strokes, in reading order ('' when none). */
+  private selectedWords(): string {
+    const ids = new Set<string>(this.handle.input?.selection.strokes ?? []);
+    let text = '';
+    try {
+      const read = this.controller?.page?.recognizedText(true);
+      if (read !== undefined && read !== null) {
+        let line = -1;
+        read.words.filter((w: RecognizedWord) => w.strokes.some((id: string) => ids.has(id)))
+          .forEach((w: RecognizedWord) => {
+            text += text.length === 0 ? w.text : (w.line !== line ? '\n' : ' ') + w.text;
+            line = w.line;
+          });
+      }
+    } catch (e) {
+      return '';
+    }
+    return text;
+  }
+
+  /**
+   * UI-28: Look up, Translate or Search the web with the lassoed handwriting, read on the device first (Core Vision
+   * Kit, as Recognize this page and search read it). The core says what the words offer (as 'handwriting': no
+   * Replace, recognized handwriting isn't typed text) and gives the text handed over.
+   */
+  private handwritingTool(tool: SelectionTool): void {
+    const page = this.controller?.page;
+    if (page === undefined || (this.handle.input?.selection.strokes.length ?? 0) === 0) {
+      this.toast($r('app.string.selection_no_handwriting'));
+      return;
+    }
+    readPageForSearch(page).catch(() => false).then(() => {
+      const tools = selectionToolsOf(this.library, this.notebookPath, this.selectedWords(), 'handwriting');
+      if (tools === undefined || !(tools.lookUp || tools.translate || tools.searchWeb)) {
+        this.toast($r('app.string.selection_no_handwriting'));
+        return;
+      }
+      if (!toolOffered(tools, tool)) {
+        // Look up takes a word or a short phrase (the core's rule).
+        this.toast(tool === 'lookUp' ? $r('app.string.selection_look_up_short') :
+          $r('app.string.selection_no_handwriting'));
+        return;
+      }
+      this.selectionTools().run(tool, tools.text);
+    });
+  }
+
+  /** Look up, Translate and Search the web over this editor (UI-28). */
+  private selectionTools(): SelectionToolsPresenter {
+    return new SelectionToolsPresenter(getContext(this) as common.UIAbilityContext, this.c().accent,
+      (message: ResourceStr) => this.toast(message));
+  }
+
+  /** Put on page (S4): the answer on an open blue sticky note beside the selection; Undo takes it off. */
+  private putAnswer(answer: string): void {
+    this.askOpen = false;
+    const c = this.controller;
+    if (c === undefined || answer.trim().length === 0) {
+      return;
+    }
+    const size = this.currentPageSize();
+    const box = this.handle.input?.box;
+    let x = box !== undefined ? box.x + box.width + 12 : this.placeFor(STICKY_SIDE, STICKY_SIDE)[0];
+    let y = box !== undefined ? box.y : this.placeFor(STICKY_SIDE, STICKY_SIDE)[1];
+    if (!this.isBoard) {
+      if (x + STICKY_SIDE > size[0]) {
+        // No room on the right: under the selection, or where the view is.
+        x = box !== undefined ? Math.max(0, Math.min(size[0] - STICKY_SIDE, box.x)) : x;
+        y = box !== undefined ? box.y + box.height + 12 : y;
+      }
+      y = Math.max(0, Math.min(size[1] - STICKY_SIDE, y));
+    }
+    c.canvas.addObject(StickyNote.newJson(x, y, InkStickyPaper.colors[2], false, answer.trim()));
+    this.toast($r('app.string.ask_put_done'));
   }
 
   // Title bar: back, sidebar, context line and title; undo, redo, bookmark, insert, add page, more.
@@ -2370,33 +2856,60 @@ export struct NotebookEditor {
   titleBar() {
     Row({ space: Spacing.s1 }) {
       this.barButton(IconPaths.back, $r('app.string.back'), 'editorBack', () => this.close())
+      // e2-phone-write: a phone's bar is Back, Pages, the title, Undo, Redo and More; the rest is in More.
       this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
 
-      Column() {
-        Text(folderOf(this.notebookPath).length > 0 ?
-          $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
-          $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .id('pageCounter')
-        Text(this.title)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontFamily(ReadingFont.family(FontWeights.headline, false))
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      // Half-folded (a crease across the bar): the title ends before the crease and the rest waits
+      // past it, so nothing sits across the crease.
+      if (this.titleRoom() > 0) {
+        Column() {
+          Text(folderOf(this.notebookPath).length > 0 ?
+            $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
+            $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
+            .fontSize(TypeSize.caption)
+            .fontColor(InkToolbarLook.of(this.c()).context)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('pageCounter')
+          Text(this.title)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontFamily(ReadingFont.family(FontWeights.headline, false))
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width(this.titleRoom())
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
+        Blank().layoutWeight(1)
+      } else {
+        Column() {
+          Text(folderOf(this.notebookPath).length > 0 ?
+            $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
+            $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
+            .fontSize(TypeSize.caption)
+            .fontColor(InkToolbarLook.of(this.c()).context)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('pageCounter')
+          Text(this.title)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontFamily(ReadingFont.family(FontWeights.headline, false))
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
-      if (this.canvasTools) {
+      if (this.canvasTools && !this.compactBar()) {
         this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
       }
-      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
+      if (this.canvasTools && !this.compactBar()) {
         // Draw with finger, at once and on this device only (#203, as on the iPad); a narrow bar keeps it
         // in the menu and in Settings.
         this.barButton(CanvasIcons.fingerDraw, $r('app.string.settings_draw_finger'), 'fingerDrawing',
@@ -2405,7 +2918,7 @@ export struct NotebookEditor {
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
       }
-      if (this.cards !== undefined && this.breakpoint !== Breakpoints.SM && !this.readMode) {
+      if (this.cards !== undefined && !this.compactBar() && !this.readMode) {
         this.lassoPicksButton()
         if (this.canvasTools) {
           this.tapePill()
@@ -2415,9 +2928,10 @@ export struct NotebookEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
       // What goes onto the page on a sunken track (flow 2, Writing): text box, shapes and image
       // with the canvas, then the microphone. The bookmark and Add page are in More.
-      if ((this.canvasTools && !this.readMode) || this.hasAudio()) {
+      if (((this.canvasTools && !this.readMode) || this.hasAudio()) && !this.compactBar()) {
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
-        Row({ space: 2 }) {
+        // 38 vp buttons 10 vp apart: each gets a full 48 vp target without overlapping the next.
+        Row({ space: 10 }) {
           if (this.canvasTools && !this.readMode) {
             this.insertButton(IconPaths.text, $r('app.string.tool_text'), 'insertText', () => this.pickTool('text'))
             this.insertButton(CanvasIcons.shapes, $r('app.string.tool_shapes'), 'insertShapes', () => {
@@ -2426,7 +2940,9 @@ export struct NotebookEditor {
             })
             this.insertButton(IconPaths.image, $r('app.string.canvas_insert_image'), 'insertImage', () => this.insertImage())
           }
-          if (this.hasAudio()) {
+          // Flow 5 R5 (Ali, 26 Nov 2026): the microphone stays in the insert group, hidden while this notebook records
+          // (the recording card or bar has the controls then).
+          if (this.hasAudio() && !this.recording) {
             this.insertButton(IconPaths.mic, $r('app.string.audio_record'), 'audioRecord', () => {
               this.onMicPress();
             })
@@ -2435,51 +2951,78 @@ export struct NotebookEditor {
         .padding(3)
         .borderRadius(12)
         .backgroundColor(this.c().surfaceSunken)
+        // Flow 5 R1, R3 (Ali 2026-11-27): on tablets one capsule in the title bar, for recording (its
+        // card opens under it) and for playback while the player is tucked away; phones have the bar.
+        if (this.recording && !this.compactBar()) {
+          RecordingCapsule({
+            elapsedMs: this.recordingElapsed,
+            level: this.recordingLevel,
+            paused: this.recordingPaused,
+            marks: this.recordingMarks,
+            askShown: this.askRecShown,
+            onAsk: () => this.openAskRecording(),
+            onMark: () => this.markMoment(),
+            onTogglePause: () => this.togglePause(),
+            onStop: () => {
+              this.stopRecording();
+            }
+          })
+        } else if (this.bp() !== Breakpoints.SM && this.audioPlaying && !this.playerShown) {
+          this.playbackCapsule()
+        }
         if (this.hasAudio()) {
           this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
         }
         // Flow 5: the transcript opens beside the page from the title bar, as on Android.
-        if (this.hasAudio() && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+        if (this.hasAudio() && this.recordings.length > 0 && this.bp() !== Breakpoints.SM) {
           this.barButton(IconPaths.transcript, $r('app.string.transcript_title'), 'transcriptButton', () => {
             this.transcriptOpen = !this.transcriptOpen;
+            if (this.transcriptOpen) {
+              this.onePanel('transcript');
+            }
           })
         }
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
-      if (this.canvasTools && !this.readMode) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.canvas_insert'))
-        .bindMenu(this.insertMenu(), inkMenu())
-        .id('editorInsert')
+      if (this.canvasTools && !this.readMode && !this.compactBar()) {
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.canvas_insert'),
+          controlId: 'editorInsert',
+          hasMenu: true,
+          menu: (): void => this.insertMenu()
+        })
+      }
+      // Flow 14 S6: Views while AI features and Note views are on, in read mode too.
+      if (this.viewsShown && this.notebookPath.length > 0 && !this.compactBar()) {
+        this.barButton(IconPaths.sparkle, $r('app.string.ai_views'), 'viewsButton', () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
+        })
       }
       // Notebook info, then More (flow 2, Writing).
-      if (this.breakpoint !== Breakpoints.SM && this.library !== undefined) {
+      if (!this.compactBar() && this.library !== undefined) {
         this.barButton(IconPaths.search, $r('app.string.r2_find'), 'findButton', () => this.toggleFind())
       }
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (!this.compactBar()) {
         this.barButton(IconPaths.info, $r('app.string.notebook_info'), 'notebookInfo', () => {
           this.infoSheet = true;
         })
       }
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
+      Column() {
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.more'),
+          controlId: 'editorMore',
+          onTap: () => {
+            if (this.bp() === Breakpoints.SM) {
+              this.moreSheet = true;
+            } else {
+              this.moreOpen = !this.moreOpen;
+            }
+          }
+        })
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .onClick(() => {
-        if (this.breakpoint === Breakpoints.SM) {
-          this.moreSheet = true;
-        } else {
-          this.moreOpen = !this.moreOpen;
-        }
-      })
       .bindPopup(this.moreOpen, {
         builder: this.morePopup(),
         placement: Placement.BottomRight,
@@ -2500,34 +3043,33 @@ export struct NotebookEditor {
           this.moreSheet = false;
         }
       }))
-      .id('editorMore')
     }
     .width('100%')
     .height(Size.toolbarHeight)
     .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .backgroundColor(this.c().surface)
+    .onAreaChange((_old: Area, area: Area) => {
+      this.titleBox = boxOf(area);
+    })
+    .backgroundColor(InkToolbarLook.of(this.c()).bar)
+    .border({ width: { bottom: 1 }, color: InkToolbarLook.of(this.c()).edge })
   }
 
   // Builder parameters are passed by value and do not update, so the button's state is read from
   // the component's own state through barActive and barEnabled.
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
-        directional: id === 'editorBack' || id === 'undo' || id === 'redo',
-        color: !this.barEnabled(id) ? this.c().outlineStrong :
-          (this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface)
-      })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .enabled(this.barEnabled(id))
-    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+    // Toolbar (group 2): on state with its fill, edge and icon; unavailable in on-surface-disabled.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      // Toggles say on or off; plain actions say neither.
+      on: this.barToggle(id) ? this.barActive(id) : undefined,
+      available: this.barEnabled(id),
+      // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
+      directional: id === 'editorBack' || id === 'undo' || id === 'redo',
+      controlId: id,
+      onTap: action
+    })
   }
 
   /** A 38 vp button of the insert group, on the accent container while its tool or the recording is on. */
@@ -2546,7 +3088,7 @@ export struct NotebookEditor {
     .backgroundColor(this.insertActive(id) ? (id === 'audioRecord' ? this.c().dangerContainer : this.c().accentContainer) :
       Color.Transparent)
     // A 48 vp touch target around the smaller visual (design/accessibility.md).
-    .responseRegion({ x: -2, y: -5, width: 42, height: 48 })
+    .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
     .accessibilityText(label)
     .id(id)
     .onClick(action)
@@ -2631,7 +3173,9 @@ export struct NotebookEditor {
    * own settings (lock, read mode, Linked from, live math, tape) are in the page menu.
    */
   private moreGroups(): MoreRow[][] {
-    const phone = this.breakpoint === Breakpoints.SM;
+    const phone = this.bp() === Breakpoints.SM;
+    // The bar's narrow form (a phone, or a crease across it): what left the bar is here.
+    const narrowBar = this.compactBar();
     const page: MoreRow[] = [];
     if (this.library !== undefined) {
       page.push({ id: 'moreFind', label: $r('app.string.more_find'), icon: IconPaths.search, danger: false,
@@ -2640,17 +3184,58 @@ export struct NotebookEditor {
     page.push({ id: 'bookmark', label: this.isBookmarked() ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page'),
       icon: IconPaths.bookmark, danger: false, shortcut: '', action: () => this.toggleBookmark() });
     page.push({ id: 'addPage', label: $r('app.string.add_page'), icon: IconPaths.plus, danger: false, shortcut: '',
-      action: () => this.openAddPage() });
+      enabled: canAddPage(this.readMode), action: () => this.openAddPage() });
     page.push({ id: 'pageOverview', label: $r('app.string.more_page_overview'), icon: IconPaths.grid, danger: false,
       shortcut: '', action: () => this.openOverview() });
     page.push({ id: 'changePaper', label: $r('app.string.more_change_paper'), icon: IconPaths.pages, danger: false,
-      shortcut: '', action: () => this.openChangePaper(this.currentPageId()) });
+      shortcut: '', enabled: canChangePage(this.readMode, this.pageLocked),
+      action: () => this.openChangePaper(this.currentPageId()) });
     if (this.plannerDate.length > 0) {
       page.push({ id: 'plannerCalendar', label: $r('app.string.planner_calendar'), icon: IconPaths.today, danger: false,
         shortcut: '', action: () => this.openSheet('calendar') });
     }
 
     const work: MoreRow[] = [];
+    if (narrowBar && this.canvasTools && !this.readMode) {
+      // The phone's bar has no Insert (e2-phone-write): what goes onto the page is here.
+      work.push({ id: 'moreText', label: $r('app.string.tool_text'), icon: IconPaths.text, danger: false,
+        shortcut: '', action: () => this.pickTool('text') });
+      work.push({ id: 'moreShapes', label: $r('app.string.tool_shapes'), icon: CanvasIcons.shapes, danger: false,
+        shortcut: '', action: () => {
+          this.pickTool('shape');
+          this.toolPanel = 'shapes';
+        } });
+      work.push({ id: 'moreImage', label: $r('app.string.canvas_insert_image'), icon: IconPaths.image, danger: false,
+        shortcut: '', action: () => this.insertImage() });
+      work.push({ id: 'moreSticky', label: $r('app.string.m12_insert_sticky'), icon: IconPaths.note, danger: false,
+        shortcut: '', action: () => this.insertStickyNote() });
+    }
+    if (narrowBar && this.hasAudio()) {
+      // HDS sizes: the phone's bar has no room for these, so More holds them.
+      if (!this.recording) {
+        work.push({ id: 'moreRecord', label: $r('app.string.audio_record'), icon: IconPaths.mic, danger: false,
+          shortcut: '', action: () => this.onMicPress() });
+      }
+      work.push({ id: 'moreRecordings', label: $r('app.string.audio_panel_title'), icon: IconPaths.waveform,
+        danger: false, shortcut: '', action: () => this.toggleAudioPanel() });
+    }
+    if (narrowBar && this.viewsShown && this.notebookPath.length > 0) {
+      work.push({ id: 'moreViews', label: $r('app.string.ai_views'), icon: IconPaths.sparkle, danger: false,
+        shortcut: '', action: () => {
+          this.controller?.saveNow();
+          this.viewsOpen = true;
+        } });
+    }
+    // AUD-26 (f5-m12): the notebook read aloud with the device's voices; "As a conversation" is inside, behind AI.
+    if (this.listenShows()) {
+      work.push({ id: 'moreListen', label: $r('app.string.listen_title'), icon: IconPaths.speaker, danger: false,
+        shortcut: '', action: () => this.openListen('', '') });
+    }
+    // LRN-16 (f6-m12, Apple #873): drafts from this notebook, beside the page; behind AI and its card switch.
+    if (this.notebookPath.length > 0 && cardsFromNoteShows(aiOf(this.library))) {
+      work.push({ id: 'moreCardsFromNote', label: $r('app.string.study_cards_from_this_note'), icon: IconPaths.study,
+        danger: false, shortcut: '', action: () => this.openCardsFromNote() });
+    }
     // Between Recordings and Read mode, as `e2-more` has it.
     work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
       shortcut: '', action: () => this.startReplay() });
@@ -2726,7 +3311,8 @@ export struct NotebookEditor {
     }
     const groups: MoreRow[][] = [page, work, notebook].filter((g: MoreRow[]) => g.length > 0);
     groups.push([{ id: 'deletePage', label: $r('app.string.delete_page'), icon: IconPaths.trash, danger: true,
-      shortcut: '', action: () => this.deletePage(this.currentPageId()) }]);
+      shortcut: '', enabled: canDeletePage(this.pages.length, this.readMode, this.pageLocked),
+      action: () => this.deletePage(this.currentPageId()) }]);
     return groups;
   }
 
@@ -2752,6 +3338,9 @@ export struct NotebookEditor {
 
   /** A row closes the menu before it acts; a switch acts and leaves it open. */
   private pickMore(row: MoreRow): void {
+    if (row.enabled === false) {
+      return;
+    }
     if (row.isOn === undefined) {
       this.moreOpen = false;
       this.moreSheet = false;
@@ -2791,13 +3380,15 @@ export struct NotebookEditor {
     .padding({ left: Spacing.s3, right: Spacing.s3 })
     .borderRadius(10)
     .accessibilityGroup(true)
+    .enabled(row.enabled ?? true)
+    .opacity((row.enabled ?? true) ? 1 : MORE_DIMMED)
     .onClick(() => this.pickMore(row))
     .id(row.id)
   }
 
   @Builder
   morePopup() {
-    if (this.breakpoint === Breakpoints.LG) {
+    if (this.bp() === Breakpoints.LG) {
       // The rows fill the first column, then the second, so Delete page ends the second (e2-more).
       Row({ space: Spacing.s1 }) {
         Column() {
@@ -2952,8 +3543,9 @@ export struct NotebookEditor {
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
+      readMode: this.readMode,
       onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
-      phone: Breakpoints.isPhone(this.breakpoint),
+      phone: Breakpoints.isPhone(this.bp()),
       deletedPages: this.deletedPages,
       onRestore: (id: string) => this.controller?.restorePage(id),
       onOverview: () => this.openOverview()
@@ -2970,11 +3562,12 @@ export struct NotebookEditor {
       deletedPages: this.deletedPages,
       columns: this.usesPanel() ? 6 : 3,
       canExport: this.canvasTools,
-      phone: Breakpoints.isPhone(this.breakpoint),
+      phone: Breakpoints.isPhone(this.bp()),
       canvasTools: this.canvasTools,
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
+      readMode: this.readMode,
       menuActions: this.pageMenuActions(true),
       onOpen: (i: number) => {
         this.controller?.openPageAt(i);
@@ -3054,12 +3647,13 @@ export struct NotebookEditor {
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
                 .id('notebookPaperSummary')
-              Button($r('app.string.paper_change'))
-                .fontColor(this.c().accent)
-                .backgroundColor(Color.Transparent)
+              InkButton({
+                label: $r('app.string.paper_change'),
+                variant: InkButtonVariant.QUIET,
+                controlId: 'notebookPaperChange',
+                onTap: () => this.openPaperDefaults()
+              })
                 .constraintSize({ minHeight: Size.hitTarget })
-                .onClick(() => this.openPaperDefaults())
-                .id('notebookPaperChange')
             }
             .width('100%')
             .padding({ start: LengthMetrics.vp(28) })
@@ -3125,24 +3719,15 @@ export struct NotebookEditor {
 
   @Builder
   settingsRadio(label: Resource, on: boolean, id: string, pick: () => void) {
-    Row({ space: Spacing.s2 }) {
-      Radio({ value: id, group: 'newPages' })
-        .checked(on)
-        .radioStyle({ checkedBackgroundColor: this.c().accent, uncheckedBorderColor: this.c().outlineStrong })
-        .width(20)
-        .height(20)
-        .hitTestBehavior(HitTestMode.None)
-      Text(label)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .accessibilityGroup(true)
-    .accessibilityText(label)
-    .accessibilitySelected(on)
-    .onClick(() => pick())
-    .id(id)
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: on,
+      group: 'newPages',
+      divider: false,
+      controlId: id,
+      onTap: () => pick()
+    })
   }
 
   @Builder
@@ -3152,9 +3737,10 @@ export struct NotebookEditor {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
-      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })
       .accessibilitySelected(on)
       .onClick(() => {
         this.controller?.setRightToLeft(direction === 'rtl');
@@ -3327,7 +3913,8 @@ export struct NotebookEditor {
   penBox() {
     Column() {
       PenBox({
-        panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 620,
+        // Never wider than the window (split screen, floating window): HDS sizes.
+        panelWidth: Math.max(240, Math.min(this.bp() === Breakpoints.SM ? 328 : 620, this.viewW - 24)),
         tool: this.penToolForBox(),
         color: this.currentColor(),
         penWidth: this.currentWidth(),
@@ -3442,9 +4029,16 @@ export struct NotebookEditor {
           MoreToolsPanel({
             settings: this.settings,
             tool: this.tool,
+            trayHidden: this.trayHidden,
             pageW: this.currentPageSize()[0],
             pageH: this.currentPageSize()[1],
             onPick: (t: string) => {
+              if (this.trayHidden.indexOf(t) >= 0) {
+                // A pen from the tray's overflow: picked as on the tray (its colour and width come along).
+                this.toolPanel = '';
+                this.pickTool(t);
+                return;
+              }
               this.tool = t;
               this.toolPanel = t === 'tape' || t === 'laser' ? t : '';
             },
@@ -3453,16 +4047,17 @@ export struct NotebookEditor {
               this.settings.mirror = axis;
               this.canvasChanged();
             },
+            onZoomWindow: (on: boolean) => this.setZoomWindow(on),
             onChanged: () => this.canvasChanged()
           })
         }
       }
-      .width(this.breakpoint === Breakpoints.SM ? 328 : 400)
-      .constraintSize({ maxHeight: 420 })
+      .width('100%')
+      .constraintSize({ maxWidth: this.bp() === Breakpoints.SM ? 328 : 400, maxHeight: 420 })
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outline }) // outline-ok: a popover container
     }
   }
 
@@ -3607,6 +4202,30 @@ export struct NotebookEditor {
     });
   }
 
+  /**
+   * "Back to handwriting" (Formula T6, as on iPad and Android): the formula goes, and the strokes it was read from,
+   * which stayed on the page, are selected. One undo brings the formula back.
+   */
+  private formulaBackToInk(): void {
+    const c = this.controller;
+    const input = this.handle.input;
+    if (c === undefined || input === undefined || input.selection.objects.length !== 1) {
+      return;
+    }
+    const o = c.canvas.objectById(input.selection.objects[0]);
+    if (o === undefined) {
+      return;
+    }
+    const strokes = c.strokesById(jStrs(parseJson(o.json), 'fromStrokes')).map((s: StrokeView) => s.id);
+    if (strokes.length === 0) {
+      return;
+    }
+    input.deleteSelection();
+    const sel = emptySelection();
+    sel.strokes = strokes;
+    input.setSelection(sel);
+  }
+
   /** The outlines of these strokes on the open page, in page pt. */
   private inkOf(ids: string[]): number[][] {
     const c = this.controller;
@@ -3725,23 +4344,22 @@ export struct NotebookEditor {
           }
           this.setReplayPlaying(!this.replayPlaying);
         })
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (this.bp() !== Breakpoints.SM) {
         Text(replayClock(this.replayTime))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      Slider({
+      InkSlider({
         value: this.replayTime,
         min: 0,
         max: Math.max(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0, 0.01),
-        step: 0.01
+        step: 0.01,
+        label: $r('app.string.replay_timeline'),
+        controlId: 'replayTimeline',
+        onValue: (v: number) => this.seekReplay(v)
       })
         .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .accessibilityText($r('app.string.replay_timeline'))
-        .onChange((v: number) => this.seekReplay(v))
-        .id('replayTimeline')
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (this.bp() !== Breakpoints.SM) {
         Text(replayClock(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -3760,11 +4378,14 @@ export struct NotebookEditor {
       this.replayButton(IconPaths.close, $r('app.string.close'), 'replayClose', () => this.stopReplay())
     }
     .padding({ left: Spacing.s3, right: Spacing.s3 })
-    .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
+    .width('100%')
+    .constraintSize({ maxWidth: 640 })
+    // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+    .direction(Direction.Ltr)
     .borderRadius(30)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: the replay bar container
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 12))
     .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
     .id('replayBar')
   }
@@ -3785,29 +4406,104 @@ export struct NotebookEditor {
 
   @Builder
   tray(vertical: boolean) {
-    ToolTray({
-      tool: this.tool,
-      penColors: this.penColors,
-      compact: this.breakpoint === Breakpoints.SM,
-      canvasTools: this.canvasTools,
-      artPen: this.artPen,
-      rulerOn: this.rulerOn,
-      vertical: vertical,
-      onPick: (t: string) => this.pickTool(t),
-      onColor: (color: string) => this.setColor(color),
-      onRuler: () => this.toggleRuler(),
-      onTools: () => this.togglePanel('tools'),
-      onOpenPenBox: () => {
-        this.penBoxOpen = !this.penBoxOpen;
-        this.eraserOpen = false;
-        this.toolPanel = '';
+    if (this.bp() === Breakpoints.SM && !vertical) {
+      // A phone (and a folded foldable) never shows the many-pen tray (e2-phone-write): the phone bar.
+      PhoneToolBar({
+        tool: this.tool,
+        penColors: this.penColors,
+        canvasTools: this.canvasTools,
+        fingerOn: this.fingerDraws,
+        room: Math.max(0, this.viewW - 24),
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        },
+        onFinger: () => this.toggleFingerDrawing(),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        }
+      })
+    } else {
+      ToolTray({
+        tool: this.tool,
+        penColors: this.penColors,
+        // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
+        compact: this.bp() === Breakpoints.SM || this.foldSplitsPage(),
+        // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
+        // Half-folded: the larger half, so the tray sits wholly beside the crease.
+        room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
+        onHidden: (tools: string[]) => {
+          this.trayHidden = tools;
+        },
+        canvasTools: this.canvasTools,
+        artPen: this.artPen,
+        rulerOn: this.rulerOn,
+        vertical: vertical,
+        onPick: (t: string) => this.pickTool(t),
+        onColor: (color: string) => this.setColor(color),
+        onRuler: () => this.toggleRuler(),
+        onTools: () => this.togglePanel('tools'),
+        onOpenPenBox: () => {
+          this.penBoxOpen = !this.penBoxOpen;
+          this.eraserOpen = false;
+          this.toolPanel = '';
+        }
+      })
+    }
+  }
+
+  /** The title bar's narrow form: a phone, or a crease across the bar (half-folded). */
+  private compactBar(): boolean {
+    return this.bp() === Breakpoints.SM || FoldState.parse(this.foldsJson).splits(this.titleBox);
+  }
+
+  /**
+   * Half-folded with a crease across the title bar: the width the title may take so it ends before
+   * the crease (Back and Pages come first); 0 without a crease, and the title takes what is left.
+   */
+  private titleRoom(): number {
+    const state = FoldState.parse(this.foldsJson);
+    if (!state.splits(this.titleBox)) {
+      return 0;
+    }
+    const before = 2 * Size.hitTarget + 2 * Spacing.s1 + Spacing.s2 + Spacing.s2 + Spacing.s2;
+    for (const f of state.folds) {
+      if (f.left > this.titleBox.left && f.right < this.titleBox.right) {
+        return Math.max(48, f.left - this.titleBox.left - before);
       }
-    })
+    }
+    return 0;
+  }
+
+  /** Whether a fold splits the page area: the tray then takes its phone form. */
+  private foldSplitsPage(): boolean {
+    return FoldState.parse(this.foldsJson).splits(this.pageBox);
+  }
+
+  /** A centered tray's width, top and height; its sides come from the page's center, so moving it changes nothing. */
+  private measureCenteredTray(area: Area): void {
+    this.centeredTrayW = area.width as number;
+    this.centeredTrayTop = area.globalPosition.y as number;
+    this.centeredTrayH = area.height as number;
+  }
+
+  /** How far the centered tray moves to sit wholly in one half of a split window; 0 on a flat screen. */
+  private trayFoldShift(): number {
+    const center = (this.pageBox.left + this.pageBox.right) / 2;
+    const box: FoldRect = {
+      left: center - this.centeredTrayW / 2, top: this.centeredTrayTop,
+      right: center + this.centeredTrayW / 2, bottom: this.centeredTrayTop + this.centeredTrayH
+    };
+    return this.centeredTrayW > 0 ? FoldState.parse(this.foldsJson).shift(box) : 0;
   }
 
   /** Where this device keeps the toolbar (M9); phones keep the floating tray. */
   private trayPosition(): string {
-    return Breakpoints.toolbarPosition(this.breakpoint, DisplaySettings.parseToolbar(this.toolbarJson).position);
+    return Breakpoints.toolbarPosition(this.bp(), DisplaySettings.parseToolbar(this.toolbarJson).position);
   }
 
   private pickTool(t: string): void {
@@ -4205,6 +4901,18 @@ export struct NotebookEditor {
       return;
     }
     switch (action) {
+      case 'ask':
+        this.openAsk();
+        break;
+      case 'lookUp':
+        this.handwritingTool('lookUp');
+        break;
+      case 'translate':
+        this.handwritingTool('translate');
+        break;
+      case 'searchWeb':
+        this.handwritingTool('searchWeb');
+        break;
       case 'sticker':
         this.startPrompt('sticker', '');
         break;
@@ -4219,6 +4927,9 @@ export struct NotebookEditor {
         break;
       case 'math':
         this.mathForSelection();
+        break;
+      case 'backToInk':
+        this.formulaBackToInk();
         break;
       case 'flashcard':
         if (this.cards !== undefined && !this.cards.startFlashcard()) {
@@ -4464,9 +5175,82 @@ export struct NotebookEditor {
     this.overviewShown = true;
   }
 
+  /**
+   * HDS sizes: below lg (a 600–840 vp window, a split screen) one side panel at a time, so the
+   * page keeps its room; lg holds them side by side.
+   */
+  private onePanel(keep: string): void {
+    if (this.bp() === Breakpoints.LG) {
+      return;
+    }
+    if (keep !== 'pages') {
+      this.panelOpen = false;
+    }
+    if (keep !== 'transcript') {
+      this.transcriptOpen = false;
+    }
+    if (keep !== 'audio' && this.audioPanelOpen) {
+      this.audioPanelOpen = false;
+    }
+    if (keep !== 'listen' && this.listenOpen) {
+      this.listenOpen = false;
+    }
+    if (keep !== 'cardsNote' && this.cardsNoteOpen) {
+      this.cardsNoteOpen = false;
+    }
+    if (keep !== 'askRec') {
+      this.askRecOpen = false;
+    }
+  }
+
+  /**
+   * Make cards from this note, or from one of its views (`source`, the view's file): the decks as Study lists them,
+   * the one named like the notebook's folder first.
+   */
+  private openCardsFromNote(source: string = ''): void {
+    this.controller?.saveNow();
+    this.cardsNoteSource = source.length > 0 ? source : this.notebookPath;
+    const names = new Map<string, string>();
+    this.cardsNoteDecks = deckFilesOf(getContext(this), names);
+    this.cardsNoteNames = names;
+    this.cardsNoteDeck = deckForFolder(folderOfPath(this.notebookPath), this.cardsNoteDecks, names);
+    this.cardsNoteOpen = true;
+    this.onePanel('cardsNote');
+  }
+
+  /** LRN-16: the drafts of this notebook's cards; Study now goes to Study (Apple #873, provisional). */
+  @Builder
+  cardsNoteBody() {
+    if (this.cardsNoteOpen) {
+      Column() {
+        // A new source (the notebook, or one of its views) makes a new sheet: it reads its note when it appears.
+        ForEach([this.cardsNoteSource], (source: string) => {
+          CardsFromNoteSheet({
+            phone: this.bp() === Breakpoints.SM,
+            decks: this.cardsNoteDecks,
+            deckNames: this.cardsNoteNames,
+            firstDeck: this.cardsNoteDeck,
+            fixedNote: source,
+            onStudy: (deckFile: string, deckName: string) => {
+              this.cardsNoteOpen = false;
+              this.onOpenStudy();
+            },
+            onClose: () => {
+              this.cardsNoteOpen = false;
+            }
+          })
+        }, (source: string) => source)
+      }
+      .id('cardsFromThisNote')
+    }
+  }
+
   private togglePages(): void {
     if (this.usesPanel()) {
       this.panelOpen = !this.panelOpen;
+      if (this.panelOpen) {
+        this.onePanel('pages');
+      }
     } else {
       this.overviewSheet = true;
     }
@@ -4602,6 +5386,11 @@ export struct NotebookEditor {
     return page === undefined ? '' : page.id;
   }
 
+  private barToggle(id: string): boolean {
+    return ['togglePages', 'readMode', 'fingerDrawing', 'audioRecord', 'audioPanel', 'transcriptButton', 'bookmark']
+      .indexOf(id) >= 0;
+  }
+
   private barActive(id: string): boolean {
     if (id === 'togglePages') {
       return this.panelOpen && this.usesPanel();
@@ -4659,6 +5448,77 @@ export struct NotebookEditor {
     this.handle.redraw();
   }
 
+  /** The zoom window (PEN-26) on or off: it starts at the top margin of the writing side. */
+  private setZoomWindow(on: boolean): void {
+    this.settings.zoomWindow = on;
+    if (!on) {
+      this.zoomFrame = [];
+      this.zoomFrames.clear();
+      this.zoomPageId = '';
+      this.canvasChanged();
+      return;
+    }
+    const size = this.currentPageSize();
+    const areaW = Math.max(320, this.viewW - 2 * Spacing.s3);
+    const viewScale = areaW / Math.max(1, size[0]);
+    const rtl = this.controller?.direction === 'rtl';
+    const z = ZoomWindow.start(size[0], size[1], areaW, ZOOM_AREA_HEIGHT, viewScale, this.settings.magnify, rtl);
+    this.setZoomFrame([z.frame.x, z.frame.y, z.frame.width, z.frame.height]);
+  }
+
+  /** The frame on the current page, kept for that page. */
+  private setZoomFrame(frame: number[]): void {
+    this.zoomPageId = this.zoomPage();
+    this.zoomFrames.set(this.zoomPageId, frame);
+    this.zoomFrame = frame;
+    this.canvasChanged();
+  }
+
+  private zoomPage(): string {
+    const page = this.pages[this.pageIndex];
+    return page !== undefined ? page.id : '';
+  }
+
+  /** Another page: its own frame, or a new one at its top margin. */
+  onZoomPage(): void {
+    if (this.zoomFrame.length !== 4 || this.zoomPage() === this.zoomPageId) {
+      return;
+    }
+    const kept = this.zoomFrames.get(this.zoomPage());
+    if (kept !== undefined) {
+      this.setZoomFrame(kept);
+    } else {
+      this.setZoomWindow(true);
+    }
+  }
+
+  /** The zoom window docked above the tray: its writing area writes into the frame on the page. */
+  @Builder
+  zoomPane() {
+    ZoomWindowPane({
+      controller: this.controller,
+      fx: this.zoomFrame[0],
+      fy: this.zoomFrame[1],
+      fw: this.zoomFrame[2],
+      fh: this.zoomFrame[3],
+      pageW: this.currentPageSize()[0],
+      pageH: this.currentPageSize()[1],
+      rtl: this.controller?.direction === 'rtl',
+      autoAdvance: this.settings.autoAdvance,
+      tool: this.tool,
+      color: this.currentColor(),
+      penWidth: this.currentWidth(),
+      revision: this.canvasRev,
+      onZoom: (z: ZoomWindow) => {
+        this.setZoomFrame([z.frame.x, z.frame.y, z.frame.width, z.frame.height]);
+      },
+      // PEN-26: on the last line the app offers a new page.
+      onLastLine: () => this.toast($r('app.string.zoom_last_line')),
+      onStroke: () => this.canvasChanged(),
+      onClose: () => this.setZoomWindow(false)
+    })
+  }
+
   /** Flow 11 (UI-06): the panel sits on the side away from the writing hand. */
   private panelAtEnd(): boolean {
     let rtl = false;
@@ -4678,20 +5538,21 @@ export struct NotebookEditor {
   sidePanel() {
     if (this.usesPanel() && this.panelOpen && !this.focus) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       Column() {
         this.sidebar(1)
       }
       .width(PANEL_WIDTH)
       .height('100%')
+      .backgroundColor(InkSidePanelLook.of(this.c()).pane)
       .transition(InkMotion.slide(this.panelAtEnd() ? TransitionEdge.END : TransitionEdge.START, Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     } else if (this.usesPanel() && !this.focus && !this.readMode) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       // The page strip stands in for the closed panel (flow 2, Writing A3).
       PageStrip({
@@ -4705,11 +5566,12 @@ export struct NotebookEditor {
         hasLiveMath: this.canvasTools && hasNativeInkTools(),
         liveMathMode: this.liveMathMode,
         pageLocked: this.pageLocked,
+        readMode: this.readMode,
         menuActions: this.pageMenuActions(false)
       })
         .transition(InkMotion.fade(Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     }
   }
@@ -4751,9 +5613,9 @@ export struct NotebookEditor {
     }
     .padding({ left: 14, right: 14, top: 9, bottom: 9 })
     .borderRadius(20)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a hint, not tappable
     .backgroundColor(this.c().surfaceRaised)
-    .shadow({ radius: 6, color: '#1F000000', offsetY: 2 })
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 6))
     .position({ x: '50%', y: 48 })
     .markAnchor({ x: '50%', y: 0 })
     .hitTestBehavior(HitTestMode.Transparent)
@@ -4761,97 +5623,44 @@ export struct NotebookEditor {
     .id('firstNotebookHint')
   }
 
-  /** Flow 2's first-use hint: the prototype's dark status pill with its dot, above the tray. */
+  /** Flow 2's first-use hint above the tray: a Toast (group 3) in the inverse surface; a tap hides it. */
   @Builder
   writeHintPill() {
-    Row({ space: 10 }) {
-      Circle().width(6).height(6).fill('#7FD0DC')
-      Text($r('app.string.tip_write_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor('#F6F8F8')
+    Column() {
+      InkToastView({ text: $r('app.string.tip_write_hint'), announce: false })
     }
-    .padding({ start: LengthMetrics.vp(12), end: LengthMetrics.vp(16), top: LengthMetrics.vp(9), bottom: LengthMetrics.vp(9) })
-    .borderRadius(14)
-    .backgroundColor('#152022')
-    .shadow({ radius: 14, color: '#2E102022', offsetY: 6 })
     .accessibilityLevel('yes')
     .accessibilityText($r('app.string.tip_write_hint'))
     .id('writeHint')
     .onClick(() => this.dismissTip())
   }
 
-  /** A contextual tip (flow 11): the dark bubble with "Got it" and "Turn off tips", over the tray. */
+  /** A contextual tip (flow 11): the Tip element (group 3) with Got it and Turn off tips, over the tray. */
   @Builder
   tipBubble() {
-    Column() {
-      Column({ space: Spacing.s2 }) {
-        Row({ space: Spacing.s3 }) {
-          Stack() {
-            InkIcon({ path: this.tip === 'lassoDrag' ? IconPaths.lasso : IconPaths.undo, directional: this.tip !== 'lassoDrag',
-              iconSize: 18, color: '#7FD3DF' })
-          }
-          .width(32)
-          .height(32)
-          .borderRadius(9)
-          .backgroundColor('#2A3A3D')
-          Column({ space: 2 }) {
-            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'))
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.headline)
-              .fontColor('#FFFFFF')
-            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'))
-              .fontSize(TypeSize.footnote)
-              .fontColor('#B9C6C8')
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          Button({ type: ButtonType.Circle }) {
-            InkIcon({ path: IconPaths.close, iconSize: 16, color: '#B9C6C8' })
-          }
-          .width(40)
-          .height(40)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.tip_dismiss'))
-          .onClick(() => this.dismissTip())
-          .id('tipClose')
+    InkTip({
+      title: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_title') :
+        this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'),
+      text: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_line') :
+        this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'),
+      // The live math Off tip's main action turns it on for this page (owner, 27 Nov 2026).
+      gotIt: this.tip === 'liveMathOff' ? $r('app.string.live_math_tip_turn_on') : $r('app.string.tip_got_it'),
+      turnOff: $r('app.string.tip_turn_off'),
+      closeLabel: $r('app.string.tip_dismiss'),
+      controlId: 'tip-' + this.tip,
+      onGotIt: () => {
+        if (this.tip === 'liveMathOff') {
+          this.setLiveMathMode('page');
         }
-        .width('100%')
-        .alignItems(VerticalAlign.Top)
-        Row() {
-          Button($r('app.string.tip_got_it'))
-            .fontSize(TypeSize.callout)
-            .fontColor('#152022')
-            .backgroundColor('#FFFFFF')
-            .height(40)
-            .onClick(() => this.dismissTip())
-            .id('tipGotIt')
-          Blank()
-          Button($r('app.string.tip_turn_off'))
-            .fontSize(TypeSize.callout)
-            .fontColor('#FFFFFF')
-            .backgroundColor(Color.Transparent)
-            .height(40)
-            .onClick(() => {
-              DeviceSettings.tips.setOn(false);
-              this.tip = '';
-              this.toast($r('app.string.toast_tips_off_bubble'));
-            })
-            .id('tipTurnOff')
-        }
-        .width('100%')
+        this.dismissTip();
+      },
+      onClose: () => this.dismissTip(),
+      onTurnOff: () => {
+        DeviceSettings.tips.setOn(false);
+        this.tip = '';
+        this.toast($r('app.string.toast_tips_off_bubble'));
       }
-      .width(340)
-      .padding({ start: LengthMetrics.vp(14), end: LengthMetrics.vp(8), top: LengthMetrics.vp(12), bottom: LengthMetrics.vp(10) })
-      .borderRadius(16)
-      .backgroundColor('#152022')
-      .shadow({ radius: 16, color: '#33000000', offsetY: 4 })
-      Path()
-        .width(18)
-        .height(9)
-        .commands(`M0 0 L${vp2px(18)} 0 L${vp2px(9)} ${vp2px(9)} Z`)
-        .fill('#152022')
-    }
-    .id('tip-' + this.tip)
+    })
   }
 
   private syncState(): void {
@@ -4859,6 +5668,7 @@ export struct NotebookEditor {
     if (c === undefined) {
       return;
     }
+    this.selectionShown = this.handle.input?.hasSelection() ?? false;
     // Only lists the controller replaced: a stroke changes none, and a new list builds the Pages panel again.
     if (this.pagesMirror.changed(c.pages)) {
       this.pages = c.pages.slice();
@@ -4924,7 +5734,29 @@ export struct NotebookEditor {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
+  }
+
+  /**
+   * HDS sizes: a fold, unfold or rotation keeps what was open. The pages panel and its sheet, and
+   * More's popover and sheet, are the same thing in two forms; the open one changes form.
+   */
+  private keepPanels(): void {
+    if (!this.usesPanel() && this.panelOpen) {
+      this.panelOpen = false;
+      this.overviewSheet = true;
+    } else if (this.usesPanel() && this.overviewSheet) {
+      this.overviewSheet = false;
+      this.panelOpen = true;
+    }
+    const phone = this.bp() === Breakpoints.SM;
+    if (phone && this.moreOpen) {
+      this.moreOpen = false;
+      this.moreSheet = true;
+    } else if (!phone && this.moreSheet) {
+      this.moreSheet = false;
+      this.moreOpen = true;
+    }
   }
 
   private text(res: Resource, fallback: string): string {

@@ -162,7 +162,7 @@ enum SlideLaser {
     }
 
     static let fade: TimeInterval = 1.5
-    static let color = Color(red: 0.9, green: 0.28, blue: 0.3)
+    static let color = Tokens.Ink.inkRed
 
     /// Draws the trail of `points` at `now` into a slide of `size`.
     static func draw(_ points: [Point?], now: TimeInterval, size: CGSize, in context: inout GraphicsContext) {
@@ -234,7 +234,7 @@ struct AudienceSlideView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color.black
+                Color.black // ink-content: the audience screen is black around the slide, as a projector shows it
                 if let deck = host.deck, let slide = host.current, !host.blackout {
                     let size = fit(deck.aspectRatio, in: geometry.size)
                     ZStack {
@@ -293,13 +293,13 @@ struct SlideShowView: View {
                 } description: {
                     Text(verbatim: failure)
                 } actions: {
-                    Button(action: close) { Text(k: "Close") }
+                    InkButton(action: close) { Text(k: "Close") }
                 }
             } else {
                 ProgressView()
             }
         }
-        .background(Color.black)
+        .background(Color.black) // ink-content: the presenter's stage is black, like the audience screen
         .background(SceneCaptureReader(captured: $captured))
         .focusable()
         .focused($focused)
@@ -373,23 +373,16 @@ struct SlideShowView: View {
                     }
                     VStack {
                         HStack {
-                            Button(action: close) { Image(systemName: "xmark") }
-                                .accessibilityLabel(Text(k: "End presentation"))
+                            InkIconButton(Text(k: "End presentation"), systemImage: "xmark", action: close)
                             Spacer()
                             Text(verbatim: counter).monospacedDigit()
                             Spacer()
-                            Button {
-                                host.laserOn.toggle()
-                                host.laser = []
-                            } label: {
-                                Image(systemName: host.laserOn ? "smallcircle.filled.circle.fill" : "smallcircle.filled.circle")
+                            InkToggle(isOn: Binding(get: { host.laserOn }, set: { host.laserOn = $0; host.laser = [] }), kind: .tool) {
+                                Label(CanvasL10n.tr("Laser pointer"), systemImage: host.laserOn ? "smallcircle.filled.circle.fill" : "smallcircle.filled.circle")
                             }
-                            .accessibilityLabel(Text(CanvasL10n.tr("Laser pointer")))
-                            .accessibilityAddTraits(host.laserOn ? .isSelected : [])
                             .accessibilityIdentifier("slides.laser")
                             .padding(.trailing, Tokens.Spacing.s4)
-                            Button(action: exportPDF) { Image(systemName: "square.and.arrow.up") }
-                                .accessibilityLabel(Text(k: "Export as PDF"))
+                            InkIconButton(Text(k: "Export as PDF"), systemImage: "square.and.arrow.up", action: exportPDF)
                         }
                         .font(.headline)
                         .foregroundStyle(.white.opacity(0.85))
@@ -431,17 +424,16 @@ struct SlideShowView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m))
                     }
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Button { host.go(-1) } label: { Image(systemName: "chevron.backward").frame(width: 56, height: 44) }
+                        InkButton(variant: .secondary) { host.go(-1) } label: { Image(systemName: "chevron.backward").frame(width: 56, height: 44) }
                             .accessibilityLabel(Text(k: "Previous slide"))
-                        Button { host.go(1) } label: { Image(systemName: "chevron.forward").frame(width: 56, height: 44) }
+                        InkButton(variant: .secondary) { host.go(1) } label: { Image(systemName: "chevron.forward").frame(width: 56, height: 44) }
                             .accessibilityLabel(Text(k: "Next slide"))
-                        Button { host.blackout.toggle() } label: {
+                        InkButton(variant: .secondary) { host.blackout.toggle() } label: {
                             KLabel(host.blackout ? "Show slide" : "Black screen", systemImage: "rectangle.fill")
                         }
-                        Toggle(isOn: Binding(get: { host.laserOn }, set: { host.laserOn = $0; host.laser = [] })) {
+                        InkToggle(isOn: Binding(get: { host.laserOn }, set: { host.laserOn = $0; host.laser = [] }), kind: .tool) {
                             Label(CanvasL10n.tr("Laser pointer"), systemImage: "smallcircle.filled.circle")
                         }
-                        .toggleStyle(.button)
                         .accessibilityIdentifier("slides.presenter.laser")
                         Spacer()
                         Text(verbatim: counter).monospacedDigit()
@@ -451,7 +443,6 @@ struct SlideShowView: View {
                                 .monospacedDigit()
                         }
                     }
-                    .buttonStyle(.inkSecondary)
                     .font(.headline)
                 }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -472,10 +463,9 @@ struct SlideShowView: View {
                     }
                     HStack {
                         Spacer()
-                        Button(action: exportPDF) { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
-                        Button(role: .destructive, action: close) { KLabel("End", systemImage: "xmark") }
+                        InkButton(variant: .secondary, action: exportPDF) { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
+                        InkButton(variant: .secondary, role: .destructive, action: close) { KLabel("End", systemImage: "xmark") }
                     }
-                    .buttonStyle(.inkSecondary)
                 }
             }
             .padding(Tokens.Spacing.s6)
@@ -631,7 +621,7 @@ private struct ExternalDisplayRoot: View {
         if host.deck != nil {
             AudienceSlideView(host: host)
         } else {
-            Color.black.ignoresSafeArea()
+            Color.black.ignoresSafeArea() // ink-content: the audience screen stays black until the deck opens
         }
     }
 }

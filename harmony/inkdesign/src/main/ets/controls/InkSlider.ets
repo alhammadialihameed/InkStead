@@ -3,7 +3,7 @@
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { SliderTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString, inkLocale } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 
 /** The colors of a Slider (design/elements/slider.json). Pure, for the tests. */
 export class InkSliderLook {
@@ -37,11 +37,42 @@ export class InkSliderLook {
   }
 }
 
+/** Which callbacks a slider change reaches. Pure, for the tests. */
+export class InkSliderReport {
+  /** onValue: while dragging; in e-ink mode only when the finger lifts. */
+  live: boolean = false;
+  /** onValueEnd: once, when the finger lifts or the track is tapped. */
+  end: boolean = false;
+
+  static of(mode: SliderChangeMode, eink: boolean): InkSliderReport {
+    const r = new InkSliderReport();
+    r.end = mode === SliderChangeMode.End || mode === SliderChangeMode.Click;
+    r.live = r.end || (!eink && mode === SliderChangeMode.Moving);
+    return r;
+  }
+
+  /**
+   * Hands one change to the callbacks, always with the change's own value: onValueEnd gets the
+   * value the finger lifted at, never one kept from an earlier change.
+   */
+  static deliver(value: number, mode: SliderChangeMode, eink: boolean, onValue: (v: number) => void,
+    onValueEnd: (v: number) => void): void {
+    const report = InkSliderReport.of(mode, eink);
+    if (report.live) {
+      onValue(value);
+    }
+    if (report.end) {
+      onValueEnd(value);
+    }
+  }
+}
+
 /**
  * Slider (group 1, element 6): a value in a range. HarmonyOS ladder step: native, the ArkUI Slider
  * in our colors: drag, press effect, the screen reader's slider role and adjust, the haptic at
- * stops. `step` above 0 with `stops` snaps to each stop. In e-ink mode the value is reported when
- * the finger lifts. `label` is what the screen reader says ("Target retention, slider, 90").
+ * stops. `step` above 0 with `stops` snaps to each stop. `onValue` follows the drag (in e-ink mode
+ * only when the finger lifts); `onValueEnd` comes once when the finger lifts or the track is tapped,
+ * for a screen that saves or applies only then. The same names on iPad, iPhone and Android. `label` is what the screen reader says ("Target retention, slider, 90").
  */
 @Component
 export struct InkSlider {
@@ -57,6 +88,7 @@ export struct InkSlider {
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onValue: (value: number) => void = () => {};
+  onValueEnd: (value: number) => void = () => {};
 
   build() {
     Slider({ value: this.value, min: this.min, max: this.max, step: this.step, style: SliderStyle.OutSet })
@@ -72,10 +104,8 @@ export struct InkSlider {
       .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onChange((value: number, mode: SliderChangeMode) => {
-        const lifted = mode === SliderChangeMode.End || mode === SliderChangeMode.Click;
-        if (!InkTheme.isEink(this.mode()) || lifted) {
-          this.onValue(value);
-        }
+        InkSliderReport.deliver(value, mode, InkTheme.isEink(this.mode()), (v: number) => this.onValue(v),
+          (v: number) => this.onValueEnd(v));
       })
   }
 
@@ -108,6 +138,7 @@ export struct InkSliderRow {
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onValue: (value: number) => void = () => {};
+  onValueEnd: (value: number) => void = () => {};
 
   build() {
     Column({ space: Spacing.s1 }) {
@@ -135,7 +166,8 @@ export struct InkSliderRow {
         label: this.label,
         available: this.available,
         theme: this.theme,
-        onValue: (v: number) => this.onValue(v)
+        onValue: (v: number) => this.onValue(v),
+        onValueEnd: (v: number) => this.onValueEnd(v)
       })
       if (typeof this.hint !== 'string' || this.hint.length > 0) {
         Text(this.hint)
@@ -153,7 +185,7 @@ export struct InkSliderRow {
     if (typeof this.valueText !== 'string' || this.valueText.length > 0) {
       return this.valueText;
     }
-    return new Intl.NumberFormat(inkLocale()).format(this.value);
+    return inkNumber(this.value);
   }
 
   private look(): InkSliderLook {

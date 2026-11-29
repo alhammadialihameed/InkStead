@@ -62,6 +62,10 @@ object AudioRecorder {
 
     val isRecording: Boolean get() = session?.isRecording == true
 
+    /** AUD-25: the recorded samples, for the core's live transcript ([NotebookLiveTranscript]); encoder thread. */
+    @Volatile
+    var pcmTap: ((ByteArray, Int) -> Unit)? = null
+
     /** The microphone in use: `built-in`, `bluetooth`, `usb`, `wired` or `other`. */
     val route: String get() = _live.value?.route?.takeIf { it != "built-in" } ?: mic?.route ?: "built-in"
 
@@ -115,10 +119,13 @@ object AudioRecorder {
         val notebookId = s.live?.notebookId ?: ""
         session = null
         mic = null
+        NotebookLiveTranscript.stop()
         _stopping.value = true
         _level.value = 0f
         worker.execute {
             val rec = runCatching { s.stop() }.onFailure { Log.e(TAG, "Stopping the recording failed", it) }.getOrNull()
+            // AUD-25: questions asked during it go into its transcript once that is made.
+            rec?.let { org.inkstead.app.ai.PendingRecordingQuestions.recordingSaved(it.id, it.file) }
             post {
                 _stopping.value = false
                 _live.value = null
@@ -173,6 +180,10 @@ object AudioRecorder {
         override fun onLowStorage() = post { stop(Ended.LowStorage) }
 
         override fun onError(e: Throwable) = post { stop(Ended.Failed) }
+
+        override fun onPcm(pcm: ByteArray, bytes: Int) {
+            pcmTap?.invoke(pcm, bytes)
+        }
     }
 
     private const val TAG = "AudioRecorder"

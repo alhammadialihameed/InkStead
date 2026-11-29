@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
+import { LibraryItem, SearchResults, SourceHit, TagCount } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
 import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
 import { clearHitInk, hitInkOf, HitInkShape, HitInkView } from '../search/HitInk';
 import { LibraryApi } from '../core/LibraryApi';
+import { AppSettings } from '../common/AppSettings';
+import { Breakpoints } from '../common/Breakpoints';
+import { inkSheet } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { withAlpha } from '../study/StudyFormat';
 import {
   GROUP_SHOWN,
   groupHits,
@@ -29,6 +31,10 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import {
+  InkButton, InkButtonVariant, InkFilterMenuChip, InkFilterValue, inkPanelShadow, InkQuickSwitcherLook, InkSearchField,
+  InkSelection, InkSettingsGroup, InkSettingsRow, InkSettingsRowKind
+} from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -49,9 +55,9 @@ class KindChip {
 
 const KIND_CHIPS: KindChip[] = [
   new KindChip('all', $r('app.string.filter_all'), ''),
-  new KindChip('note', $r('app.string.filter_notes'), 'kind:note'),
-  new KindChip('notebook', $r('app.string.filter_notebooks'), 'kind:notebook'),
-  new KindChip('file', $r('app.string.filter_files'), 'kind:file')
+  new KindChip('note', $r('app.string.filter_notes'), 'type:note'),
+  new KindChip('notebook', $r('app.string.filter_notebooks'), 'type:notebook'),
+  new KindChip('file', $r('app.string.filter_files'), 'type:file')
 ];
 
 /** A hit with its snippet split for highlighting. */
@@ -135,7 +141,7 @@ function sourceIcon(hit: SourceHit): string {
 
 /**
  * ORG-08 to ORG-10 and AUD-14 (design flow 5): one field with the query syntax of the core
- * (words, "phrase", OR, -word, tag:, path:, kind:, title:, in:handwriting, in:audio, in:pdf),
+ * (words, "phrase", OR, -word, tag:, path:, type: (kind: is read too), title:, in:handwriting, in:audio, in:pdf),
  * source tabs with counts, kind chips, and results grouped per item with where each hit is. A
  * hit opens where it was found. Results update as you type, after a short pause.
  */
@@ -150,7 +156,19 @@ export struct SearchView {
   /** Pages with pictures the queue still has to read; the core's count has only handwriting. */
   @StorageProp('inkstead.picturePagesWaiting') picturePages: number = 0;
   @State query: string = '';
+  /** Flow 4 P5: a reader's Look up › Search my notes ("<time>\n<words>"). */
+  @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
   @State kind: string = 'all';
+  /** Flow 5 R8 (Ali, 26 Nov 2026): Folder and Tag filters beside Kind (Source is the tabs); one value each, since
+   *  several of one kind narrow together in the core. */
+  @State folderPaths: string[] = [];
+  @State folderPick: string = '';
+  @State tagNames: string[] = [];
+  @State tagPick: string = '';
+  /** Flow 5 R9: on a phone the filters are one Filters sheet, with Clear all and Show N results. */
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
+  @State filtersSheet: boolean = false;
   @State tab: string = 'all';
   @State hits: SourceHit[] = [];
   @State rows: GroupRow[] = [];
@@ -167,22 +185,167 @@ export struct SearchView {
     clearTimeout(this.timer);
   }
 
+  aboutToAppear(): void {
+    this.loadFilters();
+    this.onSearchFor();
+  }
+
+  private loadFilters(): void {
+    try {
+      const api = LibraryApi.of(getContext(this));
+      this.folderPaths = api.allFolders({ field: 'name', ascending: true, foldersFirst: true })
+        .map((f: LibraryItem) => f.path);
+      this.tagNames = api.tags().map((t: TagCount) => t.tag);
+    } catch (e) {
+      this.folderPaths = [];
+      this.tagNames = [];
+    }
+  }
+
+  private activeFilters(): number {
+    return (this.kind !== 'all' ? 1 : 0) + (this.folderPick.length > 0 ? 1 : 0) + (this.tagPick.length > 0 ? 1 : 0);
+  }
+
+  /** R9: Kind, Folder and Tag in one sheet; each choice applies at once, Show N results closes it. */
+  @Builder
+  filtersSheetContent() {
+    Column({ space: Spacing.s4 }) {
+      Scroll() {
+        Column({ space: Spacing.s3 }) {
+          InkSettingsGroup({ header: $r('app.string.search_filter_kind'), rows: (): void => this.kindRows() })
+          if (this.folderPaths.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_folder'), rows: (): void => this.folderRows() })
+          }
+          if (this.tagNames.length > 0) {
+            InkSettingsGroup({ header: $r('app.string.search_filter_tag'), rows: (): void => this.tagRows() })
+          }
+        }
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      Row({ space: Spacing.s3 }) {
+        InkButton({
+          label: $r('app.string.search_clear_all'),
+          variant: InkButtonVariant.QUIET,
+          available: this.activeFilters() > 0,
+          controlId: 'searchFiltersClear',
+          onTap: () => {
+            this.kind = 'all';
+            this.folderPick = '';
+            this.tagPick = '';
+            this.runSearch();
+          }
+        })
+        Blank()
+        InkButton({
+          label: $r('app.string.search_show_results', this.hits.length.toLocaleString(AppSettings.localeTag())),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'searchFiltersShow',
+          onTap: () => {
+            this.filtersSheet = false;
+          }
+        })
+      }
+      .width('100%')
+    }
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s6))
+    .height('100%')
+    .id('searchFiltersSheet')
+  }
+
+  @Builder
+  kindRows() {
+    ForEach(KIND_CHIPS, (chip: KindChip, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: chip.label,
+        on: this.kind === chip.id,
+        group: 'searchKind',
+        divider: i < KIND_CHIPS.length - 1,
+        controlId: `filterKind-${chip.id}`,
+        onTap: () => {
+          this.kind = chip.id;
+          this.runSearch();
+        }
+      })
+    }, (chip: KindChip) => `${chip.id}|${this.kind === chip.id}`)
+  }
+
+  @Builder
+  folderRows() {
+    ForEach(this.folderPaths, (f: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: f,
+        on: this.folderPick === f,
+        group: 'searchFolder',
+        divider: i < this.folderPaths.length - 1,
+        onTap: () => {
+          this.folderPick = this.folderPick === f ? '' : f;
+          this.runSearch();
+        }
+      })
+    }, (f: string) => `${f}|${this.folderPick === f}`)
+  }
+
+  @Builder
+  tagRows() {
+    ForEach(this.tagNames, (t: string, i: number) => {
+      InkSettingsRow({
+        kind: InkSettingsRowKind.CHOICE,
+        title: `#${t}`,
+        on: this.tagPick === t,
+        group: 'searchTag',
+        divider: i < this.tagNames.length - 1,
+        onTap: () => {
+          this.tagPick = this.tagPick === t ? '' : t;
+          this.runSearch();
+        }
+      })
+    }, (t: string) => `${t}|${this.tagPick === t}`)
+  }
+
+  /** The query the filters add: type:, "path:…" and tag:. */
+  private filterTerms(): string {
+    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
+    const terms: string[] = [];
+    if (chip !== undefined && chip.filter.length > 0) {
+      terms.push(chip.filter);
+    }
+    if (this.folderPick.length > 0) {
+      terms.push(`"path:${this.folderPick}"`);
+    }
+    if (this.tagPick.length > 0) {
+      terms.push(`tag:${this.tagPick}`);
+    }
+    return terms.join(' ');
+  }
+
+  /** The words a reader asked for, if they were asked for just now. */
+  onSearchFor(): void {
+    const cut = this.searchFor.indexOf('\n');
+    if (cut < 0 || Date.now() - Number(this.searchFor.substring(0, cut)) > 10000) {
+      return;
+    }
+    this.query = this.searchFor.substring(cut + 1);
+    this.runSearch();
+  }
+
   build() {
     Column() {
-      Search({ value: this.query, placeholder: $r('app.string.search_placeholder_everywhere') })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget)
-        .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-        .backgroundColor(this.c().surfaceSunken)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .fontColor(this.c().onSurface)
-        .defaultFocus(true)
-        .onChange((value: string) => {
+      InkSearchField({
+        value: this.query,
+        placeholder: $r('app.string.search_placeholder_everywhere'),
+        controlId: 'searchField',
+        focusFirst: true,
+        editMenu: aiTextMenu(),
+        onQuery: (value: string) => {
           this.query = value;
           this.schedule();
-        })
-        .onSubmit(() => this.runSearch())
-        .id('searchField')
+        },
+        onSearch: () => this.runSearch()
+      })
+        .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
 
       if (this.hits.length > 0) {
         // The source tabs on one sunken track, the open one raised.
@@ -204,7 +367,9 @@ export struct SearchView {
                 .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
                 .borderRadius(Radius.m)
                 .backgroundColor(this.tab === t.id ? this.c().surfaceRaised : Color.Transparent)
-                .shadow(this.tab === t.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+                .border(InkSelection.edge(this.c(), this.tab === t.id))
+                .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+                .shadow(inkPanelShadow(this.tab !== t.id, 3))
                 .opacity(t.count(this.hits) > 0 || t.id === 'all' || this.tab === t.id ? 1 : 0.5)
                 .accessibilityText($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
                 .accessibilitySelected(this.tab === t.id)
@@ -227,6 +392,24 @@ export struct SearchView {
         .width('100%')
       }
 
+      if (Breakpoints.isPhone(this.breakpoint)) {
+        Row() {
+          InkButton({
+            label: this.activeFilters() > 0 ?
+              $r('app.string.search_filters_count', this.activeFilters().toLocaleString(AppSettings.localeTag())) :
+              $r('app.string.search_filters'),
+            variant: this.activeFilters() > 0 ? InkButtonVariant.PRIMARY : InkButtonVariant.SECONDARY,
+            controlId: 'searchFilters',
+            onTap: () => {
+              this.filtersSheet = true;
+            }
+          })
+        }
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      } else {
+      // Kind chips, then Folder and Tag (R8); the row scrolls when they don't fit.
+      Scroll() {
       Row({ space: Spacing.s2 }) {
         ForEach(KIND_CHIPS, (chip: KindChip) => {
           Text(chip.label)
@@ -236,14 +419,51 @@ export struct SearchView {
             .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
             .borderRadius(Radius.full)
             .backgroundColor(this.kind === chip.id ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), this.kind === chip.id))
+            .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(this.kind === chip.id)
             .onClick(() => {
               this.kind = chip.id;
               this.runSearch();
             })
         }, (chip: KindChip) => chip.id)
+        if (this.folderPaths.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_folder'),
+            values: this.folderPaths.map((f: string) => new InkFilterValue(f, -1, f === this.folderPick)),
+            controlId: 'searchFolderFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.folderPick = checked ? this.folderPaths[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.folderPick = '';
+              this.runSearch();
+            }
+          })
+        }
+        if (this.tagNames.length > 0) {
+          InkFilterMenuChip({
+            name: $r('app.string.search_filter_tag'),
+            values: this.tagNames.map((t: string) => new InkFilterValue(`#${t}`, -1, t === this.tagPick)),
+            controlId: 'searchTagFilter',
+            onToggle: (i: number, checked: boolean) => {
+              this.tagPick = checked ? this.tagNames[i] : '';
+              this.runSearch();
+            },
+            onClear: () => {
+              this.tagPick = '';
+              this.runSearch();
+            }
+          })
+        }
       }
-      .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      }
 
       if (this.waitingPages() > 0) {
         Text() {
@@ -328,6 +548,13 @@ export struct SearchView {
     .onAreaChange((_: Area, area: Area) => {
       this.areaWidth = Number(area.width);
     })
+    .bindSheet($$this.filtersSheet, this.filtersSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.search_filters') },
+      onDisappear: () => {
+        this.filtersSheet = false;
+      }
+    }))
   }
 
   private columnIndexes(): number[] {
@@ -344,7 +571,7 @@ export struct SearchView {
         .width(34)
         .height(34)
         .borderRadius(Radius.m)
-        .backgroundColor(withAlpha(this.c().accentContainer, 0.5))
+        .backgroundColor(this.c().accentContainer)
         Column({ space: 2 }) {
           Text(row.group.title)
             .fontSize(TypeSize.subhead)
@@ -384,7 +611,7 @@ export struct SearchView {
     .alignItems(HorizontalAlign.Start)
     .padding(Spacing.s3)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
   }
 
   @Builder
@@ -513,8 +740,8 @@ export struct SearchView {
       this.searched = false;
       return;
     }
-    const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
-    const full = chip !== undefined && chip.filter.length > 0 ? `${q} ${chip.filter}` : q;
+    const terms = this.filterTerms();
+    const full = terms.length > 0 ? `${q} ${terms}` : q;
     try {
       const r: SearchResults = LibraryApi.of(getContext(this)).searchAll(full, SEARCH_LIMIT);
       // A word on a scanned notebook page opens that page, marked.
@@ -573,53 +800,55 @@ export struct QuickSwitcher {
         .onClick(() => this.onClose())
 
       Column() {
-        TextInput({ text: this.query, placeholder: $r('app.string.switcher_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget + 8)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .placeholderColor(this.c().onSurfaceMuted)
-          .backgroundColor(Color.Transparent)
-          .defaultFocus(true)
-          .onChange((value: string) => {
+        // Quick switcher (group 2): the field, the results with the top one marked, the panel.
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.switcher_placeholder'),
+          focusFirst: true,
+          controlId: 'switcherField',
+          editMenu: aiTextMenu(),
+          onQuery: (value: string) => {
             this.query = value;
             this.highlighted = 0;
             this.refresh();
-          })
-          .onSubmit(() => this.choose(this.highlighted))
-          .id('switcherField')
-        Divider().color(this.c().outline)
+          },
+          onSearch: () => this.choose(this.highlighted)
+        })
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+        Divider().color(this.look().divider)
         List() {
           ForEach(this.items, (item: LibraryItem, i: number) => {
             ListItem() {
               Row({ space: Spacing.s3 }) {
-                InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted, iconSize: 20 })
+                InkIcon({ path: iconForKind(item.kind), color: i === this.highlighted ? this.look().topText :
+                  this.look().icon, iconSize: 20 })
                 Text(shownName(item))
                   .fontSize(TypeSize.body)
-                  .fontColor(this.c().onSurface)
+                  .fontColor(i === this.highlighted ? this.look().topText : this.look().name)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .layoutWeight(1)
                 Text(isolate(item.parent))
                   .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().onSurfaceMuted)
+                  .fontColor(i === this.highlighted ? this.look().topText : this.look().place)
                   .maxLines(1)
               }
               .width('100%')
               .height(Size.hitTarget + 4)
               .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
               .borderRadius(Radius.m)
-              .backgroundColor(i === this.highlighted ? this.c().accentContainer : Color.Transparent)
+              .backgroundColor(i === this.highlighted ? this.look().top : Color.Transparent)
+              .border(i === this.highlighted ? { width: 1.5, color: this.look().topEdge } : { width: 0 })
               .onClick(() => this.choose(i))
             }
           }, (item: LibraryItem) => item.path)
           if (this.query.trim().length > 0 && !this.exactMatch()) {
             ListItem() {
               Row({ space: Spacing.s3 }) {
-                InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 20 })
+                InkIcon({ path: IconPaths.plus, color: this.look().action, iconSize: 20 })
                 Text($r('app.string.create_note_named', this.query.trim()))
                   .fontSize(TypeSize.body)
-                  .fontColor(this.c().accent)
+                  .fontColor(this.look().action)
                   .maxLines(1)
                   .layoutWeight(1)
               }
@@ -627,7 +856,8 @@ export struct QuickSwitcher {
               .height(Size.hitTarget + 4)
               .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
               .borderRadius(Radius.m)
-              .backgroundColor(this.highlighted >= this.items.length ? this.c().accentContainer : Color.Transparent)
+              .backgroundColor(this.highlighted >= this.items.length ? this.look().top : Color.Transparent)
+              .border(this.highlighted >= this.items.length ? { width: 1.5, color: this.look().topEdge } : { width: 0 })
               .onClick(() => this.onCreateNote(this.query.trim()))
               .id('switcherCreate')
             }
@@ -647,7 +877,8 @@ export struct QuickSwitcher {
       .margin({ top: 72 })
       .padding({ top: Spacing.s1 })
       .borderRadius(Radius.xl)
-      .backgroundColor(this.c().surfaceRaised)
+      .backgroundColor(this.look().panel)
+      .border({ width: 1, color: this.look().edge })
       .clip(true)
       .onKeyEvent((event: KeyEvent) => this.onKey(event))
     }
@@ -694,5 +925,9 @@ export struct QuickSwitcher {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+
+  private look(): InkQuickSwitcherLook {
+    return InkQuickSwitcherLook.of(this.c());
   }
 }

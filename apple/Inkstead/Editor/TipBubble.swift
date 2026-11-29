@@ -64,7 +64,7 @@ private struct TipLayer: View {
                     .offset(x: x - size.width / 2)
                     .transition(.inkFade)
                     .task(id: message) {
-                        try? await Task.sleep(for: .seconds(2.2))
+                        try? await Task.sleep(for: .seconds(3))
                         if tips.confirmation == message {
                             withInkExit(Tokens.Motion.toast) { tips.confirmation = nil }
                         }
@@ -91,7 +91,7 @@ private struct TipStatusLine: View {
     var body: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Circle()
-                .fill(colors.surface.opacity(0.7))
+                .fill(colors.surface)
                 .frame(width: 6, height: 6)
                 .accessibilityHidden(true)
             Text(verbatim: tip.title)
@@ -146,7 +146,7 @@ struct TipBubble: View {
                     .foregroundStyle(colors.accentContainer)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(colors.surface.opacity(0.12)))
+                        .strokeBorder(colors.onSurfaceMuted, lineWidth: 1))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: tip.title)
@@ -158,20 +158,19 @@ struct TipBubble: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button {
+                InkTapArea {
                     tips.dismiss()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.7)
-                        .frame(width: 32, height: 32)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text("Close"))
             }
             HStack {
-                Button {
+                InkTapArea {
                     tips.dismiss()
                 } label: {
                     Text("Got it")
@@ -181,10 +180,9 @@ struct TipBubble: View {
                         .frame(minHeight: 36)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surface))
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("tip.gotIt")
                 Spacer()
-                Button {
+                InkTapArea {
                     tips.turnOff()
                     Tips.shared.confirmation = L10n.tr("Tips are off. Turn them on again in Settings › General.")
                 } label: {
@@ -192,7 +190,6 @@ struct TipBubble: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: 36)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("tip.turnOff")
             }
         }
@@ -246,7 +243,7 @@ struct FirstOpenHint: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 6, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong))
         .allowsHitTesting(false)
         .accessibilityIdentifier("editor.firstHint")
     }

@@ -18,6 +18,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +42,9 @@ enum class InkButtonStyle {
 
     /** Delete forever, Erase, Sign out; always after a Dialog that asks first. */
     Danger,
+
+    /** A destructive action among quiet ones (Remove, Delete this recording): red text, no fill. */
+    QuietDanger,
 }
 
 /**
@@ -54,13 +59,21 @@ fun InkButton(
     modifier: Modifier = Modifier,
     style: InkButtonStyle = InkButtonStyle.Primary,
     enabled: Boolean = true,
+    /** An icon before the label (Back to page, Add page); it doesn't mirror unless the drawable does. */
+    icon: androidx.compose.ui.graphics.painter.Painter? = null,
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
     val shaped = modifier
         .heightIn(min = 48.dp)
         .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
-    val label: @Composable () -> Unit = { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+    val label: @Composable () -> Unit = {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
     when (style) {
         InkButtonStyle.Primary, InkButtonStyle.Danger -> Button(
             onClick = onClick,
@@ -87,12 +100,12 @@ fun InkButton(
             ),
             modifier = shaped,
         ) { label() }
-        InkButtonStyle.Quiet -> TextButton(
+        InkButtonStyle.Quiet, InkButtonStyle.QuietDanger -> TextButton(
             onClick = onClick,
             enabled = enabled,
             interactionSource = interactions,
             colors = ButtonDefaults.textButtonColors(
-                contentColor = ButtonTokens.quietLabel(ink),
+                contentColor = if (style == InkButtonStyle.QuietDanger) ButtonTokens.quietDangerLabel(ink) else ButtonTokens.quietLabel(ink),
                 disabledContentColor = ButtonTokens.disabledLabel(ink),
             ),
             modifier = shaped,
@@ -128,6 +141,40 @@ fun InkIconButton(
             .semantics { contentDescription = label },
     ) {
         Icon(painterResource(icon.res), contentDescription = null)
+    }
+}
+
+/**
+ * The icon variant of Button with one of the app's own icons ([painter]), for icons design/icons doesn't have yet.
+ * [label] is what TalkBack says; null when the caller's [modifier] already gives the description. [tint] keeps an
+ * icon's own color where it carries a state (on, chosen, danger); otherwise the button's icon token.
+ */
+@Composable
+fun InkIconButton(
+    painter: Painter,
+    label: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    iconModifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val interactions = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactions,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = ButtonTokens.icon(ink),
+            disabledContentColor = ButtonTokens.disabledLabel(ink),
+        ),
+        modifier = modifier
+            .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+    ) {
+        if (tint != null) Icon(painter, contentDescription = null, tint = if (enabled) tint else ButtonTokens.disabledLabel(ink), modifier = iconModifier)
+        else Icon(painter, contentDescription = null, modifier = iconModifier)
     }
 }
 

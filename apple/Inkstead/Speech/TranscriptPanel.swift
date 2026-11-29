@@ -17,14 +17,17 @@ struct TranscriptPanel: View {
     @State private var transcript: InkTranscript?
     @State private var job: InkSpeechJob?
     @State private var models: [InkSpeechModel] = []
-    @State private var searching = false
     @State private var query = ""
     @State private var matches: [InkTranscriptMatch] = []
+    /// The match shown now, for "1 of 3" (flow 5 `transcript-find`).
+    @State private var matchIndex = 0
+    /// Edit cue happens in the passage itself (flow 5 `transcript-edit`).
     @State private var editingCue: InkTranscriptCue?
     @State private var editText = ""
     @State private var naming: InkTranscriptSpeaker?
     @State private var newName = ""
     @State private var openSettings = false
+    @State private var choosesModel = false
     @State private var exportURL: URL?
 
     private var player: AudioPlayer { .shared }
@@ -41,7 +44,6 @@ struct TranscriptPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if searching { searchField }
             content
         }
         .background(colors.surfaceRaised)
@@ -63,146 +65,209 @@ struct TranscriptPanel: View {
         .sheet(isPresented: $openSettings) {
             NavigationStack { SpeechSettingsView() }.inkThemed()
         }
+        // "Download a model" when the transcript waits for one (flow 5 `speech-first-model`).
+        .sheet(isPresented: $choosesModel) {
+            FirstSpeechModelSheet(onMoreModels: {
+                choosesModel = false
+                openSettings = true
+            })
+            .inkThemed()
+        }
         .sheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
             if let exportURL {
                 ShareSheet(items: [exportURL])
                     .presentationDetents([.medium, .large])
             }
         }
-        .alert(Text(speech: "Edit cue"), isPresented: Binding(get: { editingCue != nil }, set: { if !$0 { editingCue = nil } })) {
-            TextField(SpeechL10n.tr("Text"), text: $editText, axis: .vertical)
-            Button(SpeechL10n.tr("Save")) { saveCue() }
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        }
     }
 
     // MARK: Header
 
+    /// "Transcript", its options and Close (flow 5 `transcript`, `transcript-menu`).
     private var header: some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(speech: "Transcript")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: subtitle)
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(2)
-                    .accessibilityIdentifier("transcript.subtitle")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            headerButton(icon: "magnifyingglass", label: SpeechL10n.tr("Search the transcript"), on: searching, id: "transcript.search") {
-                searching.toggle()
-                if !searching { query = "" }
-            }
-            .disabled(transcript == nil)
-            exportMenu
-            headerButton(icon: "xmark", label: SpeechL10n.tr("Close transcript"), on: false, id: "transcript.close") {
+        HStack(spacing: 4) {
+            Text(speech: "Transcript")
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            optionsMenu
+            InkIconButton(Text(speech: "Close transcript"), systemImage: "xmark") {
                 model.audio.showsTranscript = false
             }
+            .accessibilityIdentifier("transcript.close")
         }
         .padding(.leading, 18)
-        .padding(.trailing, 10)
-        .padding(.vertical, 6)
+        .padding(.trailing, 8)
+        .padding(.vertical, 4)
         .frame(minHeight: 52)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
     }
+
+    /// Under the header: the recording's chip, which chooses another one, and where the transcript was made.
+    private var recordingRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.s2) { recordingChip; whereLine }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { recordingChip; whereLine }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
+    private var recordingChip: some View {
+        InkMenuButton {
+            ForEach(model.audio.recordings) { item in
+                InkMenuItemButton {
+                    recordingID = item.id
+                } label: {
+                    if item.id == recording?.id {
+                        Label { Text(verbatim: item.title); Text(verbatim: recordingDay(item)) } icon: { Image(systemName: "checkmark") }
+                    } else {
+                        Text(verbatim: item.title)
+                        Text(verbatim: recordingDay(item))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "waveform").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                Text(verbatim: recording?.title ?? "")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(colors.onSurface)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(colors.surfaceSunken))
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(speech: "Choose recording"))
+        .accessibilityValue(Text(verbatim: recording?.title ?? ""))
+        .accessibilityIdentifier("transcript.recording")
+    }
+
+    private func recordingDay(_ item: InkRecording) -> String {
+        guard let date = item.startDate else { return AudioTime.clock(item.durationMs) }
+        let day = Calendar.current.isDateInToday(date)
+            ? SpeechL10n.tr("Today")
+            : date.formatted(Date.FormatStyle(locale: AppSettings.shared.locale).day().month(.abbreviated))
+        return "\(day) · \(AudioTime.clock(item.durationMs))"
+    }
+
+    private var whereLine: some View {
+        Text(verbatim: subtitle)
+            .font(.caption)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .lineLimit(2)
+            .accessibilityIdentifier("transcript.subtitle")
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private var subtitle: String {
         if let job, job.state.transcriptState.isPending {
-            return SpeechL10n.format("Still transcribing, %lld%% ready", percent(job))
+            return SpeechL10n.tr(isPad ? "Transcribing on this iPad" : "Transcribing on this iPhone")
         }
-        guard let transcript else { return recording?.title ?? "" }
-        var parts = [UIDevice.current.userInterfaceIdiom == .pad ? SpeechL10n.tr("On this iPad") : SpeechL10n.tr("On this iPhone")]
+        if let job, job.state == .waitingModel { return SpeechL10n.tr("No speech model") }
+        guard let transcript else { return "" }
+        var parts = [isPad ? SpeechL10n.tr("On this iPad") : SpeechL10n.tr("On this iPhone")]
         if !transcript.model.isEmpty { parts.append(modelTitle(transcript.model)) }
-        if !transcript.lang.isEmpty, transcript.lang != "auto" { parts.append(SpeechSettings.languageName(transcript.lang)) }
+        if !transcript.lang.isEmpty, transcript.lang != "auto", !(models.first { $0.id == transcript.model }?.englishOnly ?? false) {
+            parts.append(SpeechSettings.languageName(transcript.lang))
+        }
         return parts.joined(separator: " · ")
     }
 
+    /// The model's name as Settings shows it ("English, standard"), not its file.
     private func modelTitle(_ id: String) -> String {
         if id == "system" { return SpeechL10n.tr("Apple on-device recognizer") }
         if let model = models.first(where: { $0.id == id }) {
-            return SpeechL10n.format("%@ model", model.tierTitle)
+            return model.tierTitle
         }
         return id
     }
 
-    private func headerButton(icon: String, label: String, on: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.body)
-                .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? colors.accentContainer : .clear))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(Text(verbatim: label))
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(id)
-    }
-
-    private var exportMenu: some View {
-        Menu {
-            if model.audio.recordings.count > 1 {
-                Picker(selection: Binding(get: { recording?.id ?? "" }, set: { recordingID = $0 })) {
-                    ForEach(model.audio.recordings) { Text(verbatim: $0.title).tag($0.id) }
+    /// Transcript options: Copy text, Export, then Transcribe again and Identify speakers (flow 5 `transcript-menu`).
+    private var optionsMenu: some View {
+        InkMenuButton {
+            if let transcript {
+                InkMenuItemButton {
+                    copyAll(transcript)
                 } label: {
-                    Text(speech: "Recording")
+                    Label { Text(speech: "Copy text") } icon: { Image(systemName: "doc.on.doc") }
                 }
-                .pickerStyle(.menu)
+                .accessibilityIdentifier("transcript.copyAll")
+                InkMenuButton {
+                    ForEach(InkTranscriptFormat.allCases) { format in
+                        InkMenuItemButton(title(format)) { export(format) }
+                    }
+                } label: {
+                    Label {
+                        Text(speech: "Export")
+                        Text(speech: "Markdown, plain text, WebVTT, SRT")
+                    } icon: { Image(systemName: "square.and.arrow.up") }
+                }
+                .accessibilityIdentifier("transcript.export")
                 Divider()
-            }
-            Menu {
-                ForEach(InkTranscriptFormat.allCases) { format in
-                    Button(title(format)) { export(format) }
-                }
-            } label: {
-                Label { Text(speech: "Export") } icon: { Image(systemName: "square.and.arrow.up") }
-            }
-            .disabled(transcript == nil)
-            if transcript != nil {
                 transcribeButton(again: true)
                 if model.speechLibrary?.speakerLabelsAvailable == true {
                     identifySpeakersButton
                 }
+            } else {
+                transcribeButton(again: false)
             }
             if let job, job.state.transcriptState.isPending {
-                Button(SpeechL10n.tr("Stop transcribing"), role: .destructive) { queue.cancel(job) }
+                InkMenuItemButton(SpeechL10n.tr("Stop transcribing"), role: .destructive) { queue.cancel(job) }
             }
         } label: {
-            Image(systemName: "square.and.arrow.up")
+            Image(systemName: "ellipsis.circle")
                 .font(.body)
                 .foregroundStyle(colors.onSurface)
-                .frame(width: 36, height: 36)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(Text(speech: "Export"))
-        .accessibilityIdentifier("transcript.export")
+        .accessibilityLabel(Text(speech: "Transcript options"))
+        .accessibilityIdentifier("transcript.options")
     }
 
+    private func copyAll(_ transcript: InkTranscript) {
+        let list = Self.paragraphs(transcript)
+        UIPasteboard.general.string = list.map { transcript.cues[$0.cues].map(\.text).joined(separator: " ") }.joined(separator: "\n\n")
+        model.toast = EditorToast(message: SpeechL10n.format("Copied %lld passages.", list.count))
+    }
+
+    /// Search the transcript, always there; Return goes to the next match (flow 5 `transcript-find`).
     private var searchField: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-            TextField(SpeechL10n.tr("Search the transcript"), text: $query)
-                .textFieldStyle(.plain)
-                .submitLabel(.search)
-                .accessibilityIdentifier("transcript.query")
+            InkSearchField(
+                Text(verbatim: SpeechL10n.tr("Search the transcript")),
+                text: $query,
+                cancelLabel: Text(verbatim: L10n.tr("Cancel")),
+                fieldIdentifier: "transcript.query"
+            )
+            .submitLabel(.search)
+            .onSubmit(nextMatch)
             if !query.isEmpty {
-                Text(verbatim: SpeechL10n.format("%lld found", matches.count))
+                Text(verbatim: matches.isEmpty
+                    ? SpeechL10n.format("%lld found", 0)
+                    : SpeechL10n.format("%1$lld of %2$lld", matchIndex + 1, matches.count))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("transcript.matchCount")
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(colors.surfaceSunken))
         .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.top, 8)
+    }
+
+    private func nextMatch() {
+        guard !matches.isEmpty else { return }
+        matchIndex = (matchIndex + 1) % matches.count
+        if let recording { model.play(recording, from: matches[matchIndex].atMs) }
     }
 
     // MARK: Content
@@ -219,12 +284,16 @@ struct TranscriptPanel: View {
         } else {
             let selection = recording.flatMap { model.lassoRange(in: $0) }
             VStack(spacing: 0) {
+                recordingRow
+                if let transcript, !transcript.cues.isEmpty {
+                    searchField
+                    if !transcript.speakers.isEmpty { speakers(transcript) }
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             status
                             if let transcript, !transcript.cues.isEmpty {
-                                if !transcript.speakers.isEmpty { speakers(transcript) }
                                 passages(transcript, selection: selection)
                             }
                         }
@@ -250,6 +319,8 @@ struct TranscriptPanel: View {
 
     // MARK: State
 
+    /// While it is made, waiting for a model, no speech, failed, or not made yet (flow 5 `transcript-making`,
+    /// `transcript-no-model`, `transcript-nospeech`, `transcript-empty`).
     @ViewBuilder
     private var status: some View {
         if let job, job.state != .done {
@@ -257,11 +328,26 @@ struct TranscriptPanel: View {
             case .queued, .running, .paused:
                 progressCard(job)
             case .waitingModel:
-                noticeCard(SpeechL10n.tr("Transcription is waiting for a speech model")) {
-                    Button(SpeechL10n.tr("Open settings")) { openSettings = true }
+                AudioPanelState(
+                    systemImage: "arrow.down.circle",
+                    title: Text(speech: "Transcription is waiting for a speech model"),
+                    message: Text(speech: isPad
+                        ? "Download one model once. After that every recording is transcribed on this iPad, also offline."
+                        : "Download one model once. After that every recording is transcribed on this iPhone, also offline.")
+                ) {
+                    InkButton(SpeechL10n.tr("Download a model"), variant: .primary) { choosesModel = true }
+                        .accessibilityIdentifier("transcript.downloadModel")
+                    InkButton(SpeechL10n.tr("Open settings"), variant: .secondary) { openSettings = true }
                 }
             case .noSpeech:
-                noticeCard(SpeechL10n.tr("No speech found in this recording.")) { EmptyView() }
+                AudioPanelState(
+                    systemImage: "waveform.slash",
+                    title: Text(speech: "No speech found in this recording"),
+                    message: Text(speech: "It may be silent or too quiet. Try again with another language or a more accurate model.")
+                ) {
+                    InkButton(SpeechL10n.tr("Transcribe again"), variant: .primary) { transcribe(again: true) }
+                    InkButton(SpeechL10n.tr("Change language or model"), variant: .secondary) { openSettings = true }
+                }
             case .failed:
                 noticeCard(SpeechL10n.failed(job.message), danger: true) {
                     transcribeButton(again: true)
@@ -270,57 +356,37 @@ struct TranscriptPanel: View {
                 EmptyView()
             }
         } else if transcript == nil {
-            noticeCard(SpeechL10n.tr("This recording has no transcript yet. It is made on this device; the audio does not leave it.")) {
-                transcribeButton(again: false)
+            AudioPanelState(
+                systemImage: "text.quote",
+                title: Text(speech: "No transcript yet"),
+                message: Text(speech: "This recording has no transcript yet. It is made on this device; the audio does not leave it.")
+            ) {
+                InkButton(SpeechL10n.tr("Transcribe"), variant: .primary) { transcribe(again: false) }
+                    .accessibilityIdentifier("transcript.transcribe")
+                InkButton(SpeechL10n.tr("Change language or model"), variant: .secondary) { openSettings = true }
             }
         }
     }
 
-    /// "Transcribing on this iPad" with how far it is.
+    /// "Still transcribing, 62% ready" with Stop transcribing (InkTranscribingCard).
     private func progressCard(_ job: InkSpeechJob) -> some View {
         let pct = percent(job)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "waveform")
-                    .foregroundStyle(colors.accent)
-                    .accessibilityHidden(true)
-                Text(speech: job.state == .paused
-                    ? "Transcription paused"
-                    : (UIDevice.current.userInterfaceIdiom == .pad ? "Transcribing on this iPad" : "Transcribing on this iPhone"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onAccentContainer)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: "\(pct)%")
-                    .font(.caption.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onAccentContainer)
-            }
-            .padding(.bottom, 10)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(colors.accent.opacity(0.15))
-                    Capsule().fill(colors.accent).frame(width: geo.size.width * CGFloat(pct) / 100)
-                }
-            }
-            .frame(height: 6)
-            .environment(\.layoutDirection, .leftToRight)
-            .scaleEffect(x: layoutIsRTL ? -1 : 1, y: 1)
-            .accessibilityHidden(true)
-            Text(speech: queue.heldBack
+        return InkTranscribingCard(
+            text: Text(verbatim: job.state == .paused
+                ? SpeechL10n.tr("Transcription paused")
+                : SpeechL10n.format("Still transcribing, %lld%% ready", pct)),
+            detail: Text(speech: queue.heldBack
                 ? "Paused while the device is hot or the battery is low. It goes on by itself."
-                : "Nothing leaves the device. You can read what is ready.")
-                .font(.caption)
-                .foregroundStyle(colors.onAccentContainer.opacity(0.85))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+                : "Nothing leaves the device. You can read what is ready."),
+            fraction: Double(pct) / 100,
+            actionLabel: Text(speech: "Stop transcribing")
+        ) {
+            queue.cancel(job)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accentContainer.opacity(0.55)))
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 2)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityValue(Text(verbatim: "\(pct)%"))
         .accessibilityIdentifier("transcript.progress")
     }
@@ -352,24 +418,35 @@ struct TranscriptPanel: View {
         return min(100, Int(Double(job.doneMs) / Double(job.durationMs) * 100))
     }
 
+    private func transcribe(again: Bool) {
+        guard let audioPath else { return }
+        queue.queue(audioPath: audioPath, options: settings.jobOptions(again: again), user: true)
+    }
+
     private func transcribeButton(again: Bool) -> some View {
-        Button {
-            guard let audioPath else { return }
-            queue.queue(audioPath: audioPath, options: settings.jobOptions(again: again), user: true)
+        // A menu item in the options, and the action of the failed card.
+        InkMenuItemButton {
+            transcribe(again: again)
         } label: {
-            Label { Text(speech: again ? "Transcribe again" : "Transcribe") } icon: { Image(systemName: "text.quote") }
+            Label {
+                Text(speech: again ? "Transcribe again" : "Transcribe")
+                if again { Text(speech: "Same settings, or another model or language") }
+            } icon: { Image(systemName: "text.quote") }
         }
-        .accessibilityIdentifier("transcript.transcribe")
+        .accessibilityIdentifier(again ? "transcript.transcribeAgain" : "transcript.transcribeMenu")
     }
 
     /// Labels the speakers of the transcript there is (AUD-10), with the
     /// speaker model.
     private var identifySpeakersButton: some View {
-        Button {
+        InkMenuItemButton {
             guard let audioPath else { return }
             queue.queue(audioPath: audioPath, options: settings.jobOptions(speakersOnly: true), user: true)
         } label: {
-            Label { Text(speech: "Identify speakers") } icon: { Image(systemName: "person.2") }
+            Label {
+                Text(speech: "Identify speakers")
+                Text(speech: "Expect 2 to 4 speakers")
+            } icon: { Image(systemName: "person.2") }
         }
         .accessibilityIdentifier("transcript.speakers")
     }
@@ -382,47 +459,22 @@ struct TranscriptPanel: View {
         return palette[index % palette.count]
     }
 
+    /// The speakers as chips with how often each talks (flow 5 `transcript`); a chip names its speaker.
     private func speakers(_ transcript: InkTranscript) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                speakersLabel
-                speakerChips(transcript)
-                Spacer(minLength: 0)
-                tapToName
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    speakersLabel
-                    Spacer(minLength: 0)
-                    tapToName
-                }
-                WordFlow(spacing: 8, lineSpacing: 6) { speakerChips(transcript) }
-            }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s2) { speakerChips(transcript) }
+                .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-    }
-
-    private var speakersLabel: some View {
-        Text(speech: "Speakers")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(colors.onSurfaceMuted)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var tapToName: some View {
-        Text(speech: "Tap to name")
-            .font(.caption)
-            .foregroundStyle(colors.onSurfaceMuted)
-            .lineLimit(1)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
     private func speakerChips(_ transcript: InkTranscript) -> some View {
         ForEach(transcript.speakers) { speaker in
             let tint = speakerColor(speaker.key, in: transcript)
             let on = naming?.key == speaker.key
-            Button {
+            let parts = transcript.cues.filter { $0.speaker == speaker.key }.count
+            InkTapArea {
                 newName = speaker.name.hasPrefix("Speaker") || speaker.name.hasPrefix(SpeechL10n.tr("Speaker")) ? "" : speaker.name
                 naming = speaker
             } label: {
@@ -431,25 +483,30 @@ struct TranscriptPanel: View {
                     Text(verbatim: speaker.name)
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
+                    Text(verbatim: "\(parts)")
+                        .font(.footnote.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
                 .foregroundStyle(tint)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 28)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
                 .background(Capsule().fill(colors.surfaceRaised))
                 .overlay(Capsule().strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2 : 1))
-                .contentShape(Capsule())
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: speaker.name))
+            .accessibilityLabel(Text(verbatim: "\(speaker.name), \(parts)"))
             .accessibilityHint(Text(speech: "Tap to name"))
             .accessibilityIdentifier("transcript.speaker")
             .popover(isPresented: Binding(get: { naming?.key == speaker.key }, set: { if !$0 { naming = nil } })) {
                 SpeakerNamer(
                     speaker: speaker,
-                    parts: transcript.cues.filter { $0.speaker == speaker.key }.count,
+                    parts: parts,
+                    canRenameOne: parts > 1,
                     name: $newName,
                     onCancel: { naming = nil },
-                    onRename: { rename(speaker) }
+                    onSave: { all in rename(speaker, all: all) }
                 )
                 .presentationCompactAdaptation(.popover)
                 .inkThemed()
@@ -556,7 +613,7 @@ struct TranscriptPanel: View {
 
     private func markChip(_ mark: NumberedMark) -> some View {
         let name = MarkLabel.text(index: mark.number - 1, label: mark.event.detail)
-        return Button {
+        return InkTapArea {
             if let recording { model.play(recording, from: mark.event.atMs) }
         } label: {
             HStack(spacing: 3) {
@@ -568,7 +625,6 @@ struct TranscriptPanel: View {
             .frame(minHeight: 22)
             .background(Capsule().fill(colors.dangerContainer))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: AudioL10n.format("%@, %@", name, AudioTime.clock(mark.event.atMs))))
         .accessibilityHint(Text(speech: "Plays from here"))
         .accessibilityIdentifier("transcript.mark")
@@ -595,9 +651,9 @@ struct TranscriptPanel: View {
             },
             speakers: [], filtered: 0
         )
-        let background: Color = selected ? colors.accent.opacity(0.12)
-            : hit ? colors.warningContainer
-            : isCurrent ? colors.accentContainer.opacity(0.45) : .clear
+        let background: Color = selected ? TranscriptTokens.current(colors)
+            : hit ? TranscriptTokens.match(colors)
+            : isCurrent ? TranscriptTokens.card(colors) : .clear
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: Tokens.Spacing.s2) {
                 if let name = passage.speakerName {
@@ -615,14 +671,18 @@ struct TranscriptPanel: View {
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
             }
-            TranscriptWords(
-                transcript: words,
-                positionMs: isCurrent ? player.positionMs : nil,
-                font: .reading(size: 16, relativeTo: .callout),
-                muted: isFuture,
-                strongHighlight: true
-            ) { ms in
-                if let recording { model.play(recording, from: ms) }
+            if let cue = editingCue, transcript.cues[passage.cues].contains(where: { $0.index == cue.index }) {
+                cueEditor(cue)
+            } else {
+                TranscriptWords(
+                    transcript: words,
+                    positionMs: isCurrent ? player.positionMs : nil,
+                    font: .reading(size: 16, relativeTo: .callout),
+                    muted: isFuture,
+                    strongHighlight: true
+                ) { ms in
+                    if let recording { model.play(recording, from: ms) }
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -651,7 +711,7 @@ struct TranscriptPanel: View {
         // The marked moments in the passage, by their numbers.
         .accessibilityActions {
             ForEach(marks, id: \.self) { mark in
-                Button(AudioL10n.format(
+                Button(AudioL10n.format( // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     "%@, %@", MarkLabel.text(index: mark.number - 1, label: mark.event.detail), AudioTime.clock(mark.event.atMs)
                 )) {
                     if let recording { model.play(recording, from: mark.event.atMs) }
@@ -661,47 +721,60 @@ struct TranscriptPanel: View {
         .accessibilityIdentifier("transcript.passage")
     }
 
+    /// The passage's menu (flow 5 `transcript-passage-menu`): Copy text, Insert as text box, Edit cue, then the
+    /// speakers, the current one checked, and New speaker.
     @ViewBuilder
     private func passageMenu(_ passage: Passage, text: String, transcript: InkTranscript) -> some View {
         let cues = Array(transcript.cues[passage.cues])
+        InkMenuItemButton(Text(speech: "Copy text"), systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = text
+            model.toast = EditorToast(message: SpeechL10n.format("Copied %lld passages.", 1))
+        }
+        if let recording {
+            InkMenuItemButton(Text(speech: "Insert as text box"), systemImage: "textformat") {
+                model.insertTranscriptText(text, recording: recording, fromMs: passage.startMs, toMs: passage.endMs)
+            }
+        }
         if cues.count == 1, let cue = cues.first {
-            Button {
+            InkMenuItemButton(Text(speech: "Edit cue"), systemImage: "pencil") {
                 editText = cue.text
                 editingCue = cue
-            } label: {
-                Label { Text(speech: "Edit") } icon: { Image(systemName: "pencil") }
             }
         } else {
-            Menu {
+            InkMenuButton {
                 ForEach(cues) { cue in
-                    Button("\(AudioTime.clock(cue.startMs))  \(cue.text.prefix(40))") {
+                    InkMenuItemButton("\(AudioTime.clock(cue.startMs))  \(cue.text.prefix(40))") {
                         editText = cue.text
                         editingCue = cue
                     }
                 }
             } label: {
-                Label { Text(speech: "Edit") } icon: { Image(systemName: "pencil") }
+                Label { Text(speech: "Edit cue") } icon: { Image(systemName: "pencil") }
             }
         }
-        Button {
-            UIPasteboard.general.string = text
-        } label: {
-            Label { Text(speech: "Copy text") } icon: { Image(systemName: "doc.on.doc") }
-        }
-        if let recording {
-            Button {
-                model.insertTranscriptText(text, recording: recording, fromMs: passage.startMs, toMs: passage.endMs)
-            } label: {
-                Label { Text(speech: "Insert as text box") } icon: { Image(systemName: "textformat") }
+        Divider()
+        ForEach(transcript.speakers) { speaker in
+            if speaker.key == passage.speaker {
+                InkMenuItemButton(Text(verbatim: speaker.name), systemImage: "checkmark") {}
+                    .accessibilityAddTraits(.isSelected)
+            } else {
+                InkMenuItemButton(speaker.name) { assign(cues, key: speaker.key) }
             }
         }
-        Menu {
-            ForEach(transcript.speakers) { speaker in
-                Button(speaker.name) { assign(cues, key: speaker.key) }
+        InkMenuItemButton(Text(speech: "New speaker"), systemImage: "person.badge.plus") { assign(cues, key: "") }
+    }
+
+    /// Edit cue in the passage: the text in a field, Cancel and Save (off while empty).
+    private func cueEditor(_ cue: InkTranscriptCue) -> some View {
+        VStack(alignment: .trailing, spacing: Tokens.Spacing.s2) {
+            InkTextField(Text(speech: "Text"), text: $editText, kind: .multiline, labelHidden: true)
+                .accessibilityIdentifier("transcript.cueField")
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkButton(L10n.tr("Cancel"), variant: .secondary) { editingCue = nil }
+                InkButton(SpeechL10n.tr("Save"), variant: .primary) { saveCue(cue) }
+                    .disabled(editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("transcript.cueSave")
             }
-            Button(SpeechL10n.tr("New speaker")) { assign(cues, key: "") }
-        } label: {
-            Label { Text(speech: "Speaker") } icon: { Image(systemName: "person") }
         }
     }
 
@@ -728,7 +801,7 @@ struct TranscriptPanel: View {
         .padding(.top, 12)
         .padding(.bottom, 16)
         .background(colors.surfaceRaised)
-        .overlay(alignment: .top) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("transcript.selection")
     }
@@ -755,7 +828,7 @@ struct TranscriptPanel: View {
     }
 
     private func selectionButton(_ title: String, icon: String, filled: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
@@ -766,7 +839,6 @@ struct TranscriptPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(filled ? .clear : colors.outline))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 
@@ -806,11 +878,12 @@ struct TranscriptPanel: View {
             return
         }
         matches = (try? library.searchTranscript(audioPath: audioPath, query: query)) ?? []
+        matchIndex = 0
         if let first = matches.first, let recording { model.play(recording, from: first.atMs) }
     }
 
-    private func saveCue() {
-        guard let cue = editingCue, let library = model.speechLibrary, let audioPath else { return }
+    private func saveCue(_ cue: InkTranscriptCue?) {
+        guard let cue, let library = model.speechLibrary, let audioPath else { return }
         do {
             transcript = try library.editTranscriptCue(audioPath: audioPath, cue: cue.index, text: editText, pauseMs: settings.pauseMs)
         } catch {
@@ -819,14 +892,26 @@ struct TranscriptPanel: View {
         editingCue = nil
     }
 
-    private func rename(_ speaker: InkTranscriptSpeaker) {
+    /// Save in "Name this speaker" (R6): every cue of the speaker, or with Rename all off only the passage that
+    /// plays now (or the speaker's first), which moves to a new speaker with the name.
+    private func rename(_ speaker: InkTranscriptSpeaker, all: Bool) {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         naming = nil
-        guard !name.isEmpty, let library = model.speechLibrary, let audioPath else { return }
-        let parts = transcript?.cues.filter { $0.speaker == speaker.key }.count ?? 0
+        guard !name.isEmpty, let library = model.speechLibrary, let audioPath, let current = transcript else { return }
+        let parts = current.cues.filter { $0.speaker == speaker.key }.count
         do {
-            transcript = try library.renameTranscriptSpeaker(audioPath: audioPath, key: speaker.key, name: name, pauseMs: settings.pauseMs)
-            model.toast = EditorToast(message: SpeechL10n.format("Renamed in all %lld parts", parts))
+            if all {
+                transcript = try library.renameTranscriptSpeaker(audioPath: audioPath, key: speaker.key, name: name, pauseMs: settings.pauseMs)
+                model.toast = EditorToast(message: SpeechL10n.format("Renamed in all %lld parts", parts))
+                return
+            }
+            let list = Self.paragraphs(current)
+            let playing = currentPassage.flatMap { list.indices.contains($0) ? list[$0] : nil }
+            guard let passage = playing?.speaker == speaker.key ? playing : list.first(where: { $0.speaker == speaker.key }) else { return }
+            transcript = try TranscriptSpeakerMove.toNewSpeaker(
+                passage.cues.map { current.cues[$0].index }, named: name, in: current,
+                library: library, audioPath: audioPath, pauseMs: settings.pauseMs
+            )
         } catch {
             model.report(error)
         }
@@ -835,6 +920,13 @@ struct TranscriptPanel: View {
     private func assign(_ cues: [InkTranscriptCue], key: String) {
         guard let library = model.speechLibrary, let audioPath else { return }
         do {
+            if key.isEmpty, let current = transcript {
+                // New speaker: one new speaker for the whole passage, not one per cue.
+                transcript = try TranscriptSpeakerMove.toNewSpeaker(
+                    cues.map(\.index), named: nil, in: current, library: library, audioPath: audioPath, pauseMs: settings.pauseMs
+                )
+                return
+            }
             for cue in cues {
                 transcript = try library.assignTranscriptSpeaker(audioPath: audioPath, cue: cue.index, key: key, pauseMs: settings.pauseMs)
             }
@@ -858,83 +950,90 @@ struct TranscriptPanel: View {
     }
 }
 
-/// "Name this speaker": the name, three suggestions, Rename all.
+/// Moves cues to one new speaker, and names it (R6: Rename all off; the passage menu's New speaker). The core makes
+/// a new speaker for each cue given the empty key, so the first cue makes it and the others join it.
+enum TranscriptSpeakerMove {
+    static func toNewSpeaker(
+        _ cues: [UInt32], named name: String?, in current: InkTranscript,
+        library: SpeechLibraryBackend, audioPath: String, pauseMs: UInt64
+    ) throws -> InkTranscript {
+        guard let first = cues.first else { return current }
+        let before = Set(current.speakers.map(\.key))
+        var updated = try library.assignTranscriptSpeaker(audioPath: audioPath, cue: first, key: "", pauseMs: pauseMs)
+        guard let added = updated.speakers.first(where: { !before.contains($0.key) }) else { return updated }
+        for cue in cues.dropFirst() {
+            updated = try library.assignTranscriptSpeaker(audioPath: audioPath, cue: cue, key: added.key, pauseMs: pauseMs)
+        }
+        if let name, !name.isEmpty {
+            updated = try library.renameTranscriptSpeaker(audioPath: audioPath, key: added.key, name: name, pauseMs: pauseMs)
+        }
+        return updated
+    }
+}
+
+/// "Name this speaker" (flow 5 `speaker-name`, R6): the name, suggestions,
+/// Rename all (on: every cue of the speaker; off: only one passage), Cancel
+/// and Save.
 private struct SpeakerNamer: View {
     let speaker: InkTranscriptSpeaker
     let parts: Int
+    let canRenameOne: Bool
     @Binding var name: String
     let onCancel: () -> Void
-    let onRename: () -> Void
+    let onSave: (_ all: Bool) -> Void
 
+    @State private var all = true
     @Environment(\.inkColors) private var colors
     @FocusState private var focused: Bool
 
+    private var isEmpty: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text(speech: "Name this speaker")
-                .font(.subheadline.weight(.semibold))
+                .font(.headline)
                 .foregroundStyle(colors.onSurface)
-                .padding(.bottom, 4)
-            Text(verbatim: SpeechL10n.format("%1$@ talks in %2$lld parts of this recording.", speaker.name, parts))
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 12)
-            HStack(spacing: 8) {
-                Image(systemName: "person")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-                TextField(SpeechL10n.tr("Speaker name"), text: $name)
-                    .textFieldStyle(.plain)
-                    .focused($focused)
-                    .submitLabel(.done)
-                    .onSubmit(onRename)
-                    .accessibilityIdentifier("transcript.speakerName")
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 40)
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
+                .accessibilityAddTraits(.isHeader)
+            InkTextField(Text(verbatim: SpeechL10n.tr("Speaker name")), text: $name, focus: $focused)
+                .submitLabel(.done)
+                .onSubmit { if !isEmpty { onSave(all || !canRenameOne) } }
+                .accessibilityIdentifier("transcript.speakerName")
             WordFlow(spacing: 6, lineSpacing: 6) {
                 ForEach([SpeechL10n.tr("Teacher"), SpeechL10n.tr("Me"), SpeechL10n.tr("Guest")], id: \.self) { suggestion in
-                    Button { name = suggestion } label: {
+                    InkTapArea { name = suggestion } label: {
                         Text(verbatim: suggestion)
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(colors.onSurface)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 26)
-                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceSunken))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .background(Capsule().fill(colors.surfaceSunken))
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            .padding(.top, 12)
-            .padding(.bottom, 14)
-            HStack(spacing: 8) {
+            if canRenameOne {
+                VStack(alignment: .leading, spacing: 2) {
+                    InkToggle(isOn: $all, kind: .checkbox) {
+                        Text(verbatim: SpeechL10n.format("Rename all %lld", parts))
+                    }
+                    .accessibilityIdentifier("transcript.renameAll")
+                    Text(speech: "Every cue of this speaker gets the new name.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: Tokens.Spacing.s2) {
                 Spacer(minLength: 0)
-                Button(action: onCancel) {
-                    Text(verbatim: L10n.tr("Cancel"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 38)
-                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(colors.outline))
-                }
-                .buttonStyle(.plain)
-                Button(action: onRename) {
-                    Text(verbatim: SpeechL10n.format("Rename all %lld", parts))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.onAccent)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 38)
-                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(colors.accent))
-                }
-                .buttonStyle(.plain)
-                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("transcript.renameAll")
+                InkButton(L10n.tr("Cancel"), variant: .secondary, action: onCancel)
+                InkButton(SpeechL10n.tr("Save"), variant: .primary) { onSave(all || !canRenameOne) }
+                    .disabled(isEmpty)
+                    .accessibilityIdentifier("transcript.speakerSave")
             }
         }
         .padding(16)
-        .frame(width: 330)
+        .frame(width: 340)
         .onAppear { focused = true }
     }
 }

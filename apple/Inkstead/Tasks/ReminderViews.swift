@@ -74,7 +74,7 @@ struct ReminderArrivalBar: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             if !checked, let task = model.taskLine(arrival.line), !task.task.done {
-                Button {
+                InkButton(variant: .primary) {
                     model.toggleTask(line: arrival.line)
                     withInkAnimation(Tokens.Motion.crossfade) { checked = true }
                     Task {
@@ -82,11 +82,10 @@ struct ReminderArrivalBar: View {
                         if ReminderArrival.shared.current == arrival { ReminderArrival.shared.current = nil }
                     }
                 } label: { KLabel("Done", systemImage: "checkmark") }
-                    .buttonStyle(.inkProminent)
                     .accessibilityIdentifier("reminder.bar.done")
-                Menu {
+                InkMenuButton {
                     ForEach(ReminderLater.allCases) { choice in
-                        Button(choice.title) { later(choice, task: task.task) }
+                        InkMenuItemButton(choice.title) { later(choice, task: task.task) }
                     }
                 } label: {
                     KLabel("Later", systemImage: "clock")
@@ -94,20 +93,18 @@ struct ReminderArrivalBar: View {
                 .buttonStyle(.inkBar)
                 .accessibilityIdentifier("reminder.bar.later")
             }
-            Button(action: onTasks) { KLabel("Tasks", systemImage: "chevron.backward") }
-                .buttonStyle(.inkBar)
+            InkButton(variant: .secondary, action: onTasks) { KLabel("Tasks", systemImage: "chevron.backward") }
                 .accessibilityIdentifier("reminder.bar.tasks")
-            Button { ReminderArrival.shared.current = nil } label: {
+            InkTapArea { ReminderArrival.shared.current = nil } label: {
                 Image(systemName: "xmark").frame(width: 32, height: 32)
             }
-            .buttonStyle(.plain)
             .foregroundStyle(colors.onSurfaceMuted)
             .accessibilityLabel(Text(k: "Close"))
         }
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 8, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong))
         .foregroundStyle(colors.onSurface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reminder.bar")
@@ -167,13 +164,13 @@ struct MissedRemindersSheet: View {
                 }
             }
             HStack(spacing: 0) {
-                Button {
+                InkTapArea {
                     dismiss()
                     onTasks()
                 } label: { Text(k: "Open Tasks").frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget) }
                     .accessibilityIdentifier("missed.openTasks")
                 Divider().frame(height: Tokens.Size.hitTarget)
-                Button { laterAll() } label: {
+                InkTapArea { laterAll() } label: {
                     Text(k: allLater ? "Moved by an hour" : "All later, 1 hour").frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
                 .disabled(allLater || left == 0)
@@ -181,7 +178,6 @@ struct MissedRemindersSheet: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(colors.accent)
-            .buttonStyle(.plain)
             .padding(.vertical, Tokens.Spacing.s1)
         }
         .background(colors.surfaceRaised)
@@ -191,7 +187,7 @@ struct MissedRemindersSheet: View {
     private func row(_ reminder: ReminderEntry) -> some View {
         let done = handled.contains(reminder.taskID)
         return HStack(spacing: Tokens.Spacing.s3) {
-            Button { onOpen(reminder) } label: {
+            InkTapArea { onOpen(reminder) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: TaskText.display(reminder.title))
                         .font(.body)
@@ -204,12 +200,10 @@ struct MissedRemindersSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             if done {
                 Text(k: "Done").font(.footnote.weight(.semibold)).foregroundStyle(colors.success)
             } else {
-                Button { check(reminder) } label: { KLabel("Done", systemImage: "checkmark") }
-                    .buttonStyle(.inkBar)
+                InkButton(variant: .secondary) { check(reminder) } label: { KLabel("Done", systemImage: "checkmark") }
                     .disabled(allLater)
                     .accessibilityLabel(Text(k: "Check off \(TaskText.display(reminder.title))"))
             }

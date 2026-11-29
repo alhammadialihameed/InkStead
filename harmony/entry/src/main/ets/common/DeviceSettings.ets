@@ -255,6 +255,15 @@ export class DeviceSettings {
     AppStorage.setOrCreate('inkstead.readyCard', on);
   }
 
+  /** The phone tab used last ('notes', 'today', …), or '' before any; the phone opens on it next time. */
+  static lastPhoneTab(): string {
+    return DeviceSettings.readString('ui.phone.lastTab');
+  }
+
+  static setLastPhoneTab(id: string): void {
+    DeviceSettings.write('ui.phone.lastTab', id);
+  }
+
   /** The folder of the sample notebook in this tablet's library, or ''. */
   static sampleFolder(): string {
     const store = DeviceSettings.store;
@@ -304,6 +313,24 @@ export class DeviceSettings {
 
   static setBackupFolderUri(uri: string): void {
     DeviceSettings.write('backup.folderUri', uri);
+  }
+
+  /** DOC-16 "Remember my choice" of "Save this web page": 'note' or 'pdf'; '' asks each time. */
+  static webSaveChoice(): string {
+    return DeviceSettings.readString('web.saveAs');
+  }
+
+  static setWebSaveChoice(choice: string): void {
+    DeviceSettings.write('web.saveAs', choice);
+  }
+
+  /** DOC-16: the links kept while offline that this app saved itself (JSON), for a core without savePendingWebPages. */
+  static webPendingDone(): string {
+    return DeviceSettings.readString('web.pendingDone');
+  }
+
+  static setWebPendingDone(json: string): void {
+    DeviceSettings.write('web.pendingDone', json);
   }
 
   static readString(key: string): string {

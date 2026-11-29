@@ -2,6 +2,8 @@
 
 package org.inkstead.app.canvas
 
+import org.inkstead.app.ink.FontNames
+import org.inkstead.inkdesign.InkListRow
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,18 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
+import org.inkstead.app.selection.DeviceTranslator
+import org.inkstead.app.selection.SelectionText
+import org.inkstead.app.selection.SelectionToolCall
+import org.inkstead.app.selection.SelectionToolsHost
+import org.inkstead.app.selection.rememberSelectionMenuLabels
+import org.inkstead.app.selection.selectionTools
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Typing in a text box or table cell (PAG-15, PAG-16). The field holds the raw Markdown; every
@@ -91,6 +104,12 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
     }
     fun apply(r: TextEdits.Result) = set(TextFieldValue(r.text, TextRange(r.selStart, r.selEnd)))
     val shortcuts = canvas.state.prefs.markdownShortcuts
+    // UI-28: Look up, Translate and Search the web in the field's text menu; a translation may replace the
+    // selection, which is the person's own text.
+    var tool by remember(target) { mutableStateOf<SelectionToolCall?>(null) }
+    val toolLabels = rememberSelectionMenuLabels()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SelectionToolsHost(tool, onDone = { tool = null }, onMessage = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() })
     CvCard(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("textBoxEditor"), radius = 18.dp) {
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             // Done stays in view on a narrow phone; the format buttons scroll beside it.
@@ -113,7 +132,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     FontMenu(canvas, target.objectId)
                 }
             }
-                TextButton(onClick = onClose, modifier = Modifier.testTag("textDone")) { Text(stringResource(R.string.done), color = ink.accent) }
+                InkButton(stringResource(R.string.done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("textDone"))
             }
             BasicTextField(
                 value = value,
@@ -134,6 +153,10 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     .border(1.dp, ink.outline, RoundedCornerShape(10.dp))
                     .padding(Spacing.s3)
                     .focusRequester(focus)
+                    .selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+                        val at = value
+                        tool = SelectionToolCall(kind, text) { translated -> set(SelectionText.replaced(at, translated)) }
+                    }
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || o?.kind != ObjectKind.Table || target.cell == null) return@onPreviewKeyEvent false
                         canvas.tableTab(target, back = e.isShiftPressed)
@@ -148,9 +171,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
 private fun FormatButton(text: String, label: Int, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val description = stringResource(label)
-    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
-        Text(text, color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
-    }
+    InkButton(text, onClick, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description })
 }
 
 @Composable
@@ -158,7 +179,7 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
     var menu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Box {
-        TextButton(onClick = { menu = true }, modifier = Modifier.testTag("table.actions")) { Text(stringResource(R.string.cv_table)) }
+        InkButton(stringResource(R.string.cv_table), { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("table.actions"))
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val t = canvas.editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) }
             val (r, c) = t?.indexOf(target.cell) ?: (-1 to -1)
@@ -197,8 +218,8 @@ fun NewTableDialog(rtl: Boolean, onDismiss: () -> Unit, onCreate: (rows: Int, co
                 Stepper(stringResource(R.string.cv_columns), cols, 1..10) { cols = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(rows, cols) }) { Text(stringResource(R.string.cv_insert)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.cv_insert), { onCreate(rows, cols) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -206,9 +227,9 @@ fun NewTableDialog(rtl: Boolean, onDismiss: () -> Unit, onCreate: (rows: Int, co
 fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
-        TextButton(onClick = { onChange((value - 1).coerceIn(range)) }, enabled = value > range.first) { Text("−") }
+        InkButton("−", { onChange((value - 1).coerceIn(range)) }, style = InkButtonStyle.Quiet, enabled = value > range.first)
         Text(value.toString(), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { onChange((value + 1).coerceIn(range)) }, enabled = value < range.last) { Text("+") }
+        InkButton("+", { onChange((value + 1).coerceIn(range)) }, style = InkButtonStyle.Quiet, enabled = value < range.last)
     }
 }
 
@@ -228,34 +249,32 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
             // Scrolls: with many layers (up to 64) the tape option went below the dialog.
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = all, onClick = { all = true })
+                    InkRadio(selected = all, onClick = { all = true })
                     Text(stringResource(R.string.cv_export_all_pages))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = !all, onClick = { all = false })
+                    InkRadio(selected = !all, onClick = { all = false })
                     Text(stringResource(R.string.cv_export_this_page))
                 }
                 if (live.size > 1) {
                     Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
                     live.forEach { l ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
+                            InkCheckbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
                             Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = !tape, onCheckedChange = { tape = !it })
+                    InkCheckbox(checked = !tape, onCheckedChange = { tape = !it })
                     Text(stringResource(R.string.cv_export_hide_tape))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, enabled = chosen.isNotEmpty() || live.size <= 1) {
-                Text(stringResource(R.string.cv_export))
-            }
+            InkButton(stringResource(R.string.cv_export), { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, style = InkButtonStyle.Quiet, enabled = chosen.isNotEmpty() || live.size <= 1)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -272,19 +291,13 @@ fun StickersSheet(canvas: CanvasController, lang: String, onPick: (StickerPack, 
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_stickers), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                TextButton(onClick = onImportPack) { Text(stringResource(R.string.cv_import_pack)) }
-                IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+                InkButton(stringResource(R.string.cv_import_pack), onImportPack, style = InkButtonStyle.Quiet)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 packs.forEach { p -> CvChip(p.name, p.id == pack?.id, { pack = p }) }
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.cv_search_stickers)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            InkTextField(query, { query = it }, stringResource(R.string.cv_search_stickers), modifier = Modifier.fillMaxWidth(), showLabel = false)
             if (stickers.isEmpty()) {
                 Text(stringResource(R.string.cv_no_stickers), color = ink.onSurfaceMuted, modifier = Modifier.padding(Spacing.s3))
             } else {
@@ -363,11 +376,12 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
                             val r = xs.endInclusive * size.width
                             val t = ys.start * size.height
                             val b = ys.endInclusive * size.height
-                            val dim = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)
-                            drawRect(dim, size = androidx.compose.ui.geometry.Size(size.width, t))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, size.height - b))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l, b - t))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size(size.width - r, b - t))
+                            // Outside the crop the picture is dimmed: the ink palette's black at 45 %.
+                            val dim = org.inkstead.app.design.InkTokens.Ink.inkBlack
+                            drawRect(dim, size = androidx.compose.ui.geometry.Size(size.width, t), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, size.height - b), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l, b - t), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size(size.width - r, b - t), alpha = 0.45f)
                             drawRect(
                                 ink.accent,
                                 topLeft = androidx.compose.ui.geometry.Offset(l, t),
@@ -391,16 +405,16 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
                     valueRange = 0f..1f,
                     modifier = Modifier.testTag("cropY"),
                 )
-                TextButton(onClick = { xs = 0f..1f; ys = 0f..1f }) { Text(stringResource(R.string.cv_crop_reset)) }
+                InkButton(stringResource(R.string.cv_crop_reset), { xs = 0f..1f; ys = 0f..1f }, style = InkButtonStyle.Quiet)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.cv_apply), {
                 canvas.cropImage(objectId, listOf(xs.start, ys.start, xs.endInclusive - xs.start, ys.endInclusive - ys.start))
                 onDismiss()
-            }) { Text(stringResource(R.string.cv_apply)) }
+            }, style = InkButtonStyle.Quiet)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -425,35 +439,27 @@ fun LinkPrompt(
         title = { Text(stringResource(R.string.cv_link_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.cv_link_hint)) },
-                    modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
-                )
+                InkTextField(text, { text = it }, stringResource(R.string.cv_link_hint), modifier = Modifier.fillMaxWidth().testTag("textPrompt"), showLabel = false)
                 if (pages.size > 1) {
                     Text(stringResource(R.string.cv_link_pages), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
                     Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                         pages.forEach { page ->
                             val label = stringResource(R.string.cv_page_n, page.index + 1) + (page.plannerDate?.let { "  $it" } ?: "")
-                            TextButton(
-                                onClick = {
-                                    // The same form as a wikilink to a page (`[[Notebook.ink#p-...]]`), so it survives renames.
-                                    onConfirm(if (notebookPath.isNotEmpty()) "[[$notebookPath#${page.id}]]" else "#page=${page.id}")
-                                },
+                            InkListRow(
+                                label,
+                                modifier = Modifier.testTag("linkPage-${page.index + 1}"),
+                                selected = page.id == currentPageId,
                                 enabled = page.id != currentPageId,
-                                modifier = Modifier.fillMaxWidth().testTag("linkPage-${page.index + 1}"),
-                            ) {
-                                Text(label, modifier = Modifier.fillMaxWidth(), color = if (page.id != currentPageId) ink.onSurface else ink.onSurfaceMuted)
-                            }
+                                // The same form as a wikilink to a page (`[[Notebook.ink#p-...]]`), so it survives renames.
+                                onClick = { onConfirm(if (notebookPath.isNotEmpty()) "[[$notebookPath#${page.id}]]" else "#page=${page.id}") },
+                            )
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(linkTargetOf(text)) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onConfirm(linkTargetOf(text)) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank()) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -463,39 +469,85 @@ fun linkTargetOf(typed: String): String {
     return if (t.startsWith("www.", ignoreCase = true) && ' ' !in t) "https://$t" else t
 }
 
-/** The text box fonts (PAG-15) as stored in `style.font`, with their names; the same ids as on iPad. */
+/**
+ * The text box fonts (PAG-15) as stored in `style.font`, with their names; the same ids as on iPad.
+ * Older notes may say `mono` or `caveat`: read them through [FontNames.of] (UI-27).
+ */
 val TextBoxFonts: List<Pair<String, Int>> = listOf(
     "system" to R.string.cv_font_system,
     "serif" to R.string.cv_font_serif,
-    "mono" to R.string.cv_font_mono,
-    "caveat" to R.string.cv_font_handwriting,
+    "monospace" to R.string.cv_font_mono,
+    "handwriting" to R.string.cv_font_handwriting,
     "naskh" to R.string.cv_font_naskh,
     "sans-arabic" to R.string.cv_font_sans_arabic,
 )
 
-/** The font of the text box being edited (PAG-15). */
+/**
+ * The font of the text box being edited (PAG-15, UI-27 f2-m12): the built-in fonts, the fonts this
+ * library keeps, and More fonts… (the catalog). The pick goes into the box's style as one step.
+ */
 @Composable
 private fun FontMenu(canvas: CanvasController, objectId: String) {
-    val ink = LocalInkColors.current
+    val repository = org.inkstead.app.editor.LocalInkRepository.current
     var menu by remember { mutableStateOf(false) }
-    val style = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json)["style"] as? Map<*, *> }.getOrNull() }
-    var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f ?: "system" }) }
-    val description = stringResource(R.string.cv_font)
-    Box {
-        TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont")) {
-            Text(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
-        }
-        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            TextBoxFonts.forEach { (id, name) ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(name)) },
-                    onClick = {
-                        menu = false
-                        current = id
-                        canvas.updateObject(objectId, "style" to linkedMapOf("font" to id))
-                    },
-                )
-            }
+    var more by remember { mutableStateOf(false) }
+    val fields = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json) }.getOrNull() }
+    val style = fields?.get("style") as? Map<*, *>
+    var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f?.let(FontNames::of) ?: "system" }) }
+    var kept by remember { mutableStateOf<List<org.inkstead.app.ink.KeptFont>>(emptyList()) }
+    LaunchedEffect(menu) {
+        if (menu && repository != null) {
+            kept = org.inkstead.app.fonts.FontChoices.keptByName(
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { repository.library.keptFonts() }.getOrDefault(emptyList()) },
+            )
+            org.inkstead.app.ink.CatalogFonts.keep(kept)
         }
     }
+    val builtIn = TextBoxFonts.map { (id, name) -> id to org.inkstead.inkdesign.InkFont(stringResource(name), builtInFamily(id)) }
+    val downloaded = kept.map { it.id to org.inkstead.inkdesign.InkFont(it.name, org.inkstead.app.fonts.keptFamily(it.id)) }
+    val currentName = (builtIn + downloaded).firstOrNull { it.first == current }?.second?.name
+        ?: org.inkstead.app.ink.CatalogFonts.nameOf(current)
+        ?: stringResource(R.string.cv_font_system)
+    fun pick(id: String) {
+        menu = false
+        more = false
+        current = id
+        canvas.updateObject(objectId, "style" to linkedMapOf("font" to id))
+    }
+    val description = stringResource(R.string.cv_font)
+    Box {
+        InkButton(currentName, { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont"))
+        org.inkstead.inkdesign.InkFontMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            builtIn = builtIn.map { it.second },
+            downloaded = downloaded.map { it.second },
+            current = currentName,
+            onChoose = { font -> (builtIn + downloaded).firstOrNull { it.second === font }?.first?.let(::pick) },
+            moreLabel = stringResource(R.string.fonts_more_ellipsis),
+            onMore = {
+                menu = false
+                more = true
+            },
+            modifier = Modifier.testTag("textFontMenu"),
+        )
+    }
+    if (more && repository != null) {
+        org.inkstead.app.fonts.MoreFontsSheet(
+            library = repository.library,
+            preview = org.inkstead.app.fonts.FontChoices.firstLine(fields?.get("md") as? String ?: ""),
+            onPick = ::pick,
+            onDismiss = { more = false },
+        )
+    }
+}
+
+/** How a built-in text box font looks in the menu (the canvas draws it with [org.inkstead.app.editor.CanvasPainter.typefaceOf]). */
+private fun builtInFamily(id: String): androidx.compose.ui.text.font.FontFamily = when (id) {
+    "serif" -> androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.inkstead_text_regular))
+    "monospace" -> androidx.compose.ui.text.font.FontFamily.Monospace
+    "handwriting" -> androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.caveat_medium))
+    "naskh" -> androidx.compose.ui.text.font.FontFamily.Serif
+    "sans-arabic" -> androidx.compose.ui.text.font.FontFamily.SansSerif
+    else -> androidx.compose.ui.text.font.FontFamily.Default
 }

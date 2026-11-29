@@ -23,6 +23,8 @@ import {
   emptyWorkspace,
   floatTab,
   openBeside,
+  paneBreakpoint,
+  PaneSlot,
   pipIndex,
   PipFrame,
   pipToFront,
@@ -32,6 +34,14 @@ import {
   unfloat
 } from './WorkspaceModel';
 import { inkContextMenu } from '../design/SheetStyle';
+import {
+  InkDocumentTab,
+  InkDocumentTabsLook,
+  InkFloatingWindowLook,
+  InkSplitDivider,
+  InkSplitViewLook,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Width of the divider between the panes (the grip is drawn in its middle). */
 const DIVIDER_W = 12;
@@ -89,7 +99,8 @@ function chipOf(api: LibraryApi, path: string): TabChip {
 export struct WorkspaceView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @Prop @Watch('onTabs') workspace: Workspace = emptyWorkspace();
   @Prop @Watch('onHint') hint: OpenHint = new OpenHint('', -1, '', 0);
   onChange: (w: Workspace) => void = () => {
@@ -101,6 +112,9 @@ export struct WorkspaceView {
   onOpenPath: (path: string, pageId: string, line: number) => void = () => {
   };
   onOpenTag: (tag: string) => void = () => {
+  };
+  /** Study now from a notebook's Make cards from this note. */
+  onOpenStudy: () => void = () => {
   };
   onRenamed: (from: string, to: string) => void = () => {
   };
@@ -150,14 +164,14 @@ export struct WorkspaceView {
       Stack({ alignContent: Alignment.TopStart }) {
         Row() {
           Stack() {
-            this.paneSlot(this.workspace.active)
+            this.paneSlot(this.workspace.active, this.splitOn() ? 'leading' : 'single')
           }
           .width(this.splitOn() ? this.leadingWidth() : '100%')
           .height('100%')
           if (this.splitOn()) {
             this.divider()
             Stack() {
-              this.paneSlot(splitIndex(this.workspace))
+              this.paneSlot(splitIndex(this.workspace), 'trailing')
             }
             .layoutWeight(1)
             .height('100%')
@@ -213,77 +227,41 @@ export struct WorkspaceView {
     .width('100%')
     .height(Size.hitTarget)
     .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .backgroundColor(this.c().surfaceSunken)
-    .border({ width: { bottom: 1 }, color: this.c().outline })
+    .backgroundColor(InkDocumentTabsLook.of(this.c()).strip)
+    .border({ width: { bottom: 1 }, color: InkSplitViewLook.of(this.c()).edge })
   }
 
   @Builder
   stripButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
-    }
-    .width(Size.hitTarget - 4)
-    .height(Size.hitTarget - 4)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
   chip(chip: TabChip, i: number) {
-    Row({ space: Spacing.s1 }) {
-      InkIcon({
-        path: chip.icon,
-        color: i === this.workspace.active ? this.c().onAccentContainer : this.c().onSurfaceMuted,
-        iconSize: 16
-      })
-      Text(this.label(chip))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(i === this.workspace.active ? FontWeights.title : FontWeights.callout)
-        .fontColor(i === this.workspace.active ? this.c().onAccentContainer : this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .flexShrink(1)
-      if (this.splitOn() && i === splitIndex(this.workspace)) {
-        // The tab in the trailing pane.
-        InkIcon({ path: IconPaths.pages, color: this.c().accent, iconSize: 14 })
-          .accessibilityText($r('app.string.tabs_beside'))
-      }
-      if (this.pipOn() && i === pipIndex(this.workspace)) {
-        InkIcon({ path: IconPaths.pin, color: this.c().accent, iconSize: 14 })
-          .accessibilityText($r('app.string.tabs_floating'))
-      }
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 14 })
-      }
-      .width(24)
-      .height(24)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: -12, y: -12, width: 48, height: 48 })
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.tabs_close_named', this.label(chip)))
-      .id(`tabClose-${i}`)
-      .onClick(() => this.change(closeTab(this.workspace, i)))
-    }
-    .height(Size.hitTarget - 8)
-    .constraintSize({ maxWidth: CHIP_MAX_W })
-    .padding({ left: Spacing.s2, right: Spacing.s1 })
-    .borderRadius(Radius.m)
-    .backgroundColor(i === this.workspace.active ? this.c().accentContainer : this.c().surface)
-    .border({
-      width: 1,
-      color: this.splitOn() && i === splitIndex(this.workspace) ? this.c().accent : this.c().outline
+    InkDocumentTab({
+      icon: chip.icon,
+      label: this.label(chip),
+      open: i === this.workspace.active,
+      // The tab in the trailing pane, or the floating one.
+      badge: this.splitOn() && i === splitIndex(this.workspace) ? IconPaths.pages :
+        (this.pipOn() && i === pipIndex(this.workspace) ? IconPaths.pin : ''),
+      badgeLabel: this.splitOn() && i === splitIndex(this.workspace) ? $r('app.string.tabs_beside') :
+        $r('app.string.tabs_floating'),
+      closeLabel: $r('app.string.tabs_close_named', this.label(chip)),
+      // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
+      hint: $r('app.string.a11y_tab_actions'),
+      maxWidth: CHIP_MAX_W,
+      controlId: `tab-${i}`,
+      onOpen: () => this.change(activateTab(this.workspace, i)),
+      onClose: () => this.change(closeTab(this.workspace, i))
     })
-    // Tool select (design/motion.md): the open tab's background fades in, as on the tool tray.
-    .animation(InkMotion.param(Motion.select))
-    .onClick(() => this.change(activateTab(this.workspace, i)))
-    .bindContextMenu(this.tabMenu(i), ResponseType.LongPress, inkContextMenu())
-    .bindContextMenu(this.tabMenu(i), ResponseType.RightClick, inkContextMenu())
-    .accessibilityText(this.label(chip))
-    // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
-    .accessibilityDescription($r('app.string.a11y_tab_actions'))
-    .id(`tab-${i}`)
+      .bindContextMenu(this.tabMenu(i), ResponseType.LongPress, inkContextMenu())
+      .bindContextMenu(this.tabMenu(i), ResponseType.RightClick, inkContextMenu())
   }
 
   @Builder
@@ -314,40 +292,45 @@ export struct WorkspaceView {
   // The panes
 
   @Builder
-  paneSlot(index: number) {
-    // A new key makes a new editor: another tab, or the same tab asked to go to another place.
-    ForEach(this.paneKeys(index), (key: string) => {
-      this.pane(index)
-    }, (key: string) => key)
+  paneSlot(index: number, slot: PaneSlot) {
+    // A side of a split view waits for the workspace's width, so its editor starts in its own layout rather than
+    // the window's for one frame.
+    if (slot === 'single' || slot === 'pip' || this.areaW > 0) {
+      // A new key makes a new editor: another tab, or the same tab asked to go to another place.
+      ForEach(this.paneKeys(index), (key: string) => {
+        this.pane(index, slot)
+      }, (key: string) => key)
+    }
   }
 
   @Builder
-  pane(index: number) {
+  pane(index: number, slot: PaneSlot) {
     TabPane({
       path: this.pathAt(index),
+      // HDS sizes: the editor lays itself out by its pane (each side of a split, the floating window as a phone).
+      // By the saved ratio, not the one being dragged: the layout changes once, when the divider is let go, and
+      // an open panel doesn't turn into a sheet under the finger.
+      paneBreakpoint: paneBreakpoint(slot, this.areaW, Number(this.workspace.splitRatio), DIVIDER_W),
       page: this.hint.path === this.pathAt(index) ? this.hint.page : '',
       line: this.hint.path === this.pathAt(index) ? this.hint.line : -1,
       onClose: () => this.closePath(this.pathAt(index)),
       onOpenPath: (path: string, pageId: string, line: number) => this.onOpenPath(path, pageId, line),
       onOpenTag: (tag: string) => this.onOpenTag(tag),
+      onOpenStudy: () => this.onOpenStudy(),
       onRenamed: (path: string) => this.onRenamed(this.pathAt(index), path)
     })
   }
 
   @Builder
   divider() {
-    Stack() {
-      Column()
-        .width(4)
-        .height(48)
-        .borderRadius(Radius.full)
-        .backgroundColor(this.dragRatio >= 0 ? this.c().accent : this.c().outlineStrong)
-    }
-    .width(DIVIDER_W)
-    .height('100%')
-    .backgroundColor(this.c().surfaceSunken)
-    .accessibilityText($r('app.string.tabs_divider'))
-    .id('tabsDivider')
+    InkSplitDivider({
+      dragging: this.dragRatio >= 0,
+      dividerWidth: DIVIDER_W,
+      label: $r('app.string.tabs_divider'),
+      percent: 100 * (this.dragRatio >= 0 ? this.dragRatio : clampRatio(Number(this.workspace.splitRatio))),
+      controlId: 'tabsDivider',
+      onStep: (direction: number) => this.stepDivider(direction)
+    })
     .gesture(
       PanGesture({ direction: PanDirection.Horizontal, distance: 1 })
         .onActionStart(() => {
@@ -373,7 +356,7 @@ export struct WorkspaceView {
         Text(this.chipName(pipIndex(this.workspace)))
           .fontSize(TypeSize.footnote)
           .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
+          .fontColor(InkFloatingWindowLook.of(this.c()).title)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -385,7 +368,8 @@ export struct WorkspaceView {
       .width('100%')
       .height(PIP_TITLE_H)
       .padding({ left: Spacing.s3, right: Spacing.s1 })
-      .backgroundColor(this.c().surfaceSunken)
+      .backgroundColor(InkFloatingWindowLook.of(this.c()).fill)
+      .border({ width: { bottom: 1 }, color: InkFloatingWindowLook.of(this.c()).grab })
       .id('pipTitle')
       .gesture(
         PanGesture({ distance: 1 })
@@ -398,17 +382,18 @@ export struct WorkspaceView {
           })
       )
       Stack({ alignContent: Alignment.BottomEnd }) {
-        this.paneSlot(pipIndex(this.workspace))
+        this.paneSlot(pipIndex(this.workspace), 'pip')
         // The resize handle in the corner.
         Stack() {
           Column()
             .width(14)
             .height(14)
             .borderRadius({ bottomRight: 4 })
-            .border({ width: { right: 3, bottom: 3 }, color: this.c().outlineStrong })
+            .border({ width: { right: 3, bottom: 3 }, color: InkFloatingWindowLook.of(this.c()).corner })
         }
         .width(Size.hitTarget - 12)
         .height(Size.hitTarget - 12)
+        .responseRegion({ x: -6, y: -6, width: Size.hitTarget, height: Size.hitTarget })
         .align(Alignment.Center)
         .accessibilityText($r('app.string.tabs_resize_window'))
         .id('pipResize')
@@ -431,8 +416,9 @@ export struct WorkspaceView {
     .position({ x: this.pip.x, y: this.pip.y })
     .borderRadius(Radius.l)
     .clip(true)
-    .border({ width: 1, color: this.c().outline })
-    .backgroundColor(this.c().surface)
+    // Floating window (group 2): its fill and its 3:1 edge over the tabs under it.
+    .border({ width: 1, color: InkFloatingWindowLook.of(this.c()).edge })
+    .backgroundColor(InkFloatingWindowLook.of(this.c()).fill)
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
     .id('pipWindow')
@@ -456,6 +442,13 @@ export struct WorkspaceView {
       this.pip = defaultPipFrame(this.areaW, this.areaH, this.layoutRtl);
     }
     this.change(floatTab(this.workspace, i));
+  }
+
+  /** An arrow key on the divider: 5 % at a time, toward the side the arrow points to on screen. */
+  private stepDivider(direction: number): void {
+    const step = (this.layoutRtl ? 0 - direction : direction) * 0.05;
+    this.dragRatio = clampRatio(clampRatio(Number(this.workspace.splitRatio)) + step);
+    this.endDividerDrag();
   }
 
   private endDividerDrag(): void {

@@ -12,7 +12,7 @@ import {
   PLANNER_WEEK_STARTS, plannerPageCount, plannerProblem, togglePageKind
 } from './PlannerModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField } from 'inkdesign';
 
 // The planner builder (PAG-22, LRN-15): range, page kinds, week start, Hijri dates and style. The core
 // generates the notebook with computed templates; this sheet only collects the spec.
@@ -39,12 +39,15 @@ export struct PlannerBuilder {
       SheetHeader({ title: $r('app.string.planner_new'), onClose: () => this.onClose() })
       Scroll() {
         Column({ space: Spacing.s3 }) {
-          TextInput({ text: this.spec.title, placeholder: $r('app.string.planner_title') })
-            .editMenuOptions(aiTextMenu())
-            .onChange((t: string) => {
+          InkTextField({
+            value: this.spec.title,
+            placeholder: $r('app.string.planner_title'),
+            editMenu: aiTextMenu(),
+            onValue: (t: string) => {
               this.spec.title = t;
               this.v++;
-            })
+            }
+          })
 
           this.label($r('app.string.planner_range'))
           Row({ space: Spacing.s2 }) {
@@ -109,13 +112,15 @@ export struct PlannerBuilder {
       .layoutWeight(1)
       .scrollBar(BarState.Off)
 
-      Button($r('app.string.planner_create'))
+      InkButton({
+        label: $r('app.string.planner_create'),
+        variant: InkButtonVariant.PRIMARY,
+        available: this.problem(this.v).length === 0,
+        fill: true,
+        onTap: () => this.onCreate(this.spec)
+      })
         .width('100%')
-        .height(Size.hitTarget)
-        .enabled(this.problem(this.v).length === 0)
-        .onClick(() => this.onCreate(this.spec))
         .margin({ bottom: Spacing.s4 })
-        .padding({ left: Spacing.s4, right: Spacing.s4 })
     }
     .width('100%')
     .height('100%')
@@ -141,29 +146,33 @@ export struct PlannerBuilder {
       .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().accent : this.c().surface)
-      .border({ width: 1, color: on ? this.c().accent : this.c().outline })
+      .border({ width: 1, color: on ? this.c().accent : this.c().outlineStrong })
       .onClick(action)
   }
 
   @Builder
   monthStepper(start: boolean) {
     Row({ space: Spacing.s1 }) {
-      Button('‹', { type: ButtonType.Circle })
+      InkButton({
+        label: '‹',
+        variant: InkButtonVariant.PRIMARY,
+        onTap: () => this.step(start, -1)
+      })
         .width(32)
-        .height(32)
         .responseRegion(touchArea(32, 32))
-        .onClick(() => this.step(start, -1))
       Text(this.monthText(this.v, start))
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .direction(Direction.Ltr)
         .constraintSize({ minWidth: 72 })
         .textAlign(TextAlign.Center)
-      Button('›', { type: ButtonType.Circle })
+      InkButton({
+        label: '›',
+        variant: InkButtonVariant.PRIMARY,
+        onTap: () => this.step(start, 1)
+      })
         .width(32)
-        .height(32)
         .responseRegion(touchArea(32, 32))
-        .onClick(() => this.step(start, 1))
     }
     .direction(Direction.Ltr)
   }

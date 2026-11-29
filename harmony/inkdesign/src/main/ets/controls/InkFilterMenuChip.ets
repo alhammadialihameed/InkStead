@@ -80,6 +80,8 @@ export struct InkFilterMenuChip {
   @Prop values: InkFilterValue[] = [];
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  /** The id of the chip's button, for tests; its clear button gets `-clear` after it. */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   @State open: boolean = false;
   onToggle: (index: number, checked: boolean) => void = () => {};
@@ -112,6 +114,7 @@ export struct InkFilterMenuChip {
       .enabled(this.available)
       .accessibilityText(this.spoken())
       .accessibilityDescription($r('app.string.ink_filter_menu'))
+      .id(this.controlId)
       .bindMenu(this.open, this.menu(), {
         onAppear: () => {
           this.open = true;
@@ -138,6 +141,7 @@ export struct InkFilterMenuChip {
         .backgroundColor('#00000000')
         .enabled(this.available)
         .accessibilityText($r('app.string.ink_filter_clear'))
+        .id(this.controlId.length > 0 ? `${this.controlId}-clear` : '')
         .onClick(() => this.onClear())
       }
     }

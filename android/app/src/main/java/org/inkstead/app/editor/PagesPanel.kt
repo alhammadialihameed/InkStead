@@ -112,12 +112,12 @@ fun PagesPanel(
 ) {
     val ink = LocalInkColors.current
     val groups = remember(state.pages, headings) { PageGroups.group(state.pages, headings) }
-    var asList by rememberSaveable { mutableStateOf(false) }
     val pages = PanelExtra(R.string.tab_pages) {
         Column {
-            PagesHeader(state.pages.size, grouped = groups != null, asList = asList, onToggle = { asList = !asList }, onOverview = actions.onOverview)
+            PagesHeader(state.pages.size, grouped = groups != null, onOverview = actions.onOverview)
             Box(Modifier.weight(1f)) {
-                if (asList) PageList(state, actions, state.pages, headings) else PageGrid(state, actions, groups)
+                // One way to see the pages, the grid (Ali 2026-11-26, A2: no grid/list switch).
+                PageGrid(state, actions, groups)
             }
             // Deleted pages wait at the end of the overview for 30 days (PAG-08).
             val restore = actions.onRestore
@@ -281,9 +281,9 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
     }
 }
 
-/** "48 pages, grouped by your headings" (or "4 pages") and the grid or list button (flow 2, Pages A1). */
+/** "48 pages, grouped by your headings" (or "4 pages") and Overview (flow 2, Pages A1). */
 @Composable
-private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle: () -> Unit, onOverview: (() -> Unit)? = null) {
+private fun PagesHeader(count: Int, grouped: Boolean, onOverview: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -295,14 +295,6 @@ private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle:
             color = ink.onSurfaceMuted,
             modifier = Modifier.weight(1f).testTag("pagesSummary"),
         )
-        androidx.compose.material3.IconButton(onClick = onToggle, modifier = Modifier.testTag("pagesViewToggle")) {
-            Icon(
-                painterResource(if (asList) R.drawable.ic_grid else R.drawable.ic_list),
-                contentDescription = stringResource(if (asList) R.string.view_as_grid else R.string.view_as_list),
-                tint = ink.onSurface,
-                modifier = Modifier.size(20.dp),
-            )
-        }
         if (onOverview != null) {
             androidx.compose.material3.IconButton(onClick = onOverview, modifier = Modifier.testTag("pagesOverview")) {
                 Icon(
@@ -365,49 +357,6 @@ private fun PageGrid(state: EditorState, actions: PageActions, groups: List<Page
     }
 }
 
-/** The list view: a small page, its number and the heading it sits under. */
-@Composable
-private fun PageList(state: EditorState, actions: PageActions, pages: List<PageSummary>, headings: List<org.inkstead.app.ink.OutlineItem>) {
-    val ink = LocalInkColors.current
-    LazyColumn(contentPadding = PaddingValues(horizontal = Spacing.s3, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-        itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
-            val current = index == state.currentIndex
-            val label = stringResource(R.string.page_number, index + 1)
-            val heading = remember(pages, headings, index) { PageGroups.headingOf(index, pages, headings) }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (current) ink.surfaceRaised else ink.surface)
-                    .clickable { actions.onOpen(index) }
-                    .semantics(mergeDescendants = true) { selected = current }
-                    .padding(Spacing.s2)
-                    .testTag("pageRow-$index"),
-            ) {
-                Box {
-                    PageThumbnail(
-                        page = page,
-                        version = state.savedVersions[page.id] ?: 0,
-                        paperColor = state.papers[page.id]?.color.orEmpty(),
-                        loadSvg = actions.loadSvg,
-                        assetFile = actions.assetFile,
-                        modifier = Modifier
-                            .width(44.dp)
-                            .aspectRatio(page.turn.width / page.turn.height)
-                            .clip(RoundedCornerShape(3.dp))
-                            .border(if (current) 2.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(3.dp)),
-                    )
-                    if (page.bookmarked) Ribbon(Modifier.align(Alignment.TopEnd).padding(end = 3.dp), small = true)
-                }
-                Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, color = if (current) ink.accent else ink.onSurface)
-                    heading?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1) }
-                }
-            }
-        }
-    }
-}
 
 /** The bookmark ribbon over a page's top edge (flow 2, Pages A1); bookmarks have one color, red. */
 @Composable
@@ -479,7 +428,7 @@ internal fun canDeletePage(pages: Int): Boolean = pages > 1
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
-    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
+    if (org.inkstead.app.ui.currentWidthClass().isCompact) {
         if (!expanded) return
         org.inkstead.app.design.InkBottomSheet(
             onDismissRequest = onDismiss,
@@ -569,6 +518,8 @@ private fun BookmarkList(state: EditorState, actions: PageActions, headings: Lis
                     .heightIn(min = Size.hitTarget)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) ink.surfaceRaised else ink.surface)
+                    // Phase 5 (M3 sizes, 5.6): the current page's bookmark has the list's accent edge.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink), RoundedCornerShape(10.dp)) else Modifier)
                     .clickable { actions.onOpen(index) }
                     .padding(horizontal = Spacing.s3),
             ) {

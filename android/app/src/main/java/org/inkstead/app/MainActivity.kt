@@ -63,6 +63,10 @@ class MainActivity : AppCompatActivity() {
         // Debug builds: performance runs (docs/perf/measuring.md).
         if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getBooleanExtra("demo.perf", false) == true) org.inkstead.app.perf.PerfDemo.requested = true
         if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && savedInstanceState == null && intent?.getBooleanExtra("perf.frames", false) == true) org.inkstead.app.perf.PerfFrames.attach(window)
+        // How the tray fits a narrow window: more (the default) or scroll, to compare (M3 sizes).
+        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getStringExtra("tray.narrowMode") == "scroll") org.inkstead.app.editor.TrayNarrowMode.current = org.inkstead.app.editor.TrayNarrowMode.Scroll
+        // Phase 5: measure before the player throttle in the same build.
+        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getBooleanExtra("perf.playerEveryFrame", false) == true) org.inkstead.app.audio.PlayerReaders.throttle = false
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("touch.record", false) == true) {
             org.inkstead.app.editor.PageTouches.recordTo = java.io.File(filesDir, "Touch recordings").path
         }
@@ -80,7 +84,10 @@ class MainActivity : AppCompatActivity() {
             }
             val tint = rememberComfortTint(display, resumed = resumed)
             // Flow 8: Reduce motion on top of the system's "Remove animations".
-            SideEffect { org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion }
+            SideEffect {
+                org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion
+                org.inkstead.app.display.EinkMotion.always = settings.reduceMotionOff
+            }
             // Flow 8: Text size, the app's percent on top of the system's font size.
             val density = LocalDensity.current
             val scaled = remember(density, settings.textScale) {

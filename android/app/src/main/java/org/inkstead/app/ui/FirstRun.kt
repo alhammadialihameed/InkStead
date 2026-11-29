@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkButton
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -32,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.inkdesign.InkIconButton
 
 /** How the first run ends: the library opens, maybe with a settings page on top. */
 enum class FirstRunEnd { Library, Folder, Pair, Sync }
@@ -112,9 +114,7 @@ fun FirstRun(
             modifier = Modifier.fillMaxWidth().height(Size.toolbarHeight).padding(horizontal = Spacing.s1),
         ) {
             if (step != FirstRunStep.Welcome) {
-                IconButton(onClick = ::back, modifier = Modifier.testTag("onboardingBack")) {
-                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("onboardingBack"), tint = ink.onSurface)
             } else {
                 Spacer(Modifier.width(Spacing.s3))
             }
@@ -126,17 +126,13 @@ fun FirstRun(
                 modifier = Modifier.weight(1f).testTag("onboardingStep"),
             )
             if (FirstRunSteps.canSkip(step)) {
-                TextButton(
-                    onClick = { if (step == FirstRunStep.Hand) afterHand() else onFinish(FirstRunEnd.Library) },
+                // Flow 7: the sync step says "Not now", as in the prototype.
+                InkButton(
+                    stringResource(if (step == FirstRunStep.Sync) R.string.onb_not_now else R.string.onb_skip),
+                    { if (step == FirstRunStep.Hand) afterHand() else onFinish(FirstRunEnd.Library) },
+                    style = InkButtonStyle.Quiet,
                     modifier = Modifier.heightIn(min = Size.hitTarget).testTag("onboardingSkip"),
-                ) {
-                    // Flow 7: the sync step says "Not now", as in the prototype.
-                    Text(
-                        stringResource(if (step == FirstRunStep.Sync) R.string.onb_not_now else R.string.onb_skip),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = ink.accent,
-                    )
-                }
+                )
             }
         }
         Column(

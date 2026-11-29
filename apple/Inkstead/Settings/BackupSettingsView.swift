@@ -21,6 +21,8 @@ struct BackupSettingsView: View {
     @State private var confirmsDisconnect = false
     @State private var sheet: Sheet?
     @State private var picksFolder = false
+    /// Export the whole library (flow 8, export-library): the library's exporter.
+    @State private var exchange = ExchangeController()
 
     /// Choosing the password for encrypted notes, then its recovery code.
     private enum Sheet: Identifiable {
@@ -44,6 +46,7 @@ struct BackupSettingsView: View {
                 encryptSection
                 if config.isFolder { folderSection }
                 restoreSection
+                exportSection
                 disconnectSection
                 // Flow 8: the core's default is a backup every day; encryption
                 // stays as it is, so no backup becomes readable by accident.
@@ -52,29 +55,32 @@ struct BackupSettingsView: View {
                     RestoreDefaultsButton(group: .backup) { setFrequency(.daily) }
                 }
             } else {
+                noBackupSection
                 introSection
                 WebDavSignInForm(confirmTitle: "Connect", isBusy: isConnecting, error: message, onSignedIn: connect)
                 folderSection
+                exportSection
             }
         }
+        .background { ExchangeHost(controller: exchange) }
         .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { choosePicked(url) }
         }
-        .navigationTitle(Text("Backup"))
-        .navigationBarTitleDisplayMode(.inline)
+        // The group's name and its large title, as the other groups.
+        .navigationTitle(Text(verbatim: SettingsGroup.backup.title))
         .onAppear(perform: reload)
         .onChange(of: scheduler.revision) { reload() }
         .onChange(of: store.revision) { reload() }
-        .confirmationDialog(
+        // The Dialog element, destructive: Cancel first.
+        .inkAlert(
             config.isFolder ? Text("Stop backing up to this folder?") : Text("Disconnect from the server?"),
             isPresented: $confirmsDisconnect,
-            titleVisibility: .visible
-        ) {
-            Button("Disconnect", role: .destructive, action: disconnect)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay.")
-        }
+            message: config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(config.isFolder ? Text("Stop backing up") : Text("Disconnect"), role: .destructive, action: disconnect),
+            ]
+        )
         .sheet(item: $sheet) { sheet in
             if let backend = store.backend {
                 switch sheet {
@@ -147,14 +153,14 @@ struct BackupSettingsView: View {
     private var folderSection: some View {
         Section {
             if let iCloud = BackupFolder.iCloudDrive {
-                Button {
+                InkButton(variant: .quiet) {
                     chooseFolder(iCloud, label: "iCloud Drive", picked: nil)
                 } label: {
                     Label("iCloud Drive", systemImage: "icloud")
                 }
                 .accessibilityIdentifier("backup.folder.iCloud")
             }
-            Button {
+            InkButton(variant: .quiet) {
                 picksFolder = true
             } label: {
                 Label(config.isFolder ? "Choose another folder" : "Choose a folder", systemImage: "folder")
@@ -205,7 +211,7 @@ struct BackupSettingsView: View {
                 Image(systemName: config.isFolder ? "folder" : "server.rack")
             }
             .accessibilityIdentifier("backup.server")
-            Button {
+            InkButton(variant: .quiet) {
                 Task { message = await scheduler.backUp() }
             } label: {
                 HStack {
@@ -239,7 +245,7 @@ struct BackupSettingsView: View {
 
     private var scheduleSection: some View {
         Section {
-            Picker(selection: Binding(get: { config.frequency }, set: setFrequency)) {
+            InkPicker(selection: Binding(get: { config.frequency }, set: setFrequency)) {
                 ForEach(BackupFrequency.allCases) { frequency in
                     Text(verbatim: frequency.title).tag(frequency)
                 }
@@ -265,7 +271,7 @@ struct BackupSettingsView: View {
 
     private var encryptSection: some View {
         Section {
-            Toggle(isOn: Binding(get: { config.encrypt }, set: setEncrypt)) {
+            InkToggle(isOn: Binding(get: { config.encrypt }, set: setEncrypt)) {
                 Label("Encrypt backup", systemImage: "lock")
             }
             .accessibilityIdentifier("backup.encrypt")
@@ -296,7 +302,7 @@ struct BackupSettingsView: View {
     private var restoreSection: some View {
         Section {
             NavigationLink {
-                BackupRestoreView(config: config)
+                BackupRestoreView(config: config).settingsDone()
             } label: {
                 Label("Restore from a backup", systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
             }
@@ -308,8 +314,48 @@ struct BackupSettingsView: View {
 
     private var disconnectSection: some View {
         Section {
-            Button("Disconnect", role: .destructive) { confirmsDisconnect = true }
+            // A folder is stopped, a server disconnected (flow 8, backup-stop).
+            InkButton(config.isFolder ? Text("Stop backing up to this folder…") : Text("Disconnect"),
+                      variant: .quietDanger, role: .destructive) { confirmsDisconnect = true }
                 .accessibilityIdentifier("backup.disconnect")
+        }
+    }
+
+    /// Flow 8 (set-backup-off): sync is not a backup.
+    private var noBackupSection: some View {
+        Section {
+            Label {
+                Text("No backup yet. Sync is not a backup: a page erased here is erased everywhere.")
+                    .font(.subheadline)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(colors.warning)
+            }
+            .accessibilityIdentifier("backup.none")
+        }
+    }
+
+    /// Flow 8 (export-library): the whole library in one .zip, with each
+    /// note's history, to the share sheet.
+    @ViewBuilder private var exportSection: some View {
+        if store.backend is ExchangeBackend {
+            Section {
+                InkTapArea(inList: true) {
+                    exchange.export("", as: .zip, withHistory: true, store: store)
+                } label: {
+                    HStack {
+                        SettingLabel(Text("Export the whole library"), detail: Text("One .zip with your notes and their history"))
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("backup.export")
+            } header: {
+                SettingsSectionHeader("Export")
+            }
         }
     }
 
@@ -350,7 +396,7 @@ struct BackupRestoreView: View {
                 } else {
                     Section {
                         ForEach(items) { item in
-                            Button { chosen = item } label: { row(item) }
+                            InkTapArea(inList: true) { chosen = item } label: { row(item) }
                                 .disabled(isRestoring)
                         }
                     } footer: {
@@ -381,27 +427,14 @@ struct BackupRestoreView: View {
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
             }
         }
-        .confirmationDialog(
+        .inkAlert(
             Text("Restore this backup?"),
             isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
-            titleVisibility: .visible,
-            presenting: chosen
-        ) { item in
-            Button("Restore") {
-                if item.encrypted {
-                    // A sheet asked for while the dialog is still closing is dropped.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        needsPassword = item
-                    }
-                } else {
-                    restore(item, backupPassword: nil)
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
-        }
+            message: DeviceName.isPad
+                ? Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
+                : Text("It opens as a new library. The library on this iPhone is kept aside, as when joining another library."),
+            actions: restoreActions(chosen)
+        )
         .sheet(item: $needsPassword) { item in
             BackupPasswordView(config: config, item: item) { backupPassword in
                 needsPassword = nil
@@ -427,6 +460,26 @@ struct BackupRestoreView: View {
             Spacer()
         }
         .accessibilityIdentifier("backup.item")
+    }
+
+    /// The Dialog's actions, made while it shows: the backup is taken then, because closing the dialog clears `chosen`
+    /// before an action runs.
+    private func restoreActions(_ item: BackupItem?) -> [InkAlertAction] {
+        [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Restore")) {
+                guard let item else { return }
+                if item.encrypted {
+                    // A sheet asked for while the dialog is still closing is dropped.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        needsPassword = item
+                    }
+                } else {
+                    restore(item, backupPassword: nil)
+                }
+            },
+        ]
     }
 
     private func load() async {
@@ -490,6 +543,8 @@ struct BackupPasswordView: View {
     let onCancel: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The lock's circle, growing with the text.
+    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 56
     @State private var password = ""
     @State private var isChecking = false
     @State private var error: String?
@@ -503,8 +558,8 @@ struct BackupPasswordView: View {
                         Image(systemName: "lock.fill")
                             .font(.title2)
                             .foregroundStyle(colors.accent)
-                            .frame(width: 56, height: 56)
-                            .background(Circle().fill(colors.accent.opacity(0.12)))
+                            .frame(width: badge, height: badge)
+                            .background(Circle().fill(colors.accentContainer))
                         Text("This backup is encrypted")
                             .font(.headline)
                         Text("Enter the password for encrypted notes of the library it came from, or its recovery code.")
@@ -516,7 +571,7 @@ struct BackupPasswordView: View {
                     .padding(.vertical, Tokens.Spacing.s2)
                 }
                 Section {
-                    SecureField(text: $password) { Text("Password") }
+                    InkTextField(Text("Password"), text: $password, kind: .password, leftToRight: true)
                         .textContentType(.password)
                         .focused($focused)
                         .submitLabel(.go)
@@ -534,10 +589,10 @@ struct BackupPasswordView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel).disabled(isChecking)
+                    InkBarButton("Cancel", action: onCancel).disabled(isChecking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: check) {
+                    InkBarButton(action: check) {
                         if isChecking {
                             HStack(spacing: Tokens.Spacing.s2) {
                                 ProgressView()

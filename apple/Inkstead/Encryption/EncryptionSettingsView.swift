@@ -26,6 +26,13 @@ struct EncryptionSettingsView: View {
     @State private var sheet: Sheet?
     @State private var biometricsOn = false
     @State private var confirmsRemoveCode = false
+    /// The notebook or folder whose encryption is about to go.
+    @State private var removing: String?
+    /// Flow 8 (enc-settings-off): notebooks and folders to encrypt right away.
+    @State private var candidates: [LibraryEntry] = []
+    /// The one asked about ("Encrypt this notebook?"), then the one that waits for the password.
+    @State private var confirming: LibraryEntry?
+    @State private var encryptAfterSetUp: LibraryEntry?
     @State private var error: String?
 
     private var info: EncryptionInfo { store.encryption }
@@ -34,11 +41,38 @@ struct EncryptionSettingsView: View {
         List {
             if !info.isSetUp {
                 Section {
-                    Text(verbatim: EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
+                    Text(verbatim: DeviceName.isPad
+                        ? EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet.")
+                        : EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPhone, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    Button(EL.tr("Choose a password")) { sheet = .setUp }
+                    // Flow 8 (enc-settings-off): the page's one action, prominent.
+                    InkButton(EL.tr("Choose a password"), systemImage: "lock", variant: .primary) { sheet = .setUp }
+                        .fixedSize()
                         .accessibilityIdentifier("encryption.choose")
+                }
+                if !candidates.isEmpty {
+                    Section {
+                        ForEach(candidates) { entry in
+                            InkTapArea(inList: true) { confirming = entry } label: {
+                                HStack {
+                                    Label(entry.shownName, systemImage: entry.kind == .folder ? "folder" : "book.closed")
+                                        .foregroundStyle(colors.onSurface)
+                                    Spacer(minLength: Tokens.Spacing.s2)
+                                    Image(systemName: "chevron.forward")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("encryption.encryptNow")
+                        }
+                    } header: {
+                        Text(verbatim: EL.tr("Or encrypt one now"))
+                    } footer: {
+                        Text(verbatim: EL.tr("Later, Encrypt is also in each notebook's and folder's menu."))
+                    }
                 }
             } else {
                 Section(EL.tr("Status")) {
@@ -49,16 +83,16 @@ struct EncryptionSettingsView: View {
                         )
                         Spacer()
                         if info.isUnlocked {
-                            Button(EL.tr("Lock now")) { store.lockEncryptionNow() }
+                            InkButton(EL.tr("Lock now"), variant: .quiet) { store.lockEncryptionNow() }
                                 .accessibilityIdentifier("encryption.lockNow")
                         } else {
-                            Button(EL.tr("Unlock")) { sheet = .unlock }
+                            InkButton(EL.tr("Unlock"), variant: .quiet) { sheet = .unlock }
                                 .accessibilityIdentifier("encryption.unlock")
                         }
                     }
                 }
                 Section {
-                    Picker(EL.tr("Lock after"), selection: Binding(
+                    InkPicker(EL.tr("Lock after"), selection: Binding(
                         get: { AutoLock(rawValue: info.autoLockMinutes) ?? .fiveMinutes },
                         set: { choice in
                             run { try store.backend?.setEncryptionAutoLock(minutes: choice.rawValue) }
@@ -67,12 +101,12 @@ struct EncryptionSettingsView: View {
                         ForEach(AutoLock.allCases) { Text(verbatim: $0.title).tag($0) }
                     }
                     .accessibilityIdentifier("encryption.autoLock")
-                    Button(EL.tr("Change password")) { sheet = .change }
+                    InkButton(EL.tr("Change password"), variant: .quiet) { sheet = .change }
                 } footer: {
                     Text(verbatim: EL.tr("Encrypted notes lock again when you haven't used them for this long."))
                 }
                 Section {
-                    Toggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
+                    InkToggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
                         get: { info.showLockedTitles },
                         set: { on in run { try store.backend?.setShowLockedTitles(on) } }
                     ))
@@ -82,7 +116,7 @@ struct EncryptionSettingsView: View {
                 }
                 if BiometricKey.kind != nil {
                     Section {
-                        Toggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
+                        InkToggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
                             get: { biometricsOn },
                             set: { on in Task { await setBiometrics(on) } }
                         ))
@@ -101,10 +135,10 @@ struct EncryptionSettingsView: View {
                         Text(verbatim: info.hasRecoveryCode ? EL.tr("On") : EL.tr("Off"))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    Button(EL.tr("Make a new recovery code")) { newCode() }
+                    InkButton(EL.tr("Make a new recovery code"), variant: .quiet) { newCode() }
                         .disabled(!info.isUnlocked)
                     if info.hasRecoveryCode {
-                        Button(EL.tr("Remove recovery code"), role: .destructive) { confirmsRemoveCode = true }
+                        InkButton(EL.tr("Remove recovery code"), variant: .quietDanger, role: .destructive) { confirmsRemoveCode = true }
                             .disabled(!info.isUnlocked)
                     }
                 } header: {
@@ -114,11 +148,13 @@ struct EncryptionSettingsView: View {
                 }
                 Section {
                     Text(verbatim: notesCount)
-                    if !info.encryptedNotebooks.isEmpty {
-                        Text(verbatim: notebooksCount)
+                    // Flow 8 (enc-settings, enc-remove): each notebook and
+                    // folder, with Remove encryption behind a question.
+                    ForEach(info.encryptedNotebooks, id: \.self) { path in
+                        encryptedRow(path, folder: false)
                     }
-                    ForEach(info.encryptedFolders, id: \.self) { folder in
-                        Label(LibraryPath.lastComponent(folder), systemImage: "folder")
+                    ForEach(info.encryptedFolders, id: \.self) { path in
+                        encryptedRow(path, folder: true)
                     }
                 } header: {
                     Text(verbatim: EL.tr("Encrypted"))
@@ -133,6 +169,7 @@ struct EncryptionSettingsView: View {
         .navigationTitle(Text(verbatim: EL.tr("Encrypted notes")))
         .onAppear {
             store.refreshEncryption()
+            candidates = EncryptCandidates.pick((try? store.backend?.listFolder("", sort: SortSpec())) ?? [])
             if let id = store.backend?.encryptionLibraryID { biometricsOn = BiometricKey.isEnabled(libraryID: id) }
         }
         .sheet(item: $sheet) { sheet in
@@ -142,13 +179,86 @@ struct EncryptionSettingsView: View {
             .environment(store)
             .inkThemed()
         }
-        .alert(Text(verbatim: EL.tr("Remove the recovery code?")), isPresented: $confirmsRemoveCode) {
-            Button(EL.tr("Remove recovery code"), role: .destructive) {
-                run { try store.backend?.removeEncryptionRecoveryCode() }
+        .inkAlert(
+            Text(verbatim: EL.tr("Remove the recovery code?")),
+            isPresented: $confirmsRemoveCode,
+            message: Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: EL.tr("Remove recovery code")), role: .destructive) {
+                    run { try store.backend?.removeEncryptionRecoveryCode() }
+                },
+            ]
+        )
+        .inkAlert(
+            Text(verbatim: confirming?.kind == .folder ? EL.tr("Encrypt this folder?") : EL.tr("Encrypt this notebook?")),
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            message: Text(verbatim: (confirming?.kind == .folder
+                ? EL.tr("Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are.")
+                : EL.tr("Its pages, images and recordings are encrypted.")) + " " + EL.tr("The first time, you choose one password for all encrypted notes.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                // The dialog clears `confirming` before an action runs: keep the one it was drawn for.
+                InkAlertAction(Text(verbatim: EL.tr("Encrypt"))) { [entry = confirming] in
+                    encryptAfterSetUp = entry
+                    // After the dialog has gone, so the sheet doesn't meet it on the way.
+                    Task { @MainActor in sheet = .setUp }
+                },
+            ]
+        )
+        .inkAlert(
+            Text(verbatim: EL.tr("Remove encryption from “\(removing.map { LibraryPath.lastComponent($0) } ?? "")”?")),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            message: Text(verbatim: EL.tr("It is stored without encryption again: readable in Files and in backups.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: EL.tr("Remove encryption")), role: .destructive) { [path = removing] in
+                    if let path { removeEncryption(path) }
+                },
+            ]
+        )
+    }
+
+    /// A notebook or folder that is encrypted, with Remove encryption.
+    private func encryptedRow(_ path: String, folder: Bool) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Label(LibraryPath.lastComponent(path), systemImage: folder ? "folder" : "book.closed")
+            Spacer(minLength: Tokens.Spacing.s2)
+            InkButton(EL.tr("Remove encryption"), variant: .quietDanger, role: .destructive) { removing = path }
+                .fixedSize()
+                .disabled(!info.isUnlocked)
+                .accessibilityIdentifier("encryption.remove")
+        }
+    }
+
+    /// The core encrypts in place, as "Encrypt…" in the item's menu does.
+    private func encrypt(_ entry: LibraryEntry) {
+        guard let backend = store.backend else { return }
+        let path = entry.path
+        Task {
+            do {
+                _ = try await Task.detached { try backend.encrypt(path) }.value
+                error = nil
+                store.changed()
+            } catch {
+                self.error = EncryptionFailure(error).message
             }
-            Button(EL.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered."))
+            store.refreshEncryption()
+        }
+    }
+
+    /// The core decrypts in place; the library follows on its next change.
+    private func removeEncryption(_ path: String) {
+        guard let backend = store.backend else { return }
+        Task {
+            do {
+                _ = try await Task.detached { try backend.decrypt(path) }.value
+                error = nil
+                store.changed()
+            } catch {
+                self.error = EncryptionFailure(error).message
+            }
+            store.refreshEncryption()
         }
     }
 
@@ -168,8 +278,14 @@ struct EncryptionSettingsView: View {
         case .setUp:
             PasswordSetupView(backend: backend, actionTitle: EL.tr("Save"), busyTitle: EL.tr("Saving…")) { code in
                 store.refreshEncryption()
+                // The notebook or folder chosen on this page, now that there is a password.
+                if let entry = encryptAfterSetUp {
+                    encryptAfterSetUp = nil
+                    encrypt(entry)
+                }
                 self.sheet = code.map { .code($0) }
             } onCancel: {
+                encryptAfterSetUp = nil
                 self.sheet = nil
             }
         case .code(let code):
@@ -244,7 +360,16 @@ struct EncryptionSettingsView: View {
 extension EncryptionInfo {
     /// The value next to the settings row.
     var summary: String {
-        guard isSetUp else { return EL.tr("Off") }
+        guard isSetUp else { return EL.tr("Not set up") }
         return isUnlocked ? EL.tr("Unlocked") : EL.tr("Locked")
+    }
+}
+
+/// The notebooks and folders the setup page offers to encrypt right away
+/// (flow 8, enc-settings-off): at the library's top level, not yet
+/// encrypted, folders and notebooks only, at most `limit`.
+enum EncryptCandidates {
+    static func pick(_ entries: [LibraryEntry], limit: Int = 5) -> [LibraryEntry] {
+        Array(entries.filter { ($0.kind == .notebook || $0.kind == .folder) && !$0.encrypted }.prefix(limit))
     }
 }

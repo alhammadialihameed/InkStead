@@ -2,6 +2,7 @@
 
 package org.inkstead.app.reader
 
+import org.inkstead.inkdesign.InkTextField
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -61,7 +62,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,8 +137,8 @@ internal fun PdfSidebar(
                         // Nav A1: your own headings under the book's contents.
                         OutlineList(session) { PdfOwnOutline(session, onMessage) }
                     }
+                    // Go to page sits on Contents only (`f4_pdf_pages`).
                     PdfPanel.Pages -> Column {
-                        GoToPageField(session)
                         PageGrid(session, item, onPageMenu, onMessage)
                     }
                     PdfPanel.Bookmarks -> BookmarkList(session)
@@ -152,41 +152,17 @@ internal fun PdfSidebar(
 /** What the page menu of the page grid does (Nav A2). */
 enum class PageAction { Bookmark, InsertAfter, CopyImage, Export }
 
-/**
- * Tabs as in the flow 4 sidebar: the names in a row, the open one in the accent over a 2-high
- * accent line, and a hairline under the row.
- */
+/** The sidebar's tabs (Contents, Pages, Bookmarks, Notes) as M3 tabs (InkTabs); each keeps its tag `tab-<name>`. */
 @Composable
 internal fun <T> UnderlineTabs(tabs: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    val ink = LocalInkColors.current
-    Column(modifier) {
-        // Each tab as wide as its name, so "Bookmarks" is never cut; the row scrolls at large text.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            tabs.forEach { t ->
-                val on = t == selected
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(IntrinsicSize.Max)
-                        .clickable { onSelect(t) }
-                        .semantics { role = Role.Tab; this.selected = on }
-                        .testTag("tab-$t"),
-                ) {
-                    Text(
-                        label(t),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (on) ink.accent else ink.onSurfaceMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                    )
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (on) ink.accent else Color.Transparent))
-                }
-            }
-        }
-        HorizontalDivider(color = ink.outline)
-    }
+    val labels = tabs.map { label(it) }
+    org.inkstead.inkdesign.InkTabs(
+        tabs = labels,
+        selected = tabs.indexOf(selected).coerceAtLeast(0),
+        onSelect = { onSelect(tabs[it]) },
+        modifier = modifier,
+        tags = tabs.map { "tab-$it" },
+    )
 }
 
 /** "Go to page" with "of 486" beside it (Nav A1, A2). */
@@ -200,13 +176,11 @@ private fun GoToPageField(session: PdfSession) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().padding(Spacing.s3),
     ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it.filter(Char::isDigit).take(6) },
-            singleLine = true,
-            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            placeholder = { Text(stringResource(R.string.doc_go_to_page)) },
-            shape = RoundedCornerShape(12.dp),
+        InkTextField(
+            text,
+            { text = it.filter(Char::isDigit).take(6) },
+            stringResource(R.string.doc_go_to_page),
+            showLabel = false,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = {
                 target?.let {
@@ -232,11 +206,14 @@ private fun OutlineList(session: PdfSession, footer: @Composable () -> Unit = {}
     val entries = session.outline
     if (entries.isEmpty()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.doc_no_outline),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(Spacing.s4),
+            // `f4_pdf_contents_none`: what to do, and where your own entries are kept.
+            org.inkstead.inkdesign.InkEmptyState(
+                title = stringResource(R.string.reader_contents_none_title),
+                text = stringResource(
+                    R.string.reader_contents_none_line,
+                    org.inkstead.app.library.LibraryPaths.fileName(org.inkstead.app.document.DocFiles.annotationPath(session.doc.path)),
+                ),
+                modifier = Modifier.testTag("contentsEmpty"),
             )
             footer()
         }
@@ -476,7 +453,7 @@ internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmar
                 .fillMaxWidth()
                 .aspectRatio((pageSize.width / pageSize.height).coerceIn(0.3f, 3f))
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color.White)
+                .background(Color.White) // ink-content: page thumbnails on white paper, as the PDF draws them
                 .border(BorderStroke(if (on) 2.5.dp else 1.dp, if (on) ink.accent else ink.outline), RoundedCornerShape(4.dp)),
         ) {
             PageThumb(session, item, page)
@@ -592,42 +569,42 @@ private fun BookmarkList(session: PdfSession) {
 @Composable
 private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight) -> Unit) {
     val ink = LocalInkColors.current
-    var colors by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    // P6 (Ali, 2026-11-26): Show All / Highlights / Notes, by kind as designed (Ink once the core lists ink regions).
+    var show by rememberSaveable { mutableStateOf(0) }
     val all = session.highlights.filter { it.page != null }
-    val byPage = remember(all, colors) {
-        all.filter { colors.isEmpty() || HighlightColor.of(it.color)?.name in colors }
+    val byPage = remember(all, show) {
+        all.filter {
+            when (show) {
+                1 -> it.note.isBlank()
+                2 -> it.note.isNotBlank()
+                else -> true
+            }
+        }
             .sortedWith(compareBy<Highlight>({ it.page }, { it.rects.minOfOrNull { r -> r.y } ?: 0f }))
             .groupBy { it.page!! }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.padding(Spacing.s3),
-        ) {
-            HighlightColor.entries.forEach { c ->
-                val on = c.name in colors
-                val name = stringResource(colorName(c))
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable { colors = if (on) colors - c.name else colors + c.name }
-                        .semantics { contentDescription = name; role = Role.Checkbox; selected = on },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(30.dp)
-                            .then(if (on) Modifier.border(2.5.dp, ink.accent, CircleShape).padding(4.dp) else Modifier)
-                            .clip(CircleShape)
-                            .background(Color(InkColor.toArgb(c.hex))),
+        val showLabel = stringResource(R.string.reader_notes_show)
+        org.inkstead.inkdesign.InkSegmented(
+            options = listOf(stringResource(R.string.reader_notes_all), stringResource(R.string.reader_notes_highlights), stringResource(R.string.reader_notes_notes)),
+            selected = show,
+            onSelect = { show = it },
+            modifier = Modifier.fillMaxWidth().padding(Spacing.s3).semantics { contentDescription = showLabel }.testTag("notesShow"),
+            tags = listOf("notesShow-all", "notesShow-highlights", "notesShow-notes"),
+        )
+        if (byPage.isEmpty()) {
+            Box(Modifier.weight(1f)) {
+                if (all.isEmpty()) {
+                    // `f4_pdf_notes_empty`.
+                    org.inkstead.inkdesign.InkEmptyState(
+                        title = stringResource(R.string.reader_notes_none_title),
+                        text = stringResource(R.string.reader_notes_none_line),
+                        modifier = Modifier.testTag("notesEmpty"),
                     )
+                } else {
+                    PanelEmpty(stringResource(R.string.doc_no_annotations))
                 }
             }
-        }
-        if (byPage.isEmpty()) {
-            Box(Modifier.weight(1f)) { PanelEmpty(stringResource(R.string.doc_no_annotations)) }
         } else {
             LazyColumn(Modifier.weight(1f).testTag("annotationList"), contentPadding = PaddingValues(horizontal = Spacing.s3)) {
                 byPage.forEach { (page, list) ->

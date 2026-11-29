@@ -2,6 +2,7 @@
 
 package org.inkstead.app.study
 
+import androidx.compose.ui.graphics.lerp
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -90,6 +91,11 @@ import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.markdown.shareText
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
@@ -171,7 +177,7 @@ fun QuizSetupDialog(
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2)) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.study_cancel)) }
+                    InkButton(stringResource(R.string.study_cancel), onDismiss, style = InkButtonStyle.Quiet)
                     Text(
                         stringResource(R.string.study_quiz),
                         style = MaterialTheme.typography.titleMedium,
@@ -179,9 +185,7 @@ fun QuizSetupDialog(
                         modifier = Modifier.weight(1f).semantics { heading() },
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    TextButton(onClick = ::start, enabled = settings.kinds.isNotEmpty(), modifier = Modifier.testTag("quizStart")) {
-                        Text(stringResource(R.string.study_quiz_start), fontWeight = FontWeight.SemiBold)
-                    }
+                    InkButton(stringResource(R.string.study_quiz_start), ::start, style = InkButtonStyle.Quiet, enabled = settings.kinds.isNotEmpty(), modifier = Modifier.testTag("quizStart"))
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(
@@ -195,10 +199,7 @@ fun QuizSetupDialog(
                             is QuizSource.Deck -> if (s.deck.isEmpty()) allDecks else StudyFormat.deckTitle(s.deck)
                             is QuizSource.File -> s.title
                         }
-                        OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().testTag("quizSource")) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
+                        InkButton(label, { picking = true }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("quizSource"))
                         InkDropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                             DropdownMenuItem(text = { Text(allDecks) }, onClick = {
                                 source = QuizSource.Deck("")
@@ -233,8 +234,8 @@ fun QuizSetupDialog(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).testTag("quizCount"),
                         )
-                        OutlinedButton(onClick = { settings = settings.copy(count = (settings.count - 1).coerceAtLeast(3)) }, enabled = settings.count > 3) { Text("−") }
-                        OutlinedButton(onClick = { settings = settings.copy(count = (settings.count + 1).coerceAtMost(50)) }, enabled = settings.count < 50) { Text("+") }
+                        InkButton("−", { settings = settings.copy(count = (settings.count - 1).coerceAtLeast(3)) }, style = InkButtonStyle.Secondary, enabled = settings.count > 3)
+                        InkButton("+", { settings = settings.copy(count = (settings.count + 1).coerceAtMost(50)) }, style = InkButtonStyle.Secondary, enabled = settings.count < 50)
                     }
                     Column {
                         for ((kind, label) in quizKinds) {
@@ -247,7 +248,7 @@ fun QuizSetupDialog(
                                     .clickable(role = Role.Checkbox) { settings = settings.copy(kinds = if (on) settings.kinds - kind else settings.kinds + kind) }
                                     .testTag("quizKind:$kind"),
                             ) {
-                                Checkbox(checked = on, onCheckedChange = null)
+                                InkCheckbox(checked = on, onCheckedChange = null)
                                 Spacer(Modifier.size(Spacing.s3))
                                 Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                             }
@@ -298,10 +299,9 @@ private fun SetupSwitch(title: String, body: String?, checked: Boolean, onChange
             Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted) }
         }
-        Switch(
+        InkSwitch(
             checked = checked,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
         )
     }
 }
@@ -503,8 +503,8 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
             onDismissRequest = { stopping = false },
             title = { Text(stringResource(R.string.study_quiz_stop_title)) },
             text = { Text(stringResource(R.string.study_quiz_stop_body)) },
-            confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("quizStop")) { Text(stringResource(R.string.study_quiz_stop)) } },
-            dismissButton = { TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.study_quiz_keep_going)) } },
+            confirmButton = { InkButton(stringResource(R.string.study_quiz_stop), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("quizStop")) },
+            dismissButton = { InkButton(stringResource(R.string.study_quiz_keep_going), { stopping = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -539,17 +539,7 @@ private fun QuestionBody(q: QuizQuestionInfo, model: QuizModel, repository: InkR
                 ScratchPad(model.writing, ink = ink.onSurface, line = ink.outline, height = 200.dp)
             }
         }
-        else -> OutlinedTextField(
-            value = model.typed,
-            onValueChange = { model.typed = it },
-            label = { Text(stringResource(R.string.study_quiz_your_answer)) },
-            enabled = model.checked == null,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, color = ink.onSurface, textDirection = TextDirection.Content),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { model.check() }),
-            modifier = Modifier.fillMaxWidth().testTag("quizAnswer"),
-        )
+        else -> InkTextField(model.typed, { model.typed = it }, stringResource(R.string.study_quiz_your_answer), modifier = Modifier.fillMaxWidth().testTag("quizAnswer"), enabled = model.checked == null, textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, color = ink.onSurface, textDirection = TextDirection.Content), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { model.check() }))
     }
 }
 
@@ -565,7 +555,7 @@ private fun OptionButton(text: String, index: Int, right: Boolean, model: QuizMo
     val shape = RoundedCornerShape(Radius.m)
     Box(
         modifier
-            .background(state?.copy(alpha = 0.15f) ?: ink.surfaceRaised, shape)
+            .background(state?.let { lerp(ink.surfaceRaised, it, 0.15f) } ?: ink.surfaceRaised, shape)
             .border(if (state != null || model.chosen == index) 2.dp else 1.dp, state ?: (if (model.chosen == index) ink.accent else ink.outline), shape)
             .clickable(enabled = model.checked == null, role = Role.Button) {
                 model.chosen = index
@@ -686,11 +676,7 @@ private fun QuestionFooter(q: QuizQuestionInfo, model: QuizModel, onNext: () -> 
 @Composable
 private fun WideButton(text: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
-    ) { Text(text) }
+    InkButton(text, onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag))
 }
 
 /** A question to the user with a no and a yes, as "Almost right: count it?". */
@@ -705,12 +691,8 @@ private fun VerdictRow(text: String, no: String, yes: String, onVerdict: (Boolea
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onVerdict(false) }, modifier = Modifier.testTag("quizVerdictNo")) { Text(no) }
-        Button(
-            onClick = { onVerdict(true) },
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag("quizVerdictYes"),
-        ) { Text(yes) }
+        InkButton(no, { onVerdict(false) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("quizVerdictNo"))
+        InkButton(yes, { onVerdict(true) }, modifier = Modifier.testTag("quizVerdictYes"))
     }
 }
 
@@ -763,33 +745,18 @@ private fun QuizResults(model: QuizModel, repository: InkRepository, notePath: S
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2),
             ) {
                 if (wrong.isNotEmpty()) {
-                    OutlinedButton(onClick = { model.practiceMistakes() }, modifier = Modifier.heightIn(min = 48.dp).testTag("quizPractice")) {
-                        Icon(painterResource(R.drawable.ic_kb_repeat), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(Spacing.s2))
-                        Text(stringResource(R.string.study_quiz_practice_mistakes))
-                    }
+                    InkButton(stringResource(R.string.study_quiz_practice_mistakes), { model.practiceMistakes() }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_kb_repeat), modifier = Modifier.heightIn(min = 48.dp).testTag("quizPractice"))
                 }
-                OutlinedButton(
-                    onClick = {
+                InkButton(stringResource(R.string.study_quiz_export), {
                         scope.launch {
                             val lang = StudyFormat.locale(context).language
                             runCatching { repository.studying { quizHtml(model.quiz, lang) } }
                                 .onSuccess { html -> shareText(context, html, model.quiz.title.replace(Regex("[/\\\\:]"), "-") + ".html", "text/html") }
                                 .onFailure { exportFailed = it.message ?: failed }
                         }
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("quizExport"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(Spacing.s2))
-                    Text(stringResource(R.string.study_quiz_export))
-                }
+                    }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_share), modifier = Modifier.heightIn(min = 48.dp).testTag("quizExport"))
                 Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = onDone,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 100.dp).testTag("quizDone"),
-                ) { Text(stringResource(R.string.study_done)) }
+                InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 100.dp).testTag("quizDone"))
             }
             exportFailed?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger) }
         }

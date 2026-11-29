@@ -13,6 +13,8 @@ struct AISettingsView: View {
     @State private var excludeFolders = ""
     @State private var errorMessage: String?
     @State private var loaded = false
+    @State private var aiState = AIState()
+    @State private var asksRemoveModels = false
 
     private var service: AIService? { libraryAI(store?.backend) }
     private var externalAllowed: Bool { !AIManaged.externalDisabled }
@@ -22,25 +24,29 @@ struct AISettingsView: View {
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
                     .foregroundStyle(.inkMuted)
-            } else {
-                engineSection
-                consentSection
-                summarySection
-                askSection
-                privacySection
-                logSection
+            } else if let service {
+                // AUD-22: one switch first; the engine and the rest only while it is on.
+                AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
+                if aiState.enabled {
+                    engineSection
+                    consentSection
+                    summarySection
+                    askSection
+                    privacySection
+                    logSection
+                }
             }
         }
+        .readsAIState(service, into: $aiState)
+        .modifier(RemoveModelsAlert(service: service, isPresented: $asksRemoveModels, onError: { errorMessage = $0 }))
         .navigationTitle(Text(ai: "AI"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert(
+        .inkAlert(
             Text(ai: "Something went wrong"),
-            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-        ) {
-            Button(role: .cancel) {} label: { Text(ai: "OK") }
-        } message: {
-            Text(verbatim: errorMessage ?? "")
-        }
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+            message: Text(verbatim: errorMessage ?? ""),
+            actions: [InkAlertAction(Text(ai: "OK"), role: .cancel)]
+        )
         .onAppear(perform: load)
     }
 
@@ -95,7 +101,7 @@ struct AISettingsView: View {
 
     private var consentSection: some View {
         Section {
-            Picker(selection: binding(\.consent)) {
+            InkPicker(selection: binding(\.consent)) {
                 ForEach(AIConsentMode.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
                 Text(ai: "Consent for external engines")
@@ -108,17 +114,17 @@ struct AISettingsView: View {
 
     private var summarySection: some View {
         Section {
-            Picker(selection: binding(\.summaryFormat)) {
+            InkPicker(selection: binding(\.summaryFormat)) {
                 ForEach(AISummaryFormat.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
                 Text(ai: "Default format")
             }
-            Picker(selection: binding(\.summaryLanguage)) {
+            InkPicker(selection: binding(\.summaryLanguage)) {
                 ForEach(AILanguageChoice.all, id: \.self) { Text(verbatim: AILanguageChoice.title($0)).tag($0) }
             } label: {
                 Text(ai: "Summary language")
             }
-            Toggle(isOn: binding(\.showSourceRefs)) { Text(ai: "Show source references") }
+            InkToggle(isOn: binding(\.showSourceRefs)) { Text(ai: "Show source references") }
         } header: {
             Text(ai: "Summaries")
         }
@@ -126,17 +132,17 @@ struct AISettingsView: View {
 
     private var askSection: some View {
         Section {
-            Picker(selection: binding(\.askScope)) {
+            InkPicker(selection: binding(\.askScope)) {
                 ForEach(AIScope.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
                 Text(ai: "Default scope")
             }
-            Picker(selection: binding(\.askChunks)) {
+            InkPicker(selection: binding(\.askChunks)) {
                 ForEach([UInt32(4), 8, 16], id: \.self) { Text(verbatim: AIRefs.number($0)).tag($0) }
             } label: {
                 Text(ai: "Passages per question")
             }
-            Toggle(isOn: binding(\.saveChats)) { Text(ai: "Save chats automatically") }
+            InkToggle(isOn: binding(\.saveChats)) { Text(ai: "Save chats automatically") }
         } header: {
             Text(ai: "Questions")
         } footer: {
@@ -146,16 +152,16 @@ struct AISettingsView: View {
 
     private var privacySection: some View {
         Section {
-            TextField(text: $excludeTags) { Text(ai: "Tags, such as #private") }
+            InkTextField(Text(ai: "Tags, such as #private"), text: $excludeTags)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onSubmit(saveRules)
                 .accessibilityIdentifier("ai.settings.excludeTags")
-            TextField(text: $excludeFolders) { Text(ai: "Folders, separated by commas") }
+            InkTextField(Text(ai: "Folders, separated by commas"), text: $excludeFolders)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onSubmit(saveRules)
-            Toggle(isOn: binding(\.privateLocal)) { Text(ai: "Use these notes with the local model") }
+            InkToggle(isOn: binding(\.privateLocal)) { Text(ai: "Use these notes with the local model") }
         } header: {
             Text(ai: "Never send to external engines")
         } footer: {
@@ -171,8 +177,8 @@ struct AISettingsView: View {
                 Text(ai: "Log")
             }
             .accessibilityIdentifier("ai.settings.log")
-            Toggle(isOn: binding(\.logContent)) { Text(ai: "Store content in log") }
-            Picker(selection: binding(\.logDays)) {
+            InkToggle(isOn: binding(\.logContent)) { Text(ai: "Store content in log") }
+            InkPicker(selection: binding(\.logDays)) {
                 Text(ai: "30 days").tag(UInt32(30))
                 Text(ai: "90 days").tag(UInt32(90))
                 Text(ai: "1 year").tag(UInt32(365))
@@ -209,6 +215,7 @@ struct AIEngineView: View {
 
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.inkColors) private var colors
     @State private var config = AIEngineConfig()
     @State private var key = ""
     @State private var hadKey = false
@@ -232,12 +239,14 @@ struct AIEngineView: View {
         List {
             Section {
                 ForEach(engines) { kind in
-                    Button {
+                    InkTapArea(inList: true) {
                         select(kind)
                     } label: {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: kind.title).foregroundStyle(.primary)
+                                // The row doesn't fade when disabled (InkTapArea), so its title draws the disabled color.
+                                Text(verbatim: kind.title)
+                                    .foregroundStyle(kind == .local && !localAvailable ? colors.onSurfaceDisabled : colors.onSurface)
                                 Text(verbatim: kind == .local && !localAvailable
                                     ? AIL10n.tr("Not available on this device yet; use your own server or API key.")
                                     : kind.hint)
@@ -280,14 +289,12 @@ struct AIEngineView: View {
         }
         .navigationTitle(Text(ai: "Language model"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert(
+        .inkAlert(
             Text(ai: "Something went wrong"),
-            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-        ) {
-            Button(role: .cancel) {} label: { Text(ai: "OK") }
-        } message: {
-            Text(verbatim: errorMessage ?? "")
-        }
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+            message: Text(verbatim: errorMessage ?? ""),
+            actions: [InkAlertAction(Text(ai: "OK"), role: .cancel)]
+        )
         .onAppear {
             guard let service else { return }
             config = service.engineConfig(nil)
@@ -304,28 +311,26 @@ struct AIEngineView: View {
 
     private var connectionSection: some View {
         Section {
-            TextField(text: $config.name) { Text(ai: "Connection name") }
+            InkTextField(Text(ai: "Connection name"), text: $config.name)
                 .accessibilityIdentifier("ai.connection.name")
-            TextField(text: $config.baseURL) { Text(ai: "Base URL, such as https://api.example.com/v1") }
+            InkTextField(Text(ai: "Base URL, such as https://api.example.com/v1"), text: $config.baseURL, leftToRight: true)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("ai.connection.url")
-            TextField(text: $config.model) { Text(ai: "Model name") }
+            InkTextField(Text(ai: "Model name"), text: $config.model, leftToRight: true)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("ai.connection.model")
             if config.engine == .openaiCompatible {
-                Picker(selection: $config.adapter) {
+                InkPicker(selection: $config.adapter) {
                     ForEach(adapters) { adapter in
                         Text(verbatim: adapter.label).tag(adapter.name == "openai-compatible" ? "" : adapter.name)
                     }
                 } label: {
                     Text(ai: "Protocol")
                 }
-                SecureField(text: $key) { Text(ai: hadKey ? "Key saved on this device" : "API key") }
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                InkTextField(Text(ai: hadKey ? "Key saved on this device" : "API key"), text: $key, kind: .password, leftToRight: true)
                     .accessibilityIdentifier("ai.connection.key")
             }
         } header: {
@@ -339,7 +344,7 @@ struct AIEngineView: View {
 
     private var testSection: some View {
         Section {
-            Button {
+            InkButton(variant: .quiet) {
                 test()
             } label: {
                 HStack {
@@ -358,7 +363,7 @@ struct AIEngineView: View {
                 } icon: {
                     Image(systemName: testFailed ? "xmark.octagon" : "checkmark.circle")
                 }
-                .foregroundStyle(testFailed ? Color.red : Color.green)
+                .foregroundStyle(testFailed ? colors.danger : colors.success)
                 .accessibilityIdentifier("ai.connection.result")
             }
         } footer: {
@@ -467,19 +472,22 @@ struct AILogView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(role: .destructive) { confirmsClear = true } label: { Text(ai: "Clear log") }
+                InkBarButton(role: .destructive) { confirmsClear = true } label: { Text(ai: "Clear log") }
                     .disabled(entries.isEmpty)
                     .accessibilityIdentifier("ai.log.clear")
             }
         }
-        .confirmationDialog(Text(ai: "Clear the AI log on this device?"), isPresented: $confirmsClear, titleVisibility: .visible) {
-            Button(role: .destructive) {
-                try? service?.clearLog()
-                entries = service?.logEntries() ?? []
-            } label: {
-                Text(ai: "Clear log")
-            }
-        }
+        .inkAlert(
+            Text(ai: "Clear the AI log on this device?"),
+            isPresented: $confirmsClear,
+            actions: [
+                InkAlertAction(Text(ai: "Cancel"), role: .cancel),
+                InkAlertAction(Text(ai: "Clear log"), role: .destructive) {
+                    try? service?.clearLog()
+                    entries = service?.logEntries() ?? []
+                },
+            ]
+        )
         .onAppear { entries = service?.logEntries() ?? [] }
     }
 
@@ -511,5 +519,21 @@ struct AILogView: View {
             if !e.isComplete { parts.append(AIL10n.format("Error %@", e.status)) }
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// AUD-22 step 4 on the settings screen: "Also remove the downloaded models?" after turning AI off.
+private struct RemoveModelsAlert: ViewModifier {
+    let service: AIService?
+    @Binding var isPresented: Bool
+    let onError: (String) -> Void
+
+    func body(content: Content) -> some View {
+        if let service {
+            let alert = AIFeaturesSection.removeModelsAlert(service, onError: onError)
+            content.inkAlert(alert.title, isPresented: $isPresented, message: alert.message, actions: alert.actions)
+        } else {
+            content
+        }
     }
 }

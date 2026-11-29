@@ -6,6 +6,12 @@ import PDFKit
 import SwiftUI
 import UIKit
 
+/// How long the reader's toasts stay.
+enum ReaderToast {
+    /// Copy toasts (flow 4 pdf-copied).
+    static let copySeconds: Double = 3
+}
+
 /// What a finger or the pencil does on a PDF page.
 enum ReaderTool: Equatable, Hashable {
     /// Select text, tap highlights and form fields; the pencil selects too.
@@ -24,6 +30,12 @@ enum ReaderTool: Equatable, Hashable {
 
     /// Tools that take the pencil away from text selection.
     var capturesPencil: Bool { self != .select }
+
+    /// What the Apple Pencil does with this tool on: while reading it writes with the last pen (P1, as in Notes and
+    /// Books); a finger still selects text there.
+    func pencilTool(lastPen: InkTool) -> ReaderTool {
+        self == .select ? .pen(lastPen) : self
+    }
 }
 
 /// A text selection on the PDF, split per page.
@@ -96,6 +108,8 @@ protocol PDFReaderDisplay: AnyObject {
     func applyToolMode()
     /// The page that takes most of the view, nil before the first layout.
     func visiblePageIndex() -> Int?
+    /// Where a highlight is on screen, in the reader view's space, for the editor's popover.
+    func screenFrame(for highlight: DocHighlight) -> CGRect?
 }
 
 /// The open PDF: the core document, PDFKit's document for display, ink pages,
@@ -152,7 +166,20 @@ final class PDFReaderModel {
     /// The inserted page shown over the PDF, by its ink page id.
     var insertedPageShown: String?
     var textSelection: PDFTextSelection?
-    var activeHighlight: DocHighlight?
+    /// The highlight whose editor is open (a tap on it, a color in the selection bar, Add note, Underline). Its frame
+    /// on screen becomes the spot the editor's popover points at.
+    var activeHighlight: DocHighlight? {
+        didSet {
+            guard let activeHighlight, activeHighlight.id != oldValue?.id, textSelection == nil else { return }
+            if let frame = display?.screenFrame(for: activeHighlight) { selectionFrame = frame }
+        }
+    }
+    /// A web link in the PDF waiting for "Open the link in Safari?".
+    var pendingLink: URL?
+    /// Goes up when Look up or the selection's More asks for the search panel ("Search the book").
+    private(set) var searchRequest = 0
+    /// P1: the Apple Pencil writes while reading, with the last pen.
+    var pencilWritesWhileReading = true
     var excerptArea: ExcerptArea?
     /// Strokes the lasso holds: their page, ids and bounds in visible page space.
     var lassoSelection: LassoSelection?
@@ -192,7 +219,11 @@ final class PDFReaderModel {
     private(set) var inkedPages: Set<Int> = []
 
     var errorMessage: String?
-    var toast: String?
+    var toast: String? {
+        didSet { if toast != oldValue { toastSeconds = nil } }
+    }
+    /// How long this toast stays, when not the usual hold: copy toasts stay 3 s (flow 4 pdf-copied).
+    private(set) var toastSeconds: Double?
 
     @ObservationIgnored weak var display: PDFReaderDisplay?
     /// Flow 10: text recognized on scanned pages (ScanOCR.swift).
@@ -515,20 +546,49 @@ final class PDFReaderModel {
         highlightsByPage[page] ?? []
     }
 
-    /// Turns the current text selection into one highlight per page.
-    func highlightSelection(color: String) {
+    /// Turns the current text selection into one highlight per page; the first one's editor opens (flow 4: one tap on
+    /// a color highlights and opens the editor by the words).
+    func highlightSelection(color: String, opensEditor: Bool = true) {
         guard let selection = textSelection else { return }
+        var first: DocHighlight?
         for part in selection.parts where !part.rects.isEmpty {
             do {
                 let quote = allowsCopying ? part.text : ""
-                _ = try backend.addHighlight(page: part.page, rects: part.rects, cfi: nil, quote: quote, color: color, note: "")
+                let added = try backend.addHighlight(page: part.page, rects: part.rects, cfi: nil, quote: quote, color: color, note: "")
+                if first == nil { first = added }
             } catch {
                 errorMessage = error.localizedDescription
             }
         }
+        finishMarking(selection, opening: opensEditor ? first : nil)
+    }
+
+    /// Underline from the selection's More: the line draws and the editor opens with Underline chosen.
+    func underlineSelection() {
+        guard let selection = textSelection else { return }
+        var first: DocHighlight?
+        for part in selection.parts where !part.rects.isEmpty {
+            do {
+                let quote = allowsCopying ? part.text : ""
+                let added = try backend.addAnnotation(kind: .underline, page: part.page, rects: part.rects, cfi: nil, quote: quote,
+                                                      color: DocMarkStyle.color(for: .underline), note: "")
+                if first == nil { first = added }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+        finishMarking(selection, opening: first)
+    }
+
+    /// The selection is gone and the new mark is on the page; its editor opens where the words were.
+    private func finishMarking(_ selection: PDFTextSelection, opening mark: DocHighlight?) {
+        let frame = selectionFrame
         textSelection = nil
         display?.clearTextSelection()
         reloadHighlights(pages: Set(selection.parts.map(\.page)))
+        guard let mark else { return }
+        if let frame { selectionFrame = frame }
+        activeHighlight = highlights.first { $0.id == mark.id } ?? mark
     }
 
     /// Highlights the selection and opens its note.
@@ -592,7 +652,44 @@ final class PDFReaderModel {
         ]]
         textSelection = nil
         display?.clearTextSelection()
-        toast = L10n.tr("Copied with a link to p. \(page + 1)")
+        showCopiedToast(page: page)
+    }
+
+    /// The copy toast, held 3 s.
+    func showCopiedToast(page: Int) {
+        toast = copiedToast(page: page)
+        toastSeconds = ReaderToast.copySeconds
+    }
+
+    /// "Copied with a link to Mechanics, p. 112".
+    func copiedToast(page: Int) -> String {
+        L10n.tr("Copied with a link to \(title), p. \(pageLabel(page))")
+    }
+
+    /// What Share in the selection's More hands over: the words and where they are from (P4).
+    func shareText(for selection: PDFTextSelection) -> String {
+        let page = selection.firstPage ?? currentPage
+        return ReaderShare.text(quote: selection.text, title: title, page: page, link: sourceLink(page: page))
+    }
+
+    /// "Search the book" (Look up, the selection's More): the search panel with these words, over the whole book.
+    func searchBook(_ text: String) {
+        let query = ReaderShare.searchQuery(text)
+        guard !query.isEmpty else { return }
+        textSelection = nil
+        display?.clearTextSelection()
+        searchQuery = query
+        search()
+        searchRequest += 1
+    }
+
+    /// Highlights and notes on this document that hold the words ("My notes" on the Look up card).
+    func notesMatching(_ text: String) -> [DocHighlight] {
+        let query = ReaderShare.searchQuery(text)
+        guard !query.isEmpty else { return [] }
+        return highlights.filter { h in
+            [h.quote, h.note].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
     }
 
     /// `[[File.pdf#page=N]]`, the link Obsidian opens at that page (Q-DOC-5).
@@ -748,7 +845,7 @@ final class PDFReaderModel {
         format.opaque = true
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
-            UIColor.white.setFill()
+            UIColor.white.setFill() // ink-content: the paper of a PDF page is white
             ctx.fill(CGRect(origin: .zero, size: size))
             base?.draw(in: CGRect(origin: .zero, size: size))
             ctx.scaleBy(x: scale, y: scale)
@@ -775,7 +872,7 @@ final class PDFReaderModel {
         format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
-            UIColor.white.setFill()
+            UIColor.white.setFill() // ink-content: the paper of a PDF page is white
             ctx.fill(CGRect(origin: .zero, size: size))
             ctx.scaleBy(x: scale, y: scale)
             ctx.translateBy(x: -area.rect.minX, y: -area.rect.minY)
@@ -1091,8 +1188,8 @@ final class MarginTable: @unchecked Sendable {
 final class MarginPDFPage: PDFPage {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var tables: [ObjectIdentifier: MarginTable] = [:]
-    nonisolated(unsafe) static var paperColor = UIColor.white
-    nonisolated(unsafe) static var lineColor = UIColor(white: 0.85, alpha: 1)
+    nonisolated(unsafe) static var paperColor = UIColor.white // ink-content: the margin's paper, as the PDF page
+    nonisolated(unsafe) static var lineColor = UIColor(white: 0.85, alpha: 1) // ink-content: the faint line where the page meets its margin
 
     /// Connects a document to the margins its pages read.
     static func register(_ table: MarginTable, for document: PDFDocument) {

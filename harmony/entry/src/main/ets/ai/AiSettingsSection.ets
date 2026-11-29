@@ -13,7 +13,9 @@ import {
   AiLogEntry,
   AiScope,
   AiSettings,
-  AiSummaryFormat
+  AiSummaryFormat,
+  AiSwitch,
+  AiSwitchValue
 } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -21,9 +23,9 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
 import { LocalModelsGroup } from './LocalModelsGroup';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkSwitchRow, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 class Opt {
   id: string;
@@ -82,6 +84,30 @@ const LOG_DAYS: Opt[] = [
  * the AI log. The values sync through the library; the key stays on this device. Hidden when this
  * build of the core has no AI.
  */
+/** A feature's switch under "What it does": the switch, its title and its line. */
+class FeatureRow {
+  feature: AiSwitch;
+  title: Resource;
+  hint: Resource;
+
+  constructor(feature: AiSwitch, title: Resource, hint: Resource) {
+    this.feature = feature;
+    this.title = title;
+    this.hint = hint;
+  }
+}
+
+/** In AI_SWITCHES order, without Writing Tools (iPad and iPhone only); the same words as on Android. */
+const FEATURE_ROWS: FeatureRow[] = [
+  new FeatureRow('summaries', $r('app.string.ai_feature_summaries'), $r('app.string.ai_feature_summaries_hint')),
+  new FeatureRow('ask', $r('app.string.ai_feature_ask'), $r('app.string.ai_feature_ask_hint')),
+  new FeatureRow('noteViews', $r('app.string.ai_feature_views'), $r('app.string.ai_feature_views_hint')),
+  new FeatureRow('askSelection', $r('app.string.ai_feature_ask_selection'), $r('app.string.ai_feature_ask_selection_hint')),
+  new FeatureRow('askRecording', $r('app.string.ai_feature_ask_recording'), $r('app.string.ai_feature_ask_recording_hint')),
+  new FeatureRow('listen', $r('app.string.ai_feature_listen'), $r('app.string.ai_feature_listen_hint')),
+  new FeatureRow('generateCards', $r('app.string.ai_feature_cards'), $r('app.string.ai_feature_cards_hint'))
+];
+
 @Component
 export struct AiSettingsSection {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -108,6 +134,11 @@ export struct AiSettingsSection {
   @State adapters: AiAdapterInfo[] = [];
   /** A local answer model is loaded, so "Local model" works. */
   @State localReady: boolean = false;
+  /** AUD-22: AI features on, and whether an administrator turned them off. */
+  @State aiEnabled: boolean = false;
+  @State managedOff: boolean = false;
+  /** AUD-22: each feature's own switch, under "What it does". */
+  @State features: AiSwitchValue[] = [];
   private ai: AiAssistant | undefined = undefined;
 
   aboutToAppear(): void {
@@ -117,6 +148,10 @@ export struct AiSettingsSection {
       return;
     }
     try {
+      const state = ai.aiState();
+      this.aiEnabled = state.enabled;
+      this.managedOff = state.managedOff;
+      this.features = state.features;
       this.config = ai.engineConfig(null);
       const s = ai.settings();
       this.consent = s.consent;
@@ -150,6 +185,52 @@ export struct AiSettingsSection {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .id('speechAi')
+        // Flow 14 / AUD-22: the AI features switch first (off by default); off hides every AI entry point. Hidden
+        // when an administrator turned AI off.
+        if (!this.managedOff) {
+          Column() {
+            InkSwitchRow({
+              title: $r('app.string.ai_features'),
+              hint: $r('app.string.ai_features_hint'),
+              isOn: this.aiEnabled,
+              controlId: 'aiFeaturesSwitch',
+              onToggle: (on: boolean) => this.setAiEnabled(on)
+            })
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('aiFeatures')
+        }
+        // AUD-22: one switch per feature (synced), on by default under AI features; off takes it out of
+        // menus and panels. Writing Tools are iPad and iPhone only.
+        if (this.aiEnabled && !this.managedOff) {
+          Column() {
+            this.groupTitle($r('app.string.ai_features_what'))
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          Column() {
+            ForEach(FEATURE_ROWS, (row: FeatureRow, i: number) => {
+              if (i > 0) {
+                Divider().color(this.c().outline)
+              }
+              InkSwitchRow({
+                title: row.title,
+                hint: row.hint,
+                isOn: this.featureOn(row.feature),
+                controlId: `aiFeature-${row.feature}`,
+                onToggle: (on: boolean) => this.setFeature(row.feature, on)
+              })
+            }, (row: FeatureRow) => row.feature)
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('aiFeatureSwitches')
+          this.footer($r('app.string.ai_features_what_footer'))
+        }
+        if (this.aiEnabled) {
         Column() {
           this.choices($r('app.string.ai_language_model'), ENGINES, this.config.engine, (id: string) => this.pickEngine(id))
           this.footer(this.engineHint())
@@ -245,22 +326,28 @@ export struct AiSettingsSection {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurface)
               .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
-            TextInput({ text: this.tags, placeholder: $r('app.string.ai_tags_hint') })
-              .editMenuOptions(aiTextMenu())
-              .margin({ left: Spacing.s4, right: Spacing.s4 })
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.tags,
+              placeholder: $r('app.string.ai_tags_hint'),
+              controlId: 'aiExcludeTags',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.tags = v;
                 this.saveRules();
-              })
-              .id('aiExcludeTags')
-            TextInput({ text: this.folders, placeholder: $r('app.string.ai_folders') })
-              .editMenuOptions(aiTextMenu())
+              }
+            })
               .margin({ left: Spacing.s4, right: Spacing.s4 })
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.folders,
+              placeholder: $r('app.string.ai_folders'),
+              controlId: 'aiExcludeFolders',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.folders = v;
                 this.saveRules();
-              })
-              .id('aiExcludeFolders')
+              }
+            })
+              .margin({ left: Spacing.s4, right: Spacing.s4 })
             this.toggle($r('app.string.ai_private_local'), this.privateLocal, (on: boolean) => {
               this.privateLocal = on;
               this.saveSettings();
@@ -289,12 +376,12 @@ export struct AiSettingsSection {
                 .fontSize(TypeSize.body)
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
-              Button($r('app.string.ai_open_log'))
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.c().onSurface)
-                .backgroundColor(this.c().surfaceSunken)
-                .onClick(() => this.openLog())
-                .id('aiOpenLog')
+              InkButton({
+                label: $r('app.string.ai_open_log'),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: 'aiOpenLog',
+                onTap: () => this.openLog()
+              })
             }
             .width('100%')
             .constraintSize({ minHeight: Size.hitTarget })
@@ -304,6 +391,7 @@ export struct AiSettingsSection {
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
+        }
         }
       }
       .width('100%')
@@ -322,62 +410,73 @@ export struct AiSettingsSection {
   connectionGroup() {
     this.groupTitle($r('app.string.ai_connection'))
     Column({ space: Spacing.s3 }) {
-      TextInput({ text: this.config.name, placeholder: $r('app.string.ai_connection_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => this.saveConfig(v, this.config.baseUrl, this.config.model, this.config.adapter))
-        .id('aiName')
-      TextInput({ text: this.config.baseUrl, placeholder: $r('app.string.ai_base_url') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.URL)
-        .onChange((v: string) => this.saveConfig(this.config.name, v.trim(), this.config.model, this.config.adapter))
-        .id('aiBaseUrl')
+      InkTextField({
+        value: this.config.name,
+        placeholder: $r('app.string.ai_connection_name'),
+        controlId: 'aiName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(v, this.config.baseUrl, this.config.model, this.config.adapter)
+      })
+      InkTextField({
+        value: this.config.baseUrl,
+        placeholder: $r('app.string.ai_base_url'),
+        inputType: InputType.URL,
+        controlId: 'aiBaseUrl',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(this.config.name, v.trim(), this.config.model, this.config.adapter)
+      })
       if (this.config.baseUrl.startsWith('http://')) {
         Text($r('app.string.ai_http_footer'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      TextInput({ text: this.config.model, placeholder: $r('app.string.ai_model_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => this.saveConfig(this.config.name, this.config.baseUrl, v.trim(), this.config.adapter))
-        .id('aiModel')
+      InkTextField({
+        value: this.config.model,
+        placeholder: $r('app.string.ai_model_name'),
+        controlId: 'aiModel',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(this.config.name, this.config.baseUrl, v.trim(), this.config.adapter)
+      })
       if (this.adapters.length > 1) {
         this.choices($r('app.string.ai_protocol'), this.adapterOpts(), this.config.adapter,
           (id: string) => this.saveConfig(this.config.name, this.config.baseUrl, this.config.model, id))
       }
-      TextInput({ text: this.apiKey, placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.Password)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.apiKey,
+        placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key'),
+        kind: InkTextFieldKind.PASSWORD,
+        controlId: 'aiKey',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.apiKey = v;
-        })
-        .id('aiKey')
+        }
+      })
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.ai_save_key'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .enabled(this.apiKey.trim().length > 0)
-          .opacity(this.apiKey.trim().length > 0 ? 1 : 0.5)
-          .onClick(() => this.saveKey())
+        InkButton({
+          label: $r('app.string.ai_save_key'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.apiKey.trim().length > 0,
+          onTap: () => this.saveKey()
+        })
         if (this.hasKey) {
-          Button($r('app.string.ai_remove_key'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceSunken)
-            .onClick(() => this.removeKey())
+          InkButton({
+            label: $r('app.string.ai_remove_key'),
+            variant: InkButtonVariant.SECONDARY,
+            onTap: () => this.removeKey()
+          })
         }
       }
       Text($r('app.string.ai_key_footer_device'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       Divider().color(this.c().outline)
-      Button($r('app.string.ai_test_connection'))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .enabled(!this.testing && this.config.baseUrl.length > 0)
-        .onClick(() => this.test())
-        .id('aiTest')
+      InkButton({
+        label: $r('app.string.ai_test_connection'),
+        variant: InkButtonVariant.SECONDARY,
+        available: !this.testing && this.config.baseUrl.length > 0,
+        controlId: 'aiTest',
+        onTap: () => this.test()
+      })
       if (this.testResult.length > 0) {
         Text(this.testResult)
           .fontSize(TypeSize.subhead)
@@ -445,14 +544,14 @@ export struct AiSettingsSection {
         .layoutWeight(1)
         .divider({ strokeWidth: 1, color: this.c().outline })
       }
-      Button($r('app.string.ai_clear_log'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().danger)
-        .backgroundColor(Color.Transparent)
-        .enabled(this.log.length > 0)
+      InkButton({
+        label: $r('app.string.ai_clear_log'),
+        variant: InkButtonVariant.QUIET_DANGER,
+        available: this.log.length > 0,
+        controlId: 'aiClearLog',
+        onTap: () => this.confirmClear()
+      })
         .margin(Spacing.s4)
-        .onClick(() => this.confirmClear())
-        .id('aiClearLog')
     }
     .width('100%')
     .height('100%')
@@ -506,7 +605,7 @@ export struct AiSettingsSection {
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(Size.hitTarget - 8)
               .borderRadius(Radius.full)
-              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outline })
+              .border({ width: 1, color: current === o.id ? this.c().accent : this.c().outlineStrong })
               .backgroundColor(current === o.id ? this.c().accentContainer : Color.Transparent)
               .onClick(() => onPick(o.id))
               .id(`aiOpt-${o.id}`)
@@ -522,6 +621,42 @@ export struct AiSettingsSection {
   }
 
   // Actions
+
+  private featureOn(feature: AiSwitch): boolean {
+    const v = this.features.find((x: AiSwitchValue) => x.feature === feature);
+    return v === undefined ? true : v.on;
+  }
+
+  /** One feature on or off (synced); its entry points follow at once. */
+  private setFeature(feature: AiSwitch, on: boolean): void {
+    const ai = this.ai;
+    if (ai === undefined) {
+      return;
+    }
+    try {
+      ai.setFeatureSwitch(feature, on);
+      this.features = ai.aiState().features;
+      AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+    } catch (e) {
+      // Left as it was.
+    }
+  }
+
+  /** AI features on or off; off stops what this device is generating (the core). */
+  private setAiEnabled(on: boolean): void {
+    const ai = this.ai;
+    if (ai === undefined) {
+      return;
+    }
+    try {
+      ai.setAiEnabled(on);
+      this.aiEnabled = ai.aiState().enabled;
+      this.features = ai.aiState().features;
+      AppStorage.setOrCreate<number>('inkstead.aiSwitched', Date.now());
+    } catch (e) {
+      this.aiEnabled = !on;
+    }
+  }
 
   private engineHint(): Resource {
     switch (this.config.engine) {
@@ -568,7 +703,7 @@ export struct AiSettingsSection {
       this.config = c;
       this.hasKey = AiKeys.hasKey(ai.keyId(c));
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -595,7 +730,7 @@ export struct AiSettingsSection {
       };
       ai.setSettings(s);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -621,9 +756,9 @@ export struct AiSettingsSection {
     if (AiKeys.setKey(id, this.apiKey.trim())) {
       this.apiKey = '';
       this.hasKey = true;
-      promptAction.showToast({ message: $r('app.string.ai_key_saved'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_key_saved'), duration: Motion.toastHold });
     } else {
-      promptAction.showToast({ message: $r('app.string.ai_went_wrong'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_went_wrong'), duration: Motion.toastHold });
     }
   }
 

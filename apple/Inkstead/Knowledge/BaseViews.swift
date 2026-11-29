@@ -373,9 +373,9 @@ struct BaseEmbedView: View {
                 Image(systemName: "tablecells").foregroundStyle(colors.accent)
                 Text(k: "Database view").font(.subheadline.weight(.semibold))
                 Spacer()
-                Button(action: onEditSource) { Image(systemName: "chevron.left.forwardslash.chevron.right") }
+                InkTapArea(action: onEditSource) { headerIcon("chevron.left.forwardslash.chevron.right") }
                     .accessibilityLabel(Text(k: "Edit source"))
-                Button(action: onOpenFull) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                InkTapArea(action: onOpenFull) { headerIcon("arrow.up.left.and.arrow.down.right") }
                     .accessibilityLabel(Text(k: "Open full screen"))
             }
             .font(.subheadline)
@@ -395,6 +395,14 @@ struct BaseEmbedView: View {
             if model == nil { model = BaseModel(library: library, source: source) }
             await model?.load()
         }
+    }
+
+    /// An icon of the 36 pt header in the accent, with a hit area a little taller than the bar.
+    private func headerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .foregroundStyle(colors.accent)
+            .frame(minWidth: 36, minHeight: 36)
+            .contentShape(Rectangle())
     }
 }
 
@@ -432,7 +440,7 @@ struct BaseValueChip: View {
         Text(verbatim: text)
             .font(.footnote.weight(.medium))
             .foregroundStyle(tone.text)
-            .lineLimit(1)
+            .lineLimit(wrappingAtLargeSizes: 1)
             .padding(.horizontal, 9)
             .frame(minHeight: 24)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tone.fill))
@@ -455,7 +463,7 @@ struct BaseTasksBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(colors.surfaceSunken)
                     Capsule()
-                        .fill(progress.done == progress.total && progress.total > 0 ? Color(hex: 0x3F9A5B) : colors.accent)
+                        .fill(progress.done == progress.total && progress.total > 0 ? colors.success : colors.accent)
                         .frame(width: proxy.size.width * progress.fraction)
                 }
             }
@@ -542,37 +550,49 @@ private struct BaseContent: View {
         .background(alignment: .bottom) {
             Color.clear.frame(height: 1).padding(.bottom, Tokens.Spacing.s4).tipAnchor(InkTip.baseCells.anchorID)
         }
-        .alert(Text(verbatim: editing.map { model.title($0.key) } ?? ""),
-               isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            TextField(text: $editText) { Text(k: "Value") }
-            Button(role: .cancel) {} label: { Text(k: "Cancel") }
-            Button {
-                if let editing {
-                    model.setValue(editing.path, key: editing.key, value: editing.list ? BaseColumns.listInput(editText) : editText)
-                }
-            } label: { Text(k: "Save") }
-        } message: {
-            if editing?.list == true { Text(k: "Separate the values with commas.") }
-        }
-        .alert(Text(k: "New note"), isPresented: Binding(get: { newCardGroup != nil }, set: { if !$0 { newCardGroup = nil } })) {
-            TextField(text: $newCardTitle) { Text(k: "Title") }
-            Button(role: .cancel) { newCardTitle = "" } label: { Text(k: "Cancel") }
-            Button {
-                if let group = newCardGroup { _ = model.newNote(in: group, title: newCardTitle) }
-                newCardTitle = ""
-            } label: { Text(k: "Create") }
-        }
-        .alert(Text(k: "Rename view"), isPresented: $renaming) {
-            TextField(text: $renameText) { Text(k: "Name") }
-            Button(role: .cancel) {} label: { Text(k: "Cancel") }
-            Button { model.renameView(renameText) } label: { Text(k: "Rename") }
-        }
-        .alert(Text(k: "Something went wrong"),
-               isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button(role: .cancel) {} label: { Text(k: "OK") }
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+        // The dialog clears `editing` and `newCardGroup` (its isPresented) before an action runs, so the actions
+        // keep the values they were drawn with.
+        .inkAlert(
+            Text(verbatim: editing.map { model.title($0.key) } ?? ""),
+            isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
+            message: editing?.list == true ? Text(k: "Separate the values with commas.") : nil,
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel),
+                InkAlertAction(Text(k: "Save")) { [editing] in
+                    if let editing {
+                        model.setValue(editing.path, key: editing.key, value: editing.list ? BaseColumns.listInput(editText) : editText)
+                    }
+                },
+            ],
+            field: AnyView(InkTextField(Text(k: "Value"), text: $editText))
+        )
+        .inkAlert(
+            Text(k: "New note"),
+            isPresented: Binding(get: { newCardGroup != nil }, set: { if !$0 { newCardGroup = nil } }),
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel) { newCardTitle = "" },
+                InkAlertAction(Text(k: "Create")) { [newCardGroup] in
+                    if let group = newCardGroup { _ = model.newNote(in: group, title: newCardTitle) }
+                    newCardTitle = ""
+                },
+            ],
+            field: AnyView(InkTextField(Text(k: "Title"), text: $newCardTitle))
+        )
+        .inkAlert(
+            Text(k: "Rename view"),
+            isPresented: $renaming,
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel),
+                InkAlertAction(Text(k: "Rename")) { model.renameView(renameText) },
+            ],
+            field: AnyView(InkTextField(Text(k: "Name"), text: $renameText))
+        )
+        .inkAlert(
+            Text(k: "Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+        )
         .onChange(of: model.currentView?.kind) { _, kind in showTip(kind) }
         .onChange(of: model.result.rows.count) { _, _ in showTip(model.currentView?.kind) }
     }
@@ -601,12 +621,11 @@ private struct BaseContent: View {
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             if let onClose {
-                Button(action: onClose) {
+                InkTapArea(action: onClose) {
                     Image(systemName: "chevron.backward")
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(k: "Back"))
                 .accessibilityIdentifier("base.back")
             }
@@ -614,11 +633,11 @@ private struct BaseContent: View {
                 Text(verbatim: folderLine)
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 Text(verbatim: baseName)
                     .font(.reading(.headline, weight: .semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.leading, onClose == nil ? Tokens.Spacing.s2 : 0)
@@ -637,13 +656,13 @@ private struct BaseContent: View {
                 .accessibilityLabel(Text(k: "Share"))
             }
             if model.canEditView {
-                Menu {
-                    Button {
+                InkMenuButton {
+                    InkMenuItemButton {
                         renameText = model.currentView?.name ?? ""
                         renaming = true
                     } label: { KLabel("Rename view", systemImage: "pencil") }
                     if model.result.views.count > 1 {
-                        Button(role: .destructive) { model.deleteView() } label: { KLabel("Delete view", systemImage: "trash") }
+                        InkMenuItemButton(role: .destructive) { model.deleteView() } label: { KLabel("Delete view", systemImage: "trash") }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -661,27 +680,18 @@ private struct BaseContent: View {
     }
 
     private func barButton(_ symbol: String, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(k: label))
         .accessibilityIdentifier(id)
     }
 
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-            TextField(text: $model.search) { Text(k: "Search in this view") }
-                .textFieldStyle(.plain)
-                .submitLabel(.search)
-                .accessibilityIdentifier("base.searchField")
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 36)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+        InkSearchField(Text(k: "Search in this view"), text: $model.search, cancelLabel: Text(k: "Cancel"),
+                       fieldIdentifier: "base.searchField")
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.bottom, Tokens.Spacing.s2)
     }
@@ -702,13 +712,13 @@ private struct BaseContent: View {
         HStack(spacing: 2) {
             ForEach(model.result.views) { view in
                 let selected = view.name == model.currentView?.name
-                Button {
+                InkTapArea {
                     model.viewName = view.name
                     Task { await model.load() }
                 } label: {
                     Label { Text(verbatim: view.name) } icon: { Image(systemName: Self.icon(view.kind)) }
                         .font(.footnote.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                         .foregroundStyle(selected ? colors.accent : colors.onSurface)
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .frame(minHeight: 32)
@@ -721,7 +731,6 @@ private struct BaseContent: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("base.view.\(view.name)")
             }
@@ -734,13 +743,13 @@ private struct BaseContent: View {
         HStack(spacing: Tokens.Spacing.s1) {
             viewSwitcher
             if model.canEditView {
-                Menu {
-                    Button { model.addView(kind: "table") } label: { KLabel("Table", systemImage: "tablecells") }
+                InkMenuButton {
+                    InkMenuItemButton { model.addView(kind: "table") } label: { KLabel("Table", systemImage: "tablecells") }
                     if model.boardProperty != nil {
-                        Button { model.addView(kind: "kanban") } label: { KLabel("Kanban", systemImage: "rectangle.split.3x1") }
+                        InkMenuItemButton { model.addView(kind: "kanban") } label: { KLabel("Kanban", systemImage: "rectangle.split.3x1") }
                     }
-                    Button { model.addView(kind: "list") } label: { KLabel("List", systemImage: "list.bullet") }
-                    Button { model.addView(kind: "cards") } label: { KLabel("Cards", systemImage: "square.grid.2x2") }
+                    InkMenuItemButton { model.addView(kind: "list") } label: { KLabel("List", systemImage: "list.bullet") }
+                    InkMenuItemButton { model.addView(kind: "cards") } label: { KLabel("Cards", systemImage: "square.grid.2x2") }
                 } label: {
                     Image(systemName: "plus")
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -759,7 +768,7 @@ private struct BaseContent: View {
                 columnsMenu
             }
             if !model.result.readOnly {
-                Button { newCardGroup = "" } label: {
+                InkTapArea { newCardGroup = "" } label: {
                     Label { Text(k: "New note") } icon: { Image(systemName: "plus") }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onAccent)
@@ -767,7 +776,6 @@ private struct BaseContent: View {
                         .frame(minHeight: 40)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent))
                 }
-                .buttonStyle(.plain)
                 .padding(.leading, Tokens.Spacing.s1)
                 .accessibilityIdentifier("base.newNote")
             }
@@ -789,12 +797,12 @@ private struct BaseContent: View {
         .padding(.horizontal, 9)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityIdentifier("base.groupedBy")
         if model.canEditView {
-            Menu {
+            InkMenuButton {
                 ForEach(model.result.columns.filter { [.status, .choice, .text].contains(model.kind($0)) && model.isEditable($0) }, id: \.self) { column in
-                    Button { model.group(by: column) } label: { Text(verbatim: model.title(column)) }
+                    InkMenuItemButton { model.group(by: column) } label: { Text(verbatim: model.title(column)) }
                 }
             } label: { label }
             .padding(.trailing, Tokens.Spacing.s1)
@@ -823,21 +831,21 @@ private struct BaseContent: View {
         let values = model.values(column)
         if model.kind(column) == .tags {
             ForEach(values, id: \.self) { value in
-                Button { model.addFilter(BaseFilterChip(property: column, operation: .contains, value: value)) } label: {
+                InkMenuItemButton { model.addFilter(BaseFilterChip(property: column, operation: .contains, value: value)) } label: {
                     Text(verbatim: "#" + value)
                 }
                 .accessibilityIdentifier("base.filter.value.\(value)")
             }
         } else {
             ForEach(values, id: \.self) { value in
-                Button { model.addFilter(BaseFilterChip(property: column, operation: .equals, value: value)) } label: {
+                InkMenuItemButton { model.addFilter(BaseFilterChip(property: column, operation: .equals, value: value)) } label: {
                     Text(verbatim: value)
                 }
                 .accessibilityIdentifier("base.filter.value.\(value)")
             }
-            Menu {
+            InkMenuButton {
                 ForEach(values, id: \.self) { value in
-                    Button { model.addFilter(BaseFilterChip(property: column, operation: .notEquals, value: value)) } label: {
+                    InkMenuItemButton { model.addFilter(BaseFilterChip(property: column, operation: .notEquals, value: value)) } label: {
                         Text(verbatim: value)
                     }
                 }
@@ -846,10 +854,10 @@ private struct BaseContent: View {
     }
 
     private var filterMenu: some View {
-        Menu {
+        InkMenuButton {
             if model.filters != nil {
                 ForEach(filterColumns, id: \.self) { column in
-                    Menu { filterItems(column) } label: { Text(verbatim: model.title(column)) }
+                    InkMenuButton { filterItems(column) } label: { Text(verbatim: model.title(column)) }
                 }
             }
         } label: {
@@ -861,11 +869,11 @@ private struct BaseContent: View {
     }
 
     private var sortMenu: some View {
-        Menu {
+        InkMenuButton {
             ForEach(model.result.columns.filter(BaseFilterChip.canFilter), id: \.self) { column in
-                Menu {
-                    Button { model.sort(by: column, descending: false) } label: { KLabel("Sort A to Z", systemImage: "arrow.up") }
-                    Button { model.sort(by: column, descending: true) } label: { KLabel("Sort Z to A", systemImage: "arrow.down") }
+                InkMenuButton {
+                    InkMenuItemButton { model.sort(by: column, descending: false) } label: { KLabel("Sort A to Z", systemImage: "arrow.up") }
+                    InkMenuItemButton { model.sort(by: column, descending: true) } label: { KLabel("Sort Z to A", systemImage: "arrow.down") }
                 } label: {
                     if model.sort?.property == column {
                         Label { Text(verbatim: model.title(column)) } icon: { Image(systemName: "checkmark") }
@@ -876,7 +884,7 @@ private struct BaseContent: View {
             }
             if model.sort != nil {
                 Divider()
-                Button { model.sort(by: nil, descending: false) } label: { KLabel("Clear sort", systemImage: "xmark") }
+                InkMenuItemButton { model.sort(by: nil, descending: false) } label: { KLabel("Clear sort", systemImage: "xmark") }
             }
         } label: {
             toolIcon("arrow.up.arrow.down", active: model.sort != nil)
@@ -889,10 +897,10 @@ private struct BaseContent: View {
     private var columnsMenu: some View {
         let shown = Set(model.result.columns)
         let candidates = model.result.columns + (["file.name"] + model.properties).filter { !shown.contains($0) && BaseFilterChip.canFilter($0) }
-        return Menu {
+        return InkMenuButton {
             ForEach(Array(NSOrderedSet(array: candidates)) as? [String] ?? candidates, id: \.self) { column in
                 let visible = shown.contains(column)
-                Button {
+                InkMenuItemButton {
                     if visible { model.hide(column) } else { model.show(column) }
                 } label: {
                     if visible {
@@ -923,9 +931,9 @@ private struct BaseContent: View {
                     ForEach(filters, id: \.self) { expression in
                         filterChip(expression)
                     }
-                    Menu {
+                    InkMenuButton {
                         ForEach(filterColumns, id: \.self) { column in
-                            Menu { filterItems(column) } label: { Text(verbatim: model.title(column)) }
+                            InkMenuButton { filterItems(column) } label: { Text(verbatim: model.title(column)) }
                         }
                     } label: {
                         Label { Text(k: "Add filter") } icon: { Image(systemName: "plus") }
@@ -938,7 +946,7 @@ private struct BaseContent: View {
                     Text(verbatim: LibraryPath.lastComponent(model.source))
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 }
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .frame(minHeight: 40)
@@ -965,24 +973,23 @@ private struct BaseContent: View {
             if !parts.1.isEmpty {
                 Text(verbatim: parts.1).fontWeight(.semibold).foregroundStyle(colors.accent)
             }
-            Button { model.removeFilter(expression) } label: {
+            InkTapArea { model.removeFilter(expression) } label: {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(k: "Remove filter"))
             .accessibilityIdentifier("base.filter.remove")
         }
         .font(.footnote)
-        .lineLimit(1)
+        .lineLimit(wrappingAtLargeSizes: 1)
         .padding(.leading, 9)
         .padding(.trailing, 2)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: parts.0 + " " + parts.1))
         .accessibilityIdentifier("base.filter.chip")
@@ -1028,10 +1035,10 @@ private struct BaseContent: View {
                                 }
                             }
                             .background(colors.surfaceRaised)
-                            Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1)
+                            Rectangle().fill(colors.outline).frame(height: 1)
                         }
                         if !model.result.readOnly, !compact {
-                            Button { newCardGroup = "" } label: {
+                            InkTapArea { newCardGroup = "" } label: {
                                 Label { Text(k: "New note") } icon: { Image(systemName: "plus") }
                                     .font(.subheadline)
                                     .foregroundStyle(colors.onSurfaceMuted)
@@ -1040,7 +1047,6 @@ private struct BaseContent: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
                             .background(colors.surfaceRaised)
                             .accessibilityIdentifier("base.newRow")
                         }
@@ -1097,7 +1103,7 @@ private struct BaseContent: View {
         .frame(minHeight: 38)
         .contentShape(Rectangle())
         if model.canEditView, column != BaseColumns.tasksKey {
-            Menu {
+            InkMenuButton {
                 columnMenu(column, kind: kind)
             } label: { label }
             .accessibilityLabel(Text(verbatim: model.title(column)))
@@ -1114,12 +1120,12 @@ private struct BaseContent: View {
     @ViewBuilder
     private func columnMenu(_ column: String, kind: BaseColumnKind) -> some View {
         let title = model.title(column)
-        Button { model.sort(by: column, descending: false) } label: { KLabel("Sort A to Z", systemImage: "arrow.up") }
+        InkMenuItemButton { model.sort(by: column, descending: false) } label: { KLabel("Sort A to Z", systemImage: "arrow.up") }
             .accessibilityIdentifier("base.column.sortAscending")
-        Button { model.sort(by: column, descending: true) } label: { KLabel("Sort Z to A", systemImage: "arrow.down") }
+        InkMenuItemButton { model.sort(by: column, descending: true) } label: { KLabel("Sort Z to A", systemImage: "arrow.down") }
             .accessibilityIdentifier("base.column.sortDescending")
         if kind != .name, BaseFilterChip.canFilter(column), model.filters != nil, !model.values(column).isEmpty {
-            Menu { filterItems(column) } label: {
+            InkMenuButton { filterItems(column) } label: {
                 Label { Text(k: "Filter by \(title)") } icon: { Image(systemName: "line.3.horizontal.decrease") }
             }
             .accessibilityIdentifier("base.column.filter")
@@ -1127,10 +1133,10 @@ private struct BaseContent: View {
         if [.status, .choice, .text].contains(kind), model.isEditable(column) {
             if model.currentView?.groupBy.map(BaseColumns.plainKey) == BaseColumns.plainKey(column) {
                 if model.currentView?.kind != "kanban" {
-                    Button { model.group(by: nil) } label: { KLabel("Stop grouping", systemImage: "rectangle.grid.1x2") }
+                    InkMenuItemButton { model.group(by: nil) } label: { KLabel("Stop grouping", systemImage: "rectangle.grid.1x2") }
                 }
             } else {
-                Button { model.group(by: column) } label: {
+                InkMenuItemButton { model.group(by: column) } label: {
                     Label { Text(k: "Group by \(title)") } icon: { Image(systemName: "rectangle.grid.1x2") }
                 }
                 .accessibilityIdentifier("base.column.group")
@@ -1138,7 +1144,7 @@ private struct BaseContent: View {
         }
         if kind != .name, model.result.columns.count > 1 {
             Divider()
-            Button { model.hide(column) } label: { KLabel("Hide column", systemImage: "eye.slash") }
+            InkMenuItemButton { model.hide(column) } label: { KLabel("Hide column", systemImage: "eye.slash") }
                 .accessibilityIdentifier("base.column.hide")
         }
     }
@@ -1154,9 +1160,9 @@ private struct BaseContent: View {
         let editable = model.isEditable(column)
         let choices = model.values(column)
         if editable, kind == .status || kind == .choice, !choices.isEmpty {
-            Menu {
+            InkMenuButton {
                 ForEach(choices, id: \.self) { choice in
-                    Button { model.setValue(row.path, key: column, value: choice) } label: {
+                    InkMenuItemButton { model.setValue(row.path, key: column, value: choice) } label: {
                         if choice == value {
                             Label { Text(verbatim: choice) } icon: { Image(systemName: "checkmark") }
                         } else {
@@ -1165,9 +1171,9 @@ private struct BaseContent: View {
                     }
                 }
                 Divider()
-                Button { edit(row, column: column) } label: { KLabel("Other value…", systemImage: "pencil") }
+                InkMenuItemButton { edit(row, column: column) } label: { KLabel("Other value…", systemImage: "pencil") }
                 if !value.isEmpty {
-                    Button(role: .destructive) { model.setValue(row.path, key: column, value: "") } label: {
+                    InkMenuItemButton(role: .destructive) { model.setValue(row.path, key: column, value: "") } label: {
                         KLabel("Clear", systemImage: "xmark")
                     }
                 }
@@ -1175,10 +1181,9 @@ private struct BaseContent: View {
             .simultaneousGesture(TapGesture().onEnded { Tips.shared.dismiss(.baseCells) })
             .accessibilityLabel(Text(verbatim: model.title(column) + ": " + (value.isEmpty ? KL.tr("Empty") : value)))
         } else {
-            Button {
+            InkTapArea {
                 if kind == .name || kind == .tasks { onOpenNote(row.path) } else { edit(row, column: column) }
             } label: { content }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: model.title(column) + ": " + (value.isEmpty ? KL.tr("Empty") : value)))
             .accessibilityIdentifier(kind == .name ? "base.row" : "base.cell")
         }
@@ -1254,11 +1259,11 @@ private struct BaseContent: View {
 
     private var list: some View {
         List(model.rows) { row in
-            Button { onOpenNote(row.path) } label: {
+            InkTapArea(inList: true) { onOpenNote(row.path) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: model.noteTitle(row)).font(.reading(.body)).foregroundStyle(colors.onSurface)
                     let rest = row.cells.dropFirst().filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !rest.isEmpty { Text(verbatim: rest).font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(1) }
+                    if !rest.isEmpty { Text(verbatim: rest).font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1) }
                 }
             }
         }
@@ -1341,7 +1346,7 @@ struct BaseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline.opacity(0.6), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
     }
 }
 
@@ -1423,8 +1428,8 @@ private struct BaseBoard: View {
             return colors.outlineStrong
         }
         switch StatusTone.of(group) {
-        case .done: return Color(hex: 0x3F9A5B)
-        case .open: return StatusTone.rank(group) == 3 ? colors.success : Color(hex: 0xD9952B)
+        case .done: return colors.success
+        case .open: return StatusTone.rank(group) == 3 ? colors.success : colors.warning
         case .other: return colors.outlineStrong
         }
     }
@@ -1439,13 +1444,12 @@ private struct BaseBoard: View {
                 Text(rows.count, format: .number).font(.caption).foregroundStyle(colors.onSurfaceMuted)
                 Spacer()
                 if !model.result.readOnly {
-                    Button { onNew(group) } label: {
+                    InkTapArea { onNew(group) } label: {
                         Image(systemName: "plus")
                             .foregroundStyle(colors.onSurfaceMuted)
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text(k: "New note in \(groupLabel(group))"))
                 }
             }
@@ -1461,7 +1465,7 @@ private struct BaseBoard: View {
         .padding(Tokens.Spacing.s2)
         .frame(width: columnWidth)
         .frame(minHeight: 120, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceSunken.opacity(0.6)))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceSunken))
         .overlay {
             if isTarget {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.accent, lineWidth: 2)
@@ -1484,8 +1488,8 @@ private struct BaseBoard: View {
                 if lifted {
                     // The dashed place the card came from.
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(colors.outlineStrong.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface.opacity(0.6)))
+                        .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
                 }
             }
             .background(GeometryReader { proxy in
@@ -1501,7 +1505,7 @@ private struct BaseBoard: View {
             .accessibilityActions {
                 if !model.result.readOnly {
                     ForEach(others, id: \.self) { group in
-                        Button { model.move(row.path, toGroup: group) } label: {
+                        Button { model.move(row.path, toGroup: group) } label: { // ink-native: VoiceOver custom actions are read from Button views themselves
                             Text(k: "Move to \(groupLabel(group))")
                         }
                     }

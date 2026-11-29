@@ -46,6 +46,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkSwitch
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.ZoneId
@@ -93,6 +94,8 @@ internal object SettingsRestore {
         // own default template is kept, as it belongs to the folder.
         SettingsGroup.Markdown -> {
             org.inkstead.app.knowledge.KnowledgeSettings.forApp(context).restoreDefaults()
+            // The editor for new and opened notes is Simple again (#184).
+            settings.editorModes.restoreDefault()
             true
         }
         // Each book's reading settings (theme, font, size, margins, scrolling).
@@ -186,14 +189,14 @@ internal fun TapTimeoutRow(settings: AppSettings, tag: String) {
     )
 }
 
-/** Settings › Accessibility › Reduce motion: follows the system, or on. */
+/** Settings › Accessibility › Reduce motion: System / On / Off (flow 8; Off keeps animations whatever the system says). */
 @Composable
 internal fun ReduceMotionRow(settings: AppSettings) {
     SettingMenuRow(
         stringResource(R.string.a11y_reduce_motion),
-        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on)),
-        if (settings.reduceMotion) 1 else 0,
-        { settings.updateReduceMotion(it == 1) },
+        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on), stringResource(R.string.reduce_motion_off)),
+        settings.motionChoice,
+        { settings.updateMotion(it) },
         "settingsReduceMotion",
         detail = stringResource(R.string.reduce_motion_detail),
         scope = SettingScope.FollowsYou,
@@ -246,10 +249,9 @@ internal fun StudyDailyCard(settings: AppSettings) {
                     Modifier.weight(1f),
                     detail = stringResource(R.string.study_reminder_detail),
                 )
-                Switch(
+                InkSwitch(
                     checked = reminder != null,
                     onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                     modifier = Modifier.padding(start = Spacing.s3),
                 )
             }
@@ -282,6 +284,7 @@ private val TipId.title: Int
         TipId.LassoDrag -> R.string.tips_seen_lasso
         TipId.WriteHint -> R.string.tips_seen_write
         TipId.BaseCellEdit -> R.string.tips_seen_base
+        TipId.LiveMathOff -> R.string.tips_seen_live_math
     }
 
 /** "N of M tips seen. Seen tips come back one by one." */
@@ -315,7 +318,7 @@ internal fun TipsSeenCard(tips: Tips) {
                         SeenDay.Today -> stringResource(R.string.tips_seen_today)
                         SeenDay.Yesterday -> stringResource(R.string.tips_seen_yesterday)
                         SeenDay.Earlier -> java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
-                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(context.resources.configuration.locales[0]))
+                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
                     }
                 }
                 Row(

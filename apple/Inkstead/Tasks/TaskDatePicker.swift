@@ -79,7 +79,8 @@ struct TaskDateDraft: Equatable {
         fields.recurrence = nil
     }
 
-    static let presetTimes = ["09:00", "13:00", "18:00"]
+    // The design's three (f9_date_picker): 9:00, 13:00, 17:30.
+    static let presetTimes = ["09:00", "13:00", "17:30"]
 }
 
 struct TaskDatePicker: View {
@@ -101,6 +102,10 @@ struct TaskDatePicker: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Compact on an iPhone, where the picker comes as a sheet (presentationCompactAdaptation) and fills its width.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var compact: Bool { sizeClass == .compact }
 
     init(title: String, fields: TaskFieldValues, source: TaskSource, busyDays: Set<String> = [], fileLabel: String,
          preview: @escaping (TaskFieldValues) -> String?, onDone: @escaping (TaskFieldValues) -> Void, onCancel: @escaping () -> Void) {
@@ -124,23 +129,50 @@ struct TaskDatePicker: View {
     }
 
     var body: some View {
-        // Its own height when it fits; it scrolls at the largest text sizes.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+        Group {
+            if compact {
+                // The iPhone's sheet opens at half height: the choices scroll, and the written line with Clear and
+                // Done stay pinned at its bottom (r13: they were 170 pt below the screen at the medium detent). One
+                // scroll view throughout, so the view isn't rebuilt while the sheet settles (r13: the first tap on
+                // Today was lost while a ViewThatFits switched from the plain to the scrolling form; and the copy it
+                // measured stayed in the accessibility tree with the old line, r9).
+                ScrollView { content(withFooter: false) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        footer
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .padding(.vertical, Tokens.Spacing.s3)
+                            .background(colors.surfaceRaised)
+                            .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+                    }
+            } else {
+                // Its own height when it fits; it scrolls at the largest text sizes.
+                ViewThatFits(in: .vertical) {
+                    content(withFooter: true)
+                    ScrollView { content(withFooter: true) }
+                }
+            }
         }
-        .frame(width: typeSize.isAccessibilitySize ? 560 : 760)
+        // One column (f9_date_picker): about 380 pt in the iPad's popover; on an iPhone the sheet's own width, which
+        // a fixed 760 pt ran off (r6c iPhone: Done at x 493 on a 402 pt screen).
+        .frame(width: compact ? nil : CGFloat(typeSize.isAccessibilitySize ? 560 : 380))
+        .frame(maxWidth: compact ? CGFloat.infinity : nil)
         .background(colors.surfaceRaised)
     }
 
-    private var content: some View {
+    private func content(withFooter: Bool) -> some View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                Text(verbatim: title + " · " + summary)
+                // "Date and reminder", then the task and what is chosen (f9_date_picker).
+                Text(verbatim: KL.tr("Date and reminder"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
-                let wide = !typeSize.isAccessibilitySize
+                Text(verbatim: title + " · " + summary)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    // Two lines, more at the accessibility sizes (Phase 5, AX5).
+                    .lineLimit(wrappingAtLargeSizes: 2)
+                // One column everywhere (f9_date_picker): the month above the choices.
+                let wide = false
                 let layout = wide
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s4))
@@ -157,7 +189,7 @@ struct TaskDatePicker: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                footer
+                if withFooter { footer }
             }
             .padding(Tokens.Spacing.s4)
     }
@@ -171,35 +203,38 @@ struct TaskDatePicker: View {
                     TaskDates.weekdayDate(days[3])]
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s2) {
-                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i]) }
+                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i], id: Self.quickIDs[i]) }
             }
             VStack(spacing: Tokens.Spacing.s2) {
-                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i]) }
+                ForEach(0..<4, id: \.self) { i in quickButton(labels[i], subs[i], day: days[i], id: Self.quickIDs[i]) }
             }
         }
     }
 
-    private func quickButton(_ label: String, _ sub: String, day: String) -> some View {
+    /// Today, Tomorrow, the day after and Next week, for UI tests.
+    private static let quickIDs = ["tasks.picker.today", "tasks.picker.tomorrow", "tasks.picker.dayAfter", "tasks.picker.nextWeek"]
+
+    private func quickButton(_ label: String, _ sub: String, day: String, id: String) -> some View {
         let on = draft.fields.due == day
-        return Button {
+        return InkTapArea {
             draft.setDue(day)
             month = String(day.prefix(7))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(1)
+                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
+                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1)
             }
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+            .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private var chipShape: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous) }
@@ -228,7 +263,7 @@ struct TaskDatePicker: View {
                         draft.setReminder(time)
                     }
                 }
-                timeChip(KL.tr("Other"), on: selected == "other", id: "other", icon: "clock") {
+                timeChip(KL.tr("Other…"), on: selected == "other", id: "other", icon: "clock") {
                     other = true
                     if draft.reminderTime == nil { draft.setReminder("16:00") }
                 }
@@ -253,35 +288,33 @@ struct TaskDatePicker: View {
     }
 
     private func timeChip(_ label: String, on: Bool, id: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 4) {
                 if let icon { Image(systemName: icon).font(.caption) }
-                Text(verbatim: label).lineLimit(1)
+                Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 36)
-            .background(chipShape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+            .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("tasks.picker.time.\(id)")
     }
 
     private func stepButton(_ icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: icon)
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 36, height: 36)
                 .background(chipShape.fill(colors.surfaceRaised))
-                .overlay(chipShape.strokeBorder(colors.outline))
+                .overlay(chipShape.strokeBorder(colors.outlineStrong))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurface)
         .accessibilityLabel(Text(label, tableName: KL.table))
     }
@@ -296,9 +329,9 @@ struct TaskDatePicker: View {
                         draft.setRepeat(choice.rule(for: source))
                     }
                 }
-                Menu {
+                InkMenuButton {
                     ForEach(TaskRepeat.customRules(for: source), id: \.self) { rule in
-                        Button { draft.setRepeat(rule) } label: { Text(verbatim: Recurrence.display(rule)) }
+                        InkMenuItemButton(Recurrence.display(rule)) { draft.setRepeat(rule) }
                     }
                 } label: {
                     segmentLabel(current == .custom ? Recurrence.display(draft.fields.recurrence ?? "") : TaskRepeat.custom.title,
@@ -325,8 +358,7 @@ struct TaskDatePicker: View {
     }
 
     private func segment(_ title: String, on: Bool, color: Color?, action: @escaping () -> Void) -> some View {
-        Button(action: action) { segmentLabel(title, on: on, color: color, flag: color != nil) }
-            .buttonStyle(.plain)
+        InkTapArea(action: action) { segmentLabel(title, on: on, color: color, flag: color != nil) }
             .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -344,44 +376,60 @@ struct TaskDatePicker: View {
     }
 
     private var footer: some View {
-        HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-            if let line = preview(draft.fields) {
-                HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: fileLabel).font(.caption2).foregroundStyle(colors.onSurfaceMuted)
-                        Text(verbatim: line)
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(colors.onSurface)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("tasks.picker.line")
-                    }
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .padding(Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(chipShape.fill(colors.surface))
-                .overlay(chipShape.strokeBorder(colors.outline))
-            } else {
+        // The written line takes its own row, Clear and Done under it at the trailing end: the iPhone's sheet and the
+        // iPad's one-column popover (f9_date_picker) are both too narrow for all three side by side.
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            if let line = preview(draft.fields) { lineBox(line) }
+            HStack(spacing: Tokens.Spacing.s3) {
                 Spacer(minLength: 0)
+                clearButton
+                doneButton
             }
-            Button {
-                draft.clear()
-                other = false
-            } label: { Text(k: "Clear") }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accent)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("tasks.picker.clear")
-            Button { onDone(draft.fields) } label: { Text(k: "Done") }
-                .buttonStyle(.inkProminent)
-                .accessibilityIdentifier("tasks.picker.done")
         }
+    }
+
+    /// The line as it will be written to the file.
+    private func lineBox(_ line: String) -> some View {
+        Group {
+            HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
+                Image(systemName: "chevron.left.forwardslash.chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: fileLabel).font(.caption2).foregroundStyle(colors.onSurfaceMuted)
+                    Text(verbatim: line)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        // Said as it is now: the label follows each change of the line.
+                        .accessibilityLabel(Text(verbatim: line))
+                        .accessibilityIdentifier("tasks.picker.line")
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .padding(Tokens.Spacing.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(chipShape.fill(colors.surface))
+            .overlay(chipShape.strokeBorder(colors.outline))
+        }
+    }
+
+    private var clearButton: some View {
+        InkTapArea {
+            draft.clear()
+            other = false
+        } label: { Text(k: "Clear") }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.accent)
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .accessibilityIdentifier("tasks.picker.clear")
+    }
+
+    private var doneButton: some View {
+        InkButton(variant: .primary) { onDone(draft.fields) } label: { Text(k: "Done") }
+            .accessibilityIdentifier("tasks.picker.done")
     }
 }
 
@@ -460,13 +508,12 @@ private struct MonthGrid: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Spacer()
-                Button { step(-1) } label: { Image(systemName: "chevron.backward").frame(width: 32, height: 32) }
+                InkTapArea { step(-1) } label: { Image(systemName: "chevron.backward").frame(width: 32, height: 32) }
                     .disabled(month <= String(today.prefix(7)))
                     .accessibilityLabel(Text(k: "Previous month"))
-                Button { step(1) } label: { Image(systemName: "chevron.forward").frame(width: 32, height: 32) }
+                InkTapArea { step(1) } label: { Image(systemName: "chevron.forward").frame(width: 32, height: 32) }
                     .accessibilityLabel(Text(k: "Next month"))
             }
-            .buttonStyle(.plain)
             .foregroundStyle(colors.onSurface)
             let symbols = calendar.veryShortStandaloneWeekdaySymbols
             let shift = calendar.firstWeekday - 1
@@ -489,7 +536,7 @@ private struct MonthGrid: View {
         let on = day == selected
         let past = day < today
         let number = Int(day.suffix(2)) ?? 0
-        return Button { onPick(day) } label: {
+        return InkTapArea { onPick(day) } label: {
             Text(number, format: .number)
                 .font(.footnote.weight(on || day == today ? .semibold : .regular))
                 .foregroundStyle(on ? colors.onAccent : past ? colors.onSurfaceMuted : colors.onSurface)
@@ -503,7 +550,6 @@ private struct MonthGrid: View {
                 }
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
         .disabled(past)
         .accessibilityLabel(Text(verbatim: TaskDates.weekdayDate(day)))
         .accessibilityAddTraits(on ? .isSelected : [])

@@ -2,6 +2,8 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkToolbarToggle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,21 +84,12 @@ fun KbTopBar(
     }
 }
 
+/** A title bar icon button; with [pressed] it is a toggle (on sits on the accent container), otherwise a plain button. */
 @Composable
-fun KbIconButton(icon: Int, label: String, pressed: Boolean = false, enabled: Boolean = true, tag: String? = null, tint: Color? = null, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (pressed) ink.accentContainer else Color.Transparent,
-            contentColor = tint ?: if (pressed) ink.onAccentContainer else ink.onSurface,
-            disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
-        ),
-        modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
-    ) {
-        Icon(painterResource(icon), contentDescription = label)
-    }
+fun KbIconButton(icon: Int, label: String, pressed: Boolean? = null, enabled: Boolean = true, tag: String? = null, tint: Color? = null, onClick: () -> Unit) {
+    val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
+    if (pressed != null) InkToolbarToggle(painterResource(icon), label, pressed, { onClick() }, modifier = modifier, enabled = enabled)
+    else InkIconButton(painterResource(icon), label, onClick, modifier = modifier, enabled = enabled, tint = tint)
 }
 
 /** An outlined filter or view chip; filled when [selected]. */
@@ -121,7 +112,7 @@ fun KbChip(text: String, selected: Boolean = false, icon: Int? = null, tag: Stri
         if (icon != null) {
             Icon(painterResource(icon), contentDescription = null, tint = if (selected) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) ink.onAccentContainer else ink.onSurface, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) ink.onAccentContainer else ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -180,4 +171,4 @@ fun KbNotice(text: String, modifier: Modifier = Modifier, warning: Boolean = fal
 }
 
 /** Wraps text in a first-strong isolate so names in another script do not flip the line. */
-fun isolate(s: String): String = "⁨$s⁩"
+fun isolate(s: String): String = "\u2068$s\u2069"

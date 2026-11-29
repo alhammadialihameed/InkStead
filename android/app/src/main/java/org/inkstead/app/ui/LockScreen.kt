@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkPasswordField
 
 /**
  * A lock screen: the lock in a circle, a title, a message, one secure field and the unlock
@@ -88,17 +91,15 @@ fun LockScreen(
         Spacer(Modifier.height(Spacing.s2))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Spacing.s6))
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = { Text(fieldLabel) },
-            singleLine = true,
+        InkPasswordField(
+            password,
+            onPasswordChange,
+            fieldLabel,
+            stringResource(R.string.password_show), stringResource(R.string.password_hide),
             enabled = !busy,
             isError = error != null,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onDone = { if (canUnlock) onUnlock() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("lockPassword"),
+            fieldModifier = Modifier.focusRequester(focus).testTag("lockPassword"),
         )
         if (error != null) {
             Text(
@@ -110,12 +111,7 @@ fun LockScreen(
         }
         Spacer(Modifier.height(Spacing.s4))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Button(
-                onClick = onUnlock,
-                enabled = canUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("lockUnlock"),
-            ) { Text(if (busy) busyLabel else unlockLabel) }
+            InkButton(if (busy) busyLabel else unlockLabel, onUnlock, enabled = canUnlock, modifier = Modifier.testTag("lockUnlock"))
             if (busy) {
                 CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
             }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -25,6 +26,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { SyncField } from '../sync/JoinViews';
 import { ConfirmCode } from '../sync/SyncPanels';
 import { CollabCenter } from './CollabCenter';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Each wait for the other person's answer lasts this long; the page then waits again. */
 const JOIN_WAIT_MS = 2000;
@@ -184,7 +186,7 @@ export struct LibrariesView {
   private mountInMine(r: LibraryRow): void {
     const failed = CollabCenter.addLibraryMount('', r.id, r.name);
     try {
-      promptAction.showToast({
+      inkToast({
         message: failed.length === 0 ? $r('app.string.collab_mount_added', r.name) : $r('app.string.collab_failed', failed),
         duration: Motion.toastHold
       });
@@ -213,7 +215,7 @@ export struct LibrariesView {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'switch library failed: %{public}s', errorText(e));
       try {
-        promptAction.showToast({ message: $r('app.string.collab_failed', errorText(e)), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_failed', errorText(e)), duration: Motion.toastHold });
       } catch (err) {
         // Toasts are best effort.
       }
@@ -322,22 +324,15 @@ export struct JoinLinkView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-          } else {
-            Text($r('app.string.collab_join_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.linkName().length > 0 && this.name.trim().length > 0)
-        .onClick(() => this.start())
-        .id('joinLinkButton')
+        // While the request waits to be let in the button says so.
+        InkButton({
+          label: this.busy ? $r('app.string.collab_join_waiting') : $r('app.string.collab_join_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.linkName().length > 0 && this.name.trim().length > 0,
+          fill: true,
+          controlId: 'joinLinkButton',
+          onTap: () => this.start()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -380,13 +375,14 @@ export struct JoinLinkView {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
         }
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'joinLinkCancel',
+          onTap: () => this.cancel()
+        })
           .width('100%')
-          .onClick(() => this.cancel())
-          .id('joinLinkCancel')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -445,7 +441,7 @@ export struct JoinLinkView {
       this.busy = false;
       CollabCenter.librarySwitched(context);
       try {
-        promptAction.showToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }

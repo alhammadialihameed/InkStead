@@ -42,6 +42,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalWindowTint
 import java.util.Calendar
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * How fast animations run in the app's compositions: not at all in e-ink mode, where each frame
@@ -61,7 +63,15 @@ object EinkMotion : MotionDurationScale {
     @Volatile
     var reduce = false
 
-    override val scaleFactor: Float get() = if (off || reduce) 0f else systemScale
+    /** Motion "Off" (`a11y.reduceMotionOff`): animations run even when the system's scale is 0. */
+    @Volatile
+    var always = false
+
+    override val scaleFactor: Float get() = when {
+        off || reduce -> 0f
+        always && systemScale == 0f -> 1f
+        else -> systemScale
+    }
 
     /** Reads the system's animator duration scale; 1 when it can't be read. */
     fun readSystemScale(context: Context) {
@@ -160,16 +170,16 @@ fun EinkOffer(display: DisplaySettings) {
         title = { Text(stringResource(R.string.eink_offer_title)) },
         text = { Text(stringResource(R.string.eink_offer_body)) },
         confirmButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.eink_offer_on), {
                 display.updateEink(true)
                 show = false
-            }, modifier = androidx.compose.ui.Modifier.testTag("einkOfferOn")) { Text(stringResource(R.string.eink_offer_on)) }
+            }, style = InkButtonStyle.Quiet, modifier = androidx.compose.ui.Modifier.testTag("einkOfferOn"))
         },
         dismissButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.eink_offer_not_now), {
                 display.declineEink()
                 show = false
-            }) { Text(stringResource(R.string.eink_offer_not_now)) }
+            }, style = InkButtonStyle.Quiet)
         },
     )
 }

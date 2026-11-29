@@ -142,6 +142,11 @@ import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OneNoteRedirects
 import org.inkstead.app.library.StatKind
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1
@@ -809,10 +814,7 @@ private fun SheetHeader(flow: ImportFlow) {
     }
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Spacing.s3)) {
         if (flow.step == ImportStep.Source) {
-            TextButton(onClick = { flow.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("importBack")) {
-                Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.back), color = ink.accent, style = MaterialTheme.typography.bodyLarge)
-            }
+            InkButton(stringResource(R.string.back), { flow.back() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_chevron_left), modifier = Modifier.align(Alignment.CenterStart).testTag("importBack"))
         }
         Text(
             title,
@@ -824,9 +826,7 @@ private fun SheetHeader(flow: ImportFlow) {
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).semantics { heading() },
         )
         run {
-            IconButton(onClick = { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose")) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted)
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose"), tint = ink.onSurfaceMuted)
         }
     }
     HorizontalDivider(color = ink.outline)
@@ -837,8 +837,9 @@ private fun SheetHeader(flow: ImportFlow) {
 private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val apps = flow.apps
-    val groups = ImportApps.groups(flow.query, apps) { app -> context.getString(app.what) + " " + context.getString(app.accepts) }
+    val groups = ImportApps.groups(flow.query, apps) { app -> uiResources.getString(app.what) + " " + uiResources.getString(app.accepts) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -869,16 +870,10 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 }
             }
         }
-        TextButton(onClick = { flow.howTo = true }, modifier = Modifier.testTag("importHowTo")) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.import_how_to), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-        }
+        InkButton(stringResource(R.string.import_how_to), { flow.howTo = true }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_info), modifier = Modifier.testTag("importHowTo"))
         if (flow.howTo) HowToExportDialog(apps) { flow.howTo = false }
         if (onExportLibrary != null) {
-            TextButton(onClick = onExportLibrary, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder")) {
-                Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.ex_export_library), color = ink.accent, modifier = Modifier.padding(start = 6.dp))
-            }
+            InkButton(stringResource(R.string.ex_export_library), onExportLibrary, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share), modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder"))
         }
     }
 }
@@ -959,7 +954,7 @@ internal fun InksteadMark(modifier: Modifier) {
     Canvas(modifier) {
         val k = size.minDimension / 120f
         drawRoundRect(
-            Brush.linearGradient(listOf(Color(0xFF18B3C4), Color(0xFF00687A), Color(0xFF00313A)), Offset.Zero, Offset(size.width, size.height)),
+            Brush.linearGradient(listOf(Color(0xFF18B3C4), Color(0xFF00687A), Color(0xFF00313A)), Offset.Zero, Offset(size.width, size.height)), // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
             cornerRadius = CornerRadius(27 * k),
         )
         val arch = androidx.compose.ui.graphics.Path().apply {
@@ -969,7 +964,7 @@ internal fun InksteadMark(modifier: Modifier) {
             lineTo(88 * k, 96 * k)
             close()
         }
-        drawPath(arch, Color.White)
+        drawPath(arch, Color.White) // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
         val door = androidx.compose.ui.graphics.Path().apply {
             moveTo(52 * k, 96 * k)
             lineTo(52 * k, 72 * k)
@@ -978,7 +973,7 @@ internal fun InksteadMark(modifier: Modifier) {
             close()
         }
         drawPath(door, InkTokens.Ink.hlYellow)
-        drawCircle(Color(0xFF00687A), 5 * k, Offset(60 * k, 46 * k))
+        drawCircle(Color(0xFF00687A), 5 * k, Offset(60 * k, 46 * k)) // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
     }
 }
 
@@ -1069,10 +1064,7 @@ private fun SourceStep(flow: ImportFlow) {
             if (picked == null) {
                 ChooseButton(app) { flow.chooseExport() }
                 if (app.takesBackup) {
-                    TextButton(onClick = { flow.chooseBackupFolder() }, modifier = Modifier.testTag("importChooseFolder")) {
-                        Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.imp_choose_folder), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-                    }
+                    InkButton(stringResource(R.string.imp_choose_folder), { flow.chooseBackupFolder() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("importChooseFolder"))
                 }
             } else {
                 Row(
@@ -1094,32 +1086,15 @@ private fun SourceStep(flow: ImportFlow) {
                         Text(picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
                         if (picked.meta.isNotEmpty()) Text(picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
                     }
-                    TextButton(onClick = { flow.chooseExport() }, modifier = Modifier.testTag("importChange")) {
-                        Text(stringResource(R.string.imp_change), color = ink.onAccentContainer, fontWeight = FontWeight.SemiBold)
-                    }
+                    InkButton(stringResource(R.string.imp_change), { flow.chooseExport() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importChange"))
                 }
             }
         }
         if (app.signsIn && flow.oneNoteFile) {
-            TextButton(onClick = { flow.oneNoteFile = false }, modifier = Modifier.testTag("importOneNoteUseAccount")) {
-                Text(stringResource(R.string.import_onenote_use_account), color = ink.accent, fontWeight = FontWeight.SemiBold)
-            }
+            InkButton(stringResource(R.string.import_onenote_use_account), { flow.oneNoteFile = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteUseAccount"))
         }
         if (app.options.isNotEmpty()) OptionsStep(flow, app)
-        Button(
-            onClick = { flow.run() },
-            enabled = flow.canStart(app),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ink.accent,
-                contentColor = ink.onAccent,
-                disabledContainerColor = ink.outline,
-                disabledContentColor = ink.onSurfaceMuted,
-            ),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"),
-        ) {
-            Text(stringResource(R.string.imp_start), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
+        InkButton(stringResource(R.string.imp_start), { flow.run() }, enabled = flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
     }
 }
 
@@ -1145,7 +1120,7 @@ private fun OptionsStep(flow: ImportFlow, app: ImportApp) {
                     Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(option.meta), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
-                Switch(checked = on, onCheckedChange = null)
+                InkSwitch(checked = on, onCheckedChange = null)
             }
         }
     }
@@ -1213,9 +1188,7 @@ private fun AccountStep(flow: ImportFlow) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
                         Text(stringResource(R.string.import_onenote_signed_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { flow.signOut() }, modifier = Modifier.testTag("importOneNoteSignOut")) {
-                            Text(stringResource(R.string.import_onenote_sign_out), color = ink.accent)
-                        }
+                        InkButton(stringResource(R.string.import_onenote_sign_out), { flow.signOut() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteSignOut"))
                     }
                     if (flow.oneNoteBooks.isEmpty()) {
                         Text(stringResource(R.string.import_onenote_none), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
@@ -1233,7 +1206,7 @@ private fun AccountStep(flow: ImportFlow) {
                                 .padding(horizontal = 14.dp)
                                 .testTag("importOneNoteBook-${book.id}"),
                         ) {
-                            Checkbox(checked = on, onCheckedChange = null)
+                            InkCheckbox(checked = on, onCheckedChange = null)
                             Column(Modifier.weight(1f)) {
                                 Text(book.name, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -1247,9 +1220,7 @@ private fun AccountStep(flow: ImportFlow) {
                 }
             }
         }
-        TextButton(onClick = { flow.oneNoteFile = true }, modifier = Modifier.testTag("importOneNoteUseFile")) {
-            Text(stringResource(R.string.import_onenote_use_file), color = ink.accent, fontWeight = FontWeight.SemiBold)
-        }
+        InkButton(stringResource(R.string.import_onenote_use_file), { flow.oneNoteFile = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteUseFile"))
     }
 }
 
@@ -1259,7 +1230,7 @@ private fun HowToExportDialog(apps: List<ImportApp>, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     org.inkstead.app.design.InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("howToDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("howToDone")) },
         title = { Text(stringResource(R.string.import_how_to)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("importHowToList"), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -1385,12 +1356,7 @@ private fun ImportingStep(flow: ImportFlow) {
                 color = ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).widthIn(min = 200.dp),
             )
-            OutlinedButton(
-                onClick = { flow.close() },
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"),
-            ) { Text(stringResource(R.string.imp_background), color = ink.onSurface, fontWeight = FontWeight.SemiBold) }
+            InkButton(stringResource(R.string.imp_background), { flow.close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"))
         }
     }
 }
@@ -1544,7 +1510,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
     unlockHelp?.let { help ->
         org.inkstead.app.design.InkAlertDialog(
             onDismissRequest = { unlockHelp = null },
-            confirmButton = { TextButton(onClick = { unlockHelp = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { InkButton(stringResource(android.R.string.ok), { unlockHelp = null }, style = InkButtonStyle.Quiet) },
             title = { Text(stringResource(R.string.import_finding_unlock)) },
             text = { Text(help) },
         )
@@ -1585,18 +1551,13 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                 )
                 Text(subtitle(context, outcome), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
             }
-            IconButton(
-                onClick = { flow.close() },
-                modifier = Modifier
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), { flow.close() }, modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(14.dp)
                     .size(44.dp)
                     .background(ink.surfaceRaised, CircleShape)
                     .border(1.dp, ink.surfaceSunken, CircleShape)
-                    .testTag("reportClose"),
-            ) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-            }
+                    .testTag("reportClose"), tint = ink.onSurface)
         }
         HorizontalDivider(color = ink.surfaceSunken)
         Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -1620,7 +1581,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                         modifier = Modifier.semantics { heading() },
                     )
                     Surface(
-                        color = ink.warningContainer.copy(alpha = 0.4f),
+                        color = ink.warningContainer,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, ink.warningContainer),
                     ) {
@@ -1639,18 +1600,8 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedButton(
-                    onClick = { saveReport(context, outcome, title, rows) },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ink.outline),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"),
-                ) { Text(stringResource(R.string.ex_report_save), color = ink.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
-                Button(
-                    onClick = { flow.showInLibrary() },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"),
-                ) { Text(stringResource(R.string.ex_report_show), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                InkButton(stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"))
+                InkButton(stringResource(R.string.ex_report_show), { flow.showInLibrary() }, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"))
             }
         }
     }
@@ -1684,19 +1635,7 @@ private fun LookRowView(row: LookRow, modifier: Modifier, onAction: (LookAction)
             }
         }
         row.action?.let { action ->
-            OutlinedButton(
-                onClick = { onAction(action) },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"),
-            ) {
-                Text(
-                    stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock),
-                    color = ink.onSurface,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            InkButton(stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock), { onAction(action) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"))
         }
     }
 }
@@ -1727,7 +1666,7 @@ fun MiniCover(item: LibraryItem, modifier: Modifier = Modifier) {
     if (item.kind == ItemKind.Notebook && !item.encrypted) {
         Box(modifier.clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp))) {
             org.inkstead.app.looks.NotebookCover(item, fallback = { Box(Modifier.fillMaxSize().background(plainCoverColor(item))) })
-            Box(Modifier.width(4.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.14f)))
+            Box(Modifier.width(4.dp).fillMaxHeight().background(ink.outline))
         }
     } else {
         Box(

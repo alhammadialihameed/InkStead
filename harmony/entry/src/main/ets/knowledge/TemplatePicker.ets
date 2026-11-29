@@ -18,7 +18,15 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -131,15 +139,12 @@ export struct TemplatePicker {
         }
       }
       .layoutWeight(1)
-      Button({ type: ButtonType.Circle }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.close'))
-      .onClick(() => this.onCancel())
-      .id('galleryClose')
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.close'),
+        controlId: 'galleryClose',
+        onTap: () => this.onCancel()
+      })
     }
     .width('100%')
     Row() {
@@ -201,16 +206,17 @@ export struct TemplatePicker {
       } else {
         Blank()
       }
-      Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-        .backgroundColor(Color.Transparent)
-        .fontColor(this.c().accent)
-        .border({ width: 1, color: this.c().outline })
-        .onClick(() => this.onCancel())
-      Button($r('app.string.f3_gallery_use'), { type: ButtonType.Capsule })
-        .backgroundColor(this.c().accent)
-        .fontColor(this.c().onAccent)
-        .onClick(() => this.useTemplate())
-        .id('galleryUse')
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onCancel()
+      })
+      InkButton({
+        label: $r('app.string.f3_gallery_use'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'galleryUse',
+        onTap: () => this.useTemplate()
+      })
     }
     .width('100%')
     .padding({ top: Spacing.s2 })
@@ -222,9 +228,10 @@ export struct TemplatePicker {
       .fontSize(TypeSize.subhead)
       .fontColor(this.category === value ? this.c().onAccentContainer : this.c().onSurface)
       .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
+.responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(8)
       .backgroundColor(this.category === value ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.category === value ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.category === value))
       .accessibilitySelected(this.category === value)
       .onClick(() => {
         this.category = value;
@@ -367,13 +374,15 @@ export struct TemplatePicker {
 
   @Builder
   listView() {
-    Search({ value: this.query, placeholder: $r('app.string.kn_search_templates') })
-      .editMenuOptions(aiTextMenu())
-      .width('100%')
-      .onChange((v: string) => {
+    InkSearchField({
+      value: this.query,
+      placeholder: $r('app.string.kn_search_templates'),
+      controlId: 'templateSearch',
+      editMenu: aiTextMenu(),
+      onQuery: (v: string) => {
         this.query = v;
-      })
-      .id('templateSearch')
+      }
+    })
     if (this.templates.length === 0) {
       Column({ space: Spacing.s2 }) {
         InkIcon({ path: KIcons.template, color: this.c().onSurfaceMuted, iconSize: 32 })
@@ -454,15 +463,18 @@ export struct TemplatePicker {
       .fontSize(TypeSize.headline)
       .fontWeight(FontWeights.headline)
       .fontColor(this.c().onSurface)
-    TextInput({ text: this.title, placeholder: $r('app.string.kn_untitled') })
-      .editMenuOptions(aiTextMenu())
-      .width('100%')
-      .defaultFocus(true)
-      .onChange((v: string) => {
+    InkTextField({
+      value: this.title,
+      placeholder: $r('app.string.kn_untitled'),
+      focusFirst: true,
+      controlId: 'templateTitle',
+      editMenu: aiTextMenu(),
+      onValue: (v: string) => {
         this.title = v;
-      })
-      .onSubmit(() => this.confirmTitle())
-      .id('templateTitle')
+      },
+      onDone: () => this.confirmTitle()
+    })
+      .width('100%')
     this.actions($r('app.string.kn_create'), () => this.confirmTitle())
   }
 
@@ -492,15 +504,17 @@ export struct TemplatePicker {
       .layoutWeight(1)
       .width('100%')
     } else {
-      TextInput({ text: this.answer })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.answer,
+        focusFirst: true,
+        controlId: 'templatePrompt',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.answer = v;
-        })
-        .onSubmit(() => this.answerPrompt(this.answer))
-        .id('templatePrompt')
+        },
+        onDone: () => this.answerPrompt(this.answer)
+      })
+        .width('100%')
       this.actions($r('app.string.kn_continue'), () => this.answerPrompt(this.answer))
     }
   }
@@ -509,14 +523,16 @@ export struct TemplatePicker {
   actions(confirm: Resource, onConfirm: () => void) {
     Row({ space: Spacing.s2 }) {
       Blank()
-      Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-        .backgroundColor(Color.Transparent)
-        .fontColor(this.c().accent)
-        .onClick(() => this.onCancel())
-      Button(confirm, { type: ButtonType.Capsule })
-        .backgroundColor(this.c().accent)
-        .fontColor(this.c().onAccent)
-        .onClick(onConfirm)
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onCancel()
+      })
+      InkButton({
+        label: confirm,
+        variant: InkButtonVariant.PRIMARY,
+        onTap: onConfirm
+      })
     }
     .width('100%')
   }

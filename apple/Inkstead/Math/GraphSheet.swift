@@ -16,7 +16,10 @@ struct GraphSheet: View {
     @State private var fields = InkGraphFields()
     @State private var base: [String: Any] = ["type": "graph"]
     @State private var loaded = false
-    @State private var showFeatures = false
+    /// On at the start (f12-graph): zeros, extrema and crossings are marked.
+    @State private var showFeatures = true
+    /// The sliders that start at a value from this page's live math (f12-graph).
+    @State private var fromPage: Set<String> = []
     @State private var traced: (point: CGPoint, series: Int)?
     @State private var gestureStart: InkGraphFields?
     @State private var settings = InkMathSettings.current
@@ -46,10 +49,11 @@ struct GraphSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(MathL10n.tr("Save graph")) {
+                    // A new graph is inserted; one on the page is saved (f12-graph).
+                    InkBarButton(isNew ? MathL10n.tr("Insert graph") : MathL10n.tr("Save graph")) {
                         model.saveGraph(objectID, fields: fields)
                         saved = true
                         dismiss()
@@ -103,14 +107,14 @@ struct GraphSheet: View {
             .environment(\.layoutDirection, .leftToRight)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the graph preview's frame, a picture
             )
             .contentShape(Rectangle())
             .gesture(panGesture(plot: plot, size: size))
             .simultaneousGesture(zoomGesture(plot: plot))
             .onTapGesture { location in trace(at: location, plot: plot, size: size) }
             .accessibilityElement()
-            .accessibilityLabel(MathL10n.tr("Graph"))
+            .accessibilityLabel(MathL10n.format("Graph of %@", fields.series.map(\.expr).filter { !$0.isEmpty }.joined(separator: ", ")))
             .accessibilityValue(fields.series.map(\.expr).joined(separator: ", "))
         }
     }
@@ -203,6 +207,8 @@ struct GraphSheet: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .onSubmit(syncParameters)
+                            // The expression is math, left to right; the row and its message follow the language.
+                            .environment(\.layoutDirection, .leftToRight)
                     }
                     if let error = curveError(index) {
                         Text(verbatim: error)
@@ -210,13 +216,12 @@ struct GraphSheet: View {
                             .foregroundStyle(colors.danger)
                     }
                 }
-                .environment(\.layoutDirection, .leftToRight)
             }
             .onDelete { offsets in
                 fields.series.remove(atOffsets: offsets)
                 syncParameters()
             }
-            Button(MathL10n.tr("Add function"), systemImage: "plus") {
+            InkMenuItemButton(MathL10n.tr("Add function"), systemImage: "plus") {
                 let palette = ["#1F6FEB", "#D1453B", "#1E8E3E", "#8A3FFC", "#E37400", "#00687A"]
                 fields.series.append(.init(expr: "", color: palette[fields.series.count % palette.count], style: "solid"))
             }
@@ -242,31 +247,40 @@ struct GraphSheet: View {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                         Text(verbatim: "\(name) = \(engine.formatNumber(param.value, settings: settings))")
                             .font(.body.monospacedDigit())
-                        Slider(value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
+                        // The name and value stand above it; the range's ends below, as the system slider's labels were.
+                        InkSlider(Text(verbatim: name), value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
                             fields.params[name]?.value = value
                             traced = nil
-                        }), in: param.min...max(param.max, param.min + 1e-9)) {
-                            Text(verbatim: name)
-                        } minimumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.min, settings: settings)).font(.caption)
-                        } maximumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.max, settings: settings)).font(.caption)
+                        }), in: param.min...max(param.max, param.min + 1e-9),
+                                  valueText: Text(verbatim: engine.formatNumber(fields.params[name]?.value ?? param.value, settings: settings)),
+                                  labelHidden: true)
+                        HStack {
+                            Text(verbatim: engine.formatNumber(param.min, settings: settings))
+                            Spacer()
+                            Text(verbatim: engine.formatNumber(param.max, settings: settings))
                         }
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityHidden(true)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }
             }
         } header: {
             Text(math: "Sliders")
+        } footer: {
+            ForEach(fromPage.sorted(), id: \.self) { name in
+                Text(verbatim: MathL10n.format("%1$@ is a name without a value here, so it gets a slider. It starts at %1$@ from this page.", name))
+            }
         }
     }
 
     private var viewSection: some View {
         Section {
-            Toggle(MathL10n.tr("Grid"), isOn: $fields.grid)
-            Toggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
-            Toggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
-            Button(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise") {
+            InkToggle(MathL10n.tr("Grid"), isOn: $fields.grid)
+            InkToggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
+            InkToggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
+            InkMenuItemButton(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise") {
                 fields.xmin = -10
                 fields.xmax = 10
                 fields.ymin = nil
@@ -286,7 +300,7 @@ struct GraphSheet: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             ForEach(features, id: \.self) { feature in
-                Button {
+                InkMenuItemButton {
                     traced = (point: CGPoint(x: feature.x, y: feature.y), series: feature.series)
                 } label: {
                     HStack {
@@ -335,8 +349,24 @@ struct GraphSheet: View {
         let names = engine.parameters(fields.series.map(\.expr).filter { !$0.isEmpty }, settings: settings)
         var next: [String: InkGraphFields.Param] = [:]
         for name in names {
-            next[name] = fields.params[name] ?? InkGraphFields.Param(value: 1, min: -5, max: 5)
+            if let kept = fields.params[name] {
+                next[name] = kept
+            } else if let value = Self.pageValue(name, in: model.liveMath) {
+                // A name this page gives a value starts there (f12-graph: g starts at 9.86).
+                next[name] = InkGraphFields.Param(value: value, min: min(0, value * 2), max: max(0, value * 2) + (value == 0 ? 1 : 0))
+                fromPage.insert(name)
+            } else {
+                next[name] = InkGraphFields.Param(value: 1, min: -5, max: 5)
+            }
         }
+        fromPage = fromPage.intersection(names)
         if next != fields.params { fields.params = next }
+    }
+
+    /// The value live math gives `name` on this page, if it reads as a number.
+    static func pageValue(_ name: String, in reading: LiveMathReading) -> Double? {
+        guard let line = reading.lines.last(where: { $0.name == name && $0.status == "ok" }) else { return nil }
+        let text = line.answer.replacingOccurrences(of: ",", with: ".").filter { "0123456789.-".contains($0) }
+        return Double(text)
     }
 }

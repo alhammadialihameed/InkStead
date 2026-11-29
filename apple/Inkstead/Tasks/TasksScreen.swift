@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 // The Tasks screen of flow 9 (LRN-02): every open task of the library in
-// the groups Overdue, Today, Next 7 days, Later and No date, with filters on
+// the groups Overdue, Today, Tomorrow, This week, Later and No date, with filters on
 // source, folder, tag and priority (each with its counts), saved views, a
 // panel with the task as it stands in its file or on its page, and the date
 // and reminder picker at the task.
@@ -45,16 +45,18 @@ final class TasksModel {
     var openAll: [TaskEntry] { tasks.filter { !$0.done } }
 
     enum Group: String, CaseIterable, Identifiable {
-        case overdue, today, week, later, noDate, done
+        case overdue, today, tomorrow, week, later, noDate, done
         var id: String { rawValue }
 
         var title: String {
             switch self {
             case .overdue: KL.tr("Overdue")
             case .today: KL.tr("Today")
-            case .week: KL.tr("Next 7 days")
+            case .tomorrow: KL.tr("Tomorrow")
+            case .week: KL.tr("This week")
             case .later: KL.tr("Later")
             case .noDate: KL.tr("No date")
+            // "Done today" needs the day a task was checked off, which the core doesn't give yet.
             case .done: KL.tr("Done")
             }
         }
@@ -70,6 +72,8 @@ final class TasksModel {
         guard let day = day(task) else { return .noDate }
         if day < today { return .overdue }
         if day == today { return .today }
+        // Tomorrow on its own, then the rest of the coming week (f9_tasks: Tomorrow, This week).
+        if day == DayString.adding(days: 1, to: today) { return .tomorrow }
         if day <= DayString.adding(days: 7, to: today) { return .week }
         return .later
     }
@@ -257,7 +261,7 @@ struct TasksScreen: View {
             FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
             if model.groups.isEmpty, !model.isLoading {
                 InkEmptyState(
-                    systemImage: "checkmark.square",
+                    systemImage: "checklist",
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
                     message: Text(k: model.isFiltered ? "Try another filter, or clear them." : "New checkboxes in your notes show up here."),
                     primary: model.isFiltered
@@ -291,12 +295,12 @@ struct TasksScreen: View {
                               count: { filters in model.count(filters.matches) })
                 .inkThemed()
         }
-        .alert(Text(k: "Something went wrong"),
-               isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button(role: .cancel) {} label: { Text(k: "OK") }
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text(k: "Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+        )
     }
 
     /// The panel's Date: the picker beside the panel.
@@ -328,15 +332,15 @@ struct TasksScreen: View {
                             .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
                             .swipeActions(edge: .trailing) {
                                 if entry.group == .overdue {
-                                    Button { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
+                                    InkBarButton { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "calendar") }
                                         .tint(colors.accent)
                                 }
                             }
                             .swipeActions(edge: .leading) {
-                                Button { model.setDone(task, !task.done) } label: {
+                                InkBarButton { model.setDone(task, !task.done) } label: {
                                     KLabel(task.done ? "Not done" : "Done", systemImage: "checkmark")
                                 }
-                                .tint(.green)
+                                .tint(colors.success)
                             }
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -374,6 +378,9 @@ struct TasksScreen: View {
             onCancel: { dating = nil }
         )
         .presentationCompactAdaptation(.sheet)
+        // Full height on an iPhone: at half height the quick days under the month (f9_date_picker's order) sat under
+        // the pinned Clear and Done, out of reach without a scroll (r16). The iPad shows it as a popover.
+        .presentationDetents([.large])
         .inkThemed()
     }
 
@@ -392,23 +399,19 @@ struct TasksScreen: View {
             // Flow 9: Save view while a filter is on; a saved view keeps a
             // way to rename or delete it.
             if savedView != nil {
-                Button { saving = true } label: { KLabel("Edit view", systemImage: "bookmark") }
-                    .buttonStyle(.inkBar)
+                InkButton(variant: .secondary) { saving = true } label: { KLabel("Edit view", systemImage: "bookmark") }
                     .accessibilityIdentifier("tasks.editView")
             } else if model.isFiltered {
-                Button { saving = true } label: { KLabel("Save view", systemImage: "bookmark") }
-                    .buttonStyle(.inkBar)
+                InkButton(variant: .secondary) { saving = true } label: { KLabel("Save view", systemImage: "bookmark") }
                     .accessibilityIdentifier("tasks.saveView")
             }
             // As in the prototype: the magnifier opens Search.
-            Button { store.sectionRequest = .search } label: {
+            InkButton(variant: .secondary) { store.sectionRequest = .search } label: {
                 Image(systemName: "magnifyingglass")
             }
-            .buttonStyle(.inkBar)
             .accessibilityLabel(Text(k: "Search"))
             .accessibilityIdentifier("tasks.search")
-            Button { adding = true } label: { KLabel("New task", systemImage: "plus") }
-                .buttonStyle(.inkBarProminent)
+            InkButton(variant: .primary) { adding = true } label: { KLabel("New task", systemImage: "plus") }
                 .accessibilityIdentifier("tasks.new")
                 .popover(isPresented: $adding, arrowEdge: .top) {
                     NewTaskPopover { text, due in
@@ -423,13 +426,13 @@ struct TasksScreen: View {
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.6)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(TaskRowTokens.divider(colors)).frame(height: 1) }
     }
 
     /// "11 open, from 6 notes and files", "4 open, filtered" or "Saved view · 3 open".
     private func subtitle(_ model: TasksModel) -> String {
         if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
-        if model.isFiltered { return KL.tr("\(model.openCount) open, filtered") }
+        if model.isFiltered { return KL.tr("\(model.openCount) of \(model.openAll.count) open, filtered") }
         return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
     }
 }
@@ -449,9 +452,7 @@ private struct NewTaskPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text(k: "New task").font(.headline).accessibilityAddTraits(.isHeader)
-            TextField(text: $text) { Text(k: "Name") }
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
+            InkTextField(Text(k: "Name"), text: $text, focus: $focused)
                 .onSubmit(add)
                 .accessibilityIdentifier("tasks.new.field")
             HStack(spacing: Tokens.Spacing.s2) {
@@ -465,10 +466,8 @@ private struct NewTaskPopover: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button(action: onCancel) { Text(k: "Cancel") }
-                    .buttonStyle(.inkBar)
-                Button(action: add) { Text(k: "Add task") }
-                    .buttonStyle(.inkProminent)
+                InkButton(variant: .secondary, action: onCancel) { Text(k: "Cancel") }
+                InkButton(variant: .primary, action: add) { Text(k: "Add task") }
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("tasks.new.add")
             }
@@ -486,16 +485,15 @@ private struct NewTaskPopover: View {
     private func choice(_ title: String, _ day: String?) -> some View {
         let on = due == day
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-        return Button { due = day } label: {
+        return InkTapArea { due = day } label: {
             Text(verbatim: title)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
-                .background(shape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(shape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+                .inkSelected(on, in: shape, unselectedFill: colors.surfaceRaised)
+                .overlay { if !on { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -536,7 +534,7 @@ private struct FilterBar: View {
             Text(k: "\(model.openCount) of \(model.openAll.count)")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .accessibilityIdentifier("tasks.filterCount")
         } else {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -544,8 +542,8 @@ private struct FilterBar: View {
                 Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                Button {
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                InkTapArea {
                     model.byPriority.toggle()
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -553,11 +551,10 @@ private struct FilterBar: View {
                         .foregroundStyle(colors.onSurface)
                         .frame(width: 36, height: 36)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
                         .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(k: "Change sort order"))
                 .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
             }
@@ -597,25 +594,24 @@ private struct FilterBar: View {
                 chip(.priority, label: priorityLabel, icon: "flag", active: !model.filters.priorities.isEmpty,
                      clear: { model.filters.priorities = [] }) {
                     FilterMenu(title: KL.tr("Priority"), options: TaskPriority.allCases.map { priority in
-                        .init(id: priority.rawValue, label: priority.title, isOn: model.filters.priorities.contains(priority),
+                        .init(id: priority.rawValue, label: priority.longTitle, isOn: model.filters.priorities.contains(priority),
                               count: model.count { TaskPriority($0) == priority },
                               flag: priority == .none ? nil : PriorityFlag.color(priority, colors)) {
                             model.filters.priorities.formSymmetricDifference([priority])
                         }
                     })
                 }
-                Toggle(isOn: Binding(get: { model.includeDone }, set: { model.includeDone = $0; Task { await model.load() } })) {
-                    Text(k: "Show done")
-                }
-                .toggleStyle(.button)
-                .font(.subheadline)
+                InkChip(Text(k: "Show done"), isOn: Binding(get: { model.includeDone }, set: { model.includeDone = $0; Task { await model.load() } }))
                 if model.isFiltered {
-                    Button { model.filters = TaskFilters() } label: { Text(k: "Clear") }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
-                        .buttonStyle(.plain)
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                        .accessibilityIdentifier("tasks.clear")
+                    // The 44 pt height inside the tap area, so the button itself is that tall (r20b: 18 pt).
+                    InkTapArea { model.filters = TaskFilters() } label: {
+                        Text(k: "Clear")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("tasks.clear")
                 }
             }
             .padding(.vertical, Tokens.Spacing.s1)
@@ -648,10 +644,10 @@ private struct FilterBar: View {
                                      @ViewBuilder content: @escaping () -> Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         return HStack(spacing: 0) {
-            Button { open = open == which ? nil : which } label: {
+            InkTapArea { open = open == which ? nil : which } label: {
                 HStack(spacing: 6) {
                     Image(systemName: icon).font(.footnote)
-                    Text(verbatim: label).lineLimit(1)
+                    Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
                     if !active && !compact {
                         Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
                     }
@@ -661,7 +657,6 @@ private struct FilterBar: View {
                 .frame(minHeight: 36)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityValue(Text(verbatim: active ? label : ""))
             .accessibilityHint(Text(k: "Shows the choices"))
             .accessibilityIdentifier("tasks.filter.\(which.rawValue)")
@@ -671,19 +666,18 @@ private struct FilterBar: View {
                     .inkThemed()
             }
             if active {
-                Button(action: clear) {
+                InkTapArea(action: clear) {
                     Image(systemName: "xmark").font(.caption2.weight(.bold))
                         .frame(width: 28, height: 36)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(k: "Clear \(label)"))
             }
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
-        .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
-        .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
+        .inkSelected(active, in: shape, unselectedFill: colors.surfaceRaised)
+        .overlay { if !active { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
     }
 }
 
@@ -728,7 +722,7 @@ private struct FilterMenu: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(options) { option in
-                    Button(action: option.toggle) {
+                    InkTapArea(action: option.toggle) {
                         HStack(spacing: Tokens.Spacing.s3) {
                             Image(systemName: option.isOn ? "checkmark.square.fill" : "square")
                                 .font(.body)
@@ -739,7 +733,7 @@ private struct FilterMenu: View {
                             Text(verbatim: option.label)
                                 .font(.subheadline.weight(option.isOn ? .semibold : .regular))
                                 .foregroundStyle(colors.onSurface)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                             Spacer(minLength: Tokens.Spacing.s4)
                             Text(option.count, format: .number.locale(AppSettings.shared.locale))
                                 .font(.footnote)
@@ -747,11 +741,9 @@ private struct FilterMenu: View {
                         }
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .frame(minHeight: Tokens.Size.hitTarget)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .fill(option.isOn ? colors.accentContainer.opacity(0.45) : Color.clear))
+                        .inkSelected(option.isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(option.isOn ? .isSelected : [])
                     .accessibilityIdentifier("tasks.filter.option.\(option.id)")
@@ -796,7 +788,7 @@ private struct GroupHeader: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            Button(action: onToggle) {
+            InkTapArea(action: onToggle) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
@@ -812,15 +804,13 @@ private struct GroupHeader: View {
                 .frame(minHeight: 36)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityValue(Text(k: isFolded ? "Folded" : "Unfolded"))
             .accessibilityAddTraits(.isHeader)
             Spacer()
             if group == .overdue, canMove {
-                Button(action: onMoveToToday) { Text(k: "Move to today") }
+                InkTapArea(action: onMoveToToday) { Text(k: "Move to today") }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.accent)
-                    .buttonStyle(.plain)
                     .frame(minHeight: 36)
             }
         }
@@ -836,8 +826,9 @@ private struct GroupHeader: View {
 enum TaskWhere {
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
-        // todo.txt keeps its extension, as in the sidebar.
-        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
+        // Files keep their extension ("Inbox.md, line 4", f9_tasks); a notebook is named without one.
+        // The name is isolated, so a Latin name keeps its comma in an Arabic line (UI-08).
+        let stem = PlacesBidi.name(task.source == .notebook ? LibraryPath.stem(task.path) : LibraryPath.lastComponent(task.path))
         let place: String
         switch task.source {
         case .notebook: place = page.map { KL.tr("\(stem), p. \($0)") } ?? stem
@@ -893,7 +884,7 @@ struct TaskRow: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         HStack(spacing: Tokens.Spacing.s2) {
-            Button(action: onToggle) {
+            InkTapArea(action: onToggle) {
                 Group {
                     if task.done {
                         RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
@@ -908,14 +899,14 @@ struct TaskRow: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             // Notebook checkboxes tick on their page (NotebookTasks), so they
             // toggle here too (LRN-01).
             .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
             VStack(alignment: .leading, spacing: 1) {
                 if isInk, let library = store.backend {
+                    // Done ink goes gray, not faint: no opacity, it stays readable (task-row.json).
                     TaskInkView(task: task, library: library, height: inkHeight, onPage: onPage)
-                        .opacity(task.done ? 0.55 : 1)
+                        .grayscale(task.done ? 1 : 0)
                 } else {
                     TaskTitle(task: task)
                         .font(.body)
@@ -936,8 +927,7 @@ struct TaskRow: View {
         .padding(.leading, Tokens.Spacing.s1)
         .padding(.trailing, Tokens.Spacing.s3)
         .frame(minHeight: 60)
-        .background(shape.fill(isSelected ? colors.accentContainer.opacity(0.45) : colors.surfaceRaised))
-        .overlay { if isSelected { shape.strokeBorder(colors.accent, lineWidth: 1.5) } }
+        .inkSelected(isSelected, in: shape, unselectedFill: colors.surfaceRaised)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tasks.row")
     }
@@ -977,9 +967,12 @@ struct TaskRow: View {
             }
             if !compact {
                 // A handwritten task's date is kept with its checkbox on the page.
-                Button(action: onDate) {
+                InkTapArea(action: onDate) {
                     if let day = TasksModel.day(task) {
-                        Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
+                        // Overdue says so with a warning sign and a word, never by color alone (task-row.json).
+                        Label { Text(verbatim: group == .overdue ? KL.tr("Overdue, \(TaskDates.due(day))") : TaskDates.due(day)) } icon: {
+                            Image(systemName: group == .overdue ? "exclamationmark.triangle.fill" : "calendar")
+                        }
                             .foregroundStyle(dueColor)
                             .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
                     } else {
@@ -988,7 +981,6 @@ struct TaskRow: View {
                     }
                 }
                 .labelStyle(.titleAndIcon)
-                .buttonStyle(.plain)
                 .accessibilityHint(Text(k: "Date and reminder"))
                 .accessibilityIdentifier("tasks.row.date")
                 // To the side of the date, where the picker has the screen's height.
@@ -996,16 +988,22 @@ struct TaskRow: View {
             }
             let priority = TaskPriority(task)
             if priority != .none {
-                Image(systemName: "flag.fill")
-                    .font(.caption)
-                    .foregroundStyle(PriorityFlag.color(priority, colors))
-                    .frame(width: 18)
-                    .accessibilityLabel(Text(verbatim: priority.longTitle))
+                // The flag and its letter (T1): the letter says it without the color.
+                HStack(spacing: 2) {
+                    Image(systemName: "flag.fill")
+                        .font(.caption)
+                    Text(verbatim: priority.title)
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(PriorityFlag.color(priority, colors))
+                .frame(minWidth: 18)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: priority.longTitle))
             } else {
                 Color.clear.frame(width: 18, height: 1)
             }
         }
-        .lineLimit(1)
+        .lineLimit(wrappingAtLargeSizes: 1)
     }
 }
 
@@ -1081,21 +1079,17 @@ private struct TaskPanel: View {
                         .padding(.vertical, 3)
                         .background(Capsule().fill(colors.surfaceSunken))
                         Spacer()
-                        Button(action: onClose) {
+                        InkTapArea(action: onClose) {
                             Image(systemName: "xmark").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityLabel(Text(k: "Close"))
                     }
                     HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                        Button { model.setDone(task, !task.done) } label: {
-                            Image(systemName: task.done ? "checkmark.square.fill" : "square")
-                                .font(.title2)
-                                .foregroundStyle(task.done ? colors.accent : colors.outlineStrong)
-                                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
+                        // The design system's Checkbox (InkDesign): only the box toggles.
+                        InkCheckbox(
+                            isOn: Binding(get: { task.done }, set: { model.setDone(task, $0) }),
+                            label: Text(k: task.done ? "Mark as not done" : "Mark as done")
+                        )
                         if task.source == .notebook, task.objectID != nil {
                             // The ink as the title, as on the row.
                             TaskInkView(task: task, library: model.library, height: 40)
@@ -1116,9 +1110,8 @@ private struct TaskPanel: View {
                                 .accessibilityIdentifier("tasks.panel.readAs")
                             // Flow 9, Main: the words typed again; the ink stays.
                             if task.objectID != nil {
-                                Button { correcting = true } label: { Text(verbatim: CG.tr("Correct")) }
+                                InkButton(CG.tr("Correct"), variant: .quiet) { correcting = true }
                                     .font(.footnote.weight(.semibold))
-                                    .buttonStyle(.borderless)
                                     .accessibilityIdentifier("tasks.panel.correct")
                                     .popover(isPresented: $correcting, arrowEdge: .trailing) {
                                         TaskCorrectView(task: task, library: model.library) { saved in
@@ -1180,14 +1173,12 @@ private struct TaskPanel: View {
                 .padding(Tokens.Spacing.s4)
             }
             HStack(spacing: Tokens.Spacing.s2) {
-                Button { onOpen(task) } label: {
+                InkButton(variant: .primary) { onOpen(task) } label: {
                     Label { Text(verbatim: openLabel) } icon: { Image(systemName: "arrow.up.forward.square") }
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.inkProminent)
                 .accessibilityIdentifier("tasks.panel.open")
-                Button(action: onDate) { KLabel("Date", systemImage: "calendar") }
-                    .buttonStyle(.inkBar)
+                InkButton(variant: .secondary, action: onDate) { KLabel("Date", systemImage: "calendar") }
                     .popover(isPresented: $isDating, arrowEdge: .trailing) { picker }
                     .accessibilityHint(Text(k: "Date and reminder"))
                     .accessibilityIdentifier("tasks.panel.date")
@@ -1211,7 +1202,7 @@ private struct TaskPanel: View {
     }
 
     private func field(_ icon: String, _ title: String, value: String, color: Color? = nil, set: Bool) -> some View {
-        Button(action: onDate) {
+        InkTapArea(action: onDate) {
             HStack(alignment: .firstTextBaseline) {
                 Label { Text(verbatim: title) } icon: { Image(systemName: icon) }
                     .frame(width: 120, alignment: .leading)
@@ -1226,8 +1217,7 @@ private struct TaskPanel: View {
             .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(TaskRowTokens.divider(colors)).frame(height: 1) }
     }
 }
 
@@ -1255,15 +1245,13 @@ struct NotificationsOffBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Tokens.Spacing.s2)
-            Button {
+            InkButton(variant: .secondary) {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             } label: { Text(k: "Open Settings") }
-                .buttonStyle(.inkBar)
                 .accessibilityIdentifier("tasks.notificationsOff.settings")
-            Button(action: onClose) {
+            InkTapArea(action: onClose) {
                 Image(systemName: "xmark").frame(width: 36, height: 36)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(k: "Close"))
         }
         .foregroundStyle(colors.onSurface)
@@ -1307,16 +1295,10 @@ struct SaveTaskViewSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(text: $name) { Text(k: "Name") }
+                InkTextField(Text(k: "Name"), text: $name)
                     .accessibilityIdentifier("tasks.saveView.name")
-                Picker(selection: $icon) {
-                    ForEach(Self.icons, id: \.self) { name in
-                        Image(systemName: name).tag(name).accessibilityLabel(Text(verbatim: Self.iconName(name)))
-                    }
-                } label: {
-                    Text(k: "Icon")
-                }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(k: "Icon"), selection: $icon,
+                    segments: Self.icons.map { InkSegment($0, Text(verbatim: Self.iconName($0)), systemImage: $0) })
                 Section {
                     Text(verbatim: shown.chipNames.joined(separator: ", "))
                     Text(k: "\(count(shown)) open").foregroundStyle(colors.onSurfaceMuted)
@@ -1324,36 +1306,35 @@ struct SaveTaskViewSheet: View {
                     Text(k: "Shows")
                 }
                 Section {
-                    Toggle(isOn: $showInSidebar) {
+                    InkToggle(isOn: $showInSidebar) {
                         VStack(alignment: .leading) {
                             Text(k: "Show under Tasks in the sidebar")
                             Text(k: "With the number of open tasks").font(.caption).foregroundStyle(.inkMuted)
                         }
                     }
-                    Toggle(isOn: $morningSummary) {
+                    InkToggle(isOn: $morningSummary) {
                         VStack(alignment: .leading) {
                             Text(k: "Remind me each morning")
                             Text(k: "A summary of this view at 9:00").font(.caption).foregroundStyle(.inkMuted)
                         }
                     }
-                } footer: {
-                    Text(k: "Syncs to your other devices.")
                 }
+                // T6: saved views sync later, with todo.txt's saved filters; until then no word about syncing.
                 if existing != nil {
-                    Button(role: .destructive) {
+                    InkTapArea(role: .destructive, inList: true) {
                         var views = KnowledgeSettings.shared.savedTaskViews
                         views.removeAll { $0.id == existing?.id }
                         KnowledgeSettings.shared.setSavedTaskViews(views)
                         dismiss()
-                    } label: { Text(k: "Delete view") }
+                    } label: { Text(k: "Delete view").foregroundStyle(colors.danger) }
                 }
             }
-            .navigationTitle(Text(k: "Save view"))
+            .navigationTitle(Text(k: existing == nil ? "Save view" : "Edit view"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text(k: "Cancel") } }
+                ToolbarItem(placement: .cancellationAction) { InkBarButton { dismiss() } label: { Text(k: "Cancel") } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) { Text(k: "Save") }
+                    InkBarButton(action: save) { Text(k: "Save") }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("tasks.saveView.save")
                 }

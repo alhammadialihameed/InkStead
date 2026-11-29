@@ -86,6 +86,8 @@ struct TemplatePreview: View {
     var pageSize: CGSize = Units.a4
     /// `#RRGGBBAA`; empty for the theme's page.
     var paperColor: String = ""
+    /// A right-to-left notebook: the lined margin on the right, as on its pages.
+    var rtl = false
 
     @Environment(\.inkColors) private var colors
 
@@ -101,7 +103,7 @@ struct TemplatePreview: View {
             context.withCGContext { cg in
                 let scale = min(size.width / pageSize.width, size.height / pageSize.height)
                 cg.scaleBy(x: scale, y: scale)
-                PaperTemplate.draw(name, in: cg, size: pageSize, line: line)
+                PaperTemplate.draw(name, in: cg, size: pageSize, line: line, rtl: rtl)
             }
         }
         .background(background)
@@ -109,7 +111,7 @@ struct TemplatePreview: View {
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outlineStrong, lineWidth: 1)
         )
         .accessibilityHidden(true)
     }

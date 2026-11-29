@@ -21,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -42,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -104,6 +107,7 @@ import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.markdown.KATEX_CSS
 import org.inkstead.app.markdown.ReadingRender
 import kotlin.math.abs
+import org.inkstead.inkdesign.PresenterBarTokens
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(context: Context, repository: InkRepository, path: String, text: String?): SlideDeck? {
@@ -123,6 +127,9 @@ internal suspend fun loadDeck(context: Context, repository: InkRepository, path:
     }
     return deck.copy(slides = slides)
 }
+
+/** Slides show on a dark stage, whatever the app's theme: their chrome takes the dark color set. */
+private val SlidesDark = InkTokens.Theme.DARK.colors
 
 /** A slide in a WebView with JavaScript and the network off; files only for the fonts. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -166,7 +173,7 @@ class SlidePresentation(context: Context, display: Display) : Presentation(conte
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val view = slideWebView(context)
-        view.setBackgroundColor(android.graphics.Color.BLACK)
+        view.setBackgroundColor(SlidesDark.surfaceSunken.toArgb())
         setContentView(view)
         web = view
         pending?.let { (d, i) -> view.showSlide(d, i) }
@@ -191,6 +198,7 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
@@ -303,7 +311,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(SlidesDark.surfaceSunken)
             .focusRequester(focus)
             .focusable()
             .onPreviewKeyEvent { e ->
@@ -323,8 +331,8 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     ) {
         when {
             failed -> Column(Modifier.align(Alignment.Center).padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.kb_no_slides), color = Color.White, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.kb_no_slides_body), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.kb_no_slides), color = SlidesDark.onSurface, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.kb_no_slides_body), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
                 KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
             }
             d == null -> Unit
@@ -343,7 +351,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                         .then(if (maxWidth / maxHeight > SlideHtml.ratio(d.aspect)) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
                         .aspectRatio(SlideHtml.ratio(d.aspect))
                         .semantics {
-                            contentDescription = context.getString(R.string.kb_slide_of, index + 1, count)
+                            contentDescription = uiResources.getString(R.string.kb_slide_of, index + 1, count)
                             liveRegion = LiveRegionMode.Polite
                         },
                 ) {
@@ -396,14 +404,14 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                                 }
                             },
                     ) {
-                        val penColor = Color(0xFFE5484D)
+                        val penColor = InkTokens.Ink.inkRed
                         fun draw(points: List<Offset>, alpha: Float) {
                             if (points.size < 2) return
                             val p = Path().apply {
                                 moveTo(points[0].x, points[0].y)
                                 points.drop(1).forEach { lineTo(it.x, it.y) }
                             }
-                            drawPath(p, penColor.copy(alpha = alpha), style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(p, penColor, alpha = alpha, style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                         strokes.forEach { s -> draw(s.points, (1f - (now - s.endedAt).toFloat() / fade).coerceIn(0f, 1f)) }
                         draw(current, 1f)
@@ -413,43 +421,47 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                             val width = 4.dp.toPx()
                             dots.zipWithNext().forEach { (a, b) ->
                                 if (!a.first.x.isNaN() && !b.first.x.isNaN()) {
-                                    drawLine(penColor.copy(alpha = b.second * 0.8f), Offset(a.first.x, a.first.y), Offset(b.first.x, b.first.y), width, StrokeCap.Round)
+                                    drawLine(penColor, Offset(a.first.x, a.first.y), Offset(b.first.x, b.first.y), strokeWidth = width, cap = StrokeCap.Round, alpha = b.second * 0.8f)
                                 }
                             }
                             val last = dots.lastOrNull()?.first
                             if (last != null && !last.x.isNaN()) {
                                 val at = Offset(last.x, last.y)
-                                drawCircle(penColor.copy(alpha = 0.3f), radius = 12.dp.toPx(), center = at)
+                                drawCircle(penColor, radius = 12.dp.toPx(), center = at, alpha = 0.3f)
                                 drawCircle(penColor, radius = 5.dp.toPx(), center = at)
                             }
                         }
                     }
                 }
                 AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter), enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
+                    // The presenter bar (presenter-bar.json) over the dark stage, in the dark set.
+                    CompositionLocalProvider(LocalInkColors provides SlidesDark) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                         modifier = Modifier
                             .safeDrawingPadding()
                             .padding(Spacing.s3)
-                            .background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(InkTokens.Radius.full))
+                            .background(PresenterBarTokens.bar(SlidesDark), androidx.compose.foundation.shape.RoundedCornerShape(InkTokens.Radius.full))
+                            .border(1.dp, PresenterBarTokens.edge(SlidesDark), androidx.compose.foundation.shape.RoundedCornerShape(InkTokens.Radius.full))
                             .padding(horizontal = Spacing.s2),
                     ) {
-                        KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tint = Color.White, tag = "slidesClose", onClick = onClose)
-                        KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous), tint = Color.White) { go(if (rtl == deckRtl) -1 else 1) }
-                        Text("${index + 1} / $count", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("slideCounter"))
-                        KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next), tint = Color.White) { go(if (rtl == deckRtl) 1 else -1) }
-                        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_slides_pen), pressed = penOn, tint = Color.White, tag = "slidesPen") {
+                        KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tag = "slidesClose", onClick = onClose)
+                        KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous)) { go(if (rtl == deckRtl) -1 else 1) }
+                        Text("${index + 1} / $count", color = PresenterBarTokens.number(SlidesDark), style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("slideCounter"))
+                        KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next)) { go(if (rtl == deckRtl) 1 else -1) }
+                        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_slides_pen), pressed = penOn, tag = "slidesPen") {
                             penOn = !penOn
                             if (penOn) laserOn = false
                         }
-                        KbIconButton(R.drawable.ic_laser, stringResource(R.string.cv_tool_laser), pressed = laserOn, tint = Color.White, tag = "slidesLaser") {
+                        KbIconButton(R.drawable.ic_laser, stringResource(R.string.cv_tool_laser), pressed = laserOn, tag = "slidesLaser") {
                             laserOn = !laserOn
                             if (laserOn) penOn = false
                         }
-                        KbIconButton(R.drawable.ic_kb_export, stringResource(R.string.kb_export_slides), tint = Color.White) {
+                        KbIconButton(R.drawable.ic_kb_export, stringResource(R.string.kb_export_slides)) {
                             scope.launch { SlidesPdf.export(context, repository, path, null) }
                         }
+                    }
                     }
                 }
             }
@@ -469,10 +481,11 @@ private fun PresenterView(
     onClose: () -> Unit,
 ) {
     val count = deck.slides.size
+    CompositionLocalProvider(LocalInkColors provides SlidesDark) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF111215))
+            .background(SlidesDark.surface)
             .safeDrawingPadding()
             .padding(Spacing.s4)
             .testTag("presenterView"),
@@ -481,23 +494,23 @@ private fun PresenterView(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             val minutes = elapsedMs / 60_000
             val seconds = (elapsedMs / 1000) % 60
-            Text("%d:%02d".format(minutes, seconds), color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("presenterTimer"))
-            Text("${index + 1} / $count", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous), tint = Color.White) { onStep(-1) }
-            KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next), tint = Color.White) { onStep(1) }
-            KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tint = Color.White, onClick = onClose)
+            Text("%d:%02d".format(minutes, seconds), color = PresenterBarTokens.time(SlidesDark), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("presenterTimer"))
+            Text("${index + 1} / $count", color = PresenterBarTokens.number(SlidesDark), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous)) { onStep(-1) }
+            KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next)) { onStep(1) }
+            KbIconButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = Modifier.weight(1f)) {
             Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                Text(stringResource(R.string.kb_current_slide), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.kb_current_slide), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
                 SlideBox(deck, index, Modifier.fillMaxWidth())
                 if (index + 1 < count) {
-                    Text(stringResource(R.string.kb_next_slide), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.kb_next_slide), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
                     SlideBox(deck, index + 1, Modifier.width(260.dp))
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.kb_speaker_notes), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.kb_speaker_notes), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
                 val notes = deck.slides.getOrNull(index)?.notes.orEmpty()
                 Text(
                     when {
@@ -506,12 +519,13 @@ private fun PresenterView(
                         notes.isBlank() -> stringResource(R.string.kb_no_notes)
                         else -> notes
                     },
-                    color = Color.White,
+                    color = SlidesDark.onSurface,
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
                     modifier = Modifier.padding(top = Spacing.s2).testTag("speakerNotes"),
                 )
             }
         }
+    }
     }
 }
 

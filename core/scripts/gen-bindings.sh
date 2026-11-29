@@ -7,12 +7,14 @@
 #         <out>/kotlin/org/inkstead/core/inkstead_ffi.kt
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Cargo's output: a shared CARGO_TARGET_DIR when one is set.
+cargo_out="${CARGO_TARGET_DIR:-target}"
 out="${1:-target/bindings}"
 
 cargo build -p inkstead-ffi
 case "$(uname -s)" in
-  Darwin) lib=target/debug/libinkstead_ffi.dylib ;;
-  *) lib=target/debug/libinkstead_ffi.so ;;
+  Darwin) lib="$cargo_out/debug/libinkstead_ffi.dylib" ;;
+  *) lib="$cargo_out/debug/libinkstead_ffi.so" ;;
 esac
 
 rm -rf "$out/swift" "$out/kotlin"

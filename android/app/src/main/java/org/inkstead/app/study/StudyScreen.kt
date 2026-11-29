@@ -130,10 +130,13 @@ internal fun notebookForCards(library: org.inkstead.app.ink.InkLibraryHandle): L
     return null
 }
 
-/** Creates `Flashcards/<name>.md` with the deck tag and a first card. */
+/**
+ * Creates `Flashcards/<name>.md` with the deck tag alone: its cards come from the New flashcard sheet, which opens on
+ * it (`f6_deck_new` → "No cards in Genetics yet"); a sample card would turn up in reviews.
+ */
 internal fun newDeckText(name: String): String {
     val tag = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("-")
-    return "#flashcards/$tag\n\nQuestion::Answer\n"
+    return "#flashcards/$tag\n"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -158,6 +161,24 @@ fun StudyScreen(
     var settingUpQuiz by remember { mutableStateOf(false) }
     var quiz by remember { mutableStateOf<Pair<QuizInfo, Boolean>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    // + in the title bar (#185): each new request opens the New flashcard sheet.
+    var newCard by remember { mutableStateOf(false) }
+    var seenRequest by remember { mutableIntStateOf(NewCardRequests.pending) }
+    LaunchedEffect(NewCardRequests.pending) {
+        if (NewCardRequests.pending != seenRequest) {
+            seenRequest = NewCardRequests.pending
+            newCard = true
+        }
+    }
+    // LRN-16 (f6-m12): "Make cards from a note" beside From handwriting while AI and its card switch are on.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+    var fromNote by remember { mutableStateOf<CardsFromNoteModel?>(null) }
+    fun makeCardsFromNote() {
+        val service = aiSheets.service ?: return
+        scope.launch {
+            fromNote = CardsFromNoteModel(service, repository, cardDecks(repository), aiSheets.keyFor(org.inkstead.app.ai.AiFeature.Quiz))
+        }
+    }
     val allDecks = stringResource(R.string.study_all_decks)
     val practiceTitle = stringResource(R.string.study_practice)
 
@@ -203,11 +224,11 @@ fun StudyScreen(
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -243,6 +264,22 @@ fun StudyScreen(
         }
     }
 
+    fromNote?.let { model ->
+        CardsFromNoteSheet(
+            model = model,
+            onStudy = { deckName ->
+                fromNote = null
+                // The deck the cards went into, when the shelf has it; all decks otherwise.
+                val deck = home?.overview?.decks?.firstOrNull { it.name == deckName }?.deck.orEmpty()
+                session = StudySessionRequest(deck, if (deck.isEmpty()) allDecks else deckName)
+                reload++
+            },
+            onClose = {
+                fromNote = null
+                reload++
+            },
+        )
+    }
     session?.let { request ->
         ReviewSessionDialog(
             repository = repository,
@@ -256,6 +293,13 @@ fun StudyScreen(
                 onOpenPath(path, line)
             },
         )
+    }
+    if (newCard) {
+        NewCardSheet(repository, initialDeck = NewCardRequests.deck) {
+            newCard = false
+            NewCardRequests.deck = null
+            reload++
+        }
     }
     if (settingUpQuiz) {
         QuizSetupDialog(
@@ -298,7 +342,8 @@ fun StudyScreen(
                         }
                     }.onSuccess {
                         repository.changed()
-                        onOpen(it)
+                        // The New flashcard sheet on the new deck, not the note (`f6_deck_new`).
+                        NewCardRequests.open(it.path)
                     }.onFailure { snackbar.showSnackbar(failed) }
                 }
             },
@@ -317,38 +362,16 @@ private fun StudyHeader(tab: Int, onTab: (Int) -> Unit, end: @Composable () -> U
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s6, top = Spacing.s4, bottom = Spacing.s2),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(12.dp)).padding(3.dp),
-        ) {
-            StudyTab(stringResource(R.string.study_decks), selected = tab == 0, tag = "studyTabDecks") { onTab(0) }
-            StudyTab(stringResource(R.string.study_statistics), selected = tab == 1, tag = "studyTabStats") { onTab(1) }
+        // Decks / Statistics as Material 3 primary tabs (`f6_study`).
+        Box(Modifier.weight(1f).widthIn(max = 360.dp).testTag("studyTabs")) {
+            org.inkstead.inkdesign.InkTabs(
+                tabs = listOf(stringResource(R.string.study_decks), stringResource(R.string.study_statistics)),
+                selected = tab,
+                onSelect = onTab,
+            )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.01f))
         end()
-    }
-}
-
-/** One of the two tabs on their sunken track, the open one raised. */
-@Composable
-private fun StudyTab(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(9.dp)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .heightIn(min = 34.dp)
-            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Spacing.s4)
-            .testTag(tag),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (selected) ink.accent else ink.onSurfaceMuted,
-        )
     }
 }
 
@@ -364,24 +387,18 @@ private fun StudyAction(
     iconOnly: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(11.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
-            .background(if (prominent) ink.accent else ink.surfaceRaised, shape)
-            .then(if (prominent) Modifier else Modifier.border(1.dp, ink.outline, shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (iconOnly) 11.dp else 14.dp)
-            .testTag(tag),
-    ) {
-        val color = if (prominent) ink.onAccent else ink.onSurface
-        if (icon != null) Icon(painterResource(icon), contentDescription = if (iconOnly) label else null, tint = color, modifier = Modifier.size(16.dp))
-        if (!iconOnly) Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+    // Material 3 buttons (`f6_study`): the first filled, the others outlined, More an icon button; no dimming.
+    if (iconOnly && icon != null) {
+        org.inkstead.inkdesign.InkIconButton(painterResource(icon), label, onClick, modifier = Modifier.testTag(tag), enabled = enabled)
+    } else {
+        org.inkstead.inkdesign.InkButton(
+            label,
+            onClick,
+            modifier = Modifier.testTag(tag),
+            style = if (prominent) org.inkstead.inkdesign.InkButtonStyle.Primary else org.inkstead.inkdesign.InkButtonStyle.Secondary,
+            enabled = enabled,
+            icon = icon?.let { painterResource(it) },
+        )
     }
 }
 
@@ -394,6 +411,8 @@ private fun Today(
     onQuiz: () -> Unit,
     onNewDeck: () -> Unit,
     onMakeCards: () -> Unit,
+    /** "Make cards from a note" (LRN-16); null while AI or its card switch is off. */
+    onFromNote: (() -> Unit)?,
     allDecks: String,
     practiceTitle: String,
 ) {
@@ -403,7 +422,10 @@ private fun Today(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Text(
-                LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(StudyFormat.locale(context))),
+                // "Monday, 9 November": the day without the year (`f6_study`).
+                StudyFormat.locale(context).let { locale ->
+                    LocalDate.now().format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale))
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink.onSurfaceMuted,
             )
@@ -429,11 +451,45 @@ private fun Today(
             Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, next)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            StudyAction(stringResource(R.string.study_start), R.drawable.ic_play, "studyStart", prominent = true, enabled = o.waiting > 0) {
-                onStudy(StudySessionRequest("", allDecks))
+            // With nothing waiting there is no Start (`f6_study_done`), not a dimmed one.
+            if (o.waiting > 0) {
+                StudyAction(stringResource(R.string.study_start), R.drawable.ic_play, "studyStart", prominent = true) {
+                    onStudy(StudySessionRequest("", allDecks))
+                }
             }
             StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
-            StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
+            if (onFromNote == null) {
+                StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
+            } else {
+                // LRN-16: a two-item menu, from a note (drafts first) or from handwriting (the lasso).
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards") { menu = true }
+                    org.inkstead.app.design.InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.cfn_from_note))
+                                    Text(stringResource(R.string.cfn_from_note_line), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                }
+                            },
+                            onClick = {
+                                menu = false
+                                onFromNote()
+                            },
+                            modifier = Modifier.testTag("studyCardsFromNote"),
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.cfn_from_handwriting)) },
+                            onClick = {
+                                menu = false
+                                onMakeCards()
+                            },
+                            modifier = Modifier.testTag("studyCardsFromHandwriting"),
+                        )
+                    }
+                }
+            }
             if (o.waiting == 0) {
                 StudyAction(stringResource(R.string.study_practice_more), null, "studyPractice") {
                     onStudy(StudySessionRequest("", practiceTitle, practice = true))
@@ -518,7 +574,7 @@ private fun SideColumn(home: StudyHome, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().studyCard()) {
             if (o.dailyGoal > 0) {
                 GoalCard(o.studiedToday, o.dailyGoal)
-                HorizontalDivider(color = LocalInkColors.current.outline.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 14.dp))
+                HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(vertical = 14.dp))
             }
             WeekCard(s.rightPerDay.indices.map { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } }, o.bestStreak)
         }

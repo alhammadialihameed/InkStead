@@ -267,6 +267,9 @@ class InkSurfaceView(
     /** A long press on an empty spot (#194): the screen shows its menu there (page coordinates). */
     var onLongPressMenu: ((Float, Float) -> Unit)? = null
 
+    /** A long press selected an object at (x, y): the screen shows that object's own menu (flow 2, decision 9). */
+    var onObjectMenu: ((Float, Float) -> Unit)? = null
+
     /** Whether a tap at a page point would act on something (#193); the touch model reads it. */
     var hasTapTarget: ((Float, Float) -> Boolean)? = null
 
@@ -575,7 +578,8 @@ class InkSurfaceView(
             multiBufferedLayerSurfaceControl: SurfaceControlCompat,
             transaction: SurfaceControlCompat.Transaction,
         ) {
-            val listening = runCatching {
+            // Android 12 and later; before it the next dry frame waits for the next animation frame.
+            val listening = android.os.Build.VERSION.SDK_INT >= 31 && runCatching {
                 transaction.addTransactionCommittedListener(
                     context.mainExecutor,
                     object : SurfaceControlCompat.TransactionCommittedListener {
@@ -1686,6 +1690,9 @@ class InkSurfaceView(
             val c = controller ?: return
             val g = gestures ?: return
             if (mode != Mode.Ink || penPointerId == NO_POINTER || g.holding) return
+            // A held finger already makes the line straight in 15° steps (PEN-31); hold to shape would replace it
+            // with a line at the hand's own angle, so it waits until the finger lets go.
+            if (behavior == org.inkstead.app.inktools.FingerModifiers.STRAIGHT_LINE) return
             val wait = touchModel.shapeHoldIn(SystemClock.uptimeMillis().toDouble()) ?: return
             if (wait > 0.0) {
                 // Still resting toward a shape: a new rest, which may be tried again.
@@ -2383,7 +2390,10 @@ class InkSurfaceView(
      * the screen shows its menu (#194).
      */
     private fun longPressed(c: EditorController, x: Float, y: Float) {
-        val acted = onFingerLongPress?.invoke(x, y) == true || canvasController?.unlockAt(x, y) == true || c.selectObjectAt(x, y)
+        val other = onFingerLongPress?.invoke(x, y) == true || canvasController?.unlockAt(x, y) == true
+        val selected = !other && c.selectObjectAt(x, y)
+        if (selected) onObjectMenu?.invoke(x, y)
+        val acted = other || selected
         val menu = onLongPressMenu
         if (acted) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

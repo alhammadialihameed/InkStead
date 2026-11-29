@@ -145,14 +145,14 @@ struct PressureCurveCards: View {
 
     private func card(_ c: PressureCurveChoice) -> some View {
         let selected = chosen == c
-        return Button {
+        return InkTapArea {
             PenPressure.set(c)
             chosen = c
         } label: {
             VStack(spacing: Tokens.Spacing.s2) {
                 PressureCurveGraph(table: PenPressure.makeTable(c.rawValue),
                                    line: selected ? colors.accent : colors.onSurfaceMuted,
-                                   axis: colors.outline)
+                                   axis: colors.outline) // outline-ok: the graph's axis, decoration
                     .frame(width: 64, height: 60)
                     .accessibilityHidden(true)
                 Text(verbatim: c.title)
@@ -162,12 +162,11 @@ struct PressureCurveCards: View {
             .padding(Tokens.Spacing.s3)
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .fill(selected ? colors.accentContainer.opacity(0.5) : colors.surface))
+                .fill(selected ? colors.accentContainer : colors.surface))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
+                .strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: selected ? 2 : 1)) // DS-3: a card's edge
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: c.detail))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

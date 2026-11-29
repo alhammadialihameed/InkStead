@@ -4,7 +4,8 @@ import { intl } from '@kit.LocalizationKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeckCount, LibraryItem, Quiz, StudyCard, StudyOverview, StudyStats } from 'libinkstead_ohos.so';
-import { bumpLibrary } from '../common/Breakpoints';
+import { aiOf, cardsFromNoteShows } from '../ai/AiDevice';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { EmptyState, NamePrompt } from '../components/Overlays';
@@ -21,13 +22,18 @@ import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
 import { ReviewSession } from './ReviewSession';
 import { StudyTimer } from './StudyTimer';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
-import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors, withAlpha } from './StudyFormat';
+import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
 import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
 import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { deckFilesOf } from './CardDecks';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet, inkToast } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import { NewCardModel, StoredNewCardPrefs, StudyCardMaker } from './NewCardModel';
+import { NewCardSheet } from './NewCardSheet';
+import { CardsFromNoteSheet } from './CardsFromNoteSheet';
 
 class UpNext {
   card: StudyCard;
@@ -61,6 +67,8 @@ export struct StudyView {
   @StorageProp('inkstead.showStreak') showStreak: boolean = true;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reload') settingsVersion: number = 0;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   onOpenItem: (item: LibraryItem) => void = () => {
   };
   onOpenHit: (path: string, line: number) => void = () => {
@@ -85,6 +93,25 @@ export struct StudyView {
   @State quizSetupShown: boolean = false;
   @State quizShown: boolean = false;
   @State quiz: QuizModel | undefined = undefined;
+  /** + in the title bar (#185): each new request opens the New flashcard sheet. */
+  @StorageProp('inkstead.newFlashcard') @Watch('openNewCard') newCardRequest: number = 0;
+  @State newCardShown: boolean = false;
+  @State newCard: NewCardModel | undefined = undefined;
+  /**
+   * Flow 6 F11 (Ali, 26 Nov 2026): a card half made survives a swipe-away of the sheet (both sides, typed or written,
+   * and the deck) until Done, Cancel or Close; no confirm.
+   */
+  private keptCard: NewCardModel | undefined = undefined;
+  private cardClosedOnPurpose: boolean = false;
+  /** LRN-16: AI and its card switch are on, so Make cards also offers "Make cards from a note". */
+  @State cardsFromNote: boolean = false;
+  @State makeMenuShown: boolean = false;
+  @State cardsShown: boolean = false;
+  @State cardsDecks: string[] = [];
+  private cardsNames: Map<string, string> = new Map<string, string>();
+  private cardsFirstDeck: string = '';
+  /** Study now after keeping: the deck file and its name; the session starts once the sheet has gone. */
+  private studyAfterCards: string[] = [];
 
   aboutToAppear(): void {
     this.reload();
@@ -92,6 +119,11 @@ export struct StudyView {
 
   reload(): void {
     const study = Study.of(getContext(this));
+    try {
+      this.cardsFromNote = cardsFromNoteShows(aiOf(appLibrary(getContext(this))));
+    } catch (e) {
+      this.cardsFromNote = false;
+    }
     const now = Date.now();
     try {
       const o = study.overview(now);
@@ -145,11 +177,8 @@ export struct StudyView {
         } else if (!this.loaded) {
           Blank().layoutWeight(1)
         } else if (this.overview.decks.length === 0) {
+          // The Empty state carries the title itself.
           Column({ space: Spacing.s3 }) {
-            Text($r('app.string.study_no_cards'))
-              .fontSize(TypeSize.headline)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onSurface)
             EmptyState({
               icon: KIcons.cards,
               message: $r('app.string.study_no_cards'),
@@ -170,6 +199,34 @@ export struct StudyView {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
+      .bindSheet($$this.newCardShown, this.newCardSheet(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.newCardShown = false;
+          const m = this.newCard;
+          this.keptCard = !this.cardClosedOnPurpose && m !== undefined && m.hasDraft() ? m : undefined;
+          this.newCard = undefined;
+          bumpLibrary();
+          this.reload();
+        }
+      }))
+      .bindSheet($$this.cardsShown, this.cardsSheet(), inkSheet({
+        // f6-m12-phone: a bottom sheet on a phone; a centred sheet on a tablet.
+        preferType: Breakpoints.isPhone(this.breakpoint) ? SheetType.BOTTOM : SheetType.CENTER,
+        height: SheetSize.LARGE,
+        dragBar: Breakpoints.isPhone(this.breakpoint),
+        onDisappear: () => {
+          this.cardsShown = false;
+          bumpLibrary();
+          this.reload();
+          const after = this.studyAfterCards;
+          this.studyAfterCards = [];
+          if (after.length === 2) {
+            this.startSession(this.deckOfFile(after[0], after[1]), after[1], false);
+          }
+        }
+      }))
       .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
@@ -255,6 +312,97 @@ export struct StudyView {
   }
 
   @Builder
+  newCardSheet() {
+    if (this.newCard) {
+      NewCardSheet({
+        model: this.newCard,
+        onClose: () => {
+          this.cardClosedOnPurpose = true;
+          this.newCardShown = false;
+        }
+      })
+    }
+  }
+
+  @Builder
+  cardsSheet() {
+    if (this.cardsShown) {
+      CardsFromNoteSheet({
+        phone: Breakpoints.isPhone(this.breakpoint),
+        decks: this.cardsDecks,
+        deckNames: this.cardsNames,
+        firstDeck: this.cardsFirstDeck,
+        onStudy: (deckFile: string, deckName: string) => {
+          this.studyAfterCards = [deckFile, deckName];
+          this.cardsShown = false;
+        },
+        onClose: () => {
+          this.cardsShown = false;
+        }
+      })
+    }
+  }
+
+  /** "Make cards from a note" (LRN-16): the decks as New flashcard lists them, the one it used last first. */
+  private openCardsFromNote(): void {
+    const ctx = getContext(this);
+    const names = new Map<string, string>();
+    this.cardsDecks = this.deckFiles(names);
+    this.cardsNames = names;
+    this.cardsFirstDeck = new StoredNewCardPrefs(ctx).deck();
+    this.studyAfterCards = [];
+    this.cardsShown = true;
+  }
+
+  /**
+   * The deck a deck file holds: by the file of its first card, else by its name; all decks when it is not on the
+   * shelf.
+   */
+  private deckOfFile(file: string, name: string): string {
+    try {
+      const study = Study.of(getContext(this));
+      const now = Date.now();
+      const shelf = shelfOf(study.overview(now));
+      for (const d of shelf) {
+        const cards = study.practice(d.deck, 1, now);
+        if (cards.length > 0 && cards[0].path === file) {
+          return d.deck;
+        }
+      }
+      const named = shelf.find((d: DeckCount) => d.name === name);
+      if (named !== undefined) {
+        return named.deck;
+      }
+    } catch (e) {
+      // All decks.
+    }
+    return '';
+  }
+
+  /** Opens the New flashcard sheet with the deck files of `Flashcards/`. */
+  openNewCard(): void {
+    const ctx = getContext(this);
+    const names = new Map<string, string>();
+    const files = this.deckFiles(names);
+    const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
+    model.names = names;
+    // A card swiped away half made comes back as it was (F11).
+    const kept = this.keptCard;
+    if (kept !== undefined) {
+      model.takeDraft(kept);
+    }
+    this.keptCard = undefined;
+    this.cardClosedOnPurpose = false;
+    this.newCard = model;
+    this.newCardShown = true;
+  }
+
+  /** The deck files cards can go into, with the shelf decks' names by file in `names`. */
+  private deckFiles(names: Map<string, string>): string[] {
+    return deckFilesOf(getContext(this), names);
+  }
+
+  @Builder
   quizSetupSheet() {
     QuizSetup({
       decks: this.overview.decks,
@@ -327,55 +475,36 @@ export struct StudyView {
   /** One of the two tabs on their sunken track, the open one raised. */
   @Builder
   tabButton(label: Resource, selected: boolean, id: string, action: () => void) {
-    Button(label, { type: ButtonType.Normal })
-      .height(34)
-      .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-      .fontSize(TypeSize.subhead)
-      .fontWeight(FontWeights.headline)
-      .fontColor(selected ? this.c().accent : this.c().onSurfaceMuted)
-      .backgroundColor(selected ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(9)
-      .shadow(selected ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
+      .shadow(inkPanelShadow(!selected, 3))
       .accessibilitySelected(selected)
-      .onClick(action)
-      .id(id)
   }
 
   /** The buttons of today's plan: 40 high with 11 corners, the others raised with an outline. */
   @Builder
   actionButton(label: Resource, icon: string, id: string, action: () => void) {
-    Button() {
-      Row({ space: 7 }) {
-        InkIcon({ path: icon, color: this.c().onSurface, iconSize: 16 })
-        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface).maxLines(1)
-      }
-    }
-    .type(ButtonType.Normal)
-    .height(40)
-    .padding(edges(14, 14, 0, 0))
-    .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: 11 })
-    .onClick(action)
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
   startButton(label: Resource, id: string, height: number) {
-    Button() {
-      Row({ space: Spacing.s2 }) {
-        InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 18 })
-        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onAccent)
-      }
-    }
-    .type(ButtonType.Normal)
-    .borderRadius(11)
-    .height(height)
-    .padding(edges(14, 14, 0, 0))
-    .backgroundColor(this.c().accent)
-    .enabled(waitingToday(this.overview) > 0)
-    .opacity(waitingToday(this.overview) > 0 ? 1 : 0.5)
-    .onClick(() => this.startSession('', str(getContext(this), $r('app.string.study_all_decks')), false))
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      available: waitingToday(this.overview) > 0,
+      controlId: id,
+      onTap: () => this.startSession('', str(getContext(this), $r('app.string.study_all_decks')), false)
+    })
   }
 
   @Builder
@@ -463,23 +592,33 @@ export struct StudyView {
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
         this.startButton($r('app.string.study_start'), 'studyStart', 40)
         this.actionButton($r('app.string.timer_study_timer'), KIcons.timer, 'studyTimer', () => StudyTimer.start('focus', ''))
-        this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => this.makeCards())
+        if (this.cardsFromNote) {
+          // LRN-16 (f6-m12): from a whole note as drafts first, or with the lasso as before.
+          Column() {
+            this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => {
+              this.makeMenuShown = true;
+            })
+          }
+          .bindMenu(this.makeMenuShown, this.makeCardsMenu(), inkMenu({
+            onDisappear: () => {
+              this.makeMenuShown = false;
+            }
+          }))
+        } else {
+          this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => this.makeCards())
+        }
         if (waitingToday(this.overview) === 0) {
           this.actionButton($r('app.string.study_practice_more'), KIcons.repeat, 'studyPractice',
             () => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
         }
         // Quiz and New deck stay a tap away, in More.
-        Button() {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 16 })
-        }
-        .type(ButtonType.Normal)
-        .width(40)
-        .height(40)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline, radius: 11 })
-        .accessibilityText($r('app.string.study_more_actions'))
-        .bindMenu(this.moreMenu(), inkMenu())
-        .id('studyMoreActions')
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.study_more_actions'),
+          controlId: 'studyMoreActions',
+          hasMenu: true,
+          menu: (): void => this.moreMenu()
+        })
       }
 
       if (this.upNext.length > 0) {
@@ -490,7 +629,7 @@ export struct StudyView {
             .fontColor(this.c().onSurfaceMuted)
           ForEach(this.upNext, (u: UpNext) => {
             Row({ space: Spacing.s3 }) {
-              Circle().width(7).height(7).fill(StudyColors.phase(u.phase))
+              Circle().width(7).height(7).fill(StudyColors.of(this.c()).phase(u.phase))
               Text(firstLine(u.card.front, str(getContext(this), $r('app.string.study_handwriting'))))
                 .fontSize(TypeSize.body)
                 .fontFamily(ReadingFont.REGULAR)
@@ -502,7 +641,7 @@ export struct StudyView {
               Text(this.phaseLabel(u.phase))
                 .fontSize(TypeSize.caption)
                 .fontWeight(FontWeights.headline)
-                .fontColor(StudyColors.phase(u.phase))
+                .fontColor(StudyColors.of(this.c()).phase(u.phase))
                 .textAlign(TextAlign.End)
                 .constraintSize({ minWidth: 56 })
             }
@@ -528,7 +667,7 @@ export struct StudyView {
       Column() {
         if (this.overview.dailyGoal > 0) {
           GoalCard({ done: this.overview.studiedToday, goal: this.overview.dailyGoal })
-          Divider().color(withAlpha(this.c().outline, 0.5)).margin({ top: 14, bottom: 14 })
+          Divider().color(this.c().outline).margin({ top: 14, bottom: 14 })
         }
         WeekCard({ days: this.week, best: this.overview.bestStreak })
       }
@@ -539,6 +678,37 @@ export struct StudyView {
       HeatmapCard({ counts: this.months, heading: $r('app.string.study_last_3_months') })
     }
     .width('100%')
+  }
+
+  @Builder
+  makeCardsMenu() {
+    Menu() {
+      MenuItem((): void => this.twoLineMenuRow($r('app.string.study_cards_from_note'),
+        $r('app.string.study_cards_drafts_first')))
+        .onClick(() => this.openCardsFromNote())
+        .id('studyCardsFromNote')
+      MenuItem((): void => this.twoLineMenuRow($r('app.string.study_from_handwriting'), undefined))
+        .onClick(() => this.makeCards())
+        .id('studyCardsLasso')
+    }
+  }
+
+  @Builder
+  twoLineMenuRow(label: Resource, detail: Resource | undefined) {
+    Column({ space: 2 }) {
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+      if (detail !== undefined) {
+        Text(detail)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.Center)
+    .constraintSize({ minWidth: 200, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
   }
 
   @Builder
@@ -621,7 +791,7 @@ export struct StudyView {
       this.onOpenItem(item);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'new deck failed: %{public}s', errorText(e));
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      inkToast({ message: errorText(e), duration: Motion.toastHold });
     }
   }
 

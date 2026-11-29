@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from './SheetStyle';
 import { componentSnapshot, curves, promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { common } from '@kit.AbilityKit';
 import { settings } from '@kit.BasicServicesKit';
 import { DisplaySettings } from '../common/DisplaySettings';
-import { Motion, MotionNamed } from './Tokens';
+import { Ink, Motion, MotionNamed } from './Tokens';
+import { DEFAULT_COLOR_MODE, inkColors } from './Theme';
 
 /*
  * Hand-written glue around the named animations in the generated Tokens.ets (design/motion.md).
@@ -47,10 +49,23 @@ export function motionOff(eink: boolean, systemScale: number): boolean {
   return eink || systemScale <= 0;
 }
 
+/**
+ * Flow 8: whether the app shows changes at once. E-ink always; Reduce motion "On" always; "Off"
+ * (a11y.reduceMotionOff) moves even when the system's animations are off; "System" follows the system.
+ */
+export function motionStill(eink: boolean, systemScale: number, reduce: boolean, forceOn: boolean): boolean {
+  if (eink || reduce) {
+    return true;
+  }
+  return !forceOn && motionOff(false, systemScale);
+}
+
 export class InkMotion {
   private static systemScale: number = 1;
   /** Settings › Accessibility › Reduce motion (flow 8): nothing slides or zooms. */
   static reduce: boolean = false;
+  /** Reduce motion "Off" (synced a11y.reduceMotionOff): the app moves even when the system's animations are off. */
+  static forceOn: boolean = false;
 
   /** Reads the system's animator duration scale; EntryAbility calls it on every foreground. */
   static readSystemScale(context: common.Context): void {
@@ -64,7 +79,7 @@ export class InkMotion {
 
   /** E-ink mode or animations off in the system: every change shows at once. */
   static isOff(): boolean {
-    return InkMotion.reduce || motionOff(DisplaySettings.eink(), InkMotion.systemScale);
+    return motionStill(DisplaySettings.eink(), InkMotion.systemScale, InkMotion.reduce, InkMotion.forceOn);
   }
 
   /** The named animation's curve: its spring, or its cubic-bezier for things arriving. */
@@ -220,7 +235,7 @@ export class InkPen {
   static toast(message: ResourceStr): void {
     InkPen.whenLifted(() => {
       try {
-        promptAction.showToast({ message: message, duration: Motion.toastHold });
+        inkToast({ message: message, duration: Motion.toastHold });
       } catch (e) {
         // No window to show it in (the editor closed meanwhile).
       }
@@ -363,7 +378,7 @@ export struct RollingCount {
   @Prop label: string = '';
   @Prop fontSize: number = 12;
   @Prop fontWeight: number = 400;
-  @Prop fontColor: ResourceColor = Color.Black;
+  @Prop fontColor: ResourceColor = Ink.inkBlack;
   @State private up: boolean = true;
   private last: number = 0;
 
@@ -397,7 +412,7 @@ export struct RollingCount {
 @Component
 export struct InkLoader {
   @Prop loaderSize: number = 64;
-  @Prop markColor: ResourceColor = '#00687A';
+  @Prop markColor: ResourceColor = inkColors(DEFAULT_COLOR_MODE).accent;
   @State private drawn: number = 0;
   @State private filled: number = 0;
   private timer: number = -1;
@@ -441,7 +456,7 @@ export struct InkLoader {
         .strokeDashOffset(ARCH_LENGTH * (1 - this.drawn))
       Path()
         .commands('M52 96V72A8 8 0 0 1 68 72V96Z')
-        .fill('#FFE14D')
+        .fill(Ink.hlYellow)
         .fillOpacity(this.filled)
     }
     .viewPort({ x: 0, y: 0, width: 120, height: 120 })

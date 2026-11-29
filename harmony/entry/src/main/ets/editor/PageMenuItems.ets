@@ -15,6 +15,23 @@ export class PageMenuState {
   hasLiveMath: boolean = false;
   liveMathMode: string = 'off';
   pageLocked: boolean = false;
+  /** Read mode is on: nothing on the page changes (Ali's beta notes 2026-11-27). */
+  readMode: boolean = false;
+}
+
+/** Add page is dimmed in read mode (note-menu T5: dim, don't hide). Pure. */
+export function canAddPage(readMode: boolean): boolean {
+  return !readMode;
+}
+
+/** Change paper… is dimmed in read mode and on a locked page. Pure. */
+export function canChangePage(readMode: boolean, locked: boolean): boolean {
+  return !(readMode || locked);
+}
+
+/** Delete page is dimmed in read mode, on a locked page and on the only page. Pure. */
+export function canDeletePage(pageCount: number, readMode: boolean, locked: boolean): boolean {
+  return pageCount > 1 && canChangePage(readMode, locked);
 }
 
 /** One row: its key (what it does), whether it shows a check, and whether it is the red Delete page. */
@@ -47,8 +64,10 @@ export function pageMenuEntries(s: PageMenuState): PageMenuEntry[] {
     checkable: boolean = false): void => {
     out.push(new PageMenuEntry(key, selected, false, group, enabled, checkable));
   };
+  // Lock page acts on the open page, so only its lock dims a held page's Change paper and Delete page.
+  const lockedHere = s.index === s.currentIndex && s.pageLocked;
   row('duplicate');
-  row('paper');
+  row('paper', false, '', canChangePage(s.readMode, lockedHere));
   // Both moves stay in place; the one the page can't make is dimmed (#536 review), as on Android and iPad.
   row('earlier', false, '', s.index > 0);
   row('later', false, '', s.index < s.pageCount - 1);
@@ -67,7 +86,7 @@ export function pageMenuEntries(s: PageMenuState): PageMenuEntry[] {
       }
     }
   }
-  out.push(new PageMenuEntry('delete', false, true, ''));
+  out.push(new PageMenuEntry('delete', false, true, '', canDeletePage(s.pageCount, s.readMode, lockedHere)));
   return out;
 }
 

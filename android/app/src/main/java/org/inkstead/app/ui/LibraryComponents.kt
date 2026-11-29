@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.NotebookTileTokens
 import android.content.Context
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -35,7 +37,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +98,8 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.reader.DocumentThumbnail
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg")
 
@@ -142,7 +145,7 @@ fun folderLabel(context: Context, parent: String): String =
     if (parent.isEmpty()) context.getString(R.string.all_notes) else LibraryPaths.fileName(parent)
 
 /** Wraps an inserted name in Unicode isolates so it does not reorder the sentence around it (UI-08). */
-fun isolate(name: String): String = "⁨$name⁩"
+fun isolate(name: String): String = "\u2068$name\u2069"
 
 /** Right-click (or a stylus button click) opens the context menu, as a long press does (UI-01). */
 fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = this.then(
@@ -358,16 +361,29 @@ fun ItemTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = if (item.kind == ItemKind.Folder) {
-                pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
-            } else {
-                formatDate(context, item.modifiedMs)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = ink.onSurfaceMuted,
-            maxLines = 1,
-        )
+        // Flow 1: the meta, then ··· for the item's menu (its own target; the cover opens the item).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (item.kind == ItemKind.Folder) {
+                    pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
+                } else {
+                    formatDate(context, item.modifiedMs)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (menuActions != null) {
+                org.inkstead.inkdesign.InkIconButton(
+                    painterResource(R.drawable.ic_more),
+                    stringResource(R.string.lib_item_more, shownName(item)),
+                    { menu = true },
+                    modifier = Modifier.testTag("itemMore-${item.name}"),
+                    tint = ink.onSurfaceMuted,
+                )
+            }
+        }
     }
 }
 
@@ -398,17 +414,18 @@ internal fun plainCoverColor(item: LibraryItem): Color = coverColors[item.path.s
 /** A notebook without a cover of its own: a colored cover with its title on a white label. */
 @Composable
 private fun PlainCover(item: LibraryItem) {
+    val ink = LocalInkColors.current
     Box(Modifier.fillMaxSize().background(plainCoverColor(item))) {
         Text(
             shownName(item),
             style = MaterialTheme.typography.labelMedium,
-            color = InkTokens.Ink.inkBlack,
+            color = NotebookTileTokens.label(ink),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(start = Spacing.s6, end = Spacing.s4, top = Spacing.s6)
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(InkTokens.Radius.s))
+                .background(NotebookTileTokens.labelFill(ink), RoundedCornerShape(InkTokens.Radius.s))
                 .padding(Spacing.s2),
         )
     }
@@ -611,12 +628,9 @@ fun EmptyState(
             if (primary != null || secondary != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
                     primary?.let { (label, action) ->
-                        Button(
-                            onClick = action,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        ) { Text(label) }
+                        InkButton(label, action)
                     }
-                    secondary?.let { (label, action) -> TextButton(onClick = action) { Text(label, color = ink.accent) } }
+                    secondary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet) }
                 }
             }
         }
@@ -630,6 +644,8 @@ fun NameDialog(
     initial: String,
     confirmLabel: String,
     onDismiss: () -> Unit,
+    /** What the field asks for while empty ("Folder name"); the title otherwise. */
+    placeholder: String? = null,
     onConfirm: (String) -> Unit,
 ) {
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
@@ -639,24 +655,24 @@ fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+            InkTextField(
+                value,
+                { value = it },
+                title,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .testTag("nameField"),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+                placeholder = placeholder,
+                showLabel = false,
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value.text.trim()) }, enabled = valid, modifier = Modifier.testTag("nameConfirm")) {
-                Text(confirmLabel)
-            }
+            InkButton(confirmLabel, { onConfirm(value.text.trim()) }, style = InkButtonStyle.Quiet, enabled = valid, modifier = Modifier.testTag("nameConfirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
@@ -676,11 +692,9 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
-                Text(confirmLabel, color = if (destructive) LocalInkColors.current.danger else LocalInkColors.current.accent)
-            }
+            InkButton(confirmLabel, onConfirm, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("confirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -749,11 +763,9 @@ fun MoveDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onMove(folder) }, enabled = items.any { it.parent != folder }, modifier = Modifier.testTag("moveHere")) {
-                Text(stringResource(R.string.move_here))
-            }
+            InkButton(stringResource(R.string.move_here), { onMove(folder) }, style = InkButtonStyle.Quiet, enabled = items.any { it.parent != folder }, modifier = Modifier.testTag("moveHere"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

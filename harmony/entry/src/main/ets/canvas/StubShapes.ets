@@ -236,7 +236,7 @@ export function stubFragmentSvg(fragment: string): string {
       const q = p as number[];
       return `${i === 0 ? 'M' : 'L'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
     }).join(' ');
-    paths.push(`<path d="${d}" fill="none" stroke="${jStr(j, 'color', '#1A1A1A').substring(0, 7)}" ` +
+    paths.push(`<path d="${d}" fill="none" stroke="${jStr(j, 'color', '#1A1A1A').substring(0, 7)}" ` + // ink-content: stub core sample ink (the real core gives the stroke color)
       `stroke-width="${jNum(j, 'width', 2)}" stroke-linecap="round"/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg">${paths.join('')}</svg>`;

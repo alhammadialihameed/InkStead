@@ -169,7 +169,8 @@ struct TaskInkView: View {
                                 let s = geo.size.width / max(drawn.image.size.width, 1)
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .strokeBorder(colors.accent, lineWidth: 2)
-                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.accent.opacity(0.08)))
+                                    // The line's box, the accent at 8 % over the page.
+                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.accent).opacity(0.08))
                                     .frame(width: drawn.line.width * s + 8, height: drawn.line.height * s + 6)
                                     .offset(x: drawn.line.minX * s - 4, y: drawn.line.minY * s - 3)
                             }

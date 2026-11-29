@@ -12,12 +12,14 @@ import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -100,17 +102,18 @@ class ScanFlowTest {
     fun reviewCropTurnFilterThenSaveAsAPdfThatOpens() {
         start()
         waitForTag("scanReview")
-        compose.onNodeWithTag("scanSubtitle").assertTextContains("2 pages · New PDF in", substring = true)
+        compose.onNodeWithTag("scanSubtitle").assertTextEquals("2 pages")
         compose.onNodeWithTag("scanSaveOpen").assertTextContains("Save 2 pages")
 
-        // The second page: turn it, make it grey for every page, and set its crop to the whole photo.
+        // The second page: turn it, make it grey for every page, and set its crop to the whole photo. The tools
+        // scroll sideways on a phone, so each is scrolled into view before the tap.
         compose.onNodeWithTag("scanStripPage-1").performClick()
         compose.onNodeWithTag("scanPill").assertTextContains("Page 2 of 2", substring = true)
-        compose.onNodeWithTag("scanRotate").performClick()
-        compose.onNodeWithTag("scanFilter-Greyscale").performClick()
-        compose.onNodeWithTag("scanFilterAll").performClick()
+        compose.onNodeWithTag("scanRotate").performScrollTo().performClick()
+        compose.onNodeWithTag("scanFilter-Greyscale").performScrollTo().performClick()
+        compose.onNodeWithTag("scanFilterAll").performScrollTo().performClick()
         waitForText("Greyscale on every page")
-        compose.onNodeWithTag("scanCrop").performClick()
+        compose.onNodeWithTag("scanCrop").performScrollTo().performClick()
         compose.onNodeWithTag("scanCropHint").assertTextContains("Page 2 of 2 · Drag a corner to fix the crop")
         compose.onNodeWithTag("scanCorner-0").assertIsDisplayed()
         compose.onNodeWithTag("scanCropWhole").performClick()
@@ -175,8 +178,8 @@ class ScanFlowTest {
 
     private fun searchFromTheLibrary(word: String) {
         compose.onNodeWithTag("notebookBack").performClick()
-        waitForTag("sidebarSearch")
-        compose.onNodeWithTag("sidebarSearch").performClick()
+        waitForTag("topSearch")
+        compose.onNodeWithTag("topSearch").performClick()
         waitForTag("searchField")
         compose.onNodeWithTag("searchField").performTextInput(word)
     }

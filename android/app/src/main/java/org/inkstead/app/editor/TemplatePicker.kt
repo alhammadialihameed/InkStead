@@ -2,8 +2,8 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.inkdesign.InkButtonStyle
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -78,6 +76,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.Templates
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSwitch
 
 /** Display name of a template; unknown names (newer cores) are shown as they are. */
 @Composable
@@ -259,30 +260,14 @@ fun TemplatePicker(
                             chosen.copy(size = size?.label ?: chosen.size, orientation = if (portrait) PagePaper.PORTRAIT else PagePaper.LANDSCAPE)
                         }
                         Text(paperSummary(shown), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f).testTag("paperSummary"))
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, ink.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink.onSurface),
-                            modifier = Modifier.heightIn(min = 52.dp),
-                        ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleSmall) }
-                        Button(
-                            onClick = { onConfirm(chosen, position, useForNew) },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"),
-                        ) {
-                            Text(
-                                stringResource(
+                        InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 52.dp))
+                        InkButton(stringResource(
                                     when (mode) {
                                         PaperMode.Add -> R.string.add_page
                                         PaperMode.Change -> R.string.apply
                                         PaperMode.Defaults -> R.string.paper_save
                                     },
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                                ), { onConfirm(chosen, position, useForNew) }, modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"))
                     }
                 }
             }
@@ -376,7 +361,7 @@ private fun PaperOptions(
                                 .padding(4.dp)
                                 .clip(CircleShape)
                                 .background(Color(PaperColors.argb(hex)))
-                                .border(1.dp, if (on) Color.Transparent else ink.outlineStrong.copy(alpha = 0.6f), CircleShape),
+                                .border(1.dp, if (on) Color.Transparent else ink.outline, CircleShape),
                         )
                     }
                 }
@@ -418,11 +403,7 @@ private fun PaperOptions(
                             .clip(RoundedCornerShape(10.dp))
                             .selectable(selected = position == pos, role = Role.RadioButton, onClick = { onPosition(pos) }),
                     ) {
-                        RadioButton(
-                            selected = position == pos,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(selectedColor = ink.accent),
-                        )
+                        InkRadio(selected = position == pos, onClick = null)
                         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
                     }
                 }
@@ -436,7 +417,7 @@ private fun PaperOptions(
                     .testTag("useForNewPages"),
             ) {
                 Text(stringResource(R.string.use_for_new_pages), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = useForNew, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+                InkSwitch(checked = useForNew, onCheckedChange = null)
             }
         }
         Text(

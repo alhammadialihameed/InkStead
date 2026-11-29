@@ -26,7 +26,18 @@ import {
   PageMenuState
 } from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkAddPageTile,
+  InkButton,
+  InkButtonVariant,
+  InkPageStripLook,
+  InkPageThumb,
+  InkSelection,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSwitch,
+  inkPanelShadow
+} from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -72,6 +83,8 @@ export struct PageOverview {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   /** A phone: holding a page opens its menu as a bottom sheet (note-menu T7). */
   @Prop @Watch('onPhone') phone: boolean = false;
   @State menuShown: boolean = false;
@@ -182,7 +195,7 @@ export struct PageOverview {
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
       .borderRadius(14)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outlineStrong })
       .backgroundColor(this.c().surfaceRaised)
       .margin({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
       .accessibilityText($r('app.string.add_page'))
@@ -213,7 +226,10 @@ export struct PageOverview {
       .height(Size.tabHeight - Spacing.s2)
       .borderRadius(Radius.s)
       .backgroundColor(this.tab === index ? this.c().surfaceRaised : Color.Transparent)
-      .shadow(this.tab === index ? { radius: 3, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .border(InkSelection.edge(this.c(), this.tab === index))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.tab === index)
+      .shadow(inkPanelShadow(this.tab !== index, 3))
       .onClick(() => {
         this.tab = index;
       })
@@ -251,7 +267,7 @@ export struct PageOverview {
       .aspectRatio(p.width > 0 && p.height > 0 ? p.width / p.height : 0.707)
       .borderRadius(Radius.s)
       .clip(true)
-      .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outline })
+      .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outlineStrong })
 
       Text(`${i + 1}`)
         .fontSize(TypeSize.caption)
@@ -322,6 +338,7 @@ export struct PageOverview {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
   }
 
@@ -366,6 +383,8 @@ export struct PageOverview {
               .padding({ left: Spacing.s4, right: Spacing.s4 })
               .borderRadius(Radius.m)
               .backgroundColor(i === this.currentIndex ? this.c().surfaceRaised : Color.Transparent)
+              .border(InkSelection.edge(this.c(), i === this.currentIndex))
+              .accessibilitySelected(i === this.currentIndex)
               .onClick(() => this.onOpen(i))
             }
           }
@@ -435,6 +454,8 @@ export struct PageStrip {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   menuActions: PageMenuActions = new PageMenuActions();
   private scroller: Scroller = new Scroller();
   onOpen: (index: number) => void = () => {
@@ -446,56 +467,43 @@ export struct PageStrip {
     List({ space: Spacing.s3, scroller: this.scroller }) {
       ForEach(this.pages, (p: PageSummary, i: number) => {
         ListItem() {
-          Column({ space: Spacing.s1 }) {
-            Stack() {
+          // Page strip (group 5): the current ring, the bookmark ribbon and Find's count on the page.
+          Column() {
+            InkPageThumb({
+              pageNumber: `${i + 1}`,
+              spoken: (this.hitCounts[i] ?? 0) > 0 ?
+                getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1,
+                  this.hitCounts[i]) : `${i + 1}`,
+              current: i === this.currentIndex,
+              bookmarked: p.bookmarked,
+              matches: this.hitCounts[i] ?? 0,
+              strip: true,
+              pageWidth: 84,
+              pageHeight: 84 / (p.width > 0 && p.height > 0 ? p.width / p.height : 0.707),
+              controlId: `stripPage-${i}`,
+              onTap: () => this.onOpen(i)
+            }) {
               if (this.thumbUri(p).length > 0) {
                 Image(this.thumbUri(p))
                   .width('100%')
                   .height('100%')
                   .objectFit(ImageFit.Contain)
-                  .backgroundColor(this.c().page)
                   .syncLoad(false)
-              } else {
-                Column()
-                  .width('100%')
-                  .height('100%')
-                  .backgroundColor(this.c().page)
               }
             }
-            .width(84)
-            .aspectRatio(p.width > 0 && p.height > 0 ? p.width / p.height : 0.707)
-            .borderRadius(4)
-            .clip(true)
-            .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outline })
-            .shadow({ radius: 6, color: '#0F102022', offsetY: 2 })
-            .overlay(this.hitBadge(i), { align: Alignment.TopEnd, offset: { x: -4, y: 4 } })
-
-            Text(`${i + 1}`)
-              .fontSize(TypeSize.caption)
-              .fontWeight(i === this.currentIndex ? FontWeights.headline : FontWeights.body)
-              .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
           }
           .width('100%')
-          .onClick(() => this.onOpen(i))
           .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress, inkContextMenu())
-          .accessibilityText((this.hitCounts[i] ?? 0) > 0 ?
-            getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1, this.hitCounts[i]) :
-            `${i + 1}`)
-          .id(`stripPage-${i}`)
         }
       }, (p: PageSummary) => pageItemKey(p))
       ListItem() {
-        Column() {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(84)
-        .height(40)
-        .justifyContent(FlexAlign.Center)
-        .borderRadius(10)
-        .border({ width: 1.5, color: this.c().outline, style: BorderStyle.Dashed })
-        .accessibilityText($r('app.string.add_page'))
-        .onClick(() => this.onAdd())
-        .id('stripAddPage')
+        InkAddPageTile({
+          label: $r('app.string.add_page'),
+          pageWidth: 84,
+          pageHeight: 40,
+          controlId: 'stripAddPage',
+          onTap: () => this.onAdd()
+        })
       }
       .width('100%')
     }
@@ -504,7 +512,8 @@ export struct PageStrip {
     .scrollBar(BarState.Off)
     .width(128)
     .height('100%')
-    .backgroundColor(this.c().surface)
+    .backgroundColor(InkPageStripLook.of(this.c()).fill)
+    .border({ width: { right: 1 }, color: { right: InkPageStripLook.of(this.c()).edge } })
     .id('pageStrip')
   }
 
@@ -524,23 +533,8 @@ export struct PageStrip {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
-  }
-
-  @Builder
-  hitBadge(i: number) {
-    if ((this.hitCounts[i] ?? 0) > 0) {
-      Text(`${this.hitCounts[i]}`)
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.headline)
-        .fontColor('#3D2F00')
-        .constraintSize({ minHeight: 20, minWidth: 20 })
-        .textAlign(TextAlign.Center)
-        .padding({ left: 6, right: 6 })
-        .borderRadius(10)
-        .backgroundColor('#FFE14D')
-        .id(`stripHits-${i}`)
-    }
   }
 
   aboutToAppear(): void {
@@ -598,7 +592,7 @@ export struct DeletedPagesRow {
     .constraintSize({ minHeight: Size.hitTarget })
     .padding({ left: 14, right: 14 })
     .borderRadius(12)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outlineStrong })
     .backgroundColor(this.c().surface)
     .accessibilityGroup(true)
     .onClick(() => {
@@ -664,7 +658,7 @@ export struct DeletedPagesRow {
       .opacity(0.45)
       .borderRadius(Radius.s)
       .clip(true)
-      .border({ width: 1, color: this.c().outline })
+      .border({ width: 1, color: this.c().outline }) // outline-ok: a deleted page picture
       Text(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, d.page.index + 1))
         .fontSize(TypeSize.footnote)
         .fontWeight(FontWeights.headline)
@@ -672,28 +666,18 @@ export struct DeletedPagesRow {
       Text(plural(getContext(this), $r('app.plural.days_left'), d.daysLeft))
         .fontSize(TypeSize.caption)
         .fontColor(d.daysLeft <= 3 ? this.c().danger : this.c().onSurfaceMuted)
-      Button() {
-        Row({ space: Spacing.s1 }) {
-          InkIcon({ path: IconPaths.undo, directional: true, color: this.c().accent, iconSize: 16 })
-          Text($r('app.string.restore'))
-            .fontSize(TypeSize.footnote)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().accent)
+      // "Restore page 3": the page in the words, seen and heard.
+      InkButton({
+        label: getContext(this).resourceManager.getStringSync($r('app.string.restore_page').id, d.page.index + 1),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: `restorePage-${d.page.index + 1}`,
+        onTap: () => {
+          if (this.deletedPages.length <= 1) {
+            this.showsDeleted = false;
+          }
+          this.onRestore(d.page.id);
         }
-      }
-      .type(ButtonType.Capsule)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.restore_page').id, d.page.index + 1))
-      .onClick(() => {
-        if (this.deletedPages.length <= 1) {
-          this.showsDeleted = false;
-        }
-        this.onRestore(d.page.id);
       })
-      .id(`restorePage-${d.page.index + 1}`)
     }
   }
 
@@ -855,10 +839,10 @@ export struct PaperSheet {
                 .fontColor(this.c().onSurface)
             }
             .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-            .constraintSize({ minHeight: 44 })
+            .constraintSize({ minHeight: Size.hitTarget })
             .margin({ start: LengthMetrics.vp(Spacing.s2) })
             .borderRadius(Radius.full)
-            .border({ width: 1, color: this.c().outline, radius: Radius.full })
+            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
             .accessibilityGroup(true)
             .accessibilityText($r('app.string.sc_scan_pages'))
             .onClick(() => this.onScan())
@@ -905,30 +889,23 @@ export struct PaperSheet {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.cancel'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .borderRadius(14)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onCancel()
+        })
           .constraintSize({ minHeight: 52 })
-          .padding({ left: 22, right: 22 })
-          .onClick(() => this.onCancel())
-        Button(this.defaults ? $r('app.string.paper_save') : this.adding ? $r('app.string.add_page') :
-          $r('app.string.apply'))
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(14)
-          .constraintSize({ minHeight: 52 })
-          .padding({ left: 26, right: 26 })
-          .id('confirmPaper')
-          .onClick(() => {
+        InkButton({
+          label: this.defaults ? $r('app.string.paper_save') : this.adding ? $r('app.string.add_page') :
+          $r('app.string.apply'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'confirmPaper',
+          onTap: () => {
             this.onConfirm(this.selected, this.atEnd);
             this.onConfirmPaper(this.chosen(), this.atEnd, this.useForNew);
-          })
+          }
+        })
+          .constraintSize({ minHeight: 52 })
       }
       .width('100%')
       .padding({ left: Spacing.s6, right: Spacing.s6, top: 14, bottom: 14 })
@@ -950,7 +927,7 @@ export struct PaperSheet {
             TemplatePreview({ template: t, previewWidth: 104, paperColor: this.chosenColor })
               .borderRadius(6)
               .padding(this.selected === t ? 3 : 0)
-              .border({ width: this.selected === t ? 3 : 1, color: this.selected === t ? this.c().accent : this.c().outline })
+              .border({ width: this.selected === t ? 3 : 1, color: this.selected === t ? this.c().accent : this.c().outlineStrong })
             Text(templateLabel(t))
               .fontSize(TypeSize.footnote)
               .fontWeight(FontWeights.callout)
@@ -1098,9 +1075,10 @@ export struct PaperSheet {
       .fontColor(on ? this.c().surface : this.c().onSurface)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .constraintSize({ minHeight: 36 })
+      .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
-      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outlineStrong, radius: Radius.full })
       .accessibilitySelected(on)
       .onClick(() => pick())
       .id(id)
@@ -1135,22 +1113,15 @@ export struct PaperSheet {
 
   @Builder
   positionRow(label: Resource, atEnd: boolean) {
-    Row({ space: Spacing.s2 }) {
-      Radio({ value: atEnd ? 'end' : 'after', group: 'paperWhere' })
-        .checked(this.atEnd === atEnd)
-        .radioStyle({ checkedBackgroundColor: this.c().accent, uncheckedBorderColor: this.c().outlineStrong })
-        .width(20)
-        .height(20)
-        .hitTestBehavior(HitTestMode.None)
-      Text(label)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .accessibilityText(label)
-    .onClick(() => {
-      this.atEnd = atEnd;
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: this.atEnd === atEnd,
+      group: 'paperWhere',
+      divider: false,
+      onTap: () => {
+        this.atEnd = atEnd;
+      }
     })
   }
 

@@ -120,9 +120,10 @@ extension NotebookEditorModel {
     }
 }
 
-/// Over lassoed ink written while recording (the prototype's lasso bar):
-/// "Said at 0:12, 0:37" or "Written at 0:37" on the accent container, then
-/// Play this part, Show in transcript, Make flashcard and Clear selection.
+/// Under the lasso bar for lassoed ink written while recording (flow 5
+/// `lasso-audio`): "Said at 0:12, 0:37" or "Written at 0:37", then Play this
+/// part and Show in transcript. Make flashcard is in the lasso bar's More and
+/// Done clears the selection there.
 struct SelectionAudioBar: View {
     let model: NotebookEditorModel
     let moment: SelectionMoment
@@ -134,48 +135,50 @@ struct SelectionAudioBar: View {
     private var line: String { SaidAt.line(passageStarts: starts, writtenAtMs: moment.atMs) }
 
     var body: some View {
-        HStack(spacing: 2) {
-            HStack(spacing: 6) {
-                Image(systemName: "waveform")
-                    .font(.footnote.weight(.semibold))
-                    .accessibilityHidden(true)
-                Text(verbatim: line)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-                    .accessibilityIdentifier("selection.saidAt")
-            }
-            .foregroundStyle(colors.onAccentContainer)
-            .padding(.horizontal, 10)
-            .frame(minHeight: 32)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.accentContainer))
-            .padding(.trailing, 4)
-            icon("play.fill", label: AudioL10n.tr("Play this part"), id: "selection.playPart") {
-                let from = SaidAt.playFrom(passageStarts: starts, writtenAtMs: moment.atMs, leadInMs: AudioSettings.shared.leadInMs)
-                if !model.audio.panelOpen { model.openAudioPanel() }
-                model.play(moment.recording, from: from)
-            }
-            if model.speechLibrary != nil {
-                icon("text.quote", label: SpeechL10n.tr("Show in transcript"), id: "selection.transcript", isOn: model.audio.showsTranscript) {
-                    model.showSelectionInTranscript(moment)
-                }
-            }
-            if model.canMakeCardFromMenu {
-                icon("rectangle.on.rectangle", label: SL.tr("Make flashcard"), id: "selection.audioCard") {
-                    model.startFlashcard()
-                }
-            }
-            icon("xmark", label: AudioL10n.tr("Clear selection"), id: "selection.clearAudio") {
-                model.clearSelection()
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.s2) { content }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { content }
         }
-        .padding(5)
+        .padding(Tokens.Spacing.s2)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outlineStrong))
         .shadow(color: .black.opacity(0.12), radius: 14, y: 10)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("selection.audio")
         .task(id: "\(moment.recording.id)|\(model.canvasSelection.ids.joined(separator: ","))") { await loadPassages() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "waveform")
+                .font(.footnote.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(verbatim: line)
+                .font(.footnote.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("selection.saidAt")
+        }
+        .foregroundStyle(colors.onAccentContainer)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 32)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.accentContainer))
+        InkButton(AudioL10n.tr("Play this part"), systemImage: "play.fill", variant: .primary) {
+            let from = SaidAt.playFrom(passageStarts: starts, writtenAtMs: moment.atMs, leadInMs: AudioSettings.shared.leadInMs)
+            if !model.audio.panelOpen { model.openAudioPanel() }
+            model.play(moment.recording, from: from)
+        }
+        .accessibilityIdentifier("selection.playPart")
+        // The card stops growing at AX2: a long press shows the name large (Large Content Viewer).
+        .largeToolbarLabel(AudioL10n.tr("Play this part"))
+        if model.speechLibrary != nil {
+            InkButton(SpeechL10n.tr("Show in transcript"), systemImage: "text.quote", variant: .secondary) {
+                model.showSelectionInTranscript(moment)
+            }
+            .accessibilityIdentifier("selection.transcript")
+            .largeToolbarLabel(SpeechL10n.tr("Show in transcript"))
+        }
     }
 
     /// The transcript's passages said while the ink was written; none
@@ -196,19 +199,5 @@ struct SelectionAudioBar: View {
             return
         }
         starts = SaidAt.passages(TranscriptPanel.paragraphs(transcript), range: range).map(\.startMs)
-    }
-
-    private func icon(_ symbol: String, label: String, id: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: label))
-        .accessibilityIdentifier(id)
     }
 }

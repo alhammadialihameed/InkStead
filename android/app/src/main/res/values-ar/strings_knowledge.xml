@@ -283,7 +283,7 @@
     <string name="kb_from_source">من %1$s</string>
     <string name="kb_show_tasks_from">عرض المهام من</string>
     <string name="kb_tags_and_projects">الوسوم والمشاريع</string>
-    <string name="kb_priority_named">أولوية %1$s</string>
+    <string name="kb_priority_named">الأولوية %1$s</string>
     <string name="kb_n_of_m">%1$d من %2$d</string>
     <string name="kb_change_sort">تغيير الترتيب</string>
     <string name="kb_remove_filter">إزالة المرشّح</string>
@@ -429,4 +429,23 @@
     <string name="kb_link_make">إنشاء ملاحظة</string>
     <string name="kb_link_add">إضافة</string>
     <string name="kb_link_record">تسجيل</string>
+    <string name="kb_previous_week">الأسبوع السابق</string>
+    <!-- A filter chip once set: its name and the first value ("Priority: High"), then how many more ("Priority: High, +1"). -->
+    <string name="kb_filter_shown">%1$s: %2$s</string>
+    <string name="kb_filter_more">%1$s، +%2$d</string>
+    <string name="kb_views">طرق العرض</string>
+    <string name="kb_pick_a_date">اختر تاريخًا…</string>
+    <string name="kb_go_to_date">الانتقال إلى تاريخ…</string>
+    <string name="kb_date">التاريخ</string>
+    <string name="kb_in_file_line">في الملف، السطر %1$d</string>
+    <string name="kb_inspector_note_notebook">يُحفظ تاريخ المهمة المكتوبة بخط اليد وتذكيرها مع صفحتها، على كل أجهزتك.</string>
+    <string name="kb_inspector_note_todo">في todo.txt، على كل أجهزتك.</string>
+    <string name="kb_open_page">فتح الصفحة %1$d</string>
+    <string name="kb_open_notebook">فتح الدفتر</string>
+    <string name="kb_open_note">فتح الملاحظة</string>
+    <string name="kb_show_in_todo">العرض في todo.txt</string>
+    <string name="kb_mark_done">وضع علامة كمنجزة</string>
+    <string name="kb_mark_open">إزالة علامة الإنجاز</string>
+    <!-- ORG-20 App Functions: what the system shows for Inkstead's functions. -->
+    <string name="assistant_functions_description">إنشاء الملاحظات والبحث عنها وفتحها، وبدء تسجيل</string>
 </resources>

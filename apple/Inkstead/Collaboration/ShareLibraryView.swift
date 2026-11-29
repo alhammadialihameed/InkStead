@@ -104,7 +104,7 @@ struct ShareLibraryView: View {
                 Text(errorText ?? "")
             }
             .confirmationDialog(
-                CLB.tr("Remove this person?"),
+                CLB.tr("Remove \(removing?.name ?? "")?"),
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                 presenting: removing
             ) { member in
@@ -141,17 +141,17 @@ struct ShareLibraryView: View {
             .accessibilityIdentifier("collab.createInvite")
             if let created, !created.link.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    if overLan {
-                        // In the same room: the other iPad scans it.
-                        QRCodeImage(payload: created.link)
-                            .frame(maxWidth: 220)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel(CLB.tr("Invite QR code"))
-                    }
+                    // Its QR code, for someone in the same room (share-library); on a white tile in every theme.
+                    QRCodeImage(payload: created.link)
+                        .padding(Tokens.Spacing.s2)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(Color.white)) // ink-content: a QR code is scanned on a white tile in every theme
+                        .frame(maxWidth: 220)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(CLB.tr("Invite QR code"))
                     Text(verbatim: created.link)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
-                        .lineLimit(3)
+                        .lineLimit(wrappingAtLargeSizes: 3)
                         .accessibilityIdentifier("collab.inviteLink")
                     HStack {
                         ShareLink(item: created.link) {
@@ -160,7 +160,7 @@ struct ShareLibraryView: View {
                         Spacer()
                         Button {
                             UIPasteboard.general.string = created.link
-                            store.toast = LibraryToast(message: CLB.tr("Link copied"))
+                            store.toast = LibraryToast(message: CLB.tr("Invite link copied. It works for 7 days."))
                         } label: {
                             Label(CLB.tr("Copy"), systemImage: "doc.on.doc")
                         }
@@ -264,7 +264,7 @@ private struct JoinRequestRow: View {
                     .accessibilityIdentifier("collab.decline")
                 Spacer()
                 Button(CLB.tr("Let in")) { onAnswer(true) }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("collab.accept")
             }
             .buttonStyle(.borderless)
@@ -355,7 +355,7 @@ struct PersonAvatar: View {
     var body: some View {
         Text(verbatim: initials)
             .font(.system(size: size * 0.4, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(PeerColor.words(onARGB: color))
             .frame(width: size, height: size)
             .background(Circle().fill(Color(argb: color)))
             .overlay(Circle().stroke(.white, lineWidth: 1.5))

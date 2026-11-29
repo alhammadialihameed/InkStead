@@ -5,12 +5,15 @@ import UIKit
 
 // MARK: - Highlight
 
-/// Tapping a highlight: color, note, copy, delete (DOC-03).
+/// The highlight editor (flow 4 `hlEditor`, DOC-03): a popover from the words on iPad, a sheet on iPhone. The style
+/// first (Highlight, Underline, Strike), then the five colors as named rows (highlight-colors element), the note
+/// (it shows as an icon in the margin), and Delete, Copy, Flashcard and Done pinned at the bottom.
 struct HighlightEditorSheet: View {
     @Bindable var model: PDFReaderModel
     let highlight: DocHighlight
 
     @State private var note: String
+    @State private var flashcard: FlashcardDraft?
     @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
@@ -31,6 +34,8 @@ struct HighlightEditorSheet: View {
         model.highlights.first { $0.id == highlight.id } ?? highlight
     }
 
+    private var page: Int { current.page ?? model.currentPage }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,74 +46,95 @@ struct HighlightEditorSheet: View {
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(4)
                     } footer: {
-                        Text("Page \((current.page ?? 0) + 1)")
-                    }
-                }
-                // The note comes right after the quote, so it is on screen at
-                // the sheet's first (medium) height on iPhone and iPad.
-                Section("Note") {
-                    TextField("Add a note", text: $note, axis: .vertical)
-                        .lineLimit(3...10)
-                        .focused($noteFocused)
-                        .accessibilityIdentifier("pdf.highlight.note")
-                }
-                Section("Color") {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        ForEach(HighlightPalette.all) { entry in
-                            let selected = InkColor.normalized(current.color) == entry.hex
-                            Button { model.update(current, color: entry.hex) } label: {
-                                Circle()
-                                    .fill(entry.color)
-                                    .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
-                                    .padding(3)
-                                    .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text(verbatim: entry.title))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
+                        Text("Page \(page + 1)")
                     }
                 }
                 // Mark A2: the same words as a highlight, an underline or struck through.
                 if current.kind != .note {
                     Section {
-                        Picker(selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) })) {
-                            Text(verbatim: CG.tr("Highlight")).tag(DocMarkKind.highlight)
-                            Text(verbatim: CG.tr("Underline")).tag(DocMarkKind.underline)
-                            Text(verbatim: CG.tr("Strike")).tag(DocMarkKind.strikethrough)
-                        } label: {
-                            Text(verbatim: CG.tr("Mark as"))
-                        }
-                        .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(verbatim: CG.tr("Mark as")), selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) }), segments: [
+                            InkSegment(DocMarkKind.highlight, Text(verbatim: CG.tr("Highlight"))),
+                            InkSegment(DocMarkKind.underline, Text(verbatim: CG.tr("Underline"))),
+                            InkSegment(DocMarkKind.strikethrough, Text(verbatim: CG.tr("Strike"))),
+                        ])
                         .accessibilityIdentifier("pdf.highlight.kind")
                     }
                 }
-                Section {
-                    if model.allowsCopying, !current.quote.isEmpty {
-                        Button {
-                            UIPasteboard.general.string = current.quote
-                            model.toast = L10n.tr("Copied with a link to p. \((current.page ?? 0) + 1)")
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
+                Section("Color") {
+                    let entries = HighlightPalette.all
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        InkHighlightColorRow(
+                            InkHighlightColor(entry.title, color: entry.color),
+                            style: HighlightEditorRules.swatchStyle(for: current.kind),
+                            isSelected: HighlightPalette.matches(current.color, entry),
+                            position: Text("\(index + 1) of \(entries.count)")
+                        ) {
+                            model.update(current, color: entry.hex)
                         }
-                    }
-                    Button(role: .destructive) {
-                        model.delete(current)
-                        dismiss()
-                    } label: {
-                        Label("Delete highlight", systemImage: "trash")
+                        .disabled(!HighlightEditorRules.takesColor(current.kind))
+                        .accessibilityIdentifier("pdf.highlight.color.\(entry.name.lowercased())")
                     }
                 }
+                Section {
+                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
+                        .accessibilityIdentifier("pdf.highlight.note")
+                } header: {
+                    Text("Note · shows as an icon in the margin")
+                }
             }
-            .navigationTitle("Highlight")
+            .navigationTitle("Edit highlight")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save() }
-                }
-            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .sheet(item: $flashcard) { draft in
+            FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
+                model.addFlashcard(front: front, back: back, page: draft.page)
+            }
+            .inkThemed()
+        }
+    }
+
+    /// Delete (a trash icon in danger, named for VoiceOver), Copy, Flashcard, then Done.
+    private var actions: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            InkButton(variant: .quietDanger, role: .destructive) {
+                model.delete(current)
+                dismiss()
+            } label: {
+                Image(systemName: "trash")
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("Delete highlight"))
+            .accessibilityIdentifier("pdf.highlight.delete")
+            if model.allowsCopying, !current.quote.isEmpty {
+                InkButton(variant: .secondary) { copy() } label: { Text("Copy") }
+                    .accessibilityIdentifier("pdf.highlight.copy")
+                InkButton(variant: .secondary) {
+                    flashcard = FlashcardDraft(back: current.quote, page: page)
+                } label: {
+                    Text("Flashcard")
+                }
+                .accessibilityIdentifier("pdf.highlight.flashcard")
+            }
+            Spacer(minLength: 0)
+            InkButton(variant: .primary) { save() } label: { Text("Done") }
+                .accessibilityIdentifier("pdf.highlight.done")
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(colors.surface)
+        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+    }
+
+    /// The words with a link back to the page, as Copy in the selection bar does.
+    private func copy() {
+        let quote = current.quote.split(separator: "\n").map { "> " + $0 }.joined(separator: "\n")
+        UIPasteboard.general.items = [[
+            "public.utf8-plain-text": current.quote,
+            "net.daringfireball.markdown": "\(quote)\n> \(model.sourceLink(page: page))",
+        ]]
+        model.showCopiedToast(page: page)
     }
 
     private func save() {
@@ -117,6 +143,19 @@ struct HighlightEditorSheet: View {
             model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
         }
         dismiss()
+    }
+}
+
+/// What the editor offers for each kind of mark.
+enum HighlightEditorRules {
+    /// A highlight's colors are fills; an underline's and a strikethrough's are lines.
+    static func swatchStyle(for kind: DocMarkKind) -> InkHighlightStyle {
+        kind == .underline || kind == .strikethrough ? .line : .fill
+    }
+
+    /// A strikethrough is always red (Mark A1); every other mark takes one of the five colors.
+    static func takesColor(_ kind: DocMarkKind) -> Bool {
+        kind != .strikethrough
     }
 }
 
@@ -175,15 +214,15 @@ struct ExcerptSheet: View {
                     }
                 }
                 Section {
-                    Button {
+                    InkButton(variant: .quiet) {
                         model.copyExcerpt(area)
                         dismiss()
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
-                    Button { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
+                    InkButton(variant: .quiet) { picking = true } label: { Label("Send to…", systemImage: ReaderIcons.moveTo) }
                         .accessibilityIdentifier("excerpt.send")
-                    Button { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
+                    InkButton(variant: .quiet) { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
                         .accessibilityIdentifier("excerpt.collection")
                 } footer: {
                     Text("Keeps a link back to \(model.title), p. \(area.page + 1)")
@@ -200,7 +239,7 @@ struct ExcerptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
             }
             .navigationDestination(isPresented: $picking) {
@@ -228,28 +267,56 @@ struct ExcerptSheet: View {
     }
 }
 
-/// Picks a Markdown note from the library, with search.
+/// Picks a Markdown note from the library, with search (flow 4 pdf-send): the notes opened lately first, New note…
+/// (made in `newNoteFolder`) and, where the reader can show a note beside the pages, "Open side by side".
 struct NotePicker: View {
     let library: LibraryBackend
     var title: LocalizedStringKey = "Send to…"
+    /// Where New note… makes the note; nil leaves New note… out.
+    var newNoteFolder: String?
+    /// The "Open side by side" switch; nil where there is no side by side (iPhone).
+    var openBeside: Binding<Bool>?
     let onPick: (String) -> Void
 
     @State private var query = ""
     @State private var notes: [LibraryEntry] = []
     @Environment(\.inkColors) private var colors
+    /// Absent in previews.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
 
     var body: some View {
-        List(notes) { entry in
-            Button { onPick(entry.path) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: entry.name)
-                        .foregroundStyle(colors.onSurface)
-                    if !entry.parent.isEmpty {
-                        Text(verbatim: entry.parent)
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
+        List {
+            if query.isEmpty, newNoteFolder != nil || openBeside != nil {
+                Section {
+                    if let newNoteFolder {
+                        InkTapArea(inList: true) { newNote(in: newNoteFolder) } label: {
+                            Label("New note…", systemImage: "square.and.pencil")
+                                .foregroundStyle(colors.accent)
+                        }
+                        .accessibilityIdentifier("notePicker.newNote")
+                    }
+                    if let openBeside {
+                        InkToggle(isOn: openBeside) { Text("Open side by side") }
+                            .accessibilityIdentifier("notePicker.openBeside")
                     }
                 }
+            }
+            Section {
+                ForEach(notes) { entry in
+                    InkTapArea(inList: true) { onPick(entry.path) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: entry.name)
+                                .foregroundStyle(colors.onSurface)
+                            if !entry.parent.isEmpty {
+                                Text(verbatim: entry.parent)
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                if query.isEmpty, !notes.isEmpty { Text("Recent") }
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Find a note"))
@@ -273,6 +340,12 @@ struct NotePicker: View {
                 return Array(all.prefix(50))
             }.value
         }
+    }
+
+    /// New note…: an untitled note in the folder, picked at once.
+    private func newNote(in folder: String) {
+        let entry = store?.createNote(in: folder) ?? (try? library.createNote(in: folder, title: L10n.tr("Untitled")))
+        if let entry { onPick(entry.path) }
     }
 }
 
@@ -318,7 +391,7 @@ struct PDFExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(selection: $kind) {
+                    InkPicker(selection: $kind, kind: .inline) {
                         ForEach(Kind.allCases) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
@@ -329,10 +402,9 @@ struct PDFExportSheet: View {
                     } label: {
                         Text("Type")
                     }
-                    .pickerStyle(.inline)
                 }
                 Section {
-                    Toggle("Save next to the original", isOn: $saveNext)
+                    InkToggle("Save next to the original", isOn: $saveNext)
                 } footer: {
                     if refused {
                         Text("This PDF doesn't allow changes, so it can't be exported with your notes. Your notes stay in the Markdown file next to it.")
@@ -346,22 +418,20 @@ struct PDFExportSheet: View {
             // the medium detent too instead of below the fold.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    Button {
+                    InkButton(variant: .secondary) {
                         run(share: true)
                     } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkSecondary)
                     .disabled(working || refused)
                     .accessibilityIdentifier("export.share")
-                    Button {
+                    InkButton(variant: .primary) {
                         run(share: false)
                     } label: {
                         Label("Export", systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkProminent)
                     .disabled(working || refused || !saveNext)
                     .accessibilityIdentifier("export.save")
                 }
@@ -374,7 +444,7 @@ struct PDFExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
                 if working {
                     ToolbarItem(placement: .confirmationAction) { ProgressView() }
@@ -490,37 +560,28 @@ struct MarginSheet: View {
         NavigationStack {
             Form {
                 Section("Width") {
-                    Picker(selection: Binding(get: { width }, set: { share = $0 })) {
-                        ForEach(Self.widths, id: \.self) { value in
-                            Text(verbatim: value.formatted(.percent.precision(.fractionLength(0)))).tag(value)
-                        }
-                    } label: {
-                        Text("Width")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Width"), selection: Binding(get: { width }, set: { share = $0 }), segments: Self.widths.map {
+                        InkSegment($0, Text(verbatim: $0.formatted(.percent.precision(.fractionLength(0)))))
+                    })
                     .accessibilityIdentifier("margin.width")
                 }
                 Section {
-                    Picker(selection: $scope) {
-                        Text("This page").tag(Scope.page)
-                        Text("All pages").tag(Scope.all)
-                    } label: {
-                        Text("Apply to")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Apply to"), selection: $scope, segments: [
+                        InkSegment(Scope.page, Text("This page")), InkSegment(Scope.all, Text("All pages")),
+                    ])
                 } header: {
                     Text("Apply to")
                 } footer: {
                     Text("The PDF file is not changed. You can also pull the handle on the page edge.")
                 }
                 Section {
-                    Button("Add margin") {
+                    InkButton("Add margin", variant: .quiet) {
                         model.setMargin(share: width, pages: pages)
                         dismiss()
                     }
                     .accessibilityIdentifier("margin.apply")
                     if pages.contains(where: { model.margin($0) > 0 }) {
-                        Button("Remove margin", role: .destructive) {
+                        InkButton("Remove margin", variant: .quietDanger, role: .destructive) {
                             model.setMargin(share: nil, pages: pages)
                             dismiss()
                         }
@@ -535,7 +596,7 @@ struct MarginSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
             }
         }

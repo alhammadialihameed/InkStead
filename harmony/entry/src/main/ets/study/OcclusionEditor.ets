@@ -9,6 +9,7 @@ import { previewUri } from './FlashcardPanel';
 import { NotebookCards, OcclusionDraft } from './NotebookCards';
 import { plural, strArgs } from './StudyText';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** Shapes smaller than this share of the picture are a slip of the finger. */
 const MIN_SHARE = 0.02;
@@ -47,30 +48,25 @@ export struct OcclusionEditor {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_close'))
-        .onClick(() => this.onClose())
-        .id('occlusionClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.study_close'),
+          controlId: 'occlusionClose',
+          onTap: () => this.onClose()
+        })
 
         Text($r('app.string.study_occlusion_card'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button(plural(getContext(this), $r('app.plural.study_save_n'), this.draft.shapes.length),
-          { type: ButtonType.Capsule })
-          .height(40)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .enabled(this.draft.shapes.length > 0)
-          .opacity(this.draft.shapes.length > 0 ? 1 : 0.5)
-          .onClick(() => this.save())
-          .id('occlusionSave')
+        InkButton({
+          label: plural(getContext(this), $r('app.plural.study_save_n'), this.draft.shapes.length),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.draft.shapes.length > 0,
+          controlId: 'occlusionSave',
+          onTap: () => this.save()
+        })
       }
       .width('100%')
       .height(60)
@@ -91,17 +87,18 @@ export struct OcclusionEditor {
             .objectFit(ImageFit.Fill)
             .width('100%')
             .aspectRatio(Math.max(0.1, this.draft.box.width / Math.max(1, this.draft.box.height)))
-            .backgroundColor(Color.White)
+            .backgroundColor(Color.White) // ink-content: the picture's own white behind its transparent parts
           ForEach(this.draft.shapes, (m: OcclusionMask, i: number) => {
             Text(`${i + 1}`)
               .fontSize(TypeSize.footnote)
               .fontWeight(FontWeights.title)
-              .fontColor(Color.White)
+              .fontColor(i === this.selected ? this.c().onDanger : this.c().onAccent)
               .textAlign(TextAlign.Center)
               .position({ x: m.x * this.boxW, y: m.y * this.boxH })
               .width(m.width * this.boxW)
               .height(m.height * this.boxH)
-              .backgroundColor(i === this.selected ? '#E6E53935' : '#CC2C8C99')
+              .backgroundColor(i === this.selected ? this.c().danger : this.c().accent)
+              .opacity(0.85)
               .borderRadius(3)
               .onClick(() => {
                 this.selected = this.selected === i ? -1 : i;
@@ -112,7 +109,7 @@ export struct OcclusionEditor {
               .position({ x: Math.min(this.drag[0], this.drag[2]), y: Math.min(this.drag[1], this.drag[3]) })
               .width(Math.abs(this.drag[2] - this.drag[0]))
               .height(Math.abs(this.drag[3] - this.drag[1]))
-              .border({ width: 2, color: '#2C8C99', style: BorderStyle.Dashed })
+              .border({ width: 2, color: this.c().accent, style: BorderStyle.Dashed })
           }
         }
         .width('100%')
@@ -141,25 +138,21 @@ export struct OcclusionEditor {
 
         if (this.selected >= 0 && this.selected < this.draft.shapes.length) {
           Row({ space: Spacing.s2 }) {
-            TextInput({
-              text: this.draft.shapes[this.selected].label ?? '',
-              placeholder: $r('app.string.study_label')
+            InkTextField({
+              value: this.draft.shapes[this.selected].label ?? '',
+              placeholder: $r('app.string.study_label'),
+              controlId: 'occlusionLabel',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => this.setLabel(v)
             })
-              .editMenuOptions(aiTextMenu())
               .layoutWeight(1)
-              .height(Size.hitTarget)
-              .backgroundColor(this.c().surfaceSunken)
-              .onChange((v: string) => this.setLabel(v))
-              .id('occlusionLabel')
-            Button({ type: ButtonType.Circle }) {
-              InkIcon({ path: IconPaths.trash, color: this.c().danger, iconSize: 20 })
-            }
-            .width(Size.hitTarget)
-            .height(Size.hitTarget)
-            .backgroundColor(Color.Transparent)
-            .accessibilityText(strArgs(getContext(this), $r('app.string.study_delete_shape'), [`${this.selected + 1}`]))
-            .onClick(() => this.deleteSelected())
-            .id('occlusionDelete')
+            InkToolbarButton({
+              icon: IconPaths.trash,
+              label: strArgs(getContext(this), $r('app.string.study_delete_shape'), [`${this.selected + 1}`]),
+              danger: true,
+              controlId: 'occlusionDelete',
+              onTap: () => this.deleteSelected()
+            })
           }
           .width('100%')
         }
@@ -183,15 +176,13 @@ export struct OcclusionEditor {
 
   @Builder
   mode(hideAll: boolean, label: Resource) {
-    Button(label, { type: ButtonType.Normal })
-      .height(36)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.draft.hideAll === hideAll ? this.c().onAccentContainer : this.c().onSurface)
-      .backgroundColor(this.draft.hideAll === hideAll ? this.c().accentContainer : Color.Transparent)
-      .borderRadius(Radius.s)
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      onTap: () => {
         this.draft.hideAll = hideAll;
-      })
+      }
+    })
   }
 
   private addDragged(): void {

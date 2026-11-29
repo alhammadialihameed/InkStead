@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -53,7 +54,13 @@ val LocalNewAsFab = staticCompositionLocalOf { false }
  */
 object PhoneBars {
     var selecting by mutableStateOf(false)
+
+    /** How many FABs are on screen: the frame's snackbars then sit above New, as M3's Scaffold puts them. */
+    var fabs by mutableStateOf(0)
 }
+
+/** A snackbar on a screen with the FAB clears it: the FAB's 56 dp and its 16 dp margin. */
+val SnackbarOverFab = 72.dp
 
 /** Room under a list on a screen with the FAB, so its last row can scroll above it. */
 val FabClearance = 88.dp
@@ -76,6 +83,10 @@ class NewFabItem(
 fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
     if (items.isEmpty()) return
     val ink = LocalInkColors.current
+    DisposableEffect(Unit) {
+        PhoneBars.fabs++
+        onDispose { PhoneBars.fabs-- }
+    }
     var open by rememberSaveable { mutableStateOf(false) }
     val single = items.singleOrNull()
     AnimatedVisibility(visible = open, enter = inkFadeIn(), exit = inkFadeOut(), modifier = Modifier.matchParentSize()) {
@@ -107,10 +118,11 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 }
             }
         }
+        // M3 FAB menu: the open FAB (Close) turns to the primary color.
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
-            containerColor = ink.accentContainer,
-            contentColor = ink.onAccentContainer,
+            containerColor = if (open) ink.accent else ink.accentContainer,
+            contentColor = if (open) ink.onAccent else ink.onAccentContainer,
             modifier = Modifier.testTag("newButton"),
         ) {
             Icon(
@@ -143,7 +155,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
             modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4),
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

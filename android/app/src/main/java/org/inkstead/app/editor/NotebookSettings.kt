@@ -55,6 +55,10 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.inktools.LiveMathMode
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * Notebook settings (flow 2, More → Notebook settings): the paper new pages get, the reading
@@ -67,6 +71,9 @@ fun NotebookSettingsDialog(
     controller: EditorController,
     hasLiveMath: Boolean,
     onChoosePaper: () -> Unit,
+    /** Whether this notebook opens in read mode; null without the canvas (Ali 2026-11-26, A2: moved from the page menu). */
+    openInRead: Boolean? = null,
+    onOpenInRead: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -74,6 +81,7 @@ fun NotebookSettingsDialog(
     var direction by remember { mutableStateOf(controller.state.direction) }
     var flow by remember { mutableStateOf(controller.state.flowDirection) }
     var liveMath by remember { mutableStateOf(controller.liveMathMode() == LiveMathMode.Notebook) }
+    var readOnOpen by remember { mutableStateOf(openInRead ?: false) }
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surfaceRaised,
@@ -136,9 +144,7 @@ fun NotebookSettingsDialog(
                                     color = ink.onSurface,
                                     modifier = Modifier.weight(1f).testTag("notebookPaperSummary"),
                                 )
-                                TextButton(onClick = { onDismiss(); onChoosePaper() }, modifier = Modifier.testTag("notebookPaperChange")) {
-                                    Text(stringResource(R.string.paper_change), color = ink.accent)
-                                }
+                                InkButton(stringResource(R.string.paper_change), { onDismiss(); onChoosePaper() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("notebookPaperChange"))
                             }
                         }
                         Text(stringResource(R.string.notebook_paper_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
@@ -168,6 +174,25 @@ fun NotebookSettingsDialog(
                         }
                         Text(stringResource(R.string.page_flow_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
+                    if (openInRead != null) {
+                        Group(R.string.read_mode_group) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp)
+                                    .toggleable(value = readOnOpen, role = Role.Switch) { on ->
+                                        onOpenInRead(on)
+                                        readOnOpen = on
+                                    }
+                                    .testTag("notebookOpenInRead"),
+                            ) {
+                                Text(stringResource(R.string.cv_open_in_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                                InkSwitch(checked = readOnOpen, onCheckedChange = null)
+                            }
+                            Text(stringResource(R.string.open_in_read_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                        }
+                    }
                     if (hasLiveMath) {
                         Group(R.string.live_math_group) {
                             Row(
@@ -182,7 +207,7 @@ fun NotebookSettingsDialog(
                                     .testTag("notebookLiveMath"),
                             ) {
                                 Text(stringResource(R.string.live_math_every_page), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                                Switch(checked = liveMath, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+                                InkSwitch(checked = liveMath, onCheckedChange = null)
                             }
                         }
                     }
@@ -213,7 +238,7 @@ private fun Radio(label: Int, selected: Boolean, tag: String, onClick: () -> Uni
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag(tag),
     ) {
-        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = ink.accent))
+        InkRadio(selected = selected, onClick = null)
         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
     }
 }

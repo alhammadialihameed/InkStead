@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "focus_banner_line",
+      "value": "Focus · Other tabs and notifications wait until you leave focus."
+    },
+    {
+      "name": "study_quiz_share",
+      "value": "Share…"
+    },
+    {
+      "name": "study_quiz_save_files",
+      "value": "Save to Files"
+    }
+  ]
+}

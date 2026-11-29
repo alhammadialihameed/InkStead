@@ -31,6 +31,9 @@ final class StudyTimer {
 
     var isVisible: Bool { state.running || !state.next.isEmpty }
 
+    /// Study is on screen with the timer in its title bar (F1): the floating timer over the library steps aside.
+    var shownInBar = 0
+
     func attach(_ library: LibraryBackend?) {
         guard let library, library !== self.library else { return }
         self.library = library
@@ -122,7 +125,7 @@ final class StudyTimer {
                 let content = UNMutableNotificationContent()
                 content.title = state.phase == "focus" ? SL.tr("Focus block done") : SL.tr("Break is over")
                 content.body = state.phase == "focus" ? SL.tr("Time for a break.") : SL.tr("Ready for the next block?")
-                content.sound = UserDefaults.standard.object(forKey: "study.timer.sound") as? Bool ?? true ? .default : nil
+                content.sound = UserDefaults.standard.flag("study.timer.sound", default: true) ? .default : nil
                 content.interruptionLevel = .timeSensitive
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
                 center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
@@ -194,6 +197,8 @@ final class FocusMode {
 
 /// The small floating timer (flow 6 "Review" A4), dragged to any corner.
 struct StudyTimerOverlay: ViewModifier {
+    /// Over the library: hidden while Study shows the timer in its title bar.
+    var yieldsToBar = false
     @Environment(\.inkColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("study.timer.corner") private var corner = 3
@@ -202,7 +207,7 @@ struct StudyTimerOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: alignment) {
-                if timer.isVisible {
+                if timer.isVisible && !(yieldsToBar && timer.shownInBar > 0) {
                     pill
                         .padding(Tokens.Spacing.s4)
                         // Under the title bars, which have their buttons at the top.
@@ -243,29 +248,26 @@ struct StudyTimerOverlay: ViewModifier {
             HStack(spacing: Tokens.Spacing.s3) {
                 if s.running {
                     ZStack {
-                        Circle().stroke(colors.outline, lineWidth: 3)
+                        Circle().stroke(colors.outlineStrong, lineWidth: 3)
                         Circle().trim(from: 0, to: progress(seconds))
-                            .stroke(s.phase == "focus" ? colors.accent : StudyColors.good, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .stroke(s.phase == "focus" ? colors.accent : StudyColors.of(colors).good, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: 26, height: 26)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
                             .font(.headline.monospacedDigit())
-                        Text(subtitle(s)).font(.caption2).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
+                        Text(subtitle(s)).font(.caption2).foregroundStyle(colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1)
                     }
-                    Button { s.paused ? timer.resume() : timer.pause() } label: {
-                        Image(systemName: s.paused ? "play.fill" : "pause.fill")
+                    InkIconButton(Text(s.paused ? SL.tr("Resume") : SL.tr("Pause")), systemImage: s.paused ? "play.fill" : "pause.fill") {
+                        s.paused ? timer.resume() : timer.pause()
                     }
-                    .accessibilityLabel(Text(s.paused ? SL.tr("Resume") : SL.tr("Pause")))
                     .accessibilityIdentifier("timer.pause")
                 } else {
                     Image(systemName: "timer")
                     Text(SL.tr("\(StudyTimer.phaseTitle(s.next)) next"))
                         .font(.subheadline)
-                    Button { timer.start(s.next, subject: s.subject) } label: { Text(s: "Start") }
-                        .buttonStyle(.inkProminent)
-                        .controlSize(.small)
+                    InkButton(Text(s: "Start")) { timer.start(s.next, subject: s.subject) }
                 }
             }
             .onChange(of: seconds) { _, value in
@@ -275,14 +277,14 @@ struct StudyTimerOverlay: ViewModifier {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(colors.surfaceRaised, in: Capsule())
-        .overlay(Capsule().stroke(colors.outline))
+        .overlay(Capsule().stroke(colors.outlineStrong))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .contextMenu {
             if s.running {
-                Button { timer.skip() } label: { SLabel("Skip to the next phase", systemImage: "forward.end") }
+                InkMenuItemButton { timer.skip() } label: { SLabel("Skip to the next phase", systemImage: "forward.end") }
             }
-            Button(role: .destructive) { timer.stop() } label: { SLabel("Stop timer", systemImage: "stop") }
-            Button { FocusMode.shared.isActive.toggle() } label: {
+            InkMenuItemButton(role: .destructive) { timer.stop() } label: { SLabel("Stop timer", systemImage: "stop") }
+            InkMenuItemButton { FocusMode.shared.isActive.toggle() } label: {
                 SLabel(FocusMode.shared.isActive ? "Leave focus" : "Focus", systemImage: "scope")
             }
         }
@@ -308,8 +310,8 @@ struct StudyTimerOverlay: ViewModifier {
 
 extension View {
     /// The floating study timer over this screen.
-    func studyTimerOverlay() -> some View {
-        modifier(StudyTimerOverlay())
+    func studyTimerOverlay(yieldsToBar: Bool = false) -> some View {
+        modifier(StudyTimerOverlay(yieldsToBar: yieldsToBar))
     }
 }
 
@@ -318,16 +320,15 @@ struct LeaveFocusButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button {
+        InkTapArea {
             withInkAnimation(Tokens.Motion.bar) { FocusMode.shared.isActive = false }
         } label: {
             Label { Text(s: "Leave focus") } icon: { Image(systemName: "scope") }
                 .font(.caption.weight(.medium))
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .padding(.vertical, Tokens.Spacing.s2)
-                .background(colors.surfaceRaised.opacity(0.9), in: Capsule())
+                .background(colors.surfaceRaised, in: Capsule())
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurfaceMuted)
         .accessibilityIdentifier("focus.leave")
         .accessibilityAction(named: Text(s: "Show toolbar")) { FocusMode.shared.isActive = false }

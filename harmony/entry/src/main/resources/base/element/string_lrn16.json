@@ -1,0 +1,136 @@
+{
+  "string": [
+    {
+      "name": "study_cards_from_note",
+      "value": "Make cards from a note"
+    },
+    {
+      "name": "study_cards_from_this_note",
+      "value": "Make cards from this note"
+    },
+    {
+      "name": "study_cards_drafts_first",
+      "value": "Drafts you go through first"
+    },
+    {
+      "name": "study_cards_search_notes",
+      "value": "Search notes"
+    },
+    {
+      "name": "study_cards_cards",
+      "value": "Cards"
+    },
+    {
+      "name": "study_cards_amount",
+      "value": "About %d per 1,000 words · %s"
+    },
+    {
+      "name": "study_cards_kinds_both",
+      "value": "questions and cloze"
+    },
+    {
+      "name": "study_cards_kinds_questions",
+      "value": "questions"
+    },
+    {
+      "name": "study_cards_kinds_cloze",
+      "value": "cloze"
+    },
+    {
+      "name": "study_cards_kind_notebook",
+      "value": "notebook"
+    },
+    {
+      "name": "study_cards_kind_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "study_cards_kind_pdf",
+      "value": "PDF"
+    },
+    {
+      "name": "study_cards_reading",
+      "value": "Reading handwriting…"
+    },
+    {
+      "name": "study_cards_reading_page",
+      "value": "Reading handwriting, page %d of %d…"
+    },
+    {
+      "name": "study_cards_making_here",
+      "value": "Making cards on this device…"
+    },
+    {
+      "name": "study_cards_making",
+      "value": "Making cards…"
+    },
+    {
+      "name": "study_cards_this_note",
+      "value": "Cards from this note"
+    },
+    {
+      "name": "study_cards_count",
+      "value": "%s · %d kept"
+    },
+    {
+      "name": "study_cards_keep_all",
+      "value": "Keep all"
+    },
+    {
+      "name": "study_cards_already_in",
+      "value": "Already in %s"
+    },
+    {
+      "name": "study_cards_cloze",
+      "value": "Cloze"
+    },
+    {
+      "name": "study_cards_drop_rest",
+      "value": "Drop the rest"
+    },
+    {
+      "name": "study_cards_keep_in",
+      "value": "Keep %d in %s"
+    },
+    {
+      "name": "study_cards_left_out",
+      "value": "%s left out: the answer is not in the note."
+    },
+    {
+      "name": "study_cards_anyway_title",
+      "value": "Keep in this deck anyway?"
+    },
+    {
+      "name": "study_cards_anyway_body",
+      "value": "Some of these cards come from an encrypted note. The deck is not encrypted."
+    },
+    {
+      "name": "study_cards_anyway",
+      "value": "Keep in this deck anyway"
+    },
+    {
+      "name": "study_cards_added",
+      "value": "%s added to %s. First review today."
+    },
+    {
+      "name": "study_cards_study_now",
+      "value": "Study now"
+    },
+    {
+      "name": "study_cards_question",
+      "value": "Question"
+    },
+    {
+      "name": "study_cards_sentence",
+      "value": "Sentence"
+    },
+    {
+      "name": "study_cards_edit_hint",
+      "value": "Edit the card"
+    },
+    {
+      "name": "study_cards_from_this_view",
+      "value": "Make cards from this view"
+    }
+  ]
+}

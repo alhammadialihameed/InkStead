@@ -29,6 +29,15 @@ struct MathSheet: View {
     @State private var preview: UIImage?
     @State private var handwriting: UIImage?
     @State private var settings = InkMathSettings.current
+    /// "LaTeX copied" shows in the sheet, not under it (f12-recognize-copied).
+    @State private var copied = false
+    @FocusState private var fieldFocused: Bool
+
+    /// The symbol keys under the field (f12-mathsheet): what each puts in, and its label.
+    static let symbols: [(label: String, insert: String)] = [
+        ("π", "\\pi "), ("√", "\\sqrt{}"), ("x²", "^{2}"), ("a/b", "\\frac{}{}"), ("×", "\\times "),
+        ("±", "\\pm "), ("θ", "\\theta "), ("Δ", "\\Delta "), ("≈", "\\approx "), ("≤", "\\le "),
+    ]
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
@@ -75,21 +84,33 @@ struct MathSheet: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                     }
+                } else {
+                    // f12-recognize-reading: only the status while reading; then the formula and what to do with it.
+                    if readFailed {
+                        // f12-recognize-fallback: the reason first, and the field ready to type.
+                        Section {
+                            Label { Text(math: "Inkstead could not read a formula here. Type it instead.") } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                            }
+                            .foregroundStyle(colors.warning)
+                            .accessibilityIdentifier("math.readFailed")
+                        }
+                    }
+                    formulaSection
+                    alternativesSection
+                    if let outcome { outcomeSection(outcome) }
+                    actionsSection
+                    settingsSection
                 }
-                formulaSection
-                alternativesSection
-                if let outcome { outcomeSection(outcome) }
-                actionsSection
-                settingsSection
             }
             .navigationTitle(MathL10n.tr("Formula"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
+                    InkBarButton(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
                         guard let latex else { return }
                         model.insertFormula(latex, source: source)
                         dismiss()
@@ -99,7 +120,11 @@ struct MathSheet: View {
                 }
             }
         }
-        .task { await load() }
+        .task {
+            if case .typed = source { fieldFocused = true }
+            await load()
+            if readFailed { fieldFocused = true }
+        }
         .task(id: "\(latex ?? "")|\(scheme == .dark)") { await renderPreview() }
         .task(id: scheme == .dark) { drawHandwriting() }
         .onChange(of: formula) { outcome = nil }
@@ -116,7 +141,9 @@ struct MathSheet: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .environment(\.layoutDirection, .leftToRight)
+                .focused($fieldFocused)
                 .accessibilityIdentifier("math.formula")
+            symbolKeys
             if let preview {
                 // At most its own size: the snapshot is drawn at the screen's
                 // scale, and stretching it to the row blurred it (#171).
@@ -131,6 +158,11 @@ struct MathSheet: View {
                     .font(.system(.title2, design: .serif))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
+            } else if latex == nil {
+                Text(math: "The formula shows here as you type.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity)
             }
             if let handwriting {
                 // The strokes it is read from, at their own size: sharp, in the theme's ink (T3).
@@ -154,11 +186,33 @@ struct MathSheet: View {
                 if recognition?.fromText == true, !(recognition?.candidates.isEmpty ?? true) {
                     Text(math: "No math model is installed, so the text recognizer read this. Check it before you use it.")
                 }
-                if readFailed {
-                    Text(math: "Inkstead could not read a formula here. Type it instead.")
+            }
+        }
+    }
+
+    /// π √ x² a/b × ± θ Δ ≈ ≤: each puts its LaTeX at the end of the formula.
+    private var symbolKeys: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                ForEach(Self.symbols, id: \.label) { key in
+                    InkTapArea {
+                        formula += key.insert
+                        fieldFocused = true
+                    } label: {
+                        Text(verbatim: key.label)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(colors.onSurface)
+                            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                    }
+                    .accessibilityLabel(Text(verbatim: key.label))
+                    .accessibilityIdentifier("math.symbol.\(key.label)")
                 }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(math: "Symbols"))
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
@@ -167,7 +221,7 @@ struct MathSheet: View {
         if !others.isEmpty, recognition != nil {
             Section {
                 ForEach(others.prefix(2), id: \.self) { candidate in
-                    Button {
+                    InkMenuItemButton {
                         formula = candidate.latex
                     } label: {
                         Text(verbatim: (try? engine.displayText(candidate.latex, settings: settings)) ?? candidate.latex)
@@ -191,9 +245,26 @@ struct MathSheet: View {
                 if texts.isEmpty {
                     Text(math: "No solution in this range")
                 } else {
+                    // f12-recognize-result: "Solved for L", the solution, and Insert result.
+                    Text(verbatim: MathL10n.format("Solved for %@", variable))
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
                         resultRow(variable, value: text)
                     }
+                    InkTapArea {
+                        model.insertFormula("\(variable) = \(texts[0])", source: .typed)
+                        dismiss()
+                    } label: {
+                        Label { Text(math: "Insert result") } icon: { Image(systemName: "text.insert") }
+                            .foregroundStyle(colors.accent)
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("math.insertResult")
+                    Text(verbatim: MathL10n.format("Solve works with one unknown; here it is %@.", variable))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
                     if !exact {
                         Text(verbatim: MathL10n.format(
                             "Found numerically between %@ and %@.",
@@ -214,52 +285,73 @@ struct MathSheet: View {
         HStack {
             Text(verbatim: label).foregroundStyle(colors.onSurfaceMuted)
             Spacer()
+            // The value is math, left to right; the label follows the app's language.
             Text(verbatim: value)
                 .font(.body.monospacedDigit())
                 .textSelection(.enabled)
+                .environment(\.layoutDirection, .leftToRight)
         }
-        .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .combine)
     }
 
     private var actionsSection: some View {
         let can = abilities
         return Section {
-            if can.evaluate {
-                Button(MathL10n.tr("Evaluate"), systemImage: "equal") { evaluate() }
-                    .accessibilityIdentifier("math.evaluate")
+            // Evaluate is always offered; with unknowns it says what to use instead (f12-recognize-error).
+            if latex != nil {
+                InkMenuItemButton(MathL10n.tr("Evaluate"), systemImage: "equal") {
+                    if can.evaluate {
+                        evaluate()
+                    } else {
+                        let unknowns = ListFormatter.localizedString(byJoining: can.unknowns)
+                        outcome = .failure(MathL10n.tr("This has unknowns. Use Solve or Graph.")
+                            + (can.unknowns.isEmpty ? "" : "\n" + MathL10n.format("Unknown here: %@", unknowns)))
+                    }
+                }
+                .accessibilityIdentifier("math.evaluate")
             }
             if can.solve, let unknown = can.unknowns.first {
-                Button(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
+                InkMenuItemButton(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
                     .accessibilityIdentifier("math.solve")
             }
             if can.graph {
-                Button(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
+                InkMenuItemButton(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
                     .accessibilityIdentifier("math.graph")
             }
-            Button(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
+            InkMenuItemButton(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
                 guard let latex else { return }
                 UIPasteboard.general.string = latex
-                model.toast = EditorToast(message: MathL10n.tr("LaTeX copied"))
+                copied = true
+                UIAccessibility.post(notification: .announcement, argument: MathL10n.tr("LaTeX copied"))
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    copied = false
+                }
             }
             .disabled(latex == nil)
+            if copied {
+                Label { Text(math: "LaTeX copied") } icon: { Image(systemName: "checkmark") }
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("math.copied")
+            }
         }
     }
 
     private var settingsSection: some View {
         Section {
-            Stepper(value: Binding(get: { Int(settings.decimals) }, set: { value in
-                settings.decimals = UInt32(value)
-                InkMathSettings.setDecimals(value)
-            }), in: 0...10) {
-                Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals)))
-            }
-            Picker(MathL10n.tr("Angles"), selection: Binding(get: { settings.degrees }, set: { on in
+            InkStepper(Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals))),
+                       value: Binding(get: { Int(settings.decimals) }, set: { value in
+                           settings.decimals = UInt32(value)
+                           InkMathSettings.setDecimals(value)
+                       }), in: 0...10)
+            InkPicker(selection: Binding(get: { settings.degrees }, set: { on in
                 settings.degrees = on
                 InkMathSettings.setDegrees(on)
             })) {
                 Text(math: "Radians").tag(false)
                 Text(math: "Degrees").tag(true)
+            } label: {
+                Text(verbatim: MathL10n.tr("Angles"))
             }
         } header: {
             Text(math: "Settings")

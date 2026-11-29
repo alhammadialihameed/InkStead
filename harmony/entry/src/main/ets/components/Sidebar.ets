@@ -4,8 +4,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryFolder, LibraryItem, TaskItem } from 'libinkstead_ohos.so';
 import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_END, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
+import { common } from '@kit.AbilityKit';
+import { AppSettings } from '../common/AppSettings';
+import { bumpLibrary } from '../common/Breakpoints';
 import { TagNode, tagTree } from '../common/TextUtil';
-import { errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries } from '../core/CoreBridge';
+import { LibraryDrag } from './ItemSource';
+import {
+  errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries, switchLibrary
+} from '../core/CoreBridge';
 import { CollabCenter } from '../collab/CollabCenter';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
@@ -21,6 +27,14 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
+import {
+  InkSectionHeader,
+  InkSectionHeaderKind,
+  InkSelection,
+  InkSidebarLook,
+  InkSidebarRow,
+  InkToolbarButton
+} from 'inkdesign';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -50,9 +64,9 @@ class SidebarView {
 }
 
 /**
- * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
- * tree, Tags with the tag tree, the open library and sharing it, Voice notes, Study, Tasks, Trash,
- * then the sync status card and the settings gear at the bottom.
+ * The app sidebar (flow 1): the library switcher, search field, Recent, Pinned, All notes, the folder tree, then
+ * under More: Tags with the tag tree, Voice notes, Study, Tasks with its saved views, Today, Trash; the sync status
+ * card and the settings gear at the bottom.
  */
 @Component
 export struct Sidebar {
@@ -67,8 +81,13 @@ export struct Sidebar {
   /** M8: "My library" or the name of the shared library that is open; '' without sharing. */
   @State openLibraryName: string = '';
   @State ownLibraryOpen: boolean = true;
+  /** The library switcher's menu, and the other libraries it lists. */
+  @State switcherShown: boolean = false;
+  @State otherLibraries: LibraryFolder[] = [];
   /** The open folders; a new array on every change, so the chevrons follow it. */
   @State expanded: string[] = [];
+  /** The folder a library drag is over (flow 1 `drag-move`). */
+  @State dropTarget: string = '';
   /** Flow 1: counts beside All notes (what its grid shows) and Pinned. */
   @State allCount: number = -1;
   @State pinnedCount: number = 0;
@@ -159,6 +178,9 @@ export struct Sidebar {
     Column() {
       Scroll() {
         Column() {
+          if (this.openLibraryName.length > 0) {
+            this.librarySwitcher()
+          }
           this.searchField()
           ForEach(SIDEBAR_TOP, (item: NavItem) => {
             this.navRow(item)
@@ -178,13 +200,12 @@ export struct Sidebar {
           }, (row: FolderRow) =>
             `${row.item.path}|${row.item.childCount}|${row.item.color ?? ''}|${row.item.symbol ?? ''}`)
 
+          // Flow 1 sidebar (decided 26 Nov 2026): a "More" header over Tags and the places after it.
+          this.sectionHeader($r('app.string.lib4_more_header'))
           this.navRow({ id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag })
           ForEach(this.tagRows, (t: TagNode) => {
             this.tagRow(t)
           }, (t: TagNode) => `${t.tag}|${t.count}`)
-          if (this.openLibraryName.length > 0) {
-            this.librariesBlock()
-          }
 
           ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
             this.navRow(item)
@@ -213,130 +234,137 @@ export struct Sidebar {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.c().surface)
+    .backgroundColor(InkSidebarLook.of(this.c()).pane)
     .id('sidebar')
   }
 
-  /** design/app-frame.md: which library is open and sharing it, under Tags on every platform. */
+  /**
+   * Flow 1 `library-switch` (decided 26 Nov 2026): the sidebar's top row names the open library; it opens a menu of
+   * the libraries on this device and Manage libraries…, which opens Sync › Libraries.
+   */
   @Builder
-  librariesBlock() {
-    this.actionRow(this.ownLibraryOpen ? IconPaths.notebook : IconPaths.folder,
-      this.ownLibraryOpen || this.openLibraryName === '-' ? $r('app.string.collab_my_library') : this.openLibraryName,
-      'sidebarLibraries', () => this.onOpenLibraries())
-    this.actionRow(IconPaths.plus, $r('app.string.collab_share_entry'), 'sidebarShare',
-      () => CollabCenter.openShareSheet())
+  librarySwitcher() {
+    Column() {
+      InkSidebarRow({
+        icon: this.ownLibraryOpen ? IconPaths.notebook : IconPaths.folder,
+        label: this.openLibraryLabel(),
+        controlId: 'librarySwitcher',
+        onTap: () => {
+          this.otherLibraries = this.readOtherLibraries();
+          this.switcherShown = true;
+        }
+      })
+    }
+    .margin({ bottom: Spacing.s2 })
+    .bindMenu(this.switcherShown, this.switcherMenu(), {
+      onDisappear: () => {
+        this.switcherShown = false;
+      }
+    })
   }
 
   @Builder
-  actionRow(icon: string, label: ResourceStr, id: string, action: () => void) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({ path: icon, color: this.c().onSurface })
-      Text(label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
+  switcherMenu() {
+    Menu() {
+      MenuItemGroup({ header: $r('app.string.lib4_libraries') }) {
+        MenuItem({ content: $r('app.string.collab_my_library') })
+          .selected(this.ownLibraryOpen)
+          .selectIcon(true)
+          .onClick(() => this.openLibrary(homeLibraryPath(getContext(this))))
+        ForEach(this.otherLibraries, (f: LibraryFolder) => {
+          MenuItem({ content: f.name.length > 0 ? f.name : f.path })
+            .selected(!this.ownLibraryOpen && f.path === libraryRootPath())
+            .selectIcon(true)
+            .onClick(() => this.openLibrary(f.path))
+        }, (f: LibraryFolder) => f.path)
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.lib4_manage_libraries') })
+          .onClick(() => this.onOpenLibraries())
+          .id('manageLibraries')
+      }
     }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .onClick(action)
-    .id(id)
+  }
+
+  private openLibraryLabel(): ResourceStr {
+    return this.ownLibraryOpen || this.openLibraryName === '-' ? $r('app.string.collab_my_library') :
+      this.openLibraryName;
+  }
+
+  private readOtherLibraries(): LibraryFolder[] {
+    try {
+      return sharedLibraries(getContext(this));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Switches to the library in `path` (as Sync › Libraries does); nothing when it is open already. */
+  private openLibrary(path: string): void {
+    if (path === libraryRootPath() || !isNativeLibrary()) {
+      return;
+    }
+    const context = getContext(this);
+    try {
+      switchLibrary(context, path);
+      CollabCenter.librarySwitched(context);
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'switch library failed: %{public}s', errorText(e));
+    }
   }
 
   @Builder
   sectionHeader(label: Resource) {
-    Text(label)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding(edges(Spacing.s3, Spacing.s3, Spacing.s4, Spacing.s1))
+    InkSectionHeader({ title: label, kind: InkSectionHeaderKind.SETTINGS })
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
   }
 
   @Builder
   searchField() {
-    Row({ space: Spacing.s2 }) {
-      InkIcon({
-        path: IconPaths.search,
-        iconSize: 20,
-        color: this.isSelected('search') ? this.c().onAccentContainer : this.c().onSurfaceMuted
-      })
-      Text($r('app.string.search'))
-        .fontSize(TypeSize.body)
-        .fontColor(this.isSelected('search') ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .margin({ bottom: Spacing.s2 })
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isSelected('search') ? this.c().accentContainer : this.c().surfaceSunken)
-    .onClick(() => this.onSelect('search'))
-    .id('sidebarSearch')
+    InkSidebarRow({
+      icon: IconPaths.search,
+      label: $r('app.string.search'),
+      selected: this.isSelected('search'),
+      field: true,
+      controlId: 'sidebarSearch',
+      onTap: () => this.onSelect('search')
+    })
+      .margin({ bottom: Spacing.s2 })
   }
 
   @Builder
   navRow(item: NavItem) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({
-        path: item.icon,
-        color: this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurface
-      })
-      Text(item.label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurface)
-        .layoutWeight(1)
-      if (this.countOf(item.id).length > 0) {
-        Text(this.countOf(item.id))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+    InkSidebarRow({
+      icon: item.icon,
+      label: item.label,
+      count: this.countOf(item.id),
+      selected: this.isSelected(item.id),
+      controlId: `nav-${item.id}`,
+      onTap: () => {
+        if (item.id === 'tasks') {
+          this.taskView = '';
+        }
+        this.onSelect(item.id);
       }
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isSelected(item.id) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => {
-      if (item.id === 'tasks') {
-        this.taskView = '';
-      }
-      this.onSelect(item.id);
     })
-    .id(`nav-${item.id}`)
   }
 
   /** A saved task view under Tasks (flow 9), with its open count. */
   @Builder
   viewRow(v: SidebarView) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({
-        path: IconPaths.bookmark,
-        color: this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted,
-        iconSize: 20
-      })
-      Text(v.name)
-        .fontSize(TypeSize.body)
-        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      Text(`${v.count}`)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s8, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.viewOpen(v.name) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => {
-      this.taskView = v.name;
-      this.onSelect('tasks');
+    InkSidebarRow({
+      icon: IconPaths.bookmark,
+      label: v.name,
+      count: `${v.count}`,
+      selected: this.viewOpen(v.name),
+      indent: 1,
+      small: true,
+      controlId: `savedView-${v.name}`,
+      onTap: () => {
+        this.taskView = v.name;
+        this.onSelect('tasks');
+      }
     })
-    .id(`savedView-${v.name}`)
   }
 
   private viewOpen(name: string): boolean {
@@ -345,44 +373,53 @@ export struct Sidebar {
 
   @Builder
   folderRow(row: FolderRow) {
-    Row({ space: Spacing.s2 }) {
-      if (row.item.childCount > 0) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({
-            path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
-            color: this.c().onSurfaceMuted,
-            iconSize: 16,
-            directional: !this.isOpen(row.item.path)
-          })
+    Column() {
+    InkSidebarRow({
+      label: row.item.name,
+      count: `${row.item.childCount}`,
+      selected: this.isFolderSelected(row.item.path),
+      indent: row.depth,
+      grouped: false,
+      onTap: () => this.onSelectFolder(row.item.path)
+    }) {
+      Row({ space: Spacing.s2 }) {
+        if (row.item.childCount > 0) {
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({
+              path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
+              color: this.c().onSurfaceMuted,
+              iconSize: 16,
+              directional: !this.isOpen(row.item.path)
+            })
+          }
+          .width(28)
+          .height(28)
+          // A 48 vp touch target around the smaller visual (design/accessibility.md).
+          .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
+          .backgroundColor(Color.Transparent)
+          .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
+          .onClick(() => this.toggle(row.item.path))
+        } else {
+          Blank().width(28)
         }
-        .width(28)
-        .height(28)
-        // A 48 vp touch target around the smaller visual (design/accessibility.md).
-        .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
-        .backgroundColor(Color.Transparent)
-        .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
-        .onClick(() => this.toggle(row.item.path))
-      } else {
-        Blank().width(28)
+        // M9: the folder's symbol and color when it has them.
+        ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
       }
-      // M9: the folder's symbol and color when it has them.
-      ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
-      Text(row.item.name)
-        .fontSize(TypeSize.body)
-        .fontColor(this.folderColor(row.item.path))
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      Text(`${row.item.childCount}`)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
     }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s1 + row.depth * Spacing.s4, Spacing.s3, 0, 0))
+    }
     .borderRadius(Radius.m)
-    .backgroundColor(this.isFolderSelected(row.item.path) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => this.onSelectFolder(row.item.path))
+    .backgroundColor(this.dropTarget === row.item.path ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.dropTarget === row.item.path))
+    // Flow 1 `drag-move`: library tiles drop on a folder; the folder under them is highlighted.
+    .onDragEnter(() => {
+      this.dropTarget = LibraryDrag.movableInto(row.item.path).length > 0 ? row.item.path : '';
+    })
+    .onDragLeave(() => {
+      if (this.dropTarget === row.item.path) {
+        this.dropTarget = '';
+      }
+    })
+    .onDrop(() => this.dropInto(row.item))
     .transition(InkMotion.fade(Motion.disclosure))
   }
 
@@ -396,30 +433,53 @@ export struct Sidebar {
     return id === 'pinned' && this.pinnedCount > 0 ? `${this.pinnedCount}` : '';
   }
 
+  /** Moves what was dragged into `folder`; the toast names where it went. */
+  private dropInto(folder: LibraryItem): void {
+    this.dropTarget = '';
+    const paths = LibraryDrag.movableInto(folder.path);
+    LibraryDrag.paths = [];
+    if (paths.length === 0) {
+      return;
+    }
+    const api = LibraryApi.of(getContext(this) as common.UIAbilityContext);
+    let moved = 0;
+    paths.forEach((p: string) => {
+      try {
+        api.move(p, folder.path);
+        moved++;
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'drop move failed: %{public}s', JSON.stringify(e));
+      }
+    });
+    if (moved === 0) {
+      return;
+    }
+    bumpLibrary();
+    AppStorage.setOrCreate<number>('inkstead.libraryDropped', Date.now());
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: moved === 1 ? $r('app.string.lib4_moved_to', isolate(folder.name)) :
+          $r('app.string.lib4_moved_many_to', moved.toLocaleString(AppSettings.localeTag()), isolate(folder.name))
+      });
+    } catch (e) {
+      // Toasts are best effort.
+    }
+  }
+
   private isOpen(path: string): boolean {
     return this.expanded.indexOf(path) >= 0;
   }
 
   @Builder
   tagRow(t: TagNode) {
-    Row() {
-      Text(isolate(`#${t.tag.substring(t.tag.lastIndexOf('/') + 1)}`))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.isTagSelected(t.tag) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-        .maxLines(1)
-        .layoutWeight(1)
-      if (t.count > 0) {
-        Text(`${t.count}`)
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-    }
-    .width('100%')
-    .height(Size.hitTarget - 8)
-    .padding(edges(Spacing.s8 + 4 + t.depth * Spacing.s4, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isTagSelected(t.tag) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => this.onSelectTag(t.tag))
+    InkSidebarRow({
+      label: isolate(`#${t.tag.substring(t.tag.lastIndexOf('/') + 1)}`),
+      count: t.count > 0 ? `${t.count}` : '',
+      selected: this.isTagSelected(t.tag),
+      indent: 2 + t.depth,
+      small: true,
+      onTap: () => this.onSelectTag(t.tag)
+    })
   }
 
   @Builder
@@ -427,15 +487,12 @@ export struct Sidebar {
     Row({ space: Spacing.s2 }) {
       SyncStatusCard({ onOpen: () => this.onOpenSync() })
         .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.settings, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.settings'))
-      .id('openSettings')
-      .onClick(() => this.onOpenSettings())
+      InkToolbarButton({
+        icon: IconPaths.settings,
+        label: $r('app.string.settings'),
+        controlId: 'openSettings',
+        onTap: () => this.onOpenSettings()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s3, Spacing.s2, Spacing.s2, Spacing.s2))

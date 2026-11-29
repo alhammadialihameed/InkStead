@@ -2,6 +2,7 @@
 
 package org.inkstead.app.tasks
 
+import org.inkstead.inkdesign.CalendarTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +82,8 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The date and reminder picker (flow 9, Reminder A1): a popover at the task's line with the month
@@ -157,12 +160,13 @@ private fun PickerCard(
     modifier: Modifier,
 ) {
     val ink = LocalInkColors.current
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val today = LocalDate.now()
     var model by remember { mutableStateOf(TaskPickerModel.of(kind, initial)) }
     var month by remember { mutableStateOf(YearMonth.from(model.due ?: today)) }
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val shape = RoundedCornerShape(InkTokens.Radius.l)
     val summary = (model.due?.let { TaskDisplay.due(context, it, today) } ?: stringResource(R.string.kb_no_date)) +
         (model.time?.let { ", " + TaskDates.clock(it) } ?: "")
@@ -172,7 +176,7 @@ private fun PickerCard(
             .shadow(12.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
-            .semantics { paneTitle = context.getString(R.string.kb_task_date) }
+            .semantics { paneTitle = uiResources.getString(R.string.kb_task_date) }
             .testTag("taskPicker"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s1, top = Spacing.s1)) {
@@ -255,13 +259,8 @@ private fun PickerCard(
                     }
                 }
             }
-            TextButton(onClick = { model = model.clear() }, modifier = Modifier.testTag("pickerClear")) { Text(stringResource(R.string.kb_clear)) }
-            Button(
-                onClick = { onDone(model.fields(initial)) },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                shape = RoundedCornerShape(InkTokens.Radius.m),
-                modifier = Modifier.heightIn(min = InkTokens.Size.hitTarget).testTag("pickerDone"),
-            ) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.kb_clear), { model = model.clear() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("pickerClear"))
+            InkButton(stringResource(R.string.done), { onDone(model.fields(initial)) }, modifier = Modifier.heightIn(min = InkTokens.Size.hitTarget).testTag("pickerDone"))
         }
     }
 }
@@ -282,8 +281,8 @@ private fun QuickDays(today: LocalDate, firstDay: DayOfWeek, selected: LocalDate
         days.forEachIndexed { i, d ->
             Option(selected = selected == d, tag = tags[i], modifier = Modifier.widthIn(min = 92.dp), onClick = { onPick(d) }) { color ->
                 Column {
-                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
-                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1)
+                    Text(labels[i].first, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(labels[i].second, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -386,7 +385,8 @@ private fun PriorityRow(model: TaskPickerModel, onChange: (TaskPickerModel) -> U
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
         SmallCaps(stringResource(R.string.kb_priority))
         val choices = TaskPickerModel.priorityChoices
-        val labels = listOf(R.string.kb_none, R.string.kb_priority_high, R.string.kb_priority_medium, R.string.kb_priority_low)
+        // T1 (Ali 2026-11-27): todo.txt letters on every source (A high, B medium, C low); the file keeps its own syntax.
+        val labels = listOf(R.string.kb_none, R.string.kb_priority_a, R.string.kb_priority_b, R.string.kb_priority_c)
         val current = choices.indexOf(TaskPickerModel.priorityChoice(model.priority))
         Segmented(labels.map { stringResource(it) }, current, tagPrefix = "priority", flags = choices.map { priorityColorOf(it) }) { i ->
             val pick = choices[i]
@@ -411,7 +411,7 @@ fun priorityColorOf(priority: Int): Color? {
 @Composable
 private fun SmallCaps(text: String) {
     Text(
-        text.uppercase(LocalConfiguration.current.locales[0] ?: Locale.getDefault()),
+        text.uppercase(LocalConfiguration.current.locales[0]),
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.semantics { heading() },
@@ -521,7 +521,7 @@ private fun PickerGrid(month: YearMonth, firstDay: DayOfWeek, locale: Locale, se
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = when {
                                         on -> ink.onAccent
-                                        past -> ink.onSurfaceMuted.copy(alpha = 0.55f)
+                                        past -> CalendarTokens.disabled(ink)
                                         else -> ink.onSurface
                                     },
                                 )

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
@@ -17,6 +18,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { ConfirmCode } from './SyncPanels';
 import { CloudJoinCard } from './TransportViews';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
 // typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
@@ -40,18 +42,15 @@ export struct SyncField {
       Text(this.label)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.value, placeholder: this.placeholder })
-        .editMenuOptions(aiTextMenu())
-        .type(this.inputType)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontFamily(this.monospace ? 'monospace' : 'HarmonyOS Sans')
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => this.onValue(v))
-        .id(this.fieldId)
+      InkTextField({
+        value: this.value,
+        placeholder: this.placeholder,
+        inputType: this.inputType,
+        mono: this.monospace,
+        controlId: this.fieldId,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.onValue(v)
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -123,13 +122,14 @@ export struct JoinView {
             .layoutWeight(1)
         }
         .width('100%')
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'joinCancel',
+          onTap: () => this.cancel()
+        })
           .width('100%')
-          .onClick(() => this.cancel())
-          .id('joinCancel')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -161,21 +161,14 @@ export struct JoinView {
         this.step(1, $r('app.string.join_step1'), $r('app.string.join_step2'), true)
         this.step(2, $r('app.string.join_step_point'), $r('app.string.join_step_point_body'), this.busy)
         this.step(3, $r('app.string.join_step3'), $r('app.string.join_step3_body'), false)
-        Button() {
-          Row({ space: Spacing.s2 }) {
-            InkIcon({ path: IconPaths.scan, iconSize: 20, color: this.c().onAccent })
-            Text($r('app.string.join_scan'))
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-              .fontColor(this.c().onAccent)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy)
-        .onClick(() => this.scan())
-        .id('joinScan')
+        InkButton({
+          label: $r('app.string.join_scan'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy,
+          fill: true,
+          controlId: 'joinScan',
+          onTap: () => this.scan()
+        })
         Text($r('app.string.join_camera_note'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -233,26 +226,16 @@ export struct JoinView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            Row({ space: Spacing.s2 }) {
-              LoadingProgress().width(24).height(24).color(this.c().onAccent)
-              Text($r('app.string.join_working')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-            }
-          } else {
-            Text($r('app.string.join_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.wordsReady() && serverAddress(this.server).length > 0 &&
-          this.deviceName.trim().length > 0)
-        .onClick(() => this.join(joinedWords(this.words)))
-        .id('joinPair')
+        // While pairing runs the button says so and waits.
+        InkButton({
+          label: this.busy ? $r('app.string.join_working') : $r('app.string.join_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.wordsReady() && serverAddress(this.server).length > 0 &&
+            this.deviceName.trim().length > 0,
+          fill: true,
+          controlId: 'joinPair',
+          onTap: () => this.join(joinedWords(this.words))
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -311,19 +294,17 @@ export struct JoinView {
         .width(14)
         .textAlign(TextAlign.End)
         .accessibilityLevel('no')
-      TextInput({ text: this.words[index], placeholder: $r('app.string.join_word_label', index + 1) })
-        .editMenuOptions(aiTextMenu())
-        .layoutWeight(1)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(Color.Transparent)
-        .enterKeyType(EnterKeyType.Next)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.words[index],
+        placeholder: $r('app.string.join_word_label', index + 1),
+        enterKey: EnterKeyType.Next,
+        controlId: `joinWord${index + 1}`,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.words = typeWord(this.words, index, v);
-        })
-        .id(`joinWord${index + 1}`)
+        }
+      })
+        .layoutWeight(1)
     }
     .width('100%')
     .padding({ left: Spacing.s2 })
@@ -440,7 +421,7 @@ export struct JoinView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }
@@ -511,26 +492,15 @@ export struct RecoverView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            Row({ space: Spacing.s2 }) {
-              LoadingProgress().width(24).height(24).color(this.c().onAccent)
-              Text($r('app.string.recover_working')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-            }
-          } else {
-            Text($r('app.string.recover_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.code.trim().length > 0 && this.server.trim().length > 0 &&
-          this.deviceName.trim().length > 0)
-        .onClick(() => this.recover())
-        .id('recoverButton')
+        InkButton({
+          label: this.busy ? $r('app.string.recover_working') : $r('app.string.recover_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.code.trim().length > 0 && this.server.trim().length > 0 &&
+            this.deviceName.trim().length > 0,
+          fill: true,
+          controlId: 'recoverButton',
+          onTap: () => this.recover()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -554,7 +524,7 @@ export struct RecoverView {
         this.busy = false;
         SyncCenter.restart(getContext(this));
         try {
-          promptAction.showToast({ message: $r('app.string.recover_done'), duration: Motion.toastHold });
+          inkToast({ message: $r('app.string.recover_done'), duration: Motion.toastHold });
         } catch (e) {
           // Toasts are best effort.
         }

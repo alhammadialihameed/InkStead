@@ -84,6 +84,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.PenPressure
 import org.inkstead.app.ink.PressureCurveChoice
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * The controls of the settings groups in flow 8: switches, segmented choices, menus, the theme
@@ -99,7 +101,7 @@ internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ()
     }
 }
 
-/** A setting with a switch at its end; the whole row toggles it. */
+/** A setting with a switch at its end; the whole row toggles it (InkDesign's Switch row). */
 @Composable
 internal fun SettingSwitchRow(
     title: String,
@@ -110,28 +112,15 @@ internal fun SettingSwitchRow(
     scope: SettingScope? = null,
     enabled: Boolean = true,
 ) {
-    val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-            .testTag(tag),
-    ) {
-        Box(Modifier.weight(1f)) {
-            SettingTitle(title, detail = detail, scope = scope)
-            if (!enabled) Box(Modifier.matchParentSize().background(ink.surfaceRaised.copy(alpha = 0.45f)))
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-            modifier = Modifier.padding(start = Spacing.s3),
-        )
-    }
+    org.inkstead.inkdesign.InkSwitchRow(
+        title = title,
+        checked = checked,
+        onCheckedChange = onChange,
+        hint = detail,
+        enabled = enabled,
+        below = scope?.let { { ScopeLabel(it, Modifier.padding(top = 2.dp)) } },
+        modifier = Modifier.testTag(tag),
+    )
 }
 
 /**
@@ -162,6 +151,11 @@ internal fun SettingSegmentedRow(
 
 @Composable
 internal fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, tag: String) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (options.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(options.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(options, selected, onSelect, tags = options.indices.map { "$tag-$it" })
+        return
+    }
     val ink = LocalInkColors.current
     Row(
         modifier = Modifier
@@ -259,15 +253,12 @@ internal fun RestoreDefaultsLink(group: SettingsGroup, onRestore: () -> Unit) {
             title = { Text(stringResource(R.string.settings_restore_ask, name)) },
             text = { Text(stringResource(R.string.settings_restore_ask_body, name)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.settings_restore_button), {
                         asking = false
                         onRestore()
-                    },
-                    modifier = Modifier.testTag("settingsRestoreConfirm"),
-                ) { Text(stringResource(R.string.settings_restore_button)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("settingsRestoreConfirm"))
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { asking = false }, style = InkButtonStyle.Quiet) },
         )
     }
     Row(
@@ -420,10 +411,8 @@ internal fun PenTestDialog(onDismiss: () -> Unit) {
                         color = ink.onSurface,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    TextButton(onClick = { segments.clear(); pressure = null; tilt = null }, modifier = Modifier.testTag("penTestClear")) {
-                        Text(stringResource(R.string.pen_test_clear))
-                    }
-                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("penTestDone")) { Text(stringResource(R.string.done)) }
+                    InkButton(stringResource(R.string.pen_test_clear), { segments.clear(); pressure = null; tilt = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("penTestClear"))
+                    InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("penTestDone"))
                 }
                 Text(stringResource(R.string.pen_test_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 val area = stringResource(R.string.pen_test_area)
@@ -461,7 +450,7 @@ internal fun PenTestDialog(onDismiss: () -> Unit) {
                         Text(area, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, modifier = Modifier.align(Alignment.Center))
                     }
                     Canvas(Modifier.fillMaxSize()) {
-                        segments.forEach { (a, b, w) -> drawLine(Color(0xFF1A1A1A), a, b, w, StrokeCap.Round) }
+                        segments.forEach { (a, b, w) -> drawLine(ink.inkDisplayCap, a, b, w, StrokeCap.Round) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
@@ -521,36 +510,40 @@ internal val SHORTCUTS = listOf(
 /** Settings › Gestures and keyboard › Keyboard shortcuts. */
 @Composable
 internal fun ShortcutsDialog(onDismiss: () -> Unit) {
-    val ink = LocalInkColors.current
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("shortcutsDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("shortcutsDone")) },
         title = { Text(stringResource(R.string.settings_keyboard_shortcuts)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("shortcuts")) {
-                SHORTCUTS.groupBy { it.place }.forEach { (place, list) ->
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { ShortcutsBody() } },
+    )
+}
+
+/** The keyboard shortcuts grouped by place: the dialog's body and the Settings page's. */
+@Composable
+internal fun ShortcutsBody() {
+    val ink = LocalInkColors.current
+    Column(Modifier.testTag("shortcuts")) {
+        SHORTCUTS.groupBy { it.place }.forEach { (place, list) ->
+            Text(
+                stringResource(place),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(top = Spacing.s3, bottom = Spacing.s1).semantics { heading() },
+            )
+            list.forEach { s ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(s.action), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                    // Keys read left to right in every language.
                     Text(
-                        stringResource(place),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(top = Spacing.s3, bottom = Spacing.s1).semantics { heading() },
+                        "\u2066${s.keys}\u2069",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ink.onSurface,
+                        modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
-                    list.forEach { s ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
-                            Text(stringResource(s.action), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                            // Keys read left to right in every language.
-                            Text(
-                                "⁦${s.keys}⁩",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ink.onSurface,
-                                modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 /** One library or font the app ships, with its license. */
@@ -588,29 +581,35 @@ internal fun thirdParties(withMlKit: Boolean): List<ThirdParty> = listOfNotNull(
  */
 @Composable
 internal fun LicensesDialog(parties: List<ThirdParty>, crates: List<ThirdParty>, onDismiss: () -> Unit) {
-    val ink = LocalInkColors.current
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("licensesDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("licensesDone")) },
         title = { Text(stringResource(R.string.about_licenses)) },
         text = {
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 520.dp).testTag("licenses")) {
-                item { Text(stringResource(R.string.about_licenses_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted) }
-                items(parties.size) { i -> LicenseRow(parties[i], divider = i > 0) }
-                if (crates.isNotEmpty()) {
-                    item {
-                        Text(
-                            androidx.compose.ui.res.pluralStringResource(R.plurals.about_licenses_core, crates.size, crates.size),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = ink.onSurfaceMuted,
-                            modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s1).semantics { heading() }.testTag("licensesCore"),
-                        )
-                    }
-                    items(crates.size) { i -> LicenseRow(crates[i], divider = i > 0) }
-                }
-            }
+            LicensesBody(parties, crates, Modifier.heightIn(max = 520.dp))
         },
     )
+}
+
+/** The licenses list: the dialog's body and the Settings page's. */
+@Composable
+internal fun LicensesBody(parties: List<ThirdParty>, crates: List<ThirdParty>, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    androidx.compose.foundation.lazy.LazyColumn(modifier.testTag("licenses")) {
+        item { Text(stringResource(R.string.about_licenses_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted) }
+        items(parties.size) { i -> LicenseRow(parties[i], divider = i > 0) }
+        if (crates.isNotEmpty()) {
+            item {
+                Text(
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.about_licenses_core, crates.size, crates.size),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s1).semantics { heading() }.testTag("licensesCore"),
+                )
+            }
+            items(crates.size) { i -> LicenseRow(crates[i], divider = i > 0) }
+        }
+    }
 }
 
 @Composable
@@ -618,8 +617,8 @@ private fun LicenseRow(p: ThirdParty, divider: Boolean) {
     val ink = LocalInkColors.current
     if (divider) HorizontalDivider(color = ink.outline)
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).semantics(mergeDescendants = true) {}) {
-        Text("⁨${p.name}⁩", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        Text("⁦${p.license}⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Text("\u2068${p.name}\u2069", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        Text("\u2066${p.license}\u2069", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }
 
@@ -661,9 +660,7 @@ internal fun licensesCount(n: Int): String = pluralStringResource(R.plurals.lice
 /** An outlined button at the end of a row, as "Switch library…" and "Preview lock screen". */
 @Composable
 internal fun RowButton(label: String, onClick: () -> Unit, tag: String) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.onSurface)
-    }
+    InkButton(label, onClick, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag))
 }
 
 /** The card title of a pressure curve. */

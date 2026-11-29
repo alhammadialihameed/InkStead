@@ -61,6 +61,10 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /** What the folder picker was opened for. */
 private enum class Pick { Open, New, Again }
@@ -128,9 +132,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.location_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = { if (!busy) onBack() }, modifier = Modifier.testTag("locationBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), { if (!busy) onBack() }, modifier = Modifier.testTag("locationBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -212,27 +214,17 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     Text(stringResource(R.string.location_confirm_text))
                     if (reason == Pick.New) {
                         Spacer(Modifier.height(Spacing.s4))
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text(stringResource(R.string.location_name_label)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth().testTag("locationName"),
-                        )
+                        InkTextField(name, { name = it }, stringResource(R.string.location_name_label), modifier = Modifier.fillMaxWidth().testTag("locationName"), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                     }
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.location_open), {
                         picked = null
                         open(uri, reason)
-                    },
-                    modifier = Modifier.testTag("confirm"),
-                ) { Text(stringResource(R.string.location_open), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { picked = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { picked = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -261,9 +253,9 @@ private fun Place(location: LibraryLocation?) {
                 Text(stringResource(R.string.location_on_device), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             } else {
                 // Isolated, so a Latin folder name keeps its order in Arabic.
-                Text("⁨${location.name}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                Text("\u2068${location.name}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 location.provider?.let {
-                    Text("⁨$it⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    Text("\u2068$it\u2069", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
             }
         }
@@ -300,17 +292,9 @@ private fun FolderStatus(location: LibraryLocation, onPickAgain: () -> Unit) {
         Spacer(Modifier.height(Spacing.s3))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state == FolderState.Unreachable) {
-                Button(
-                    onClick = onPickAgain,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("locationPickAgain"),
-                ) { Text(stringResource(R.string.location_choose_again)) }
+                InkButton(stringResource(R.string.location_choose_again), onPickAgain, modifier = Modifier.testTag("locationPickAgain"))
             } else {
-                OutlinedButton(
-                    onClick = { scope.launch { CloudFolderSync.checkNow() } },
-                    enabled = !CloudFolderSync.checking,
-                    modifier = Modifier.testTag("locationCheckNow"),
-                ) { Text(stringResource(R.string.location_check_now), color = ink.accent) }
+                InkButton(stringResource(R.string.location_check_now), { scope.launch { CloudFolderSync.checkNow() } }, style = InkButtonStyle.Secondary, enabled = !CloudFolderSync.checking, modifier = Modifier.testTag("locationCheckNow"))
                 if (CloudFolderSync.checking) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp, color = ink.accent)
                 }
@@ -324,7 +308,7 @@ private fun statusText(state: FolderState, provider: String?): String = when (st
     FolderState.UpToDate -> stringResource(R.string.location_up_to_date)
     is FolderState.Waiting -> {
         val files = pluralStringResource(R.plurals.location_files, state.count, state.count)
-        if (provider != null) stringResource(R.string.location_waiting_from, files, "⁨$provider⁩") else stringResource(R.string.location_waiting, files)
+        if (provider != null) stringResource(R.string.location_waiting_from, files, "\u2068$provider\u2069") else stringResource(R.string.location_waiting, files)
     }
     is FolderState.Checking -> pluralStringResource(R.plurals.location_checking, state.count, state.count)
     FolderState.Unreachable -> stringResource(R.string.location_unreachable)

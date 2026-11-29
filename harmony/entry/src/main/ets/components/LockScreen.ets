@@ -5,6 +5,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /**
  * A generic lock screen: a lock in a circle, a title, a message, a password field and a button,
@@ -77,74 +78,44 @@ export struct LockScreen {
       }
 
       Column({ space: Spacing.s1 }) {
-        Text(this.passwordLabel)
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-        TextInput({ text: this.password })
-          .editMenuOptions(aiTextMenu())
-          .type(InputType.Password)
-          .height(Size.hitTarget + 4)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .enabled(!this.busy)
-          .defaultFocus(true)
-          .enterKeyType(EnterKeyType.Done)
-          .onChange((v: string) => {
+        InkTextField({
+          label: this.passwordLabel,
+          value: this.password,
+          error: this.error,
+          kind: InkTextFieldKind.PASSWORD,
+          available: !this.busy,
+          focusFirst: true,
+          enterKey: EnterKeyType.Done,
+          controlId: `${this.idPrefix}Password`,
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => {
             this.password = v;
-          })
-          .onSubmit(() => this.submit())
-          .id(`${this.idPrefix}Password`)
-        if (this.error !== '') {
-          Text(this.error)
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .id(`${this.idPrefix}Error`)
-        }
+          },
+          onDone: () => this.submit()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
 
-      Button() {
-        if (this.busy) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text(this.busyLabel).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-          }
-        } else {
-          Text(this.submitLabel)
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.busy && this.password.length > 0)
-      .opacity(!this.busy && this.password.length === 0 ? 0.5 : 1)
-      .onClick(() => this.submit())
-      .id(`${this.idPrefix}Submit`)
+      // While it unlocks the button says so and waits.
+      InkButton({
+        label: this.busy ? this.busyLabel : this.submitLabel,
+        variant: InkButtonVariant.PRIMARY,
+        available: !this.busy && this.password.length > 0,
+        fill: true,
+        controlId: `${this.idPrefix}Submit`,
+        onTap: () => this.submit()
+      })
 
       if (this.altLabel !== '') {
-        Button() {
-          Row({ space: Spacing.s2 }) {
-            if (this.altIcon !== '') {
-              InkIcon({ path: this.altIcon, iconSize: 20, color: this.c().accent })
-            }
-            Text(this.altLabel)
-              .fontColor(this.c().accent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accentContainer)
-        .enabled(!this.busy)
-        .onClick(() => this.onAlt())
-        .id(`${this.idPrefix}Alt`)
+        InkButton({
+          label: this.altLabel,
+          variant: InkButtonVariant.SECONDARY,
+          available: !this.busy,
+          fill: true,
+          controlId: `${this.idPrefix}Alt`,
+          onTap: () => this.onAlt()
+        })
       }
       if (this.forgotLabel !== '') {
         Text(this.forgotLabel)
@@ -156,13 +127,13 @@ export struct LockScreen {
           .id(`${this.idPrefix}Forgot`)
       }
       if (this.cancelLabel !== '') {
-        Button(this.cancelLabel)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .enabled(!this.busy)
-          .onClick(() => this.onCancel())
-          .id(`${this.idPrefix}Cancel`)
+        InkButton({
+          label: this.cancelLabel,
+          variant: InkButtonVariant.QUIET,
+          available: !this.busy,
+          controlId: `${this.idPrefix}Cancel`,
+          onTap: () => this.onCancel()
+        })
       }
     }
     .width('100%')

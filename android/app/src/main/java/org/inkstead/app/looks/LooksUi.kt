@@ -2,6 +2,7 @@
 
 package org.inkstead.app.looks
 
+import org.inkstead.app.design.onSwatch
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -83,6 +84,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.EncryptionSheet
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The sheet the looks actions show. */
 sealed interface LooksSheet {
@@ -105,6 +108,9 @@ class LooksActions(
 ) {
     var sheet by mutableStateOf<LooksSheet?>(null)
         private set
+
+    /** The app frame's snackbars, for "“Physics lab” unpinned · Undo" (flow 1, `f1_unpinned`); set by the frame. */
+    var snackbar: androidx.compose.material3.SnackbarHostState? = null
 
     /** The main color of each built-in cover, for list rows. */
     val coverColors: Map<String, Int> by lazy {
@@ -130,7 +136,21 @@ class LooksActions(
         sheet = null
     }
 
-    fun togglePin(item: LibraryItem) = run(item) { setPinned(item.path, !item.pinned) }
+    fun togglePin(item: LibraryItem) = run(item, onDone = { if (item.pinned) unpinned(item) }) { setPinned(item.path, !item.pinned) }
+
+    /** Says the item was unpinned, with Undo, which pins it again. */
+    private fun unpinned(item: LibraryItem) {
+        val host = snackbar ?: return
+        scope.launch {
+            val result = host.showSnackbar(
+                context.getString(R.string.looks_unpinned_toast, if (item.titleHidden) context.getString(R.string.applock_locked_notebook) else item.name),
+                actionLabel = context.getString(R.string.undo),
+                // Ali 2026-11-26: Undo after trash, unpin or move stays 10 s (Long).
+                duration = androidx.compose.material3.SnackbarDuration.Long,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) run(item) { setPinned(item.path, true) }
+        }
+    }
 
     fun setColor(item: LibraryItem, color: String?) = run(item) { setFolderColor(item.path, color) }
 
@@ -154,7 +174,7 @@ class LooksActions(
         Toast.makeText(context, R.string.looks_picture_failed, Toast.LENGTH_LONG).show()
     }
 
-    private fun run(item: LibraryItem, onError: () -> Unit = ::failed, block: LooksService.() -> LibraryItem) {
+    private fun run(item: LibraryItem, onError: () -> Unit = ::failed, onDone: () -> Unit = {}, block: LooksService.() -> LibraryItem) {
         scope.launch {
             val updated = withContext(Dispatchers.IO) { runCatching { service()?.block() } }
             updated
@@ -167,6 +187,7 @@ class LooksActions(
                         null -> null
                     }
                     repository.changed()
+                    onDone()
                 }
                 .onFailure {
                     android.util.Log.w("Inkstead", "Looks change on '${item.path}' failed", it)
@@ -208,7 +229,7 @@ fun folderTileColors(item: LibraryItem, base: Color): Pair<Color, Color>? {
 
 /**
  * The folder art of a grid tile and of the sheet's preview: the folder in its color with the
- * symbol in white over it. Without a color or symbol, the plain folder icon as before.
+ * symbol over it in black or white, whichever reads on the color. Without a color or symbol, the plain folder icon as before.
  */
 @Composable
 fun FolderArt(color: String?, symbol: String?, size: Dp = 40.dp, modifier: Modifier = Modifier) {
@@ -220,7 +241,7 @@ fun FolderArt(color: String?, symbol: String?, size: Dp = 40.dp, modifier: Modif
         return
     }
     val body = tint ?: ink.accent
-    val onBody = if (tint == null) ink.onAccent else Color.White
+    val onBody = if (tint == null) ink.onAccent else onSwatch(tint)
     Box(contentAlignment = Alignment.Center, modifier = modifier.size(size * 1.4f)) {
         Icon(painterResource(R.drawable.ic_folder_filled), contentDescription = null, tint = body, modifier = Modifier.fillMaxSize())
         if (symbolIcon != null) {
@@ -432,11 +453,7 @@ private fun DoneButton(onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Row(Modifier.fillMaxWidth().padding(top = Spacing.s6)) {
         Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag("looksDone"),
-        ) { Text(stringResource(R.string.looks_done)) }
+        InkButton(stringResource(R.string.looks_done), onClick, modifier = Modifier.testTag("looksDone"))
     }
 }
 
@@ -537,7 +554,7 @@ private fun Swatch(color: Color?, label: String, selected: Boolean, tag: String,
             if (color == null) {
                 Icon(painterResource(R.drawable.ic_none), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
             } else if (selected) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = onSwatch(color), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -619,13 +636,7 @@ private fun CoverSheet(actions: LooksActions, item: LibraryItem) {
                 }
             }
         }
-        OutlinedButton(
-            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            modifier = Modifier.padding(top = Spacing.s4).testTag("coverPicture"),
-        ) {
-            Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.looks_choose_picture), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
-        }
+        InkButton(stringResource(R.string.looks_choose_picture), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_image), modifier = Modifier.padding(top = Spacing.s4).testTag("coverPicture"))
         DoneButton(actions::dismiss)
     }
 }

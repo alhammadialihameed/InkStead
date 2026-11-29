@@ -11,6 +11,7 @@ function t(name: string, aliases: string[], icon: string, color: string): Callou
 }
 
 export const BUILTIN_CALLOUTS: CalloutType[] = [
+  // ink-content-begin: Obsidian callout colors, part of the note's Markdown
   t('note', [], 'pencil', '#027AFF'),
   t('abstract', ['summary', 'tldr'], 'clipboard', '#2DB8B5'),
   t('info', [], 'info', '#027AFF'),
@@ -24,12 +25,25 @@ export const BUILTIN_CALLOUTS: CalloutType[] = [
   t('bug', [], 'bug', '#D9304A'),
   t('example', [], 'list', '#8A63E8'),
   t('quote', ['cite'], 'quote', '#8E8E8E')
+  // ink-content-end
 ];
+
+/** Flow 3 M6 (Ali, 26 Nov 2026): the callout list shows the design's six first; the rest under "More types…". */
+export const MAIN_CALLOUTS: string[] = ['note', 'tip', 'warning', 'danger', 'example', 'quote'];
+
+/** The callouts shown first (in MAIN_CALLOUTS order) or the rest, from `all`. */
+export function calloutsShown(all: CalloutType[], main: boolean): CalloutType[] {
+  if (main) {
+    return MAIN_CALLOUTS.map((n: string) => all.find((t: CalloutType) => t.name === n))
+      .filter((t: CalloutType | undefined) => t !== undefined) as CalloutType[];
+  }
+  return all.filter((t: CalloutType) => MAIN_CALLOUTS.indexOf(t.name) < 0);
+}
 
 /** Color names `[!note|yellow]` may use as metadata. */
 const NAMED_COLORS: Map<string, string> = new Map<string, string>([
-  ['red', '#D9304A'], ['orange', '#D86A00'], ['yellow', '#C9A100'], ['green', '#2E9E57'], ['cyan', '#2DB8B5'],
-  ['blue', '#027AFF'], ['purple', '#8A63E8'], ['pink', '#D94F9B'], ['gray', '#8E8E8E'], ['grey', '#8E8E8E']
+  ['red', '#D9304A'], ['orange', '#D86A00'], ['yellow', '#C9A100'], ['green', '#2E9E57'], ['cyan', '#2DB8B5'], // ink-content: Obsidian callout colors, part of the note's Markdown
+  ['blue', '#027AFF'], ['purple', '#8A63E8'], ['pink', '#D94F9B'], ['gray', '#8E8E8E'], ['grey', '#8E8E8E'] // ink-content: Obsidian callout colors, part of the note's Markdown
 ]);
 
 export class ResolvedCallout {
@@ -109,7 +123,7 @@ export function parseCustomCallouts(json: string): CalloutType[] {
         name: c.name.trim().toLowerCase(),
         aliases: aliases,
         icon: typeof c.icon === 'string' && c.icon.length > 0 ? c.icon : 'pencil',
-        color: typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : '#8E8E8E'
+        color: typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : '#8E8E8E' // ink-content: Obsidian callout colors, part of the note's Markdown
       });
     }
   } catch (e) {
@@ -124,10 +138,3 @@ export function calloutSnippet(type: string, title: string): string {
   return `${head}\n> `;
 }
 
-/** '#RRGGBB' with an alpha (0..1) in ArkUI order, '#AARRGGBB'. */
-export function withAlpha(color: string, alpha: number): string {
-  const hex = color.startsWith('#') ? color.substring(1) : color;
-  const rgb = hex.length === 8 ? hex.substring(2) : hex;
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).toUpperCase();
-  return `#${a.length < 2 ? '0' + a : a}${rgb.toUpperCase()}`;
-}

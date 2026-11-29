@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- DOC-16: a web page as a note (f4-m12), as Apple #866 and HarmonyOS #885. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="web_new_page">Webpagina</string>
+    <string name="web_address">Webadres</string>
+    <string name="web_save">Bewaren</string>
+    <string name="web_sheet_title">Deze webpagina bewaren</string>
+    <string name="web_as_note">Als notitie bewaren</string>
+    <string name="web_as_note_line">Schone, doorzoekbare tekst met de afbeeldingen</string>
+    <string name="web_as_pdf">Als pdf bewaren</string>
+    <string name="web_as_pdf_line">Houdt de pagina zoals hij eruitziet</string>
+    <string name="web_remember">Mijn keuze onthouden</string>
+    <string name="web_no_cookies">De pagina opent zonder de cookies of aanmeldingen van je browser.</string>
+    <string name="web_no_readable_part">Deze pagina heeft geen tekst om als notitie te bewaren. Bewaar hem als pdf.</string>
+    <string name="web_offline_kept">Geen verbinding. De pagina wordt als notitie bewaard zodra je online bent.</string>
+    <string name="web_offline_refresh">Geen verbinding. Probeer het opnieuw als je online bent.</string>
+    <string name="web_refresh">Vernieuwen van het web</string>
+    <string name="web_saved_as_text">Als tekst van de pagina bewaard; menu\'s en advertenties weggelaten.</string>
+    <string name="web_not_changed">De pagina is niet veranderd sinds je hem bewaarde.</string>
+    <string name="web_changed_title">De pagina is veranderd</string>
+    <string name="web_keep_mine">Mijn versie houden</string>
+    <string name="web_update_note">Notitie bijwerken</string>
+    <string name="web_saved_a11y">Bewaard:</string>
+    <string name="web_now_a11y">Nu:</string>
+    <string name="web_stays">Je markeringen en handschrift blijven waar ze zijn. De oude tekst blijft in de versiegeschiedenis.</string>
+    <string name="web_saving">Pagina bewaren…</string>
+    <string name="web_failed">Deze pagina kon niet worden bewaard.</string>
+    <plurals name="web_differ_on">
+        <item quantity="one">%1$d alinea verschilt van wat je op %2$s bewaarde.</item>
+        <item quantity="other">%1$d alinea\'s verschillen van wat je op %2$s bewaarde.</item>
+    </plurals>
+    <plurals name="web_differ">
+        <item quantity="one">%1$d alinea verschilt van wat je bewaarde.</item>
+        <item quantity="other">%1$d alinea\'s verschillen van wat je bewaarde.</item>
+    </plurals>
+    <plurals name="web_more">
+        <item quantity="one">En nog %1$d alinea.</item>
+        <item quantity="other">En nog %1$d alinea\'s.</item>
+    </plurals>
+    <plurals name="web_pending_saved">
+        <item quantity="one">%1$d webpagina als notitie bewaard.</item>
+        <item quantity="other">%1$d webpagina\'s als notities bewaard.</item>
+    </plurals>
+</resources>

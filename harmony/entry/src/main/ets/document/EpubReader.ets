@@ -9,7 +9,6 @@ import { webview } from '@kit.ArkWeb';
 import { DocBookmark, DocHit, Highlight, OutlineEntry, OwnOutlineEntry } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
-import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
@@ -45,9 +44,19 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSelection,
+  InkSwitch,
+  InkTextField,
+  InkTextFieldKind,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -173,7 +182,13 @@ enum Popup {
 export struct EpubReader {
   @StorageProp('inkstead.colorMode') @Watch('onAppTheme') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onAppTheme') tintedPages: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop paneBreakpoint: string = '';
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @Prop docPath: string = '';
@@ -220,6 +235,11 @@ export struct EpubReader {
   private readium: boolean = false;
   private startUrl: string = 'about:blank';
   private lastCfi: string = '';
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     this.loadAssets();
@@ -468,21 +488,15 @@ export struct EpubReader {
 
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        directional: id === 'epubBack',
-        color: this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface
-      })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .borderRadius(Radius.m)
-    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .accessibilitySelected(this.barActive(id))
-    .id(id)
-    .onClick(action)
+    // The contents, search and settings panels are on while they show; the rest are actions.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: id === 'epubBack',
+      on: this.barActive(id) ? true : undefined,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
@@ -605,27 +619,25 @@ export struct EpubReader {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button('A')
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .accessibilityText($r('app.string.epub_smaller_text'))
-          .onClick(() => this.change((s: ReaderSettings) => {
+        InkButton({
+          label: 'A',
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.change((s: ReaderSettings) => {
             s.fontScale = clampFontScale(s.fontScale - 0.1);
-          }))
+          })
+        })
         Text(`${Math.round(this.settings.fontScale * 100)} %`)
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
           .width(56)
           .textAlign(TextAlign.Center)
-        Button('A')
-          .fontSize(TypeSize.title)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .accessibilityText($r('app.string.epub_larger_text'))
-          .onClick(() => this.change((s: ReaderSettings) => {
+        InkButton({
+          label: 'A',
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.change((s: ReaderSettings) => {
             s.fontScale = clampFontScale(s.fontScale + 0.1);
-          }))
+          })
+        })
       }
       .width('100%')
 
@@ -663,13 +675,13 @@ export struct EpubReader {
           s.theme = v;
         }))
     }
-    .width(this.breakpoint === Breakpoints.SM ? '94%' : 360)
+    .width(this.bp() === Breakpoints.SM ? '94%' : 360)
     .padding(Spacing.s4)
     .margin(Spacing.s2)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
   }
 
   @Builder
@@ -684,6 +696,9 @@ export struct EpubReader {
             .fontSize(TypeSize.footnote)
             .fontColor(v === selected ? this.c().onAccentContainer : this.c().onSurface)
             .backgroundColor(v === selected ? this.c().accentContainer : this.c().surfaceSunken)
+            .border(InkSelection.controlEdge(this.c(), v === selected))
+            .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .accessibilitySelected(v === selected)
             .borderRadius(Radius.full)
             .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
             .onClick(() => pick(v))
@@ -715,17 +730,19 @@ export struct EpubReader {
   @Builder
   searchPanel() {
     Column({ space: Spacing.s2 }) {
-      TextInput({ text: this.query, placeholder: $r('app.string.epub_search_placeholder') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((value: string) => {
+      InkSearchField({
+        value: this.query,
+        placeholder: $r('app.string.epub_search_placeholder'),
+        focusFirst: true,
+        controlId: 'epubSearchInput',
+        editMenu: aiTextMenu(),
+        onQuery: (value: string) => {
           this.query = value;
-        })
-        .onSubmit(() => {
+        },
+        onSearch: () => {
           this.hits = this.session?.search(this.query.trim(), 200) ?? [];
-        })
-        .id('epubSearchInput')
+        }
+      })
       if (this.query.length > 0) {
         Text($r('app.plural.doc_matches', this.hits.length, this.hits.length))
           .fontSize(TypeSize.caption)
@@ -759,7 +776,7 @@ export struct EpubReader {
       .layoutWeight(1)
       .width('100%')
     }
-    .width(this.breakpoint === Breakpoints.SM ? '94%' : 340)
+    .width(this.bp() === Breakpoints.SM ? '94%' : 340)
     .height('70%')
     .padding(Spacing.s3)
     .margin(Spacing.s2)
@@ -802,14 +819,16 @@ export struct EpubReader {
           this.menuButton($r('app.string.cancel'), () => this.dismiss())
         }
       } else {
-        TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .width(280)
-          .height(88)
-          .fontSize(TypeSize.subhead)
-          .onChange((value: string) => {
+        InkTextField({
+          value: this.noteText,
+          placeholder: $r('app.string.doc_note_placeholder'),
+          kind: InkTextFieldKind.MULTI_LINE,
+          editMenu: aiTextMenu(),
+          onValue: (value: string) => {
             this.noteText = value;
-          })
+          }
+        })
+          .width(280)
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), () => this.copyText(this.editing?.quote ?? ''))
           this.menuButton($r('app.string.delete'), () => this.deleteHighlight())
@@ -821,18 +840,17 @@ export struct EpubReader {
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
     .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 130) })
   }
 
   @Builder
   menuButton(label: Resource, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .onClick(action)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      onTap: action
+    })
   }
 
   // Serving the book (onInterceptRequest)
@@ -1111,7 +1129,7 @@ export struct EpubReader {
     const runs = snippetRuns(hit.snippet);
     const match = runs.find((r: SnippetRun) => r.hit);
     this.openHref(hit.href ?? '', match === undefined ? this.query : match.text);
-    if (this.breakpoint === Breakpoints.SM) {
+    if (this.bp() === Breakpoints.SM) {
       this.searchOpen = false;
     }
   }
@@ -1407,7 +1425,7 @@ export struct EpubReader {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
   }
 
   private close(): void {
@@ -1425,7 +1443,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

@@ -81,6 +81,9 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The handle on the page's edge (Margin A2): pulling it makes room for notes, the width following
@@ -326,7 +329,7 @@ internal fun ExcerptCollectionPane(
             Spacer(Modifier.width(8.dp))
             CountChip(pluralStringResource(R.plurals.reader_sources, ExcerptCollection.sources(list), ExcerptCollection.sources(list)))
             Spacer(Modifier.weight(1f))
-            SegmentedTrack(
+            org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.reader_grid), stringResource(R.string.reader_list)),
                 selected = if (grid) 0 else 1,
                 onSelect = { grid = it == 0 },
@@ -400,7 +403,7 @@ private fun ExcerptCard(repository: org.inkstead.app.editor.InkRepository, e: Ex
                         "“${e.quote}”",
                         style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
                         fontStyle = FontStyle.Italic,
-                        color = androidx.compose.ui.graphics.Color(0xFF1D1D1D),
+                        color = org.inkstead.app.design.InkTokens.Ink.inkBlack,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(12.dp),
@@ -449,33 +452,15 @@ internal fun FlashcardDialog(back: String, source: String, onDismiss: () -> Unit
         title = { Text(stringResource(R.string.reader_make_flashcard)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedTextField(
-                    value = front,
-                    onValueChange = { front = it },
-                    label = { Text(stringResource(R.string.reader_card_front)) },
-                    placeholder = { Text(stringResource(R.string.reader_card_question)) },
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().testTag("flashcardFront"),
-                )
-                OutlinedTextField(
-                    value = answer,
-                    onValueChange = { answer = it },
-                    label = { Text(stringResource(R.string.reader_card_back)) },
-                    placeholder = { Text(stringResource(R.string.study_answer)) },
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth().testTag("flashcardBack"),
-                )
+                InkTextField(front, { front = it }, stringResource(R.string.reader_card_front), modifier = Modifier.fillMaxWidth().testTag("flashcardFront"), placeholder = stringResource(R.string.reader_card_question), lines = 2, maxLines = 4)
+                InkTextField(answer, { answer = it }, stringResource(R.string.reader_card_back), modifier = Modifier.fillMaxWidth().testTag("flashcardBack"), placeholder = stringResource(R.string.study_answer), lines = 2, maxLines = 8)
                 Text(stringResource(R.string.reader_card_linked, source), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = front.isNotBlank() && answer.isNotBlank(),
-                onClick = { onAdd(front, answer) },
-                modifier = Modifier.testTag("flashcardAdd"),
-            ) { Text(stringResource(R.string.reader_add_card)) }
+            InkButton(stringResource(R.string.reader_add_card), { onAdd(front, answer) }, style = InkButtonStyle.Quiet, enabled = front.isNotBlank() && answer.isNotBlank(), modifier = Modifier.testTag("flashcardAdd"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

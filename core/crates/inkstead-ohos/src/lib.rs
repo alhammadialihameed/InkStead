@@ -39,6 +39,8 @@ mod history;
 mod import;
 mod ink;
 mod inkblock;
+#[cfg(target_env = "ohos")]
+mod key_guard;
 mod knowledge;
 mod library;
 mod livemath;
@@ -51,6 +53,7 @@ mod paper;
 mod planner;
 mod recognize;
 mod search;
+mod secrets;
 mod selection;
 mod shapes;
 mod slides;
@@ -140,6 +143,14 @@ impl From<core::NotebookSummary> for NotebookSummary {
             modified_ms: s.modified_ms,
         }
     }
+}
+
+/// Whether a thrown error's message is the core's plain-http refusal (#877):
+/// a WebDAV or Nextcloud address with http:// outside the person's own
+/// network. Offer "Edit address" on this, not on the sentence.
+#[napi]
+pub fn is_insecure_transport_error(message: String) -> bool {
+    message.contains(&core::Error::InsecureTransport.to_string())
 }
 
 #[napi]

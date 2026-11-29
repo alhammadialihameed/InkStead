@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
+import { addDeviceWay } from './AddDeviceWay';
+import { providerName } from '../core/LanModel';
 import { bundleManager } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
@@ -20,7 +23,9 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { countdown, relativeTime, stateLabel } from './SyncText';
 import { BrandMark } from '../components/FirstRunView';
 import { platformLabel } from '../core/SyncModel';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { ringFraction } from './SyncChoice';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // The sheets of Sync and devices: the recovery code, "Add a device" with the QR code, and
 // diagnostics.
@@ -38,7 +43,67 @@ export function copyText(value: string, done: ResourceStr): void {
   try {
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
     pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: done, duration: Motion.toastHold });
+      inkToast({ message: done, duration: Motion.toastHold });
+    }).catch((err: BusinessError) => {
+      hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
+    });
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}s', errorText(e));
+  }
+}
+
+/** How long a copied recovery code stays on the clipboard. */
+const SECRET_CLIPBOARD_MS = 60000;
+let secretClearTimer: number = -1;
+let secretWatch: (() => void) | undefined = undefined;
+
+function stopSecretWatch(): void {
+  if (secretClearTimer >= 0) {
+    clearTimeout(secretClearTimer);
+    secretClearTimer = -1;
+  }
+  const w = secretWatch;
+  secretWatch = undefined;
+  if (w !== undefined) {
+    try {
+      pasteboard.getSystemPasteboard().off('update', w);
+    } catch (e) {
+      // Already off.
+    }
+  }
+}
+
+/**
+ * Copies a secret (the recovery code): on this device only (not to other devices' clipboards), and cleared after
+ * 60 s unless something else was copied meanwhile (security check, 27 Nov 2026).
+ */
+export function copySecret(value: string, done: ResourceStr): void {
+  stopSecretWatch();
+  try {
+    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
+    const props = data.getProperty();
+    props.shareOption = pasteboard.ShareOption.LOCALDEVICE;
+    data.setProperty(props);
+    const board = pasteboard.getSystemPasteboard();
+    board.setData(data).then(() => {
+      inkToast({ message: done, duration: Motion.toastHold });
+      // Something else copied after it: leave the clipboard alone.
+      const watch = (): void => stopSecretWatch();
+      secretWatch = watch;
+      try {
+        board.on('update', watch);
+      } catch (e) {
+        secretWatch = undefined;
+      }
+      secretClearTimer = setTimeout(() => {
+        secretClearTimer = -1;
+        stopSecretWatch();
+        try {
+          board.clearDataSync();
+        } catch (e) {
+          hilog.warn(0x0000, 'Inkstead', 'clipboard clear failed: %{public}s', errorText(e));
+        }
+      }, SECRET_CLIPBOARD_MS);
     }).catch((err: BusinessError) => {
       hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
     });
@@ -58,6 +123,15 @@ export struct RecoveryCodePanel {
   onSaved: () => void = () => {
   };
 
+  aboutToAppear(): void {
+    // The recent-apps snapshot and screenshots hide the code while it is shown.
+    AppLockCenter.showingSecret(true);
+  }
+
+  aboutToDisappear(): void {
+    AppLockCenter.showingSecret(false);
+  }
+
   build() {
     Column({ space: Spacing.s4 }) {
       InkIcon({ path: IconPaths.key, iconSize: 32, color: this.c().accent })
@@ -68,6 +142,18 @@ export struct RecoveryCodePanel {
       Text($r('app.string.recovery_body'))
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
+      // What the code gives away, said plainly (security check, 27 Nov 2026).
+      Row({ space: Spacing.s2 }) {
+        InkIcon({ path: IconPaths.alert, iconSize: 18, color: this.c().warning })
+        Text($r('app.string.recovery_warning'))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+      .id('recoveryWarning')
 
       Column({ space: Spacing.s2 }) {
         ForEach(codeRows(this.code, 3), (row: string) => {
@@ -75,7 +161,8 @@ export struct RecoveryCodePanel {
             .fontSize(TypeSize.headline)
             .fontFamily('monospace')
             .fontColor(this.c().onSurface)
-            .copyOption(CopyOptions.LocalDevice)
+            // Copy goes through the button, which clears the clipboard again.
+            .copyOption(CopyOptions.None)
         }, (row: string) => row)
       }
       .width('100%')
@@ -86,20 +173,22 @@ export struct RecoveryCodePanel {
       .id('recoveryCode')
 
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.recovery_copy'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.recovery_copy'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'recoveryCopy',
+          onTap: () => copySecret(this.code, $r('app.string.recovery_copied_clears'))
+        })
           .layoutWeight(1)
-          .onClick(() => copyText(this.code, $r('app.string.recovery_copied')))
-          .id('recoveryCopy')
-        Button($r('app.string.recovery_saved'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.recovery_saved'),
+          variant: InkButtonVariant.PRIMARY,
+          fill: true,
+          controlId: 'recoverySaved',
+          onTap: () => this.onSaved()
+        })
           .layoutWeight(1)
-          .onClick(() => this.onSaved())
-          .id('recoverySaved')
       }
       .width('100%')
     }
@@ -127,9 +216,11 @@ class Step {
 }
 
 // The six words sit on the QR code's white card in every theme.
+// ink-content-begin: the QR card: dark on white in every theme so a camera reads it
 const WORD_TILE: string = '#EEF2F2';
 const WORD_TEXT: string = '#152022';
 const WORD_NUMBER: string = '#5B6B6E';
+// ink-content-end
 
 const PAIR_STEPS: Step[] = [
   new Step(1, $r('app.string.pair_step1'), $r('app.string.pair_step1_body')),
@@ -171,6 +262,10 @@ export struct PairingPanel {
   @State addedName: string = '';
   @State declinedName: string = '';
   @Prop answersOnly: boolean = false;
+  /** A library that syncs only through a cloud folder: the cloud a device joins through ('' = the code). */
+  @State cloud: string = '';
+  /** "Same Wi-Fi? Scan a code instead" was chosen. */
+  @State usesCode: boolean = false;
   onDone: () => void = () => {
   };
   private expiresMs: number = 0;
@@ -182,6 +277,12 @@ export struct PairingPanel {
       return;
     }
     SyncCenter.addDeviceOpen = true;
+    // Without a server the code works over the same Wi-Fi only: with only a cloud folder, its steps.
+    this.cloud = addDeviceWay(SyncCenter.status().transports);
+    if (this.cloud.length > 0) {
+      this.checkRequest();
+      return;
+    }
     this.newOffer();
   }
 
@@ -210,17 +311,20 @@ export struct PairingPanel {
             $r('app.string.pair_declined', isolate(this.declinedName)),
             this.answersOnly ? $r('app.string.pair_not_added_body') : $r('app.string.pair_declined_body'),
             !this.answersOnly)
+        } else if (!this.answersOnly && this.cloud.length > 0 && !this.usesCode) {
+          this.cloudBody()
         } else if (!this.answersOnly) {
           this.offerBody()
         }
 
-        Button($r('app.string.done'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.done'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'pairDone',
+          onTap: () => this.onDone()
+        })
           .width('100%')
-          .onClick(() => this.onDone())
-          .id('pairDone')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -229,6 +333,69 @@ export struct PairingPanel {
     .width('100%')
     .height('100%')
     .align(Alignment.Top)
+  }
+
+  /**
+   * Through your own cloud (design/sync.md, provisional): the provider named, three steps, and the
+   * code as a choice for the same Wi-Fi. The new device's request comes in here (checkRequest).
+   */
+  @Builder
+  cloudBody() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.sync_add_cloud_title', providerName(this.cloud)))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .id('addDeviceCloudTitle')
+      Text($r('app.string.sync_add_cloud_line', providerName(this.cloud)))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      this.cloudStep(1, $r('app.string.sync_add_cloud_step1', providerName(this.cloud)),
+        $r('app.string.sync_add_cloud_step1_body'))
+      this.cloudStep(2, $r('app.string.sync_add_cloud_step2'),
+        $r('app.string.sync_add_cloud_step2_body', providerName(this.cloud)))
+      this.cloudStep(3, $r('app.string.sync_add_cloud_step3'), $r('app.string.sync_add_cloud_step3_body'))
+      InkButton({
+        label: $r('app.string.sync_add_cloud_same_wifi'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'addDeviceSameWifi',
+        onTap: () => {
+          this.usesCode = true;
+          this.newOffer();
+        }
+      })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  cloudStep(n: number, title: Resource, body: Resource) {
+    Row({ space: Spacing.s3 }) {
+      Text(`${n}`)
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.callout)
+        .fontColor(this.c().onAccentContainer)
+        .textAlign(TextAlign.Center)
+        .width(24)
+        .height(24)
+        .borderRadius(12)
+        .backgroundColor(this.c().accentContainer)
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+        Text(body)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .accessibilityGroup(true)
   }
 
   /**
@@ -363,7 +530,7 @@ export struct PairingPanel {
         .height(QR_VP * 0.2)
         .justifyContent(FlexAlign.Center)
         .borderRadius(Radius.s)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor('#FFFFFF') // ink-content: the QR card: dark on white in every theme so a camera reads it
         .accessibilityLevel('no')
       } else {
         LoadingProgress().width(48).height(48).color(this.c().accent)
@@ -373,7 +540,7 @@ export struct PairingPanel {
     .height(QR_VP + Spacing.s8)
     .borderRadius(Radius.l)
     // A QR code needs dark on light in every theme.
-    .backgroundColor('#FFFFFF')
+    .backgroundColor('#FFFFFF') // ink-content: the QR card: dark on white in every theme so a camera reads it
     .border({ width: 1, color: this.c().outline })
     .alignSelf(ItemAlign.Center)
 
@@ -418,16 +585,15 @@ export struct PairingPanel {
           .borderRadius(Radius.m)
           .backgroundColor(this.c().surfaceSunken)
         }
-        Button(this.showWords ? $r('app.string.pair_show_qr') : $r('app.string.pair_cant_scan'))
-          .fontColor(this.c().accent)
-          .fontSize(TypeSize.subhead)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .alignSelf(ItemAlign.Center)
-          .onClick(() => {
+        InkButton({
+          label: this.showWords ? $r('app.string.pair_show_qr') : $r('app.string.pair_cant_scan'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'pairToggle',
+          onTap: () => {
             this.showWords = !this.showWords;
-          })
-          .id('pairToggle')
+          }
+        })
+          .alignSelf(ItemAlign.Center)
       }
     }
   }
@@ -503,19 +669,20 @@ export struct PairingPanel {
               .fontColor(this.c().danger)
           }
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.pair_add', isolate(this.requestName())))
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.pair_add', isolate(this.requestName())),
+              variant: InkButtonVariant.PRIMARY,
+              fill: true,
+              controlId: 'pairAdd',
+              onTap: () => this.answer(true)
+            })
               .layoutWeight(1)
-              .onClick(() => this.answer(true))
-              .id('pairAdd')
-            Button($r('app.string.pair_dont_add'))
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().accentContainer)
-              .height(Size.hitTarget)
-              .onClick(() => this.answer(false))
-              .id('pairDontAdd')
+            InkButton({
+              label: $r('app.string.pair_dont_add'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'pairDontAdd',
+              onTap: () => this.answer(false)
+            })
           }
           .width('100%')
         }
@@ -564,17 +731,18 @@ export struct PairingPanel {
 
   @Builder
   newCodeButton() {
-    Button($r('app.string.pair_new_code'))
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
-      .height(Size.hitTarget)
-      .onClick(() => this.newOffer())
-      .id('pairNewCode')
+    InkButton({
+      label: $r('app.string.pair_new_code'),
+      variant: InkButtonVariant.PRIMARY,
+      controlId: 'pairNewCode',
+      onTap: () => this.newOffer()
+    })
   }
 
   /** A new device answered, or went away: the core says so with a status change. */
   checkRequest(): void {
-    if (this.addedName.length > 0 || this.declinedName.length > 0 || (this.code.length === 0 && !this.answersOnly)) {
+    if (this.addedName.length > 0 || this.declinedName.length > 0 ||
+      (this.code.length === 0 && !this.answersOnly && this.cloud.length === 0)) {
       return;
     }
     const r = SyncCenter.pairingRequest();
@@ -782,27 +950,25 @@ export struct DiagnosticsPanel {
         .backgroundColor(this.c().surfaceRaised)
 
         Row({ space: Spacing.s3 }) {
-          Button() {
-            if (this.testing) {
-              LoadingProgress().width(24).height(24).color(this.c().accent)
-            } else {
-              Text($r('app.string.diag_test')).fontColor(this.c().accent).fontSize(TypeSize.callout)
-            }
-          }
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
-          .layoutWeight(1)
-          .enabled(!this.testing && this.view.isOn())
-          .onClick(() => this.test())
-          .id('diagTest')
-          Button($r('app.string.diag_copy'))
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().accentContainer)
-            .height(Size.hitTarget)
+          // While the test runs the button says so and waits, as on Android.
+          InkButton({
+            label: this.testing ? $r('app.string.diag_testing') : $r('app.string.diag_test'),
+            variant: InkButtonVariant.SECONDARY,
+            available: !this.testing && this.view.isOn(),
+            fill: true,
+            controlId: 'diagTest',
+            onTap: () => this.test()
+          })
             .layoutWeight(1)
-            .onClick(() => copyText(diagnosticsText(this.view, this.devices, this.core, readAppVersion()),
-              $r('app.string.diag_copied')))
-            .id('diagCopy')
+          InkButton({
+            label: $r('app.string.diag_copy'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'diagCopy',
+            onTap: () => copyText(diagnosticsText(this.view, this.devices, this.core, readAppVersion()),
+              $r('app.string.diag_copied'))
+          })
+            .layoutWeight(1)
         }
         .width('100%')
       }

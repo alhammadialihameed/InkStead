@@ -3,7 +3,6 @@
 import { RecordingEvent, RecordingInfo, ReplayMode, ReplaySettings } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { formatDateTime } from '../common/Format';
-import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -11,7 +10,16 @@ import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 import { inkMenu } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkPlayButton,
+  InkSelection,
+  InkSkipButton,
+  InkSlider,
+  InkSwitch,
+  InkToolbarButton
+} from 'inkdesign';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -160,6 +168,7 @@ export struct AudioPanel {
     .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(rec.id === this.selectedRec ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), rec.id === this.selectedRec))
     .id(`recording-${rec.id}`)
     .onClick(() => this.onSelect(rec.id))
   }
@@ -189,30 +198,38 @@ export struct AudioPanel {
 
       // Transport: back, play/pause, forward (the skip step, 15 s unless changed), speed.
       Row({ space: Spacing.s2 }) {
-        this.skipButton(IconPaths.restore, $r('app.string.aud_back_s', this.skipMs / 1000), -this.skipMs, 'back15')
-        this.roundButton(this.playing ? IconPaths.pause : IconPaths.play,
-          this.playing ? $r('app.string.audio_pause') : $r('app.string.audio_play'), 'toggle', () => this.onTogglePlay())
-        this.skipButton(IconPaths.skipForward, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
-        Button(speedLabel(this.speed))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(Size.hitTarget)
-          .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .id('speedButton')
+        this.skipButton(true, $r('app.string.aud_back_s', this.skipMs / 1000), -this.skipMs, 'back15')
+        InkPlayButton({
+          playing: this.playing,
+          playLabel: $r('app.string.audio_play'),
+          pauseLabel: $r('app.string.audio_pause'),
+          controlId: 'toggle',
+          onPlay: () => this.onTogglePlay()
+        })
+        this.skipButton(false, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
+        InkButton({
+          label: speedLabel(this.speed),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'speedButton'
+        })
           .bindMenu(this.speedMenu(), inkMenu())
       }
       .width('100%')
 
       // Timeline with a marker per bookmark, and the position readout.
-      Slider({ value: this.sliderValue(), min: 0, max: Math.max(1, this.durationMs), step: 100 })
-        .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .onChange((v: number) => {
+      InkSlider({
+        value: this.sliderValue(),
+        min: 0,
+        max: Math.max(1, this.durationMs),
+        step: 100,
+        label: $r('app.string.audio_position'),
+        onValue: (v: number) => {
           this.onSeek(v);
-        })
+        }
+      })
+        .layoutWeight(1)
+        // Phase 5 RTL (Ali 2026-11-27): a media timeline runs left to right in every language.
+        .direction(Direction.Ltr)
       Row() {
         Text(mmss(this.positionMs))
           .fontSize(TypeSize.footnote)
@@ -223,6 +240,7 @@ export struct AudioPanel {
           .fontColor(this.c().onSurfaceMuted)
       }
       .width('100%')
+      .direction(Direction.Ltr)
 
       if (this.marks().length > 0) {
         Divider().color(this.c().outline)
@@ -251,14 +269,11 @@ export struct AudioPanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button(replayLabel(this.replay.mode))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(36)
-          .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .id('replayMode')
+        InkButton({
+          label: replayLabel(this.replay.mode),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'replayMode'
+        })
           .bindMenu(this.replayMenu(), inkMenu())
       }
       .width('100%')
@@ -312,55 +327,35 @@ export struct AudioPanel {
   }
 
   @Builder
-  skipButton(icon: string, label: Resource, delta: number, id: string) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(this.c().surface)
-    .border({ width: 1, color: this.c().outline })
-    .accessibilityText(label)
-    .id(id)
-    .onClick(() => this.onSkip(delta))
-  }
-
-  @Builder
-  roundButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onAccent, iconSize: 22 })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(this.c().accent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+  skipButton(back: boolean, label: Resource, delta: number, id: string) {
+    // The plain skip arrow with the chosen seconds on it, as on Android (one number, at every setting).
+    InkSkipButton({
+      back: back,
+      seconds: this.skipMs / 1000,
+      label: label,
+      controlId: id,
+      onSkip: () => this.onSkip(delta)
+    })
   }
 
   @Builder
   textButton(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.c().accent)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(action)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
   iconButton(icon: string, id: string, label: Resource, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      controlId: id,
+      onTap: action
+    })
   }
 
   private selected(): RecordingInfo | undefined {

@@ -53,6 +53,7 @@ import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.TransportText
 import org.inkstead.app.ui.Heading
 import org.inkstead.app.ui.PrimaryButtonText
+import org.inkstead.inkdesign.InkRadio
 
 /**
  * The first run's last step (flow 7, Choose A4): "Choose how to sync" with the four ways inline,
@@ -141,7 +142,7 @@ private fun WayCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) ink.accentContainer.copy(alpha = 0.35f) else ink.surfaceRaised)
+            .background(if (selected) ink.accentContainer else ink.surfaceRaised)
             .border(if (selected) BorderStroke(1.5.dp, ink.accent) else BorderStroke(1.dp, ink.outline), shape)
             .padding(Spacing.s4)
             .testTag("syncWay-${way.name}"),
@@ -165,7 +166,7 @@ private fun WayCard(
                 Text(methodTitle(way), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
-            RadioButton(selected = selected, onClick = null, enabled = enabled, colors = RadioButtonDefaults.colors(selectedColor = ink.accent))
+            InkRadio(selected = selected, onClick = null, enabled = enabled)
         }
         extra()
     }

@@ -173,6 +173,10 @@
       "value": "إنشاء رابط دعوة"
     },
     {
+      "name": "collab_creating_invite",
+      "value": "جارٍ إنشاء الرابط…"
+    },
+    {
       "name": "collab_copy",
       "value": "نسخ"
     },

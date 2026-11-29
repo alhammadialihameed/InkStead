@@ -13,9 +13,16 @@ private struct LibraryChrome: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     /// M9: the window this is; each window keeps its own tabs.
     @Environment(\.inksteadWindow) private var window
+    /// On the open iPhone Duo: where the hinge is (FoldLayout).
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
+    /// DOC-16: links shared to Inkstead from other apps, waiting for "Save this web page".
+    @State private var sharedPages: [String] = []
+    @State private var sharedPage: SharedPage?
+    @State private var savedShared: LibraryEntry?
 
     /// The tabs of this device (M9).
     @State private var workspace = WorkspaceModel()
@@ -115,6 +122,47 @@ private struct LibraryChrome: ViewModifier {
         )
     }
 
+    /// DOC-16: the links the share extension left. The page is fetched only on Save, or at once when the person chose
+    /// "Remember my choice" before.
+    private func takeSharedPages() {
+        // The first window takes them, once; the environment's default window is that one.
+        guard window.id == WorkspaceState.mainWindow else { return }
+        let taken = SharedWebPages.take()
+        guard !taken.isEmpty else { return }
+        sharedPages += taken
+        if sharedPage == nil { showNextSharedPage() }
+    }
+
+    private func showNextSharedPage() {
+        guard !sharedPages.isEmpty, let backend = store.backend else { return }
+        let address = sharedPages.removeFirst()
+        guard let choice = WebSaveChoice.remembered() else {
+            sharedPage = SharedPage(address: address)
+            return
+        }
+        Task { @MainActor in
+            do {
+                if choice == .note {
+                    _ = try await WebNoteSaver.save(address, backend: backend)
+                } else {
+                    _ = try await DocumentImporter.saveWebPage(address, paper: PaperSize.forLocale, readerView: false, backend: backend)
+                }
+                store.changed()
+                store.show(choice == .note ? L10n.tr("Web page saved as a note.") : L10n.tr("Web page saved as a PDF."))
+            } catch {
+                if choice == .note, WebNoteText.failure("\(error) \(error.userMessage)") == .offline {
+                    try? await WebNoteSaver.keepForLater(address, backend: backend)
+                    store.show(L10n.tr("No connection. The page is saved as a note once you're online."))
+                } else {
+                    // Asked instead: the sheet says what went wrong and offers the other way.
+                    sharedPage = SharedPage(address: address)
+                    return
+                }
+            }
+            showNextSharedPage()
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             // Hidden in UIKit, not taken out of the tree: Back and the zoom back to the tile need the
@@ -124,20 +172,28 @@ private struct LibraryChrome: ViewModifier {
                 cover.shownChanged(shown)
             }
             .environment(\.inkOpenNamespace, openNamespace)
-            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
-            .studyTimerOverlay()
+            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store).clearOfFold() }
+            .studyTimerOverlay(yieldsToBar: true)
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)
             .environment(store)
             .task {
                 store.load()
+                takeSharedPages()
                 AppLockController.shared.store = store
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
             }
+            // Flow 11: what the first run left to say, once the library is there.
+            .onChange(of: FirstRun.shared.pendingToast, initial: true) { _, message in
+                guard let message else { return }
+                FirstRun.shared.pendingToast = nil
+                store.toast = LibraryToast(message: message)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
+                    takeSharedPages()
                     store.reindex()
                     BackupScheduler.shared.runIfDue()
                 }
@@ -153,12 +209,16 @@ private struct LibraryChrome: ViewModifier {
             .encryptionPrompts(store)
             .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
-            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); store.openItemsClosed(); FocusMode.shared.isActive = false }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
                     // The zoom from the tile would also close on a swipe down,
                     // and a finger stroke down the page is one: the open items
                     // close with Back or Library only.
                     .interactiveDismissDisabled()
+                    // The open Duo: the editors take their compact form while the hinge splits the window, each
+                    // bar kept to one half (docs/design-system/folds.md, step 2).
+                    .environment(\.foldOffset, foldOffset)
+                    .environment(\.horizontalSizeClass, foldOffset == nil ? horizontalSizeClass : .compact)
                     .environment(store)
                     .studyTimerOverlay()
                     .inkThemed()
@@ -238,27 +298,39 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .importSheet(store)
+            // DOC-16 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
+            .sheet(item: $sharedPage, onDismiss: {
+                if let entry = savedShared {
+                    savedShared = nil
+                    store.open(entry)
+                }
+                showNextSharedPage()
+            }) { page in
+                WebPageImportSheet(address: page.address) { savedShared = $0 }
+                    .environment(store)
+                    .inkThemed()
+            }
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
-            .alert(
+            // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
+            .inkAlert(
                 Text("Something went wrong"),
-                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.errorMessage ?? "")
-            }
-            .alert(
+                isPresented: Binding(
+                    get: { store.errorMessage != nil && StoreErrorHosts.shared.isEmpty(for: store) },
+                    set: { if !$0 { store.errorMessage = nil } }
+                ),
+                message: Text(verbatim: store.errorMessage ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
+            .inkAlert(
                 Text(verbatim: NotebookImportL10n.tr("Notebook imported")),
                 isPresented: Binding(
                     get: { store.notebookImportSummary != nil && store.errorMessage == nil },
                     set: { if !$0 { store.notebookImportSummary = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.notebookImportSummary ?? "")
-            }
+                ),
+                message: Text(verbatim: store.notebookImportSummary ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
     }
 }
 
@@ -306,4 +378,10 @@ struct LibraryCover: Equatable {
     mutating func shownChanged(_ shown: Bool) {
         if !shown { isCovered = false }
     }
+}
+
+/// A link shared to Inkstead, for "Save this web page".
+struct SharedPage: Identifiable {
+    let id = UUID()
+    var address: String
 }

@@ -16,8 +16,7 @@ import {
   showsCover,
   smallIconTint,
   SYMBOL_NAMES,
-  symbolGlyphName,
-  withAlpha
+  symbolGlyphName
 } from '../main/ets/looks/LooksModel';
 import { normItem } from '../main/ets/core/LibraryApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
@@ -61,13 +60,6 @@ export default function looksTest() {
         expect(folderColorHex(n, false) !== undefined).assertTrue();
         expect(folderColorHex(n, true) !== undefined).assertTrue();
       });
-    });
-
-    it('tintsWithAlpha', 0, () => {
-      expect(withAlpha('#D62828', 0.15)).assertEqual('#26D62828');
-      expect(withAlpha('#1f5fbf', 1)).assertEqual('#FF1F5FBF');
-      expect(withAlpha('#123456', 0)).assertEqual('#00123456');
-      expect(withAlpha('red', 0.5)).assertEqual('red');
     });
 
     it('mapsSymbolNamesToSystemSymbols', 0, () => {

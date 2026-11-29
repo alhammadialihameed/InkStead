@@ -41,6 +41,9 @@ import org.inkstead.app.editor.CanvasColors
 import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ViewTransform
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * The whiteboard minimap (PAG-13 step 4): everything on the board and the part on screen. A tap
@@ -72,11 +75,11 @@ fun Minimap(canvas: CanvasController, transform: ViewTransform, viewW: Float, vi
         ) {
             for (s in scene.strokes()) {
                 val (x, y) = geo.toMap(s.bbox.x, s.bbox.y)
-                drawRect(ink.onSurfaceMuted.copy(alpha = 0.6f), Offset(x, y), Size(maxOf(1f, s.bbox.width * geo.scale), maxOf(1f, s.bbox.height * geo.scale)))
+                drawRect(ink.onSurfaceMuted, Offset(x, y), Size(maxOf(1f, s.bbox.width * geo.scale), maxOf(1f, s.bbox.height * geo.scale)), alpha = 0.6f)
             }
             for (o in scene.objects()) {
                 val (x, y) = geo.toMap(o.x, o.y)
-                drawRect(ink.accent.copy(alpha = 0.4f), Offset(x, y), Size(maxOf(1f, o.w * geo.scale), maxOf(1f, o.h * geo.scale)))
+                drawRect(ink.accent, Offset(x, y), Size(maxOf(1f, o.w * geo.scale), maxOf(1f, o.h * geo.scale)), alpha = 0.4f)
             }
             val v = geo.viewRect
             drawRect(ink.accent, Offset(v.x, v.y), Size(v.width, v.height), style = Stroke(width = 1.5.dp.toPx()))
@@ -103,9 +106,9 @@ fun ZoomWindowPane(
     Column(modifier.fillMaxWidth().testTag("zoomWindow")) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s2)) {
             Text(stringResource(R.string.cv_zoom_window), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-            TextButton(onClick = { canvas.setZoomWindow(latest.value.advance()) }) { Text(stringResource(R.string.cv_zoom_next)) }
-            TextButton(onClick = { canvas.setZoomWindow(latest.value.newLine()) }) { Text(stringResource(R.string.cv_zoom_new_line)) }
-            IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+            InkButton(stringResource(R.string.cv_zoom_next), { canvas.setZoomWindow(latest.value.advance()) }, style = InkButtonStyle.Quiet)
+            InkButton(stringResource(R.string.cv_zoom_new_line), { canvas.setZoomWindow(latest.value.newLine()) }, style = InkButtonStyle.Quiet)
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
         }
         Box(Modifier.fillMaxWidth().height(220.dp)) {
             AndroidView(

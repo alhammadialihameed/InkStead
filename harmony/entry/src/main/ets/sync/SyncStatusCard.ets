@@ -16,6 +16,7 @@ import { IconPaths } from '../design/IconPaths';
 import { orderedDevices, popoverRows, wayOf } from './SyncChoice';
 import { relativeTime } from './SyncText';
 import { checkSyncStop } from './SyncStopNotice';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Set by the popover's Add device: Sync and devices opens Add a device at once. */
 export const OPEN_PAIR_KEY: string = 'inkstead.syncOpenPair';
@@ -229,29 +230,29 @@ export struct SyncStatusCard {
         .accessibilityGroup(true)
       }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.sync_add_device_short'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .height(Size.hitTarget)
-          .layoutWeight(1)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.sync_add_device_short'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'syncPopoverAddDevice',
+          onTap: () => {
             this.popOpen = false;
             AppStorage.setOrCreate(OPEN_PAIR_KEY, true);
             this.onOpen();
-          })
-          .id('syncPopoverAddDevice')
-        Button($r('app.string.sync_settings_button'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .height(Size.hitTarget)
+          }
+        })
           .layoutWeight(1)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.sync_settings_button'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'syncPopoverSettings',
+          onTap: () => {
             this.popOpen = false;
             this.onOpen();
-          })
-          .id('syncPopoverSettings')
+          }
+        })
+          .layoutWeight(1)
       }
       .width('100%')
       .padding({ top: Spacing.s2 })

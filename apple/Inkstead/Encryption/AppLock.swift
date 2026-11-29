@@ -68,6 +68,21 @@ final class AppLockController {
         didSet { if capture != nil { SystemAuth.cancel() } }
     }
     /// Set by the library: a locked notebook is open in a tab.
+    /// Screens showing a secret (the recovery code): the app switcher's picture is covered while any is up, even
+    /// with the app lock off.
+    private(set) var sensitiveScreens = 0
+
+    /// A screen with a secret appeared. (Counted with methods: a didSet that sets the property again recurses
+    /// without end under @Observable.)
+    func secretShown() {
+        sensitiveScreens += 1
+    }
+
+    /// That screen went away; never below zero.
+    func secretHidden() {
+        sensitiveScreens = max(0, sensitiveScreens - 1)
+    }
+
     var lockedNotebookOpen = false {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
@@ -86,20 +101,33 @@ final class AppLockController {
 
     var covers: Bool { isLocked || isShielded }
 
-    /// Turns the lock on after one check, so nobody locks themselves out.
+    /// Turns the lock on after one check, so nobody locks themselves out; turning it off asks too.
     func setOn(_ on: Bool) async {
         if on {
             guard SystemAuth.isAvailable, await SystemAuth.check(reason: EL.tr("Turn on the app lock")) else { return }
+            save(AppLockValue(on: true, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
+        } else {
+            await change(AppLockValue(on: false, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
         }
-        save(AppLockValue(on: on, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
     }
 
-    func setAfter(_ after: AppLockAfter) {
-        save(AppLockValue(on: value.on, afterMinutes: after.rawValue, quickCapture: value.quickCapture))
+    func setAfter(_ after: AppLockAfter) async {
+        await change(AppLockValue(on: value.on, afterMinutes: after.rawValue, quickCapture: value.quickCapture))
     }
 
-    func setQuickCapture(_ on: Bool) {
-        save(AppLockValue(on: value.on, afterMinutes: value.afterMinutes, quickCapture: on))
+    func setQuickCapture(_ on: Bool) async {
+        await change(AppLockValue(on: value.on, afterMinutes: value.afterMinutes, quickCapture: on))
+    }
+
+    /// Saves `next`, after Face ID, Touch ID or the passcode when it weakens the lock (`AppLockRules.weakens`).
+    /// Without a passcode on the device there is nothing to check, and the lock can't hold anyway.
+    @discardableResult
+    func change(_ next: AppLockValue) async -> Bool {
+        if AppLockRules.weakens(from: value, to: next), SystemAuth.isAvailable {
+            guard await SystemAuth.check(reason: EL.tr("Change the app lock")) else { return false }
+        }
+        save(next)
+        return true
     }
 
     private func save(_ next: AppLockValue) {
@@ -143,7 +171,7 @@ final class AppLockController {
     }
 
     private func shieldIfNeeded() {
-        guard AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
+        guard sensitiveScreens > 0 || AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
         isShielded = true
         updateWindows()
     }
@@ -225,17 +253,25 @@ private struct AppLockCover: View {
     }
 }
 
-/// The blank screen the app switcher shows.
-private struct AppLockShield: View {
+/// The blank screen the app switcher shows (flow 8, app-switcher): the mark
+/// and the name, no titles and no pages. Also Settings › Privacy's preview.
+struct AppLockShield: View {
     @Environment(\.inkColors) private var colors
+    /// The mark, growing with the text.
+    @ScaledMetric(relativeTo: .title) private var mark: CGFloat = 72
 
     var body: some View {
         ZStack {
             colors.surface.ignoresSafeArea()
-            Image(systemName: "lock.fill")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
+            VStack(spacing: Tokens.Spacing.s3) {
+                BrandMark()
+                    .frame(height: mark)
+                Text(verbatim: "Inkstead")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "Inkstead"))
         }
     }
 }
@@ -246,6 +282,20 @@ struct AppLockScreen: View {
     let controller: AppLockController
 
     @Environment(\.inkColors) private var colors
+
+    /// "Unlock with Face ID" and its symbol; plain "Unlock" without biometry.
+    private var unlockTitle: String {
+        BiometricKey.kind == nil ? EL.tr("Unlock") : EL.tr("Unlock with \(BiometricKey.name)")
+    }
+
+    private var unlockSymbol: String {
+        switch BiometricKey.kind {
+        case .faceID: "faceid"
+        case .touchID: "touchid"
+        case .opticID: "opticid"
+        default: "lock.open"
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -261,20 +311,29 @@ struct AppLockScreen: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
-                Text(verbatim: EL.tr("Unlock with \(BiometricKey.kind == nil ? EL.tr("your passcode") : BiometricKey.name) to see your notes."))
+                Text(verbatim: EL.tr("Your notes stay hidden until you unlock."))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
-                Button {
+                InkButton(variant: .primary) {
                     Task { await controller.unlock() }
                 } label: {
-                    Text(verbatim: EL.tr("Unlock"))
+                    Label(unlockTitle, systemImage: unlockSymbol)
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.inkProminent)
                 .tint(colors.accent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("applock.unlock")
+                // Flow 8: a blank note over the lock, when quick capture is allowed.
+                if controller.capturesWhileLocked {
+                    InkButton(variant: .secondary) {
+                        KnowledgeActions.shared.request = .capture(kind: "note", via: "app")
+                    } label: {
+                        Label(EL.tr("Quick note"), systemImage: "square.and.pencil")
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
+                    }
+                    .accessibilityIdentifier("applock.quickNote")
+                }
             }
             .padding(Tokens.Spacing.s8)
             .frame(maxWidth: 400)
@@ -311,7 +370,7 @@ struct AppLockSettingsView: View {
     var body: some View {
         List {
             Section {
-                Toggle(EL.tr("Lock Inkstead"), isOn: Binding(
+                InkToggle(EL.tr("Lock Inkstead"), isOn: Binding(
                     get: { controller.value.on },
                     set: { on in Task { await controller.setOn(on) } }
                 ))
@@ -326,9 +385,9 @@ struct AppLockSettingsView: View {
             }
             if controller.value.on {
                 Section {
-                    Picker(EL.tr("Lock after"), selection: Binding(
+                    InkPicker(EL.tr("Lock after"), selection: Binding(
                         get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
-                        set: { controller.setAfter($0) }
+                        set: { after in Task { await controller.setAfter(after) } }
                     )) {
                         ForEach(AppLockAfter.allCases) { Text(verbatim: $0.title).tag($0) }
                     }
@@ -337,9 +396,9 @@ struct AppLockSettingsView: View {
                     Text(verbatim: EL.tr("How long Inkstead may be away from the screen before it locks."))
                 }
                 Section {
-                    Toggle(EL.tr("Quick capture while locked"), isOn: Binding(
+                    InkToggle(EL.tr("Quick capture while locked"), isOn: Binding(
                         get: { controller.value.quickCapture },
-                        set: { controller.setQuickCapture($0) }
+                        set: { on in Task { await controller.setQuickCapture(on) } }
                     ))
                     .accessibilityIdentifier("applock.quickCapture")
                 } footer: {

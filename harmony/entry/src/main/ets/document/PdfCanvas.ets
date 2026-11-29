@@ -5,9 +5,9 @@ import { Affine, DocHit, DocRect, FormField, Highlight, InkPoint, PenTool, Strok
 import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { ThemeColors } from '../design/Tokens';
+import { Ink, ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint, pagePaint } from '../editor/DarkPages';
-import { predictTail, rectContains, tiltToAngles, translation } from '../editor/InkGeometry';
+import { INK_BLACK_CORE, predictTail, rectContains, tiltToAngles, translation } from '../editor/InkGeometry';
 import { drawTemplate } from '../editor/TemplateRenderer';
 import { clipToPage, highlightFill, rectFromPoints, rectHit } from './DocModel';
 import { PageBox, PagePoint } from './PdfLayout';
@@ -18,6 +18,7 @@ import { FieldBox, PdfViewController } from './PdfViewController';
 import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
 import { PenPressure } from '../common/PenPressure';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkFormFieldFrame, InkPdfFormFieldLook } from 'inkdesign';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -60,7 +61,9 @@ export struct PdfCanvas {
   controller: PdfViewController = new PdfViewController();
   /** 'text', 'excerpt', a pen tool, 'eraser' or 'lasso'. */
   @Prop @Watch('onToolChange') tool: string = 'text';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
+  /** Flow 4 P1 (Ali, 26 Nov 2026): the pen a stylus writes with while reading (tool 'text'); the stylus writes in every mode. */
+  @Prop readingPen: string = 'ballpoint';
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
@@ -101,7 +104,7 @@ export struct PdfCanvas {
   private penDown: boolean = false;
   private penUpAt: number = 0;
   private points: InkPoint[] = [];
-  private style: StrokeStyle = { tool: 'ballpoint', color: '#1A1A1AFF', width: 2.2 };
+  private style: StrokeStyle = { tool: 'ballpoint', color: INK_BLACK_CORE, width: 2.2 };
   private lassoPoly: number[] = [];
   private selection: string[] = [];
   private selectionBox: DocRect | undefined = undefined;
@@ -167,20 +170,24 @@ export struct PdfCanvas {
       ForEach(this.fields, (box: FieldBox) => {
         PdfFormField({
           box: box,
-          onValue: (field: FormField, value: string) => this.onFieldValue(field, value)
+          shown: this.showFields,
+          onValue: (field: FormField, value: string) => this.onFieldValue(field, value),
+          onNext: (field: FormField) => this.focusFieldAfter(field)
         })
       }, (box: FieldBox) => box.field.id)
 
       if (this.lassoCount > 0) {
         Row() {
-          Button($r('app.string.delete'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.deleteLassoSelection())
-          Button($r('app.string.done'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.clearLasso())
+          InkButton({
+            label: $r('app.string.delete'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            onTap: () => this.deleteLassoSelection()
+          })
+          InkButton({
+            label: $r('app.string.done'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.clearLasso()
+          })
         }
         .borderRadius(999)
         .backgroundColor(this.c().surfaceRaised)
@@ -331,7 +338,7 @@ export struct PdfCanvas {
     colors: ThemeColors): void {
     ctx.save();
     ctx.setTransform(k, 0, 0, k, vx, vy);
-    ctx.fillStyle = '#202020';
+    ctx.fillStyle = '#202020'; // ink-content: the text of a stub PDF page, as printed
     ctx.textBaseline = 'top';
     for (const run of runs) {
       if (run.rects.length === 0) {
@@ -578,10 +585,20 @@ export struct PdfCanvas {
 
   // Form fields (DOC-15)
 
+  /** Next on the keyboard: the field after this one on the page, in the form's order. */
+  private focusFieldAfter(field: FormField): void {
+    const i = this.fields.findIndex((b: FieldBox) => b.field.id === field.id);
+    const next = i >= 0 && i + 1 < this.fields.length ? this.fields[i + 1] : undefined;
+    if (next !== undefined) {
+      focusControl.requestFocus(pdfFieldId(next.field));
+    }
+  }
+
   updateFields(): void {
     const s = this.session();
     const l = this.controller.layout;
-    if (s === undefined || !this.showFields || l.viewW <= 0) {
+    // Highlight fields only draws the edges; the fields stay fillable either way (pdf-form-field.json).
+    if (s === undefined || l.viewW <= 0) {
       if (this.fields.length > 0) {
         this.fields = [];
       }
@@ -697,7 +714,9 @@ export struct PdfCanvas {
     this.penDown = isPen;
     this.drawStartNs = event.timestamp;
     this.points = [];
-    switch (this.tool) {
+    // A stylus writes even while reading; a finger selects text there.
+    const tool = isPen && this.tool === 'text' ? this.readingPen : this.tool;
+    switch (tool) {
       case 'text': {
         this.clearTextSelection(false);
         const runs = this.session()?.pageText(hit.page) ?? [];
@@ -741,7 +760,7 @@ export struct PdfCanvas {
       default:
         this.mode = Mode.Ink;
         this.session()?.strokes(hit.page);
-        this.style = { tool: this.tool as PenTool, color: this.color, width: this.penWidth };
+        this.style = { tool: tool as PenTool, color: this.color, width: this.penWidth };
         this.points.push(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure));
         break;
     }
@@ -1189,12 +1208,26 @@ export struct PdfCanvas {
   }
 }
 
-/** One AcroForm field over the page: text input, checkbox or radio button (DOC-15). */
+/** The id of a form field's control, for Next and tests. */
+export function pdfFieldId(field: FormField): string {
+  return `pdfField-${field.id}`;
+}
+
+/**
+ * One AcroForm field over the page: text input, checkbox or radio button (DOC-15). It keeps the
+ * PDF's box and a font size from it; InkFormFieldFrame draws the lasso edge while Highlight fields
+ * is on and the doubled edge with its ring on the field you are in (pdf-form-field.json). The
+ * check, the dot and the caret are in the element's mark and caret colors.
+ */
 @Component
 struct PdfFormField {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @ObjectLink box: FieldBox;
+  @Prop shown: boolean = true;
+  @State private focused: boolean = false;
   onValue: (field: FormField, value: string) => void = () => {
+  };
+  onNext: (field: FormField) => void = () => {
   };
   @State private text: string = '';
 
@@ -1204,50 +1237,81 @@ struct PdfFormField {
 
   build() {
     Stack() {
-      if (this.box.field.kind === 'checkbox') {
-        Checkbox({ name: this.box.field.id, group: '' })
-          .select(this.box.field.value === 'true' || this.box.field.value === 'Yes' || this.box.field.value === 'On')
-          .width(this.box.height)
-          .height(this.box.height)
-          .enabled(!this.box.field.readOnly)
-          .onChange((on: boolean) => this.onValue(this.box.field, on ? 'true' : 'false'))
-      } else if (this.box.field.kind === 'radio') {
-        Radio({ value: this.optionValue(), group: this.box.field.name })
-          .checked(this.box.field.value.length > 0 && this.box.field.value === this.optionValue())
-          .width(this.box.height)
-          .height(this.box.height)
-          .enabled(!this.box.field.readOnly)
-          .onChange((checked: boolean) => {
-            if (checked) {
-              this.onValue(this.box.field, this.optionValue());
-            }
-          })
-      } else {
-        TextInput({ text: this.text })
-          .editMenuOptions(aiTextMenu())
-          .width('100%')
-          .height('100%')
-          .fontSize(this.box.fontSize)
-          .padding({ left: 2, right: 2, top: 0, bottom: 0 })
-          .borderRadius(2)
-          .backgroundColor('#260068FF')
-          .enabled(!this.box.field.readOnly)
-          .onChange((value: string) => {
-            this.text = value;
-          })
-          .onSubmit(() => this.onValue(this.box.field, this.text))
-          .onEditChange((editing: boolean) => {
-            if (!editing && this.text !== this.box.field.value) {
+      InkFormFieldFrame({ focused: this.focused, shown: this.shown }) {
+        if (this.box.field.kind === 'checkbox') {
+          Checkbox({ name: this.box.field.id, group: '' })
+            .select(this.box.field.value === 'true' || this.box.field.value === 'Yes' || this.box.field.value === 'On')
+            .selectedColor(this.look().mark)
+            .width(this.box.height)
+            .height(this.box.height)
+            .enabled(!this.box.field.readOnly)
+            .onFocus(() => {
+              this.focused = true;
+            })
+            .onBlur(() => {
+              this.focused = false;
+            })
+            .onChange((on: boolean) => this.onValue(this.box.field, on ? 'true' : 'false'))
+            .id(pdfFieldId(this.box.field))
+        } else if (this.box.field.kind === 'radio') {
+          Radio({ value: this.optionValue(), group: this.box.field.name })
+            .checked(this.box.field.value.length > 0 && this.box.field.value === this.optionValue())
+            .radioStyle({ checkedBackgroundColor: this.look().mark })
+            .width(this.box.height)
+            .height(this.box.height)
+            .enabled(!this.box.field.readOnly)
+            .onFocus(() => {
+              this.focused = true;
+            })
+            .onBlur(() => {
+              this.focused = false;
+            })
+            .onChange((checked: boolean) => {
+              if (checked) {
+                this.onValue(this.box.field, this.optionValue());
+              }
+            })
+            .id(pdfFieldId(this.box.field))
+        } else {
+          TextInput({ text: this.text })
+            .editMenuOptions(aiTextMenu())
+            .width('100%')
+            .height('100%')
+            .fontSize(this.box.fontSize)
+            // The typed text sits on the PDF's white paper, not on the app's surface: the palette's
+            // black in every theme (as Android), since the core gives no field text color.
+            .fontColor(Ink.inkBlack)
+            .caretColor(this.look().caret)
+            .padding({ left: 2, right: 2, top: 0, bottom: 0 })
+            .borderRadius(2)
+            .backgroundColor(Color.Transparent)
+            .enabled(!this.box.field.readOnly)
+            .enterKeyType(EnterKeyType.Next)
+            .onChange((value: string) => {
+              this.text = value;
+            })
+            .onSubmit(() => {
               this.onValue(this.box.field, this.text);
-            }
-          })
+              this.onNext(this.box.field);
+            })
+            .onEditChange((editing: boolean) => {
+              this.focused = editing;
+              if (!editing && this.text !== this.box.field.value) {
+                this.onValue(this.box.field, this.text);
+              }
+            })
+            .id(pdfFieldId(this.box.field))
+        }
       }
     }
     .position({ x: this.box.x, y: this.box.y })
     .width(this.box.width)
     .height(this.box.height)
-    .backgroundColor(this.box.field.kind === 'text' ? Color.Transparent : '#1A0068FF')
     .accessibilityText(this.box.field.name)
+  }
+
+  private look(): InkPdfFormFieldLook {
+    return InkPdfFormFieldLook.of(inkColors(this.colorMode));
   }
 
   /** The export value of this radio button: the first option, else the field id. */

@@ -100,6 +100,8 @@ pub(crate) struct Engine {
     lib: Weak<Library>,
     pub(crate) data_dir: PathBuf,
     pub(crate) cfg: RwLock<SyncConfig>,
+    /// Saves of `cfg` one at a time and in order, without holding `cfg` while the keystore is called.
+    save_lock: Mutex<()>,
     pub(crate) api: Api,
     pub(crate) cache: Arc<Cache>,
     wake: Arc<Notify>,
@@ -148,6 +150,7 @@ impl Engine {
             lib: Arc::downgrade(lib),
             data_dir,
             cfg: RwLock::new(cfg),
+            save_lock: Mutex::new(()),
             api,
             cache: Arc::clone(&lib.cache),
             wake: Arc::new(Notify::new()),
@@ -198,10 +201,16 @@ impl Engine {
         self.cfg.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Changes the config and saves it. The save (which calls the app's keystore) runs on a copy, after `cfg` is
+    /// released, so readers never wait on the keystore; `save_lock` keeps two saves from landing out of order.
     pub(crate) fn update_config(&self, f: impl FnOnce(&mut SyncConfig)) -> Result<()> {
-        let mut cfg = self.cfg.write().unwrap_or_else(|e| e.into_inner());
-        f(&mut cfg);
-        cfg.save(&self.data_dir)
+        let _saving = self.save_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let snapshot = {
+            let mut cfg = self.cfg.write().unwrap_or_else(|e| e.into_inner());
+            f(&mut cfg);
+            cfg.clone()
+        };
+        snapshot.save(&self.data_dir)
     }
 
     // Control from the app.

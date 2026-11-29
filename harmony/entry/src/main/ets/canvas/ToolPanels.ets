@@ -12,8 +12,8 @@ import { shapeNewKinds, shapePanelGroups } from './CanvasBridge';
 import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
-import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
-import { InkSwitch } from 'inkdesign';
+import { laserColor, TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
+import { InkButton, InkButtonVariant, InkSelection, InkSlider, InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
 // surface, l radius, outline border, md shadow). Each edits the editor's ToolSettings in place and
@@ -64,7 +64,7 @@ export struct ShapePanel {
           .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
-          .border({ width: 1, color: this.c().outline })
+          .border(InkSelection.controlEdge(this.c(), this.isKind(this.v, 'auto')))
           .onClick(() => this.set(() => {
             this.settings.shapeKind = 'auto';
           }))
@@ -93,6 +93,7 @@ export struct ShapePanel {
                 .height(Size.hitTarget)
                 .borderRadius(Radius.m)
                 .backgroundColor(this.isKind(this.v, kind) ? this.c().accentContainer : Color.Transparent)
+                .border(InkSelection.edge(this.c(), this.isKind(this.v, kind)))
                 .accessibilityText(this.shapeName(kind))
                 .accessibilityDescription(this.newMark(kind))
                 .onClick(() => this.set(() => {
@@ -121,7 +122,7 @@ export struct ShapePanel {
           .height(Size.hitTarget)
           .borderRadius(Radius.full)
           .border({ width: this.fillIs(this.v, '') ? 2 : 1,
-            color: this.fillIs(this.v, '') ? this.c().accent : this.c().outline })
+            color: this.fillIs(this.v, '') ? this.c().accent : this.c().outlineStrong })
           .accessibilityText($r('app.string.shape_no_fill'))
           .onClick(() => this.set(() => {
             this.settings.shapeFill = '';
@@ -180,7 +181,7 @@ export struct ShapePanel {
     .width(PANEL_W)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('shapePanel')
   }
@@ -215,7 +216,7 @@ export struct ShapePanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.headsIs(this.v, heads) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.headsIs(this.v, heads)))
       .onClick(() => this.set(() => {
         this.settings.heads = heads;
       }))
@@ -367,7 +368,7 @@ export struct TapePanel {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.patternIs(this.v, p) ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.patternIs(this.v, p)))
             .onClick(() => this.set(() => {
               this.settings.tapePattern = p;
             }))
@@ -379,13 +380,18 @@ export struct TapePanel {
         Text($r('app.string.tape_width'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        Slider({ value: TAPE_WIDTHS_MM.indexOf(this.settings.tapeWidthMm), min: 0, max: TAPE_WIDTHS_MM.length - 1,
-          step: 1 })
-          .layoutWeight(1)
-          .selectedColor(this.c().accent)
-          .onChange((i: number) => this.set(() => {
+        InkSlider({
+          value: TAPE_WIDTHS_MM.indexOf(this.settings.tapeWidthMm),
+          min: 0,
+          max: TAPE_WIDTHS_MM.length - 1,
+          step: 1,
+          stops: true,
+          label: $r('app.string.tape_width'),
+          onValue: (i: number) => this.set(() => {
             this.settings.tapeWidthMm = TAPE_WIDTHS_MM[Math.round(i)];
-          }))
+          })
+        })
+          .layoutWeight(1)
         Text(this.widthText(this.v))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurface)
@@ -409,18 +415,16 @@ export struct TapePanel {
       .width('100%')
 
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.tape_show_all'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => this.onShowAll(true))
-        Button($r('app.string.tape_hide_all'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => this.onShowAll(false))
+        InkButton({
+          label: $r('app.string.tape_show_all'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onShowAll(true)
+        })
+        InkButton({
+          label: $r('app.string.tape_hide_all'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onShowAll(false)
+        })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -428,7 +432,7 @@ export struct TapePanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('tapePanel')
   }
@@ -525,7 +529,7 @@ export struct LaserPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('laserPanel')
   }
@@ -540,19 +544,9 @@ export struct LaserPanel {
     return v >= 0 && this.settings.laserColor === name;
   }
 
+  /** The laser's own colors (PEN-23), as the canvas draws them on a light page. */
   private swatch(name: string): string {
-    switch (name) {
-      case 'green':
-        return '#1E9E50';
-      case 'blue':
-        return '#1F6FE0';
-      case 'yellow':
-        return '#FFD400';
-      case 'white':
-        return '#FFFFFF';
-      default:
-        return '#E5252A';
-    }
+    return laserColor(name, false);
   }
 
   private c(): ThemeColors {
@@ -569,6 +563,8 @@ export struct MoreToolsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   settings: ToolSettings = new ToolSettings();
   @Prop tool: string = '';
+  /** Pens the phone's tray had no room for (HDS sizes), shown first. */
+  @Prop trayHidden: string[] = [];
   @Prop pageW: number = 595.28;
   @Prop pageH: number = 841.89;
   onPick: (tool: string) => void = () => {
@@ -578,13 +574,52 @@ export struct MoreToolsPanel {
   };
   onMirror: (axis: MirrorAxis | undefined) => void = () => {
   };
+  /** The zoom window (PEN-26) on or off. */
+  onZoomWindow: (on: boolean) => void = () => {
+  };
   onChanged: () => void = () => {
   };
   @State private v: number = 0;
 
+  /** A tool as the panel's tiles show it; a tap picks it. */
+  @Builder
+  toolTile(t: string) {
+    Column({ space: 2 }) {
+      InkIcon({ path: toolIcon(t), color: this.tool === t ? this.c().onAccentContainer : this.c().onSurface })
+      Text(toolLabel(t))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .justifyContent(FlexAlign.Center)
+    .width('100%')
+    .height(Size.hitTarget + 16)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.tool === t))
+    .id(`tool-${t}`)
+    .onClick(() => this.onPick(t))
+  }
+
   build() {
     Column({ space: Spacing.s3 }) {
       PanelTitle({ title: $r('app.string.tool_more_tools') })
+      if (this.trayHidden.length > 0) {
+        Grid() {
+          ForEach(this.trayHidden, (t: string) => {
+            GridItem() {
+              this.toolTile(t)
+            }
+          }, (t: string) => t)
+        }
+        .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
+        .rowsGap(Spacing.s1)
+        .height((Size.hitTarget + 16) * Math.ceil(this.trayHidden.length / 5) + Spacing.s1 *
+          (Math.ceil(this.trayHidden.length / 5) - 1))
+        .width('100%')
+        .id('moreTrayTools')
+      }
       Grid() {
         ForEach(['tape', 'laser', 'connector', 'measure', 'space'], (t: string) => {
           GridItem() {
@@ -601,6 +636,7 @@ export struct MoreToolsPanel {
             .height(Size.hitTarget + 16)
             .borderRadius(Radius.m)
             .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
+            .border(InkSelection.edge(this.c(), this.tool === t))
             .id(`tool-${t}`)
             .onClick(() => this.onPick(t))
           }
@@ -630,6 +666,19 @@ export struct MoreToolsPanel {
       }
 
       Row() {
+        Text($r('app.string.zoom_window'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        InkSwitch({
+          isOn: this.settings.zoomWindow,
+          label: $r('app.string.zoom_window'),
+          controlId: 'zoomWindowSwitch',
+          onToggle: (on: boolean) => this.onZoomWindow(on)
+        })
+      }
+      .width('100%')
+      Row() {
         Text($r('app.string.measure_inches'))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
@@ -658,7 +707,7 @@ export struct MoreToolsPanel {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.scaleIs(this.v, k) ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.scaleIs(this.v, k)))
             .onClick(() => this.set(() => {
               this.settings.rulerScale = k;
             }))
@@ -671,7 +720,7 @@ export struct MoreToolsPanel {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('moreToolsPanel')
   }
@@ -687,7 +736,7 @@ export struct MoreToolsPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.rulerIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.rulerIs(this.v, kind)))
       .onClick(() => {
         this.onRuler(this.rulerIs(this.v, kind) ? '' : kind);
         this.v++;
@@ -705,7 +754,7 @@ export struct MoreToolsPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.mirrorIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
-      .border({ width: 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.mirrorIs(this.v, kind)))
       .onClick(() => {
         const axis: MirrorAxis | undefined = kind.length === 0 ? undefined :
           { kind: kind, x: this.pageW / 2, y: this.pageH / 2, angleDeg: 0 };

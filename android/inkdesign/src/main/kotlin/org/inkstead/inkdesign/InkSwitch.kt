@@ -81,6 +81,8 @@ fun InkSwitchRow(
     modifier: Modifier = Modifier,
     hint: String? = null,
     enabled: Boolean = true,
+    /** A line under the hint that is part of the row, such as where the setting applies ("This device"). */
+    below: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val haptics = LocalHapticFeedback.current
@@ -122,6 +124,7 @@ fun InkSwitchRow(
                     color = if (enabled) SwitchTokens.hint(ink) else SwitchTokens.labelDisabled(ink),
                 )
             }
+            below?.invoke()
         }
         // The row is the control; the switch only shows its state.
         Switch(

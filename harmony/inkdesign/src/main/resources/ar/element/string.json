@@ -87,6 +87,118 @@
     {
       "name": "ink_font_remove",
       "value": "إزالة"
+    },
+    {
+      "name": "ink_section_expanded",
+      "value": "موسّع"
+    },
+    {
+      "name": "ink_section_folded",
+      "value": "مطوي"
+    },
+    {
+      "name": "ink_find_previous",
+      "value": "التطابق السابق"
+    },
+    {
+      "name": "ink_find_next",
+      "value": "التطابق التالي"
+    },
+    {
+      "name": "ink_find_done",
+      "value": "تم"
+    },
+    {
+      "name": "ink_toolbar_back",
+      "value": "رجوع"
+    },
+    {
+      "name": "ink_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "ink_tip",
+      "value": "تلميح"
+    },
+    {
+      "name": "ink_tip_got_it",
+      "value": "فهمت"
+    },
+    {
+      "name": "ink_reminder_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "ink_reminder_done",
+      "value": "تم"
+    },
+    {
+      "name": "ink_consent_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "ink_step",
+      "value": "الخطوة %d من %d"
+    },
+    {
+      "name": "ink_step_current",
+      "value": "الحالية"
+    },
+    {
+      "name": "ink_step_done",
+      "value": "تمت"
+    },
+    {
+      "name": "ink_sync",
+      "value": "المزامنة"
+    },
+    {
+      "name": "ink_reminder",
+      "value": "تذكير"
+    },
+    {
+      "name": "ink_tile_new",
+      "value": "جديد"
+    },
+    {
+      "name": "ink_trash_restore",
+      "value": "استعادة"
+    },
+    {
+      "name": "ink_trash_delete",
+      "value": "حذف نهائي"
+    },
+    {
+      "name": "ink_version_current",
+      "value": "الحالي"
+    },
+    {
+      "name": "ink_width",
+      "value": "العرض"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s مليمتر"
+    },
+    {
+      "name": "ink_tray_collapse",
+      "value": "طي لوحة الأقلام"
+    },
+    {
+      "name": "ink_tray_open",
+      "value": "فتح لوحة الأقلام"
+    },
+    {
+      "name": "ink_quick_palette",
+      "value": "اللوحة السريعة"
+    },
+    {
+      "name": "ink_locked",
+      "value": "مقفل"
+    },
+    {
+      "name": "ink_zoom_area",
+      "value": "نافذة التكبير، مساحة الكتابة"
     }
   ]
 }

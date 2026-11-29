@@ -38,19 +38,17 @@ struct JoinFromCloudView: View {
                 if let waiting = flow.waiting {
                     JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
                 } else {
-                    LibrarySwitchProgress()
+                    LibrarySwitchProgress(isCancelling: flow.isCancelled) { flow.cancelJoin() }
                 }
             }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
-        .alert(
+        .inkAlert(
             Text("Joining did not work"),
-            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: flow.failure ?? "")
-        }
+            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil } }),
+            message: Text(verbatim: flow.failure ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
     }
 
     private var header: some View {
@@ -69,7 +67,7 @@ struct JoinFromCloudView: View {
     private var providers: some View {
         VStack(spacing: Tokens.Spacing.s3) {
             ForEach(CloudService.allCases) { service in
-                Button {
+                InkTapArea {
                     start(service)
                 } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
@@ -77,7 +75,7 @@ struct JoinFromCloudView: View {
                             verbatimTitle: service.name,
                             verbatimDetail: !service.isConfigured ? service.unavailableText
                                 : service.isFolder ? L10n.tr("Uses the iCloud account on this device") : L10n.tr("Sign in with your browser"),
-                            systemImage: service.transport.systemImage
+                            systemImage: service.transport.symbol
                         )
                         Spacer(minLength: Tokens.Spacing.s2)
                         if signingIn == service { ProgressView() }
@@ -86,7 +84,6 @@ struct JoinFromCloudView: View {
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
                 .disabled(!service.isConfigured || signingIn != nil || flow.isRunning)
                 .accessibilityIdentifier("sync.joinCloud.\(service.rawValue)")
             }
@@ -97,7 +94,7 @@ struct JoinFromCloudView: View {
                     SyncOptionRow(
                         verbatimTitle: L10n.tr("WebDAV or Nextcloud"),
                         verbatimDetail: L10n.tr("Your own server"),
-                        systemImage: SyncTransport.webDav.systemImage
+                        systemImage: SyncTransport.webDav.symbol
                     )
                     Spacer(minLength: Tokens.Spacing.s2)
                     Image(systemName: "chevron.forward")

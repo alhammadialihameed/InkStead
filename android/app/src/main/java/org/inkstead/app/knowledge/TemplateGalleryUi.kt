@@ -2,6 +2,8 @@
 
 package org.inkstead.app.knowledge
 
+import androidx.compose.ui.draw.alpha
+import org.inkstead.inkdesign.TemplateTileTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -74,6 +76,9 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSwitch
 
 /** A template in the gallery; [item] is null for Blank. */
 class GalleryTemplate(val item: LibraryItem?, val source: String, val category: String?)
@@ -205,22 +210,17 @@ fun NewNoteGallery(
                                     .heightIn(min = 44.dp)
                                     .testTag("galleryDefault"),
                             ) {
-                                Switch(
+                                InkSwitch(
                                     checked = makeDefault,
                                     onCheckedChange = null,
-                                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                                 )
                                 Text(stringResource(R.string.f3_gallery_default), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                             }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
-                        OutlinedButton(onClick = onDismiss, modifier = Modifier.testTag("galleryCancel")) { Text(stringResource(R.string.cancel)) }
-                        Button(
-                            onClick = { onUse(current.item, makeDefault) },
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.testTag("galleryUse"),
-                        ) { Text(stringResource(R.string.f3_gallery_use)) }
+                        InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("galleryCancel"))
+                        InkButton(stringResource(R.string.f3_gallery_use), { onUse(current.item, makeDefault) }, modifier = Modifier.testTag("galleryUse"))
                     }
                 }
             }
@@ -237,7 +237,8 @@ private fun CategoryChip(text: String, selected: Boolean, tag: String, onClick: 
         modifier = Modifier
             .heightIn(min = 32.dp)
             .background(if (selected) ink.accentContainer else ink.surfaceRaised, shape)
-            .border(1.dp, if (selected) ink.accentContainer else ink.outline, shape)
+            // Phase 5 (M3 sizes, 5.5): selected keeps an edge, the accent one (the fill alone is 1.2:1).
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) org.inkstead.inkdesign.TagChipTokens.selectedEdge(ink) else ink.outline, shape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp)
             .testTag(tag),
@@ -289,7 +290,7 @@ private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> U
 @Composable
 private fun MiniPreview(lines: List<PreviewLine>) {
     val ink = LocalInkColors.current
-    val bar = ink.onSurfaceMuted.copy(alpha = 0.35f)
+    val bar = TemplateTileTokens.cardLine(ink)
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxSize()) {
         lines.forEach { l ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -299,15 +300,17 @@ private fun MiniPreview(lines: List<PreviewLine>) {
                     PreviewLine.Kind.Quote -> Box(Modifier.width(2.dp).height(8.dp).background(ink.accent))
                     else -> Unit
                 }
-                val color = when (l.kind) {
-                    PreviewLine.Kind.Heading -> ink.onSurface.copy(alpha = 0.7f)
-                    PreviewLine.Kind.Quote -> ink.accent.copy(alpha = 0.35f)
-                    PreviewLine.Kind.Table -> ink.accentContainer
-                    else -> bar
+                // Bars are their color faded: headings stronger, quotes and the rest light.
+                val (color, fade) = when (l.kind) {
+                    PreviewLine.Kind.Heading -> TemplateTileTokens.cardTitle(ink) to 0.7f
+                    PreviewLine.Kind.Quote -> TemplateTileTokens.ring(ink) to 0.35f
+                    PreviewLine.Kind.Table -> TemplateTileTokens.selectedFill(ink) to 1f
+                    else -> bar to 0.35f
                 }
                 Box(
                     Modifier
                         .fillMaxWidth(l.width)
+                        .alpha(fade)
                         .height(if (l.kind == PreviewLine.Kind.Heading) 5.dp else if (l.kind == PreviewLine.Kind.Table) 7.dp else 3.dp)
                         .background(color, RoundedCornerShape(2.dp)),
                 )
@@ -327,7 +330,7 @@ private fun SourcePanel(t: GalleryTemplate, templatesFolder: String, modifier: M
     val text = remember(t, accent, accentBg) { markedSource(t.source, accent, accentBg) }
     Column(
         modifier
-            .background(ink.surfaceSunken.copy(alpha = 0.6f))
+            .background(TemplateTileTokens.card(ink))
             .padding(Spacing.s4)
             .testTag("gallerySource"),
         verticalArrangement = Arrangement.spacedBy(Spacing.s3),

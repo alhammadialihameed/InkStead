@@ -106,10 +106,11 @@ fun SettingsSectionHeader(title: String, scope: SettingScope? = null, modifier: 
 
 /** A setting's name with, under it, an optional line that explains it and where the setting lives. */
 @Composable
-fun SettingTitle(title: String, modifier: Modifier = Modifier, detail: String? = null, scope: SettingScope? = null) {
+fun SettingTitle(title: String, modifier: Modifier = Modifier, detail: String? = null, scope: SettingScope? = null, enabled: Boolean = true) {
     val ink = LocalInkColors.current
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = ink.onSurface)
+        // Off reads in the muted color (no opacity, flow 8).
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = if (enabled) ink.onSurface else ink.onSurfaceMuted)
         if (detail != null) {
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp))
         }
@@ -137,6 +138,43 @@ fun SettingsGroupList(
         if (query.isNotBlank()) {
             SettingsSearchResults(query, onPick)
         } else {
+            if (selected == null) {
+                // The phone's list (flow 8): four groups on raised cards, each row with a round accent tile and no chevron.
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = Modifier.padding(top = Spacing.s3)) {
+                    PHONE_BLOCKS.forEach { block ->
+                        androidx.compose.material3.Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                            Column {
+                                block.forEachIndexed { i, group ->
+                                    if (i > 0) androidx.compose.material3.HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 64.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(role = Role.Button) { onSelect(group) }
+                                            .heightIn(min = 56.dp)
+                                            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                            .testTag("settingsGroup-${group.name}"),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(32.dp).background(ink.accent, androidx.compose.foundation.shape.CircleShape)) {
+                                            Icon(painterResource(group.icon), contentDescription = null, tint = ink.onAccent, modifier = Modifier.size(18.dp))
+                                        }
+                                        Text(
+                                            stringResource(group.title),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = ink.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                return@Column
+            }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp), modifier = Modifier.padding(top = Spacing.s3)) {
                 SettingsGroup.entries.forEach { group ->
                     val on = selected == group
@@ -178,6 +216,14 @@ fun SettingsGroupList(
         }
     }
 }
+
+/** The phone's four blocks of groups, as the design groups them. */
+private val PHONE_BLOCKS = listOf(
+    listOf(SettingsGroup.General, SettingsGroup.Appearance, SettingsGroup.Pen, SettingsGroup.Toolbar, SettingsGroup.Gestures),
+    listOf(SettingsGroup.Markdown, SettingsGroup.Documents, SettingsGroup.Audio, SettingsGroup.Study),
+    listOf(SettingsGroup.Sync, SettingsGroup.Backup, SettingsGroup.Privacy),
+    listOf(SettingsGroup.Accessibility, SettingsGroup.About),
+)
 
 /** A row that points somewhere else: another group, a screen, or the system's settings. */
 @Composable

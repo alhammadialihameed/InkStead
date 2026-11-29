@@ -14,37 +14,41 @@ struct HandoffBanner: View {
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: "arrow.turn.down.right")
+                // It points to where the note opens, so it turns with the reading direction (UI-08).
+                .flipsForRightToLeftLayoutDirection(true)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccentContainer)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(colors.accentContainer))
                 .accessibilityHidden(true)
-            Button(action: onContinue) {
+            InkTapArea(action: onContinue) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: L10n.tr("Continue in \(LibraryPath.stem(handoff.path))"))
+                    Text("Continue where you left off.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: L10n.tr("From \(handoff.deviceName), \(SyncTime.relative(handoff.at, now: context.date))"))
+                        // The note's and the device's names isolated, so either script keeps its punctuation (UI-08).
+                        Text(verbatim: HandoffBanner.detail(handoff, now: context.date, name: PlacesBidi.name))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("handoff.continue")
-            Button(action: onDismiss) {
+            InkButton("Open", variant: .quiet, action: onContinue)
+                .fixedSize()
+                .accessibilityIdentifier("handoff.open")
+            InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text("Dismiss"))
         }
         .padding(.leading, Tokens.Spacing.s3)
@@ -62,6 +66,14 @@ struct HandoffBanner: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("handoff.banner")
+    }
+}
+
+extension HandoffBanner {
+    /// "Physics lab, on Sam's iPad, 2 min ago" (flow 7, handoff).
+    /// `name` wraps the note's and the device's names: the banner isolates them (PlacesBidi.name).
+    static func detail(_ handoff: HandoffInfo, now: Date = .now, name: (String) -> String = { $0 }) -> String {
+        L10n.tr("\(name(LibraryPath.stem(handoff.path))), on \(name(handoff.deviceName)), \(SyncTime.relative(handoff.at, now: now).localizedLowercase)")
     }
 }
 
@@ -87,6 +99,7 @@ extension View {
         overlay(alignment: .top) {
             HandoffBannerHost(store: store)
                 .inkAnimation(Tokens.Motion.bar, value: store.handoff)
+                .clearOfFold()
         }
     }
 }

@@ -50,20 +50,23 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
         onReady(status == TextToSpeech.SUCCESS)
     }
 
+    /** Reports the piece being read; "Save as recording" sets its own listener and puts this one back. */
+    private val speaking = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {
+            utteranceId?.substringAfter("u-", "")?.toIntOrNull()?.let { onUtterance?.invoke(it) }
+        }
+
+        override fun onDone(utteranceId: String?) {
+            val i = utteranceId?.substringAfter("u-", "")?.toIntOrNull() ?: return
+            if (i == count - 1) onFinish?.invoke()
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) = Unit
+    }
+
     init {
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                utteranceId?.substringAfter("u-", "")?.toIntOrNull()?.let { onUtterance?.invoke(it) }
-            }
-
-            override fun onDone(utteranceId: String?) {
-                val i = utteranceId?.substringAfter("u-", "")?.toIntOrNull() ?: return
-                if (i == count - 1) onFinish?.invoke()
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) = Unit
-        })
+        tts.setOnUtteranceProgressListener(speaking)
     }
 
     /** The voices of this device that work offline. */
@@ -107,12 +110,16 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
 
             override fun onDone(utteranceId: String?) {
                 left -= 1
-                if (left == 0) done(Result.success(files))
+                if (left == 0) {
+                    tts.setOnUtteranceProgressListener(speaking)
+                    done(Result.success(files))
+                }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 tts.stop()
+                tts.setOnUtteranceProgressListener(speaking)
                 failed(files, IllegalStateException("The spoken version could not be saved."), done)
             }
         })
@@ -122,6 +129,7 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
                 tts.synthesizeToFile(u.text, Bundle(), files[i], "w-$i")
             }
         } catch (e: NoVoice) {
+            tts.setOnUtteranceProgressListener(speaking)
             failed(files, e, done)
         }
     }

@@ -135,7 +135,7 @@ struct TaskCorrectView: View {
                         .accessibilityIdentifier("tasks.correct.none")
                 } else {
                     ForEach(Array(words.indices), id: \.self) { index in
-                        TextField(text: binding(index)) {
+                        TextField(text: binding(index)) { // ink-native: per-word fields step focus by index (FocusState<Int?>), which InkTextField's Bool focus can't express yet
                             Text(verbatim: CG.tr("Word \(index + 1)"))
                         }
                         .textFieldStyle(.roundedBorder)
@@ -160,10 +160,8 @@ struct TaskCorrectView: View {
             }
             HStack {
                 Spacer()
-                Button { onDone(false) } label: { Text(k: "Cancel") }
-                    .buttonStyle(.inkBar)
-                Button(action: save) { Text(verbatim: CG.tr("Save")) }
-                    .buttonStyle(.inkProminent)
+                InkButton(variant: .secondary) { onDone(false) } label: { Text(k: "Cancel") }
+                InkButton(variant: .primary, action: save) { Text(verbatim: CG.tr("Save")) }
                     .disabled(saving || (words ?? []).isEmpty)
                     .accessibilityIdentifier("tasks.correct.save")
             }

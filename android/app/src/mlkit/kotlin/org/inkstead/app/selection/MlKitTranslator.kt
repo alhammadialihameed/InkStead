@@ -11,26 +11,22 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 /**
  * UI-28 in the Play build: translates a selection on the device with ML Kit. The language of the
  * text is found on the device too. The language models download once, after the person agreed
- * ([allowDownload]); without them the call fails with [NeedsDownload].
+ * ([allowDownload]); without them the call fails with [DeviceTranslator.NeedsDownload].
  */
-object MlKitTranslator {
-    class NeedsDownload(val source: String, val target: String) : Exception("The language needs downloading first.")
-
-    class Unsupported(val language: String) : Exception("This language can't be translated on the device.")
-
-    /** Translates [text] into [targetTag] (BCP 47); [done] gets the text or the failure. */
-    fun translate(text: String, targetTag: String, allowDownload: Boolean, done: (Result<String>) -> Unit) {
+object MlKitTranslator : DeviceTranslator {
+    /** Translates [text] into [targetTag] (BCP 47); [done] gets the translation or the failure. */
+    override fun translate(text: String, targetTag: String, allowDownload: Boolean, done: (Result<DeviceTranslator.Translated>) -> Unit) {
         val target = TranslateLanguage.fromLanguageTag(targetTag)
-            ?: return done(Result.failure(Unsupported(targetTag)))
+            ?: return done(Result.failure(DeviceTranslator.Unsupported(targetTag)))
         LanguageIdentification.getClient().identifyLanguage(text)
             .addOnSuccessListener { code ->
                 val source = TranslateLanguage.fromLanguageTag(code)
                 if (code == "und" || source == null) {
-                    done(Result.failure(Unsupported(code)))
+                    done(Result.failure(DeviceTranslator.Unsupported(code)))
                     return@addOnSuccessListener
                 }
                 if (source == target) {
-                    done(Result.success(text))
+                    done(Result.success(DeviceTranslator.Translated(text, code)))
                     return@addOnSuccessListener
                 }
                 val translator = Translation.getClient(
@@ -38,7 +34,7 @@ object MlKitTranslator {
                 )
                 val run = {
                     translator.translate(text)
-                        .addOnSuccessListener { done(Result.success(it)) }
+                        .addOnSuccessListener { done(Result.success(DeviceTranslator.Translated(it, code))) }
                         .addOnFailureListener { done(Result.failure(it)) }
                         .addOnCompleteListener { translator.close() }
                 }
@@ -59,7 +55,7 @@ object MlKitTranslator {
                                 run()
                             } else {
                                 translator.close()
-                                done(Result.failure(NeedsDownload(source, target)))
+                                done(Result.failure(DeviceTranslator.NeedsDownload(source, target)))
                             }
                         }
                         .addOnFailureListener {

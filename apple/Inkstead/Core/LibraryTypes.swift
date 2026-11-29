@@ -242,6 +242,10 @@ protocol NoteBackend: AnyObject {
     /// Replaces `length` characters at `start`; one undo step.
     func replace(start: Int, length: Int, with text: String) throws
     func setText(_ text: String) throws
+    /// Replaces the whole text with each changed part edited on its own: one
+    /// undo step, text in between untouched, and the text from before kept
+    /// as a version. For "Update the note" (DOC-16).
+    func setTextInParts(_ text: String) throws
     @discardableResult func undo() throws -> Bool
     @discardableResult func redo() throws -> Bool
     func canUndo() -> Bool
@@ -249,6 +253,13 @@ protocol NoteBackend: AnyObject {
     func save() throws
     /// Edits other devices made since the last call, to apply in order (M2b).
     func takeRemoteEdits() -> [RemoteTextEdit]
+}
+
+extension NoteBackend {
+    /// Backends without part edits (the stubs): one whole-text replace.
+    func setTextInParts(_ text: String) throws {
+        try setText(text)
+    }
 }
 
 // MARK: - Paths

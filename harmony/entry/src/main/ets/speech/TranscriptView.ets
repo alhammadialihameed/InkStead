@@ -14,6 +14,16 @@ import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import {
+  InkBanner,
+  InkBannerKind,
+  InkButton,
+  InkButtonVariant,
+  inkPanelShadow,
+  InkSearchField,
+  InkSidePanelHeader,
+  InkTextField
+} from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -105,14 +115,13 @@ export struct TranscriptView {
       } else if (this.transcript === null || this.transcript.cues.length === 0) {
         this.empty()
       } else {
-        TextInput({ text: this.query, placeholder: $r('app.string.transcript_search') })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget - 8)
-          .fontSize(TypeSize.subhead)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .onChange((v: string) => this.search(v))
-          .id('transcriptSearch')
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.transcript_search'),
+          controlId: 'transcriptSearch',
+          editMenu: aiTextMenu(),
+          onQuery: (v: string) => this.search(v)
+        })
         if (this.panel && this.speakers().length > 0) {
           this.speakerRow()
         }
@@ -187,33 +196,13 @@ export struct TranscriptView {
   /** "Transcript", how and where it was made (or how far it is), and Close (flow 5, Transcript A1). */
   @Builder
   panelHeader() {
-    Row({ space: Spacing.s2 }) {
-      Column({ space: 2 }) {
-        Text($r('app.string.transcript_title'))
-          .fontSize(TypeSize.body)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-        if (this.subtitle().length > 0) {
-          Text(this.subtitle())
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.transcript_close'))
-      .id('transcriptClose')
-      .onClick(() => this.onClose())
-    }
-    .width('100%')
+    InkSidePanelHeader({
+      title: $r('app.string.transcript_title'),
+      line: this.subtitle(),
+      closeLabel: $r('app.string.transcript_close'),
+      controlId: 'transcript',
+      onClose: () => this.onClose()
+    })
   }
 
   /** A chip per speaker with its dot; a tap names it (flow 5, Main). */
@@ -238,7 +227,7 @@ export struct TranscriptView {
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(14)
             .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.naming !== null && this.naming.key === sp.key ? this.c().accent : this.c().outline })
+            .border({ width: 1, color: this.naming !== null && this.naming.key === sp.key ? this.c().accent : this.c().outlineStrong })
             .accessibilityGroup(true)
             .id(`speakerChip-${sp.key}`)
             .onClick(() => {
@@ -271,19 +260,17 @@ export struct TranscriptView {
         [sp.name, plural(getContext(this), $r('app.plural.transcript_parts'), this.partsOf(sp.key))]))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.nameValue, placeholder: $r('app.string.transcript_speaker_name') })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget)
-        .fontSize(TypeSize.subhead)
-        .backgroundColor(this.c().surface)
-        .border({ width: 1.5, color: this.c().accent })
-        .borderRadius(11)
-        .accessibilityText($r('app.string.transcript_speaker_name'))
-        .id('speakerNameField')
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.nameValue,
+        placeholder: $r('app.string.transcript_speaker_name'),
+        spoken: $r('app.string.transcript_speaker_name'),
+        controlId: 'speakerNameField',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.nameValue = v;
-        })
-        .onSubmit(() => this.rename(sp))
+        },
+        onDone: () => this.rename(sp)
+      })
       Row({ space: 6 }) {
         this.suggestion($r('app.string.transcript_suggest_teacher'))
         this.suggestion($r('app.string.transcript_suggest_me'))
@@ -291,23 +278,20 @@ export struct TranscriptView {
       }
       Row({ space: Spacing.s2 }) {
         Blank().layoutWeight(1)
-        Button($r('app.string.cancel'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .height(Size.hitTarget - 4)
-          .id('speakerCancel')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'speakerCancel',
+          onTap: () => {
             this.naming = null;
-          })
-        Button(plural(getContext(this), $r('app.plural.transcript_rename_all'), this.partsOf(sp.key)))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget - 4)
-          .id('speakerRename')
-          .onClick(() => this.rename(sp))
+          }
+        })
+        InkButton({
+          label: plural(getContext(this), $r('app.plural.transcript_rename_all'), this.partsOf(sp.key)),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'speakerRename',
+          onTap: () => this.rename(sp)
+        })
       }
       .width('100%')
     }
@@ -317,20 +301,19 @@ export struct TranscriptView {
     .borderRadius(16)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 24, color: '#29102022', offsetY: 8 })
+    .shadow(inkPanelShadow(false, 24))
     .id('nameSpeaker')
   }
 
   @Builder
   suggestion(label: Resource) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceSunken)
-      .height(32)
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      onTap: () => {
         this.nameValue = strArgs(getContext(this), label, []);
-      })
+      }
+    })
   }
 
   @Builder
@@ -371,14 +354,12 @@ export struct TranscriptView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.transcript_start'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .id('transcriptStart')
-          .onClick(() => this.transcribe())
+        InkButton({
+          label: $r('app.string.transcript_start'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'transcriptStart',
+          onTap: () => this.transcribe()
+        })
       }
       .width('100%')
     } else {
@@ -512,7 +493,7 @@ export struct TranscriptView {
 }
 
 /**
- * "Transcription is waiting for a speech model" on the warning container (flow 5, Voice A4): the
+ * "Transcription is waiting for a speech model", a warning Banner (flow 5, Voice A4): the
  * audio is kept, and Open settings leads to the model list. Shared with the voice notes.
  */
 @Component
@@ -520,38 +501,18 @@ export struct WaitingForModel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
 
   build() {
-    Row({ space: 10 }) {
-      InkIcon({ path: IconPaths.info, color: this.c().onSurface, iconSize: 18 })
-      Column({ space: 4 }) {
-        Text($r('app.string.voice_waiting_title'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-        Text($r('app.string.voice_waiting_body'))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurface)
-        Button($r('app.string.speech_open_settings'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(11)
-          .height(Size.hitTarget - 4)
-          .margin({ top: 6 })
-          .id('transcriptOpenSettings')
-          .onClick(() => {
-            AppStorage.setOrCreate('inkstead.openSettings', Date.now());
-          })
+    InkBanner({
+      kind: InkBannerKind.WARNING,
+      title: $r('app.string.voice_waiting_title'),
+      message: $r('app.string.voice_waiting_body'),
+      actionLabel: $r('app.string.speech_open_settings'),
+      // It stays until a model is there: no Close.
+      closable: false,
+      controlId: 'waitingModel',
+      onAction: () => {
+        AppStorage.setOrCreate('inkstead.openSettings', Date.now());
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .padding(edges(14, 14, 12, 12))
-    .borderRadius(14)
-    .backgroundColor(this.c().warningContainer)
-    .id('waitingModel')
+    })
   }
 
   private c(): ThemeColors {

@@ -13,6 +13,7 @@ export class IconPaths {
   static readonly synced: string = 'M 7 18.5 L 17 18.5 C 19.209 18.666 21.134 17.009 21.3 14.8 C 21.466 12.591 19.809 10.666 17.6 10.5 C 16.501 8.076 13.937 6.666 11.302 7.036 C 8.666 7.406 6.589 9.467 6.2 12.1 C 4.735 12.615 3.827 14.082 4.02 15.622 C 4.213 17.163 5.453 18.361 7 18.5 Z M 9.5 14.2 L 11.5 16.2 L 15 12.7';
   static readonly plus: string = 'M 12 5 L 12 19 M 5 12 L 19 12';
   static readonly check: string = 'M 5 12.5 L 9.5 17 L 19 7.5';
+  static readonly alert: string = 'M 12 4 L 21 20 L 3 20 Z M 12 10 L 12 14 M 12 17 L 12.01 17';
   static readonly sidebar: string = 'M 4 5 L 20 5 L 20 19 L 4 19 Z M 9.5 5 L 9.5 19';
   static readonly ballpoint: string = 'M 17.5 3.6 C 18.328 2.772 19.672 2.772 20.5 3.6 C 21.328 4.428 21.328 5.772 20.5 6.6 L 9 18.1 L 5 19.1 L 6 15.1 Z M 15.4 5.7 L 18.4 8.7';
   static readonly fountainPen: string = 'M 12 3 L 17 9 L 15 18 L 9 18 L 7 9 Z M 12 3 L 12 10.5 M 12 12.2 C 11.997 11.483 11.415 10.904 10.698 10.905 C 9.981 10.906 9.4 11.488 9.4 12.205 C 9.4 12.922 9.981 13.504 10.698 13.505 C 11.415 13.506 11.997 12.927 12 12.21 M 9 18 L 15 18 L 15 20.5 L 9 20.5 Z';
@@ -25,6 +26,8 @@ export class IconPaths {
   static readonly undo: string = 'M 9 6.5 L 4.5 11 L 9 15.5 M 5 11 L 14.5 11 C 17.261 11 19.5 13.239 19.5 16 C 19.5 18.761 17.261 21 14.5 21 L 12 21';
   static readonly redo: string = 'M 15 6.5 L 19.5 11 L 15 15.5 M 19 11 L 9.5 11 C 6.739 11 4.5 13.239 4.5 16 C 4.5 18.761 6.739 21 9.5 21 L 12 21';
   static readonly chevronDown: string = 'M 6 9.5 L 12 15.5 L 18 9.5';
+  /** Hide the player: chevron down turned over. */
+  static readonly chevronUp: string = 'M 6 14.5 L 12 8.5 L 18 14.5';
   // The SVG draws dots with a 2.5 stroke; short dashes give the same look at 1.75.
   static readonly more: string = 'M 5.5 12 L 6.5 12 M 11.5 12 L 12.5 12 M 17.5 12 L 18.5 12';
   static readonly close: string = 'M 6 6 L 18 18 M 18 6 L 6 18';
@@ -118,13 +121,22 @@ export class IconPaths {
   // The transcript (flow 5): a page with lines.
   static readonly transcript: string = 'M 6.5 3.5 L 17.5 3.5 C 18.881 3.5 20 4.619 20 6 L 20 18 C 20 19.381 18.881 20.5 17.5 20.5 L 6.5 20.5 C 5.119 20.5 4 19.381 4 18 L 4 6 C 4 4.619 5.119 3.5 6.5 3.5 Z M 8 8 L 16 8 M 8 12 L 16 12 M 8 16 L 13 16';
   static readonly waveform: string = 'M 4 12 L 7 12 L 9 6.5 L 12 17.5 L 15 9.5 L 17 14.5 L 20 12';
-  static readonly play: string = 'M 8 5.5 L 18 12 L 8 18.5 Z';
-  static readonly pause: string = 'M 8.5 5.5 L 11 5.5 L 11 18.5 L 8.5 18.5 Z M 13 5.5 L 15.5 5.5 L 15.5 18.5 L 13 18.5 Z';
-  static readonly stop: string = 'M 7 7 L 17 7 L 17 17 L 7 17 Z';
+  /** Listen (AUD-26); stand-in, the speaker of design f5-m12. */
+  static readonly speaker: string = 'M 4 9 L 4 15 L 8 15 L 13 19 L 13 5 L 8 9 Z M 17 9 C 18.6 10.2 18.6 13.8 17 15 M 19.5 6.5 C 22.5 9.5 22.5 14.5 19.5 17.5';
+  // design/icons/play.svg
+  static readonly play: string = 'M 7.5 4.8 L 7.5 19.2 A 0.8 0.8 0 0 0 8.7 19.9 L 20.1 12.7 A 0.8 0.8 0 0 0 20.1 11.3 L 8.7 4.1 A 0.8 0.8 0 0 0 7.5 4.8 Z';
+  // design/icons/pause.svg
+  static readonly pause: string = 'M 8.5 5 L 8.5 19 M 15.5 5 L 15.5 19';
+  // design/icons/stop.svg
+  static readonly stop: string = 'M 7.5 6 L 16.5 6 A 1.5 1.5 0 0 1 18 7.5 L 18 16.5 A 1.5 1.5 0 0 1 16.5 18 L 7.5 18 A 1.5 1.5 0 0 1 6 16.5 L 6 7.5 A 1.5 1.5 0 0 1 7.5 6 Z';
   // stand-in
   static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
-  // stand-in
-  static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
+  // design/icons/tablet.svg
+  static readonly tablet: string = 'M 6.5 3.5 L 17.5 3.5 A 1 1 0 0 1 18.5 4.5 L 18.5 19.5 A 1 1 0 0 1 17.5 20.5 L 6.5 20.5 A 1 1 0 0 1 5.5 19.5 L 5.5 4.5 A 1 1 0 0 1 6.5 3.5 Z M 11 17.5 L 13 17.5';
+  // design/icons/phone.svg
+  static readonly phone: string = 'M 8.5 3.5 L 15.5 3.5 A 1 1 0 0 1 16.5 4.5 L 16.5 19.5 A 1 1 0 0 1 15.5 20.5 L 8.5 20.5 A 1 1 0 0 1 7.5 19.5 L 7.5 4.5 A 1 1 0 0 1 8.5 3.5 Z M 11 17.5 L 13 17.5';
+  // design/icons/laptop.svg
+  static readonly laptop: string = 'M 5.5 6 L 18.5 6 A 1 1 0 0 1 19.5 7 L 19.5 16 L 4.5 16 L 4.5 7 A 1 1 0 0 1 5.5 6 Z M 2.5 18.5 L 21.5 18.5';
   // design/icons/lock-shield.svg: a locked notebook (PAG-25)
   static readonly lockShield: string = 'M 12 3.25 L 19 6 L 19 11.5 C 19 15.7 16.1 19.1 12 20.75 C 7.9 19.1 5 15.7 5 11.5 L 5 6 Z M 9.5 12 L 14.5 12 L 14.5 16 L 9.5 16 Z M 10.5 12 L 10.5 10.75 C 10.5 9.92 11.17 9.25 12 9.25 C 12.83 9.25 13.5 9.92 13.5 10.75 L 13.5 12';
   static readonly lock: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 8 C 8.5 6.067 10.067 4.5 12 4.5 C 13.933 4.5 15.5 6.067 15.5 8 L 15.5 10.5';

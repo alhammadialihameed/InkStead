@@ -2,6 +2,9 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.StrokeJoin
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.display.ToolbarSetup
 import org.inkstead.app.ui.LocalAppSettings
@@ -66,6 +70,7 @@ import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ui.PhoneLayout
+import org.inkstead.inkdesign.ToolTrayTokens
 
 /**
  * The pen tray (design/app-frame.md, flow 2): floating at the bottom centre. Ballpoint, fountain
@@ -98,6 +103,8 @@ fun ToolTray(
     fingerDrawing: Pair<Boolean, () -> Unit>? = null,
     /** More tools at the end of the tools (flow 2 `e2-moretools`): the ⋯ button and its panel. */
     moreTools: (@Composable () -> Unit)? = null,
+    /** Told which tools of the row did not fit and are in More tools instead (a narrow window; [TrayNarrowMode]). */
+    onOverflow: (List<EditorTool>) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -133,7 +140,6 @@ fun ToolTray(
                         side = side,
                     )
                 }
-                moreTools?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -143,26 +149,28 @@ fun ToolTray(
                     )
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
+                // Flow 2 (`e2_write`): More tools comes last, after the colors.
+                moreTools?.invoke()
             }
             return@Surface
         }
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
-            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
-        ) {
-            trayTools(tools, state.tool).forEach { tool ->
-                val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-                ToolButton(
-                    tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                    modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
-                )
-            }
+        val rowTools = trayTools(tools, state.tool)
+        val toolButton: @Composable (EditorTool) -> Unit = { tool ->
+            val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
+            ToolButton(
+                tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
+            )
+        }
+        // Everything after the tools: the extra objects, More tools on a phone, the colors and Draw with finger.
+        val tail: @Composable () -> Unit = {
             extra?.invoke()
-            moreTools?.invoke()
+            // A phone's floating tray has no room for More tools after the colors; it keeps its place after the tools.
+            if (compact) moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // 48 dp swatches carry their own gap (M3 sizes, 4.1).
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .height(86.dp)
                     .padding(start = 4.dp),
@@ -176,10 +184,84 @@ fun ToolTray(
                     )
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
+                // Flow 2 (`e2_write`): More tools comes last, after the colors.
+                if (!compact) moreTools?.invoke()
                 if (compact) fingerDrawing?.let { (on, toggle) ->
                     Box(Modifier.size(width = 1.dp, height = 28.dp).background(ink.outline))
                     BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
                 }
+            }
+        }
+        val ends = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp)
+        if (TrayNarrowMode.current == TrayNarrowMode.More && moreTools != null) {
+            // Phase 5 (M3 sizes): every control keeps 48 dp; the last tools that don't fit move into More tools.
+            TrayFitRow(rowTools, onOverflow, ends, toolButton, tail)
+        } else {
+            LaunchedEffect(Unit) { onOverflow(emptyList()) }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                // `scroll`: the row scrolls sideways when it doesn't fit.
+                modifier = ends.horizontalScroll(rememberScrollState()),
+            ) {
+                rowTools.forEach { toolButton(it) }
+                tail()
+            }
+        }
+    }
+}
+
+/**
+ * How the tray's row fits a window too narrow for it (Ali's open question, 28 Nov, as on Apple). `More`: the last tools
+ * move into More tools until the row fits (HIG and Material toolbars). `Scroll`: the row scrolls sideways. Debug and
+ * performance builds pick one with the launch extra `tray.narrowMode` (more or scroll); every other build uses More.
+ */
+enum class TrayNarrowMode {
+    More,
+    Scroll,
+    ;
+
+    companion object {
+        @Volatile
+        var current: TrayNarrowMode = More
+    }
+}
+
+/**
+ * The tray's row with every control at its full size: [tail] (colors, More tools, Draw with finger) is measured first,
+ * then as many of [tools] as fit before it, each in its 48 dp slot. The rest go to [onOverflow], for More tools.
+ */
+@Composable
+private fun TrayFitRow(
+    tools: List<EditorTool>,
+    onOverflow: (List<EditorTool>) -> Unit,
+    modifier: Modifier,
+    button: @Composable (EditorTool) -> Unit,
+    tail: @Composable () -> Unit,
+) {
+    val report by rememberUpdatedState(onOverflow)
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
+        val free = androidx.compose.ui.unit.Constraints(maxHeight = constraints.maxHeight)
+        val tailParts = subcompose("tail") { tail() }.map { it.measure(free) }
+        val tailWidth = tailParts.sumOf { it.width }
+        val slot = InkTokens.Size.hitTarget.roundToPx()
+        var shown = tools.size
+        while (shown > 0 && shown * slot + tailWidth > constraints.maxWidth) shown--
+        report(tools.drop(shown))
+        val toolParts = subcompose("tools-$shown") { tools.take(shown).forEach { button(it) } }.map { it.measure(free) }
+        val height = maxOf(toolParts.maxOfOrNull { it.height } ?: 0, tailParts.maxOfOrNull { it.height } ?: 0)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        val width = (toolParts.sumOf { it.width } + tailWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(width, height) {
+            var x = 0
+            for (p in toolParts) {
+                p.placeRelative(x, height - p.height)
+                x += p.width
+            }
+            // Bottom-aligned, as the row was; the colors' own row is the tray's full height.
+            for (p in tailParts) {
+                p.placeRelative(x, height - p.height)
+                x += p.width
             }
         }
     }
@@ -218,6 +300,7 @@ fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
     )
     val label = stringResource(R.string.doc_tool_excerpt)
     val teal = LocalInkColors.current.accent
+    val look = trayLook(LocalInkColors.current)
     Box(
         modifier = Modifier
             .width(34.dp)
@@ -237,8 +320,8 @@ fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
                 .size(width = 34.dp, height = 100.dp),
         ) {
             scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) {
-                drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 30f), Size(14f, 72f))
-                drawPath(Path().apply { moveTo(11f, 30f); lineTo(12.5f, 14f); lineTo(21.5f, 14f); lineTo(23f, 30f); close() }, teal)
+                nib(look, Path().apply { moveTo(8f, 30f); lineTo(9.5f, 14f); lineTo(24.5f, 14f); lineTo(26f, 30f); close() }, teal)
+                barrel(look, 28f)
                 drawRect(
                     teal,
                     Offset(11f, 2f),
@@ -248,7 +331,7 @@ fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
                         pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
                     ),
                 )
-                drawRect(teal, Offset(10f, 44f), Size(14f, 3f))
+                band(teal, 28f)
             }
         }
     }
@@ -270,11 +353,13 @@ private fun ToolButton(
         label = "toolRise",
     )
     val label = stringResource(tool.label)
+    val look = trayLook(LocalInkColors.current)
     val touch = Modifier
         .clickable(onClick = onClick)
         .semantics {
             contentDescription = label
-            role = Role.Button
+            // One pen in hand at a time: the tools are radios (flow 2, `e2_write`).
+            role = Role.RadioButton
             this.selected = selected
             if (tool == EditorTool.Eraser && mode != null) stateDescription = mode
         }
@@ -291,24 +376,21 @@ private fun ToolButton(
                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
                 ) {
                     Canvas(Modifier.offset(y = rise).size(width = 34.dp, height = 100.dp)) {
-                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
                     }
                 }
             }
         } else {
-            Box(
-                modifier = modifier
-                    .width(34.dp)
-                    .height(78.dp)
-                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    .then(touch),
-            ) {
-                Canvas(
-                    Modifier
-                        .offset(y = rise)
-                        .size(width = 34.dp, height = 100.dp),
-                ) {
-                    scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+            // Phase 5 (M3 sizes, 4.2): a 48 dp wide slot takes the tap; the pen stays 34 dp wide inside it.
+            Box(contentAlignment = Alignment.BottomCenter, modifier = modifier.width(InkTokens.Size.hitTarget).height(78.dp).then(touch)) {
+                Box(Modifier.width(34.dp).height(78.dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))) {
+                    Canvas(
+                        Modifier
+                            .offset(y = rise)
+                            .size(width = 34.dp, height = 100.dp),
+                    ) {
+                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
+                    }
                 }
             }
         }
@@ -364,12 +446,13 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(size + 8.dp)
+            // Phase 5 (M3 sizes, 4.1): a 48 dp touch box; the dot keeps its size.
+            .size(maxOf(size + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = label
-                role = Role.Button
+                role = Role.RadioButton
                 this.selected = selected
             },
     ) {
@@ -385,13 +468,13 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
 }
 
 @Composable
-private fun MoreColorsButton(onClick: () -> Unit) {
+internal fun MoreColorsButton(onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val label = stringResource(R.string.more_colors)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(InkTokens.Size.swatch + 8.dp)
+            .size(maxOf(InkTokens.Size.swatch + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
@@ -407,7 +490,7 @@ private fun MoreColorsButton(onClick: () -> Unit) {
                 .clip(CircleShape)
                 .background(
                     Brush.sweepGradient(
-                        listOf(Color(0xFFD62828), Color(0xFFF07F1A), Color(0xFFFFE14D), Color(0xFF2A9D4B), Color(0xFF1F5FBF), Color(0xFF7B3FB8), Color(0xFFD62828)),
+                        InkTokens.Ink.run { listOf(inkRed, inkOrange, hlYellow, inkGreen, inkBlue, inkPurple, inkRed) },
                     ),
                 ),
         ) {
@@ -416,130 +499,120 @@ private fun MoreColorsButton(onClick: () -> Unit) {
     }
 }
 
-private val barrel = listOf(Color(0xFFDFE5E5), Color(0xFFFFFFFF), Color(0xFFD7DEDE))
-private val metal = listOf(Color(0xFFC3CACB), Color(0xFFF3F5F5), Color(0xFFB9C1C2))
-private val dark = listOf(Color(0xFF0D1719), Color(0xFF3B4A4C), Color(0xFF0B1416))
-private val gold = listOf(Color(0xFFB8A674), Color(0xFFF1E6C6), Color(0xFFA8965F))
-private val wood = listOf(Color(0xFFE2C79A), Color(0xFFF6E7C8), Color(0xFFD9BC8B))
-private val eraserRubber = listOf(Color(0xFFE9A29A), Color(0xFFF7C4BD), Color(0xFFE39990))
-private val ring = Color(0xFFB9C1C2)
+/** The tray's own colors for the pens (tool-tray.json): the barrel, its edge and the eraser's rubber. */
+internal class TrayLook(val barrel: Color, val edge: Color, val rubber: Color)
 
-private fun hGradient(colors: List<Color>, x: Float, w: Float) = Brush.horizontalGradient(colors, startX = x, endX = x + w)
+internal fun trayLook(ink: InkTokens.Colors) = TrayLook(ToolTrayTokens.barrel(ink), ToolTrayTokens.penEdge(ink), ToolTrayTokens.highlight(ink))
 
-/** The tray objects, in the 34 by 100 grid of the flow 2 prototype. */
-internal fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
+private const val EDGE = 1.4f
+
+/** A barrel in the page color with its edge, from [top] to the bottom of the slot. */
+private fun DrawScope.barrel(look: TrayLook, top: Float, x: Float = 7f, w: Float = 20f, corner: Float = 4f) {
+    drawRoundRect(look.barrel, Offset(x, top), Size(w, 104f - top), CornerRadius(corner))
+    drawRoundRect(look.edge, Offset(x, top), Size(w, 104f - top), CornerRadius(corner), style = Stroke(EDGE))
+}
+
+/** The ink band at the top of a barrel. */
+private fun DrawScope.band(color: Color, top: Float, x: Float = 7f, w: Float = 20f) = drawRect(color, Offset(x, top), Size(w, 7f))
+
+/** A shape in the barrel color with the pen's edge (a cone, a cap). */
+private fun DrawScope.part(look: TrayLook, path: Path) {
+    drawPath(path, look.barrel)
+    drawPath(path, look.edge, style = Stroke(EDGE, join = StrokeJoin.Round))
+}
+
+/** A tip or nib in the ink, with the pen's edge. */
+private fun DrawScope.nib(look: TrayLook, path: Path, color: Color) {
+    drawPath(path, color)
+    drawPath(path, look.edge, style = Stroke(EDGE, join = StrokeJoin.Round))
+}
+
+/**
+ * The tray objects as tool-tray.json draws them: flat barrels in the page color with the outline-strong edge, the
+ * tip and band in the pen's ink (the owner chose the design's pens on 2026-11-24). A 34 by 100 grid, as before.
+ */
+internal fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color, look: TrayLook) {
     when (tool) {
         EditorTool.Ballpoint -> {
-            drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 27f), Size(14f, 74f))
-            drawPath(Path().apply { moveTo(10.5f, 27.5f); lineTo(16f, 6.5f); lineTo(18f, 6.5f); lineTo(23.5f, 27.5f); close() }, hGradient(metal, 10f, 14f))
-            drawPath(Path().apply { moveTo(15.8f, 8f); lineTo(17f, 2.6f); lineTo(18.2f, 8f); close() }, color)
-            drawRect(ring, Offset(10f, 26f), Size(14f, 2f))
-            drawRect(color, Offset(10f, 42f), Size(14f, 3f))
-            drawRect(Color.White.copy(alpha = 0.9f), Offset(12.4f, 30f), Size(1.3f, 70f))
-        }
-        EditorTool.Fountain -> {
-            drawRect(hGradient(dark, 10f, 14f), Offset(10f, 30f), Size(14f, 71f))
-            drawRect(Color(0xFF1B2729), Offset(10.8f, 24f), Size(12.4f, 7f))
-            drawPath(
-                Path().apply {
-                    moveTo(11.5f, 25f)
-                    cubicTo(11.5f, 16f, 14.5f, 8f, 17f, 2f)
-                    cubicTo(19.5f, 8f, 22.5f, 16f, 22.5f, 25f)
-                    close()
-                },
-                hGradient(gold, 11f, 12f),
-            )
-            drawLine(color, Offset(17f, 6f), Offset(17f, 18f), strokeWidth = 1f)
-            drawCircle(color, radius = 1.4f, center = Offset(17f, 18.5f))
-            drawRect(color, Offset(10f, 44f), Size(14f, 3f))
+            part(look, Path().apply { moveTo(10f, 30f); lineTo(17f, 9f); lineTo(24f, 30f); close() })
+            drawPath(Path().apply { moveTo(15.4f, 14f); lineTo(17f, 8f); lineTo(18.6f, 14f); close() }, color)
+            barrel(look, 28f); band(color, 28f)
         }
         EditorTool.Pencil -> {
-            drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 27f), Size(14f, 74f))
-            drawPath(Path().apply { moveTo(10.5f, 27.5f); lineTo(16f, 7f); lineTo(18f, 7f); lineTo(23.5f, 27.5f); close() }, hGradient(wood, 10f, 14f))
-            drawPath(Path().apply { moveTo(15.4f, 9f); lineTo(17f, 2.6f); lineTo(18.6f, 9f); close() }, color)
-            drawRect(color, Offset(10f, 42f), Size(14f, 3f))
-            drawRect(Color.White.copy(alpha = 0.9f), Offset(12.4f, 30f), Size(1.3f, 70f))
+            part(look, Path().apply { moveTo(10f, 30f); lineTo(17f, 8f); lineTo(24f, 30f); close() })
+            drawPath(Path().apply { moveTo(14.6f, 16f); lineTo(17f, 7.5f); lineTo(19.4f, 16f); close() }, color)
+            barrel(look, 28f, corner = 1f); band(color, 28f)
         }
-        EditorTool.Highlighter -> {
-            drawRect(hGradient(barrel, 8f, 18f), Offset(8f, 30f), Size(18f, 71f))
-            drawRect(hGradient(metal, 9f, 16f), Offset(9f, 18f), Size(16f, 13f))
-            drawPath(Path().apply { moveTo(11f, 18.5f); lineTo(11f, 9f); lineTo(23f, 4f); lineTo(23f, 18.5f); close() }, color)
-            drawRect(color, Offset(8f, 44f), Size(18f, 3f))
-            drawRect(Color.White.copy(alpha = 0.9f), Offset(10.6f, 33f), Size(1.3f, 66f))
-        }
-        EditorTool.Eraser -> {
-            drawRoundRect(hGradient(eraserRubber, 10f, 14f), Offset(10f, 5f), Size(14f, 27f), CornerRadius(4.5f))
-            drawRoundRect(hGradient(barrel, 9f, 16f), Offset(9f, 25f), Size(16f, 76f), CornerRadius(3f))
-            drawRect(Color(0xFFC3CACB), Offset(9f, 38f), Size(16f, 2f))
-            drawRect(Color.White.copy(alpha = 0.9f), Offset(11.6f, 29f), Size(1.3f, 70f))
-        }
-        EditorTool.Lasso -> {
-            drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 27f), Size(14f, 74f))
-            drawPath(Path().apply { moveTo(10.5f, 27.5f); lineTo(16f, 8.5f); lineTo(18f, 8.5f); lineTo(23.5f, 27.5f); close() }, hGradient(metal, 10f, 14f))
-            drawRect(ring, Offset(10f, 26f), Size(14f, 2f))
-            drawCircle(
-                color,
-                radius = 6.5f,
-                center = Offset(17f, 11f),
-                style = Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.4f, 2.2f))),
-            )
-            drawRect(color, Offset(10f, 42f), Size(14f, 3f))
+        EditorTool.Fountain -> {
+            nib(look, Path().apply { moveTo(9f, 30f); cubicTo(9f, 19f, 17f, 4f, 17f, 4f); cubicTo(17f, 4f, 25f, 19f, 25f, 30f); close() }, color)
+            drawLine(look.barrel, Offset(17f, 10f), Offset(17f, 24f), strokeWidth = EDGE)
+            barrel(look, 28f); band(color, 28f)
         }
         EditorTool.Calligraphy -> {
-            drawRect(hGradient(dark, 10f, 14f), Offset(10f, 30f), Size(14f, 71f))
-            drawRect(Color(0xFF1B2729), Offset(10.8f, 24f), Size(12.4f, 7f))
-            // A broad, flat nib.
-            drawPath(Path().apply { moveTo(11f, 25f); lineTo(12f, 6f); lineTo(22f, 3f); lineTo(23f, 25f); close() }, hGradient(gold, 11f, 12f))
-            drawLine(color, Offset(12f, 5.5f), Offset(22f, 2.5f), strokeWidth = 1.6f)
-            drawRect(color, Offset(10f, 44f), Size(14f, 3f))
+            nib(look, Path().apply { moveTo(9f, 30f); lineTo(10f, 9f); lineTo(24f, 5f); lineTo(25f, 30f); close() }, color)
+            barrel(look, 28f); band(color, 28f)
+        }
+        EditorTool.Highlighter -> {
+            nib(look, Path().apply { moveTo(8f, 30f); lineTo(8f, 14f); lineTo(26f, 7f); lineTo(26f, 30f); close() }, color)
+            barrel(look, 28f); band(color, 28f)
+        }
+        EditorTool.Eraser -> {
+            drawRoundRect(look.rubber, Offset(7f, 9f), Size(20f, 24f), CornerRadius(6f))
+            drawRoundRect(look.edge, Offset(7f, 9f), Size(20f, 24f), CornerRadius(6f), style = Stroke(EDGE))
+            barrel(look, 28f)
+        }
+        EditorTool.Lasso -> {
+            drawOval(color, Offset(5f, 7f), Size(24f, 16f), style = Stroke(width = 2.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f))))
+            barrel(look, 28f); band(color, 28f)
         }
         EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor -> {
-            drawRect(hGradient(wood, 11f, 12f), Offset(11f, 34f), Size(12f, 67f))
-            drawRect(hGradient(metal, 10f, 14f), Offset(10f, 22f), Size(14f, 13f))
+            part(look, Path().apply { moveTo(9f, 34f); lineTo(9f, 24f); lineTo(25f, 24f); lineTo(25f, 34f); close() })
             val tip = Path().apply {
-                moveTo(10.5f, 22.5f)
-                cubicTo(10f, 14f, 14f, 6f, 17f, if (tool == EditorTool.Brush) 2f else 5f)
-                cubicTo(20f, 6f, 24f, 14f, 23.5f, 22.5f)
+                moveTo(9.5f, 24f)
+                when (tool) {
+                    // Brush: a pointed tip; Soft paint: a round one; Watercolor: a wide wet one.
+                    EditorTool.Brush -> { cubicTo(9f, 15f, 14f, 6f, 17f, 2f); cubicTo(20f, 6f, 25f, 15f, 24.5f, 24f) }
+                    EditorTool.SoftPaint -> { cubicTo(9f, 10f, 25f, 10f, 24.5f, 24f) }
+                    else -> { cubicTo(6f, 14f, 13f, 5f, 17f, 5f); cubicTo(21f, 5f, 28f, 14f, 24.5f, 24f) }
+                }
                 close()
             }
-            drawPath(tip, if (tool == EditorTool.Brush) color else color.copy(alpha = if (tool == EditorTool.SoftPaint) 0.7f else 0.45f))
-            drawRect(color, Offset(11f, 46f), Size(12f, 3f))
+            nib(look, tip, color)
+            barrel(look, 34f, x = 9f, w = 16f); band(color, 46f, x = 9f, w = 16f)
         }
         EditorTool.Tape -> {
-            drawCircle(hGradient(barrel, 3f, 28f), radius = 14f, center = Offset(17f, 40f))
-            drawCircle(color, radius = 14f, center = Offset(17f, 40f), style = Stroke(width = 5f))
-            drawCircle(Color(0xFFC3CACB), radius = 5f, center = Offset(17f, 40f))
+            drawCircle(look.barrel, radius = 14f, center = Offset(17f, 40f))
+            drawCircle(color, radius = 11.5f, center = Offset(17f, 40f), style = Stroke(width = 5f))
+            drawCircle(look.edge, radius = 14f, center = Offset(17f, 40f), style = Stroke(EDGE))
+            drawCircle(look.edge, radius = 5f, center = Offset(17f, 40f), style = Stroke(EDGE))
             drawRect(color, Offset(17f, 50f), Size(14f, 6f))
         }
         EditorTool.Shapes -> {
-            drawRect(hGradient(barrel, 6f, 22f), Offset(6f, 50f), Size(22f, 51f))
-            drawRect(color, Offset(6f, 60f), Size(22f, 3f))
+            barrel(look, 50f, x = 6f, w = 22f); band(color, 50f, x = 6f, w = 22f)
             drawCircle(color, radius = 7f, center = Offset(12f, 26f), style = Stroke(width = 1.6f))
             drawPath(Path().apply { moveTo(21f, 10f); lineTo(29f, 24f); lineTo(13f, 24f); close() }, color, style = Stroke(width = 1.6f))
             drawRect(color, Offset(17f, 32f), Size(11f, 11f), style = Stroke(width = 1.6f))
         }
         EditorTool.Text -> {
-            drawRect(hGradient(barrel, 8f, 18f), Offset(8f, 44f), Size(18f, 57f))
+            barrel(look, 44f, x = 8f, w = 18f); band(color, 44f, x = 8f, w = 18f)
             drawRect(color, Offset(7f, 8f), Size(20f, 3.2f))
             drawRect(color, Offset(15.4f, 8f), Size(3.2f, 26f))
-            drawRect(color, Offset(8f, 56f), Size(18f, 3f))
         }
         EditorTool.Laser -> {
-            drawRoundRect(hGradient(dark, 11f, 12f), Offset(11f, 26f), Size(12f, 75f), CornerRadius(5f))
-            drawCircle(color.copy(alpha = 0.25f), radius = 7f, center = Offset(17f, 14f))
+            drawCircle(color, radius = 7f, center = Offset(17f, 14f), style = Stroke(EDGE))
             drawCircle(color, radius = 3.4f, center = Offset(17f, 14f))
-            drawRect(color, Offset(15.5f, 40f), Size(3f, 6f))
+            barrel(look, 26f, x = 11f, w = 12f, corner = 6f); band(color, 36f, x = 11f, w = 12f)
         }
         EditorTool.Measure -> {
-            drawRect(hGradient(barrel, 9f, 16f), Offset(9f, 6f), Size(16f, 95f))
+            barrel(look, 6f, x = 9f, w = 16f)
             for (k in 0 until 9) {
                 val y = 10f + k * 6f
-                drawLine(Color(0xFF41494B), Offset(9f, y), Offset(if (k % 2 == 0) 17f else 13f, y), strokeWidth = 0.9f)
+                drawLine(look.edge, Offset(9f, y), Offset(if (k % 2 == 0) 17f else 13f, y), strokeWidth = 0.9f)
             }
-            drawRect(color, Offset(9f, 64f), Size(16f, 3f))
+            band(color, 64f, x = 9f, w = 16f)
         }
         EditorTool.Space -> {
-            drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 44f), Size(14f, 57f))
+            barrel(look, 44f, x = 10f, w = 14f); band(color, 44f, x = 10f, w = 14f)
             drawLine(color, Offset(4f, 6f), Offset(30f, 6f), strokeWidth = 1.6f)
             drawLine(color, Offset(4f, 34f), Offset(30f, 34f), strokeWidth = 1.6f)
             drawLine(color, Offset(17f, 10f), Offset(17f, 30f), strokeWidth = 1.6f)

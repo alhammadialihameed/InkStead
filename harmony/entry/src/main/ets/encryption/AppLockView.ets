@@ -10,7 +10,7 @@ import { AppLockCenter } from './AppLockCenter';
 import { APP_LOCK_AFTER } from './AppLockModel';
 import { autoLockLabel } from './EncryptionSettingsView';
 import { Announcer } from '../common/Accessibility';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 function text(context: Context, res: Resource): string {
   try {
@@ -81,15 +81,14 @@ export struct AppLockScreen {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
         .textAlign(TextAlign.Center)
-      Button($r('app.string.enc_unlock'))
-        .fontColor(this.c().onAccent)
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .backgroundColor(this.c().accent)
+      InkButton({
+        label: $r('app.string.enc_unlock'),
+        variant: InkButtonVariant.PRIMARY,
+        fill: true,
+        controlId: 'appLockUnlock',
+        onTap: () => this.ask()
+      })
         .width('100%')
-        .height(Size.hitTarget + 4)
-        .onClick(() => this.ask())
-        .id('appLockUnlock')
     }
     .constraintSize({ maxWidth: 400 })
     .padding(Spacing.s8)
@@ -139,15 +138,13 @@ export struct AppLockSettingsView {
   build() {
     Column() {
       Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.onBack())
-        .id('appLockBack')
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          controlId: 'appLockBack',
+          onTap: () => this.onBack()
+        })
         Text($r('app.string.applock_title'))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
@@ -249,6 +246,7 @@ export struct AppLockSettingsView {
 
   private setOn(on: boolean): void {
     if (!on) {
+      // Turning the lock off asks for the device's unlock first.
       this.save(this.lock.afterMinutes, this.lock.quickCapture, false);
       return;
     }
@@ -261,10 +259,12 @@ export struct AppLockSettingsView {
     });
   }
 
+  /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private save(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
     const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.save(next);
-    this.reload();
+    AppLockCenter.change(next, text(getContext(this), $r('app.string.applock_check_change'))).then(() => {
+      this.reload();
+    });
   }
 
   @Builder

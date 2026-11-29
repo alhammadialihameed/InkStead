@@ -184,7 +184,7 @@ data class CanvasPrefs(
                 zoomAutoAdvance = b("zoomAutoAdvance", d.zoomAutoAdvance),
                 hoverPreview = b("hoverPreview", d.hoverPreview),
                 sideButtonHold = s("sideButtonHold", d.sideButtonHold, listOf("eraser", "lasso", "highlighter", "nothing")),
-                sideButtonClick = s("sideButtonClick", d.sideButtonClick, listOf("lasso", "previous", "nothing")),
+                sideButtonClick = s("sideButtonClick", d.sideButtonClick, listOf("lasso", "previous", "palette", "nothing")),
                 nibAngle = f("nibAngle", d.nibAngle).coerceIn(0f, 90f),
                 nibRatio = f("nibRatio", d.nibRatio).coerceIn(1f, 20f),
                 watercolorWetness = f("watercolorWetness", d.watercolorWetness).coerceIn(0f, 1f),
@@ -192,7 +192,10 @@ data class CanvasPrefs(
                 circleToSelect = b("circleToSelect", d.circleToSelect),
                 circleTipsShown = i("circleTipsShown", d.circleTipsShown).coerceAtLeast(0),
                 typingStartsTextBox = b("typingStartsTextBox", d.typingStartsTextBox),
-                textFont = s("textFont", d.textFont, listOf("system", "serif", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
+                // Older versions stored `mono` and `caveat` (UI-27): read through the core's font names.
+                textFont = m["textFont"]?.let(org.inkstead.app.ink.FontNames::of)
+                    ?.takeIf { it in listOf("system", "serif", "monospace", "inkstead", "handwriting", "naskh", "sans-arabic") }
+                    ?: d.textFont,
                 textSize = f("textSize", d.textSize).coerceIn(8f, 96f),
                 textColor = s("textColor", d.textColor),
                 markdownShortcuts = b("markdownShortcuts", d.markdownShortcuts),

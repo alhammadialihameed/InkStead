@@ -3,6 +3,7 @@
 import PDFKit
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// PDFKit's view without its own edit menu: the reader shows the selection
 /// menu of flow 4 (Mark A1) instead, with Copy and Look up in it.
@@ -60,6 +61,9 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     /// The page being pulled: its index, its frame without the margin, and
     /// the share it started from.
     private var pull: (page: Int, content: CGRect, start: Double)?
+    /// P1: the Apple Pencil's strokes while reading, and the page they go on.
+    private var readingPencil: ReadingPencilRecognizer?
+    private weak var readingOverlay: PDFPageOverlayView?
 
     init(model: PDFReaderModel, startPage: Int) {
         self.model = model
@@ -94,6 +98,8 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         pdfView.autoScales = true
         pdfView.pageShadowsEnabled = true
         pdfView.pageOverlayViewProvider = self
+        // Links to the web ask before Safari opens (pdf-link-confirm).
+        pdfView.delegate = self
         pdfView.accessibilityIdentifier = "pdf.view"
         MarginPDFPage.applyMargins(in: model.pdf)
         pdfView.document = model.pdf
@@ -112,7 +118,13 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         tap.cancelsTouchesInView = false
         tap.delegate = self
         pdfView.addGestureRecognizer(tap)
-        recognizedTint.fillColor = UIColor.systemBlue.withAlphaComponent(0.22).cgColor
+        // P1: the Apple Pencil writes while reading; a finger still selects text and scrolls.
+        let pencil = ReadingPencilRecognizer(target: nil, action: nil)
+        pencil.handler = self
+        pdfView.addGestureRecognizer(pencil)
+        readingPencil = pencil
+        // The accent from the theme, as the excerpt loop on the page uses it.
+        recognizedTint.fillColor = Self.accent.withAlphaComponent(0.22).cgColor
         recognizedTint.isHidden = true
         recognizedTint.actions = ["path": NSNull(), "hidden": NSNull()]
         layer.addSublayer(recognizedTint)
@@ -587,15 +599,26 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         pdfView.clearSelection()
     }
 
-    /// Pen tools take the pencil from PDFKit; one finger still scrolls (DOC-02).
+    func screenFrame(for highlight: DocHighlight) -> CGRect? {
+        guard let index = highlight.page, let page = model.pdf.page(at: index), !highlight.rects.isEmpty else { return nil }
+        let space = model.pageSpace(page)
+        let onPage = space.toPage(highlight.bounds)
+        let frame = convert(pdfView.convert(onPage, from: page), from: pdfView)
+        return frame.intersects(bounds) ? frame : nil
+    }
+
+    /// Pen tools take the pencil from PDFKit; one finger still scrolls (DOC-02). While reading the pencil writes too
+    /// (P1), so it doesn't scroll there either.
     func applyToolMode() {
         let drawing = model.tool.capturesPencil
+        let pencilReads = !drawing && model.pencilWritesWhileReading
         pdfView.isInMarkupMode = drawing
+        readingPencil?.isEnabled = pencilReads
         if let pan = pdfView.firstSubview(of: UIScrollView.self)?.panGestureRecognizer {
             let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-            let all = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer].map { NSNumber(value: $0.rawValue) }
+            let notPencil = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
             // The Excerpt Pen and the lasso take fingers too, so the page holds still while they draw.
-            pan.allowedTouchTypes = model.tool == .excerpt || model.tool == .lasso ? [] : (drawing ? fingers : all)
+            pan.allowedTouchTypes = model.tool == .excerpt || model.tool == .lasso ? [] : (drawing ? fingers : notPencil)
             // With finger drawing on, two fingers scroll.
             pan.minimumNumberOfTouches = drawing && model.fingerDraws ? 2 : 1
         }
@@ -637,7 +660,7 @@ final class MarginEdgeHandle: UIView {
         layer.cornerRadius = 9
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.12
         layer.shadowRadius = 5
         layer.shadowOffset = CGSize(width: 0, height: 3)
@@ -688,7 +711,7 @@ final class MarginPullTip: UIView {
         layer.cornerRadius = 12
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 14
         layer.shadowOffset = CGSize(width: 0, height: 10)
@@ -771,8 +794,32 @@ extension UIView {
     }
 }
 
-/// The PDF view for SwiftUI.
-struct PDFReaderRepresentable: UIViewRepresentable {
+/// The PDF view for SwiftUI, with the question a web link in the PDF asks before Safari opens (pdf-link-confirm).
+struct PDFReaderRepresentable: View {
+    @Bindable var model: PDFReaderModel
+    let startPage: Int
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        PDFReaderCanvas(model: model, startPage: startPage)
+            .inkAlert(
+                Text("Open the link in Safari?"),
+                isPresented: Binding(get: { model.pendingLink != nil }, set: { if !$0 { model.pendingLink = nil } }),
+                message: Text("Safari opens \(ReaderLinks.shownAddress(model.pendingLink)). Inkstead sends nothing else."),
+                actions: [
+                    InkAlertAction(Text("Cancel"), role: .cancel) { model.pendingLink = nil },
+                    InkAlertAction(Text("Open Safari")) {
+                        if let url = model.pendingLink { openURL(url) }
+                        model.pendingLink = nil
+                    },
+                ]
+            )
+    }
+}
+
+/// PDFKit's view in SwiftUI.
+struct PDFReaderCanvas: UIViewRepresentable {
     let model: PDFReaderModel
     let startPage: Int
 
@@ -786,6 +833,117 @@ struct PDFReaderRepresentable: UIViewRepresentable {
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
         view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
+    }
+}
+
+extension PDFReaderContainer: PDFViewDelegate {
+    /// A link to the web asks first; other links (mail, the app's own) open as PDFKit would.
+    nonisolated func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
+        MainActor.assumeIsolated {
+            if ReaderLinks.asksFirst(url) {
+                model.pendingLink = url
+            } else {
+                UIApplication.shared.open(url)
+            }
+        }
+    }
+}
+
+extension PDFReaderContainer: ReadingPencilHandler {
+    func readingPencilBegan(_ touch: UITouch, event: UIEvent) -> Bool {
+        guard !model.tool.capturesPencil, model.textSelection == nil else { return false }
+        let point = touch.location(in: pdfView)
+        guard let page = pdfView.page(for: point, nearest: false),
+              let overlay = overlays[ObjectIdentifier(page)] else { return false }
+        guard overlay.beginReadingStroke(touch, event: event) else { return false }
+        readingOverlay = overlay
+        return true
+    }
+
+    func readingPencilMoved(_ touch: UITouch, event: UIEvent) {
+        readingOverlay?.moveReadingStroke(touch, event: event)
+    }
+
+    func readingPencilEnded(_ touch: UITouch, event: UIEvent) {
+        readingOverlay?.endReadingStroke(touch, event: event)
+        readingOverlay = nil
+    }
+
+    func readingPencilCancelled() {
+        readingOverlay?.cancelReadingStroke()
+        readingOverlay = nil
+    }
+}
+
+@MainActor
+protocol ReadingPencilHandler: AnyObject {
+    func readingPencilBegan(_ touch: UITouch, event: UIEvent) -> Bool
+    func readingPencilMoved(_ touch: UITouch, event: UIEvent)
+    func readingPencilEnded(_ touch: UITouch, event: UIEvent)
+    func readingPencilCancelled()
+}
+
+/// P1: the Apple Pencil writes with the last pen while the reader is in reading mode, as in Notes and Books. The
+/// stroke draws from the first touch; a tap of the Pencil (it never moves) lets go of it, so links, highlights and
+/// fields still answer a Pencil tap. Fingers never come here.
+final class ReadingPencilRecognizer: UIGestureRecognizer {
+    weak var handler: ReadingPencilHandler?
+    private var touch: UITouch?
+    private var start: CGPoint = .zero
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func reset() {
+        super.reset()
+        touch = nil
+    }
+
+    /// Once it writes, PDFKit's own selection and scrolling let go of the Pencil.
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard touch == nil, let first = touches.first, first.type == .pencil,
+              handler?.readingPencilBegan(first, event: event) == true else {
+            for other in touches where other !== touch { ignore(other, for: event) }
+            if touch == nil { state = .failed }
+            return
+        }
+        touch = first
+        start = first.location(in: view)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch, touches.contains(touch) else { return }
+        handler?.readingPencilMoved(touch, event: event)
+        if state == .possible, ReaderLinks.isStroke(from: start, to: touch.location(in: view)) {
+            state = .began
+        } else if state == .began || state == .changed {
+            state = .changed
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch, touches.contains(touch) else { return }
+        if state == .possible {
+            // A tap: no ink; the tap is PDFKit's.
+            handler?.readingPencilCancelled()
+            state = .failed
+        } else {
+            handler?.readingPencilEnded(touch, event: event)
+            state = .ended
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch, touches.contains(touch) else { return }
+        handler?.readingPencilCancelled()
+        state = state == .possible ? .failed : .cancelled
     }
 }
 

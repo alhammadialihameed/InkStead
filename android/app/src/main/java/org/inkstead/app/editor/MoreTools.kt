@@ -52,6 +52,8 @@ import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * More tools (flow 2 `e2-moretools`), the ⋯ at the end of the tray: the tools that aren't in the
@@ -69,6 +71,8 @@ internal fun MoreToolsPanel(
     onTool: (EditorTool) -> Unit,
     onEditTray: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Tools of the tray that a narrow window had no room for: first, under "On the toolbar" (M3 sizes). */
+    overflow: List<EditorTool> = emptyList(),
 ) {
     if (compact) {
         if (open) {
@@ -81,11 +85,9 @@ internal fun MoreToolsPanel(
                             color = LocalInkColors.current.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsDone")) {
-                            Text(stringResource(R.string.done))
-                        }
+                        InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsDone"))
                     }
-                    MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = true)
+                    MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = true, overflow = overflow)
                 }
             }
         }
@@ -93,7 +95,7 @@ internal fun MoreToolsPanel(
         InkDropdownMenu(expanded = open, onDismissRequest = onDismiss) {
             // The menu scrolls itself.
             Box(Modifier.width(360.dp).testTag("moreToolsMenu")) {
-                MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = false)
+                MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = false, overflow = overflow)
             }
         }
     }
@@ -108,6 +110,7 @@ private fun MoreToolsContent(
     onEditTray: (() -> Unit)?,
     onDismiss: () -> Unit,
     scrolls: Boolean,
+    overflow: List<EditorTool> = emptyList(),
 ) {
     val canvas = screen.canvas
     val editor = canvas.editor
@@ -127,6 +130,11 @@ private fun MoreToolsContent(
             .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
+        // The tray's own tools a narrow window had no room for, first (as on the iPad).
+        if (overflow.isNotEmpty()) Group(R.string.cv_on_the_toolbar) {
+            // Drawn as on the tray (the eraser and lasso too).
+            overflow.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
+        }
         val pens = listOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor, EditorTool.Tape).filter { it !in trayTools }
         if (pens.isNotEmpty()) Group(R.string.cv_more_pens) {
             pens.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
@@ -195,9 +203,7 @@ private fun MoreToolsContent(
             }
         }
         if (onEditTray != null) {
-            TextButton(onClick = { run(onEditTray) }, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsEditTray")) {
-                Text(stringResource(R.string.cv_edit_tray))
-            }
+            InkButton(stringResource(R.string.cv_edit_tray), { run(onEditTray) }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsEditTray"))
         }
     }
 }
@@ -266,9 +272,10 @@ private fun Tile(icon: Int, label: Int, tag: String, selected: Boolean = false, 
 @Composable
 private fun PenTile(tool: EditorTool, selected: Boolean, onClick: () -> Unit) {
     val ink = LocalInkColors.current
+    val look = trayLook(ink)
     TileFrame(tool.label, "moreTool-${tool.name}", selected, onClick) {
         Canvas(Modifier.size(width = 12.dp, height = 32.dp)) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, ink.accent) }
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, ink.accent, look) }
         }
     }
 }

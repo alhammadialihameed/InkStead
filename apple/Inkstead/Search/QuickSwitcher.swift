@@ -26,35 +26,29 @@ struct QuickSwitcher: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    TextField(text: $query) {
-                        Text("Go to a note, notebook or folder")
-                    }
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .focused($focused)
-                    .onSubmit(openFirst)
-                    .accessibilityIdentifier("switcher.field")
-                }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(height: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                InkSearchField(
+                    Text("Go to a note, notebook or folder"),
+                    text: $query,
+                    cancelLabel: Text("Cancel"),
+                    focus: $focused,
+                    fieldIdentifier: "switcher.field",
+                    onSubmit: openFirst
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .padding(.vertical, Tokens.Spacing.s3)
 
                 List {
                     Section {
                         ForEach(items) { entry in
-                            Button { choose(entry) } label: { SwitcherRow(entry: entry) }
-                                .buttonStyle(.plain)
+                            InkTapArea(inList: true) { choose(entry) } label: { SwitcherRow(entry: entry) }
                                 .listRowBackground(colors.surface)
                                 .accessibilityIdentifier("switcher.item")
                         }
                         if canCreate {
-                            Button(action: create) {
+                            InkTapArea(inList: true, action: create) {
                                 Label {
                                     Text("Create note “\(trimmed)”")
                                 } icon: {
@@ -87,7 +81,7 @@ struct QuickSwitcher: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
             }
@@ -143,13 +137,13 @@ private struct SwitcherRow: View {
                 .frame(width: 24)
             Text(verbatim: entry.shownName)
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: Tokens.Spacing.s2)
             if !entry.parent.isEmpty {
                 Text(verbatim: entry.parent.split(separator: "/").joined(separator: " › "))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .truncationMode(.head)
             }
         }

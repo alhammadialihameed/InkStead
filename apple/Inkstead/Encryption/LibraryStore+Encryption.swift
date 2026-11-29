@@ -279,24 +279,12 @@ private struct EncryptionPrompts: ViewModifier {
                 }
                 .inkThemed()
             }
-            .alert(
+            .inkAlert(
                 Text(verbatim: confirmTitle),
                 isPresented: Binding(get: { store.encryptionConfirm != nil }, set: { if !$0 { store.encryptionConfirm = nil } }),
-                presenting: store.encryptionConfirm
-            ) { action in
-                if case .decrypt = action {
-                    Button(EL.tr("Remove encryption"), role: .destructive) { store.perform(action) }
-                } else if case .lock = action {
-                    Button(EL.tr("Lock")) { store.perform(action) }
-                } else if case .removeLock = action {
-                    Button(EL.tr("Remove lock"), role: .destructive) { store.perform(action) }
-                } else {
-                    Button(EL.tr("Encrypt")) { store.perform(action) }
-                }
-                Button(EL.tr("Cancel"), role: .cancel) {}
-            } message: { action in
-                Text(verbatim: confirmMessage(action))
-            }
+                message: store.encryptionConfirm.map { Text(verbatim: confirmMessage($0)) },
+                actions: store.encryptionConfirm.map(confirmActions) ?? []
+            )
     }
 
     private var confirmTitle: String {
@@ -307,6 +295,19 @@ private struct EncryptionPrompts: ViewModifier {
         case .encrypt(let entry) where entry.kind == .notebook: EL.tr("Encrypt this notebook?")
         default: EL.tr("Encrypt this folder?")
         }
+    }
+
+    /// Cancel and the action. The dialog clears `encryptionConfirm` (its isPresented) before an action runs, so each
+    /// action keeps the one it was drawn for.
+    private func confirmActions(_ action: EncryptionAction) -> [InkAlertAction] {
+        let perform: () -> Void = { store.perform(action) }
+        let confirm: InkAlertAction = switch action {
+        case .decrypt: InkAlertAction(Text(verbatim: EL.tr("Remove encryption")), role: .destructive, action: perform)
+        case .lock: InkAlertAction(Text(verbatim: EL.tr("Lock")), action: perform)
+        case .removeLock: InkAlertAction(Text(verbatim: EL.tr("Remove lock")), role: .destructive, action: perform)
+        default: InkAlertAction(Text(verbatim: EL.tr("Encrypt")), action: perform)
+        }
+        return [InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel), confirm]
     }
 
     private func confirmMessage(_ action: EncryptionAction) -> String {
@@ -398,13 +399,11 @@ struct EncryptionUnlockScreen: View {
             onCancel: onCancel
         ) {
             if usesBiometrics {
-                Button {
+                InkButton(variant: .quiet) {
                     Task { await unlockWithBiometrics() }
                 } label: {
                     Label(EL.tr("Use \(BiometricKey.name)"), systemImage: BiometricKey.kind == .touchID ? "touchid" : "faceid")
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accent)
                 .accessibilityIdentifier("lock.biometric")
             }
             if let notice {
@@ -414,9 +413,7 @@ struct EncryptionUnlockScreen: View {
                     .multilineTextAlignment(.center)
             }
             if hasRecoveryCode {
-                Button(EL.tr("Forgot your password?"), action: onForgot)
-                    .font(.subheadline)
-                    .foregroundStyle(colors.accent)
+                InkButton(EL.tr("Forgot your password?"), variant: .quiet, action: onForgot)
                     .accessibilityIdentifier("lock.forgot")
             }
         }

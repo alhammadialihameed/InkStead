@@ -44,6 +44,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.DeletedPage
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The row at the end of the page overview that opens Deleted pages (PAG-08, `e2-overview`): full
@@ -105,9 +107,7 @@ internal fun DeletedPagesSheet(
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("deletedPagesDone")) {
-                    Text(stringResource(R.string.done))
-                }
+                InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("deletedPagesDone"))
             }
             Text(
                 stringResource(R.string.deleted_pages_note),
@@ -128,7 +128,7 @@ internal fun DeletedPagesSheet(
 }
 
 @Composable
-private fun DeletedPageTile(
+internal fun DeletedPageTile(
     deleted: DeletedPage,
     loadSvg: (String) -> String,
     assetFile: ((String) -> java.io.File?)?,
@@ -159,15 +159,9 @@ private fun DeletedPageTile(
             style = MaterialTheme.typography.bodySmall,
             color = if (deleted.daysLeft <= 3) ink.danger else ink.onSurfaceMuted,
         )
-        OutlinedButton(
-            onClick = { onRestore(deleted.id) },
-            modifier = Modifier
+        InkButton(stringResource(R.string.restore), { onRestore(deleted.id) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_undo), modifier = Modifier
                 .heightIn(min = Size.hitTarget)
                 .semantics { contentDescription = restore }
-                .testTag("restorePage-${deleted.number}"),
-        ) {
-            Icon(painterResource(R.drawable.ic_undo), contentDescription = null)
-            Text(stringResource(R.string.restore), modifier = Modifier.padding(start = Spacing.s1))
-        }
+                .testTag("restorePage-${deleted.number}"))
     }
 }

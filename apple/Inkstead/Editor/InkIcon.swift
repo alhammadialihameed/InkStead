@@ -10,6 +10,45 @@ enum InkIcon: String {
     // lock), the others drawn on the same 24 grid with the same stroke.
     case calligraphy, brush, softpaint, tape, ruler, shapes, text, image, lock, watercolor
     case laser, layers, outline, sticker, table, checkbox, link, zoom, space, connector, mirror, tools
+    // Media and devices, from design/icons (#637): the player, Send, and the devices of sync and sharing.
+    case play, pause, stop, send, skipBack, skipForward, tablet, phone, laptop
+
+    /// Filled as well as stroked, as its design file is.
+    var isFilled: Bool { self == .play }
+
+    /// On Apple a generic action is the SF Symbol Apple's own apps use for it; our line icons stay for Inkstead's
+    /// own concepts: the pens, eraser, lasso, ruler, tape, laser, space, connector and mirror
+    /// (docs/spec/09-interface.md, icons rule 3; HIG: SF Symbols). Nil keeps the line icon.
+    var systemImage: String? {
+        switch self {
+        case .undo: "arrow.uturn.backward"
+        case .redo: "arrow.uturn.forward"
+        case .sidebar: "sidebar.leading"
+        case .plus: "plus"
+        case .more: "ellipsis"
+        case .shapes: "square.on.circle"
+        case .text: "textformat"
+        case .image: "photo"
+        case .lock: "lock"
+        case .layers: "square.3.layers.3d"
+        case .outline: "list.bullet.indent"
+        case .sticker: "face.smiling"
+        case .table: "tablecells"
+        case .checkbox: "checkmark.square"
+        case .link: "link"
+        case .zoom: "plus.magnifyingglass"
+        case .tools: "square.grid.2x2"
+        // Filled, as Ali chose for play (#650), and the player's other buttons with it.
+        case .play: "play.fill"
+        case .pause: "pause.fill"
+        case .stop: "stop.fill"
+        case .send: "arrow.up"
+        case .tablet: "ipad"
+        case .phone: "iphone"
+        case .laptop: "laptopcomputer"
+        default: nil
+        }
+    }
 
     var pathData: String {
         switch self {
@@ -51,6 +90,15 @@ enum InkIcon: String {
         case .connector: "M4 4h5v5H4z M15 15h5v5h-5z M9 6.5h3.5a2 2 0 0 1 2 2V15 M12.5 13l2 2 2-2"
         case .mirror: "M12 3v18 M9 6.5L4 17.5h5z M15 6.5l5 11h-5z"
         case .tools: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6"
+        case .play: "M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.4-7.2a.8.8 0 0 0 0-1.4L8.7 4.1a.8.8 0 0 0-1.2.7z"
+        case .pause: "M8.5 5v14 M15.5 5v14"
+        case .stop: "M7.5 6h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6z"
+        case .send: "M12 19.5v-15 M5.5 11L12 4.5l6.5 6.5"
+        case .skipBack: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M4.5 3.5v3.7h3.7 M10 10v5 M13 10h2.5 M13 10v2.2h1.2a1.4 1.4 0 0 1 0 2.8H13"
+        case .skipForward: "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 3.5v3.7h-3.7 M9.5 10v5 M12.5 10H15 M12.5 10v2.2h1.2a1.4 1.4 0 0 1 0 2.8h-1.2"
+        case .tablet: "M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z M11 17.5h2"
+        case .phone: "M8.5 3.5h7a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z M11 17.5h2"
+        case .laptop: "M5.5 6h13a1 1 0 0 1 1 1v9h-15V7a1 1 0 0 1 1-1z M2.5 18.5h19"
         }
     }
 
@@ -88,10 +136,26 @@ struct InkIconView: View {
     var size: CGFloat = 22
 
     var body: some View {
-        IconShape(cgPath: SVGPath.parse(icon.pathData))
+        if let symbol = icon.systemImage {
+            // One weight and scale in every bar: regular, at the size of the line icon it stands in for.
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.82, weight: .regular))
+                .imageScale(.medium)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            lineIcon
+        }
+    }
+
+    private var lineIcon: some View {
+        let shape = IconShape(cgPath: SVGPath.parse(icon.pathData))
+        return shape
             .stroke(style: StrokeStyle(
                 lineWidth: icon.lineWidth * size / 24, lineCap: .round, lineJoin: .round
             ))
+            // The filled icons of design/icons (play: Ali's choice, #650) fill the same path as well.
+            .background { if icon.isFilled { shape.fill() } }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

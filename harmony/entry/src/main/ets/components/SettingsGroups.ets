@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { Breakpoints } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -52,14 +53,16 @@ export type SettingScope = '' | 'follows' | 'device';
 @Component
 export struct ScopeLabel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.phone') phone: boolean = false;
+  /** The phone's words ("This phone"): from the breakpoint; nothing sets an 'inkstead.phone' key. */
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.LG;
   @Prop scope: string = 'device';
 
   build() {
     Row({ space: 3 }) {
       InkIcon({ path: this.scope === 'follows' ? IconPaths.synced : IconPaths.device, color: this.color(), iconSize: 12 })
       Text(this.scope === 'follows' ? $r('app.string.scope_follows_you') :
-        (this.phone ? $r('app.string.scope_this_phone') : $r('app.string.scope_this_tablet')))
+        (Breakpoints.isPhone(this.breakpoint) ? $r('app.string.scope_this_phone') : $r('app.string.scope_this_tablet')))
         .fontSize(TypeSize.caption)
         .fontWeight(FontWeights.caption)
         .fontColor(this.color())

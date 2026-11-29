@@ -77,6 +77,9 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import kotlin.coroutines.resume
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * The system's check of the person (UI-26, PAG-25): a strong biometric with the screen lock as
@@ -250,6 +253,26 @@ fun AppLockGate() {
     }
 }
 
+/**
+ * Y2 (Ali 2026-11-27): while a recovery code is on screen, Recents shows a blank card for Inkstead. Afterwards the app
+ * lock's own rule applies again. Screenshots stay allowed on API 33 and later: keeping a copy is the point.
+ */
+@Composable
+fun HideFromRecentsWhileShown() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) { context.activityOrNull() } ?: return
+    DisposableEffect(activity) {
+        hideFromRecents(activity, true)
+        onDispose { hideFromRecents(activity, AppLockController.of(context).hidesInAppSwitcher) }
+    }
+}
+
+private tailrec fun android.content.Context.activityOrNull(): Activity? = when (this) {
+    is Activity -> this
+    is android.content.ContextWrapper -> baseContext.activityOrNull()
+    else -> null
+}
+
 /** API 33 and later turn off the recents screenshot only; older versions need FLAG_SECURE. */
 private fun hideFromRecents(activity: Activity, hide: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -300,11 +323,7 @@ fun AppLockScreen(onUnlock: () -> Unit) {
                 color = ink.onSurfaceMuted,
                 textAlign = TextAlign.Center,
             )
-            Button(
-                onClick = onUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).testTag("appLockUnlock"),
-            ) { Text(stringResource(R.string.enc_unlock)) }
+            InkButton(stringResource(R.string.enc_unlock), onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).testTag("appLockUnlock"))
         }
     }
 }
@@ -326,9 +345,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.applock_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("appLockBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("appLockBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -420,11 +437,10 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, tag: St
             color = if (enabled) ink.onSurface else ink.onSurfaceMuted,
             modifier = Modifier.weight(1f),
         )
-        Switch(
+        InkSwitch(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
         )
     }
 }

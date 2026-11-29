@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<lint>
+    <!-- UniFFI's generated bindings use java.lang.ref.Cleaner only where the class exists (API 33 and later) and fall
+         back to JNA's cleaner below: the API level is checked at run time by Class.forName. -->
+    <issue id="NewApi">
+        <ignore path="uniffi/**" />
+    </issue>
+</lint>

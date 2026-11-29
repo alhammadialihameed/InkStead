@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -112,6 +113,11 @@ import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkFilterMenuChip
+import org.inkstead.inkdesign.InkFilterValue
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The Tasks overview (LRN-01, flow 9): every open task in the library, from notes, todo.txt and
@@ -125,6 +131,7 @@ import java.time.LocalDate
 fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier, sidebarViews: Boolean = true) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val snackbar = remember { SnackbarHostState() }
@@ -137,6 +144,8 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     var picking by remember { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
     // Flow 9, Main: "Correct" under "Read as" for a handwritten task.
     var correcting by remember { mutableStateOf<TaskItem?>(null) }
+    // T2 (Ali 2026-11-27): a tap on a task opens the inspector (side panel on tablets, sheet on phones).
+    var inspecting by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -288,7 +297,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                                 today = today,
                                 notificationsOn = notificationsOn,
                                 onToggle = { setDone(task, !task.done) },
-                                onOpen = { onOpenPath(task.path, task.line) },
+                                onOpen = { inspecting = task.id },
                                 onDate = { anchor -> picking = task to anchor },
                                 onCorrect = { correcting = task },
                             )
@@ -299,6 +308,25 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         }
         if (LocalNewAsFab.current) {
             NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_new_task), "newTask") { adding = true }))
+        }
+        // The tablet rail's FAB on Tasks asks for a new task (T5).
+        val railAsks = TaskNewRequests.count
+        val seenAsks = remember { railAsks }
+        LaunchedEffect(railAsks) { if (railAsks > seenAsks) adding = true }
+        val inspected = inspecting?.let { id -> everything?.firstOrNull { it.id == id } }
+        if (inspected != null) {
+            TaskInspector(
+                repository = repository,
+                task = inspected,
+                today = today,
+                wide = !org.inkstead.app.ui.currentWidthClass().isCompact,
+                onClose = { inspecting = null },
+                onToggle = { setDone(inspected, !inspected.done) },
+                onDate = { picking = inspected to null },
+                onCorrect = { correcting = inspected },
+                onOpenPath = onOpenPath,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -352,7 +380,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 TaskViews.store(context, TaskViews.saved.filter { it.name != name } + TaskGroups.SavedView(name, filter, sources, icon))
                 TaskViews.current = name
                 scope.launch {
-                    snackbar.showSnackbar(context.getString(if (sidebarViews) R.string.kb_view_saved_sidebar else R.string.kb_view_saved_menu, name))
+                    snackbar.showSnackbar(uiResources.getString(if (sidebarViews) R.string.kb_view_saved_sidebar else R.string.kb_view_saved_menu, name))
                 }
             },
         )
@@ -407,6 +435,7 @@ private fun TasksHead(
     onAdd: () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -422,10 +451,12 @@ private fun TasksHead(
             color = ink.onSurfaceMuted,
             modifier = Modifier.weight(1f).testTag("tasksSubtitle"),
         )
-        if (!sidebarViews && TaskViews.saved.isNotEmpty()) {
+        // T4 (Ali 2026-11-27): one Views menu on both devices: All tasks, the saved views, todo.txt and calendar.txt.
+        run {
             var menu by remember { mutableStateOf(false) }
+            val kbSettings = remember { org.inkstead.app.knowledge.KnowledgeSettings.forApp(context) }
             Box {
-                BarButton(view?.name ?: stringResource(R.string.kb_saved_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
+                BarButton(view?.name ?: stringResource(R.string.kb_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.kb_all_tasks)) }, onClick = {
                         menu = false
@@ -442,6 +473,29 @@ private fun TasksHead(
                             },
                         )
                     }
+                    HorizontalDivider(color = ink.outline)
+                    DropdownMenuItem(
+                        text = { Text("todo.txt") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_checklist), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            org.inkstead.app.knowledge.KnowledgeNav.openDoc(
+                                org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, kbSettings[org.inkstead.app.knowledge.KnowledgeSettings.TODO_PATH]),
+                            )
+                        },
+                        modifier = Modifier.testTag("viewsTodo"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("calendar.txt") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_calendar), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            org.inkstead.app.knowledge.KnowledgeNav.openDoc(
+                                org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.CALENDAR, kbSettings[org.inkstead.app.knowledge.KnowledgeSettings.CALENDAR_PATH]),
+                            )
+                        },
+                        modifier = Modifier.testTag("viewsCalendar"),
+                    )
                 }
             }
         }
@@ -475,8 +529,8 @@ private fun TasksHead(
         ) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search), tint = ink.onSurface, modifier = Modifier.size(20.dp))
         }
-        // #312: on the phone New task is the FAB (P3 A).
-        if (!LocalNewAsFab.current) {
+        // #312: on the phone New task is the FAB (P3 A); on a tablet the rail's FAB (T5).
+        if (!LocalNewAsFab.current && !org.inkstead.app.ui.LocalNewInRail.current) {
             BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
         }
     }
@@ -549,59 +603,57 @@ private fun FilterRow(
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
         ) {
             val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
-            FilterMenu(
-                label = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }),
-                icon = R.drawable.ic_kb_inbox,
-                title = stringResource(R.string.kb_show_tasks_from),
-                items = TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) },
-                onPick = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_all_sources),
+                values = (TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
                 onClear = { onChange(filter, emptyList()) },
-                tag = "filterSource",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }).takeIf { sources.isNotEmpty() },
+                modifier = Modifier.testTag("filterSource"),
             )
             val folders = TaskFilters.folders(tasks)
-            FilterMenu(
-                label = TaskFilters.chipLabel(filter.folders, stringResource(R.string.kb_folder), { isolate(it) }, { res.getQuantityString(R.plurals.kb_n_folders, it, it) }),
-                icon = R.drawable.ic_folder,
-                title = stringResource(R.string.kb_folder),
-                items = folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) },
-                onPick = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_folder),
+                values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
                 onClear = { onChange(filter.copy(folders = emptyList()), sources) },
-                tag = "filterFolder",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterFolder"),
             )
             val tags = TaskFilters.tagKeys(tasks)
             val picked = TaskFilters.pickedTags(filter)
-            FilterMenu(
-                label = TaskFilters.chipLabel(picked, stringResource(R.string.kb_tag), { isolate(it) }, { res.getQuantityString(R.plurals.kb_n_tags, it, it) }),
-                icon = R.drawable.ic_tag,
-                title = stringResource(R.string.kb_tags_and_projects),
-                items = tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) },
-                onPick = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_tags_and_projects),
+                values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
                 onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
-                tag = "filterTag",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterTag"),
             )
             val bandNames = mapOf(
-                TaskFilters.Band.High to stringResource(R.string.kb_priority_high),
-                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_medium),
-                TaskFilters.Band.Low to stringResource(R.string.kb_priority_low),
+                TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+                TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
                 TaskFilters.Band.None to stringResource(R.string.kb_none),
             )
             val bands = TaskFilters.bands(filter)
             val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
-            FilterMenu(
-                label = TaskFilters.chipLabel(bands.map { bandNames.getValue(it) }, stringResource(R.string.kb_priority), { res.getString(R.string.kb_priority_named, it) }, { res.getQuantityString(R.plurals.kb_n_priorities, it, it) }),
-                icon = R.drawable.ic_kb_flag,
-                title = stringResource(R.string.kb_priority),
-                items = TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) },
-                onPick = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_priority),
+                values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
                 onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
-                tag = "filterPriority",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterPriority"),
             )
             KbChip(stringResource(R.string.kb_show_done), selected = filter.includeDone, tag = "showDone") { onChange(filter.copy(includeDone = !filter.includeDone), sources) }
         }
         if (filtered) {
-            TextButton(onClick = { onChange(TaskFilter(includeDone = filter.includeDone), emptyList()) }, modifier = Modifier.testTag("clearFilters")) {
-                Text(stringResource(R.string.kb_clear), color = ink.accent)
-            }
+            InkButton(stringResource(R.string.kb_clear), { onChange(TaskFilter(includeDone = filter.includeDone), emptyList()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("clearFilters"))
             Text(
                 stringResource(R.string.kb_n_of_m, shownCount, tasks.size),
                 style = MaterialTheme.typography.bodySmall,
@@ -645,7 +697,7 @@ private fun BarButton(text: String, icon: Int?, prominent: Boolean, tag: String,
     ) {
         val color = if (prominent) ink.onAccent else ink.onSurface
         if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -689,82 +741,6 @@ private fun GroupHeader(title: String, count: Int, folded: Boolean, accent: Colo
 /** One choice of a filter menu: its name, whether it is ticked, its open count and flag. */
 private class MenuItem(val label: String, val on: Boolean, val count: Int, val flag: Color? = null)
 
-@Composable
-private fun FilterMenu(label: String, icon: Int, title: String, items: List<MenuItem>, onPick: (Int) -> Unit, onClear: () -> Unit, tag: String) {
-    val ink = LocalInkColors.current
-    var open by remember { mutableStateOf(false) }
-    val active = items.any { it.on }
-    val shape = RoundedCornerShape(InkTokens.Radius.m)
-    Box {
-        // A flow 9 filter chip: icon, name and caret, on the accent container with its × while it filters.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = 36.dp)
-                .background(if (active) ink.accentContainer else ink.surfaceRaised, shape)
-                .then(if (active) Modifier else Modifier.border(1.dp, ink.outline, shape))
-                .clip(shape),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .heightIn(min = 36.dp)
-                    .clickable(role = Role.Button) { open = true }
-                    .semantics { selected = active }
-                    .padding(start = Spacing.s3, end = if (active) Spacing.s1 else Spacing.s3)
-                    .testTag(tag),
-            ) {
-                val color = if (active) ink.onAccentContainer else ink.onSurface
-                Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
-                if (!active) Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
-            }
-            if (active) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.kb_remove_filter), onClick = onClear)
-                        .testTag("$tag-clear"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.kb_remove_filter), tint = ink.onAccentContainer, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
-        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                title.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).semantics { heading() },
-            )
-            if (items.isEmpty()) {
-                Text(stringResource(R.string.kb_nothing_here), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
-            }
-            items.forEachIndexed { i, item ->
-                val state = stringResource(if (item.on) R.string.kb_ticked else R.string.kb_not_ticked)
-                DropdownMenuItem(
-                    text = { Text(item.label, fontWeight = if (item.on) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                            TickBox(item.on)
-                            item.flag?.let { Icon(painterResource(R.drawable.ic_kb_flag), contentDescription = null, tint = it, modifier = Modifier.size(16.dp)) }
-                        }
-                    },
-                    trailingIcon = { Text(item.count.toString(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) },
-                    // Several can be ticked: the menu stays open, as in Main.
-                    onClick = { onPick(i) },
-                    modifier = Modifier
-                        .widthIn(min = 220.dp)
-                        .background(if (item.on) ink.accentContainer.copy(alpha = 0.45f) else Color.Transparent)
-                        .semantics { stateDescription = state }
-                        .testTag("$tag-$i"),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun TickBox(on: Boolean) {
@@ -970,16 +946,16 @@ private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f
 
 /** "High priority", or null for none. */
 @Composable
-private fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(priority)) {
-    TaskFilters.Band.High -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_high))
-    TaskFilters.Band.Medium -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_medium))
-    TaskFilters.Band.Low -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_low))
+internal fun priorityName(priority: Int): String? = when (TaskFilters.bandOf(priority)) {
+    TaskFilters.Band.High -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_a))
+    TaskFilters.Band.Medium -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_b))
+    TaskFilters.Band.Low -> stringResource(R.string.kb_priority_named, stringResource(R.string.kb_priority_c))
     TaskFilters.Band.None -> null
 }
 
 /** "Every week", "Every 2 weeks"; a rule the picker cannot read as it is written. */
 @Composable
-private fun repeatLabel(source: String, rule: String): String {
+internal fun repeatLabel(source: String, rule: String): String {
     val kind = if (source == "todotxt") TaskPickerModel.Kind.Todo else TaskPickerModel.Kind.Markdown
     val parsed = TaskPickerModel.parseRule(kind, rule) ?: return rule.replaceFirstChar { it.titlecase() }
     return pluralStringResource(unitPlural(parsed.second), parsed.first, parsed.first)
@@ -1004,7 +980,7 @@ private fun whereLabel(task: TaskItem, crop: TaskInk.Crop?): String {
 private fun Label(icon: Int, text: String?, color: Color, iconModifier: Modifier = Modifier, iconColor: Color = color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(painterResource(icon), contentDescription = null, tint = iconColor, modifier = iconModifier.size(14.dp))
-        if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -1029,6 +1005,7 @@ private fun TaskPickerFor(
     onDone: (TaskFields, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val kind = when (task.source) {
         "notebook" -> TaskPickerModel.Kind.Notebook
         "todotxt" -> TaskPickerModel.Kind.Todo
@@ -1065,11 +1042,11 @@ private fun TaskPickerFor(
             val day = fields.due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val time = TaskDates.splitReminder(fields.reminder, "09:00")?.second
             val summary = when {
-                day == null -> context.getString(R.string.kb_no_date)
-                time != null -> context.getString(R.string.kb_date_reminder_at, TaskDisplay.due(context, day), TaskDates.clock(time))
+                day == null -> uiResources.getString(R.string.kb_no_date)
+                time != null -> uiResources.getString(R.string.kb_date_reminder_at, TaskDisplay.due(context, day), TaskDates.clock(time))
                 else -> TaskDisplay.due(context, day)
             }
-            onDone(fields, context.getString(R.string.kb_saved_in, summary, name))
+            onDone(fields, uiResources.getString(R.string.kb_saved_in, summary, name))
         },
     )
 }
@@ -1087,14 +1064,7 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
         title = { Text(stringResource(R.string.kb_new_task)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_what_needs_doing)) },
-                    label = { Text(stringResource(R.string.kb_task)) },
-                    modifier = Modifier.fillMaxWidth().testTag("newTaskText"),
-                )
+                InkTextField(text, { text = it }, stringResource(R.string.kb_task), modifier = Modifier.fillMaxWidth().testTag("newTaskText"), placeholder = stringResource(R.string.kb_what_needs_doing))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     KbChip(stringResource(R.string.kb_today), selected = due == today) { due = today }
                     KbChip(stringResource(R.string.kb_tomorrow), selected = due == today.plusDays(1)) { due = today.plusDays(1) }
@@ -1104,11 +1074,9 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onAdd(text, due?.toString()) }, modifier = Modifier.testTag("addTask")) {
-                Text(stringResource(R.string.kb_add_task))
-            }
+            InkButton(stringResource(R.string.kb_add_task), { onAdd(text, due?.toString()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank(), modifier = Modifier.testTag("addTask"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1122,9 +1090,9 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
     val ink = LocalInkColors.current
     val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
     val bandNames = mapOf(
-        TaskFilters.Band.High to stringResource(R.string.kb_priority_high),
-        TaskFilters.Band.Medium to stringResource(R.string.kb_priority_medium),
-        TaskFilters.Band.Low to stringResource(R.string.kb_priority_low),
+        TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+        TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+        TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
         TaskFilters.Band.None to stringResource(R.string.kb_none),
     )
     val chips = sources.map { stringResource(R.string.kb_from_source, sourceNames.getValue(it)) } + filter.folders + TaskFilters.pickedTags(filter) +
@@ -1137,13 +1105,7 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
         title = { Text(stringResource(R.string.kb_save_view)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.kb_view_name)) },
-                    modifier = Modifier.fillMaxWidth().testTag("viewName"),
-                )
+                InkTextField(name, { name = it }, stringResource(R.string.kb_view_name), modifier = Modifier.fillMaxWidth().testTag("viewName"))
                 Text(stringResource(R.string.kb_icon), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     TaskGroups.ICONS.forEachIndexed { i, key ->
@@ -1186,10 +1148,18 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim(), icon) }, modifier = Modifier.testTag("confirmSaveView")) {
-                Text(stringResource(R.string.kb_save_view))
-            }
+            InkButton(stringResource(R.string.kb_save_view), { onSave(name.trim(), icon) }, style = InkButtonStyle.Quiet, enabled = name.isNotBlank(), modifier = Modifier.testTag("confirmSaveView"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
+}
+
+/** New task from outside the screen: the tablet rail's FAB on Tasks (T5). */
+object TaskNewRequests {
+    var count by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun request() {
+        count++
+    }
 }

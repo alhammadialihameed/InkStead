@@ -19,13 +19,14 @@ final class PhoneUITests: XCTestCase {
     }
 
     @MainActor
-    func testNotesTabPinsAFolderAndTheEditorFits() {
+    func testNotesTabPinsAFolderAndTheEditorFits() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        try XCTSkipIf(PhoneLibrary.usesTabletShell(app), "the Notes tab; the open iPhone Duo has the iPad layout")
 
         // Tabs from an earlier run come back over the library.
         PhoneLibrary.showNotes(app)
@@ -46,12 +47,22 @@ final class PhoneUITests: XCTestCase {
         attach(app, "notes-home")
         app.buttons["notes.pinned"].tap()
         XCTAssertTrue(app.buttons["pinned.item"].firstMatch.waitForExistence(timeout: 10), "Pinned is empty")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        PhoneLibrary.back(app)
 
         // A notebook: the pen button fans out the toolbar with More tools last.
-        app.buttons["notes.allNotes"].tap()
+        // Tapped again if the tap came while Back was still sliding the home in (run 4, the Duo's cover).
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        let allNotesBar = app.navigationBars["All notes"].firstMatch
+        for _ in 0..<3 where !allNotesBar.exists {
+            if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
+            _ = allNotesBar.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(allNotesBar.exists, "All notes did not open")
+        // On the Duo's cover the tiles are 251 pt tall and the notebooks come after the folders, below the fold, where
+        // the grid hasn't made them yet (run 5c): up until one shows.
+        for _ in 0..<6 where !notebook.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(notebook.exists, "no notebook in All notes")
         notebook.tap()
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
@@ -95,6 +106,12 @@ final class PhoneUITests: XCTestCase {
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
         for id in ["tool.fan", "tool.penBox", "tool.width", "tool.moreTools", "editor.fingerDrawing"] {
+            // A narrow tray (the iPhone SE, the Duo's cover) drops the width first (PhoneToolBar's ViewThatFits).
+            if id == "tool.width", !app.buttons[id].firstMatch.exists {
+                let tray = app.descendants(matching: .any)["phoneTray"].firstMatch.frame
+                XCTAssertLessThan(tray.width, 420, "no width button on a tray \(tray.width) pt wide")
+                continue
+            }
             let frame = app.buttons[id].firstMatch.frame
             XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.01, "\(id) is \(frame.size)")
         }
@@ -137,10 +154,12 @@ final class PhoneUITests: XCTestCase {
             app.buttons["tool.fan"].tap()
             app.buttons["tool.lasso"].firstMatch.tap()
             // The rectangle around the welcome page's title.
-            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.02))
-            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.14)))
+            let from = EditorPage.point(canvas, 0.04, 0.02)
+            from.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.96, 0.14))
             let bar = app.otherElements["selectionBar"].firstMatch
             XCTAssertTrue(bar.waitForExistence(timeout: 5), "no selection bar at \(size)")
+            // The selection bar takes the tray's place (e2-phone-lasso).
+            XCTAssertFalse(app.descendants(matching: .any)["phoneTray"].firstMatch.exists, "the tray stayed under the selection bar")
             let window = app.windows.firstMatch.frame
             for id in ["selection.cut", "selection.copy", "selection.duplicate", "selection.color", "selection.delete", "selection.more"] {
                 let button = app.buttons[id].firstMatch
@@ -168,6 +187,8 @@ final class PhoneUITests: XCTestCase {
 
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
+        // The pen button names the tool in hand (e2-phone-write).
+        XCTAssertEqual(fan.label, "Ballpoint", "the pen button doesn't name the pen in hand")
         // The ballpoint is in hand at the start, and picking the pen in hand opens its settings
         // (flow 2, Writing A2), so it comes last, when another tool is in hand.
         let tools = [("tool.fountain", "Fountain pen"), ("tool.pencil", "Pencil"), ("tool.highlighter", "Highlighter"),
@@ -206,19 +227,21 @@ final class PhoneUITests: XCTestCase {
         let audio = app.buttons["settings.group.audio"].firstMatch
         XCTAssertTrue(audio.waitForExistence(timeout: 5), "no Audio and AI")
         audio.tap()
+        // Done on a group's page as on the list, the Duo's cover too (r23: only Back showed there).
+        XCTAssertTrue(app.buttons["settings.done"].firstMatch.waitForExistence(timeout: 5), "no Done on a Settings group page")
 
         for segment in ["Standard", "High", "Ask", "Always", "Never"] {
-            XCTAssertTrue(app.segmentedControls.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
+            XCTAssertTrue(app.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
         }
         XCTAssertTrue(app.switches["audio.settings.long"].firstMatch.exists, "no Long recordings switch")
         // Rows the design leaves out of Settings.
         XCTAssertFalse(app.staticTexts["After stop"].exists, "After stop is still in Settings")
         XCTAssertFalse(app.staticTexts["Lead-in when you tap a stroke"].exists, "Lead-in is still in Settings")
-        app.segmentedControls.buttons["Always"].firstMatch.tap()
+        app.buttons["Always"].firstMatch.tap()
         attach(app, "settings-audio-phone")
 
         app.swipeUp()
-        XCTAssertTrue(app.segmentedControls.buttons["30 s"].firstMatch.waitForExistence(timeout: 5), "no Skip step segments")
+        XCTAssertTrue(app.buttons["30 s"].firstMatch.waitForExistence(timeout: 5), "no Skip step segments")
         let speech = app.buttons["settings.speech"].firstMatch
         XCTAssertTrue(speech.waitForExistence(timeout: 5), "no Speech row")
         XCTAssertTrue(app.descendants(matching: .any)["audio.settings.storage"].firstMatch.exists, "no Storage row")

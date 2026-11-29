@@ -73,7 +73,7 @@
     {"name": "Icon segments", "use": "Grid or List in the library: an icon per segment, its name read by the screen reader."}
   ],
   "rtl": "The order of the segments mirrors: the first choice is at the right in Arabic, and the thumb slides toward the left. Icons inside segments are not mirrored.",
-  "large_text": "The labels grow; the control grows in height and the segments stay of equal width. At the largest sizes a label may wrap to two lines; if four segments no longer fit, the choice becomes a menu.",
+  "large_text": "The labels grow; the control grows in height and the segments stay of equal width. At the accessibility sizes two segments still fit, a label wrapping to two lines; three or more become a menu, since each word broke in the middle and the longest was cut.",
   "motion": "The thumb slides to the new segment with spring-snappy (0.3 s) and the labels crossfade; on Android the fill and the check crossfade in duration-short. Haptic: the selection tick on iOS and HarmonyOS. Reduced motion: the thumb does not slide; the segments crossfade in duration-short (120 ms). E-ink: at once.",
   "reader": [
     {"platform": "apple", "says": "“Pages, button, selected, 1 of 3.” Disabled adds “dimmed”."},

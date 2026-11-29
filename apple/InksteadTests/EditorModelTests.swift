@@ -22,6 +22,18 @@ final class EditorModelTests: XCTestCase {
         }
     }
 
+    /// Back (#183): with nothing unsaved it doesn't wait on the save queue; after writing it waits for that save.
+    func testBackWaitsOnlyForWhatIsUnsaved() {
+        XCTAssertFalse(model.flushSavesForClosing(), "Back waited with nothing to save")
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble())
+        XCTAssertTrue(model.flushSavesForClosing(), "Back didn't wait for the stroke's save")
+        // The save is done and back on the main thread: nothing left to wait for.
+        let settled = expectation(description: "the save reported back")
+        DispatchQueue.main.async { settled.fulfill() }
+        wait(for: [settled], timeout: 2)
+        XCTAssertFalse(model.flushSavesForClosing(), "Back waited again after the save")
+    }
+
     /// Draw with finger applies to the open notebook at once, from the bar
     /// and from Settings, and stays on this device (#195).
     func testDrawWithFingerAppliesAtOnce() {
@@ -66,6 +78,30 @@ final class EditorModelTests: XCTestCase {
         model.readAhead = ReadAheadPage(id: second, page: old, strokes: [], read: .now - .seconds(10))
         model.go(to: 1)
         XCTAssertFalse(model.page === old)
+    }
+
+    /// lasso T2: a tap with the lasso selects the highlighter stroke under it, as it does any stroke (no exception for
+    /// the kind; the closed Duo's run 5c raised it).
+    func testALassoTapSelectsAHighlighterStroke() throws {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the linked core")
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let core = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try core.createNotebook(title: "Highlights")
+        let editor = try NotebookEditorModel(library: core, notebookID: item.id)
+        let points = (0..<30).map { i in
+            InkSample(x: 50 + Float(i) * 4, y: 300, pressure: 0.6, altitude: 1.2, azimuth: 0.3, tMs: UInt32(i * 4))
+        }
+        let style = InkStyle(tool: .highlighter, color: "#FFE14DFF", width: 14)
+        let stroke = try XCTUnwrap(editor.canvasCommitStroke(style: style, points: points), "no highlighter stroke")
+        XCTAssertEqual(editor.canvasHit(at: CGPoint(x: 100, y: 300), radius: 6).strokes, [stroke.id])
+        // The stub the previews use agrees.
+        let stub = StubLibraryBackend()
+        let stubItem = try stub.createNotebook(title: "Highlights")
+        let stubEditor = try NotebookEditorModel(library: stub, notebookID: stubItem.id)
+        let stubStroke = try XCTUnwrap(stubEditor.canvasCommitStroke(style: style, points: points))
+        XCTAssertEqual(stubEditor.canvasHit(at: CGPoint(x: 100, y: 300), radius: 6).strokes, [stubStroke.id])
     }
 
     /// With the core, a scroll heading for a page reads it on another thread,
@@ -157,6 +193,22 @@ final class EditorModelTests: XCTestCase {
         model.selectTool(.eraser)  // tapping the active eraser toggles the mode
         XCTAssertEqual(model.eraserMode, .wholeStroke)
         XCTAssertEqual(model.activeStyle.tool, .highlighter, "the last pen stays the reference")
+    }
+
+    /// The owner's choice (2026-11-24): a color tapped with the eraser or the lasso in hand takes the ballpoint in that
+    /// color, whatever pen was last used; the other pens keep their colors.
+    func testAColorWithTheEraserOrLassoTakesTheBallpoint() {
+        let blue = InkPalette.pens[2].hex
+        for away in [EditorTool.eraser, .lasso] {
+            model.selectTool(.pen(.fountain))
+            let fountain = model.activeStyleValue.color
+            model.selectTool(away)
+            model.setColor(blue)
+            XCTAssertEqual(model.tool, .pen(.ballpoint), "\(away)")
+            XCTAssertEqual(InkColor.opaque(model.activeStyleValue.color), blue, "\(away)")
+            model.selectTool(.pen(.fountain))
+            XCTAssertEqual(model.activeStyleValue.color, fountain, "the fountain pen kept its color, \(away)")
+        }
     }
 
     func testSavingAPreset() throws {

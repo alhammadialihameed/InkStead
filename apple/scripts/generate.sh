@@ -47,7 +47,8 @@ if [ -d Frameworks/PDFium.xcframework ]; then
   echo "PDFium found, embedding it"
 else
   INKSTEAD_PDFIUM=NO
-  echo "PDFium not found (scripts/fetch-pdfium.sh); the core can't render PDFs, PDFKit still shows them"
+  echo "PDFium missing: in this build no PDF opens (\"This file can't be opened\")."
+  echo "  Run scripts/fetch-pdfium.sh, then this script again."
 fi
 export INKSTEAD_PDFIUM
 

@@ -11,12 +11,14 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { Study } from './StudyCore';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle, StudyColors } from './StudyFormat';
 import { HeatLegend, Heatmap } from './StudyPieces';
 import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
 import { subjectName } from './StudyTimer';
 import { inkMenu } from '../design/SheetStyle';
 import { forecastTotals, reviewTotals, STAT_RANGES, statRange } from './StatsMath';
+import { InkButton, InkButtonVariant, inkPanelShadow } from 'inkdesign';
+import { solidMix } from '../design/ColorMix';
 
 class StatTile {
   key: string;
@@ -68,6 +70,8 @@ export struct StatsControls {
   @Prop days: number = 30;
   @Prop deck: string = '';
   @Prop decks: DeckCount[] = [];
+  /** The list of decks, opened from the deck button. */
+  @State deckMenuShown: boolean = false;
   onDays: (days: number) => void = () => {
   };
   onDeck: (deck: string) => void = () => {
@@ -75,38 +79,33 @@ export struct StatsControls {
 
   build() {
     Row({ space: Spacing.s2 }) {
-      Button() {
-        Row({ space: 4 }) {
-          Text(this.deck.length === 0 ? $r('app.string.study_all_decks') : deckTitle(this.deck))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurfaceMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 14 })
-        }
+      // The deck the numbers are for; a tap opens the list of decks.
+      Column() {
+        InkButton({
+          label: this.deck.length === 0 ? $r('app.string.study_all_decks') : deckTitle(this.deck),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'studyStatsDeck',
+          onTap: () => {
+            this.deckMenuShown = true;
+          }
+        })
       }
-      .type(ButtonType.Normal)
-      .height(40)
-      .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
-      .borderRadius(Radius.m)
-      .backgroundColor(Color.Transparent)
-      .bindMenu(this.deckMenu(), inkMenu())
-      .id('studyStatsDeck')
+      .bindMenu(this.deckMenuShown, this.deckMenu(), inkMenu({
+        onDisappear: () => {
+          this.deckMenuShown = false;
+        }
+      }))
 
       Row({ space: 2 }) {
         ForEach(STAT_RANGES, (d: number) => {
-          Button(d === 7 ? $r('app.string.study_7_days') : $r('app.string.study_30_days'), { type: ButtonType.Normal })
-            .height(34)
-            .padding(edges(12, 12, 0, 0))
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.days === d ? this.c().accent : this.c().onSurface)
-            .backgroundColor(this.days === d ? this.c().surfaceRaised : Color.Transparent)
-            .borderRadius(10)
-            .shadow(this.days === d ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+          InkButton({
+            label: d === 7 ? $r('app.string.study_7_days') : $r('app.string.study_30_days'),
+            variant: InkButtonVariant.QUIET,
+            controlId: `studyDays${d}`,
+            onTap: () => this.onDays(d)
+          })
+            .shadow(inkPanelShadow(this.days !== d, 3))
             .accessibilitySelected(this.days === d)
-            .onClick(() => this.onDays(d))
-            .id(`studyDays${d}`)
         }, (d: number) => `${d}:${this.days}`)
       }
       .padding(3)
@@ -296,13 +295,13 @@ export struct StudyStatsView {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
         this.legend(this.c().accent, $r('app.string.study_right'))
-        this.legend(withAlpha(this.c().accent, 0.35), $r('app.string.study_again'))
+        this.legend(solidMix(this.c().accent, this.c().surfaceRaised, 0.35), $r('app.string.study_again'))
       }
       .width('100%')
 
       // Today is marked, in the highlighter's yellow.
       this.barChart(bars(s.rightPerDay.map((r: number, i: number) => r + (s.againPerDay[i] ?? 0)), s.rightPerDay),
-        withAlpha(this.c().accent, 0.35), this.c().accent, '', StudyColors.TODAY, this.reviewsLabel(s))
+        solidMix(this.c().accent, this.c().surfaceRaised, 0.35), this.c().accent, '', StudyColors.of(this.c()).today, this.reviewsLabel(s))
       this.axis([-(s.rightPerDay.length - 1), -Math.floor(s.rightPerDay.length / 2), 0])
     }
     .flexGrow(1)
@@ -327,8 +326,8 @@ export struct StudyStatsView {
       .width('100%')
 
       // The forecast follows the range: the next 7 or 30 days.
-      this.barChart(bars(this.forecast(s), []), withAlpha(this.c().accent, 0.45), withAlpha(this.c().accent, 0.45),
-        StudyColors.TODAY, '', this.forecastLabel(s))
+      this.barChart(bars(this.forecast(s), []), solidMix(this.c().accent, this.c().surfaceRaised, 0.45), solidMix(this.c().accent, this.c().surfaceRaised, 0.45),
+        StudyColors.of(this.c()).today, '', this.forecastLabel(s))
       this.axis([0, Math.floor((this.forecast(s).length - 1) / 2), Math.max(0, this.forecast(s).length - 1)])
     }
     .flexGrow(1)
@@ -353,7 +352,7 @@ export struct StudyStatsView {
       }
       .width('100%')
 
-      this.barChart(bars(t.minutesPerDay, []), withAlpha(this.c().accent, 0.6), this.c().accent, '', '',
+      this.barChart(bars(t.minutesPerDay, []), solidMix(this.c().accent, this.c().surfaceRaised, 0.6), this.c().accent, '', '',
         this.minutesBlocks(t.minutes, t.blocks))
       this.axis([-(t.minutesPerDay.length - 1), -Math.floor(t.minutesPerDay.length / 2), 0])
       ForEach(t.subjects.slice().sort((a: SubjectTime, b: SubjectTime) => b.minutes - a.minutes).slice(0, 5),

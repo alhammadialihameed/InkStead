@@ -43,9 +43,11 @@ struct MinimapView: View {
                     .frame(width: max(6, view.width), height: max(6, view.height))
                     .offset(x: view.minX, y: view.minY)
             }
+            // The board, as it is: the minimap never mirrors in Arabic (its offsets are the board's own x).
+            .environment(\.layoutDirection, .leftToRight)
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the minimap's frame, a picture
             .contentShape(Rectangle())
             // Tap to go somewhere, or drag the outlined view along (#187).
             .gesture(DragGesture(minimumDistance: 0)
@@ -61,7 +63,7 @@ struct MinimapView: View {
             .accessibilityLabel(CanvasL10n.tr("Minimap"))
             .accessibilityIdentifier("canvas.minimap")
 
-            Button {
+            InkTapArea {
                 model.fitContent()
             } label: {
                 Label { Text(canvas: "Fit content") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
@@ -69,9 +71,8 @@ struct MinimapView: View {
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .frame(minHeight: 32)
                     .background(Capsule().fill(colors.surfaceRaised))
-                    .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("canvas.fitContent")
         }
         .task(id: model.strokeCount) { refresh() }
@@ -155,21 +156,20 @@ struct SqueezePalette: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
         )
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the squeeze palette's container
         .accessibilityIdentifier("canvas.squeezePalette")
     }
 
     private func tool(_ icon: InkIcon, _ label: String, _ value: EditorTool) -> some View {
-        Button {
+        InkTapArea {
             model.selectTool(value)
             model.showsSqueezePalette = false
         } label: {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(model.tool == value ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(model.tool == value ? colors.accentContainer : Color.clear))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .inkSelected(model.tool == value, in: Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
@@ -185,7 +185,7 @@ struct ReadModeBar: View {
             Image(systemName: model.currentPage?.locked == true ? "lock.fill" : "book")
             Text(verbatim: model.currentPage?.locked == true && !model.readMode ? CanvasL10n.tr("This page is locked") : CanvasL10n.tr("Read mode"))
                 .font(.subheadline.weight(.medium))
-            Button {
+            InkTapArea {
                 if model.readMode {
                     model.setReadMode(false)
                 } else {
@@ -197,13 +197,12 @@ struct ReadModeBar: View {
                     .foregroundStyle(colors.accent)
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("readMode.edit")
         }
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 14, y: 6))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the read-mode bar's container
     }
 }
 
@@ -214,15 +213,14 @@ struct PlannerTodayButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: model.goToToday) {
+        InkTapArea(action: model.goToToday) {
             Label { Text(canvas: "Today") } icon: { Image(systemName: "calendar") }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
                 .background(Capsule().fill(colors.surfaceRaised))
-                .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("planner.today")
     }
 }

@@ -18,7 +18,7 @@ import {
   settingString
 } from './KnowledgeSettings';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSelection, InkSwitch, InkTextField } from 'inkdesign';
 
 /** One row of the section: a switch, a text field, a number field or a two-way choice. */
 class SettingRow {
@@ -220,18 +220,16 @@ export struct KnowledgeSettingsSection {
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        TextInput({ text: this.textOf(row, epoch) })
-          .editMenuOptions(aiTextMenu())
-          .type(row.kind === 'number' ? InputType.Number : InputType.Normal)
-          .fontSize(TypeSize.subhead)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .width(row.kind === 'number' ? 80 : 180)
-          .height(Size.hitTarget - 8)
-          .onSubmit(() => {
+        InkTextField({
+          value: this.textOf(row, epoch),
+          inputType: row.kind === 'number' ? InputType.Number : InputType.Normal,
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => this.setText(row, v),
+          onDone: () => {
             this.epoch++;
-          })
-          .onChange((v: string) => this.setText(row, v))
+          }
+        })
+          .width(row.kind === 'number' ? 80 : 180)
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
@@ -245,6 +243,9 @@ export struct KnowledgeSettingsSection {
       .fontSize(TypeSize.subhead)
       .fontColor(this.textOf(row, epoch) === value ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.textOf(row, epoch) === value ? this.c().accentContainer : this.c().surfaceSunken)
+      .border(InkSelection.controlEdge(this.c(), this.textOf(row, epoch) === value))
+      .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.textOf(row, epoch) === value)
       .borderRadius(Radius.full)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
       .onClick(() => {

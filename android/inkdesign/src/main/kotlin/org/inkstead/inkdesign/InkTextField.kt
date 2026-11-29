@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -37,8 +38,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
@@ -68,21 +72,30 @@ fun InkTextField(
     lines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** False where the field shows only a placeholder (a search in a panel): [label] is then read, not shown. */
+    showLabel: Boolean = true,
+    /** The words' style where the field holds code, a formula or a heading; the type scale otherwise. */
+    textStyle: TextStyle? = null,
+    minLines: Int = 1,
+    /** At most this many lines before it scrolls; unlimited when [lines] is more than 1 and this is null. */
+    maxLines: Int? = null,
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val shownPlaceholder = placeholder ?: if (showLabel) null else label
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
+        label = if (showLabel) ({ Text(label) }) else null,
+        placeholder = shownPlaceholder?.let { { Text(it) } },
         supportingText = supporting(hint, error),
         isError = error != null,
         enabled = enabled,
-        singleLine = lines == 1,
-        minLines = 1,
-        maxLines = if (lines == 1) 1 else Int.MAX_VALUE,
+        singleLine = lines == 1 && maxLines == null,
+        minLines = minLines,
+        maxLines = maxLines ?: if (lines == 1) 1 else Int.MAX_VALUE,
+        textStyle = textStyle ?: LocalTextStyle.current,
         trailingIcon = if (clearLabel != null && value.isNotEmpty() && focused && enabled) {
             {
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.semantics { contentDescription = clearLabel }) {
@@ -99,7 +112,54 @@ fun InkTextField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .semantics { if (error != null) error(error) },
+            .semantics {
+                if (error != null) error(error)
+                if (!showLabel) contentDescription = label
+            },
+    )
+}
+
+/**
+ * The same field over a [TextFieldValue], for a field that opens with its words selected (a rename) or that moves
+ * the caret itself. One line, no clear button; everything else as the text field above.
+ */
+@Composable
+fun InkTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    hint: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    showLabel: Boolean = true,
+    textStyle: TextStyle? = null,
+) {
+    val ink = LocalInkColors.current
+    val shownPlaceholder = placeholder ?: if (showLabel) null else label
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = if (showLabel) ({ Text(label) }) else null,
+        placeholder = shownPlaceholder?.let { { Text(it) } },
+        supportingText = supporting(hint, error),
+        isError = error != null,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = textStyle ?: LocalTextStyle.current,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        colors = inkTextFieldColors(ink),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .semantics {
+                if (error != null) error(error)
+                if (!showLabel) contentDescription = label
+            },
     )
 }
 
@@ -124,6 +184,11 @@ fun InkPasswordField(
     strength: InkPasswordStrength? = null,
     strengthText: String? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** On the field itself (a test tag, a focus requester); [modifier] places the whole group. */
+    fieldModifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
+    /** Marks the field wrong when the screen says why elsewhere (an unlock that failed). */
+    isError: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var shown by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +198,7 @@ fun InkPasswordField(
             onValueChange = onValueChange,
             label = { Text(label) },
             supportingText = supporting(hint, error),
-            isError = error != null,
+            isError = error != null || isError,
             enabled = enabled,
             singleLine = true,
             visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
@@ -142,10 +207,10 @@ fun InkPasswordField(
                     Text(if (shown) hideLabel else showLabel, color = if (enabled) ButtonTokens.quietLabel(ink) else ButtonTokens.disabledLabel(ink))
                 }
             },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction, autoCorrectEnabled = false),
             keyboardActions = keyboardActions,
             colors = inkTextFieldColors(ink),
-            modifier = Modifier
+            modifier = fieldModifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .semantics { if (error != null) error(error) },

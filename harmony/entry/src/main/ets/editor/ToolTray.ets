@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { TrayFit, trayFit } from './TrayFit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { PenPreset } from 'libinkstead_ohos.so';
 import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
-import { InkMotion } from '../design/Motion';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings } from '../common/DisplaySettings';
-import { coreColor, rgbPart } from './InkGeometry';
+import { coreColor, INK_BLACK_CORE, rgbPart } from './InkGeometry';
 import {
   ART_PENS,
   CLASSIC_PENS,
   ERASER_RADII,
-  HIGHLIGHTER_FACTOR,
   isArtPen,
   isPenTool,
   PANEL_COLORS,
@@ -24,9 +23,11 @@ import {
   toolLabel,
   TRAY_COLORS,
   TRAY_TOOLS,
-  WIDTH_LABELS_MM,
-  WIDTHS_PT,
-  widthFactor,
+  mmToPt,
+  PT_PER_MM,
+  widthOptions,
+  widthOptionsMm,
+  widthRangeMm,
   widthStep
 } from './PenState';
 import { watercolorWetnessSteps } from '../canvas/CanvasBridge';
@@ -34,9 +35,12 @@ import { wetnessStep } from '../canvas/Watercolor';
 import { colorLabel } from '../common/Accessibility';
 import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
-import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
+import { drawsTrayObjects, hasTrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton, InkButtonVariant, InkPenSwatch, InkPenTile, InkSelection, InkSlider, InkSwitch, InkTextField, InkToolButton,
+  InkTrayColorWheel, InkTrayPen, InkTrayPenSlot, InkWidthPicker, InkWidthSlider
+} from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -51,13 +55,15 @@ const NO_SHADOW: ShadowOptions = { radius: 0 };
 @Component
 export struct ToolTray {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  @StorageProp('inkstead.toolbar') @Watch('reportHidden') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop vertical: boolean = false;
-  @Prop tool: string = 'ballpoint';
+  @Prop @Watch('reportHidden') tool: string = 'ballpoint';
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
-  @Prop compact: boolean = false;
+  @Prop @Watch('reportHidden') compact: boolean = false;
+  /** HDS sizes: the width the phone's floating tray may take; 0 = no limit. What doesn't fit goes into More. */
+  @Prop @Watch('reportHidden') room: number = 0;
   /** The M4 tools: art pen slot, ruler and the tools button. Off in the PDF reader. */
   @Prop canvasTools: boolean = false;
   @Prop artPen: string = 'calligraphy';
@@ -72,6 +78,9 @@ export struct ToolTray {
   };
   onTools: () => void = () => {
   };
+  /** The tools left out of the tray (they show in More). */
+  onHidden: (tools: string[]) => void = () => {
+  };
   onOpenPenBox: () => void = () => {
   };
 
@@ -85,7 +94,7 @@ export struct ToolTray {
         .width(this.side() + Spacing.s3)
       } else if (this.objects()) {
         // The prototype's tray (flow 2, Writing A2): 86 high, the tools standing in it.
-        Row({ space: this.compact ? 8 : 14 }) {
+        Row({ space: this.compact ? this.fit().gap : 14 }) {
           this.trayItems()
         }
         .alignItems(VerticalAlign.Bottom)
@@ -104,7 +113,7 @@ export struct ToolTray {
     .constraintSize({ maxWidth: '100%', maxHeight: '100%' })
     .borderRadius(this.objects() ? 30 : Radius.full)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: this.eink ? 2 : 1, color: this.c().outline })
+    .border({ width: this.eink ? 2 : 1, color: this.c().outline }) // outline-ok: the tray container
     // No shadow on e-ink: gray gradients are what the panel shows worst.
     .shadow(this.eink ? NO_SHADOW : ShadowStyle.OUTER_DEFAULT_SM)
     .id('toolTray')
@@ -112,53 +121,57 @@ export struct ToolTray {
 
   @Builder
   trayItems() {
-    ForEach(this.trayTools(), (tool: string) => {
+    ForEach(this.fit().tools, (tool: string) => {
       this.toolButton(tool)
     }, (tool: string) => tool)
 
     if (this.canvasTools) {
-      this.toggleButton('ruler')
+      if (this.fit().ruler) {
+        this.toggleButton('ruler')
+      }
       this.toggleButton('tools')
     }
 
-    Divider()
-      .vertical(!this.vertical)
-      .width(this.vertical ? 24 : 1)
-      .height(this.vertical ? 1 : 24)
-      .color(this.c().outline)
-      .margin({
-        top: this.vertical ? Spacing.s1 : 0,
-        bottom: this.vertical ? Spacing.s1 : 0,
-        left: this.vertical ? 0 : Spacing.s1,
-        right: this.vertical ? 0 : Spacing.s1
-      })
-      .alignSelf(ItemAlign.Center)
-
-    ForEach(TRAY_COLORS, (color: string) => {
+    if (this.fit().colors > 0) {
+      Divider()
+        .vertical(!this.vertical)
+        .width(this.vertical ? 24 : 1)
+        .height(this.vertical ? 1 : 24)
+        .color(this.c().outline)
+        .margin({
+          top: this.vertical ? Spacing.s1 : 0,
+          bottom: this.vertical ? Spacing.s1 : 0,
+          left: this.vertical ? 0 : Spacing.s1,
+          right: this.vertical ? 0 : Spacing.s1
+        })
+        .alignSelf(ItemAlign.Center)
+    }
+    ForEach(TRAY_COLORS.slice(0, this.fit().colors), (color: string) => {
       this.colorDot(color)
     }, (color: string) => color)
     // The color wheel: more colors and the pen's settings (the pen box).
-    Stack() {
-      Column()
-        .width(30)
-        .height(30)
-        .borderRadius(Radius.full)
-        .sweepGradient({
-          center: [15, 15],
-          colors: [['#D62828', 0], ['#F07F1A', 0.17], ['#FFE14D', 0.34], ['#2A9D4B', 0.5], ['#3FA7E0', 0.67],
-            ['#7B3FB8', 0.84], ['#D62828', 1]]
-        })
-      Circle()
-        .width(12)
-        .height(12)
-        .fill(this.c().surfaceRaised)
-    }
-    .width(this.compact ? Size.swatch + 4 : Size.hitTarget)
-    .height(Size.hitTarget)
-    .alignSelf(ItemAlign.Center)
-    .accessibilityText($r('app.string.pen_box'))
-    .id('tool-penBox')
-    .onClick(() => this.onOpenPenBox())
+    InkTrayColorWheel({
+      label: $r('app.string.pen_box'),
+      controlId: 'tool-penBox',
+      onTap: () => this.onOpenPenBox()
+    })
+  }
+
+  /**
+   * HDS sizes (28 Nov): on the phone's floating tray, tools that don't fit at 48 vp go into More
+   * (the Tools button) and colours into the pen box, instead of shrinking or scrolling away.
+   */
+  private fit(): TrayFit {
+    const fitted = this.compact && this.objects() && this.canvasTools && !this.vertical;
+    return trayFit(fitted ? this.room : 0, this.trayTools(), this.tool, TRAY_COLORS.length);
+  }
+
+  aboutToAppear(): void {
+    this.reportHidden();
+  }
+
+  private reportHidden(): void {
+    this.onHidden(this.fit().hidden);
   }
 
   /** The floating row shows the tools as the prototype's objects; e-ink and the rails keep icons. */
@@ -201,20 +214,18 @@ export struct ToolTray {
   @Builder
   toggleButton(id: string) {
     if (this.objects() && id === 'ruler') {
-      Stack({ alignContent: Alignment.Top }) {
-        TrayObject({ tool: 'ruler', color: this.c().accent })
-          .offset({ y: this.rulerOn ? 0 : 14 })
-          .animation(InkMotion.param(Motion.select))
+      Column() {
+        InkTrayPenSlot({
+          label: toolLabel(id),
+          selected: this.rulerOn,
+          controlId: `tool-${id}`,
+          onTap: () => this.onRuler()
+        }) {
+          InkTrayPen({ tool: 'ruler', ink: this.c().accent })
+        }
       }
-      .width(34)
-      .height(84)
-      .clip(true)
-      .borderRadius({ topLeft: 4, topRight: 4 })
-      .accessibilityText(toolLabel(id))
-      .id(`tool-${id}`)
       .gesture(this.largeLabelPress(id))
       .bindPopup(this.largeLabel === id, this.largeLabelPopup(id))
-      .onClick(() => this.onRuler())
     } else {
       this.toggleIcon(id)
     }
@@ -223,25 +234,25 @@ export struct ToolTray {
   @Builder
   toggleIcon(id: string) {
     Column() {
-      InkIcon({ path: toolIcon(id), color: this.toggleOn(id) ? this.c().onAccentContainer : this.c().onSurface })
+      InkToolButton({
+        icon: toolIcon(id),
+        label: toolLabel(id),
+        // The ruler is on or off; the tools button is chosen while a tool from it is in hand.
+        on: id === 'ruler' ? this.rulerOn : undefined,
+        selected: id !== 'ruler' && this.toggleOn(id),
+        controlId: `tool-${id}`,
+        onTap: () => {
+          if (id === 'ruler') {
+            this.onRuler();
+          } else {
+            this.onTools();
+          }
+        }
+      })
     }
-    .justifyContent(FlexAlign.Center)
-    .width(this.compact ? this.side() - 6 : this.side())
-    .height(this.side())
-    .borderRadius(Radius.m)
-    .backgroundColor(this.toggleOn(id) ? this.c().accentContainer : Color.Transparent)
     .alignSelf(ItemAlign.Center)
-    .accessibilityText(toolLabel(id))
-    .id(`tool-${id}`)
-      .gesture(this.largeLabelPress(id))
-      .bindPopup(this.largeLabel === id, this.largeLabelPopup(id))
-    .onClick(() => {
-      if (id === 'ruler') {
-        this.onRuler();
-      } else {
-        this.onTools();
-      }
-    })
+    .gesture(this.largeLabelPress(id))
+    .bindPopup(this.largeLabel === id, this.largeLabelPopup(id))
   }
 
   private toggleOn(id: string): boolean {
@@ -272,21 +283,21 @@ export struct ToolTray {
   @Builder
   toolButton(tool: string) {
     if (this.objects() && hasTrayObject(tool)) {
-      Stack({ alignContent: Alignment.Top }) {
-        TrayObject({ tool: tool, color: this.objectColor(tool) })
-          .offset({ y: this.tool === tool ? 0 : 14 })
-          // Tool select (design/motion.md): the chosen tool rises.
-          .animation(InkMotion.param(Motion.select))
+      // Tool tray (group 5): the chosen pen stands 16 vp higher; the slot says "Ballpoint pen, black".
+      Column() {
+        InkTrayPenSlot({
+          label: toolLabel(tool),
+          inkName: isPenTool(tool) ? colorLabel(getContext(this), this.colorOf(tool)) : '',
+          selected: this.tool === tool,
+          controlId: `tool-${tool}`,
+          onTap: () => this.onPick(tool)
+        }) {
+          // Drawn flat as on the Tool tray page (the owner's choice, 2026-11-24).
+          InkTrayPen({ tool: tool, ink: this.objectColor(tool) })
+        }
       }
-      .width(34)
-      .height(84)
-      .clip(true)
-      .borderRadius({ topLeft: 4, topRight: 4 })
-      .accessibilityText(toolLabel(tool))
-      .id(`tool-${tool}`)
       .gesture(this.largeLabelPress(tool))
       .bindPopup(this.largeLabel === tool, this.largeLabelPopup(tool))
-      .onClick(() => this.onPick(tool))
     } else {
       this.iconButton(tool)
     }
@@ -299,50 +310,36 @@ export struct ToolTray {
 
   @Builder
   iconButton(tool: string) {
-    Column({ space: 2 }) {
-      InkIcon({ path: toolIcon(tool), color: this.tool === tool ? this.c().onAccentContainer : this.c().onSurface })
-      if (isPenTool(tool)) {
-        Row()
-          .width(14)
-          .height(3)
-          .borderRadius(Radius.full)
-          .backgroundColor(rgbPart(this.colorOf(tool)))
-      }
+    Column() {
+      InkToolButton({
+        icon: toolIcon(tool),
+        label: toolLabel(tool),
+        ink: isPenTool(tool) ? rgbPart(this.colorOf(tool)) : '',
+        inkName: isPenTool(tool) ? colorLabel(getContext(this), this.colorOf(tool)) : '',
+        selected: this.tool === tool,
+        controlId: `tool-${tool}`,
+        onTap: () => this.onPick(tool)
+      })
     }
-    .justifyContent(FlexAlign.Center)
-    .width(this.compact ? this.side() - 6 : this.side())
-    .height(this.side())
-    .borderRadius(Radius.m)
-    .backgroundColor(this.tool === tool ? this.c().accentContainer : Color.Transparent)
-    // Tool select (design/motion.md): the selected background fades in.
-    .animation(InkMotion.param(Motion.select))
-    .accessibilityText(toolLabel(tool))
-    .id(`tool-${tool}`)
-      .gesture(this.largeLabelPress(tool))
-      .bindPopup(this.largeLabel === tool, this.largeLabelPopup(tool))
-    .onClick(() => this.onPick(tool))
+    .gesture(this.largeLabelPress(tool))
+    .bindPopup(this.largeLabel === tool, this.largeLabelPopup(tool))
   }
 
   @Builder
   colorDot(color: string) {
-    Stack() {
-      Circle()
-        .width(Size.swatch - 6)
-        .height(Size.swatch - 6)
-        .fill(color)
-        .stroke(this.isCurrentColor(color) ? this.c().accent : this.c().outline)
-        .strokeWidth(this.isCurrentColor(color) ? 2 : 1)
-    }
-    .width(this.compact ? Size.swatch + 4 : Size.hitTarget)
-    .height(Size.hitTarget)
-    .alignSelf(ItemAlign.Center)
-    .accessibilityText(colorLabel(getContext(this), color))
-    .onClick(() => this.onColor(coreColor(color)))
+    // A color with the eraser or lasso in hand takes up the ballpoint pen in it (the page asks for
+    // the colors off then; a decision for Ali, see harmony-phase3.md).
+    InkPenSwatch({
+      color: rgbPart(color),
+      label: colorLabel(getContext(this), color),
+      selected: this.isCurrentColor(color),
+      onChoose: () => this.onColor(coreColor(color))
+    })
   }
 
   private colorOf(tool: string): string {
     const i = PEN_TOOLS.indexOf(tool);
-    return i >= 0 && i < this.penColors.length ? this.penColors[i] : '#1A1A1AFF';
+    return i >= 0 && i < this.penColors.length ? this.penColors[i] : INK_BLACK_CORE;
   }
 
   private isCurrentColor(color: string): boolean {
@@ -359,7 +356,7 @@ export struct ToolTray {
 export struct PenBox {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop tool: string = 'ballpoint';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
   @Prop penWidth: number = 2.2;
   @Prop presets: PenPreset[] = [];
   @Prop activePreset: string = '';
@@ -452,17 +449,17 @@ export struct PenBox {
           ForEach(this.presets, (p: PenPreset, i: number) => {
             this.presetChip(p, i)
           }, (p: PenPreset, i: number) => `${p.id}-${i}-${p.name}-${p.style.color}-${p.style.width}-${p.style.tool}`)
+          // Pen box (group 5): + saves the pen in hand; off while it is a saved pen already.
           Column() {
-            InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
+            InkPenTile({
+              add: true,
+              name: $r('app.string.save_preset'),
+              available: this.activePreset.length === 0,
+              controlId: 'savePreset',
+              onTap: () => this.onSavePreset()
+            })
           }
-          .justifyContent(FlexAlign.Center)
-          .width(52)
-          .height(58)
-          .borderRadius(12)
-          .border({ width: 1.5, color: this.c().outline, style: BorderStyle.Dashed })
-          .accessibilityText($r('app.string.save_preset'))
-          .id('savePreset')
-          .onClick(() => this.onSavePreset())
+          .width(76)
         }
       }
       .scrollable(ScrollDirection.Horizontal)
@@ -476,19 +473,15 @@ export struct PenBox {
         // The pen's name before its kinds, as in the prototype (flow 2, Pen settings A2): the chosen
         // saved pen's name to edit, or the kind's name while no saved pen is chosen.
         if (this.activePresetName().length > 0) {
-          TextInput({ text: this.activePresetName() })
-            .editMenuOptions(aiTextMenu())
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurface)
+          InkTextField({
+            value: this.activePresetName(),
+            maxLength: 24,
+            controlId: 'penName',
+            editMenu: aiTextMenu(),
+            onValue: (v: string) => this.onRenamePreset(this.activePreset, v)
+          })
             .width(110)
-            .height(34)
-            .maxLength(24)
-            .borderRadius(8)
-            .border({ width: 1.5, color: this.c().accent })
-            .backgroundColor(this.c().surfaceRaised)
             .accessibilityText($r('app.string.pen_name'))
-            .id('penName')
-            .onChange((v: string) => this.onRenamePreset(this.activePreset, v))
         } else {
           Text(toolLabel(this.tool))
             .fontSize(TypeSize.subhead)
@@ -506,7 +499,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.tool === t))
             .onClick(() => this.onTool(t))
         }, (t: string) => t)
       }
@@ -534,7 +527,7 @@ export struct PenBox {
               .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
-              .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
+              .border(InkSelection.controlEdge(this.c(), this.lineStyle === st))
               .onClick(() => this.onLineStyle(st as LineStyle))
           }, (st: string) => st)
         }
@@ -542,34 +535,42 @@ export struct PenBox {
       }
 
       Row({ space: Spacing.s2 }) {
-        ForEach(WIDTHS_PT, (w: number, i: number) => {
-          this.widthButton(w, i)
-        }, (w: number) => w.toString())
+        // Width picker (group 5): the pen's three widths (thin, default, thick) as dots; the label
+        // after it says the width in hand, which may be none of the three (from the slider).
+        InkWidthPicker({
+          widths: widthOptionsMm(this.tool),
+          selected: widthStep(this.tool, this.penWidth),
+          showValue: false,
+          controlId: 'penWidth',
+          onSelect: (i: number) => this.onWidth(widthOptions(this.tool)[i])
+        })
         Text(this.widthLabel())
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .margin({ start: LengthMetrics.vp(Spacing.s2) })
       }
       .width('100%')
+      // Any other width: the Width slider (width-steps.md).
+      InkWidthSlider({
+        mm: this.penWidth / PT_PER_MM,
+        ink: rgbPart(this.color),
+        showPreview: false,
+        minMm: widthRangeMm(this.tool)[0],
+        maxMm: widthRangeMm(this.tool)[1],
+        controlId: 'penWidthSlider',
+        onValueEnd: (mm: number) => this.onWidth(mmToPt(mm))
+      })
 
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(PANEL_COLORS, (color: string) => {
-          Stack() {
-            Circle()
-              .width(30)
-              .height(30)
-              .fill(color)
-              .stroke(this.c().outline)
-              .strokeWidth(1)
-          }
-          .width(38)
-          .height(38)
-          .borderRadius(Radius.full)
-          .border({ width: 2, color: rgbPart(this.color) === rgbPart(color) ? this.c().accent : Color.Transparent })
-          .margin({ end: LengthMetrics.vp(4) })
-          .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
-          .accessibilityText(colorLabel(getContext(this), color))
-          .onClick(() => this.onColor(coreColor(color)))
+          // Swatch (group 5): square for a highlighter, so its colors never look like an ink.
+          InkPenSwatch({
+            color: rgbPart(color),
+            label: colorLabel(getContext(this), color),
+            highlighter: this.tool === 'highlighter',
+            selected: rgbPart(this.color) === rgbPart(color),
+            onChoose: () => this.onColor(coreColor(color))
+          })
         }, (color: string) => color)
       }
       .width('100%')
@@ -578,7 +579,7 @@ export struct PenBox {
     .padding({ left: 18, right: 18, top: Spacing.s4, bottom: Spacing.s4 })
     .borderRadius(22)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('penBox')
   }
@@ -608,55 +609,29 @@ export struct PenBox {
 
   @Builder
   presetChip(p: PenPreset, i: number) {
-    Column({ space: 2 }) {
-      this.wave(rgbPart(p.style.color), Math.max(1.2, Math.min(p.style.width, 9)), true)
-      Text(p.name)
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    // Pen box (group 5): a saved pen's tile; hold it for Move earlier, Move later and Delete.
+    Column() {
+      InkPenTile({
+        name: p.name,
+        kind: this.presetKind(p),
+        spoken: `${p.name}, ${this.presetKind(p)}`,
+        ink: rgbPart(p.style.color),
+        mm: p.style.width * 25.4 / 72,
+        highlighter: p.style.tool === 'highlighter',
+        selected: p.id === this.activePreset,
+        controlId: `preset-${i}`,
+        onTap: () => this.onPreset(p)
+      })
     }
-    .width(68)
-    .padding({ top: 6, bottom: 6, left: 2, right: 2 })
-    .borderRadius(12)
-    .backgroundColor(p.id === this.activePreset ? this.c().accentContainer : this.c().surface)
-    .border({ width: 2, color: p.id === this.activePreset ? this.c().accent : Color.Transparent })
-    .accessibilityText(p.name)
+    .width(76)
     .bindContextMenu(this.presetMenu(i), ResponseType.LongPress)
-    .id(`preset-${i}`)
-    .onClick(() => this.onPreset(p))
   }
 
-  /** The prototype's wave: a pen in the 44 by 22 box, a width in the 40 by 30 box. */
-  @Builder
-  wave(color: ResourceColor, width: number, preset: boolean) {
-    Shape() {
-      Path()
-        .commands(preset ? 'M4 14 C10 6 14 6 18 12 C22 18 26 18 30 10 C34 2 38 4 40 8' :
-          'M5 22 C9 8 15 6 17 16 C19 26 23 28 27 18 C31 8 33 8 35 12')
-    }
-    .viewPort({ x: 0, y: 0, width: preset ? 44 : 40, height: preset ? 22 : 30 })
-    .width(preset ? 44 : 36)
-    .height(preset ? 20 : 26)
-    .fill(Color.Transparent)
-    .stroke(color)
-    .strokeWidth(width)
-    .strokeLineCap(LineCapStyle.Round)
-  }
-
-  @Builder
-  widthButton(w: number, i: number) {
-    Stack() {
-      this.wave(widthStep(this.tool, this.penWidth) === i ? this.c().surface : rgbPart(this.color),
-        Math.max(1.2, Math.min(w * 1.6, 9)), false)
-    }
-    .width(56)
-    .height(48)
-    .borderRadius(12)
-    .backgroundColor(widthStep(this.tool, this.penWidth) === i ? this.c().onSurface : this.c().surface)
-    .accessibilityText(`${WIDTH_LABELS_MM[i]} mm`)
-    .onClick(() => this.onWidth(w * widthFactor(this.tool)))
+  /** "Fountain pen · 0.7 mm". */
+  private presetKind(p: PenPreset): string {
+    const kind = getContext(this).resourceManager.getStringSync(toolLabel(p.style.tool).id);
+    const mm = Math.round(p.style.width * 25.4 / 72 * 10) / 10;
+    return `${kind} · ${mm} mm`;
   }
 
   @Builder
@@ -666,17 +641,21 @@ export struct PenBox {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .constraintSize({ minWidth: 96 })
-      Slider({ value: angle ? this.nibAngle : this.ratio, min: angle ? 0 : 1, max: angle ? 90 : 12,
-        step: angle ? 5 : 1 })
-        .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .onChange((v: number) => {
+      InkSlider({
+        value: angle ? this.nibAngle : this.ratio,
+        min: angle ? 0 : 1,
+        max: angle ? 90 : 12,
+        step: angle ? 5 : 1,
+        label: label,
+        onValue: (v: number) => {
           if (angle) {
             this.onNib(v, this.ratio);
           } else {
             this.onNib(this.nibAngle, v);
           }
-        })
+        }
+      })
+        .layoutWeight(1)
       Text(angle ? `${Math.round(this.nibAngle)}°` : `${Math.round(this.ratio)}:1`)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurface)
@@ -703,7 +682,7 @@ export struct PenBox {
           .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.wetnessIs(i) ? this.c().accentContainer : this.c().surface)
-          .border({ width: 1, color: this.wetnessIs(i) ? this.c().accentContainer : this.c().outline })
+          .border(InkSelection.controlEdge(this.c(), this.wetnessIs(i)))
           .onClick(() => this.onWetness(w))
       }, (w: number) => `${w}`)
     }
@@ -736,7 +715,7 @@ export struct PenBox {
             .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.fillMode === fill ? this.c().accentContainer : this.c().surface)
-            .border({ width: 1, color: this.fillMode === fill ? this.c().accentContainer : this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.fillMode === fill))
             .onClick(() => this.onFillMode(fill))
             .id(fill ? 'fillModeFill' : 'fillModeStroke')
         }, (fill: boolean) => `${fill}`)
@@ -745,11 +724,16 @@ export struct PenBox {
       if (this.fillMode) {
         Row({ space: Spacing.s2 }) {
           Text($r('app.string.fill_close_gaps')).fontSize(TypeSize.subhead).fontColor(this.c().onSurface)
-          Slider({ value: this.fillGapMm, min: 0, max: 5, step: 0.5 })
+          InkSlider({
+            value: this.fillGapMm,
+            min: 0,
+            max: 5,
+            step: 0.5,
+            label: $r('app.string.fill_close_gaps'),
+            controlId: 'fillGapSlider',
+            onValue: (v: number) => this.onFillGapMm(v)
+          })
             .layoutWeight(1)
-            .selectedColor(this.c().accent)
-            .onChange((v: number) => this.onFillGapMm(v))
-            .id('fillGapSlider')
           Text($r('app.string.fill_gap_mm', `${Math.round(this.fillGapMm * 10) / 10}`))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
@@ -771,13 +755,10 @@ export struct PenBox {
     return st === 'dotted' ? $r('app.string.line_dotted') : $r('app.string.line_solid');
   }
 
+  /** The width in hand in mm: one decimal below 2 mm, whole mm from there (a broad brush, PEN-34). */
   private widthLabel(): string {
-    const label = `${WIDTH_LABELS_MM[widthStep(this.tool, this.penWidth)]} mm`;
-    if (this.tool === 'watercolor') {
-      // A broad brush: its width in whole mm (14 mm by default, PEN-34).
-      return `${Math.round(WIDTHS_PT[widthStep(this.tool, this.penWidth)] * widthFactor(this.tool) / (72 / 25.4))} mm`;
-    }
-    return this.tool === 'highlighter' ? `${label} x ${HIGHLIGHTER_FACTOR}` : label;
+    const mm = this.penWidth / PT_PER_MM;
+    return mm >= 2 ? `${Math.round(mm)} mm` : `${Math.round(mm * 10) / 10} mm`;
   }
 
   private c(): ThemeColors {
@@ -832,6 +813,8 @@ export struct EraserPanel {
           .height(Size.hitTarget)
           .borderRadius(Radius.full)
           .backgroundColor(this.radius === r ? this.c().accentContainer : this.c().surface)
+          .border({ width: this.radius === r ? 2 : 0, color: this.c().accent })
+          .accessibilitySelected(this.radius === r)
           .onClick(() => this.onRadius(r))
         }, (r: number) => r.toString())
       }
@@ -859,22 +842,20 @@ export struct EraserPanel {
           })
         }
         .width(280)
-        Button($r('app.string.eraser_erase_all', this.matchCount))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().danger)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(Size.hitTarget)
-          .enabled(this.matchCount > 0)
-          .id('eraseAll')
-          .onClick(() => this.onEraseAll())
+        InkButton({
+          label: $r('app.string.eraser_erase_all', this.matchCount),
+          variant: InkButtonVariant.SECONDARY,
+          available: this.matchCount > 0,
+          controlId: 'eraseAll',
+          onTap: () => this.onEraseAll()
+        })
       }
     }
     .alignItems(HorizontalAlign.Start)
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a panel container
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('eraserPanel')
   }
@@ -890,7 +871,7 @@ export struct EraserPanel {
       .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.kindOn(kind)))
       .onClick(() => this.onFilter(kind))
   }
 
@@ -936,7 +917,7 @@ export struct EraserPanel {
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: 1, color: this.partial === partial ? this.c().accentContainer : this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.partial === partial))
       .onClick(() => this.onPartial(partial))
   }
 

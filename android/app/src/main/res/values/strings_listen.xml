@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- AUD-26: listen to a note, also as a conversation (f5-m12), as Apple #868 and HarmonyOS #883. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="listen_title">Listen</string>
+    <string name="listen_close">Close</string>
+    <string name="listen_play">Play</string>
+    <string name="listen_pause">Pause</string>
+    <string name="listen_speed">Speed</string>
+    <string name="listen_voice">Voice</string>
+    <string name="listen_save">Save as recording</string>
+    <string name="listen_conversation">As a conversation</string>
+    <string name="listen_conversation_line">Two voices talk the note through</string>
+    <string name="listen_system_voice">System, %1$s</string>
+    <string name="listen_voice_n">Voice %1$d</string>
+    <string name="listen_playing">Playing · %1$s of %2$s</string>
+    <string name="listen_of">%1$s of %2$s</string>
+    <string name="listen_written">Written from your notes on this device, then read with two system voices.</string>
+    <string name="listen_saved">Saved as a recording.</string>
+    <string name="listen_nothing">Nothing to read in this note yet.</string>
+    <string name="listen_no_voice">No voice is installed for %1$s.</string>
+    <string name="listen_voice_settings">Voice settings</string>
+    <string name="listen_not_saved">The spoken version could not be saved.</string>
+</resources>

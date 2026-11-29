@@ -83,7 +83,7 @@ private struct NoteLoader: View {
                 } description: {
                     Text(verbatim: failure)
                 } actions: {
-                    Button(action: onBack) { backTitle }
+                    InkButton(action: onBack) { backTitle }
                 }
                 .background(colors.surface)
             } else {
@@ -117,6 +117,8 @@ struct MarkdownEditorView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.layoutDirection) private var layoutDirection
@@ -145,18 +147,31 @@ struct MarkdownEditorView: View {
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    /// Cards from this note (LRN-16) or Listen (AUD-26), beside the text on iPad.
+    @State private var sidePanel: NoteSidePanelItem?
+    /// AUD-23: the note's views.
+    @State private var showsViews = false
+    @State private var viewsModel: NoteViewsModel?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    /// DOC-16: "Refresh from the web" on a note saved from a web page, and what changed there.
+    @State private var refreshingWeb = false
+    @State private var webRefresh: WebRefresh?
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
     // M9: the local graph (MD-22).
     @State private var infoTab: NoteInfoPanel.Tab = .info
     @State private var showsGraphSheet = false
+    /// More › Editor: the Simple / Advanced sheet (#184).
+    @State private var showsEditorMode = false
     /// Set when a note is opened from the graph, so the next note shows its
     /// graph too.
     @SceneStorage("markdown.graphFollows") private var graphFollows = false
 
     private var isCompact: Bool { sizeClass == .compact }
+
+    /// P7: `Mechanics.pdf.md`, the notes kept next to a PDF, opens to read, with a way back to the PDF.
+    @State private var annotatedPDF: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -175,8 +190,25 @@ struct MarkdownEditorView: View {
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
-                exchange: exchange
+                exchange: exchange,
+                onEditorMode: { showsEditorMode = true },
+                onListen: openListen,
+                onCardsFromNote: openCardsFromNote,
+                viewsOpen: showsViews,
+                onViews: toggleViews
             )
+            if let annotatedPDF {
+                InkBanner(
+                    .quiet,
+                    title: "Notes on \(LibraryPath.lastComponent(annotatedPDF))",
+                    message: "Kept next to the PDF. They change with your highlights and ink there.",
+                    actionLabel: Text("Open the PDF"),
+                    action: { openAnnotatedPDF(annotatedPDF) }
+                )
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .accessibilityIdentifier("markdown.annotations")
+            }
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
                     OutlinePanel(model: model) { range in reveal(range) }
@@ -189,12 +221,35 @@ struct MarkdownEditorView: View {
         }
         .background(colors.surface)
         .background { ExchangeHost(controller: exchange) }
+        .noteSidePanel($sidePanel, isCompact: isCompact)
         .inspector(isPresented: $showsInfo) {
             NoteInfoPanel(
                 model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
                 onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
             )
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        // Note info, or the note's views (AUD-23): one inspector beside the text, as the notebook has the views.
+        .inspector(isPresented: Binding(get: { showsInfo || (showsViews && !isCompact && viewsModel != nil) },
+                                        set: { if !$0 { showsInfo = false; showsViews = false } })) {
+            if showsViews, !isCompact, let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+            } else {
+                NoteInfoPanel(
+                    model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
+                    onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
+                )
+                    .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+            }
+        }
+        // On iPhone the views are a sheet, as for a notebook.
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .inkSheetDetents()
+                    .inkThemed()
+            }
         }
         .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
             NavigationStack {
@@ -221,28 +276,28 @@ struct MarkdownEditorView: View {
                 TagItemsScreen(tag: item.tag)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { tagSheet = nil }
+                            InkBarButton("Done") { tagSheet = nil }
                         }
                     }
             }
             .environment(store)
             .inkThemed()
         }
-        .alert(Text("Rename note"), isPresented: $renaming) {
-            TextField(text: $renameText) { Text("Name") }
-            Button("Cancel", role: .cancel) {}
-            Button("Rename") {
-                if model.rename(to: renameText) { store.changed() }
-            }
-        }
-        .alert(
+        .inkAlert(
+            Text("Rename note"),
+            isPresented: $renaming,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Rename")) { rename() },
+            ],
+            field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("markdown.renameField"))
+        )
+        .inkAlert(
             Text("Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .sheet(isPresented: $showsTemplates) {
             NoteTemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
                 if model.mode == .reading { model.setMode(.live) }
@@ -250,6 +305,11 @@ struct MarkdownEditorView: View {
             }
             .environment(store)
             .inkThemed()
+        }
+        .sheet(isPresented: $showsEditorMode) {
+            EditorModeSheet(current: model.editorMode) { mode, forEveryNote in
+                model.setEditorMode(mode, forEveryNote: forEveryNote)
+            }
         }
         .fullScreenCover(isPresented: $presenting) {
             SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
@@ -267,7 +327,7 @@ struct MarkdownEditorView: View {
         }
         // Cmd-T inserts a template (MD-11 step 2).
         .background {
-            Button { showsTemplates = true } label: { EmptyView() }
+            InkBarButton { showsTemplates = true } label: { EmptyView() }
                 .keyboardShortcut("t", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -303,6 +363,14 @@ struct MarkdownEditorView: View {
             model.startPresence()
         }
         .onAppear {
+            // P7: the annotations file of a PDF opens in reading mode.
+            if model.path.lowercased().hasSuffix(".pdf.md") {
+                let pdf = String(model.path.dropLast(3))
+                if (try? model.library.item(pdf)) != nil {
+                    annotatedPDF = pdf
+                    if model.mode != .reading { model.setMode(.reading) }
+                }
+            }
             if graphFollows {
                 graphFollows = false
                 infoTab = .graph
@@ -320,7 +388,7 @@ struct MarkdownEditorView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showsGraphSheet = false }
+                        InkBarButton("Done") { showsGraphSheet = false }
                             .accessibilityIdentifier("graph.done")
                     }
                 }
@@ -381,6 +449,7 @@ struct MarkdownEditorView: View {
                         revision: model.externalRevision,
                         revealRevision: model.revealRevision,
                         mode: model.mode == .reading ? lastEditMode : model.mode,
+                        hidesMarks: model.editorMode == .simple,
                         colors: colors,
                         onOpenLink: open,
                         onOpenBase: { baseSource = $0 },
@@ -391,8 +460,11 @@ struct MarkdownEditorView: View {
                         authorSpans: store.showAuthors ? authorSpans : [],
                         followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
                         onUserScroll: { if store.followTarget != nil { store.unfollow() } },
-                        onOpenInfo: { showsInfo = true }
+                        onOpenInfo: { showsInfo = true },
+                        onOpenTag: { tagSheet = $0 }
                     )
+                    .overlay(alignment: .topLeading) { emptyNotePlaceholder }
+                    .overlay { slashPopoverAnchor }
                     .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
                         guard store.showAuthors else { return }
                         // Typing changes the text often; who wrote it is read
@@ -406,8 +478,9 @@ struct MarkdownEditorView: View {
                     }
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
-                .frame(maxWidth: 768)
-                .frame(maxWidth: .infinity)
+                // The open Duo: the text in the trailing half, never across the hinge (docs/design-system/folds.md).
+                .frame(maxWidth: FoldLayout.halfWidth(fold: foldOffset, margin: Tokens.Spacing.s3).map { min($0, 768) } ?? 768)
+                .frame(maxWidth: .infinity, alignment: foldOffset == nil ? .center : .trailing)
                 // Flow 9, Notify A4: opened from a reminder, at the task; the
                 // note moves down under the bar.
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -419,13 +492,26 @@ struct MarkdownEditorView: View {
                         }
                         .padding(.top, Tokens.Spacing.s2)
                         .padding(.horizontal, Tokens.Spacing.s4)
+                        .inFoldHalf()
                         .transition(.inkSlide(.top))
                     }
                 }
                 // Inside the inset, so the toast sits above the formatting bar.
                 .libraryToast(store)
+                .sheet(item: $webRefresh) { refresh in
+                    WebNoteChangesSheet(savedOn: WebNoteText.saved(model.text), count: refresh.count,
+                                        changes: refresh.changes, onKeep: { webRefresh = nil }) {
+                        // Merged by the core; the old text stays in version history.
+                        model.applyWebUpdate(refresh.text)
+                        webRefresh = nil
+                    }
+                }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: Tokens.Spacing.s2) {
+                        // DOC-16 (f4-m12 "Web page as a note"): a note saved from the web can be refreshed.
+                        if model.linkQuery == nil, WebNoteText.isWebNote(model.text) {
+                            WebNoteRefreshBar(refreshing: refreshingWeb, onRefresh: refreshFromWeb)
+                        }
                         if model.linkQuery != nil {
                             LinkPicker(model: model)
                                 .transition(.inkSlide(.bottom))
@@ -433,14 +519,79 @@ struct MarkdownEditorView: View {
                             DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
                                                onDismiss: model.dismissDateSuggestion)
                         }
-                        FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
-                            // Flow 9, Reminder A1: the picker over the bar, beside the line.
-                            .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        if model.editorMode == .simple {
+                            SimpleFormattingBar(model: model)
+                        } else {
+                            FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
+                                // Flow 9, Reminder A1: the picker over the bar, beside the line.
+                                .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
+                    // The open Duo: the formatting bar in the trailing half, off the hinge (folds.md, step 3).
+                    .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// DOC-16 "Refresh from the web": the page fetched again (the person's own tap), compared before replacing.
+    private func refreshFromWeb() {
+        guard !refreshingWeb else { return }
+        refreshingWeb = true
+        let library = model.library, path = model.path, saved = model.text
+        Task { @MainActor in
+            defer { refreshingWeb = false }
+            do {
+                let merged = try await WebNoteSaver.merged(path, backend: library)
+                if merged.paragraphsDiffer == 0 || merged.text == saved {
+                    store.show(L10n.tr("The page has not changed since you saved it."))
+                } else {
+                    webRefresh = WebRefresh(text: merged.text, count: merged.paragraphsDiffer,
+                                            changes: merged.changes)
+                }
+            } catch {
+                store.show(WebNoteText.failure("\(error) \(error.userMessage)") == .offline
+                           ? L10n.tr("No connection. Try again when you're online.")
+                           : error.userMessage)
+            }
+        }
+    }
+
+    /// An empty note says how to start, and that "/" opens the blocks (flow 3, M9).
+    @ViewBuilder
+    private var emptyNotePlaceholder: some View {
+        if model.text.isEmpty && model.mode != .reading {
+            Text(k: "Start writing, or type / for blocks.")
+                .font(.reading(.body))
+                .foregroundStyle(colors.onSurfaceMuted)
+                // The text view's top inset and line padding.
+                .padding(.top, 16)
+                .padding(.horizontal, 5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The Insert popover of "/" (flow 3, M9), its arrow at the caret. The anchor is the caret
+    /// rect the text view reports in its visible frame, which is this overlay's frame.
+    private var slashPopoverAnchor: some View {
+        let shows = Binding(
+            get: { model.slashQuery != nil },
+            set: { if !$0 { model.dismissSlash() } }
+        )
+        return Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .environment(\.layoutDirection, .leftToRight)
+            .popover(isPresented: shows, attachmentAnchor: .rect(.rect(model.slashAnchor)), arrowEdge: .top) {
+                SlashInsertPopover(model: model)
+                    .environment(\.layoutDirection, layoutDirection)
+                    .presentationCompactAdaptation(horizontal: .popover, vertical: .sheet)
+                    .presentationDetents([.medium])
+                    .inkThemed()
+            }
+            .onAppear { model.onSlashTemplate = { showsTemplates = true } }
     }
 
     /// The date and reminder picker for the task on the cursor's line.
@@ -483,6 +634,65 @@ struct MarkdownEditorView: View {
 
     private var aiService: AIService? { libraryAI(model.library) }
 
+    private func openListen() {
+        guard let service = aiService else { return }
+        model.saveNow()
+        showsInfo = false
+        sidePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: model.title, notebookID: nil))
+    }
+
+    private func openCardsFromNote() {
+        guard let service = aiService, let entry = try? model.library.item(model.path) else { return }
+        model.saveNow()
+        showsInfo = false
+        Task { @MainActor in
+            sidePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+        }
+    }
+
+    /// LRN-16: More › Make cards from this view in the views: the editor's own Make cards on the view's file, the deck
+    /// from the note's folder. One panel at a time: the views close.
+    private func openCardsFromView(_ view: AISavedView) {
+        guard let service = aiService, let entry = try? model.library.item(model.path) else { return }
+        model.saveNow()
+        showsInfo = false
+        showsViews = false
+        Task { @MainActor in
+            sidePanel = .cards(await CardsFromNoteModel.forView(view, of: entry, service: service, library: model.library))
+        }
+    }
+
+    /// AUD-23: the note's views beside the text (iPad) or as a sheet (iPhone). Copy to notes appends the view as a
+    /// callout, one undo step in the note; the toast's Undo is the note's own and goes at the next edit.
+    private func toggleViews() {
+        if showsViews {
+            showsViews = false
+            return
+        }
+        guard let service = aiService else { return }
+        model.saveNow()
+        if viewsModel == nil || viewsModel?.path != model.path {
+            let views = NoteViewsModel(service: service, library: model.library, path: model.path)
+            views.onNoteCopied = { [weak model, weak views] in
+                model?.followOtherWindow()
+                model?.onNextEdit = { views?.copyEdited() }
+            }
+            views.onUndoNoteCopy = { [weak model] in
+                model?.onNextEdit = nil
+                model?.undo()
+            }
+            views.onOpenSource = { path, _ in
+                guard path != model.path else { return }
+                model.saveNow()
+                onOpenNote(path, nil, nil)
+            }
+            views.onMakeCards = { view in openCardsFromView(view) }
+            viewsModel = views
+        }
+        showsInfo = false
+        withInkAnimation(Tokens.Motion.panel) { showsViews = true }
+    }
+
     private func openAI(ask: Bool) {
         guard let service = aiService else { return }
         model.saveNow()
@@ -518,6 +728,24 @@ struct MarkdownEditorView: View {
     private func close() {
         model.saveNow()
         onBack()
+    }
+
+    /// "Open the PDF": the reader in place of the notes, on the page it was last on.
+    private func openAnnotatedPDF(_ pdf: String) {
+        let folder = LibraryPath.parent(pdf)
+        close()
+        store.open(path: pdf, from: folder.isEmpty ? nil : LibraryPath.lastComponent(folder))
+    }
+
+    /// Renames the note and says how many links followed (flow 3, M11), with Undo. The core
+    /// updates the links itself; asking first ("Update 12 links in 9 notes?") waits for a core
+    /// option to rename without them.
+    private func rename() {
+        guard let outcome = model.rename(to: renameText) else { return }
+        store.changed()
+        store.show(MarkdownEditorModel.renameMessage(outcome)) { [model, store] in
+            if model.rename(to: outcome.oldName) != nil { store.changed() }
+        }
     }
 
     private func deleteNote() {
@@ -642,9 +870,18 @@ private struct MarkdownTitleBar: View {
     let onAsk: () -> Void
     // M8
     let exchange: ExchangeController
+    /// More › Editor: Simple or Advanced (#184).
+    let onEditorMode: () -> Void
+    /// AUD-26 and LRN-16: the side panel.
+    let onListen: () -> Void
+    let onCardsFromNote: () -> Void
+    /// AUD-23: the note's views (provisional, not on a board: as the notebook has them).
+    let viewsOpen: Bool
+    let onViews: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var aiState = AIState()
 
     /// The views as a menu on a phone and at the accessibility text sizes,
     /// where the track would push the title out of the bar.
@@ -658,6 +895,8 @@ private struct MarkdownTitleBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
+            // Back, Outline and the title; on the open Duo they end before the hinge.
+            HStack(spacing: Tokens.Spacing.s1) {
             TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
                 Image(systemName: "chevron.backward")
             }
@@ -666,7 +905,7 @@ private struct MarkdownTitleBar: View {
                     Image(systemName: "sidebar.leading")
                 }
             }
-            Button(action: onRename) {
+            InkTapArea(action: onRename) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: context)
                         .font(.caption)
@@ -678,11 +917,14 @@ private struct MarkdownTitleBar: View {
                         .lineLimit(1)
                 }
             }
-            .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
+            .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
             .accessibilityIdentifier("markdown.title")
+            }
+            .beforeFold()
+            .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
 
@@ -701,11 +943,24 @@ private struct MarkdownTitleBar: View {
                 barDivider
             }
 
-            modePicker
+            // Simple (#184) has no views and inserts from its own bar. On a phone the views are
+            // in More (flow 3, M2).
+            if model.editorMode == .advanced {
+                if !isCompact {
+                    modePicker
+                }
+                viewShortcut
 
-            // Flow 3: the blocks to insert sit beside the view switch.
-            if model.mode != .reading {
-                InsertBlockMenu(model: model, onTemplate: onTemplate)
+                // Flow 3: the blocks to insert sit beside the view switch.
+                if model.mode != .reading {
+                    InsertBlockMenu(model: model, onTemplate: onTemplate)
+                }
+            }
+            // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+            if aiService != nil, AIEntryRules.showsViews(aiState) {
+                TitleBarButton(label: Text(verbatim: AIL10n.tr("Views")), id: "markdown.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack")
+                }
             }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
                 Image(systemName: "info.circle")
@@ -721,33 +976,55 @@ private struct MarkdownTitleBar: View {
                 }
                 .accessibilityLabel(Text("Share"))
             }
-            Menu {
+            InkMenuButton {
+                if isCompact && model.editorMode == .advanced {
+                    viewsPicker
+                }
+                // #184: the editor in use; opens the Simple / Advanced sheet.
+                InkMenuItemButton(model.editorMode == .simple ? Text(k: "Editor: Simple") : Text(k: "Editor: Advanced"),
+                                  systemImage: "textformat") { onEditorMode() }
+                    .accessibilityIdentifier("markdown.editorMode")
+                Divider()
                 if isCompact {
-                    Button { onOutline() } label: { Label("Outline", systemImage: "list.bullet.indent") }
-                    Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                    InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
+                    InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
                         .disabled(!model.canRedo)
                 }
-                Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
-                Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
+                InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
                 ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
                 Divider()
-                Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
-                Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
-                Button { onHistory() } label: {
-                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
-                }
-                .accessibilityIdentifier("markdown.history")
-                Button { onGraph() } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
+                InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
+                InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                InkMenuItemButton(Text(history: "Version history"), systemImage: "clock.arrow.circlepath") { onHistory() }
+                    .accessibilityIdentifier("markdown.history")
+                InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
+                // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
+                if aiService != nil {
+                    InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }
+                        .accessibilityIdentifier("markdown.listen")
+                }
+                if let state = aiService?.aiState, state.enabled, state.features[.generateCards] ?? true {
+                    InkMenuItemButton(Text(s: "Make cards from this note"), systemImage: "rectangle.on.rectangle.angled") { onCardsFromNote() }
+                        .accessibilityIdentifier("markdown.cardsFromNote")
+                }
                 if aiService?.isOn == true {
                     Divider()
-                    Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }
-                        .accessibilityIdentifier("markdown.summarize")
-                    Button { onAsk() } label: { Label { Text(ai: "Ask about this note") } icon: { Image(systemName: "questionmark.bubble") } }
-                        .accessibilityIdentifier("markdown.ask")
+                    // One AI item for both editors (flow 3, M12); the two sheets of flow 5 inside.
+                    InkMenuButton {
+                        InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
+                            .accessibilityIdentifier("markdown.summarize")
+                        InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
+                            .accessibilityIdentifier("markdown.ask")
+                    } label: {
+                        Label { Text(ai: "Summarize and ask") } icon: { Image(systemName: "sparkles") }
+                    }
+                    .accessibilityIdentifier("markdown.ai")
                 }
                 Divider()
-                Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
+                InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
+                    .accessibilityIdentifier("markdown.delete")
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .foregroundStyle(colors.onSurface)
@@ -757,6 +1034,10 @@ private struct MarkdownTitleBar: View {
             .accessibilityIdentifier("markdown.more")
         }
         .font(.body)
+        // A bar: its glyphs and title stop growing at the largest standard size, and the Large Content Viewer names
+        // them (UI-21 item 3; HIG: Toolbars). At AX5 the icons grew past their 44 pt and squeezed the title out.
+        // The views stay a menu: `viewsAsMenu` reads the size outside this cap.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, Tokens.Spacing.s3)
         // 60 high, taller when the text sizes need it.
         .frame(minHeight: 60)
@@ -764,6 +1045,9 @@ private struct MarkdownTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("markdown.titleBar")
+        .readsAIState(aiService, into: $aiState)
     }
 
     private var barDivider: some View {
@@ -774,8 +1058,8 @@ private struct MarkdownTitleBar: View {
     private var modePicker: some View {
         let selection = Binding(get: { model.mode }, set: { model.setMode($0) })
         if viewsAsMenu {
-            Menu {
-                Picker(selection: selection) {
+            InkMenuButton {
+                InkPicker(selection: selection, kind: .inline) {
                     ForEach(MarkdownMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -794,7 +1078,7 @@ private struct MarkdownTitleBar: View {
             HStack(spacing: 2) {
                 ForEach(MarkdownMode.allCases) { mode in
                     let selected = model.mode == mode
-                    Button {
+                    InkTapArea {
                         withInkAnimation(Tokens.Motion.select) { selection.wrappedValue = mode }
                     } label: {
                         Text(mode.title)
@@ -812,7 +1096,6 @@ private struct MarkdownTitleBar: View {
                             }
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? [.isSelected] : [])
                 }
             }
@@ -823,12 +1106,27 @@ private struct MarkdownTitleBar: View {
             .accessibilityLabel(Text("View"))
             .accessibilityIdentifier("markdown.mode")
         }
-        // Cmd-E switches views (MD-01 step 2).
-        Button { model.setMode(model.mode.next) } label: { EmptyView() }
+    }
+
+    /// Cmd-E switches views (MD-01 step 2), with the views shown or in More.
+    private var viewShortcut: some View {
+        InkBarButton { model.setMode(model.mode.next) } label: { EmptyView() }
             .keyboardShortcut("e", modifiers: .command)
             .frame(width: 0, height: 0)
             .opacity(0)
             .accessibilityHidden(true)
+    }
+
+    /// The views as checked rows at the top of More, on a phone (flow 3, M2).
+    private var viewsPicker: some View {
+        InkPicker(selection: Binding(get: { model.mode }, set: { model.setMode($0) }), kind: .inline) {
+            ForEach(MarkdownMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        } label: {
+            Text("View")
+        }
+        .accessibilityIdentifier("markdown.mode")
     }
 }
 
@@ -843,17 +1141,13 @@ private struct TitleBarButton<Content: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             content()
-                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
@@ -924,7 +1218,7 @@ private struct FormattingBar: View {
             button(.task, Text("Task"), isOn: model.currentTaskLine != nil) { Image(systemName: "checkmark.square") }
             button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
             divider
-            Menu {
+            InkMenuButton {
                 InsertBlockMenu.calloutButtons(model)
             } label: {
                 barLabel { Image(systemName: "text.bubble") }
@@ -969,7 +1263,7 @@ private struct FormattingBar: View {
                     Image(systemName: "calendar.badge.clock")
                 }
             }
-            Menu {
+            InkMenuButton {
                 menuButton(.strike, "Strikethrough", "strikethrough")
                 menuButton(.highlight, "Highlight", "highlighter")
                 menuButton(.code, "Code", "chevron.left.forwardslash.chevron.right")
@@ -996,21 +1290,17 @@ private struct FormattingBar: View {
             .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, 6)
             .frame(minWidth: minWidth, minHeight: 40)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(isOn ? colors.accentContainer : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .contentShape(Rectangle())
     }
 
     private func button<Icon: View>(_ action: MarkdownFormatting.Action, _ label: Text, isOn: Bool = false, minWidth: CGFloat = 40,
                                     @ViewBuilder icon: () -> Icon) -> some View {
-        Button {
+        InkTapArea {
             model.format(action)
         } label: {
             barLabel(isOn: isOn, minWidth: minWidth, icon: icon)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier("format.\(action.rawValue)")
@@ -1018,17 +1308,16 @@ private struct FormattingBar: View {
     }
 
     private func blockButton<Icon: View>(_ label: Text, id: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             barLabel(icon: icon)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
     }
 
     private func menuButton(_ action: MarkdownFormatting.Action, _ title: LocalizedStringKey, _ systemImage: String) -> some View {
-        Button { model.format(action) } label: { Label(title, systemImage: systemImage) }
+        InkMenuItemButton(title, systemImage: systemImage) { model.format(action) }
             .accessibilityIdentifier("format.\(action.rawValue)")
     }
 }
@@ -1036,7 +1325,7 @@ private struct FormattingBar: View {
 // MARK: - Wikilink picker
 
 /// The note picker that opens after `[[` (MD-01 step 4, MD-05 step 7), as
-/// flow 3 draws it: the count, the typed part of each name in the accent,
+/// flow 3 draws it: the typed part of each name in the accent,
 /// the first match marked, "Create note" with its folder, and Cancel.
 private struct LinkPicker: View {
     let model: MarkdownEditorModel
@@ -1058,20 +1347,10 @@ private struct LinkPicker: View {
     }
 
     var body: some View {
+        // No "Link to a note · N matches" header (flow 3, M4): the list says it.
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Link to a note")
-                Spacer()
-                Text("\(model.linkSuggestions.count) matches")
-            }
-            .font(.caption)
-            .foregroundStyle(colors.onSurfaceMuted)
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
-            .padding(.bottom, Tokens.Spacing.s2)
-
             ForEach(Array(model.linkSuggestions.enumerated()), id: \.element.id) { index, entry in
-                Button {
+                InkTapArea {
                     model.completeLink(with: MarkdownEditorModel.linkName(for: entry))
                 } label: {
                     row(icon: entry.kind.systemImage, iconColor: index == 0 ? colors.accent : colors.onSurfaceMuted,
@@ -1079,19 +1358,17 @@ private struct LinkPicker: View {
                         detail: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent),
                         marked: index == 0)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.note")
             }
 
             if canCreate {
-                Rectangle().fill(colors.outline.opacity(0.6)).frame(height: 1)
+                Rectangle().fill(LinkSuggestionsTokens.edge(colors)).frame(height: 1)
                     .padding(.horizontal, Tokens.Spacing.s1)
                     .padding(.vertical, 6)
-                Button(action: create) {
+                InkTapArea(action: create) {
                     row(icon: "plus", iconColor: colors.onSurfaceMuted,
                         title: Text("Create note “\(query)”"), detail: L10n.tr("in \(folderName)"), marked: false)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.create")
             }
 
@@ -1100,7 +1377,7 @@ private struct LinkPicker: View {
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                 Spacer(minLength: 0)
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.bar) { model.dismissLinkPicker() }
                 } label: {
                     Text("Cancel")
@@ -1108,11 +1385,10 @@ private struct LinkPicker: View {
                         .foregroundStyle(colors.onSurface)
                         .padding(.horizontal, Tokens.Spacing.s2)
                         .padding(.vertical, 4)
-                        .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(LinkSuggestionsTokens.hover(colors), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.cancel")
             }
             .padding(.leading, 10)
@@ -1161,7 +1437,7 @@ private struct LinkPicker: View {
         .frame(minHeight: Tokens.Size.hitTarget)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(marked ? colors.accentContainer.opacity(0.55) : Color.clear)
+                .fill(marked ? LinkSuggestionsTokens.readyFill(colors) : Color.clear)
         )
         .contentShape(Rectangle())
     }
@@ -1268,4 +1544,14 @@ extension MarkdownEditorView {
               let end = text.range(of: "]]", range: start.upperBound..<text.endIndex) else { return nil }
         return String(text[start.lowerBound..<end.upperBound])
     }
+}
+
+/// The page's text now and what differs from the saved note (DOC-16 "Refresh from the web").
+struct WebRefresh: Identifiable {
+    let id = UUID()
+    /// The note's text with the page's changes merged in.
+    var text: String
+    /// "N paragraphs differ", as the core counted them.
+    var count: Int
+    var changes: [WebNoteText.Change]
 }

@@ -4,9 +4,40 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Playback in the notebook (AUD-02, AUD-03, AUD-05, AUD-06; flow 5): a
-// capsule under the title bar with back and forward, play, the title and
-// time, the timeline with marks, speed, playback options and hide. Hidden,
-// it leaves a small pill. The title opens the notebook's recordings.
+// capsule at the bottom of the page with back and forward, play, the title
+// and time, the timeline with marks, speed, playback options and hide.
+// Hidden, it leaves a capsule in the title bar (R3). The title opens the
+// notebook's recordings.
+
+/// The player's surface (the Audio player element on iOS 26): Liquid Glass, or with Reduce Transparency and before
+/// iOS 26 the solid raised surface with its edge.
+struct AudioGlassSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var solid: Bool { reduceTransparency || DisplaySettings.shared.eink }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            if solid {
+                filled(content)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
+        } else {
+            filled(content)
+        }
+    }
+
+    private func filled(_ content: Content) -> some View {
+        content
+            .background(shape.fill(colors.surfaceRaised))
+            .overlay(shape.strokeBorder(colors.outlineStrong))
+    }
+}
 
 /// The player capsule.
 struct AudioPlayerBar: View {
@@ -22,85 +53,94 @@ struct AudioPlayerBar: View {
 
     var body: some View {
         Group {
-            // The timeline gets a row of its own on a phone and at the
-            // accessibility text sizes.
+            // On a phone the timeline gets a row of its own, the buttons a row under it (flow 5 `player-phone`):
+            // speed, back, play, forward, options, hide. Also at the accessibility text sizes.
             if compact || typeSize.isAccessibilitySize {
                 VStack(spacing: Tokens.Spacing.s1) {
                     HStack(spacing: 6) {
-                        controls
                         titleColumn
                         Spacer(minLength: 0)
-                        trailing
                     }
                     timeline.padding(.horizontal, Tokens.Spacing.s2)
+                    HStack(spacing: 4) {
+                        speedButton
+                        Spacer(minLength: 0)
+                        controls
+                        Spacer(minLength: 0)
+                        optionsButton
+                        hideButton
+                    }
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 6)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(colors.outline))
+                .modifier(AudioGlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     controls
                     titleColumn
                     timeline
-                    trailing
+                    speedButton
+                    optionsButton
+                    hideButton
                 }
                 .padding(.leading, 6)
-                .padding(.trailing, 8)
-                .frame(height: 52)
-                .background(Capsule().fill(colors.surfaceRaised))
-                .overlay(Capsule().strokeBorder(colors.outline))
+                .padding(.trailing, 6)
+                .frame(minHeight: 56)
+                .modifier(AudioGlassSurface(shape: Capsule()))
             }
         }
         .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
-        .frame(maxWidth: 680)
+        .frame(maxWidth: 780)
         // A bar of round controls: the icons stop growing at the largest
         // standard size, the title and time grow up to the second step.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(audio: "Audio player"))
         .accessibilityIdentifier("audio.player")
+        .popover(isPresented: $showsOptions) {
+            PlaybackOptions(model: model, inSheet: compact) { showsOptions = false }
+                .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
+                .inkThemed()
+        }
     }
 
     private var recording: InkRecording? { model.playerRecording }
 
     private var controls: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             round(icon: "gobackward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Back %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.back") {
                 player.skip(by: -AudioSettings.shared.skipSeconds)
             }
-            Button {
+            InkPlayButton(isPlaying: player.isPlaying, playLabel: Text(audio: "Play"), pauseLabel: Text(audio: "Pause")) {
                 if let recording { player.isPlaying ? player.pause() : model.play(recording, from: nil) }
-            } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onAccent)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(colors.accent))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
             .accessibilityIdentifier("audio.play")
+            // The bar's controls stop growing at AX2: a long press shows their names large (Large Content Viewer).
+            .largeToolbarLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
             round(icon: "goforward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Forward %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.forward") {
                 player.skip(by: AudioSettings.shared.skipSeconds)
             }
         }
+        // Media controls stay left to right, as iOS does (flow 5, Arabic).
+        .environment(\.layoutDirection, .leftToRight)
         .disabled(recording == nil)
     }
 
     private var titleColumn: some View {
-        Button { showsList = true } label: {
+        InkTapArea { showsList = true } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 2) {
                     Text(verbatim: recording?.title ?? AudioL10n.tr("No recordings yet"))
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
-                        .frame(maxWidth: typeSize.isAccessibilitySize ? 300 : (compact ? 150 : 140), alignment: .leading)
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? 300 : (compact ? 220 : 140), alignment: .leading)
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
-                Text(verbatim: "\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
+                // Elapsed / length keeps its order in Arabic: the value is isolated left to right (UI-08).
+                Text(verbatim: "\u{2066}\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))\u{2069}")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -110,10 +150,11 @@ struct AudioPlayerBar: View {
             .foregroundStyle(colors.onSurface)
             .padding(.leading, 4)
             .padding(.trailing, 6)
+            .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(audio: "Recordings"))
+        .largeToolbarLabel(Text(audio: "Recordings"))
         .accessibilityValue(Text(verbatim: recording?.title ?? ""))
         .accessibilityIdentifier("audio.recordings")
         .popover(isPresented: $showsList) {
@@ -132,69 +173,74 @@ struct AudioPlayerBar: View {
             .frame(minWidth: 60)
     }
 
-    private var trailing: some View {
-        HStack(spacing: 6) {
-            Button { player.cycleRate() } label: {
-                Text(verbatim: AudioSettings.speedLabel(player.rate))
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurface)
-                    .frame(minWidth: 48, minHeight: 32)
-                    .padding(.horizontal, 2)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.surfaceSunken))
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                ForEach(AudioSettings.speeds, id: \.self) { speed in
-                    Button(AudioSettings.speedLabel(speed)) { player.setRate(speed) }
-                }
-            }
-            .accessibilityLabel(Text(audio: "Playback speed"))
-            .accessibilityValue(Text(verbatim: AudioSettings.speedLabel(player.rate)))
-            .accessibilityIdentifier("audio.speed")
-            Button { showsOptions.toggle() } label: {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(showsOptions ? colors.accentContainer : .clear))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(audio: "Playback options"))
-            .accessibilityIdentifier("audio.options")
-            .popover(isPresented: $showsOptions) {
-                PlaybackOptions(model: model)
-                    .presentationCompactAdaptation(.popover)
-                    .inkThemed()
-            }
-            Button { model.closeAudioPanel() } label: {
-                Image(systemName: "chevron.up")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(audio: "Hide player"))
-            .accessibilityIdentifier("audio.hide")
+    /// The speed opens the playback options, which start with the speed (flow 5 `player-options`); a long press
+    /// keeps the quick list of every speed.
+    private var speedButton: some View {
+        InkTapArea { showsOptions = true } label: {
+            Text(verbatim: AudioSettings.speedLabel(player.rate))
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurface)
+                .padding(.horizontal, Tokens.Spacing.s2)
+                .frame(minWidth: 48, minHeight: 32)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.surfaceSunken))
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
         }
+        .contextMenu {
+            ForEach(AudioSettings.speeds, id: \.self) { speed in
+                InkMenuItemButton(AudioSettings.speedLabel(speed)) { player.setRate(speed) }
+            }
+        }
+        .accessibilityLabel(Text(audio: "Playback speed"))
+        .largeToolbarLabel(Text(audio: "Playback speed"))
+        .accessibilityValue(Text(verbatim: AudioSettings.spokenSpeed(player.rate)))
+        .accessibilityIdentifier("audio.speed")
+    }
+
+    private var optionsButton: some View {
+        InkTapArea { showsOptions.toggle() } label: {
+            Image(systemName: "ellipsis.circle")
+                .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 36, height: 36)
+                .inkSelected(showsOptions, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(audio: "Playback options"))
+        .largeToolbarLabel(Text(audio: "Playback options"))
+        .accessibilityIdentifier("audio.options")
+    }
+
+    private var hideButton: some View {
+        InkTapArea { model.closeAudioPanel() } label: {
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(audio: "Hide player"))
+        .largeToolbarLabel(Text(audio: "Hide player"))
+        .accessibilityIdentifier("audio.hide")
     }
 
     private func round(icon: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: icon)
                 .font(.body)
                 .foregroundStyle(colors.onSurface)
-                .frame(width: 36, height: 36)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
+        .largeToolbarLabel(Text(verbatim: label))
     }
 }
 
-/// Bars, marks and the playhead; tap or drag to move. Runs right to left in
-/// right-to-left layouts (AUD-05).
+/// Bars, marks and the playhead; tap or drag to move. Left to right in every
+/// language, as media timelines are (UI-08).
 struct AudioTimeline: View {
     let recording: InkRecording?
     let player: AudioPlayer
@@ -203,7 +249,6 @@ struct AudioTimeline: View {
     var hits: [Double] = []
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         GeometryReader { geo in
@@ -243,13 +288,12 @@ struct AudioTimeline: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
                 guard let recording, width > 0 else { return }
-                var f = min(1, max(0, drag.location.x / width))
-                if direction == .rightToLeft { f = 1 - f }
+                // Time runs left to right in every language (UI-08; Ali, A2, 27 Nov).
+                let f = min(1, max(0, drag.location.x / width))
                 player.seek(to: UInt64(Double(recording.durationMs) * f))
             })
         }
         .environment(\.layoutDirection, .leftToRight)
-        .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
         .accessibilityElement()
         .accessibilityLabel(Text(audio: "Position"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(player.positionMs)))
@@ -264,12 +308,12 @@ struct AudioTimeline: View {
         // matches: each one moves the player there.
         .accessibilityActions {
             ForEach(Array((recording?.markers ?? []).enumerated()), id: \.offset) { index, marker in
-                Button(AudioL10n.format("%@, %@", MarkLabel.text(index: index, label: marker.detail), AudioTime.clock(marker.atMs))) {
+                Button(AudioL10n.format("%@, %@", MarkLabel.text(index: index, label: marker.detail), AudioTime.clock(marker.atMs))) { // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     player.seek(to: marker.atMs)
                 }
             }
             ForEach(Array(hits.enumerated()), id: \.offset) { index, hit in
-                Button(SearchL10n.format("Said here, %lld of %lld", index + 1, hits.count)) {
+                Button(SearchL10n.format("Said here, %lld of %lld", index + 1, hits.count)) { // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     if let recording { player.seek(to: UInt64(hit * Double(recording.durationMs))) }
                 }
             }
@@ -295,110 +339,82 @@ struct AudioTimeline: View {
     }
 }
 
-/// The pill that brings the player back.
-struct AudioMiniPill: View {
-    let player: AudioPlayer
-    let action: () -> Void
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: player.isPlaying ? "waveform" : "play.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(colors.accent)
-                    .frame(width: 26, height: 26)
-                    .background(Circle().fill(colors.accentContainer.opacity(0.6)))
-                Text(verbatim: "\(player.recording?.title ?? "") · \(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            .foregroundStyle(colors.onSurface)
-            .padding(.leading, 6)
-            .padding(.trailing, 14)
-            .frame(height: 36)
-            .background(Capsule().fill(colors.surfaceRaised))
-            .overlay(Capsule().strokeBorder(colors.outline))
-            .shadow(color: .black.opacity(0.08), radius: 9, y: 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(audio: "Show player"))
-        .accessibilityIdentifier("audio.showPlayer")
-    }
-}
-
-/// ⚙: how ink shows while playing, follow page, lead-in.
+/// Playback options (flow 5 `player-options`): the speed, Skip silence, how
+/// ink shows while playing, Follow page, the lead-in for a tapped stroke and
+/// whether playback goes on after leaving the notebook. A popover from the
+/// player; on a phone a sheet with Close (`player-options-phone`).
 struct PlaybackOptions: View {
     @Bindable var model: NotebookEditorModel
+    var inSheet = false
+    var onClose: () -> Void = {}
     @Bindable private var settings = AudioSettings.shared
 
     @Environment(\.inkColors) private var colors
 
+    /// The speeds the options offer as segments; Default speed in Settings has them all.
+    static let speedChoices: [Float] = [0.75, 1, 1.25, 1.5, 2]
+    /// Follow first, the spec's default (AUD-03, R4), then the design's three.
+    static let modeChoices: [InkReplayMode] = [.follow, .buildUp, .dimFuture, .off]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(audio: "Show ink while playing")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(.bottom, 8)
-            HStack(spacing: 2) {
-                ForEach(InkReplayMode.allCases) { mode in
-                    let on = model.audio.replay.mode == mode
-                    Button { model.setReplayMode(mode) } label: {
-                        Text(verbatim: mode.title)
-                            .font(.footnote.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .foregroundStyle(on ? colors.accent : colors.onSurface)
-                            .frame(maxWidth: .infinity, minHeight: 30)
-                            .padding(.horizontal, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(on ? colors.surfaceRaised : .clear)
-                                    .shadow(color: .black.opacity(on ? 0.12 : 0), radius: 1.5, y: 1)
-                            )
+        if inSheet {
+            NavigationStack {
+                ScrollView { options }
+                    .navigationTitle(Text(audio: "Playback options"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            InkBarButton(SpeechL10n.tr("Close"), action: onClose)
+                                .accessibilityIdentifier("audio.options.close")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityIdentifier("audio.mode.\(mode.rawValue)")
-                }
             }
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(colors.surfaceSunken))
+        } else {
+            options.frame(width: 380)
+        }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            label("Playback speed")
+            InkSegmentedControl(
+                Text(audio: "Playback speed"),
+                selection: Binding(get: { AudioPlayer.shared.rate }, set: { AudioPlayer.shared.setRate($0) }),
+                segments: Self.speedChoices.map {
+                    InkSegment($0, Text(verbatim: AudioSettings.speedLabel($0)), spokenTitle: Text(verbatim: AudioSettings.spokenSpeed($0)))
+                }
+            )
+            .accessibilityIdentifier("audio.speeds")
+            // Flow 5: jumps over the quiet stretches the recording's level shows.
+            InkToggle(isOn: Binding(get: { settings.skipSilence }, set: { on in
+                settings.skipSilence = on
+                AudioPlayer.shared.prepareSkipSilence()
+            })) {
+                Text(audio: "Skip silence").font(.subheadline)
+            }
+            .tint(colors.accent)
+            .accessibilityIdentifier("audio.skipSilence")
+            label("Show ink while playing")
+            InkSegmentedControl(
+                Text(audio: "Show ink while playing"),
+                selection: Binding(get: { model.audio.replay.mode }, set: { model.setReplayMode($0) }),
+                segments: Self.modeChoices.map { InkSegment($0, Text(verbatim: $0.title)) }
+            )
+            .accessibilityIdentifier("audio.mode")
             Text(verbatim: model.audio.replay.mode.hint)
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 2)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-            // Flow 5: jumps over the quiet stretches the recording's level shows.
-            Toggle(isOn: Binding(get: { settings.skipSilence }, set: { on in
-                settings.skipSilence = on
-                AudioPlayer.shared.prepareSkipSilence()
-            })) {
-                Text(audio: "Skip silence")
-                    .font(.subheadline)
+            InkToggle(isOn: Binding(get: { model.audio.replay.followPage }, set: { model.setFollowPage($0) })) {
+                Text(audio: "Follow page").font(.subheadline)
             }
             .tint(colors.accent)
-            .padding(.vertical, 4)
-            .accessibilityIdentifier("audio.skipSilence")
-            Toggle(isOn: Binding(get: { model.audio.replay.followPage }, set: { model.setFollowPage($0) })) {
-                Text(audio: "Follow page")
-                    .font(.subheadline)
-            }
-            .tint(colors.accent)
-            .padding(.vertical, 4)
             .accessibilityIdentifier("audio.followPage")
             HStack {
                 Text(audio: "Lead-in when you tap a stroke")
                     .font(.subheadline)
                 Spacer(minLength: Tokens.Spacing.s2)
-                Picker(selection: $settings.leadInSeconds) {
+                InkPicker(selection: $settings.leadInSeconds) {
                     ForEach(AudioSettings.leadIns, id: \.self) { seconds in
                         Text(verbatim: AudioL10n.format("%lld s", seconds)).tag(seconds)
                     }
@@ -409,10 +425,21 @@ struct PlaybackOptions: View {
                 .tint(colors.onSurface)
                 .accessibilityIdentifier("audio.leadIn")
             }
-            .padding(.vertical, 4)
+            // R11: on by default; the library's mini player keeps it going.
+            InkToggle(isOn: $settings.keepPlaying) {
+                Text(audio: "Keep playing after leaving the notebook").font(.subheadline)
+            }
+            .tint(colors.accent)
+            .accessibilityIdentifier("audio.keepPlaying")
         }
-        .padding(16)
-        .frame(width: 360)
+        .padding(Tokens.Spacing.s4)
+    }
+
+    private func label(_ key: String) -> some View {
+        Text(audio: key)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -436,10 +463,85 @@ extension InkReplayMode {
     }
 }
 
-/// The notebook's recordings: pick one, rename, export, delete, import.
+/// An empty or waiting state in flow 5's panels (`recordings-empty`, `transcript-empty`, `transcript-no-model`,
+/// `transcript-nospeech`): the app's empty-state look (UI-16) with up to two InkDesign buttons, whose words come from
+/// the Audio and Speech tables.
+struct AudioPanelState<Actions: View>: View {
+    let systemImage: String
+    let title: Text
+    let message: Text
+    @ViewBuilder let actions: Actions
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.s3) {
+            if !DisplaySettings.shared.eink {
+                Image(systemName: systemImage)
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+            }
+            title
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            message
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { actions }
+                VStack(spacing: Tokens.Spacing.s2) { actions }
+            }
+            .padding(.top, Tokens.Spacing.s1)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.vertical, Tokens.Spacing.s6)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("audio.state")
+    }
+}
+
+/// A recording's line in the list (flow 5 `recordings`): "Today, 09:12 · 41:12",
+/// "Imported, 3 Nov · 52:05", "2 Nov · not on this iPad yet · 15:20".
+enum RecordingRowMeta {
+    static func text(
+        date: Date?, durationMs: UInt64, imported: Bool, local: Bool, isPad: Bool,
+        now: Date = Date(), calendar: Calendar = .current, locale: Locale = AppSettings.shared.locale
+    ) -> String {
+        var parts: [String] = []
+        if let date {
+            let day = date.formatted(Date.FormatStyle(locale: locale, calendar: calendar).day().month(.abbreviated))
+            let time = date.formatted(Date.FormatStyle(locale: locale, calendar: calendar).hour().minute())
+            let today = calendar.isDate(date, inSameDayAs: now)
+            if imported {
+                parts.append(AudioL10n.format("Imported, %@", today ? AudioL10n.tr("Today") : day))
+            } else if !local {
+                parts.append(today ? AudioL10n.tr("Today") : day)
+            } else {
+                parts.append(AudioL10n.format("%1$@, %2$@", today ? AudioL10n.tr("Today") : day, time))
+            }
+        }
+        if !local {
+            parts.append(AudioL10n.tr(isPad ? "not on this iPad yet" : "not on this iPhone yet"))
+        }
+        parts.append(AudioTime.clock(durationMs))
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// "Recordings in this notebook" (flow 5 `recordings`, `recordings-empty`,
+/// `recordings-phone`): the count, the recordings with their date and
+/// length, each with its menu, and Import audio and Record at the foot.
+/// A popover from Audio on an iPad, a sheet with Close on a phone.
 struct RecordingsList: View {
     @Bindable var model: NotebookEditorModel
     let player: AudioPlayer
+    var inSheet = false
     let onDone: () -> Void
 
     @State private var renaming: InkRecording?
@@ -449,88 +551,129 @@ struct RecordingsList: View {
 
     @Environment(\.inkColors) private var colors
 
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(audio: "Recordings in this notebook")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-            if model.audio.recordings.isEmpty {
-                Text(audio: "No recordings yet. Tap the microphone to record while you write, or import audio.")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !inSheet {
+                Text(audio: "Recordings in this notebook")
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, 10)
-                    .padding(.bottom, 8)
+                    .padding(.top, 8)
             }
-            ScrollView {
-                VStack(spacing: 2) {
-                    ForEach(model.audio.recordings) { recording in
-                        row(recording)
+            if model.audio.recordings.isEmpty, !model.audio.isImporting {
+                AudioPanelState(
+                    systemImage: "waveform",
+                    title: Text(audio: "No recordings yet"),
+                    message: Text(audio: "Tap the microphone to record while you write, or import audio.")
+                ) {
+                    InkButton(AudioL10n.tr("Record"), variant: .primary, action: record)
+                        .accessibilityIdentifier("audio.list.record")
+                    InkButton(AudioL10n.tr("Import audio"), variant: .secondary) { importing = true }
+                        .accessibilityIdentifier("audio.import")
+                }
+                .frame(minHeight: 260)
+            } else {
+                Text(verbatim: AudioL10n.format("%lld recordings", model.audio.recordings.count))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, 10)
+                    .padding(.top, inSheet ? 8 : 2)
+                    .padding(.bottom, 6)
+                    .accessibilityIdentifier("audio.list.count")
+                ScrollView {
+                    VStack(spacing: 2) {
+                        ForEach(model.audio.recordings) { recording in
+                            row(recording)
+                        }
+                        if model.audio.isImporting {
+                            HStack(spacing: Tokens.Spacing.s2) {
+                                ProgressView()
+                                Text(audio: "Importing…").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                        }
                     }
                 }
-            }
-            .frame(maxHeight: 320)
-            .fixedSize(horizontal: false, vertical: true)
-            Divider().padding(.vertical, 6)
-            Button {
-                importing = true
-            } label: {
-                Label(AudioL10n.tr("Import audio"), systemImage: "square.and.arrow.down")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurface)
-                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.audio.isImporting)
-            .accessibilityIdentifier("audio.import")
-            if model.audio.isImporting {
+                .frame(maxHeight: inSheet ? .infinity : 360)
+                .fixedSize(horizontal: false, vertical: !inSheet)
+                Divider().padding(.vertical, 6)
+                // The foot: Import audio, Record (on a phone Record is the primary action).
                 HStack(spacing: Tokens.Spacing.s2) {
-                    ProgressView()
-                    Text(audio: "Importing…").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                    Spacer(minLength: 0)
+                    InkButton(AudioL10n.tr("Import audio"), variant: inSheet ? .secondary : .quiet) { importing = true }
+                        .disabled(model.audio.isImporting)
+                        .accessibilityIdentifier("audio.import")
+                    InkButton(AudioL10n.tr("Record"), variant: inSheet ? .primary : .secondary, action: record)
+                        .disabled(model.isRecordingHere)
+                        .accessibilityIdentifier("audio.list.record")
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 4)
             }
         }
         .padding(6)
-        .frame(width: 340)
+        .frame(width: inSheet ? nil : 360)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
             if case .success(let url) = result {
                 Task { await model.importAudio(from: url) }
             }
         }
-        .alert(Text(audio: "Rename recording"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(AudioL10n.tr("Name"), text: $name)
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-            Button(AudioL10n.tr("Save")) {
-                if let renaming { model.rename(renaming, to: name) }
-            }
-        }
-        .confirmationDialog(
-            Text(audio: "Delete this recording?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible, presenting: deleting
-        ) { recording in
-            Button(AudioL10n.tr("Delete recording and timestamps"), role: .destructive) {
-                model.delete(recording, removeTimestamps: true)
-            }
-            Button(AudioL10n.tr("Delete recording, keep timestamps"), role: .destructive) {
-                model.delete(recording, removeTimestamps: false)
-            }
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(audio: "It goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.")
+        // The alerts clear `renaming` and `deleting` as they close, before the action runs: the recording is taken
+        // when the actions are made.
+        .inkAlert(
+            Text(audio: "Rename recording"),
+            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(
+                    Text(verbatim: AudioL10n.tr("Rename")),
+                    isEnabled: !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ) { [recording = renaming] in
+                    if let recording { model.rename(recording, to: name) }
+                },
+            ],
+            field: AnyView(InkTextField(Text(audio: "Name"), text: $name, prompt: Text(audio: "Recording name"))
+                .accessibilityIdentifier("audio.renameField"))
+        )
+        .inkAlert(
+            Text(audio: "Delete this recording?"),
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            message: Text(verbatim: AudioL10n.format(
+                "%@ goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.",
+                deleting?.title ?? ""
+            )),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Delete recording and timestamps")), role: .destructive) { [recording = deleting] in
+                    if let recording { model.delete(recording, removeTimestamps: true) }
+                },
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Delete recording, keep timestamps")), role: .destructive) { [recording = deleting] in
+                    if let recording { model.delete(recording, removeTimestamps: false) }
+                },
+            ]
+        )
+    }
+
+    /// Record from the list: the popover or sheet closes first, then the recording (or its first notice) starts.
+    private func record() {
+        onDone()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            await model.startRecording()
         }
     }
 
     private func row(_ recording: InkRecording) -> some View {
         let current = model.playerRecording?.id == recording.id
-        return HStack(spacing: 10) {
-            Button {
-                model.select(recording)
+        let local = model.isLocal(recording)
+        return HStack(spacing: 4) {
+            InkTapArea {
+                model.playFromList(recording)
                 onDone()
             } label: {
                 HStack(spacing: 10) {
@@ -538,35 +681,51 @@ struct RecordingsList: View {
                         .font(.footnote)
                         .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
                         .frame(width: 22)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: recording.title)
                             .font(.subheadline.weight(current ? .semibold : .regular))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
-                        Text(verbatim: detail(recording))
+                            .lineLimit(wrappingAtLargeSizes: 1)
+                        Text(verbatim: RecordingRowMeta.text(
+                            date: recording.startDate, durationMs: recording.durationMs, imported: recording.isImport,
+                            local: local, isPad: isPad
+                        ))
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    if current {
-                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(colors.accent)
-                    }
                 }
+                .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            Menu {
-                Button(AudioL10n.tr("Rename"), systemImage: "pencil") {
+            .accessibilityAddTraits(current ? .isSelected : [])
+            InkMenuButton {
+                InkMenuItemButton(AudioL10n.tr("Play"), systemImage: "play") {
+                    model.playFromList(recording)
+                    onDone()
+                }
+                InkMenuItemButton(AudioL10n.tr("Rename"), systemImage: "pencil") {
                     name = recording.title
                     renaming = recording
                 }
-                Button(AudioL10n.tr("Export audio"), systemImage: "square.and.arrow.up") {
+                InkMenuItemButton(AudioL10n.tr("Export audio"), systemImage: "square.and.arrow.up") {
                     onDone()
                     model.export(recording)
                 }
+                if model.speechLibrary != nil {
+                    InkMenuItemButton(AudioL10n.tr("Export with transcript"), systemImage: "doc.text") {
+                        onDone()
+                        model.export(recording, withTranscript: true)
+                    }
+                }
+                InkMenuItemButton(AudioL10n.tr("Copy time link"), systemImage: "link") {
+                    model.copyTimeLinkFromList(recording)
+                }
                 if recording.isImport {
-                    Button(
+                    InkMenuItemButton(
                         AudioL10n.tr(player.isWritingAlong && current ? "Stop writing along" : "Write along"),
                         systemImage: "pencil.and.scribble"
                     ) {
@@ -576,28 +735,21 @@ struct RecordingsList: View {
                     }
                 }
                 Divider()
-                Button(AudioL10n.tr("Delete"), systemImage: "trash", role: .destructive) { deleting = recording }
+                InkMenuItemButton(AudioL10n.tr("Delete"), systemImage: "trash", role: .destructive) { deleting = recording }
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: 32, height: 40)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text(audio: "More"))
+            .accessibilityLabel(Text(verbatim: AudioL10n.format("More for %@", recording.title)))
+            .accessibilityIdentifier("audio.recording.more")
         }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 48)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer.opacity(0.45) : .clear))
+        .padding(.leading, 10)
+        .padding(.trailing, 2)
+        .inkSelected(current, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.recording")
-    }
-
-    private func detail(_ recording: InkRecording) -> String {
-        var parts: [String] = []
-        if let date = recording.startDate {
-            parts.append(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppSettings.shared.locale)))
-        }
-        parts.append(AudioTime.clock(recording.durationMs))
-        return parts.joined(separator: " · ")
     }
 }
 
@@ -618,7 +770,8 @@ struct StrokeAudioMenu: View {
 
     @Environment(\.inkColors) private var colors
 
-    static let rowHeight: CGFloat = 42
+    /// 44 pt, the HIG's smallest target.
+    static let rowHeight: CGFloat = 44
 
     /// The menu's height with the rows it shows.
     static func height(transcript: Bool, select: Bool, card: Bool) -> CGFloat {
@@ -639,15 +792,17 @@ struct StrokeAudioMenu: View {
             Text(verbatim: AudioL10n.format("Written at %@ · %@", AudioTime.clock(menu.hit.atMs), menu.recordingTitle))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
                 .padding(.bottom, 8)
+            // The design's order (flow 5 `stroke-menu`): Play from here, Show in transcript, Copy time link, Select
+            // strokes, Make flashcard.
             item(AudioL10n.tr("Play from here"), icon: "play", trailing: AudioTime.clock(menu.hit.playFromMs), id: "audio.menu.play", action: onPlay)
-            item(AudioL10n.tr("Copy time link"), icon: "link", trailing: nil, id: "audio.menu.link", action: onCopyLink)
             if let onShowTranscript {
                 item(SpeechL10n.tr("Show in transcript"), icon: "text.quote", trailing: nil, id: "audio.menu.transcript", action: onShowTranscript)
             }
+            item(AudioL10n.tr("Copy time link"), icon: "link", trailing: nil, id: "audio.menu.link", action: onCopyLink)
             if let onSelect {
                 item(AudioL10n.tr("Select strokes"), icon: "lasso", trailing: nil, id: "audio.menu.select", action: onSelect)
             }
@@ -658,14 +813,14 @@ struct StrokeAudioMenu: View {
         .padding(6)
         .frame(width: 280)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outline))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outlineStrong))
         .shadow(color: .black.opacity(0.16), radius: 22, y: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.menu")
     }
 
     private func item(_ title: String, icon: String, trailing: String?, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -682,7 +837,6 @@ struct StrokeAudioMenu: View {
             .frame(height: Self.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 }

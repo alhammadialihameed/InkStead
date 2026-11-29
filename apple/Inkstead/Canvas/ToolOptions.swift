@@ -51,23 +51,20 @@ struct LassoOptions: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            Picker(selection: $settings.lassoRectangle) {
-                Image(systemName: "lasso").tag(false).accessibilityLabel(CanvasL10n.tr("Freeform"))
-                Image(systemName: "rectangle.dashed").tag(true).accessibilityLabel(CanvasL10n.tr("Rectangle"))
-            } label: {
-                Text(canvas: "Lasso shape")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text(canvas: "Lasso shape"), selection: $settings.lassoRectangle, segments: [
+                InkSegment(false, Text(verbatim: CanvasL10n.tr("Freeform")), systemImage: "lasso"),
+                InkSegment(true, Text(verbatim: CanvasL10n.tr("Rectangle")), systemImage: "rectangle.dashed"),
+            ])
             .frame(width: 96)
             .accessibilityIdentifier("lasso.mode")
-            Menu {
-                Toggle(isOn: $settings.lassoKinds.ink) { Text(canvas: "Ink") }
-                Toggle(isOn: $settings.lassoKinds.highlights) { Text(canvas: "Highlights") }
-                Toggle(isOn: $settings.lassoKinds.shapes) { Text(canvas: "Shapes") }
-                Toggle(isOn: $settings.lassoKinds.tape) { Text(canvas: "Tape") }
-                Toggle(isOn: $settings.lassoKinds.images) { Text(canvas: "Images") }
-                Toggle(isOn: $settings.lassoKinds.text) { Text(canvas: "Text") }
-                Toggle(isOn: $settings.lassoKinds.stickers) { Text(canvas: "Stickers") }
+            InkMenuButton {
+                InkToggle(isOn: $settings.lassoKinds.ink, kind: .menuItem) { Text(canvas: "Ink") }
+                InkToggle(isOn: $settings.lassoKinds.highlights, kind: .menuItem) { Text(canvas: "Highlights") }
+                InkToggle(isOn: $settings.lassoKinds.shapes, kind: .menuItem) { Text(canvas: "Shapes") }
+                InkToggle(isOn: $settings.lassoKinds.tape, kind: .menuItem) { Text(canvas: "Tape") }
+                InkToggle(isOn: $settings.lassoKinds.images, kind: .menuItem) { Text(canvas: "Images") }
+                InkToggle(isOn: $settings.lassoKinds.text, kind: .menuItem) { Text(canvas: "Text") }
+                InkToggle(isOn: $settings.lassoKinds.stickers, kind: .menuItem) { Text(canvas: "Stickers") }
             } label: {
                 Image(systemName: settings.lassoKinds == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     .font(.title3)
@@ -109,7 +106,7 @@ struct TapeOptions: View {
         HStack(spacing: Tokens.Spacing.s2) {
             ForEach(Self.swatches) { item in
                 let hex = item.id
-                Button {
+                InkTapArea {
                     settings.tapeColor = hex
                     model.setColor(hex)
                 } label: {
@@ -117,32 +114,33 @@ struct TapeOptions: View {
                         .fill(InkColor(hex: hex)?.color ?? .yellow)
                         .frame(width: 30, height: 16)
                         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(
-                            InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? colors.accent : colors.outline,
+                            InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? colors.accent : colors.outlineStrong,
                             lineWidth: InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? 2 : 1
                         ))
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         // Tapped in 44 pt, not on the 30 × 16 swatch alone.
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(CanvasL10n.tr(item.name))
             }
-            Menu {
-                Picker(selection: $settings.tapePattern) {
+            InkMenuButton {
+                InkPicker(selection: $settings.tapePattern, kind: .inline) {
                     ForEach(Self.patterns) { item in
                         Text(verbatim: CanvasL10n.tr(item.name)).tag(item.id)
                     }
                 } label: {
                     Text(canvas: "Pattern")
                 }
-                Toggle(isOn: $settings.tapeFreehand) { Text(canvas: "Draw freehand") }
-                Menu(CanvasL10n.tr("Width")) {
+                InkToggle(isOn: $settings.tapeFreehand, kind: .menuItem) { Text(canvas: "Draw freehand") }
+                InkMenuButton {
                     ForEach([3.0, 5.0, 8.0, 12.0, 20.0], id: \.self) { mm in
-                        Button(String(format: "%.0f mm", mm)) {
+                        InkMenuItemButton(String(format: "%.0f mm", mm)) {
                             settings.tapeWidthMM = mm
                             model.setWidth(Units.mm(mm))
                         }
                     }
+                } label: {
+                    Text(canvas: "Width")
                 }
             } label: {
                 Image(systemName: "slider.horizontal.3")
@@ -167,15 +165,15 @@ struct NibOptions: View {
     private var pen: InkPenStyle { model.activePenStyleValue }
 
     var body: some View {
-        Menu {
-            Picker(selection: Binding(get: { Int(pen.nibAngle) }, set: { value in model.updatePenExtras { $0.nibAngle = Float(value) } })) {
+        InkMenuButton {
+            InkPicker(selection: Binding(get: { Int(pen.nibAngle) }, set: { value in model.updatePenExtras { $0.nibAngle = Float(value) } }), kind: .inline) {
                 ForEach([0, 15, 30, 45, 60, 75, 90], id: \.self) { angle in
                     Text(verbatim: "\(angle)°").tag(angle)
                 }
             } label: {
                 Text(canvas: "Nib angle")
             }
-            Picker(selection: Binding(get: { Int(pen.ratio) }, set: { value in model.updatePenExtras { $0.ratio = Float(value) } })) {
+            InkPicker(selection: Binding(get: { Int(pen.ratio) }, set: { value in model.updatePenExtras { $0.ratio = Float(value) } }), kind: .inline) {
                 Text(canvas: "Soft").tag(3)
                 Text(canvas: "Medium").tag(6)
                 Text(canvas: "Sharp").tag(10)
@@ -187,7 +185,7 @@ struct NibOptions: View {
                 .font(.footnote.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                .background(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
                 .contentShape(Circle())
         }
         .accessibilityLabel(CanvasL10n.tr("Nib angle"))

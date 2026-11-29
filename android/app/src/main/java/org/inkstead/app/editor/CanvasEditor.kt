@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.border
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -16,7 +17,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -70,6 +74,8 @@ import org.inkstead.app.planner.PlannerEvents
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The tools on the tray when the canvas is there; phones get fewer so the tray fits. */
 fun canvasTrayTools(compact: Boolean): List<EditorTool> =
@@ -107,6 +113,9 @@ class CanvasScreenState(val canvas: CanvasController) {
 
     /** Where the long press menu opened (#194), page coordinates; null while it is closed. */
     var longPressAt by mutableStateOf<Pair<Float, Float>?>(null)
+
+    /** Where a long press selected an object and opened its menu (flow 2, decision 9); null while closed. */
+    var objectMenuAt by mutableStateOf<Pair<Float, Float>?>(null)
 
     /** The spot the next insertion goes to, when the long press menu chose it. */
     var insertAt: Pair<Float, Float>? = null
@@ -298,6 +307,134 @@ fun LongPressMenu(screen: CanvasScreenState, pickers: CanvasPickers) {
     }
 }
 
+/** What an object's menu does that the screen owns: the clipboard, Delete's toast and the dialogs. */
+class ObjectMenuActions(
+    val onCut: () -> Unit,
+    val onCopy: () -> Unit,
+    val onDelete: () -> Unit,
+    val onEditLink: () -> Unit,
+    val onCrop: (String) -> Unit,
+)
+
+/**
+ * The menu of the object a long press selected (flow 2, `e2-longpress-obj`, decision 14 = A; Ali 2026-11-26, decision
+ * 9): the object's own actions first, Delete last in red, anchored at the spot. Text box: Edit text, Copy, Duplicate.
+ * Table: Add row, Add column, Copy. Link: Open, Edit link…, Copy link, Remove link (the words stay as ink). Checkbox:
+ * Check or Uncheck. Sticker: Copy, Duplicate, Bring to front. Image: Cut, Copy, Duplicate, Crop, Add link, Bring to
+ * front. Other objects: Cut, Copy, Duplicate. Cut, Duplicate and Lock for any selection stay in the lasso bar and its
+ * More. The object stays selected when the menu closes.
+ */
+@Composable
+fun ObjectMenu(screen: CanvasScreenState, actions: ObjectMenuActions) {
+    val at = screen.objectMenuAt ?: return
+    val canvas = screen.canvas
+    val context = LocalContext.current
+    val close = { screen.objectMenuAt = null }
+    val id = canvas.editor.state.selection?.objects?.singleOrNull()
+    val o = id?.let { canvas.editor.scene.objectOf(it) }
+    if (o == null) {
+        // The selection went (a tap elsewhere, Undo): no menu for it.
+        LaunchedEffect(Unit) { close() }
+        return
+    }
+    val (sx, sy) = screen.transform.toScreen(at.first, at.second)
+    Box(
+        androidx.compose.ui.Modifier
+            .absoluteOffset { androidx.compose.ui.unit.IntOffset(sx.toInt(), sy.toInt()) }
+            .testTag("objectMenu"),
+    ) {
+        InkDropdownMenu(expanded = true, onDismissRequest = close) {
+            @Composable fun item(label: Int, tag: String, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(label),
+                        color = if (danger) org.inkstead.app.design.LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified,
+                    )
+                },
+                onClick = { close(); action() },
+                modifier = androidx.compose.ui.Modifier.testTag("objectMenu-$tag"),
+            )
+            val json = org.inkstead.app.ink.Json.obj(o.json)
+            when (o.kind) {
+                ObjectKind.Text -> {
+                    item(R.string.cv_edit_text, "editText") { canvas.editor.clearSelection(); canvas.startEditing(o.id) }
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                }
+                ObjectKind.Table -> {
+                    val t = org.inkstead.app.canvas.TableLayout.of(o)
+                    item(R.string.cv_add_row, "addRow") {
+                        canvas.tableEdit(o.id, "insertRow", t.rows.size)
+                        canvas.editor.clearSelection()
+                        canvas.editor.scene.objectOf(o.id)?.let { org.inkstead.app.canvas.TableLayout.of(it) }?.let { n ->
+                            if (n.rows.isNotEmpty() && n.cols.isNotEmpty()) canvas.startEditing(o.id, n.key(n.rows.size - 1, 0))
+                        }
+                    }
+                    item(R.string.cv_add_column, "addColumn") {
+                        canvas.tableEdit(o.id, "insertCol", t.cols.size)
+                        canvas.editor.clearSelection()
+                        canvas.editor.scene.objectOf(o.id)?.let { org.inkstead.app.canvas.TableLayout.of(it) }?.let { n ->
+                            if (n.rows.isNotEmpty() && n.cols.isNotEmpty()) canvas.startEditing(o.id, n.key(0, n.cols.size - 1))
+                        }
+                    }
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                }
+                ObjectKind.Link -> {
+                    val target = o.link ?: (json["target"] as? String)
+                    if (target != null) item(R.string.action_open, "open") { canvas.followLink(target) }
+                    item(R.string.cv_edit_link, "editLink", action = actions.onEditLink)
+                    if (target != null) item(R.string.cv_copy_link, "copyLink") { copyToClipboard(context, target, "link") }
+                    // The link goes; the words under it stay as ink (`e2-objects-unlinked`).
+                    item(R.string.cv_remove_link, "removeLink") { canvas.removeObject(o.id) }
+                }
+                ObjectKind.Checkbox -> {
+                    val checked = json["checked"] as? Boolean ?: false
+                    item(if (checked) R.string.cv_uncheck else R.string.cv_check, "check") { canvas.toggleCheckbox(o.id) }
+                }
+                ObjectKind.Sticker -> {
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                    item(R.string.cv_bring_front, "front") { canvas.reorder("front") }
+                }
+                ObjectKind.Image -> {
+                    item(R.string.cv_cut, "cut", action = actions.onCut)
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                    item(R.string.cv_crop, "crop") { actions.onCrop(o.id) }
+                    item(R.string.cv_add_link, "addLink", action = actions.onEditLink)
+                    item(R.string.cv_bring_front, "front") { canvas.reorder("front") }
+                }
+                else -> {
+                    item(R.string.cv_cut, "cut", action = actions.onCut)
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                }
+            }
+            // A link is removed with Remove link; every other object ends with Delete in red.
+            if (o.kind != ObjectKind.Link) item(R.string.delete, "delete", danger = true, action = actions.onDelete)
+        }
+    }
+}
+
+/**
+ * Buttons on the page itself (flow 2, `e2_planner`, `e2_whiteboard`; Ali 2026-11-26, A8): a planner's Today, a
+ * whiteboard's Fit content, at the page's top trailing corner.
+ */
+@Composable
+fun PageQuickActions(screen: CanvasScreenState, modifier: Modifier = Modifier) {
+    val canvas = screen.canvas
+    val whiteboard = canvas.editor.state.currentPage.isWhiteboard
+    if (!canvas.isPlanner && !whiteboard) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.padding(12.dp)) {
+        if (canvas.isPlanner) {
+            InkButton(stringResource(R.string.cv_today), { goToToday(canvas) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("plannerToday"))
+        }
+        if (whiteboard) {
+            InkButton(stringResource(R.string.cv_fit_content), { screen.view?.fitContent() }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("fitContent"))
+        }
+    }
+}
+
 /** Copies the selection to the system clipboard as an Inkstead fragment (PEN-13). */
 fun copyToClipboard(context: Context, text: String, label: String = "org.inkstead.inkj") {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
@@ -427,6 +564,16 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         item(R.string.m12_insert_sticky) { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } }
         item(R.string.m12_insert_video) { pickers.video() }
         item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
+        // Shape (M12 Insert sheet): on a phone the docked toolbar has no Shapes tool, so it is here (A6).
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.cv_tool_shapes)) },
+            onClick = {
+                onDismiss()
+                canvas.editor.selectTool(EditorTool.Shapes)
+                screen.shapePanel = true
+            },
+            modifier = androidx.compose.ui.Modifier.testTag("insertShape"),
+        )
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }
         item(R.string.cv_insert_files) { pickers.files() }
@@ -499,6 +646,7 @@ fun GuidesMenu(screen: CanvasScreenState, expanded: Boolean, onDismiss: () -> Un
 @Composable
 fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     when (screen.dialog) {
@@ -537,7 +685,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
                 shareFile(context, dest, "application/pdf")
             } else {
-                onDone(context.getString(R.string.toast_edit_failed))
+                onDone(uiResources.getString(R.string.toast_edit_failed))
             }
         }
         CanvasDialog.EraseAll -> {
@@ -547,12 +695,12 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 title = { Text(stringResource(if (pending?.first?.isActive != false) R.string.cv_erase_all_kind else R.string.cv_clear_page)) },
                 text = { Text(context.resources.getQuantityString(R.plurals.cv_erase_all_confirm, pending?.second ?: 0, pending?.second ?: 0)) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.cv_erase), {
                         screen.dialog = CanvasDialog.None
                         pending?.let { canvas.eraseAll(it.first) }
-                    }, modifier = androidx.compose.ui.Modifier.testTag("eraser.confirmErase")) { Text(stringResource(R.string.cv_erase)) }
+                    }, style = InkButtonStyle.Quiet, modifier = androidx.compose.ui.Modifier.testTag("eraser.confirmErase"))
                 },
-                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { screen.dialog = CanvasDialog.None }, style = InkButtonStyle.Quiet) },
             )
         }
         CanvasDialog.Event -> {
@@ -562,12 +710,12 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 title = { Text(e?.event?.title.orEmpty()) },
                 text = { Text(e?.label.orEmpty()) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.cv_put_on_page), {
                         screen.dialog = CanvasDialog.None
                         e?.let { canvas.putEventOnPage(it) }
-                    }) { Text(stringResource(R.string.cv_put_on_page)) }
+                    }, style = InkButtonStyle.Quiet)
                 },
-                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { screen.dialog = CanvasDialog.None }, style = InkButtonStyle.Quiet) },
             )
         }
         else -> Unit
@@ -586,9 +734,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     val page = canvas.editor.state.currentPage
     if (screen.state.backlinks.isNotEmpty() && !compact) {
         Box {
-            TextButton(onClick = { menu = "backlinks" }) {
-                Text(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size))
-            }
+            InkButton(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size), { menu = "backlinks" }, style = InkButtonStyle.Quiet)
             InkDropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
                 screen.state.backlinks.forEach { ref ->
                     DropdownMenuItem(text = { Text(ref.sourceTitle) }, onClick = { menu = null; canvas.followLink(ref.sourcePath) })
@@ -596,8 +742,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
             }
         }
     }
-    if (canvas.isPlanner) BarButton(R.drawable.ic_today, R.string.cv_today, tag = "plannerToday") { goToToday(canvas) }
-    if (page.isWhiteboard) BarButton(R.drawable.ic_cv_fit, R.string.cv_fit_content, tag = "fitContent") { screen.view?.fitContent() }
+    // A planner's Today and a whiteboard's Fit content are on the page (PageQuickActions; Ali 2026-11-26, A8).
     // `e2-write`: read mode is in More, the guides in More tools; Insert shows on a narrow window,
     // where the insert group folds into it (`e2-narrow`).
     if (compact) Box {
@@ -672,6 +817,8 @@ fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = f
                 .size(38.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                 .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)
+                // Phase 5 (M3 sizes, 5.7): the accent edge carries "on".
+                .then(if (on) androidx.compose.ui.Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) else androidx.compose.ui.Modifier)
                 .clickable(onClick = onClick)
                 .semantics {
                     contentDescription = name
@@ -739,7 +886,7 @@ fun shareSelectionImage(context: android.content.Context, editor: org.inkstead.a
     val h = ((b.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
     val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bitmap)
-    c.drawColor(android.graphics.Color.WHITE)
+    c.drawColor(android.graphics.Color.WHITE) // ink-content: exported picture of the selection on white paper, as it prints
     c.scale(k, k)
     c.translate(pad - b.x, pad - b.y)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }

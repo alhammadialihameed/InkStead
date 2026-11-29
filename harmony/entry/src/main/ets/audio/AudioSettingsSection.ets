@@ -9,6 +9,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { speedLabel, SPEED_STEPS } from './AudioModel';
 import { AUDIO_BITRATES, AUDIO_LEAD_INS, AUDIO_SKIP_STEPS, AudioPrefs } from './AudioPrefs';
+import { InkSwitchRow } from 'inkdesign';
 
 function seconds(values: number[]): PrefOption[] {
   return values.map((v: number) => new PrefOption(`${v}`, $r('app.string.aud_seconds_short', v)));
@@ -51,6 +52,17 @@ export struct AudioSettingsSection {
         this.choice($r('app.string.aud_set_skip'), 'audio.skipS', SKIPS)
         Divider().color(this.c().outline)
         this.choice($r('app.string.aud_set_speed'), 'audio.speed', SPEEDS)
+        Divider().color(this.c().outline)
+        // Flow 5 R11 (Ali 2026-11-27): on by default, with the library's mini player.
+        InkSwitchRow({
+          title: $r('app.string.aud_keep_playing'),
+          isOn: this.rev >= 0 && AudioPrefs.keepPlaying(),
+          controlId: 'audioKeepPlaying',
+          onToggle: (on: boolean) => {
+            AudioPrefs.set('audio.keepPlaying', on ? 1 : 0);
+            this.rev++;
+          }
+        })
       }
       .width('100%')
       .borderRadius(Radius.l)

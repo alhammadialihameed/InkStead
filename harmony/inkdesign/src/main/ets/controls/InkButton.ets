@@ -15,6 +15,8 @@ export enum InkButtonVariant {
   QUIET = 'quiet',
   /** Delete forever, Erase, Sign out; always after a Dialog that asks first. */
   DANGER = 'danger',
+  /** A destructive action among quiet ones (Remove, Delete this recording): red text, no fill. */
+  QUIET_DANGER = 'quiet-danger',
   /** A known action without a label (More, Close); the label is still read out. */
   ICON = 'icon'
 }
@@ -52,6 +54,9 @@ export class InkButtonLook {
       case InkButtonVariant.QUIET:
         look.label = ButtonTokens.quietLabel(c);
         break;
+      case InkButtonVariant.QUIET_DANGER:
+        look.label = ButtonTokens.quietDangerLabel(c);
+        break;
       case InkButtonVariant.DANGER:
         look.fill = ButtonTokens.dangerFill(c);
         look.label = ButtonTokens.dangerLabel(c);
@@ -82,6 +87,8 @@ export struct InkButton {
   @Prop available: boolean = true;
   /** Icons with a direction (back, forward) mirror in Arabic; More and Close don't. */
   @Prop mirrors: boolean = false;
+  /** Fills the width it is given (a button across a sheet, buttons of equal width in a row). */
+  @Prop fill: boolean = false;
   @Prop theme: string = '';
   /** The id of the control inside, for tests (a custom component's own id is not the control's). */
   @Prop controlId: string = '';
@@ -127,6 +134,7 @@ export struct InkButton {
       }
       .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()), minWidth: InkTheme.hitTarget(this.mode()) })
       .height('auto')
+      .width(this.fill ? '100%' : 'auto')
       .backgroundColor(this.look().fill)
       .border(this.hasEdge() ? { width: 1, color: this.look().edge } : { width: 0 })
       .enabled(this.available)
@@ -151,7 +159,8 @@ export struct InkButton {
 
   /** Quiet buttons sit in headers and bars and need less room. */
   private sidePadding(): number {
-    return this.variant === InkButtonVariant.QUIET ? Spacing.s2 : Spacing.s4;
+    return this.variant === InkButtonVariant.QUIET || this.variant === InkButtonVariant.QUIET_DANGER ? Spacing.s2 :
+      Spacing.s4;
   }
 
   private mode(): number {

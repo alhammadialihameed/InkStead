@@ -24,7 +24,23 @@ struct SyncSettingsView: View {
     var body: some View {
         let info = store.syncInfo
         Group {
-            if info.isEnabled {
+            if info.secretsMissing {
+                // ADR 0002: this device's keys are gone from the Keychain; the recovery code brings it back in.
+                List {
+                    Section {
+                        InkBanner(.warning, title: "This device's sync keys are missing",
+                                  message: "Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                            .listRowInsets(EdgeInsets())
+                            .accessibilityIdentifier("sync.keysMissing")
+                        NavigationLink {
+                            RecoverLibraryView()
+                        } label: {
+                            Label("Restore with a recovery code", systemImage: "key")
+                        }
+                        .accessibilityIdentifier("sync.keysMissing.recover")
+                    }
+                }
+            } else if info.isEnabled {
                 SyncOnPage(
                     info: info, devices: devices, isWorking: isWorking,
                     onAddDevice: { showsAddDevice = true },
@@ -56,27 +72,29 @@ struct SyncSettingsView: View {
                 .environment(store)
                 .inkThemed()
         }
-        .confirmationDialog(
+        // The dialog clears `revoking` (its isPresented) before Revoke runs, so Revoke keeps the device it was opened for.
+        .inkAlert(
             Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")?")),
             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
-            titleVisibility: .visible,
-            presenting: revoking
-        ) { device in
-            Button("Revoke", role: .destructive) { revoke(device) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("It can no longer send or receive changes, and new changes use a new key it does not have. Its own copy stays on it; if it connects again, it is offered to delete it.")
-        }
-        .confirmationDialog(
+            message: Text(verbatim: SyncRevokeWords.message(revoking?.name ?? "")),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")")), role: .destructive) { [revoking] in
+                    if let revoking { revoke(revoking) }
+                },
+            ]
+        )
+        .inkAlert(
             Text("Turn off sync on this device?"),
             isPresented: $confirmsTurnOff,
-            titleVisibility: .visible
-        ) {
-            Button("Turn off sync", role: .destructive) { store.disableSync() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one.")
-        }
+            message: Text(verbatim: SyncRevokeWords.turnOffMessage),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Turn off sync"), role: .destructive) { store.disableSync() },
+            ]
+        )
+        // Revoke and Turn off can fail while Settings is a sheet: the message shows on it.
+        .storeErrorAlert(store)
     }
 
     // MARK: Off
@@ -88,6 +106,7 @@ struct SyncSettingsView: View {
                 Label {
                     Text("Sync is off")
                         .font(.headline)
+                        .accessibilityIdentifier("sync.off")
                 } icon: {
                     SyncHealthIcon(health: .off)
                 }
@@ -103,19 +122,23 @@ struct SyncSettingsView: View {
             NavigationLink {
                 JoinLibraryView()
             } label: {
-                Label("Join a library from another device", systemImage: "qrcode.viewfinder")
+                SyncJoinLine(title: "Join a library from another device",
+                             detail: "Scan the code that Add a device shows there, or type six words",
+                             systemImage: "qrcode.viewfinder")
             }
             .accessibilityIdentifier("sync.join")
             NavigationLink {
                 JoinFromCloudView()
             } label: {
-                Label("Join through your own cloud", systemImage: "externaldrive.connected.to.line.below")
+                Label("Join through your own cloud", systemImage: SyncWay.ownCloudSymbol)
             }
             .accessibilityIdentifier("sync.joinCloud")
             NavigationLink {
                 RecoverLibraryView()
             } label: {
-                Label("Restore with a recovery code", systemImage: "key")
+                SyncJoinLine(title: "Restore with a recovery code",
+                             detail: "When you no longer have your other devices",
+                             systemImage: "key")
             }
             .accessibilityIdentifier("sync.recover")
         } header: {
@@ -144,7 +167,7 @@ struct SyncSettingsView: View {
             let id = device.id
             do {
                 try await Task.detached(priority: .userInitiated) { try backend.revokeDevice(id: id) }.value
-                store.show(L10n.tr("\(device.name) can no longer sync"))
+                store.show(L10n.tr("\(device.name) revoked. Your other devices have a new key."))
             } catch {
                 store.errorMessage = error.userMessage
             }
@@ -153,9 +176,54 @@ struct SyncSettingsView: View {
     }
 }
 
+/// The words of Revoke and Turn off sync (flow 7, `sync-revoke`, `sync-turn-off`).
+enum SyncRevokeWords {
+    /// What the device keeps and loses, and the Face ID step that follows.
+    static func message(_ name: String) -> String {
+        L10n.tr("\(name) keeps the notes it has, but gets no new changes and can't send any. Your other devices get a new key it does not have. If it connects again, it is offered to delete its copy. To use it again, add it as a new device.")
+            + "\n\n" + L10n.tr("Revoke asks for Face ID or your passcode first.")
+    }
+
+    static var turnOffMessage: String {
+        L10n.tr("Your notes stay here as files. Changes no longer reach your other devices, and theirs no longer reach this one.")
+            + "\n\n" + L10n.tr("Your other devices keep syncing with each other. You can join again later with Add a device.")
+    }
+}
+
+/// A way in for a device that joins: the title with a line that says when
+/// to use it.
+private struct SyncJoinLine: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let systemImage: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(colors.onSurface)
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        } icon: {
+            Image(systemName: systemImage)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Asks for Face ID, Touch ID or the passcode before something that can't
 /// be undone. A device without a passcode can't confirm, so it passes.
 enum DeviceOwner {
+    /// Whether this device can check its owner at all (a passcode is set).
+    static var canConfirm: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+
     @MainActor
     static func confirm(reason: String) async -> Bool {
         let context = LAContext()

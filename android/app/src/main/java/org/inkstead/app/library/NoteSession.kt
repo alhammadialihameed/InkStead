@@ -76,6 +76,30 @@ class NoteSession(
         return result
     }
 
+    /**
+     * "Update the note" (DOC-16): the merged text from the web, applied part by part so highlights and handwriting
+     * stay. One undo step; the core keeps the text from before as a version. Returns false when nothing changed.
+     */
+    fun setTextInParts(newText: String): Boolean {
+        if (newText == text) return false
+        note.setTextInParts(newText)
+        text = note.text()
+        scheduleSave()
+        return true
+    }
+
+    /**
+     * Takes in a change the core made to the open note itself (AUD-23: a view copied to its end, one undo step in the
+     * note). Returns false when the text is the same.
+     */
+    fun takeCoreEdit(): Boolean {
+        runCatching { note.takeRemoteEdits() }
+        val actual = note.text()
+        if (actual == text) return false
+        text = actual
+        return true
+    }
+
     /** Undoes the last edit; returns where the cursor goes, or null when there was nothing. */
     fun undo(): Int? = step { note.undo() }
 

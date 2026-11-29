@@ -2,6 +2,7 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.inkdesign.InkTextField
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +57,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Note templates (MD-11): pick one, answer its prompts, then a new note from it or the text
@@ -162,7 +164,7 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder
                                 )
                             }
                         }
-                        HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+                        HorizontalDivider(color = ink.outline)
                     }
                 }
             }
@@ -247,13 +249,13 @@ private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer
                     }
                 }
             } else {
-                OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("templateAnswer"))
+                InkTextField(text, { text = it }, prompt.question.ifBlank { stringResource(R.string.kb_template_question) }, modifier = Modifier.fillMaxWidth().testTag("templateAnswer"), showLabel = false)
             }
         },
         confirmButton = {
-            if (prompt.options.isEmpty()) TextButton(onClick = { onAnswer(text) }, modifier = Modifier.testTag("templateAnswerDone")) { Text(stringResource(R.string.done)) }
+            if (prompt.options.isEmpty()) InkButton(stringResource(R.string.done), { onAnswer(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("templateAnswerDone"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -272,6 +274,7 @@ fun NewFromTemplateFlow(
     onCreated: (LibraryItem) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(template) }
     var title by remember { mutableStateOf(noteTitle) }
@@ -293,7 +296,7 @@ fun NewFromTemplateFlow(
             initial = if (t == BLANK) "" else LibraryPaths.stem(t),
             confirm = stringResource(R.string.create),
             onDismiss = onDismiss,
-            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: if (t == BLANK) context.getString(R.string.new_note_name) else LibraryPaths.stem(t) },
+            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: if (t == BLANK) uiResources.getString(R.string.new_note_name) else LibraryPaths.stem(t) },
         )
         t == BLANK -> {
             val name = title!!

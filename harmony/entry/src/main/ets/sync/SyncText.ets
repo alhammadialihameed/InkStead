@@ -72,6 +72,13 @@ export function statusDetail(v: SyncView): ResourceStr {
   if (kind === 'local') {
     return $r('app.string.status_local_sub');
   }
+  // ADR 0002: the keystore lost this device's keys, or cannot be read before the first unlock.
+  if (v.secretsMissing) {
+    return $r('app.string.sync_keys_missing_title');
+  }
+  if (v.secretsUnavailable) {
+    return $r('app.string.sync_keys_wait_unlock');
+  }
   if (kind === 'attention' && v.message.length > 0) {
     return v.message;
   }

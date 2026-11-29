@@ -2,6 +2,8 @@
 
 package org.inkstead.app.display
 
+import org.inkstead.inkdesign.InkSlider
+import org.inkstead.inkdesign.InkFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -56,6 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -157,11 +163,11 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3).testTag("toolbarEditor")) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s4)) {
                     Text(stringResource(R.string.display_customize_toolbar), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose, modifier = Modifier.testTag("toolbarDone")) { Text(stringResource(R.string.display_done)) }
+                    InkButton(stringResource(R.string.display_done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("toolbarDone"))
                 }
                 Label(stringResource(R.string.display_position))
                 // M9: a phone keeps the floating tray, so the position would do nothing there.
-                if (WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact) {
+                if (org.inkstead.app.ui.currentWidthClass().isCompact) {
                     Text(
                         stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
                         style = MaterialTheme.typography.bodyMedium,
@@ -173,12 +179,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = Spacing.s4).horizontalScroll(rememberScrollState()),
                 ) {
                     ToolbarPlacement.entries.forEach { place ->
-                        FilterChip(
-                            selected = display.toolbar.placement == place,
-                            onClick = { display.updatePlacement(place) },
-                            label = { Text(placementLabel(place)) },
-                            modifier = Modifier.testTag("placement-${place.stored}"),
-                        )
+                        InkFilterChip(placementLabel(place), display.toolbar.placement == place, { display.updatePlacement(place) }, modifier = Modifier.testTag("placement-${place.stored}"))
                     }
                 }
                 Label(stringResource(R.string.display_on_toolbar))
@@ -220,19 +221,10 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                         )
                         Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
                         // Buttons that do what the drag does, for TalkBack and keyboards.
-                        IconButton(onClick = { display.moveTool(index, index - 1) }, enabled = index > 0) {
-                            Text("↑", color = ink.onSurface)
-                        }
-                        IconButton(onClick = { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1) {
-                            Text("↓", color = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.cv_move_up), { display.moveTool(index, index - 1) }, enabled = index > 0, tint = ink.onSurface)
+                        InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.cv_move_down), { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1, tint = ink.onSurface)
                         val removeLabel = stringResource(R.string.display_remove, stringResource(tool.label))
-                        IconButton(
-                            onClick = { display.removeTool(id) },
-                            modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), null, { display.removeTool(id) }, modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"), tint = ink.onSurface)
                     }
                 }
                 val off = DisplaySettings.TOOLBAR_CHOICES.available.filter { it !in tools }
@@ -255,9 +247,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(Spacing.s3))
-                TextButton(onClick = { display.resetToolbar() }, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset")) {
-                    Text(stringResource(R.string.display_reset_toolbar), color = ink.danger)
-                }
+                InkButton(stringResource(R.string.display_reset_toolbar), { display.resetToolbar() }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset"))
                 Hint(stringResource(R.string.display_toolbar_hint))
             }
         }
@@ -268,20 +258,15 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
 private fun StrengthRow(value: Double, onChange: (Double) -> Unit) {
     val ink = LocalInkColors.current
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
-        Row {
-            Text(stringResource(R.string.display_strength), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Text("${(local * 100).roundToInt()} %", style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-        }
-        Slider(
-            value = local,
-            onValueChange = { local = it },
-            onValueChangeFinished = { onChange((local * 20).roundToInt() / 20.0) },
-            valueRange = 0.1f..1f,
-            colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent),
-            modifier = Modifier.testTag("eyeComfortStrength"),
-        )
-    }
+    InkSlider(
+        label = stringResource(R.string.display_strength),
+        value = local,
+        onValue = { local = it },
+        valueText = "${(local * 100).roundToInt()} %",
+        valueRange = 0.1f..1f,
+        onValueEnd = { onChange((it * 20).roundToInt() / 20.0) },
+        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("eyeComfortStrength"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 
@@ -308,10 +293,10 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
         InkAlertDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.display_done), {
                     onChange(state.hour * 60 + state.minute)
                     picking = false
-                }) { Text(stringResource(R.string.display_done)) }
+                }, style = InkButtonStyle.Quiet)
             },
             text = { TimePicker(state) },
         )
@@ -350,21 +335,11 @@ private fun Hint(text: String) {
 @Composable
 private fun Toggle(label: String, value: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag(tag),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(
-            checked = value,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-        )
-    }
+    InkSwitchRow(
+        title = label,
+        checked = value,
+        onCheckedChange = onChange,
+        modifier = Modifier.testTag(tag),
+    )
     HorizontalDivider(color = ink.outline)
 }

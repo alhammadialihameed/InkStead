@@ -2,6 +2,7 @@
 
 package org.inkstead.app.study
 
+import org.inkstead.inkdesign.FlashcardTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -75,6 +76,10 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * The panel, the editor and the menu items save in the editor's [CoroutineScope]: they close when
@@ -161,18 +166,11 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                 )
                 when (draft.answerMode) {
                     CardDraft.AnswerMode.Select -> SidePicture(draft.answer, stringResource(R.string.study_lasso_answer))
-                    CardDraft.AnswerMode.Type -> OutlinedTextField(
-                        value = draft.answerText,
-                        onValueChange = { text -> update { it.copy(answerText = text) } },
-                        label = { Text(stringResource(R.string.study_answer)) },
-                        minLines = 2,
-                        maxLines = 6,
-                        modifier = Modifier.fillMaxWidth().testTag("cardAnswerText"),
-                    )
+                    CardDraft.AnswerMode.Type -> InkTextField(draft.answerText, { text -> update { it.copy(answerText = text) } }, stringResource(R.string.study_answer), modifier = Modifier.fillMaxWidth().testTag("cardAnswerText"), lines = 2, minLines = 2, maxLines = 6)
                     CardDraft.AnswerMode.Write -> {
                         val shape = RoundedCornerShape(Radius.m)
                         Box(Modifier.fillMaxWidth().background(ink.page, shape).border(1.dp, ink.outline, shape)) {
-                            ScratchPad(written, ink = Color(0xFF1A1A1A), line = Color.Transparent, height = 140.dp)
+                            ScratchPad(written, ink = FlashcardTokens.ink(ink), line = Color.Transparent, height = 140.dp)
                         }
                     }
                 }
@@ -234,14 +232,13 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                     Text(stringResource(R.string.study_quick_mode), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     Text(stringResource(R.string.study_quick_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
-                Switch(
+                InkSwitch(
                     checked = draft.quick,
                     onCheckedChange = { on ->
                         update {
                             if (on) it.copy(quick = true, answerMode = CardDraft.AnswerMode.Select, waitingForAnswer = it.answer == null) else it.copy(quick = false)
                         }
                     },
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
                     modifier = Modifier.testTag("cardQuick"),
                 )
             }
@@ -249,19 +246,8 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
         HorizontalDivider(color = ink.outline)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.padding(Spacing.s4)) {
             // Cancel keeps its own width, so Save has room for longer labels.
-            OutlinedButton(onClick = { close() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel))
-            }
-            Button(
-                onClick = ::save,
-                enabled = draft.ready(!written.isEmpty) && !draft.saving,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cardSave"),
-            ) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (draft.bothWays) R.string.study_save_two else R.string.study_save_card), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            InkButton(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel), { close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp))
+            InkButton(stringResource(if (draft.bothWays) R.string.study_save_two else R.string.study_save_card), ::save, enabled = draft.ready(!written.isEmpty) && !draft.saving, icon = painterResource(R.drawable.ic_check), modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cardSave"))
         }
     }
 
@@ -364,22 +350,15 @@ fun OcclusionEditorDialog(cards: NotebookCards, scope: CoroutineScope, onToast: 
                 .testTag("occlusionEditor"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { cards.occlusion = null }) { Text(stringResource(R.string.study_cancel)) }
+                InkButton(stringResource(R.string.study_cancel), { cards.occlusion = null }, style = InkButtonStyle.Quiet)
                 Text(stringResource(R.string.study_occlusion_card), style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2))
-                Button(
-                    onClick = {
+                InkButton(pluralStringResource(R.plurals.study_save_n, draft.shapes.size, draft.shapes.size), {
                         scope.launch {
                             cards.saveOcclusion()
                                 .onSuccess { n -> onToast(resources.getQuantityString(R.plurals.study_occlusion_saved, n, n)) }
                                 .onFailure { onToast("$failed: ${it.message}") }
                         }
-                    },
-                    enabled = draft.shapes.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("occlusionSave"),
-                ) {
-                    Text(pluralStringResource(R.plurals.study_save_n, draft.shapes.size, draft.shapes.size))
-                }
+                    }, enabled = draft.shapes.isNotEmpty(), modifier = Modifier.testTag("occlusionSave"))
             }
             Text(stringResource(R.string.study_occlusion_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Box(Modifier.weight(1f).fillMaxWidth().background(ink.page)) {
@@ -395,17 +374,11 @@ fun OcclusionEditorDialog(cards: NotebookCards, scope: CoroutineScope, onToast: 
                 for (shape in draft.shapes) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                         Text("${shape.id}", style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.widthIn(min = 28.dp))
-                        OutlinedTextField(
-                            value = shape.label.orEmpty(),
-                            onValueChange = { text ->
+                        InkTextField(shape.label.orEmpty(), { text ->
                                 cards.occlusion = cards.occlusion?.let { d ->
                                     d.copy(shapes = d.shapes.map { if (it.id == shape.id) it.copy(label = text.ifEmpty { null }) else it })
                                 }
-                            },
-                            label = { Text(stringResource(R.string.study_label)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("occlusionLabel${shape.id}"),
-                        )
+                            }, stringResource(R.string.study_label), modifier = Modifier.weight(1f).testTag("occlusionLabel${shape.id}"))
                         KbIconButton(R.drawable.ic_trash, stringResource(R.string.study_delete_shape, "${shape.id}")) {
                             cards.occlusion = cards.occlusion?.let { d -> d.copy(shapes = d.shapes.filter { it.id != shape.id }) }
                         }
@@ -462,7 +435,7 @@ private fun OcclusionCanvas(draft: OcclusionDraft, onShape: (OcclusionShape) -> 
         for (shape in draft.shapes) {
             val topLeft = Offset(frame.left + (shape.x * frame.width).toFloat(), frame.top + (shape.y * frame.height).toFloat())
             val sz = Size((shape.width * frame.width).toFloat(), (shape.height * frame.height).toFloat())
-            drawRect(Color.Gray.copy(alpha = 0.75f), topLeft, sz)
+            drawRect(FlashcardTokens.label(ink), topLeft, sz, alpha = 0.75f)
             drawRect(ink.accent, topLeft, sz, style = Stroke(1.5.dp.toPx()))
         }
         drag?.let { r ->

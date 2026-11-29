@@ -65,6 +65,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.GetStarted
 import org.inkstead.app.library.ImportApp
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** One quick action of the empty library. */
 private data class QuickAction(@DrawableRes val icon: Int, val label: String, val meta: String, val tone: Tone, val tag: String, val onClick: () -> Unit)
@@ -97,7 +99,7 @@ fun EmptyLibrary(
         add(QuickAction(R.drawable.ic_notebook, stringResource(R.string.new_notebook), stringResource(R.string.lib_quick_notebook_meta), Tone.Accent, "quickNotebook", onNewNotebook))
         onQuickNote?.let { add(QuickAction(R.drawable.ic_kb_pen, stringResource(R.string.lib_quick_note), stringResource(R.string.lib_quick_note_meta), Tone.Warning, "quickNote", it)) }
         onRecord?.let { add(QuickAction(R.drawable.ic_mic, stringResource(R.string.lib_quick_record), stringResource(R.string.lib_quick_record_meta), Tone.Danger, "quickRecord", it)) }
-        onScan?.let { add(QuickAction(R.drawable.ic_scan, stringResource(R.string.scan_new), stringResource(R.string.lib_quick_scan_meta), Tone.Info, "quickScan", it)) }
+        // Four quick actions as drawn (`f1_empty`); Scan is in the New menu (Ali, 2026-11-26).
         add(QuickAction(R.drawable.ic_import, stringResource(R.string.import_action), stringResource(R.string.lib_quick_import_meta), Tone.Neutral, "quickImport", onImport))
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag("emptyState")) {
@@ -112,6 +114,20 @@ fun EmptyLibrary(
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             top?.invoke()
+            // Flow 1 (`f1_empty`): "Start your library" and its line over the quick actions.
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text(
+                    stringResource(R.string.empty_library_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = LocalInkColors.current.onSurface,
+                    modifier = Modifier.semantics { heading() }.testTag("emptyLibraryTitle"),
+                )
+                Text(
+                    stringResource(R.string.empty_library_line),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LocalInkColors.current.onSurfaceMuted,
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 actions.chunked(columns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.height(IntrinsicSize.Max)) {
@@ -266,19 +282,9 @@ private fun StepRow(title: String, meta: String, done: Boolean, button: String?,
         if (button != null && onClick != null) {
             val shape = RoundedCornerShape(10.dp)
             if (primary && !done) {
-                Button(
-                    onClick = onClick,
-                    shape = shape,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it },
-                ) { Text(button, fontWeight = FontWeight.SemiBold) }
+                InkButton(button, onClick, modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it })
             } else {
-                OutlinedButton(
-                    onClick = onClick,
-                    shape = shape,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-                    modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it },
-                ) { Text(button, color = ink.onSurface, fontWeight = FontWeight.SemiBold) }
+                InkButton(button, onClick, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it })
             }
         }
     }
@@ -334,7 +340,7 @@ private fun EmptyShelf(modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .background(ink.surfaceRaised.copy(alpha = 0.9f), RoundedCornerShape(14.dp))
+                .background(ink.surfaceRaised, RoundedCornerShape(14.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(stringResource(R.string.lib_shelf_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

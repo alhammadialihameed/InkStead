@@ -116,6 +116,45 @@
           "value": "%d treffers"
         }
       ]
+    },
+    {
+      "name": "ai_views_pages_changed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina is veranderd sinds deze weergave is gemaakt."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's zijn veranderd sinds deze weergave is gemaakt."
+        }
+      ]
+    },
+    {
+      "name": "ai_views_pages_changed_short",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina veranderd."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's veranderd."
+        }
+      ]
+    },
+    {
+      "name": "ai_sources_pictures",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d afbeelding"
+        },
+        {
+          "quantity": "other",
+          "value": "%d afbeeldingen"
+        }
+      ]
     }
   ]
 }

@@ -64,7 +64,8 @@ function parseRgb(hex: string, alphaFirst: boolean): Rgb {
     parseInt(h.substring(4, 6), 16) / 255);
 }
 
-function alphaOf(coreHex: string): number {
+/** The ink's own alpha from its core color ('#RRGGBBAA'): content that shows through, not a token. */
+function inkAlpha(coreHex: string): number {
   const h = coreHex.startsWith('#') ? coreHex.substring(1) : coreHex;
   return h.length >= 8 ? parseInt(h.substring(6, 8), 16) / 255 : 1;
 }
@@ -143,7 +144,7 @@ export function contrastOf(a: string, b: string): number {
 export function rgbaToHex(rgba: string): string {
   const m = /rgba\((\d+),(\d+),(\d+)/.exec(rgba);
   if (m === null) {
-    return '#000000';
+    return '#000000'; // ink-content: an unreadable ink color is read as black ink
   }
   const hex = (v: string) => Number(v).toString(16).padStart(2, '0');
   return `#${hex(m[1])}${hex(m[2])}${hex(m[3])}`.toUpperCase();
@@ -181,7 +182,7 @@ export function inkDisplayColor(coreHex: string, opacity: number, tool: string, 
   }
   const page = parseRgb(paint.page, true);
   const ink = parseRgb(coreHex, false);
-  const alpha = alphaOf(coreHex) * opacity;
+  const alpha = inkAlpha(coreHex) * opacity;
   const hsl = toHsl(ink);
   const chroma = Math.max(ink.r, ink.g, ink.b) - Math.min(ink.r, ink.g, ink.b);
   let result = '';
@@ -190,7 +191,7 @@ export function inkDisplayColor(coreHex: string, opacity: number, tool: string, 
     result = alpha < 1 ? css(ink, alpha * 0.62) : css(mix(ink, page, 0.62), alpha);
   } else if (chroma < 0.10 && hsl.l >= 0.9) {
     // Rule 2: white ink.
-    result = css(parseRgb('#F4F6F6', false), alpha);
+    result = css(parseRgb('#F4F6F6', false), alpha); // ink-content: white ink on a dark page (dark-pages.md rule 2)
   } else if (chroma < 0.10) {
     // Rule 1: neutral ink flips its lightness onto the page.
     result = css(mix(parseRgb(colors.inkDisplayCap, true), page, hsl.l), alpha);

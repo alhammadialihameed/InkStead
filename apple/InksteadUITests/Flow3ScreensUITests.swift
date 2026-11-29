@@ -32,9 +32,8 @@ final class Flow3ScreensUITests: XCTestCase {
 
     @MainActor
     private func openLabNotes(_ app: XCUIApplication) {
-        let school = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'School'")).firstMatch
-        XCTAssertTrue(school.waitForExistence(timeout: 10), "School not shown")
-        school.tap()
+        // School is a top-level folder: in the iPad sidebar, on the iPhone's Notes home (All notes lists notes only).
+        LibraryTestSteps.openFolder(app, startingWith: "School")
         let labs = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'Lab notes'")).firstMatch
         XCTAssertTrue(labs.waitForExistence(timeout: 5), "Lab notes not shown")
         labs.tap()
@@ -53,8 +52,15 @@ final class Flow3ScreensUITests: XCTestCase {
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
-        for _ in 0..<6 where !element.exists || !element.isHittable {
-            app.swipeUp()
+        // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
+        // not shown").
+        // (Found by any library tile: an element not made yet has no identifier to look for.)
+        let column = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
+        // Slow drags, and a wait after each: a lazy grid drops a row that glides past between `exists` and
+        // `isHittable` (open Duo, batch 2: "No matches … The pendulum").
+        for _ in 0..<8 {
+            if element.waitForExistence(timeout: 1), element.isHittable { break }
+            if column.exists { column.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
     }
 
@@ -62,9 +68,7 @@ final class Flow3ScreensUITests: XCTestCase {
     func testNewNoteGallery() throws {
         let app = launch()
         openLabNotes(app)
-        app.buttons["library.new"].firstMatch.tap()
-        let fromTemplate = app.buttons["new.fromTemplate"].firstMatch
-        XCTAssertTrue(fromTemplate.waitForExistence(timeout: 5), "New note from template not in the menu")
+        let fromTemplate = LibraryTestSteps.newItem(app, "new.fromTemplate")
         fromTemplate.tap()
         sleep(1)
         try capture("templates", app: app)
@@ -121,7 +125,12 @@ final class Flow3ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["base.column.filter"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         app.buttons["base.column.filter"].firstMatch.tap()
-        let value = app.buttons["base.filter.value.Physics 2"].firstMatch
+        // By its id, or by its exact label: in a nested menu on an iPhone-sized system (the open Duo, iOS 27) the
+        // item shows but its id is not exposed (r1c). The table's chips read "Course: Physics 2", so the label alone
+        // is the menu's item.
+        let value = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR (label == %@ AND elementType != %d)",
+            "base.filter.value.Physics 2", "Physics 2", XCUIElement.ElementType.staticText.rawValue)).firstMatch
         XCTAssertTrue(value.waitForExistence(timeout: 5), "filter values not shown")
         sleep(1)
         value.tap()
@@ -152,12 +161,17 @@ final class Flow3ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
         sleep(2)
         try capture("note", app: app)
+        // The status chip opens Note info; the status changes there or in a base (flow 3, M1).
         let status = app.buttons["note.status"].firstMatch
         if status.waitForExistence(timeout: 3) {
+            XCTAssertTrue(status.label.contains("Draft"), status.label)
             status.tap()
+            let info = app.descendants(matching: .any).matching(identifier: "markdown.infoPanel").firstMatch
+            XCTAssertTrue(info.waitForExistence(timeout: 5), "the status chip did not open Note info")
             sleep(1)
             try capture("note-status", app: app)
-            XCTAssertTrue(app.buttons["note.status"].firstMatch.label.contains("In review"), app.buttons["note.status"].firstMatch.label)
+            let after = app.buttons["note.status"].firstMatch
+            if after.exists { XCTAssertTrue(after.label.contains("Draft"), "a tap changed the status") }
         }
     }
 

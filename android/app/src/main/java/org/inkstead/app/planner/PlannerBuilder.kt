@@ -32,6 +32,11 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.PlannerSpec
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The planner builder (PAG-22, LRN-15): a year or a 12/18-month period from any month, which page
@@ -70,7 +75,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
         title = { Text(stringResource(R.string.cv_new_planner)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("plannerBuilder"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, label = { Text(stringResource(R.string.cv_planner_title)) }, modifier = Modifier.fillMaxWidth())
+                InkTextField(title, { title = it }, stringResource(R.string.cv_planner_title), modifier = Modifier.fillMaxWidth())
                 Label(R.string.cv_planner_period)
                 Chips {
                     CvChip(stringResource(R.string.cv_planner_year, year), period == "year", { period = "year" })
@@ -89,7 +94,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 Label(R.string.cv_planner_pages)
                 PAGE_KINDS.forEach { kind ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = kind in pages, onCheckedChange = { on -> pages = if (on) pages + kind else (pages - kind).ifEmpty { pages } })
+                        InkCheckbox(checked = kind in pages, onCheckedChange = { on -> pages = if (on) pages + kind else (pages - kind).ifEmpty { pages } })
                         Text(stringResource(pageKindLabel(kind)))
                     }
                 }
@@ -105,7 +110,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.cv_planner_hijri), modifier = Modifier.weight(1f))
-                    Switch(checked = hijri, onCheckedChange = { hijri = it })
+                    InkSwitch(checked = hijri, onCheckedChange = { hijri = it })
                 }
                 Label(R.string.cv_planner_style)
                 Chips {
@@ -128,8 +133,8 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(spec()) }) { Text(stringResource(R.string.cv_planner_create)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.cv_planner_create), { onCreate(spec()) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

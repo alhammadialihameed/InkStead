@@ -45,8 +45,7 @@ struct LibraryLocationView: View {
                             .foregroundStyle(colors.onSurfaceMuted)
                             .accessibilityIdentifier("location.status")
                         Spacer()
-                        Button("Check now") { store.checkFolderNow() }
-                            .buttonStyle(.borderless)
+                        InkButton("Check now", variant: .quiet) { store.checkFolderNow() }
                             .accessibilityIdentifier("location.checkNow")
                     }
                 }
@@ -55,26 +54,26 @@ struct LibraryLocationView: View {
             }
 
             Section {
-                Button {
+                InkButton(variant: .quiet) {
                     pick(.open)
                 } label: {
                     Label("Open a library in a folder…", systemImage: "folder")
                 }
                 .accessibilityIdentifier("location.open")
-                Button {
+                InkButton(variant: .quiet) {
                     pick(.new)
                 } label: {
                     Label("New library in a folder…", systemImage: "folder.badge.plus")
                 }
                 .accessibilityIdentifier("location.new")
                 if LibraryPlace.folder != nil {
-                    Button {
+                    InkButton(variant: .quiet) {
                         store.switchLibrary(to: nil)
                     } label: {
                         Label {
                             Text(verbatim: Self.useThisDevice)
                         } icon: {
-                            Image(systemName: "ipad")
+                            Image(systemName: DeviceName.symbol)
                         }
                     }
                     .accessibilityIdentifier("location.device")
@@ -96,31 +95,28 @@ struct LibraryLocationView: View {
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { result in
             picked(result)
         }
-        .alert(Text("New library"), isPresented: $isNaming) {
-            TextField(text: $newName) { Text("Name") }
-                .accessibilityIdentifier("location.newName")
-            Button("Create") { createLibrary() }
-            Button("Cancel", role: .cancel) { parent = nil }
-        } message: {
-            Text("Inkstead makes a folder with this name for the library.")
-        }
-        .confirmationDialog(
+        // The Dialog element with its Text field.
+        .inkAlert(
+            Text("New library"),
+            isPresented: $isNaming,
+            message: Text("Inkstead makes a folder with this name for the library."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { parent = nil },
+                InkAlertAction(Text("Create"), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { createLibrary() },
+            ],
+            field: AnyView(InkTextField(Text("Name"), text: $newName).accessibilityIdentifier("location.newName"))
+        )
+        .inkAlert(
             Text("Open this library?"),
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Open") {
-                if let folder = confirming { open(folder) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(verbatim: Self.staysHere)
-        }
+            message: Text(verbatim: Self.staysHere),
+            actions: openActions(confirming)
+        )
     }
 
     private var place: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: LibraryStore.isInFolder ? (LibraryPlace.folder?.provider != nil ? "icloud" : "folder") : "ipad")
+            Image(systemName: LibraryStore.isInFolder ? (LibraryPlace.folder?.provider != nil ? "icloud" : "folder") : DeviceName.symbol)
                 .font(.title3)
                 .foregroundStyle(colors.accent)
                 .frame(width: 32)
@@ -137,7 +133,7 @@ struct LibraryLocationView: View {
                 } else {
                     Text(verbatim: Self.onThisDevice)
                         .font(.body.weight(.semibold))
-                    Text("Files shows it under On My iPad › Inkstead.")
+                    (Self.isPad ? Text("Files shows it under On My iPad › Inkstead.") : Text("Files shows it under On My iPhone › Inkstead."))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
@@ -189,12 +185,7 @@ struct LibraryLocationView: View {
             }
             .font(.footnote)
             .foregroundStyle(colors.onSurface)
-            Button {
-                pick(.open)
-            } label: {
-                Text("Choose the folder again")
-            }
-            .buttonStyle(.inkBarProminent)
+            InkButton("Choose the folder again") { pick(.open) }
             .accessibilityIdentifier("location.pickAgain")
         }
         .padding(.vertical, Tokens.Spacing.s1)
@@ -220,6 +211,14 @@ struct LibraryLocationView: View {
         case .failure(let error):
             failure = error.userMessage
         }
+    }
+
+    /// The Dialog's actions, made while it shows: closing it clears `confirming` before an action runs.
+    private func openActions(_ folder: LibraryFolder?) -> [InkAlertAction] {
+        [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Open")) { if let folder { open(folder) } },
+        ]
     }
 
     private func createLibrary() {

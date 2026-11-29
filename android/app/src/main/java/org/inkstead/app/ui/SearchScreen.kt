@@ -2,10 +2,10 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.SearchResultTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,13 +22,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,9 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -99,6 +94,8 @@ import org.inkstead.app.search.SearchTab
 import org.inkstead.app.search.SourceHit
 import org.inkstead.app.search.SourceResults
 import org.inkstead.app.search.placedOnPages
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSearchField
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -125,6 +122,14 @@ fun snippetText(snippet: String): AnnotatedString {
  * place or a note opened from a hit) and coming back shows the same query, tab and results.
  */
 @Stable
+/** A search asked for from outside the app (ORG-20, Google Assistant and Gemini): read once by [SearchScreen]. */
+object SearchRequest {
+    @Volatile
+    var query: String? = null
+
+    fun take(): String? = query.also { query = null }
+}
+
 class SearchState(query: String = "") {
     var query by mutableStateOf(query)
     var results by mutableStateOf<SourceResults?>(null)
@@ -143,9 +148,8 @@ class SearchState(query: String = "") {
 fun rememberSearchState(): SearchState = rememberSaveable(saver = SearchState.Saver) { SearchState() }
 
 /**
- * Search everything (ORG-09, 10, AUD-14, design flow 5): one field with query syntax, source
- * tabs with counts (All, Handwriting, Audio, PDF, Typed, Scans), kind chips that write the same
- * syntax, results grouped per item with where each hit is, and recent items for an empty query.
+ * Search everything (ORG-09, 10, AUD-14, design flow 5): one field with query syntax, the Source,
+ * Kind, Folder and Tag filters ([SearchFilters]) that write the same syntax, results grouped per item with where each hit is, and recent items for an empty query.
  * Without the M5 core it finds typed text and names only.
  */
 @Composable
@@ -160,7 +164,12 @@ fun SearchScreen(
     val everywhere = SearchMathBridge.search != null
     var query by state::query
     var results by state::results
+    // ORG-20 Find notes: the words the assistant heard, once.
+    LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    // The library's tags with their counts, for the Tag filter.
+    var tags by remember { mutableStateOf<List<org.inkstead.app.library.TagCount>>(emptyList()) }
+    LaunchedEffect(repository.revision) { tags = runCatching { repository.io { tags() } }.getOrDefault(emptyList()) }
     val focus = remember { FocusRequester() }
     // The field keeps its own selection; coming back to Search puts the cursor at the end.
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
@@ -194,36 +203,31 @@ fun SearchScreen(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Column(modifier.fillMaxSize().testTag("search")) {
-        OutlinedTextField(
-            value = field,
-            onValueChange = {
+        InkSearchField(
+            field,
+            {
                 field = it
                 query = it.text
             },
-            singleLine = true,
-            placeholder = { Text(stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.clear_search))
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ink.accent, unfocusedBorderColor = ink.outline),
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-                .focusRequester(focus)
-                .testTag("searchField"),
+            stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
+            stringResource(R.string.clear_search),
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
         )
         val found = results
-        if (everywhere && found != null && found.hits.isNotEmpty()) {
-            SourceTabs(found.hits, state.tab) { state.tab = it }
-        }
-        KindChips(query) { query = it }
+        val all = found?.hits.orEmpty()
+        val shown = state.tab.filter(all)
+        // Source, Kind, Folder and Tag (R8/R9): menu chips on a wide screen, one Filters sheet on a phone.
+        SearchFilters(
+            query = query,
+            onQuery = { query = it },
+            hits = found?.hits,
+            sources = everywhere,
+            tab = state.tab,
+            onTab = { state.tab = it },
+            tags = tags,
+            shownCount = shown.size,
+        )
         repository.indexStatus?.takeIf { !it.ready }?.let { status ->
             Text(
                 stringResource(R.string.search_indexing, status.percent),
@@ -239,8 +243,6 @@ fun SearchScreen(
         if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
         if (queue.runs && found != null && queue.closedNotebooks > 0) LockedNote()
         HorizontalDivider(color = ink.outline)
-        val all = found?.hits.orEmpty()
-        val shown = state.tab.filter(all)
         when {
             found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
             found == null -> LazyColumn(Modifier.fillMaxSize()) {
@@ -252,9 +254,11 @@ fun SearchScreen(
             shown.isEmpty() -> EmptyState(
                 icon = R.drawable.ic_search,
                 text = if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                // `f5_search_empty`: what to try next.
+                detail = if (all.isEmpty()) stringResource(R.string.search_nothing_detail) else null,
                 secondary = when {
                     all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
-                    SearchSyntax.kindOf(query) != null -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
+                    SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.withoutFilters(query) }
                     else -> null
                 },
             )
@@ -268,8 +272,13 @@ fun SearchScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = Spacing.s3).testTag("searchResults"),
                     ) {
+                        // "24 results in 9 items" (`f5_search`).
                         Text(
-                            pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                            stringResource(
+                                R.string.search_results_in_items,
+                                pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                                pluralStringResource(R.plurals.search_items, groups.size, groups.size),
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = ink.onSurfaceMuted,
                         )
@@ -294,56 +303,6 @@ fun SearchScreen(
             }
         }
     }
-}
-
-/** The source tabs of flow 5, each with its count; tabs without hits are dimmed. */
-@Composable
-private fun SourceTabs(hits: List<SourceHit>, current: SearchTab, onTab: (SearchTab) -> Unit) {
-    val ink = LocalInkColors.current
-    // The source tabs on one sunken track, the open one raised.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
-            .padding(bottom = Spacing.s2),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(13.dp)).padding(Spacing.s1).testTag("sourceTabs"),
-        ) {
-            SearchTab.entries.forEach { tab ->
-                val count = tab.count(hits)
-                val selected = current == tab
-                val enabled = count > 0 || tab == SearchTab.All || selected
-                val shape = RoundedCornerShape(Radius.m)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-                        .clip(shape)
-                        .selectable(selected = selected, enabled = enabled, role = Role.Tab) { onTab(tab) }
-                        .alpha(if (enabled) 1f else 0.5f)
-                        .padding(horizontal = Spacing.s3)
-                        .testTag("tab-${tab.name}"),
-                ) {
-                    Text(stringResource(tabLabel(tab)), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
-                    Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = ink.onSurfaceMuted)
-                }
-            }
-        }
-    }
-}
-
-private fun tabLabel(tab: SearchTab): Int = when (tab) {
-    SearchTab.All -> R.string.search_tab_all
-    SearchTab.Handwriting -> R.string.search_tab_handwriting
-    SearchTab.Audio -> R.string.search_tab_audio
-    SearchTab.Pdf -> R.string.search_tab_pdf
-    SearchTab.Typed -> R.string.search_tab_typed
-    SearchTab.Scans -> R.string.search_tab_scans
 }
 
 @Composable
@@ -402,36 +361,6 @@ private fun LockedNote() {
     }
 }
 
-@Composable
-private fun KindChips(query: String, onQuery: (String) -> Unit) {
-    val ink = LocalInkColors.current
-    val current = SearchSyntax.kindOf(query)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
-            .padding(bottom = Spacing.s2),
-    ) {
-        listOf(
-            "note" to R.string.filter_notes,
-            "notebook" to R.string.filter_notebooks,
-            "file" to R.string.filter_files,
-        ).forEach { (kind, label) ->
-            FilterChip(
-                selected = current == kind,
-                onClick = { onQuery(SearchSyntax.toggleKind(query, kind)) },
-                label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = ink.accentContainer,
-                    selectedLabelColor = ink.onAccentContainer,
-                ),
-                modifier = Modifier.testTag("chip-$kind"),
-            )
-        }
-    }
-}
 
 /** One item as a card: its icon, name and folder and "N more", then up to three hits with where each one is. */
 @Composable
@@ -444,8 +373,8 @@ private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .background(ink.surfaceRaised, shape)
-            .border(1.dp, ink.outline.copy(alpha = 0.7f), shape)
+            .background(SearchResultTokens.card(ink), shape)
+            .border(1.dp, SearchResultTokens.cardEdge(ink), shape)
             .padding(Spacing.s3),
     ) {
         Row(
@@ -457,8 +386,8 @@ private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
                 .padding(bottom = Spacing.s1)
                 .testTag("hit-${group.title}"),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp).background(ink.accentContainer.copy(alpha = 0.5f), RoundedCornerShape(Radius.m))) {
-                Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp).background(SearchResultTokens.matchFill(ink), RoundedCornerShape(Radius.m))) {
+                Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = SearchResultTokens.match(ink), modifier = Modifier.size(18.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(group.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -511,7 +440,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
                 HitInkStrip(inkHit, stringResource(R.string.search_hand_ink, snippetText(hit.snippet).text), Modifier.weight(1f, fill = false))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                     Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             if (hit.likely) {
@@ -521,7 +450,7 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
-            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if (handwriting && hit.boxes.isNotEmpty()) {
             Text(stringResource(R.string.search_hand_unplaced), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, modifier = Modifier.testTag("hitUnplaced"))
@@ -609,18 +538,15 @@ fun QuickSwitcher(
                 .testTag("quickSwitcher"),
         ) {
             Column {
-                OutlinedTextField(
-                    value = field,
-                    onValueChange = { field = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.quick_switcher_placeholder)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                InkSearchField(
+                    field,
+                    { field = it },
+                    stringResource(R.string.quick_switcher_placeholder),
+                    stringResource(R.string.clear_search),
+                    modifier = Modifier.padding(Spacing.s3),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { activate(selected) }),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ink.accent, unfocusedBorderColor = ink.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.s3)
+                    fieldModifier = Modifier
                         .focusRequester(focus)
                         .onPreviewKeyEvent { e ->
                             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -689,7 +615,7 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
             Icon(painterResource(icon), contentDescription = null)
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

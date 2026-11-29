@@ -178,6 +178,7 @@ extension NotebookEditorModel {
                 // The next lasso is a question again.
                 cardDraft = CardDraft(answerMode: .select, deckFile: draft.deckFile, bothWays: draft.bothWays, quick: true)
             } else {
+                closeCardKeyboard()
                 cardDraft = nil
                 toast = EditorToast(message: SL.tr("Flashcard saved"))
             }
@@ -189,12 +190,19 @@ extension NotebookEditorModel {
     }
 
     func endCards() {
+        closeCardKeyboard()
         if quickCards > 0, cardDraft?.quick == true {
             toast = EditorToast(message: SL.tr("\(quickCards) cards made"))
         }
         cardDraft = nil
         quickCards = 0
         madeHere = []
+    }
+
+    /// Puts the keyboard away as the card panel closes. Its answer field had the focus and the keyboard stayed up over
+    /// the lower page on the iPad, so the next lasso tap or tape stroke there landed on the keyboard, not the page.
+    private func closeCardKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Occlusion cards (LRN-07)
@@ -260,14 +268,31 @@ extension NotebookEditorModel {
         guard let page = currentPage, let study = library.study else { return }
         let count = tapeStrips
         do {
-            tapeMade = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
+            let made = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
+            tapeMade = made
             refreshPageCards()
             if showsTapeCard {
-                // The tape card says what was made (Tape A2).
+                // The tape card says what was made (Tape A2), and keeps Study them now.
                 withInkAnimation(Tokens.Motion.select) { tapeCardsMade = count }
-            } else {
-                toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"))
             }
+            // Undo takes the cards out of their deck again (F6).
+            toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"), actionTitle: SL.tr("Undo")) { [weak self] in
+                self?.undoTapeCards(made)
+            }
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
+    /// Undo on "4 occlusion cards saved": the block the tape made leaves its deck file.
+    func undoTapeCards(_ made: MadeCardInfo) {
+        do {
+            _ = try library.study?.removeCard(deckFile: made.deckFile, block: made.block)
+            if tapeMade == made {
+                tapeMade = nil
+                withInkAnimation(Tokens.Motion.select) { tapeCardsMade = nil }
+            }
+            refreshPageCards()
         } catch {
             errorMessage = error.userMessage
         }
@@ -363,7 +388,7 @@ enum CardLasso {
 /// Settings of LRN-06 kept on this device.
 enum StudyPreferences {
     static var includeBackground: Bool { UserDefaults.standard.bool(forKey: "study.includeBackground") }
-    static var showCardIcons: Bool { UserDefaults.standard.object(forKey: "study.showCardIcons") as? Bool ?? true }
+    static var showCardIcons: Bool { UserDefaults.standard.flag("study.showCardIcons", default: true) }
 }
 
 /// The app's language first, then English, for Vision.

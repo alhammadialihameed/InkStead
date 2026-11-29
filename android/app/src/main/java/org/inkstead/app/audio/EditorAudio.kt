@@ -2,6 +2,7 @@
 
 package org.inkstead.app.audio
 
+import org.inkstead.inkdesign.InkTextField
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +51,8 @@ import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ViewTransform
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** A time link tapped in a note (AUD-02): the notebook it opens plays from there. */
 object PendingPlayback {
@@ -60,10 +62,10 @@ object PendingPlayback {
 
 /**
  * The audio of the notebook in [controller], or null when the core has no audio (the stub).
- * [show] puts a short message on screen.
+ * [show] puts a short message on screen, with an optional action.
  */
 @Composable
-fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit): NotebookAudio? {
+fun rememberNotebookAudio(controller: EditorController, show: (String, Pair<String, () -> Unit>?) -> Unit): NotebookAudio? {
     val context = LocalContext.current
     val audio = remember(controller) {
         val support = AudioBridge.support ?: return@remember null
@@ -79,6 +81,8 @@ fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit):
         controller.onPageTurned = { pageId -> AudioRecorder.pageShown(controller.notebookId, pageId) }
         onDispose {
             controller.onPageTurned = {}
+            // R11: with "Keep playing" off, leaving the notebook pauses its recording; on, the library's mini player has it.
+            if (!audio.settings.keepPlaying && AudioPlayer.state.value?.notebookId == controller.notebookId) AudioPlayer.pause()
             audio.dispose()
         }
     }
@@ -101,13 +105,25 @@ fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit):
     return audio
 }
 
-/** The red capsule in the title bar while recording (A3); tapping it opens the recording card. */
+/**
+ * The title bar's capsule (A3, flow 5 R3): red while recording, a tap opens the recording card; on tablets, while the
+ * player is tucked away, the playback capsule with the time, a tap brings the player back. Phones keep the pill.
+ */
 @Composable
-fun AudioCapsuleItem(audio: NotebookAudio) {
+fun AudioCapsuleItem(audio: NotebookAudio, compact: Boolean = false) {
     val live by AudioRecorder.live.collectAsState()
     val level by AudioRecorder.level.collectAsState()
-    // It pops in when a recording starts, like the iPad's capsule slides into the title bar.
-    live?.let { l -> PopsIn { RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } } }
+    val l = live
+    if (l != null) {
+        // It pops in when a recording starts, like the iPad's capsule slides into the title bar.
+        PopsIn { RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } }
+        return
+    }
+    if (compact || audio.panelOpen) return
+    // Whole seconds are all it shows (Phase 5 late frames).
+    val seconds by PlayerReaders.state(1000)
+    val rec = audio.ownPlayer(seconds)?.recording ?: audio.selected ?: return
+    PopsIn { PlaybackCapsule(rec, audio.ownPlayer(seconds), audio::time) { audio.panelOpen = true } }
 }
 
 /** The microphone button for the title bar. */
@@ -117,8 +133,8 @@ fun AudioMicItem(audio: NotebookAudio) {
     MicButton(recordingHere = live?.notebookId == audio.controller.notebookId) { audio.onMic() }
 }
 
-/** The height of the long-press menu: its title and 42 dp per row. */
-private fun menuHeight(rows: Int) = (46 + 42 * rows).dp
+/** The height of the long-press menu: its title and 48 dp per row. */
+private fun menuHeight(rows: Int) = (46 + 48 * rows).dp
 
 private sealed interface AudioDialog {
     data object Notice : AudioDialog
@@ -154,13 +170,20 @@ fun BoxScope.AudioOverlays(
     selection: org.inkstead.app.ink.Selection? = null,
     /** Where the find bar's words were said (flow 5, Ink and audio); empty when find is closed. */
     findHits: List<org.inkstead.app.search.SpokenMatch> = emptyList(),
+    /** Flow 5 R3: the player is in the transcript panel's foot (AudioPlayerFoot) while that panel lies over the page. */
+    playerInPanel: Boolean = false,
+    /** How far above the bottom the phone recording bar sits: clear of the pens. */
+    bottomInset: androidx.compose.ui.unit.Dp = Spacing.s4,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val prefs = remember { AudioPrefs(context) }
     val live by AudioRecorder.live.collectAsState()
     val stopping by AudioRecorder.stopping.collectAsState()
-    val player by AudioPlayer.state.collectAsState()
+    // Phase 5 (late frames): the overlay itself follows which recording plays, not its position; the canvas effect,
+    // the player capsule and the pill read the position each on its own (perf.playerEveryFrame turns this off).
+    val player by PlayerReaders.state(0)
     var dialog by remember { mutableStateOf<AudioDialog?>(null) }
     var exporting by remember { mutableStateOf<Recording?>(null) }
 
@@ -168,7 +191,7 @@ fun BoxScope.AudioOverlays(
         if (audio.startRecording()) {
             val first = !prefs.noticeShown
             prefs.noticeShown = true
-            audio.show(context.getString(if (first) R.string.audio_started_first else R.string.audio_started_toast))
+            audio.show(uiResources.getString(if (first) R.string.audio_started_first else R.string.audio_started_toast))
         }
     }
 
@@ -219,11 +242,14 @@ fun BoxScope.AudioOverlays(
     // The canvas follows the player: replay frame, Follow page, write-along, and the dotted marks.
     val accent = ink.accent.toArgb()
     LaunchedEffect(player, audio.panelOpen, audio.replaySettings, live, view) {
-        val frame = audio.replayFrame(player, accent)
-        view?.replay = frame
-        view?.tapMarks = audio.tapMarks(accent, frame)
-        audio.followPage(player)
-        audio.writeAlongTick(player)
+        // Every position, without recomposing the overlay for it.
+        AudioPlayer.state.collect { now ->
+            val frame = audio.replayFrame(now, accent)
+            view?.replay = frame
+            view?.tapMarks = audio.tapMarks(accent, frame)
+            audio.followPage(now)
+            audio.writeAlongTick(now)
+        }
     }
     val sceneVersion = remember { mutableStateOf(0) }
     DisposableEffect(audio.controller) {
@@ -243,6 +269,106 @@ fun BoxScope.AudioOverlays(
         }
     }
 
+    // The recording on a phone (R1): a bar above the pens while this notebook records.
+    val here = live?.takeIf { it.notebookId == audio.controller.notebookId }
+    if (compact && here != null) {
+        PhoneRecordingBar(
+            live = here,
+            time = audio::time,
+            onMark = { AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) } },
+            onNameMark = {
+                val at = AudioRecorder.mark()
+                if (at != null) dialog = AudioDialog.NameMark(at)
+            },
+            onPause = { AudioRecorder.togglePause() },
+            onStop = { AudioRecorder.stop() },
+            stopping = stopping,
+            onAsk = audio.onAsk,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4)
+                .padding(bottom = bottomInset),
+        )
+    }
+
+    // The player sits at the bottom of the page, above the pens (flow 5, Ali 2026-11-27 R3); its options and the
+    // recordings list open above it.
+    val playing = audio.ownPlayer(player)?.recording ?: audio.selected
+    if (live == null && playing != null && audio.panelOpen && !playerInPanel) {
+        val rec = playing
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = bottomInset),
+        ) {
+            val speech = audio.speech
+            // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
+            if (compact && audio.transcriptOpen && speech != null) {
+                org.inkstead.app.speech.TranscriptSheet(
+                    controller = audio.controller,
+                    lib = speech,
+                    recording = rec,
+                    onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
+                    onDismiss = { audio.transcriptOpen = false },
+                    show = { audio.show(it) },
+                    recordings = audio.recordings,
+                    onPick = { r -> audio.load(r, null, play = false) },
+                )
+            }
+            if (audio.optionsOpen) {
+                PlaybackOptions(
+                    settings = audio.replaySettings,
+                    leadInS = audio.settings.leadInS,
+                    onMode = { audio.setMode(it) },
+                    onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
+                    onLeadIn = { audio.setLeadIn(it) },
+                    skipSilence = audio.settings.skipSilence,
+                    onSkipSilence = { audio.setSkipSilence(it) },
+                    modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
+                )
+            }
+            if (audio.listOpen) {
+                RecordingsPanel(
+                    recordings = audio.recordings,
+                    selectedId = rec.id,
+                    sizes = audio.sizes,
+                    writeAlong = audio.writeAlong,
+                    time = audio::time,
+                    onPick = { r -> audio.listOpen = false; audio.load(r, null, play = false) },
+                    onImport = { audio.onImport() },
+                    onRename = { r -> dialog = AudioDialog.Rename(r) },
+                    onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
+                    onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
+                    onDelete = { r -> dialog = AudioDialog.Delete(r) },
+                    onClose = { audio.listOpen = false },
+                )
+            }
+            // The capsule's timeline moves with every position; only this part recomposes for it.
+            val fine by PlayerReaders.state(1)
+            PlayerCapsule(
+                rec = rec,
+                state = audio.ownPlayer(fine),
+                speed = audio.ownPlayer(fine)?.speed ?: audio.settings.defaultSpeed,
+                skipS = audio.settings.skipS,
+                time = audio::time,
+                optionsOpen = audio.optionsOpen,
+                compact = compact,
+                onBack = { audio.skip(back = true) },
+                onPlayPause = { audio.playPause() },
+                onForward = { audio.skip(back = false) },
+                onTitle = { audio.listOpen = !audio.listOpen; audio.optionsOpen = false },
+                onSeek = { audio.seek(it) },
+                onSpeed = { audio.cycleSpeed() },
+                onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
+                onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
+                onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
+                transcriptOpen = audio.transcriptOpen,
+                hits = findHits.filter { it.rec == rec.id }.map { it.atMs },
+            )
+        }
+    }
+
     // Under the title bar: the recording card, or the audio capsule, or its pill.
     val rec = audio.ownPlayer(player)?.recording ?: audio.selected
     Column(
@@ -251,13 +377,14 @@ fun BoxScope.AudioOverlays(
         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = Spacing.s4).padding(top = 8.dp),
     ) {
         val l = live
-        if (l != null && audio.recCardOpen) {
+        // Phones get the recording bar at the bottom instead (R1); tablets keep the card under the capsule.
+        if (l != null && audio.recCardOpen && !compact) {
             RecordingCard(
                 live = l,
                 route = AudioRecorder.route,
                 time = audio::time,
                 onMark = {
-                    AudioRecorder.mark()?.let { at -> audio.show(context.getString(R.string.audio_marked, audio.time(at))) }
+                    AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) }
                 },
                 onNameMark = {
                     val at = AudioRecorder.mark()
@@ -268,73 +395,18 @@ fun BoxScope.AudioOverlays(
                     audio.recCardOpen = false
                     AudioRecorder.stop()
                 },
+                onAsk = audio.onAsk?.let { ask ->
+                    {
+                        audio.recCardOpen = false
+                        ask()
+                    }
+                },
                 onClose = { audio.recCardOpen = false },
                 stopping = stopping,
                 modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).widthIn(max = 380.dp),
             )
-        } else if (l == null && rec != null) {
-            if (audio.panelOpen) {
-                PlayerCapsule(
-                    rec = rec,
-                    state = audio.ownPlayer(player),
-                    speed = audio.ownPlayer(player)?.speed ?: audio.settings.defaultSpeed,
-                    skipS = audio.settings.skipS,
-                    time = audio::time,
-                    optionsOpen = audio.optionsOpen,
-                    compact = compact,
-                    onBack = { audio.skip(back = true) },
-                    onPlayPause = { audio.playPause() },
-                    onForward = { audio.skip(back = false) },
-                    onTitle = { audio.listOpen = !audio.listOpen; audio.optionsOpen = false },
-                    onSeek = { audio.seek(it) },
-                    onSpeed = { audio.cycleSpeed() },
-                    onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
-                    onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
-                    onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
-                    transcriptOpen = audio.transcriptOpen,
-                    hits = findHits.filter { it.rec == rec.id }.map { it.atMs },
-                )
-                val speech = audio.speech
-                // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
-                if (compact && audio.transcriptOpen && speech != null) {
-                    org.inkstead.app.speech.TranscriptSheet(
-                        controller = audio.controller,
-                        lib = speech,
-                        recording = rec,
-                        onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
-                        onDismiss = { audio.transcriptOpen = false },
-                        show = audio.show,
-                    )
-                }
-                if (audio.optionsOpen) {
-                    PlaybackOptions(
-                        settings = audio.replaySettings,
-                        leadInS = audio.settings.leadInS,
-                        onMode = { audio.setMode(it) },
-                        onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
-                        onLeadIn = { audio.setLeadIn(it) },
-                        skipSilence = audio.settings.skipSilence,
-                        onSkipSilence = { audio.setSkipSilence(it) },
-                        modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
-                    )
-                }
-                if (audio.listOpen) {
-                    RecordingsPanel(
-                        recordings = audio.recordings,
-                        selectedId = rec.id,
-                        sizes = audio.sizes,
-                        writeAlong = audio.writeAlong,
-                        time = audio::time,
-                        onPick = { r -> audio.listOpen = false; audio.load(r, null, play = false) },
-                        onImport = { audio.onImport() },
-                        onRename = { r -> dialog = AudioDialog.Rename(r) },
-                        onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
-                        onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
-                        onDelete = { r -> dialog = AudioDialog.Delete(r) },
-                        onClose = { audio.listOpen = false },
-                    )
-                }
-            } else {
+        } else if (l == null && rec != null && !audio.panelOpen) {
+            run {
                 // With the player hidden, a find's spoken hits stand in for the pill (Main).
                 val saidRec = findHits.firstOrNull()?.let { audio.recordingOf(it.rec) }
                 val said = findHits.filter { it.rec == saidRec?.id }
@@ -343,8 +415,10 @@ fun BoxScope.AudioOverlays(
                         audio.panelOpen = true
                         audio.load(saidRec, AudioTimeline.playFrom(at, org.inkstead.app.search.SearchTarget.LEAD_MS), play = true)
                     })
-                } else {
-                    MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
+                } else if (compact) {
+                    // Tablets show it in the title bar's capsule instead (R3, AudioCapsuleItem).
+                    val seconds by PlayerReaders.state(1000)
+                    MiniPlayerPill(rec, audio.ownPlayer(seconds), audio::time) { audio.panelOpen = true }
                 }
             }
         }
@@ -417,70 +491,76 @@ fun BoxScope.AudioOverlays(
         AudioDialog.Notice -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_notice_title)) },
-            text = { Text(stringResource(R.string.audio_notice_text)) },
-            confirmButton = { TextButton(onClick = { dialog = null; start() }, modifier = Modifier.testTag("noticeStart")) { Text(stringResource(R.string.audio_start_recording)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            // `f5_rec_first_notice`: the law line, with tablet or phone in the words.
+            text = { Text(stringResource(R.string.audio_notice_text_device, org.inkstead.app.ai.thisDevice())) },
+            confirmButton = { InkButton(stringResource(R.string.audio_start_recording), { dialog = null; start() }, modifier = Modifier.testTag("noticeStart")) },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         AudioDialog.MicDenied -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
             text = { Text(stringResource(R.string.audio_mic_denied_text)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.audio_open_settings), {
                     dialog = null
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     }
-                }) { Text(stringResource(R.string.audio_open_settings)) }
+                })
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         is AudioDialog.OtherRecording -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_other_title)) },
             text = { Text(stringResource(R.string.audio_other_text, d.title)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.audio_stop_and_record), {
                     dialog = null
                     AudioRecorder.stop { proceed() }
-                }) { Text(stringResource(R.string.audio_stop_and_record)) }
+                }, style = InkButtonStyle.Quiet)
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         is AudioDialog.LowStorage -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_low_storage_title)) },
             text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
-            confirmButton = { TextButton(onClick = { dialog = null; start() }) { Text(stringResource(R.string.audio_record_anyway)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { InkButton(stringResource(R.string.audio_record_anyway), { dialog = null; start() }, style = InkButtonStyle.Quiet) },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
+        // `f5_rec_name_mark`: "Marked at 12:48", a Name field, Rename (off while empty).
         is AudioDialog.NameMark -> TextDialog(
             title = stringResource(R.string.audio_name_mark),
+            body = stringResource(R.string.audio_marked_at, audio.time(d.atMs)),
+            label = stringResource(R.string.audio_field_name),
+            placeholder = stringResource(R.string.audio_moment_name),
             initial = "",
-            confirm = stringResource(R.string.audio_save),
+            confirm = stringResource(R.string.audio_rename_action),
             onDismiss = { dialog = null },
             onConfirm = { text -> dialog = null; audio.nameMark(d.atMs, text) },
         )
+        // `f5_recordings_rename`.
         is AudioDialog.Rename -> TextDialog(
-            title = stringResource(R.string.audio_rename),
+            title = stringResource(R.string.audio_rename_recording),
+            body = null,
+            label = stringResource(R.string.audio_field_name),
+            placeholder = stringResource(R.string.audio_recording_name),
             initial = d.rec.title,
-            confirm = stringResource(R.string.audio_save),
+            confirm = stringResource(R.string.audio_rename_action),
             onDismiss = { dialog = null },
             onConfirm = { text -> dialog = null; audio.rename(d.rec, text) },
         )
         is AudioDialog.Delete -> InkAlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text(stringResource(R.string.audio_delete_title, d.rec.title)) },
-            text = { Text(stringResource(R.string.audio_delete_text)) },
+            // `f5_recordings_delete`: the full delete first (danger), keeping the timestamps second (secondary).
+            title = { Text(stringResource(R.string.audio_delete_this)) },
+            text = { Text(stringResource(R.string.audio_delete_body, d.rec.title)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = false) }, modifier = Modifier.testTag("deleteKeepStamps")) {
-                        Text(stringResource(R.string.audio_delete_keep), color = ink.danger)
-                    }
-                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = true) }, modifier = Modifier.testTag("deleteWithStamps")) {
-                        Text(stringResource(R.string.audio_delete_with), color = ink.danger)
-                    }
-                    TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) }
+                    InkButton(stringResource(R.string.audio_delete_with), { dialog = null; audio.delete(d.rec, removeTimestamps = true) }, style = InkButtonStyle.Danger, modifier = Modifier.testTag("deleteWithStamps"))
+                    InkButton(stringResource(R.string.audio_delete_keep), { dialog = null; audio.delete(d.rec, removeTimestamps = false) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("deleteKeepStamps"))
+                    InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet)
                 }
             },
         )
@@ -488,13 +568,35 @@ fun BoxScope.AudioOverlays(
 }
 
 @Composable
-private fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun TextDialog(
+    title: String,
+    body: String?,
+    label: String,
+    placeholder: String,
+    initial: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
     var text by remember { mutableStateOf(initial) }
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("audioTextField")) },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }, modifier = Modifier.testTag("audioTextConfirm")) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        text = {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(org.inkstead.app.design.InkTokens.Spacing.s3)) {
+                if (body != null) Text(body)
+                InkTextField(
+                    text,
+                    { text = it },
+                    label,
+                    modifier = Modifier.fillMaxWidth().testTag("audioTextField"),
+                    placeholder = placeholder,
+                    clearLabel = stringResource(R.string.audio_clear_name),
+                )
+            }
+        },
+        // The name can't be empty: Rename stays off until there is one.
+        confirmButton = { InkButton(confirm, { onConfirm(text.trim()) }, enabled = text.isNotBlank(), modifier = Modifier.testTag("audioTextConfirm")) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

@@ -2,6 +2,9 @@
 
 package org.inkstead.app.canvas
 
+import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.InkSlider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +62,9 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.LayerInfo
 import java.util.concurrent.TimeUnit
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** The tabs of the editor's sidebar once the canvas is there (PEN-20, PAG-11). */
 /** A pill in the Style A look: accent container when on, raised surface otherwise. */
@@ -98,6 +102,11 @@ fun CvCard(modifier: Modifier = Modifier, radius: Dp = 20.dp, content: @Composab
 
 @Composable
 fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (tabs.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(tabs.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(tabs, selected, onSelect, modifier)
+        return
+    }
     val ink = LocalInkColors.current
     Row(
         modifier = modifier
@@ -119,6 +128,8 @@ fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) ink.surfaceRaised else ink.surfaceSunken)
+                    // Phase 5 (M3 sizes, 5.5): the chosen segment has the accent edge, not only the raised fill (1.2:1).
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), RoundedCornerShape(10.dp)) else Modifier)
                     .clickable { onSelect(i) }
                     .semantics { role = Role.Tab; this.selected = on }
                     .padding(vertical = 8.dp),
@@ -156,7 +167,7 @@ fun LayersPanel(canvas: CanvasController, state: CanvasState) {
                             Text(layer.name, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                             Text(stringResource(R.string.cv_days_left, days), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                         }
-                        TextButton(onClick = { canvas.restoreLayer(layer.id) }, enabled = live.size < MAX_LAYERS) { Text(stringResource(R.string.cv_restore)) }
+                        InkButton(stringResource(R.string.cv_restore), { canvas.restoreLayer(layer.id) }, style = InkButtonStyle.Quiet, enabled = live.size < MAX_LAYERS)
                     }
                 }
             }
@@ -169,14 +180,7 @@ fun LayersPanel(canvas: CanvasController, state: CanvasState) {
                 modifier = Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1),
             )
         }
-        TextButton(
-            onClick = { canvas.addLayer(defaultName) },
-            enabled = live.size < MAX_LAYERS,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addLayer"),
-        ) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-            Text(stringResource(R.string.cv_add_layer), modifier = Modifier.padding(start = Spacing.s2))
-        }
+        InkButton(stringResource(R.string.cv_add_layer), { canvas.addLayer(defaultName) }, style = InkButtonStyle.Quiet, enabled = live.size < MAX_LAYERS, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addLayer"))
     }
     renaming?.let { layer ->
         TextPrompt(
@@ -203,13 +207,7 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
     ) {
         Column(Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { canvas.setLayerVisible(layer.id, !layer.visible) }) {
-                    Icon(
-                        painterResource(if (layer.visible) R.drawable.ic_eye else R.drawable.ic_cv_eye_off),
-                        contentDescription = stringResource(if (layer.visible) R.string.cv_hide_layer else R.string.cv_show_layer),
-                        tint = if (layer.visible) ink.onSurface else ink.onSurfaceMuted,
-                    )
-                }
+                InkIconButton(painterResource(if (layer.visible) R.drawable.ic_eye else R.drawable.ic_cv_eye_off), stringResource(if (layer.visible) R.string.cv_hide_layer else R.string.cv_show_layer), { canvas.setLayerVisible(layer.id, !layer.visible) }, tint = if (layer.visible) ink.onSurface else ink.onSurfaceMuted)
                 Column(Modifier.weight(1f)) {
                     Text(
                         layer.name,
@@ -222,15 +220,9 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                         Text(stringResource(R.string.cv_hidden_on_page), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                 }
-                IconButton(onClick = { canvas.setLayerLocked(layer.id, !layer.locked) }) {
-                    Icon(
-                        painterResource(if (layer.locked) R.drawable.ic_lock else R.drawable.ic_cv_unlock),
-                        contentDescription = stringResource(if (layer.locked) R.string.cv_unlock_layer else R.string.cv_lock_layer),
-                        tint = if (layer.locked) ink.onSurface else ink.onSurfaceMuted,
-                    )
-                }
+                InkIconButton(painterResource(if (layer.locked) R.drawable.ic_lock else R.drawable.ic_cv_unlock), stringResource(if (layer.locked) R.string.cv_unlock_layer else R.string.cv_lock_layer), { canvas.setLayerLocked(layer.id, !layer.locked) }, tint = if (layer.locked) ink.onSurface else ink.onSurfaceMuted)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more)) }
+                    InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true })
                     InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.cv_rename)) }, onClick = { menu = false; onRename() })
                         DropdownMenuItem(
@@ -254,17 +246,16 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                 }
             }
             if (active) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.s3, end = Spacing.s3)) {
-                    Text(stringResource(R.string.cv_opacity), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                    var opacity by remember(layer.id, layer.opacity) { mutableStateOf(layer.opacity) }
-                    Slider(
-                        value = opacity,
-                        onValueChange = { opacity = it },
-                        onValueChangeFinished = { canvas.setLayerOpacity(layer.id, opacity) },
-                        valueRange = 0.1f..1f,
-                        modifier = Modifier.weight(1f).padding(start = Spacing.s2),
-                    )
-                }
+                var opacity by remember(layer.id, layer.opacity) { mutableStateOf(layer.opacity) }
+                InkSlider(
+                    label = stringResource(R.string.cv_opacity),
+                    value = opacity,
+                    onValue = { opacity = it },
+                    valueText = "${(opacity * 100).roundToInt()} %",
+                    valueRange = 0.1f..1f,
+                    onValueEnd = { canvas.setLayerOpacity(layer.id, it) },
+                    modifier = Modifier.padding(start = Spacing.s3, end = Spacing.s3),
+                )
             }
         }
     }
@@ -310,14 +301,9 @@ fun OutlinePanel(
                             .padding(start = (row.depth * 16).dp),
                     ) {
                         if (row.hasChildren) {
-                            IconButton(onClick = {
+                            InkIconButton(painterResource(if (row.expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right), stringResource(if (row.expanded) R.string.collapse else R.string.expand), {
                                 if (row.expanded) { collapsed = collapsed + row.item.id; opened = opened - row.item.id } else { opened = opened + row.item.id; collapsed = collapsed - row.item.id }
-                            }) {
-                                Icon(
-                                    painterResource(if (row.expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right),
-                                    contentDescription = stringResource(if (row.expanded) R.string.collapse else R.string.expand),
-                                )
-                            }
+                            })
                         } else {
                             Spacer(Modifier.width(48.dp))
                         }
@@ -334,7 +320,7 @@ fun OutlinePanel(
                             }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more)) }
+                            InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true })
                             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.cv_rename)) }, onClick = { menu = false; renaming = row.item })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.cv_indent)) }, onClick = { menu = false; canvas.indentOutline(row.item.id) })
@@ -364,11 +350,8 @@ fun OutlinePanel(
         }
         HorizontalDivider(color = ink.outline)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
-            TextButton(onClick = onAddHere, modifier = Modifier.weight(1f).testTag("addOutline")) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-                Text(stringResource(R.string.cv_add_heading), modifier = Modifier.padding(start = Spacing.s2))
-            }
-            TextButton(onClick = { canvas.sortOutline() }) { Text(stringResource(R.string.cv_sort_by_page)) }
+            InkButton(stringResource(R.string.cv_add_heading), onAddHere, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).testTag("addOutline"))
+            InkButton(stringResource(R.string.cv_sort_by_page), { canvas.sortOutline() }, style = InkButtonStyle.Quiet)
         }
     }
     renaming?.let { item ->
@@ -389,16 +372,10 @@ fun TextPrompt(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                placeholder = hint?.let { h -> { Text(h) } },
-                modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
-            )
+            InkTextField(text, { text = it }, title, modifier = Modifier.fillMaxWidth().testTag("textPrompt"), placeholder = hint, showLabel = false)
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank()) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

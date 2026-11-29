@@ -3,17 +3,18 @@
 import SwiftUI
 import UIKit
 
-// The note's properties as a line of chips under its title in live view
-// (flow 3, Writing A1), instead of the YAML. The front matter stays in the
-// text: the styler folds it away and leaves room under the title (or, in a
-// note without a `# ` title, where the front matter was), and this host puts
-// the chips there. With the cursor in the front matter its YAML shows again.
+// The note's properties as a line of chips above its title in live view
+// (flow 3, Writing A1; Ali's M1), instead of the YAML. The front matter stays
+// in the text: the styler folds it away and leaves room where it was, and this
+// host puts the chips there. With the cursor in the front matter its YAML
+// shows again (Advanced only). A chip opens Note info and a tag its notes;
+// the status changes in Note info or a base, not with a tap here.
 
 @MainActor
 final class PropertiesOverlayHost {
     weak var textView: UITextView?
     var onOpenInfo: () -> Void = {}
-    var onCycleStatus: () -> Void = {}
+    var onOpenTag: (String) -> Void = { _ in }
     /// The room the chips take, measured for the current width and text size.
     private(set) var height: CGFloat = 32
     /// The text offset of the line the chips sit under (or on).
@@ -46,7 +47,7 @@ final class PropertiesOverlayHost {
             self.key = key
             let root = AnyView(
                 NotePropertyChips(properties: properties, onOpenInfo: { [weak self] in self?.onOpenInfo() },
-                                  onCycleStatus: { [weak self] in self?.onCycleStatus() })
+                                  onOpenTag: { [weak self] tag in self?.onOpenTag(tag) })
                     .environment(\.inkColors, colors)
                     // The chips follow the note's own direction, as its text does.
                     .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
@@ -96,11 +97,11 @@ final class PropertiesOverlayHost {
 }
 
 /// The chips: course and other values outlined, a date as a date, the
-/// status in its tone (a tap moves it on), the tags on the accent.
+/// status in its tone, the tags on the accent.
 struct NotePropertyChips: View {
     let properties: [PropertyEntry]
     let onOpenInfo: () -> Void
-    let onCycleStatus: () -> Void
+    let onOpenTag: (String) -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -116,17 +117,14 @@ struct NotePropertyChips: View {
             ForEach(properties) { property in
                 if PropertyChip.isTags(property) {
                     ForEach(property.listValues, id: \.self) { tag in
-                        Button(action: onOpenInfo) { TagChip(tag: tag) }
-                            .buttonStyle(.plain)
+                        InkTapArea { onOpenTag(tag.hasPrefix("#") ? String(tag.dropFirst()) : tag) } label: { TagChip(tag: tag) }
                     }
                 } else if property.key.lowercased() == "status" {
-                    Button(action: onCycleStatus) { PropertyChip(property: property) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(k: "Status \(property.displayValue), tap to change"))
+                    InkTapArea(action: onOpenInfo) { PropertyChip(property: property) }
+                        .accessibilityLabel(Text(k: "Status: \(property.displayValue)"))
                         .accessibilityIdentifier("note.status")
                 } else if !property.displayValue.isEmpty {
-                    Button(action: onOpenInfo) { PropertyChip(property: display(property)) }
-                        .buttonStyle(.plain)
+                    InkTapArea(action: onOpenInfo) { PropertyChip(property: display(property)) }
                 }
             }
         }

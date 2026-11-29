@@ -91,6 +91,21 @@ export default function designGalleryTest() {
       expect(third !== null && third !== undefined).assertTrue();
     });
 
+    it('aSliderEndsWithTheValueItShows', 0, async () => {
+      const slider = await driver.findComponent(ON.within(ON.id('gallery-slider-light')).type('Slider'));
+      await inGallery(driver, 'gallery-slider-light');
+      const b = await slider.getBounds();
+      const y = Math.round((b.top + b.bottom) / 2);
+      // Drag from the middle toward the end and lift.
+      await driver.drag(Math.round(b.left + (b.right - b.left) * 0.5), y, Math.round(b.left + (b.right - b.left) * 0.8), y,
+        600);
+      await driver.delayMs(400);
+      const parts = (await (await find(driver, 'gallery-slider-values-light')).getText()).split(' ');
+      expect(parts.length).assertEqual(2);
+      expect(parts[1]).assertEqual(parts[0]);
+      expect(Number(parts[1]) > 90).assertTrue();
+    });
+
     it('aTagChipSaysItIsSelected', 0, async () => {
       const chip = await driver.findComponent(ON.within(ON.id('gallery-tag-chip-light')).type('Button'));
       await inGallery(driver, 'gallery-tag-chip-light');

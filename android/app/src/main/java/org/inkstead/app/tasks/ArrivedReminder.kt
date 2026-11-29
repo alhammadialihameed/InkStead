@@ -85,9 +85,12 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
     val arrival = ArrivedReminder.current ?: return
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var state by remember(arrival) { mutableStateOf<String?>(null) }
     var laterOpen by remember { mutableStateOf(false) }
+    // T7: "Pick a date…" at the end of Later, in the app only (the notification keeps its three choices).
+    var pickOpen by remember { mutableStateOf(false) }
     val at = Instant.ofEpochMilli(arrival.atMs).atZone(ZoneId.systemDefault())
     val clock = TaskDates.clock(at.toLocalTime())
     val title = when {
@@ -119,14 +122,14 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
         }
         Column(Modifier.widthIn(min = 120.dp).padding(end = Spacing.s2)) {
             Text(state ?: title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 2)
-            Text(if (state == null) where else doneWhere, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(if (state == null) where else doneWhere, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         val doneText = stringResource(R.string.kb_task_done)
         if (state == null) {
             BarAction(doneText, R.drawable.ic_check, filled = true, tag = "arrivedDone") {
                 scope.launch {
                     val ok = Reminders.done(context, arrival.task)
-                    state = context.getString(if (ok) R.string.kb_checked_off else R.string.kb_action_failed)
+                    state = uiResources.getString(if (ok) R.string.kb_checked_off else R.string.kb_action_failed)
                 }
             }
             Box {
@@ -138,10 +141,32 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
                             laterOpen = false
                             scope.launch {
                                 Reminders.snooze(context, arrival.task, later)
-                                state = context.getString(R.string.kb_reminder_moved, TaskDisplay.laterLabel(context, later))
+                                state = uiResources.getString(R.string.kb_reminder_moved, TaskDisplay.laterLabel(context, later))
                             }
                         })
                     }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.kb_pick_a_date)) },
+                        onClick = {
+                            laterOpen = false
+                            pickOpen = true
+                        },
+                        modifier = Modifier.testTag("arrivedPickDate"),
+                    )
+                }
+            }
+        }
+        if (pickOpen) {
+            PickDateDialog(onDismiss = { pickOpen = false }) { day ->
+                pickOpen = false
+                scope.launch {
+                    val at = day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    Reminders.snoozeAt(context, arrival.task, at)
+                    state = uiResources.getString(
+                        R.string.kb_reminder_moved,
+                        java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
+                            .format(day.atTime(9, 0)),
+                    )
                 }
             }
         }
@@ -191,6 +216,48 @@ private fun BarAction(text: String, icon: Int, filled: Boolean, tag: String, onC
             tint = if (filled) color else ink.accent,
             modifier = Modifier.size(16.dp),
         )
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (filled) color else ink.accent, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (filled) color else ink.accent, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+/** A month to pick the day a reminder moves to (9:00 that day), with the months before and after (T7). */
+@Composable
+private fun PickDateDialog(onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    val ink = LocalInkColors.current
+    val today = remember { LocalDate.now() }
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    var month by remember { mutableStateOf(java.time.YearMonth.from(today)) }
+    var picked by remember { mutableStateOf<LocalDate?>(null) }
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.kb_pick_a_date)) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    org.inkstead.inkdesign.InkIconButton(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.kb_previous_month), { month = month.minusMonths(1) }, tint = ink.onSurface)
+                    Text(
+                        java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ink.onSurface,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    org.inkstead.inkdesign.InkIconButton(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.kb_next_month), { month = month.plusMonths(1) }, tint = ink.onSurface)
+                }
+                MonthGrid(
+                    month = month,
+                    firstDay = java.time.temporal.WeekFields.of(locale).firstDayOfWeek,
+                    locale = locale,
+                    selected = picked,
+                    today = today,
+                    marked = emptySet(),
+                    onPick = { if (!it.isBefore(today)) picked = it },
+                )
+            }
+        },
+        confirmButton = {
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.done), { picked?.let(onPick) }, enabled = picked != null, modifier = Modifier.testTag("pickDateDone"))
+        },
+        dismissButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+    )
 }

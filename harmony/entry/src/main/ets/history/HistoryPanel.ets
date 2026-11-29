@@ -21,8 +21,15 @@ import {
   VersionDay,
   VersionSource
 } from './HistoryLogic';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkTagChip,
+  InkTextField
+} from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -138,13 +145,14 @@ export struct HistoryPanel {
     Column() {
       if (!this.wide && this.current() !== undefined) {
         Row() {
-          Button($r('app.string.back'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.back'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'historyBack',
+            onTap: () => {
               this.selected = '';
-            })
-            .id('historyBack')
+            }
+          })
         }
         .width('100%')
       }
@@ -264,6 +272,7 @@ export struct HistoryPanel {
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
     .borderRadius(Radius.m)
     .backgroundColor(v.id === this.selected ? this.c().accentContainer : this.c().surface)
+    .border(InkSelection.edge(this.c(), v.id === this.selected))
     .onClick(() => this.select(v.id))
     .id('historyVersion')
   }
@@ -285,56 +294,59 @@ export struct HistoryPanel {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Toggle({ type: ToggleType.Button, isOn: this.showsChanges }) {
-          Text($r('app.string.history_show_changes'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.showsChanges ? this.c().onAccentContainer : this.c().onSurface)
-            .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-        }
-        .selectedColor(this.c().accentContainer)
-        .backgroundColor(this.c().surfaceSunken)
-        .height(Size.hitTarget - 8)
-        .onChange((on: boolean) => {
-          this.showsChanges = on;
-          this.loadPreview();
+        // Show changes is on or off: a selectable chip.
+        InkTagChip({
+          label: $r('app.string.history_show_changes'),
+          selected: this.showsChanges,
+          controlId: 'historyShowChanges',
+          onTap: () => {
+            this.showsChanges = !this.showsChanges;
+            this.loadPreview();
+          }
         })
-        .id('historyShowChanges')
-        Button($r('app.string.history_name_version'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget - 8)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.history_name_version'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'historyName',
+          onTap: () => {
             this.nameText = v.name ?? '';
             this.naming = true;
-          })
-          .id('historyName')
-        Button($r('app.string.history_restore_version'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget - 8)
-          .enabled(!this.isNewest(v) || v.reason === 'before-change')
-          .onClick(() => this.confirmRestore(v))
-          .id('historyRestore')
+          }
+        })
+        InkButton({
+          label: $r('app.string.history_restore_version'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.isNewest(v) || v.reason === 'before-change',
+          controlId: 'historyRestore',
+          onTap: () => this.confirmRestore(v)
+        })
       }
       .width('100%')
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s3, Spacing.s3))
       if (this.naming) {
         Row({ space: Spacing.s2 }) {
-          TextInput({ text: this.nameText, placeholder: $r('app.string.history_name') })
-            .editMenuOptions(aiTextMenu())
-            .layoutWeight(1)
-            .onChange((value: string) => {
+          InkTextField({
+            value: this.nameText,
+            placeholder: $r('app.string.history_name'),
+            controlId: 'historyNameField',
+            editMenu: aiTextMenu(),
+            onValue: (value: string) => {
               this.nameText = value;
-            })
-            .id('historyNameField')
-          Button($r('app.string.history_save'))
-            .onClick(() => this.saveName(v))
-          Button($r('app.string.history_cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+            }
+          })
+            .layoutWeight(1)
+          InkButton({
+            label: $r('app.string.history_save'),
+            variant: InkButtonVariant.PRIMARY,
+            onTap: () => this.saveName(v)
+          })
+          InkButton({
+            label: $r('app.string.history_cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => {
               this.naming = false;
-            })
+            }
+          })
         }
         .width('100%')
         .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s3))
@@ -345,7 +357,7 @@ export struct HistoryPanel {
           Image(this.pixels)
             .objectFit(ImageFit.Contain)
             .width('100%')
-            .border({ width: 1, color: this.c().outline })
+            .border({ width: 1, color: this.c().outline }) // outline-ok: a picture's frame
             .margin(Spacing.s6)
             .accessibilityText($r('app.string.history_page_image'))
             .id('historyPage')
@@ -475,7 +487,7 @@ export struct HistoryPanel {
         this.onRestored(v);
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'restoreVersion failed: %{public}s', errorText(e));
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       }
     }).catch(() => {
       // Dismissed.

@@ -43,4 +43,36 @@
         <item quantity="one">%d change has waited more than a day. Open Sync and devices to see why.</item>
         <item quantity="other">%d changes have waited more than a day. Open Sync and devices to see why.</item>
     </plurals>
+    <string name="sync_recovery_auth">Show your recovery code</string>
+    <string name="recovery_clipboard_clears">The clipboard clears in 1 minute.</string>
+    <string name="recovery_copied_clears">Recovery code copied. The clipboard clears in 1 minute.</string>
+    <string name="sync_revoke_asks_lock">Revoke asks for your fingerprint, face or screen lock first.</string>
+    <string name="sync_revoke_set_lock">Set a screen lock to have Inkstead ask for it here.</string>
+    <string name="recovery_save_pdf">Save as PDF</string>
+    <string name="recovery_pdf_name">Inkstead recovery code</string>
+    <string name="recovery_pdf_saved">Recovery code saved.</string>
+    <string name="recovery_pdf_failed">Couldn\'t save the file. Try another place.</string>
+    <string name="diag_share">Share</string>
+    <string name="sync_add_another_way">Add another way</string>
+    <!-- Add a device through your own cloud (Ali's beta; design/sync.md, provisional, waiting for Ali). As HarmonyOS #849;
+         step 2 names Android's own row and button. -->
+    <string name="sync_add_cloud_title">Add a device through %1$s</string>
+    <string name="sync_add_cloud_line">Your notes reach your other devices through %1$s. A device joins from there, and you say yes here.</string>
+    <string name="sync_add_cloud_step1">Sign in to %1$s on the other device</string>
+    <string name="sync_add_cloud_step1_body">With the same account as on this one.</string>
+    <string name="sync_add_cloud_step2">Open Inkstead there and tap “Join a library from another device”</string>
+    <string name="sync_add_cloud_step2_body">In Settings › Sync and devices. Then tap Join beside %1$s.</string>
+    <string name="sync_add_cloud_step2_body_webdav">In Settings › Sync and devices. Then tap “Continue with WebDAV or Nextcloud”.</string>
+    <string name="sync_add_cloud_step3">Tap Add here when it asks</string>
+    <string name="sync_add_cloud_step3_body">This device shows the other one\'s name with six digits. Check that both screens show the same digits.</string>
+    <string name="sync_add_cloud_same_wifi">Same Wi-Fi? Scan a code instead</string>
+    <string name="sync_waiting_for_you">Waiting for you</string>
+    <string name="sync_wants_to_join">%1$s wants to join</string>
+    <string name="sync_only_this_phone">Only this phone so far. Add a device to sync with your tablet or computer.</string>
+    <string name="sync_only_this_tablet">Only this tablet so far. Add a device to sync with your phone or computer.</string>
+    <string name="sync_only_this_computer">Only this computer so far. Add a device to sync with your tablet or phone.</string>
+    <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
+    <string name="sync_keys_missing_title">This device\'s sync keys are missing</string>
+    <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
+    <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
 </resources>

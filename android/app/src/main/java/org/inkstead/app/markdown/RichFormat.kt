@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,15 +90,29 @@ fun BarDivider() {
 @Composable
 private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ink = LocalInkColors.current
+    // The design's six first, each with its syntax; the rest under "More types…" (Ali 2026-11-26, M6).
+    val choices = calloutChoices(env)
+    val firstSix = MAIN_CALLOUTS.mapNotNull { name -> choices.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+    var all by remember(expanded) { mutableStateOf(false) }
+    val shown = if (all) firstSix + choices.filter { it !in firstSix } else firstSix
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        calloutChoices(env).forEach { type ->
+        shown.forEach { type ->
             val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
             val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(painterResource(calloutIcon(resolved.icon)), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 },
-                text = { Text(Callouts.defaultTitle(type.name)) },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text(Callouts.defaultTitle(type.name))
+                        Text(
+                            "> [!${type.name.lowercase()}]",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            color = ink.onSurfaceMuted,
+                        )
+                    }
+                },
                 onClick = {
                     onDismiss()
                     onPick(type.name)
@@ -103,8 +120,18 @@ private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit
                 modifier = Modifier.testTag("callout-${type.name}"),
             )
         }
+        if (!all && firstSix.size < choices.size) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.md_callout_more_types)) },
+                onClick = { all = true },
+                modifier = Modifier.testTag("calloutMoreTypes"),
+            )
+        }
     }
 }
+
+/** The callouts the menu shows first (`f3_md_callout_types`). */
+private val MAIN_CALLOUTS = listOf("note", "tip", "warning", "danger", "example", "quote")
 
 /**
  * The "+" button of the title bar (flow 3): handwriting block, table, callout, math block, code
@@ -116,9 +143,18 @@ fun InsertMenuButton(
     notePath: String,
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTemplate: () -> Unit,
+    /** Opens the menu as if tapped ("/" at the start of a line, M9); [onOpened] clears the request. */
+    openNow: Boolean = false,
+    onOpened: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     var callouts by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openNow) {
+        if (openNow) {
+            open = true
+            onOpened()
+        }
+    }
     Box {
         RichButton(R.drawable.ic_plus, stringResource(R.string.insert_menu), "insertMenu") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -153,7 +189,7 @@ fun InsertMenuButton(
 }
 
 @Composable
-fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, onClick: () -> Unit) {
+fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, role: Role = Role.Button, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
     Box(
@@ -163,7 +199,8 @@ fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, 
             .widthIn(min = 44.dp)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .clickable(role = role, onClickLabel = label, onClick = onClick)
+            .then(if (role == Role.RadioButton) Modifier.semantics { selected = pressed } else Modifier)
             .padding(horizontal = 6.dp)
             .testTag(tag),
     ) {
@@ -175,7 +212,7 @@ fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, 
 @Composable
 fun NaturalDateChip(date: org.inkstead.app.knowledge.NaturalDate, onApply: () -> Unit) {
     val ink = LocalInkColors.current
-    val locale = java.util.Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val day = runCatching {
         java.time.LocalDate.parse(date.date).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale))
     }.getOrDefault(date.date)
@@ -202,14 +239,50 @@ fun NaturalDateChip(date: org.inkstead.app.knowledge.NaturalDate, onApply: () ->
 fun NoteMoreMenu(
     onInsertTemplate: (() -> Unit)?,
     onPresent: () -> Unit,
-    onExportPdf: () -> Unit,
+    onExportPdf: (() -> Unit)? = null,
     aiItems: (@Composable (close: () -> Unit) -> Unit)? = null,
     onHistory: (() -> Unit)? = null,
+    editorLabel: String? = null,
+    onEditor: () -> Unit = {},
+    /** A phone's items at the top: the views and the outline (Ali 2026-11-26, M2). */
+    phoneItems: (@Composable (close: () -> Unit) -> Unit)? = null,
+    /** `f3_md_more`: Rename, Move to…, Local graph and Move to trash; null hides each. */
+    onRename: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
+    onGraph: (() -> Unit)? = null,
+    onTrash: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            phoneItems?.invoke { open = false }
+            // #184: "Editor: Simple" or "Editor: Advanced" opens the mode sheet.
+            if (editorLabel != null) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_text), contentDescription = null) },
+                    text = { Text(editorLabel) },
+                    onClick = {
+                        open = false
+                        onEditor()
+                    },
+                    modifier = Modifier.testTag("editorMode"),
+                )
+                HorizontalDivider()
+            }
+            @Composable
+            fun plain(label: Int, tag: String, icon: Int, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
+                leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = if (danger) LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified) },
+                text = { Text(stringResource(label), color = if (danger) LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified) },
+                onClick = {
+                    open = false
+                    action()
+                },
+                modifier = Modifier.testTag(tag),
+            )
+            // `f3_md_more`: Rename and Move to… after the editor choice.
+            onRename?.let { plain(R.string.action_rename, "noteRename", R.drawable.ic_pencil, action = it) }
+            onMove?.let { plain(R.string.action_move, "noteMove", R.drawable.ic_folder, action = it) }
             if (onInsertTemplate != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null) },
@@ -230,15 +303,19 @@ fun NoteMoreMenu(
                 },
                 modifier = Modifier.testTag("present"),
             )
-            DropdownMenuItem(
-                leadingIcon = { Icon(painterResource(R.drawable.ic_kb_export), contentDescription = null) },
-                text = { Text(stringResource(R.string.kb_export_slides)) },
-                onClick = {
-                    open = false
-                    onExportPdf()
-                },
-                modifier = Modifier.testTag("exportSlides"),
-            )
+            // Export as PDF lives in Present (Ali 2026-11-26, M8).
+            onExportPdf?.let { export ->
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_kb_export), contentDescription = null) },
+                    text = { Text(stringResource(R.string.kb_export_slides)) },
+                    onClick = {
+                        open = false
+                        export()
+                    },
+                    modifier = Modifier.testTag("exportSlides"),
+                )
+            }
+            onGraph?.let { plain(R.string.md_local_graph, "noteGraph", R.drawable.ic_graph, action = it) }
             if (onHistory != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
@@ -251,6 +328,11 @@ fun NoteMoreMenu(
                 )
             }
             aiItems?.invoke { open = false }
+            // Move to trash last, in the danger color.
+            onTrash?.let {
+                androidx.compose.material3.HorizontalDivider()
+                plain(R.string.action_trash, "noteTrash", R.drawable.ic_trash, danger = true, action = it)
+            }
         }
     }
 }

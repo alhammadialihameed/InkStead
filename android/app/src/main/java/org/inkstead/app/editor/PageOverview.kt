@@ -70,6 +70,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorState
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** What the overview's selection bar does with the chosen pages (ids in page order). */
 class OverviewActions(
@@ -109,9 +111,8 @@ internal fun PageOverview(
     var askNewNotebook by remember { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
-    var showsDeleted by remember { mutableStateOf(false) }
     val chosen = state.pages.map { it.id }.filter { it in selected }
-    val phone = LocalConfiguration.current.screenWidthDp < 600
+    val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = ink.surfaceSunken, modifier = Modifier.fillMaxSize().testTag("overview")) {
             Box {
@@ -213,9 +214,21 @@ internal fun PageOverview(
                             }
                         }
                         val restore = actions.onRestore
+                        // Deleted pages inline at the end of the overview, each with Restore (Ali 2026-11-26, A3).
                         if (!selecting && restore != null && state.deletedPages.isNotEmpty()) {
-                            item(key = "deleted", span = { GridItemSpan(maxLineSpan) }) {
-                                DeletedPagesRow(state.deletedPages.size, onClick = { showsDeleted = true })
+                            item(key = "deletedHeader", span = { GridItemSpan(maxLineSpan) }) {
+                                Column(Modifier.padding(top = Spacing.s4).testTag("overviewDeleted")) {
+                                    Text(
+                                        stringResource(R.string.deleted_pages),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ink.onSurface,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(stringResource(R.string.deleted_pages_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                }
+                            }
+                            items(state.deletedPages.size, key = { "deleted-" + state.deletedPages[it].id }) { i ->
+                                DeletedPageTile(state.deletedPages[i], actions.loadSvg, actions.assetFile, restore)
                             }
                         }
                     }
@@ -286,27 +299,14 @@ internal fun PageOverview(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.ov_move), {
                         askNewNotebook = false
                         moveNew(chosen, name)
                         selected = emptySet()
                         selecting = false
-                    }, modifier = Modifier.testTag("overviewNewNotebookMove")) { Text(stringResource(R.string.ov_move)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("overviewNewNotebookMove"))
                 },
-                dismissButton = { TextButton(onClick = { askNewNotebook = false }) { Text(stringResource(R.string.cancel)) } },
-            )
-        }
-        val restore = actions.onRestore
-        if (showsDeleted && restore != null) {
-            DeletedPagesSheet(
-                pages = state.deletedPages,
-                loadSvg = actions.loadSvg,
-                assetFile = actions.assetFile,
-                onRestore = { id ->
-                    restore(id)
-                    if (state.deletedPages.size <= 1) showsDeleted = false
-                },
-                onDismiss = { showsDeleted = false },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { askNewNotebook = false }, style = InkButtonStyle.Quiet) },
             )
         }
     }
@@ -330,9 +330,7 @@ private fun Header(
         ) {
             Box(Modifier.widthIn(min = 96.dp)) {
                 if (selecting) {
-                    TextButton(onClick = onSelectAll, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelectAll")) {
-                        Text(stringResource(if (allSelected) R.string.ov_select_none else R.string.ov_select_all))
-                    }
+                    InkButton(stringResource(if (allSelected) R.string.ov_select_none else R.string.ov_select_all), onSelectAll, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelectAll"))
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
@@ -348,13 +346,9 @@ private fun Header(
             }
             Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.End) {
                 if (!selecting) {
-                    TextButton(onClick = onSelect, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelect")) {
-                        Text(stringResource(R.string.ov_select))
-                    }
+                    InkButton(stringResource(R.string.ov_select), onSelect, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelect"))
                 }
-                TextButton(onClick = onDone, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewDone")) {
-                    Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold)
-                }
+                InkButton(stringResource(R.string.done), onDone, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewDone"))
             }
         }
     }
@@ -377,6 +371,9 @@ private fun SelectionBar(
 ) {
     val ink = LocalInkColors.current
     var moveMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    // A phone (Ali 2026-11-26, A4): one Rotate on the bar, Paper, Bookmark and Export under More.
+    val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(28.dp),
@@ -389,6 +386,11 @@ private fun SelectionBar(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = Spacing.s2),
         ) {
+            if (phone) {
+                // One Rotate, a quarter turn to the right each tap.
+                BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate, "overviewRotate", enabled) { onRotate(1) }
+                BarAction(R.drawable.ic_duplicate, R.string.ov_duplicate, "overviewDuplicate", enabled, onClick = onDuplicate)
+            } else {
             // PAG-28 (`Pages: rotate`): Rotate left and Rotate right come first.
             BarAction(R.drawable.ic_rotate, R.string.m12_rotate_left, "overviewRotateLeft", enabled) { onRotate(-1) }
             BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate_right, "overviewRotateRight", enabled) { onRotate(1) }
@@ -401,6 +403,7 @@ private fun SelectionBar(
                 enabled,
             ) { onBookmark(!allMarked) }
             if (overview.onExport != null) BarAction(R.drawable.ic_share, R.string.ov_export, "overviewExport", enabled, onClick = onExport)
+            }
             if (onMoveTo != null) {
                 Box {
                     BarAction(R.drawable.ic_folder, R.string.ov_move_to, "overviewMoveTo", enabled) { moveMenu = true }
@@ -429,6 +432,21 @@ private fun SelectionBar(
                 }
             }
             BarAction(R.drawable.ic_trash, R.string.delete, "overviewDelete", enabled, danger = true, onClick = onDelete)
+            if (phone) {
+                Box {
+                    BarAction(R.drawable.ic_more, R.string.more, "overviewMore", enabled) { moreMenu = true }
+                    org.inkstead.app.design.InkDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                        @Composable fun item(label: Int, tag: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = { moreMenu = false; action() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+                        )
+                        item(R.string.paper, "overviewPaper", onPaper)
+                        item(if (allMarked) R.string.remove_bookmark else R.string.ov_bookmark, "overviewBookmark") { onBookmark(!allMarked) }
+                        if (overview.onExport != null) item(R.string.ov_export, "overviewExport", onExport)
+                    }
+                }
+            }
         }
     }
 }
@@ -450,6 +468,6 @@ private fun BarAction(icon: Int, label: Int, tag: String, enabled: Boolean, dang
             .testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color)
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

@@ -66,6 +66,7 @@ import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncTiming
 import org.inkstead.app.library.SyncWays
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Flow 7, Sync and devices with sync on (design/sync.md, the status board): the status card with
@@ -170,7 +171,7 @@ private fun Tile(@DrawableRes icon: Int, label: String?, accent: Boolean) {
             Icon(painterResource(icon), contentDescription = null, tint = if (accent) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
         }
         if (label != null) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, maxLines = 1, modifier = Modifier.padding(top = Spacing.s1))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s1))
         }
     }
 }
@@ -247,7 +248,7 @@ internal fun OptionSwitchRow(title: String, detail: String, checked: Boolean, ta
             Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+        InkSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -38,18 +38,11 @@ struct LockScreen<Footer: View>: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            SecureField(EL.tr("Password"), text: $password)
+            // The error shows under the field as its own line ("lock.error"), so the field isn't given it twice.
+            InkTextField(Text(verbatim: EL.tr("Password")), text: $password, kind: .password, leftToRight: true, focus: $focused)
                 .textContentType(.password)
-                .focused($focused)
                 .submitLabel(.go)
                 .onSubmit(submit)
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(height: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m)
-                        .strokeBorder(error == nil ? colors.outline : colors.danger, lineWidth: 1)
-                )
                 .accessibilityIdentifier("lock.password")
             if let error {
                 Text(verbatim: error)
@@ -58,21 +51,19 @@ struct LockScreen<Footer: View>: View {
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("lock.error")
             }
-            Button(action: submit) {
+            InkButton(variant: .primary, action: submit) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     if isBusy { ProgressView().tint(colors.onAccent) }
                     Text(verbatim: isBusy ? EL.tr("Unlocking…") : EL.tr("Unlock"))
                 }
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.inkProminent)
             .tint(colors.accent)
             .disabled(password.isEmpty || isBusy)
             .accessibilityIdentifier("lock.unlock")
             footer()
             if let onCancel {
-                Button(EL.tr("Cancel"), action: onCancel)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                InkButton(EL.tr("Cancel"), variant: .quiet, action: onCancel)
             }
         }
         .padding(Tokens.Spacing.s8)

@@ -2,7 +2,6 @@
 
 import { common } from '@kit.AbilityKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
-import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -11,6 +10,7 @@ import { TodoView } from '../tasks/TodoView';
 import { BasesView } from './BasesView';
 import { Knowledge } from './KnowledgeCore';
 import { KnowledgeKeys, settingBool } from './KnowledgeSettings';
+import { InkToolbarButton } from 'inkdesign';
 
 /** Which M6 view opens a library file: 'base', 'todo', 'calendar', or '' for none. */
 export function knowledgeKindOf(path: string): string {
@@ -55,14 +55,12 @@ export struct KnowledgeItemView {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_back'))
-        .onClick(() => this.onClose())
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.kn_back'),
+          directional: true,
+          onTap: () => this.onClose()
+        })
         Text(this.title())
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.absoluteOffset
@@ -41,7 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.document.MarkKinds
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -81,6 +84,9 @@ import org.inkstead.app.document.hitTest
 import org.inkstead.app.document.hitTestTap
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.PdfFormFieldTokens
 
 /** Page rectangle to view pixels. */
 private fun ViewTransform.toView(r: DocRect): Pair<Offset, Size> =
@@ -116,8 +122,13 @@ internal fun SelectionOverlay(
     onFlashcard: (String) -> Unit = {},
     /** False in an encrypted folder or a locked notebook: Look up would send the text to a web search. */
     canLookUp: Boolean = true,
+    /** The selection is gone (tapped away, or an action ran): the reader goes back to the page (P1). */
+    onEnd: () -> Unit = {},
+    /** P5: Look up opens the reader's Look up card for the words; null fires the system look up as before. */
+    onLookUpWords: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val text = session.pageText
     val page = session.currentPage
@@ -135,6 +146,19 @@ internal fun SelectionOverlay(
     fun clear() {
         anchor = null
         focus = null
+        onEnd()
+    }
+
+    // A finger long press on words in the page view starts the selection on that word (P1).
+    LaunchedEffect(session.selectAt, text) {
+        val (x, y) = session.selectAt ?: return@LaunchedEffect
+        if (text == null) return@LaunchedEffect
+        session.selectAt = null
+        text.glyphAt(x, y)?.let { g ->
+            val w = text.wordAt(g)
+            anchor = w.first
+            focus = w.last
+        }
     }
 
     // Page positions are in view pixels, which RTL does not mirror.
@@ -193,7 +217,7 @@ internal fun SelectionOverlay(
         Canvas(Modifier.fillMaxSize()) {
             for (r in rects) {
                 val (o, s) = transform.toView(r)
-                drawRect(ink.accent.copy(alpha = 0.28f), o, s)
+                drawRect(ink.accent, o, s, alpha = 0.28f)
             }
         }
         if (rects.isNotEmpty() && !dragging && text != null) {
@@ -208,8 +232,9 @@ internal fun SelectionOverlay(
             SelectionMenu(
                 at = IntOffset(x, y.coerceAtLeast(0)),
                 onSize = { menuSize = it },
+                // A colour highlights, then opens the highlight editor on it (`f4_pdf_highlight`).
                 onColor = { c ->
-                    session.addHighlight(page, rects, quote, c.hex)
+                    session.addHighlight(page, rects, quote, c.hex) { onEditHighlight(it) }
                     clear()
                 },
                 onNote = {
@@ -220,14 +245,20 @@ internal fun SelectionOverlay(
                     session.addMark(kind, page, rects, quote)
                     clear()
                 },
+                // The quote goes with a link back to its page (`f4_pdf_copied`).
                 onCopy = {
-                    copyText(context, quote)
-                    onMessage(context.getString(R.string.doc_copied))
+                    val source = uiResources.getString(R.string.reader_source_page, session.doc.title(), page + 1)
+                    copyText(context, "$quote\n\n${org.inkstead.app.document.DocFiles.pageLink(session.doc.path, page, source)}")
+                    onMessage(uiResources.getString(R.string.reader_copied_link, source))
                     clear()
                 },
                 onLookUp = if (!canLookUp) null else {
                     {
-                        if (!lookUp(context, quote)) onMessage(context.getString(R.string.toast_action_failed))
+                        if (onLookUpWords != null) {
+                            onLookUpWords(quote)
+                        } else if (!lookUp(context, quote)) {
+                            onMessage(uiResources.getString(R.string.toast_action_failed))
+                        }
                         clear()
                     }
                 },
@@ -262,7 +293,7 @@ private fun SelectionMenu(
     onSize: (IntOffset) -> Unit,
     onColor: (HighlightColor) -> Unit,
     onNote: () -> Unit,
-    /** Underline or Strikethrough (Mark A1): [MarkKinds.UNDERLINE] or [MarkKinds.STRIKETHROUGH]. */
+    /** Underline, from More (`f4_pdf_select_more`): [MarkKinds.UNDERLINE]. */
     onMark: (String) -> Unit,
     onCopy: () -> Unit,
     /** Null leaves Look up out (iOS removes the system Look up the same way). */
@@ -286,11 +317,8 @@ private fun SelectionMenu(
     ) {
         Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)) {
+                // The five colours alone (`f4_pdf_select`); Underline is in More, Strike in the highlight editor.
                 HighlightSwatches(selected = null, onPick = onColor)
-                // Mark A1: Underline and Strikethrough after the colors.
-                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(ink.outline))
-                MarkButton(R.drawable.ic_underline, R.string.reader_underline, "selUnderline") { onMark(MarkKinds.UNDERLINE) }
-                MarkButton(R.drawable.ic_strikethrough, R.string.reader_strikethrough, "selStrikethrough") { onMark(MarkKinds.STRIKETHROUGH) }
             }
             androidx.compose.material3.HorizontalDivider(color = ink.outline)
             Row(Modifier.padding(top = 6.dp)) {
@@ -302,6 +330,12 @@ private fun SelectionMenu(
                 Box {
                     MenuAction(R.drawable.ic_more, R.string.more, "selMore") { more = true }
                     org.inkstead.app.design.InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reader_underline)) },
+                            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_underline), null) },
+                            onClick = { more = false; onMark(MarkKinds.UNDERLINE) },
+                            modifier = Modifier.testTag("selUnderline"),
+                        )
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(stringResource(R.string.reader_search_for)) },
                             leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_search), null) },
@@ -316,24 +350,6 @@ private fun SelectionMenu(
                 }
             }
         }
-    }
-}
-
-/** A round icon button beside the highlight colors, read out by its name. */
-@Composable
-private fun MarkButton(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    val name = stringResource(label)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button; contentDescription = name }
-            .testTag(tag),
-    ) {
-        androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -353,11 +369,32 @@ internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit)
             .testTag(tag),
     ) {
         androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
 /** Looks [text] up with an app that offers it (a dictionary or the web); false when none can. */
+/** Whether an app on this device defines words (it answers "process text", as a dictionary app does). P5. */
+internal fun canDefine(context: Context): Boolean = runCatching {
+    val intent = android.content.Intent(android.content.Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+    context.packageManager.queryIntentActivities(intent, 0).isNotEmpty()
+}.getOrDefault(false)
+
+/** "Define": hands the words to the app that defines them (P5). */
+internal fun define(context: Context, text: String): Boolean = runCatching {
+    val intent = android.content.Intent(android.content.Intent.ACTION_PROCESS_TEXT)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT, text)
+        .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+    context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess
+
+/** The web search, after the reader asked (P5): the words only, to the browser's search engine. */
+internal fun webSearch(context: Context, text: String): Boolean = runCatching {
+    val intent = android.content.Intent(android.content.Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, text)
+    context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess
+
 internal fun lookUp(context: Context, text: String): Boolean {
     val process = android.content.Intent(android.content.Intent.ACTION_PROCESS_TEXT)
         .setType("text/plain")
@@ -461,13 +498,13 @@ internal fun ExcerptOverlay(
                     for (i in 1 until loop.size) lineTo(transform.toScreenX(loop[i].x), transform.toScreenY(loop[i].y))
                     if (!dragging) close()
                 }
-                if (!dragging) drawPath(path, ink.accent.copy(alpha = 0.08f))
+                if (!dragging) drawPath(path, ink.accent, alpha = 0.08f)
                 drawPath(path, ink.accent, style = outline)
                 return@Canvas
             }
             val a = area ?: return@Canvas
             val (o, s) = transform.toView(a)
-            drawRect(ink.accent.copy(alpha = 0.08f), o, s)
+            drawRect(ink.accent, o, s, alpha = 0.08f)
             drawRect(ink.accent, o, s, style = outline)
         }
         val a = area
@@ -511,11 +548,11 @@ internal fun ExcerptOverlay(
                         } else {
                             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                         }
-                        SegmentedTrack(
+                        org.inkstead.inkdesign.InkSegmented(
                             options = listOf(stringResource(R.string.reader_excerpt_loop), stringResource(R.string.reader_excerpt_rectangle)),
                             selected = if (shape == ExcerptShape.Loop) 0 else 1,
                             onSelect = { onShape(if (it == 0) ExcerptShape.Loop else ExcerptShape.Rectangle) },
-                            modifier = Modifier.width(200.dp).testTag("excerptShape"),
+                            modifier = Modifier.width(240.dp).testTag("excerptShape"),
                         )
                     }
                 }
@@ -540,7 +577,7 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
     LaunchedEffect(focusIndex, order) {
         order.getOrNull(focusIndex)?.let { f -> if (f.kind == FieldKind.Text) runCatching { requesters[f.id]?.requestFocus() } }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("formOverlay"), contentAlignment = AbsoluteAlignment.TopLeft) {
+    Box(Modifier.fillMaxSize().testTag("formOverlay"), contentAlignment = AbsoluteAlignment.TopLeft) {
         fields.forEach { f ->
             val (o, s) = transform.toView(f.rect)
             val w = with(density) { s.width.toDp() }
@@ -549,7 +586,7 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
             val base = Modifier
                 .absoluteOffset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
                 .size(w, h)
-                .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) ink.accent else ink.accent.copy(alpha = 0.6f)))
+                .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) PdfFormFieldTokens.focus(ink) else PdfFormFieldTokens.edge(ink)))
                 .testTag("field-${f.name}")
             when (f.kind) {
                 FieldKind.Text -> {
@@ -559,10 +596,10 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                         onValueChange = { if (!f.readOnly) session.setField(f, it) },
                         readOnly = f.readOnly,
                         singleLine = s.height < s.width / 3,
-                        textStyle = TextStyle(color = Color.Black, fontSize = with(density) { fontPx.toSp() }),
-                        cursorBrush = SolidColor(ink.accent),
+                        textStyle = TextStyle(color = InkTokens.Ink.inkBlack, fontSize = with(density) { fontPx.toSp() }),
+                        cursorBrush = SolidColor(PdfFormFieldTokens.caret(ink)),
                         modifier = base
-                            .background(Color(0x1A3FA7E0))
+                            .drawBehind { drawRect(PdfFormFieldTokens.edge(ink), alpha = 0.1f) }
                             .padding(horizontal = 2.dp)
                             .focusRequester(requesters.getValue(f.id)),
                     )
@@ -574,7 +611,8 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = base
-                            .background(Color(0x1A3FA7E0), if (f.kind == FieldKind.Radio) CircleShape else RoundedCornerShape(2.dp))
+                            .clip(if (f.kind == FieldKind.Radio) CircleShape else RoundedCornerShape(2.dp))
+                            .drawBehind { drawRect(PdfFormFieldTokens.edge(ink), alpha = 0.1f) }
                             .clickable(enabled = !f.readOnly) {
                                 when (f.kind) {
                                     FieldKind.Checkbox -> session.setField(f, if (on) "false" else "true")
@@ -590,14 +628,14 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                         if (on) {
                             Canvas(Modifier.fillMaxSize().padding(2.dp)) {
                                 if (f.kind == FieldKind.Radio) {
-                                    drawCircle(Color.Black, radius = size.minDimension / 4)
+                                    drawCircle(PdfFormFieldTokens.mark(ink), radius = size.minDimension / 4)
                                 } else {
                                     val p = androidx.compose.ui.graphics.Path().apply {
                                         moveTo(size.width * 0.2f, size.height * 0.55f)
                                         lineTo(size.width * 0.42f, size.height * 0.78f)
                                         lineTo(size.width * 0.82f, size.height * 0.25f)
                                     }
-                                    drawPath(p, Color.Black, style = Stroke(width = size.minDimension * 0.12f))
+                                    drawPath(p, PdfFormFieldTokens.mark(ink), style = Stroke(width = size.minDimension * 0.12f))
                                 }
                             }
                         }
@@ -622,6 +660,9 @@ internal fun FormBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onDone: () -> Unit,
+    /** Fields on this page with a value, and all of them ("2 of 6 filled", `f4_pdf_form`). */
+    filled: Int = 0,
+    total: Int = 0,
 ) {
     val ink = LocalInkColors.current
     Surface(
@@ -632,16 +673,31 @@ internal fun FormBar(
         modifier = Modifier.testTag("formBar"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 2.dp)) {
-            Text(stringResource(R.string.doc_form_found), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-            TextButton(onClick = onToggleShow) {
-                Text(stringResource(if (showFields) R.string.doc_form_hide_fields else R.string.doc_form_show_fields), color = ink.onSurface)
+            Text(
+                if (total > 0) stringResource(R.string.reader_form_count, filled, total) else stringResource(R.string.doc_form_found),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurface,
+                modifier = Modifier.testTag("formCount"),
+            )
+            // "Highlight fields" as a switch (`f4_pdf_form`); Fill in with Previous / Next stays (P8).
+            val highlightFields = stringResource(R.string.reader_form_highlight_fields)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.s2)
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = showFields, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { onToggleShow() })
+                    .testTag("formHighlightFields"),
+            ) {
+                Text(highlightFields, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.padding(end = Spacing.s2))
+                org.inkstead.inkdesign.InkSwitch(checked = showFields, onCheckedChange = null)
             }
             if (filling) {
-                TextButton(onClick = onPrevious) { Text(stringResource(R.string.doc_form_previous), color = ink.onSurface) }
-                TextButton(onClick = onNext) { Text(stringResource(R.string.doc_form_next), color = ink.onSurface) }
-                TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = ink.accent) }
+                InkButton(stringResource(R.string.doc_form_previous), onPrevious, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.doc_form_next), onNext, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.done), onDone, modifier = Modifier.testTag("formDone"))
             } else {
-                TextButton(onClick = onFill, modifier = Modifier.testTag("fillForm")) { Text(stringResource(R.string.doc_form_fill), color = ink.accent) }
+                InkButton(stringResource(R.string.doc_form_fill), onFill, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("fillForm"))
             }
         }
     }

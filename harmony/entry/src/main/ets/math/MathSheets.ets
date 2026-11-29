@@ -36,7 +36,14 @@ import {
   viewY
 } from './MathModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSelection,
+  InkSlider,
+  InkSwitch,
+  InkTextField
+} from 'inkdesign';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -137,21 +144,23 @@ export struct MathSheet {
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Button($r('app.string.cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.onClose())
-          Button(this.editing ? $r('app.string.math_save_formula') : $r('app.string.math_insert_as_formula'))
-            .enabled(this.latex().length > 0)
-            .backgroundColor(this.c().accent)
-            .fontColor(this.c().onAccent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.onClose()
+          })
+          InkButton({
+            label: this.editing ? $r('app.string.math_save_formula') : $r('app.string.math_insert_as_formula'),
+            variant: InkButtonVariant.PRIMARY,
+            available: this.latex().length > 0,
+            controlId: 'mathInsert',
+            onTap: () => {
               const l = this.latex();
               if (l.length > 0) {
                 this.onInsert(l);
               }
-            })
-            .id('mathInsert')
+            }
+          })
         }
         .width('100%')
 
@@ -180,18 +189,18 @@ export struct MathSheet {
             .fontColor(this.c().onSurfaceMuted)
         }
 
-        TextInput({ text: this.formula, placeholder: $r('app.string.math_type_formula') })
-          .editMenuOptions(aiTextMenu())
-          .fontFamily('monospace')
-          .fontColor(this.c().onSurface)
-          .placeholderColor(this.c().onSurfaceMuted)
-          .backgroundColor(this.c().surfaceSunken)
-          .direction(Direction.Ltr)
-          .onChange((value: string) => {
+        InkTextField({
+          value: this.formula,
+          placeholder: $r('app.string.math_type_formula'),
+          ltr: true,
+          mono: true,
+          controlId: 'mathFormula',
+          editMenu: aiTextMenu(),
+          onValue: (value: string) => {
             this.formula = value;
             this.outcome = undefined;
-          })
-          .id('mathFormula')
+          }
+        })
 
         if (this.latex().length > 0) {
           Text(mathDisplay(this.formula.trim()))
@@ -221,14 +230,14 @@ export struct MathSheet {
             .fontColor(this.c().onSurfaceMuted)
           Row({ space: Spacing.s2 }) {
             ForEach(this.others(), (c: string) => {
-              Button(mathDisplay(c))
-                .fontFamily('serif')
-                .fontColor(this.c().onSurface)
-                .backgroundColor(this.c().surfaceSunken)
-                .onClick(() => {
+              InkButton({
+                label: mathDisplay(c),
+                variant: InkButtonVariant.SECONDARY,
+                onTap: () => {
                   this.formula = c;
                   this.outcome = undefined;
-                })
+                }
+              })
             }, (c: string) => c)
           }
           .direction(Direction.Ltr)
@@ -236,48 +245,44 @@ export struct MathSheet {
 
         Flex({ wrap: FlexWrap.Wrap }) {
           if (this.abilities().evaluate) {
-            Button($r('app.string.math_evaluate'))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().surfaceSunken)
-              .height(Size.hitTarget)
-              .margin({ right: Spacing.s2, bottom: Spacing.s2 })
-              .id('mathEvaluate')
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.math_evaluate'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'mathEvaluate',
+              onTap: () => {
                 this.outcome = mathEvaluate(this.formula.trim());
-              })
+              }
+            })
+              .margin({ right: Spacing.s2, bottom: Spacing.s2 })
           }
           if (this.abilities().solve && this.abilities().unknowns.length > 0) {
-            Button($r('app.string.math_solve_for', this.abilities().unknowns[0]))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().surfaceSunken)
-              .height(Size.hitTarget)
-              .margin({ right: Spacing.s2, bottom: Spacing.s2 })
-              .id('mathSolve')
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.math_solve_for', this.abilities().unknowns[0]),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'mathSolve',
+              onTap: () => {
                 this.outcome = mathSolve(this.formula.trim());
-              })
+              }
+            })
+              .margin({ right: Spacing.s2, bottom: Spacing.s2 })
           }
           if (this.abilities().graph) {
-            Button($r('app.string.math_graph'))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().surfaceSunken)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.math_graph'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'mathGraph',
+              onTap: () => this.onGraph(this.formula.trim())
+            })
               .margin({ right: Spacing.s2, bottom: Spacing.s2 })
-              .id('mathGraph')
-              .onClick(() => this.onGraph(this.formula.trim()))
           }
           if (this.latex().length > 0) {
-            Button($r('app.string.math_copy_latex'))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().surfaceSunken)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.math_copy_latex'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'mathCopy',
+              onTap: () => this.onCopy(this.latex())
+            })
               .margin({ right: Spacing.s2, bottom: Spacing.s2 })
-              .id('mathCopy')
-              .onClick(() => this.onCopy(this.latex()))
           }
         }
 
@@ -322,16 +327,18 @@ export struct MathSheet {
           Text($r('app.string.math_decimals', this.decimals))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
-          Button('−')
-            .enabled(this.decimals > 0)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.setDecimals(this.decimals - 1))
-          Button('+')
-            .enabled(this.decimals < 10)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.setDecimals(this.decimals + 1))
+          InkButton({
+            label: '−',
+            variant: InkButtonVariant.QUIET,
+            available: this.decimals > 0,
+            onTap: () => this.setDecimals(this.decimals - 1)
+          })
+          InkButton({
+            label: '+',
+            variant: InkButtonVariant.QUIET,
+            available: this.decimals < 10,
+            onTap: () => this.setDecimals(this.decimals + 1)
+          })
         }
         Row({ space: Spacing.s2 }) {
           this.angleChip($r('app.string.math_radians'), false)
@@ -355,6 +362,9 @@ export struct MathSheet {
       .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
       .borderRadius(Radius.full)
       .backgroundColor(this.degrees === degrees ? this.c().accentContainer : this.c().surfaceSunken)
+      .border(InkSelection.controlEdge(this.c(), this.degrees === degrees))
+      .responseRegion([{ x: 0, y: -10, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
+      .accessibilitySelected(this.degrees === degrees)
       .onClick(() => {
         this.degrees = degrees;
         MathPrefs.save(this.decimals, degrees);
@@ -480,15 +490,17 @@ export struct GraphSheet {
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Button($r('app.string.cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.onClose())
-          Button($r('app.string.math_save_graph'))
-            .backgroundColor(this.c().accent)
-            .fontColor(this.c().onAccent)
-            .onClick(() => this.onSave(this.fields.patch()))
-            .id('graphSave')
+          InkButton({
+            label: $r('app.string.cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.onClose()
+          })
+          InkButton({
+            label: $r('app.string.math_save_graph'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'graphSave',
+            onTap: () => this.onSave(this.fields.patch())
+          })
         }
         .width('100%')
 
@@ -496,7 +508,7 @@ export struct GraphSheet {
           .width('100%')
           .height(300)
           .borderRadius(Radius.m)
-          .border({ width: 1, color: this.c().outline })
+          .border({ width: 1, color: this.c().outline }) // outline-ok: a graph's frame
           .backgroundColor(this.c().surfaceRaised)
           .direction(Direction.Ltr)
           .onReady(() => this.redraw())
@@ -542,20 +554,21 @@ export struct GraphSheet {
                 .width(12)
                 .height(12)
                 .fill(this.seriesColor(row.index))
-              TextInput({ text: this.seriesExpr(row.index), placeholder: $r('app.string.math_series_hint') })
-                .editMenuOptions(aiTextMenu())
-                .fontFamily('monospace')
-                .fontColor(this.c().onSurface)
-                .placeholderColor(this.c().onSurfaceMuted)
-                .backgroundColor(this.c().surfaceSunken)
+              InkTextField({
+                value: this.seriesExpr(row.index),
+                placeholder: $r('app.string.math_series_hint'),
+                ltr: true,
+                mono: true,
+                controlId: `graphSeries-${row.index}`,
+                editMenu: aiTextMenu(),
+                onValue: (value: string) => this.setExpr(row.id, value)
+              })
                 .layoutWeight(1)
-                .onChange((value: string) => this.setExpr(row.id, value))
-                .id(`graphSeries-${row.index}`)
-              Button($r('app.string.math_remove_function'))
-                .fontSize(TypeSize.footnote)
-                .fontColor(this.c().onSurfaceMuted)
-                .backgroundColor(Color.Transparent)
-                .onClick(() => this.removeSeries(row.id))
+              InkButton({
+                label: $r('app.string.math_remove_function'),
+                variant: InkButtonVariant.QUIET,
+                onTap: () => this.removeSeries(row.id)
+              })
             }
             .width('100%')
             if (this.seriesError(row.id).length > 0) {
@@ -568,10 +581,11 @@ export struct GraphSheet {
           .alignItems(HorizontalAlign.Start)
           .direction(Direction.Ltr)
         }, (row: SeriesRow) => `${row.id}`)
-        Button($r('app.string.math_add_function'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.addSeries())
+        InkButton({
+          label: $r('app.string.math_add_function'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.addSeries()
+        })
 
         if (this.fields.params.length > 0) {
           Text($r('app.string.math_sliders'))
@@ -583,10 +597,15 @@ export struct GraphSheet {
               Text(this.paramLabel(p.name))
                 .fontSize(TypeSize.subhead)
                 .fontColor(this.c().onSurface)
-              Slider({ value: p.value, min: p.min, max: Math.max(p.max, p.min + 1e-6), step: (p.max - p.min) / 200 })
-                .width('100%')
-                .onChange((value: number) => this.setParam(p.name, value))
-                .id(`graphSlider-${p.name}`)
+              InkSlider({
+                value: p.value,
+                min: p.min,
+                max: Math.max(p.max, p.min + 1e-6),
+                step: (p.max - p.min) / 200,
+                label: this.paramLabel(p.name),
+                controlId: `graphSlider-${p.name}`,
+                onValue: (value: number) => this.setParam(p.name, value)
+              })
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)
@@ -608,17 +627,18 @@ export struct GraphSheet {
           this.showFeatures = on;
           this.redraw();
         })
-        Button($r('app.string.math_reset_view'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.math_reset_view'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             const f = this.fields.copy();
             f.xmin = -10;
             f.xmax = 10;
             f.ymin = NaN;
             f.ymax = NaN;
             this.update(f);
-          })
+          }
+        })
 
         if (this.showFeatures) {
           if (this.features().length === 0) {

@@ -17,7 +17,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -29,6 +35,29 @@ import java.util.concurrent.Executors
  * screen and headset buttons. The position is saved through the core, so another device can
  * continue. Call it on the main thread.
  */
+/**
+ * Readers of the player that show less than every frame (Phase 5, late frames): the position, which changes about 30
+ * times a second while playing, is cut to what they show, so they recompose only when that changes. A performance
+ * run turns the cut off with the debug extra `perf.playerEveryFrame` to measure before and after in one build.
+ */
+object PlayerReaders {
+    @Volatile
+    var throttle = true
+
+    /** The player state with its position cut to whole [stepMs]; 0 drops the position (only which recording, playing). */
+    @Composable
+    fun state(stepMs: Long): androidx.compose.runtime.State<AudioPlayer.State?> {
+        val flow: Flow<AudioPlayer.State?> = remember(stepMs) {
+            if (!throttle) AudioPlayer.state else AudioPlayer.state.map { s -> s?.let { cut(it, stepMs) } }.distinctUntilChanged()
+        }
+        val initial = remember(stepMs) { AudioPlayer.state.value?.let { if (throttle) cut(it, stepMs) else it } }
+        return flow.collectAsState(initial)
+    }
+
+    internal fun cut(s: AudioPlayer.State, stepMs: Long): AudioPlayer.State =
+        s.copy(positionMs = if (stepMs <= 0) 0 else s.positionMs / stepMs * stepMs)
+}
+
 object AudioPlayer {
     data class State(
         val notebookId: String,
@@ -40,6 +69,8 @@ object AudioPlayer {
         val speed: Float,
         /** The file is not on this device (yet). */
         val missing: Boolean = false,
+        /** The notebook's library path, so the library's mini player can open it (R11). */
+        val notebookPath: String = "",
     )
 
     private val _state = MutableStateFlow<State?>(null)
@@ -80,6 +111,7 @@ object AudioPlayer {
      * Loads a recording and seeks to [startMs] (the saved position when null); plays when
      * [play]. A recording already loaded only seeks.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun load(
         context: Context,
         lib: AudioLibrary,
@@ -90,6 +122,7 @@ object AudioPlayer {
         startMs: Long?,
         play: Boolean,
         speed: Float,
+        notebookPath: String = "",
     ) {
         val p = player(context)
         this.lib = lib
@@ -97,7 +130,7 @@ object AudioPlayer {
         if (current?.recording?.id != rec.id || current.notebookId != notebookId) {
             current?.let { savePosition(force = true) }
             val missing = !File(path).isFile
-            _state.value = State(notebookId, notebookTitle, rec, false, startMs ?: 0, rec.durationMs, speed, missing)
+            _state.value = State(notebookId, notebookTitle, rec, false, startMs ?: 0, rec.durationMs, speed, missing, notebookPath)
             if (missing) {
                 p.stop()
                 p.clearMediaItems()
@@ -155,6 +188,7 @@ object AudioPlayer {
      * Skip silence (flow 5): the player finds the silent stretches in the sound it decodes and
      * leaves them out, so a lecture's pauses go by quickly. Positions stay those of the file.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun setSkipSilence(on: Boolean) {
         skipSilence = on
         player?.skipSilenceEnabled = on

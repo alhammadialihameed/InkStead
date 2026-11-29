@@ -37,13 +37,16 @@ class NotebookAudio(
     val lib: AudioLibrary,
     val notebook: AudioNotebook,
     private val support: AudioSupport,
-    val show: (String) -> Unit,
+    private val showAction: (String, Pair<String, () -> Unit>?) -> Unit,
 ) {
     /** Set by the overlays, which own the permission and notice flow (the microphone button). */
     var onMic: () -> Unit = {}
 
     /** Set by the overlays, which own the file picker (Import audio). */
     var onImport: () -> Unit = {}
+
+    /** AUD-25: set by the editor while Ask during a recording can be shown; the recording card offers it. */
+    var onAsk by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
 
     private val prefs = AudioPrefs(context)
     private val main = Handler(Looper.getMainLooper())
@@ -83,6 +86,9 @@ class NotebookAudio(
     var selectedId by mutableStateOf<String?>(null)
 
     private val settingsListener: (AudioSettings) -> Unit = { s -> main.post { settings = s } }
+
+    /** A short message on screen, with one action such as Transcribe (Material 3 Snackbar). */
+    fun show(text: String, action: Pair<String, () -> Unit>? = null) = showAction(text, action)
 
     val arabicDigits: Boolean get() = AudioTime.wantsArabicDigits(Locale.getDefault())
 
@@ -144,15 +150,25 @@ class NotebookAudio(
         // M5: transcribe it on this device when the settings say so (AUD-08).
         val speechPrefs = org.inkstead.app.speech.SpeechPrefs(context).load()
         val lib = speech
-        val transcribing = rec != null && lib != null && speechPrefs.afterRecording && speechPrefs.whenToRun != org.inkstead.app.speech.TranscribeWhen.Manual
+        val transcribing = rec != null && lib != null && speechPrefs.afterRecording
         if (transcribing && rec != null && lib != null) {
             org.inkstead.app.speech.SpeechQueue.attach(context, lib)
             org.inkstead.app.speech.SpeechQueue.queue(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), speechPrefs.jobOptions(), user = false)
         }
+        // R2: under Ask (the default) the snackbar offers Transcribe; it runs at once, as a job the person asked for.
+        val offer = if (rec != null && lib != null && speechPrefs.afterStop == org.inkstead.app.speech.AfterStop.Ask) {
+            context.getString(R.string.transcript_transcribe) to {
+                org.inkstead.app.speech.SpeechQueue.attach(context, lib)
+                org.inkstead.app.speech.SpeechQueue.queue(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), speechPrefs.jobOptions(), user = true)
+                show(context.getString(R.string.audio_transcribing_now))
+            }
+        } else {
+            null
+        }
         when {
-            rec != null && s.ended == AudioRecorder.Ended.LowStorage -> show(context.getString(R.string.audio_stopped_low_storage, time(rec.durationMs)))
+            rec != null && s.ended == AudioRecorder.Ended.LowStorage -> show(context.getString(R.string.audio_stopped_low_storage, time(rec.durationMs)), offer)
             rec != null && transcribing -> show(context.getString(R.string.audio_saved_transcribing, time(rec.durationMs)))
-            rec != null -> show(context.getString(R.string.audio_saved, time(rec.durationMs)))
+            rec != null -> show(context.getString(R.string.audio_saved, time(rec.durationMs)), offer)
             else -> show(context.getString(R.string.audio_stop_failed))
         }
     }
@@ -164,7 +180,7 @@ class NotebookAudio(
         if (writeAlong != null && writeAlong != rec.id) stopWriteAlong()
         val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
         AudioPlayer.setSkipSilence(settings.skipSilence)
-        AudioPlayer.load(context, lib, controller.notebookId, controller.state.notebookTitle, rec, path, startMs, play, settings.defaultSpeed)
+        AudioPlayer.load(context, lib, controller.notebookId, controller.state.notebookTitle, rec, path, startMs, play, settings.defaultSpeed, controller.notebookPath)
         if (AudioPlayer.state.value?.missing == true) show(context.getString(R.string.audio_not_on_device))
     }
 

@@ -11,18 +11,15 @@ struct ImportSheet: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private enum Step: Equatable {
-        case pick
-        case source(ImportApp)
-    }
-
-    @State private var step = Step.pick
+    /// The steps after "choose the app", in a navigation stack: the
+    /// system's Back and the swipe from the edge go back.
+    @State private var path: [ImportApp] = []
     @State private var query = ""
     @State private var picking = false
     @State private var picked: [URL] = []
     @State private var pickedMeta = ""
-    @State private var goingBack = false
     @State private var choices = ImportChoices()
     @State private var showHowTo = false
     // OneNote through a Microsoft account.
@@ -37,30 +34,44 @@ struct ImportSheet: View {
     private var run: ImportRun? { store.importRun }
 
     var body: some View {
-        VStack(spacing: 0) {
+        Group {
             if let run {
                 if let summary = run.summary {
                     ImportReportView(summary: summary) { close() }
                 } else {
-                    header(title: Text("Importing"), canBack: false, canClose: false)
-                    ImportProgressView(run: run) { dismiss() }
+                    NavigationStack {
+                        ImportProgressView(run: run) { dismiss() }
+                            .background(colors.surfaceRaised)
+                            .importTitle(Text("Importing"))
+                            .navigationBarBackButtonHidden(true)
+                    }
                 }
             } else {
-                switch step {
-                case .pick:
-                    header(title: Text("Import notes"), canBack: false, canClose: true)
+                NavigationStack(path: $path) {
                     pickStep
-                        .transition(.inkSlide(goingBack ? .leading : .trailing, Tokens.Motion.crossfade))
-                case .source(let app):
-                    header(title: Text(verbatim: app.name), canBack: true, canClose: true)
-                    sourceStep(app)
-                        .transition(.inkSlide(.trailing, Tokens.Motion.crossfade))
+                        .background(colors.surfaceRaised)
+                        .importTitle(Text("Import notes"))
+                        .toolbar { closeItem }
+                        .navigationDestination(for: ImportApp.self) { app in
+                            sourceStep(app)
+                                .background(colors.surfaceRaised)
+                                .importTitle(Text(verbatim: app.name))
+                                .toolbar { closeItem }
+                        }
+                }
+                .onChange(of: path) { old, new in
+                    // Back: the export picked for that app is forgotten.
+                    if new.count < old.count {
+                        picked = []
+                        oneNoteFile = false
+                    }
                 }
             }
         }
         .background(colors.surfaceRaised)
         .frame(minWidth: 0, idealWidth: 640, maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
-        .presentationSizing(ImportSheetSizing())
+        // The system's form sheet, sized to the window it is in.
+        .presentationSizing(.form)
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
             isPresented: $picking,
@@ -81,71 +92,21 @@ struct ImportSheet: View {
         .sheet(isPresented: $showHowTo) {
             HowToExportView().inkThemed()
         }
+        // An error while the sheet is up shows on it, not under it.
+        .storeErrorAlert(store)
     }
 
-    private var currentApp: ImportApp? {
-        if case .source(let app) = step { return app }
-        return nil
-    }
+    private var currentApp: ImportApp? { path.last }
 
     private func close() {
         dismiss()
     }
 
-    // MARK: Header
-
-    private func header(title: Text, canBack: Bool, canClose: Bool) -> some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Group {
-                if canBack {
-                    Button {
-                        goingBack = true
-                        withInkAnimation(Tokens.Motion.crossfade) {
-                            step = .pick
-                            picked = []
-                            oneNoteFile = false
-                        }
-                    } label: {
-                        HStack(spacing: 2) {
-                            Image(systemName: "chevron.backward").font(.body.weight(.semibold))
-                            Text("Back")
-                        }
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(colors.accent)
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                        .padding(.horizontal, Tokens.Spacing.s2)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("import.back")
-                }
-            }
-            .frame(width: 100, alignment: .leading)
-            title
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("import.title")
-            Group {
-                if canClose {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Close"))
-                    .accessibilityIdentifier("import.close")
-                }
-            }
-            .frame(width: 100, alignment: .trailing)
+    private var closeItem: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            SheetCloseButton { dismiss() }
+                .accessibilityIdentifier("import.close")
         }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 64)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
     }
 
     // MARK: Step 1, choose the app
@@ -173,23 +134,19 @@ struct ImportSheet: View {
                             .padding(.top, Tokens.Spacing.s1)
                             .accessibilityAddTraits(.isHeader)
                         AppGrid(apps: entry.apps) { app in
-                            goingBack = false
-                            withInkAnimation(Tokens.Motion.crossfade) {
-                                picked = []
-                                choices = ImportChoices()
-                                step = .source(app)
-                            }
+                            picked = []
+                            choices = ImportChoices()
+                            path = [app]
                         }
                     }
                 }
-                Button { showHowTo = true } label: {
+                InkTapArea { showHowTo = true } label: {
                     Label("How to export from each app", systemImage: "info.circle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("import.howTo")
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
@@ -197,7 +154,34 @@ struct ImportSheet: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
+    /// The tiles and the mark beside the words where there is room (iPad),
+    /// above them on a phone; the words keep the full width there. At the
+    /// accessibility text sizes only the words.
+    @ViewBuilder
     private var banner: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                bannerText
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 20) {
+                        bannerArt
+                        bannerText.frame(minWidth: 260, maxWidth: .infinity, alignment: .leading)
+                    }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        bannerArt
+                        bannerText.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .background(colors.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var bannerArt: some View {
         HStack(spacing: 20) {
             ZStack(alignment: .topLeading) {
                 appTile("N").rotationEffect(.degrees(-8)).offset(x: 0, y: 14)
@@ -211,26 +195,28 @@ struct ImportSheet: View {
                 .foregroundStyle(colors.outlineStrong)
             BrandMark()
                 .frame(height: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Bring your notes along")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(colors.onSurface)
-                Text("Ink stays editable where the source allows it. Your originals are never changed.")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityHidden(true)
     }
 
+    private var bannerText: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Bring your notes along")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(colors.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Ink stays editable where the source allows it. Your originals are never changed.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// A letter tile of the banner's picture; the picture keeps its size (it is decoration).
     private func appTile(_ letter: String, strong: Bool = false) -> some View {
         Text(verbatim: letter)
-            .font(.callout.weight(.bold))
+            .font(.system(.callout, weight: .bold))
+            .dynamicTypeSize(.large)
             .foregroundStyle(strong ? colors.onSurface : colors.onSurfaceMuted)
             .frame(width: 40, height: 40)
             .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -238,20 +224,9 @@ struct ImportSheet: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            TextField(text: $query) { Text("Search apps and file types") }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel(Text("Search apps"))
-                .accessibilityIdentifier("import.search")
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: Tokens.Size.hitTarget)
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"), fieldIdentifier: "import.search")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 
     // MARK: Step 2, choose the export
@@ -281,7 +256,7 @@ struct ImportSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L10n.tr("2. Choose the export"))
                     if picked.isEmpty {
-                        Button { picking = true } label: {
+                        InkTapArea { picking = true } label: {
                             VStack(spacing: 6) {
                                 Image(systemName: "folder")
                                     .font(.title3)
@@ -303,14 +278,13 @@ struct ImportSheet: View {
                             )
                             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("import.choose")
                     } else {
                         pickedRow
                     }
                     if app.signsIn {
-                        Button {
+                        InkTapArea {
                             withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = false }
                         } label: {
                             Text("Sign in with Microsoft instead")
@@ -318,7 +292,6 @@ struct ImportSheet: View {
                                 .foregroundStyle(colors.accent)
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("import.onenote.useAccount")
                     }
                 }
@@ -327,7 +300,7 @@ struct ImportSheet: View {
                     optionsStep(app)
                 }
                 let ready = canStart(app)
-                Button { start(app) } label: {
+                InkTapArea { start(app) } label: {
                     Text("Start import")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(ready ? colors.onAccent : colors.onSurfaceMuted)
@@ -337,7 +310,6 @@ struct ImportSheet: View {
                                 .fill(ready ? colors.accent : colors.outline)
                         )
                 }
-                .buttonStyle(.plain)
                 .disabled(!ready)
                 .accessibilityIdentifier("import.start")
             }
@@ -353,20 +325,19 @@ struct ImportSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: picked.count == 1 ? picked[0].lastPathComponent : L10n.tr("\(picked.count) files"))
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimit(wrappingAtLargeSizes: 2)
                 if !pickedMeta.isEmpty {
                     Text(verbatim: pickedMeta).font(.footnote)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { picking = true } label: {
+            InkTapArea { picking = true } label: {
                 Text("Change")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 10)
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("import.change")
         }
         .foregroundStyle(colors.onAccentContainer)
@@ -421,7 +392,7 @@ struct ImportSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             sectionTitle(L10n.tr("3. Options"))
             ForEach(app.options) { option in
-                Toggle(isOn: Binding(
+                InkToggle(isOn: Binding(
                     get: { option.isOn(choices) },
                     set: { _ in choices = option.toggled(choices) }
                 )) {
@@ -458,7 +429,7 @@ struct ImportSheet: View {
             }
             if oneNote == nil {
                 let configured = OneNoteConfig.isConfigured()
-                Button { Task { await signInToMicrosoft() } } label: {
+                InkTapArea { Task { await signInToMicrosoft() } } label: {
                     HStack(spacing: Tokens.Spacing.s2) {
                         if signingIn {
                             ProgressView().tint(colors.onAccent)
@@ -475,7 +446,6 @@ struct ImportSheet: View {
                             .fill(configured ? colors.accent : colors.outline)
                     )
                 }
-                .buttonStyle(.plain)
                 .disabled(!configured || signingIn)
                 .accessibilityIdentifier("import.onenote.signIn")
                 if !configured {
@@ -491,7 +461,7 @@ struct ImportSheet: View {
             } else {
                 notebookList
             }
-            Button {
+            InkTapArea {
                 withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = true }
             } label: {
                 Text("Or choose a OneNote file (.one, .onepkg, .mht)")
@@ -499,7 +469,6 @@ struct ImportSheet: View {
                     .foregroundStyle(colors.accent)
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("import.onenote.useFile")
         }
     }
@@ -511,7 +480,7 @@ struct ImportSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Spacer()
-                Button("Sign out") {
+                InkButton("Sign out", variant: .quiet) {
                     oneNote?.signOut()
                     withInkAnimation(Tokens.Motion.crossfade) {
                         oneNote = nil
@@ -519,9 +488,6 @@ struct ImportSheet: View {
                         chosenBooks = []
                     }
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accent)
-                .frame(minHeight: Tokens.Size.hitTarget)
                 .accessibilityIdentifier("import.onenote.signOut")
             }
             .padding(.horizontal, 14)
@@ -533,14 +499,10 @@ struct ImportSheet: View {
             }
             ForEach(oneNoteBooks) { book in
                 let on = chosenBooks.contains(book.id)
-                Button {
+                InkTapArea {
                     if on { chosenBooks.remove(book.id) } else { chosenBooks.insert(book.id) }
                 } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: on ? "checkmark.square.fill" : "square")
-                            .font(.title3)
-                            .foregroundStyle(on ? colors.accent : colors.outlineStrong)
-                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: book.name)
                                 .font(.callout.weight(.semibold))
@@ -550,12 +512,17 @@ struct ImportSheet: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        // iOS marks the chosen rows of a list with a check.
+                        Image(systemName: "checkmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .opacity(on ? 1 : 0)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 56)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -625,18 +592,19 @@ private struct AppGrid: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .callout) private var tile: CGFloat = 40
     @State private var width: CGFloat = 600
 
     var body: some View {
         let count = typeSize.isAccessibilitySize || width < 440 ? 1 : 2
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count), spacing: 10) {
             ForEach(apps) { app in
-                Button { onPick(app) } label: {
+                InkTapArea { onPick(app) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Text(verbatim: app.initial)
                             .font(.callout.weight(.bold))
                             .foregroundStyle(colors.onSurface)
-                            .frame(width: 40, height: 40)
+                            .frame(width: tile, height: tile)
                             .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
@@ -661,7 +629,6 @@ private struct AppGrid: View {
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("import.app.\(app.rawValue)")
             }
@@ -686,26 +653,27 @@ private struct ImportProgressView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 18) {
-                    InkLoader(size: 72)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(run.app.importer == .notebooks ? "Bringing your notebooks over" : "Bringing your notes over")
-                            .font(.title2.weight(.bold))
-                            .foregroundStyle(colors.onSurface)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: run.progressText)
-                            .font(.subheadline)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .contentTransition(.numericText())
-                            .accessibilityIdentifier("import.progressText")
+                // Loader, words and percent in one row where there is room;
+                // on a phone or at large text the loader goes above and the
+                // percent under the bar.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 18) {
+                        InkLoader(size: 72)
+                            .accessibilityHidden(true)
+                        progressTitle
+                            .frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
+                        percent
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(verbatim: L10n.number(run.percent) + "%")
-                        .font(.system(size: 30, weight: .bold).monospacedDigit())
-                        .foregroundStyle(colors.accent)
-                        .contentTransition(.numericText())
-                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        HStack {
+                            InkLoader(size: 56)
+                                .accessibilityHidden(true)
+                            Spacer(minLength: Tokens.Spacing.s2)
+                            percent
+                        }
+                        progressTitle
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 ProgressBar(fraction: Double(run.percent) / 100)
                     .accessibilityElement()
@@ -713,29 +681,83 @@ private struct ImportProgressView: View {
                     .accessibilityValue(Text(verbatim: L10n.number(run.percent) + "%"))
                 shelf
                 tiles
-                HStack(spacing: 14) {
-                    Text("You can close this and keep writing. We tell you when it is done.")
-                        .font(.footnote)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(action: onBackground) {
-                        Text("Continue in background")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(colors.onSurface)
-                            .padding(.horizontal, 20)
-                            .frame(minHeight: 48)
-                            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) {
+                        backgroundNote
+                            .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+                        backgroundButtons
                     }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .accessibilityIdentifier("import.background")
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        backgroundNote
+                        backgroundButtons
+                    }
                 }
             }
             .padding(EdgeInsets(top: 24, leading: 28, bottom: 26, trailing: 28))
         }
         .inkAnimation(Tokens.Motion.crossfade, value: run.done)
+    }
+
+    private var backgroundNote: some View {
+        Text("You can close this and keep writing. We tell you when it is done.")
+            .font(.footnote)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Stop (after the file it is on) where the run has several, and
+    /// Continue in background.
+    private var backgroundButtons: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            if run.canStop {
+                InkButton(variant: .secondary, role: .cancel) { run.stop() } label: {
+                    Text(run.isStopping ? LocalizedStringKey("Stopping…") : LocalizedStringKey("Stop import"))
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                }
+                .disabled(run.isStopping)
+                .fixedSize()
+                .accessibilityHint(Text("What came over so far stays in your library."))
+                .accessibilityIdentifier("import.stop")
+            }
+            InkTapArea(action: onBackground) {
+                Text("Continue in background")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 48)
+                    .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outlineStrong))
+            }
+            .fixedSize()
+            .accessibilityIdentifier("import.background")
+        }
+    }
+
+    private var progressTitle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(run.app.importer == .notebooks ? "Bringing your notebooks over" : "Bringing your notes over")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(colors.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: run.progressText)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .contentTransition(.numericText())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("import.progressText")
+                Spacer(minLength: Tokens.Spacing.s2)
+            }
+        }
+    }
+
+    private var percent: some View {
+        Text(verbatim: L10n.number(run.percent) + "%")
+            .font(.title.weight(.bold).monospacedDigit())
+            .foregroundStyle(colors.accent)
+            .contentTransition(.numericText())
+            .fixedSize()
+            .accessibilityHidden(true)
     }
 
     private var shelf: some View {
@@ -779,7 +801,7 @@ private struct ImportProgressView: View {
             Text(verbatim: run.arrived.last.map { L10n.tr("\($0.shownName) just arrived") } ?? L10n.tr("Reading the export"))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
         }
     }
 
@@ -811,7 +833,7 @@ private struct CountTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value, format: .number.locale(AppSettings.shared.locale))
-                .font(.system(size: large ? 26 : 24, weight: .bold).monospacedDigit())
+                .font((large ? Font.title : Font.title2).weight(.bold).monospacedDigit())
                 .foregroundStyle(colors.onSurface)
                 .contentTransition(.numericText())
             Text(verbatim: label)
@@ -863,40 +885,51 @@ struct ImportReportView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var savedReport: SharedFiles?
+    @ScaledMetric(relativeTo: .largeTitle) private var badge: CGFloat = 68
+    @ScaledMetric(relativeTo: .body) private var issueIcon: CGFloat = 36
+    /// The report as a text file, written when the report shows, for Save full report.
+    @State private var reportURL: URL?
     @State private var unlockHelp: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    top
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                        let columns = typeSize.isAccessibilitySize ? 1 : 3
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                            ForEach(summary.tiles) { tile in
-                                CountTile(value: tile.value, label: tile.label, large: true)
+        // Done stays in the bar while the findings scroll.
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        top
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                            let columns = typeSize.isAccessibilitySize ? 1 : 3
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
+                                ForEach(summary.tiles) { tile in
+                                    CountTile(value: tile.value, label: tile.label, large: true)
+                                }
                             }
+                            issues
                         }
-                        issues
+                        .padding(EdgeInsets(top: 18, leading: 24, bottom: 18, trailing: 24))
                     }
-                    .padding(EdgeInsets(top: 18, leading: 24, bottom: 18, trailing: 24))
+                }
+                actions
+            }
+            .background(colors.surfaceRaised)
+            .navigationTitle(Text("Import report"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton("Done", action: onClose)
+                        .accessibilityIdentifier("report.close")
                 }
             }
-            actions
         }
-        .background(colors.surfaceRaised)
-        .sheet(item: $savedReport) { shared in
-            ShareSheet(items: shared.urls).ignoresSafeArea()
-        }
-        .alert(
+        .task { writeReport() }
+        .storeErrorAlert(store)
+        .inkAlert(
             Text("How to unlock"),
-            isPresented: Binding(get: { unlockHelp != nil }, set: { if !$0 { unlockHelp = nil } })
-        ) {
-            Button("OK", role: .cancel) { unlockHelp = nil }
-        } message: {
-            Text(verbatim: unlockHelp ?? "")
-        }
+            isPresented: Binding(get: { unlockHelp != nil }, set: { if !$0 { unlockHelp = nil } }),
+            message: Text(verbatim: unlockHelp ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
     }
 
     private func perform(_ action: ImportSummary.Action) {
@@ -916,9 +949,9 @@ struct ImportReportView: View {
     private var top: some View {
         VStack(spacing: 10) {
             Image(systemName: "checkmark")
-                .font(.system(size: 30, weight: .bold))
+                .font(.largeTitle.weight(.bold))
                 .foregroundStyle(colors.onAccent)
-                .frame(width: 68, height: 68)
+                .frame(width: badge, height: badge)
                 .background(Circle().fill(colors.accent))
                 .accessibilityHidden(true)
             Text(verbatim: summary.headline)
@@ -937,20 +970,6 @@ struct ImportReportView: View {
         .frame(maxWidth: .infinity)
         .background { DottedPaper(dot: colors.outline, spacing: 22) }
         .overlay(alignment: .bottom) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
-        .overlay(alignment: .topTrailing) {
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .background(Circle().fill(colors.surfaceRaised))
-                    .overlay(Circle().strokeBorder(colors.surfaceSunken))
-            }
-            .buttonStyle(.plain)
-            .padding(14)
-            .accessibilityLabel(Text("Close"))
-            .accessibilityIdentifier("report.close")
-        }
     }
 
     @ViewBuilder
@@ -971,7 +990,7 @@ struct ImportReportView: View {
                             Image(systemName: issue.icon)
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(colors.warning)
-                                .frame(width: 36, height: 36)
+                                .frame(width: issueIcon, height: issueIcon)
                                 .background(colors.warningContainer, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
@@ -986,16 +1005,15 @@ struct ImportReportView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityElement(children: .combine)
                             if let action = issue.action, let title = issue.actionTitle {
-                                Button { perform(action) } label: {
+                                InkTapArea { perform(action) } label: {
                                     Text(verbatim: title)
                                         .font(.footnote.weight(.semibold))
                                         .foregroundStyle(colors.onSurface)
                                         .padding(.horizontal, 12)
                                         .frame(minHeight: Tokens.Size.hitTarget)
                                         .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outlineStrong))
                                 }
-                                .buttonStyle(.plain)
                                 .fixedSize()
                                 .accessibilityIdentifier("report.finding.action.\(issue.id)")
                             }
@@ -1009,7 +1027,7 @@ struct ImportReportView: View {
                         .accessibilityIdentifier("report.finding.\(issue.id)")
                     }
                 }
-                .background(colors.warningContainer.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(colors.warningContainer, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.warningContainer))
             }
         }
@@ -1020,17 +1038,16 @@ struct ImportReportView: View {
             ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s3))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
         return layout {
-            Button(action: saveReport) {
-                Text("Save full report")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+            // The system's share sheet, from this button (a popover on iPad).
+            Group {
+                if let reportURL {
+                    ShareLink(item: reportURL) { saveLabel }
+                } else {
+                    saveLabel.opacity(0.5)
+                }
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("report.save")
-            Button {
+            InkTapArea {
                 store.folderRequest = summary.folder
                 onClose()
             } label: {
@@ -1040,20 +1057,30 @@ struct ImportReportView: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(colors.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("report.show")
         }
         .padding(EdgeInsets(top: 4, leading: 24, bottom: 22, trailing: 24))
         .background(colors.surfaceRaised)
     }
 
+    private var saveLabel: some View {
+        Text("Save full report")
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     /// The report as a text file, every issue with its entries.
-    private func saveReport() {
+    private func writeReport() {
+        guard reportURL == nil else { return }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(L10n.tr("Import report") + " " + summary.folderName + ".txt")
         do {
             try Data(summary.reportText.utf8).write(to: url)
-            savedReport = SharedFiles(urls: [url])
+            reportURL = url
         } catch {
             store.errorMessage = error.localizedDescription
         }
@@ -1061,6 +1088,24 @@ struct ImportReportView: View {
 }
 
 extension View {
+    /// A step's title in the import sheet's bar. The title keeps its
+    /// identifier (`import.title`) for the UI tests.
+    fileprivate func importTitle(_ title: Text) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    title
+                        .font(.headline)
+                        .lineLimit(1)
+                        // One line in the bar: a long press shows it large (Large Content Viewer).
+                        .largeToolbarLabel(title)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("import.title")
+                }
+            }
+    }
+
     /// The import sheet of flow 1, over the shell.
     func importSheet(_ store: LibraryStore) -> some View {
         modifier(ImportSheetModifier(store: store))
@@ -1076,14 +1121,6 @@ private struct ImportSheetModifier: ViewModifier {
                 .environment(store)
                 .inkThemed()
         }
-    }
-}
-
-/// The sheet's size in the design: 640 by 720 points where there is room
-/// (a page sheet on iPad), the usual sheet on iPhone.
-struct ImportSheetSizing: PresentationSizing {
-    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
-        ProposedViewSize(width: 640, height: 720)
     }
 }
 
@@ -1122,7 +1159,7 @@ struct HowToExportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    InkBarButton("Done") { dismiss() }
                         .accessibilityIdentifier("howTo.done")
                 }
             }

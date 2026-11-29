@@ -23,11 +23,11 @@ struct DiagnosticsView: View {
         let info = store.syncInfo
         List {
             Section {
-                Button {
+                InkButton(variant: .quiet) {
                     Task { await runTest() }
                 } label: {
                     HStack {
-                        Label("Test the connection", systemImage: "network")
+                        Label(test == .idle ? LocalizedStringKey("Test the connection") : LocalizedStringKey("Test again"), systemImage: "network")
                         Spacer()
                         if test == .running { ProgressView() }
                     }
@@ -55,11 +55,9 @@ struct DiagnosticsView: View {
                 SyncFactRow(title: L10n.tr("Status"), value: info.health.title)
                 SyncFactRow(title: L10n.tr("Server"), value: info.server ?? L10n.tr("None"))
                 SyncFactRow(title: L10n.tr("Last sync"), value: SyncTime.relative(info.lastSynced))
-                SyncFactRow(title: L10n.tr("Waiting to send"), value: "\(info.pending)")
+                SyncFactRow(title: L10n.tr("Waiting to send"), value: DiagnosticFacts.waiting(info.pending))
                 SyncFactRow(title: L10n.tr("Devices"), value: "\(info.deviceCount)")
-                if let message = info.message {
-                    SyncFactRow(title: L10n.tr("Last error"), value: message)
-                }
+                SyncFactRow(title: L10n.tr("Last error"), value: info.message ?? L10n.tr("None"))
             } header: {
                 Text("Connection")
             }
@@ -108,7 +106,20 @@ struct DiagnosticsView: View {
                 continue
             }
         }
-        test = .failed(L10n.tr("No answer from the server within 10 seconds."))
+        test = .failed(DiagnosticFacts.noAnswer)
+    }
+}
+
+/// The words of Diagnostics (flow 7, `diagnostics`, `diagnostics-failed`).
+enum DiagnosticFacts {
+    /// "Nothing" or "3 changes", as the status details say it.
+    static func waiting(_ pending: Int) -> String {
+        pending == 0 ? L10n.tr("Nothing") : L10n.tr("\(pending) changes")
+    }
+
+    /// The test's answer when the server stays quiet: what it may mean too.
+    static var noAnswer: String {
+        L10n.tr("No answer from the server within 10 seconds. It may be down or out of reach from this network.")
     }
 }
 

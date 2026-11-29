@@ -36,6 +36,8 @@ final class RecordingController {
     var asksToResume = false
     /// A message for whichever screen shows recording state.
     var notice: String?
+    /// The notice is "storage is almost full": its toast offers Free up space (A5-2).
+    var noticeOffersTrash = false
     private(set) var isStopping = false
     /// Paused by a call or another app, not by the person.
     private(set) var interrupted = false
@@ -46,6 +48,12 @@ final class RecordingController {
     @ObservationIgnored private var askedAt: UInt64 = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var lastSpaceCheck: CFTimeInterval = 0
+    /// AUD-25: the live transcript this recording feeds, for Ask during the recording.
+    @ObservationIgnored private var liveSpeech: SpeechLibraryBackend?
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+
+    /// True while this recording feeds the core's live transcript.
+    var feedsLiveTranscript: Bool { liveSpeech != nil }
 
     var isRecording: Bool { status != nil }
     var isPaused: Bool { status?.paused ?? false }
@@ -183,6 +191,7 @@ final class RecordingController {
         guard let library, let recorder, !isStopping else { return nil }
         isStopping = true
         timer?.invalidate()
+        stopLiveTranscript()
         recorder.finish()
         let result = await Task.detached { Result(catching: { try library.stopRecording() }) }.value
         endSession()
@@ -191,6 +200,7 @@ final class RecordingController {
     }
 
     private func endSession() {
+        stopLiveTranscript()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers = []
         timer?.invalidate()
@@ -202,6 +212,64 @@ final class RecordingController {
         asksToContinue = false
         asksToResume = false
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    // MARK: Live transcript (AUD-25)
+
+    /// Whether a notebook recording feeds the live transcript: while it records, Ask during the recording can be
+    /// shown (AI and its switch on), and Settings › Speech › Live transcript is on. A voice note holds the core's one
+    /// live transcript, so not while one records. Pure, for the tests.
+    static func wantsLiveTranscript(recording: Bool, askShown: Bool, liveSetting: Bool, voiceNoteRecording: Bool) -> Bool {
+        recording && askShown && liveSetting && !voiceNoteRecording
+    }
+
+    /// Starts or stops feeding the live transcript, as `wanted` says. Without a speech model the core refuses and
+    /// nothing is fed; Ask then says the live transcript is off.
+    @MainActor
+    func updateLiveTranscript(_ wanted: Bool, speech: SpeechLibraryBackend?) {
+        if wanted, let speech {
+            startLiveTranscript(speech)
+        } else {
+            stopLiveTranscript()
+        }
+    }
+
+    /// Hands the microphone's samples to the core and runs a live pass about once a second on a worker, as voice
+    /// notes do (VoiceNoteRecorder.startLive).
+    @MainActor
+    private func startLiveTranscript(_ speech: SpeechLibraryBackend) {
+        guard liveSpeech == nil, let recorder else { return }
+        let rate = UInt32(AudioRecorder.sampleRate)
+        guard (try? speech.startLiveTranscript(lang: SpeechSettings.shared.language, rate: rate)) != nil else { return }
+        liveSpeech = speech
+        recorder.onSamples = { samples in speech.pushLiveAudio(samples, rate: rate) }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        liveTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                let low = VoiceNoteRecorder.lowPower
+                let step = await Task.detached(priority: .utility) {
+                    speech.setLiveLowPower(low)
+                    return Result(catching: { try speech.stepLiveTranscript() })
+                }.value
+                guard let self, self.liveTask != nil, !Task.isCancelled else { return }
+                if case .failure = step {
+                    // The model did not load: no live transcript for this recording.
+                    self.stopLiveTranscript()
+                    return
+                }
+            }
+        }
+    }
+
+    private func stopLiveTranscript() {
+        liveTask?.cancel()
+        liveTask = nil
+        recorder?.onSamples = nil
+        if let speech = liveSpeech {
+            liveSpeech = nil
+            speech.stopLiveTranscript()
+        }
     }
 
     // MARK: Clock
@@ -230,7 +298,10 @@ final class RecordingController {
         if now - lastSpaceCheck > 30 {
             lastSpaceCheck = now
             if Self.freeSpace < Self.stopBelow {
-                notice = AudioL10n.tr("Storage is almost full, so the recording stopped. Everything up to now is saved.")
+                noticeOffersTrash = true
+                notice = AudioL10n.format(
+                    "Storage is almost full, so the recording stopped. Everything up to now is saved (%@).", AudioTime.clock(status.elapsedMs)
+                )
                 Task { @MainActor in _ = await self.stopAndKeep() }
             }
         }

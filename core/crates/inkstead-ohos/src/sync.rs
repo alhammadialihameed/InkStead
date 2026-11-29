@@ -399,7 +399,22 @@ impl InkLibrary {
 
     #[napi]
     pub fn resume(&self) -> Result<()> {
-        self.inner.resume().map_err(to_js_error)
+        self.inner.resume().map_err(to_js_error)?;
+        // Keys that could not be read at the open (the device was still locked) may be readable now.
+        self.inner.retry_sync_if_unavailable().map_err(to_js_error)
+    }
+
+    /// Set up to sync, but this device's keys are gone from the keystore (it was reset): Sync settings offers the
+    /// recovery code (ADR 0002). New keys are never made.
+    #[napi]
+    pub fn sync_secrets_missing(&self) -> bool {
+        self.inner.sync_secrets_missing()
+    }
+
+    /// Set up to sync, but the keys cannot be read until the device is unlocked: sync starts at the next `resume`.
+    #[napi]
+    pub fn sync_secrets_unavailable(&self) -> bool {
+        self.inner.sync_secrets_unavailable()
     }
 
     #[napi]

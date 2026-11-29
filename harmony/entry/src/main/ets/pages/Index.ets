@@ -10,9 +10,11 @@ import { Handoff, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.
 import { AppSettings } from '../common/AppSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { phoneNotesBack } from '../common/Destinations';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { FirstRunEnd, FirstRunView } from '../components/FirstRunView';
 import { SyncPick } from '../sync/SyncChoice';
+import { LibraryOverlays } from '../components/LibraryView';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
@@ -39,6 +41,7 @@ import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
@@ -60,7 +63,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
-import { ComfortTintLayer, inkDialog, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { CrashCenter } from '../crash/CrashCenter';
 import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
@@ -82,10 +85,14 @@ const BACKUP_DELAY_MS = 3000;
 /** How long a second back swipe in a notebook or reader goes back (P7), and the toast shows. */
 const SECOND_BACK_SWIPE_MS: number = 2000;
 
-@Entry
+/** The main window's own storage (EntryAbility): its breakpoint. */
+const windowStorage: LocalStorage = LocalStorage.getShared();
+
+@Entry(windowStorage)
 @Component
 struct Index {
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** M9: the eye comfort overlay, '#AARRGGBB'. */
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
@@ -128,6 +135,10 @@ struct Index {
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
+  /** Flow 4 P5: a reader's Look up › Search my notes: Search opens with the words. */
+  @StorageProp('inkstead.searchFor') @Watch('onSearchFor') searchFor: string = '';
+  /** Flow 1 `folder-lost`: the library's Grant access again opens the library's place. */
+  @StorageProp('inkstead.openLocation') @Watch('onOpenLocation') openLocationTick: number = 0;
   /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
   @State encSheet: boolean = false;
   @State encMode: EncryptionSheetMode = 'setup';
@@ -199,6 +210,11 @@ struct Index {
     if (SpeechCenter.repair(getContext(this), appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.voice_repaired'));
     }
+    // AUD-25: questions asked during a recording whose transcript was made while the app was away.
+    const launchContext = getContext(this);
+    StartupGate.later('launch: recording questions', () => {
+      PendingQuestionsCenter.catchUp(launchContext, appLibrary(launchContext));
+    });
     // M8: the picked folder could not be opened; the library on this tablet stands in.
     if (libraryFolderUnreachable()) {
       this.toast($r('app.string.loc_lost'));
@@ -355,7 +371,7 @@ struct Index {
       const now = Date.now();
       if (immersive && now - this.backSwipeAt > SECOND_BACK_SWIPE_MS) {
         this.backSwipeAt = now;
-        promptAction.showToast({ message: $r('app.string.back_swipe_again'), duration: SECOND_BACK_SWIPE_MS });
+        inkToast({ message: $r('app.string.back_swipe_again'), duration: SECOND_BACK_SWIPE_MS });
         return true;
       }
       this.backSwipeAt = 0;
@@ -401,8 +417,22 @@ struct Index {
       }
       return true;
     }
+    // A sheet, picker or prompt over the library closes before the folder under it moves.
+    if (LibraryOverlays.closeTop()) {
+      return true;
+    }
     if (this.place === 'tags' && this.selectedTag.length > 0) {
       this.selectedTag = '';
+      return true;
+    }
+    if (!Breakpoints.libraryHasSidebar(this.breakpoint)) {
+      // Phone (flow 1 `library-phone`): back to the Notes home, through the folders' parents.
+      const back = phoneNotesBack(this.place, this.folderPath);
+      if (back === undefined) {
+        return false;
+      }
+      this.place = back[0];
+      this.folderPath = back[1];
       return true;
     }
     if (this.place !== 'allNotes') {
@@ -783,6 +813,10 @@ struct Index {
           this.selectedTag = tag;
           this.place = 'tags';
         },
+        onOpenStudy: () => {
+          this.showWorkspace = false;
+          this.place = 'study';
+        },
         onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to)),
         // M9: like Android's "Open in new window", the tab moves to a window of its own.
         onNewWindow: WindowCenter.canOpen() ? (i: number) => this.moveToWindow(i) : undefined
@@ -941,16 +975,39 @@ struct Index {
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
           this.showSwitcher = true;
-        }
+        },
+        onOpenLibraries: () => {
+          this.syncPage = 'libraries';
+          this.showSync = true;
+        },
+        onOpenSync: () => this.openSync()
       })
     }
+  }
+
+  onSearchFor(): void {
+    if (this.searchFor.length === 0) {
+      return;
+    }
+    this.closeEditors();
+    this.folderPath = '';
+    this.place = 'search';
+  }
+
+  onOpenLocation(): void {
+    this.showLocation = true;
+  }
+
+  /** The library's first screen: All notes beside the side bar, the Notes home on a phone (flow 1 `library-phone`). */
+  private libraryRoot(): string {
+    return Breakpoints.libraryHasSidebar(this.breakpoint) ? 'allNotes' : 'notes';
   }
 
   /** The first run ended: the library opens, with the page the person picked on top. */
   private finishFirstRun(end: FirstRunEnd): void {
     DeviceSettings.setOnboardingCompleted(true);
     this.showFirstRun = false;
-    this.place = 'allNotes';
+    this.place = this.libraryRoot();
     this.folderPath = '';
     if (end === 'folder') {
       this.showLocation = true;
@@ -977,7 +1034,7 @@ struct Index {
     this.showWorkspace = false;
     this.folderPath = '';
     this.selectedTag = '';
-    this.place = 'allNotes';
+    this.place = this.libraryRoot();
     this.showSync = false;
     this.showBackup = false;
     this.showEncryption = false;
@@ -1390,7 +1447,7 @@ struct Index {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

@@ -53,7 +53,7 @@ import {
   stubMarkdownBlocks,
   svgEmbedTarget
 } from '../main/ets/markdown/BlockModel';
-import { BUILTIN_CALLOUTS, parseCustomCallouts, resolveCallout, withAlpha } from '../main/ets/markdown/Callouts';
+import { BUILTIN_CALLOUTS, parseCustomCallouts, resolveCallout } from '../main/ets/markdown/Callouts';
 import { stubHighlight } from '../main/ets/markdown/CodeStyle';
 import { diffText, lineBounds, lineOfOffset } from '../main/ets/knowledge/TextEdits';
 import { codeHtml, inlineMathHtml } from '../main/ets/markdown/BlocksHtml';
@@ -267,7 +267,6 @@ export default function knowledgeTest() {
       expect(resolveCallout('note|yellow', BUILTIN_CALLOUTS).color).assertEqual('#C9A100');
       const custom = parseCustomCallouts('[{"name":"Recipe","icon":"list","color":"#112233","aliases":["dish"]}]');
       expect(resolveCallout('dish', custom.concat(BUILTIN_CALLOUTS)).type.name).assertEqual('recipe');
-      expect(withAlpha('#027AFF', 0.1)).assertEqual('#1A027AFF');
     });
 
     it('readsPandocColumns', 0, () => {

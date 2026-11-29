@@ -45,14 +45,19 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
 /** "Nederlands", "English" in the UI language; "Detect automatically" for `auto`. */
 @Composable
-fun languageName(code: String): String =
-    if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
-    else java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+fun languageName(code: String): String {
+    val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    return     if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
+    else java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
+}
 
 /** This device's memory in MB, for the model list. */
 fun deviceRamMb(context: Context): Long {
@@ -76,6 +81,7 @@ internal fun onMeteredNetwork(context: Context): Boolean {
 @Composable
 fun SpeechSettingsSection(lib: SpeechLibrary?) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { SpeechPrefs(context) }
@@ -95,16 +101,19 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         Note(stringResource(R.string.speech_voice_footer))
     }
     Group(stringResource(R.string.speech_settings_transcription)) {
+        // R2: Ask (a snackbar offers Transcribe), Always or Never; "While charging" belongs to Always.
         Choices(
-            R.string.speech_set_when,
+            R.string.speech_set_after_stop,
             listOf(
-                TranscribeWhen.Now.key to stringResource(R.string.speech_when_now),
-                TranscribeWhen.Charging.key to stringResource(R.string.speech_when_charging),
-                TranscribeWhen.Manual.key to stringResource(R.string.speech_when_manual),
+                AfterStop.Ask.key to stringResource(R.string.speech_after_ask),
+                AfterStop.Always.key to stringResource(R.string.speech_after_always),
+                AfterStop.Never.key to stringResource(R.string.speech_after_never),
             ),
-            s.whenToRun.key,
-        ) { set(s.copy(whenToRun = TranscribeWhen.of(it))) }
-        Toggle(R.string.speech_set_after_recording, s.afterRecording) { set(s.copy(afterRecording = it)) }
+            s.afterStop.key,
+        ) { set(s.copy(afterStop = AfterStop.of(it) ?: AfterStop.Ask)) }
+        if (s.afterStop == AfterStop.Always) {
+            Toggle(R.string.speech_set_while_charging, s.whileCharging) { set(s.copy(whileCharging = it)) }
+        }
         Choices(R.string.speech_set_language, SpeechSettings.languages.map { it to languageName(it) }, s.language) { set(s.copy(language = it)) }
         Toggle(R.string.speech_set_translate, s.translate) { set(s.copy(translate = it)) }
         Toggle(R.string.speech_set_vocabulary, s.vocabulary) { set(s.copy(vocabulary = it)) }
@@ -138,13 +147,13 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         if (!SpeechErrors.isMissingList(e.message)) return SpeechErrors.clean(e.message)
         val again = withContext(Dispatchers.IO) { runCatching { lib.refreshSpeechManifest(null) } }
         return when (SpeechErrors.modelList(again.exceptionOrNull()?.message)) {
-            SpeechErrors.ModelList.NotOnline -> context.getString(R.string.speech_list_not_online)
-            SpeechErrors.ModelList.Unreachable -> context.getString(R.string.speech_list_unreachable)
+            SpeechErrors.ModelList.NotOnline -> uiResources.getString(R.string.speech_list_not_online)
+            SpeechErrors.ModelList.Unreachable -> uiResources.getString(R.string.speech_list_unreachable)
         }
     }
     fun download(m: SpeechModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.sizeMb * 1_000_000L, ModelDownloadState.Downloading, ""))
@@ -182,15 +191,15 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeechModel(m.id) } }
                             if (s.model == m.id) set(s.copy(model = ""))
                             reload()
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { download(m) }, enabled = m.fits, modifier = Modifier.testTag("speechDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { download(m) }, style = InkButtonStyle.Quiet, enabled = m.fits, modifier = Modifier.testTag("speechDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -206,7 +215,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     LaunchedEffect(lib, models) { reloadSpeakers() }
     fun downloadSpeaker(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
@@ -237,15 +246,15 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeakerModel(m.id) } }
                             reloadSpeakers()
                             if (speakerModels.none { it.installed }) set(s.copy(speakers = false))
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { downloadSpeaker(m) }, enabled = m.available, modifier = Modifier.testTag("speakerDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { downloadSpeaker(m) }, style = InkButtonStyle.Quiet, enabled = m.available, modifier = Modifier.testTag("speakerDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -261,7 +270,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     LaunchedEffect(lib, models) { reloadMath() }
     fun downloadMath(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
@@ -290,14 +299,14 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteMathModel(m.id) } }
                             reloadMath()
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { downloadMath(m) }, enabled = m.available, modifier = Modifier.testTag("mathDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { downloadMath(m) }, style = InkButtonStyle.Quiet, enabled = m.available, modifier = Modifier.testTag("mathDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -318,7 +327,7 @@ private fun speakerDetail(context: Context, m: SpeakerModel): String = buildList
 }.joinToString(" · ")
 
 @Composable
-private fun tierLabel(m: SpeechModel): String = stringResource(
+internal fun tierLabel(m: SpeechModel): String = stringResource(
     when (m.tier) {
         SpeechModelTier.VeryFast -> R.string.speech_tier_very_fast
         SpeechModelTier.Fast -> R.string.speech_tier_fast
@@ -365,18 +374,13 @@ private fun Note(text: String) {
 @Composable
 private fun Toggle(label: Int, value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag("speechSetting-$label"),
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
-    }
+    InkSwitchRow(
+        title = stringResource(label),
+        checked = value,
+        onCheckedChange = onChange,
+        enabled = enabled,
+        modifier = Modifier.testTag("speechSetting-$label"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 

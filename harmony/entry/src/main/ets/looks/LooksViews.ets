@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Radius, ThemeColors } from '../design/Tokens';
+import { FontWeights, Ink, Radius, ThemeColors, TypeSize } from '../design/Tokens';
 import { builtinCovers, notebookCoverPicture } from './LooksBridge';
 import {
   builtinCoverColor,
@@ -14,9 +15,10 @@ import {
   COVER_TILE_PX,
   coverKey,
   folderColorHex,
-  ON_COLOR,
+  onSwatch,
   smallIconTint
 } from './LooksModel';
+import { inkPanelShadow } from 'inkdesign';
 
 // M9 pieces drawn in several places: the folder art of a tile, the small icon of list rows and
 // pickers, a notebook's cover picture, and the pin badge.
@@ -184,7 +186,7 @@ export struct FolderArt {
         if (symbolResource(this.symbol) !== undefined) {
           SymbolGlyph(symbolResource(this.symbol))
             .fontSize(this.artSize * 0.4)
-            .fontColor([ON_COLOR])
+            .fontColor([onSwatch(this.tint() ?? this.c().outlineStrong)])
             .margin({ top: this.artSize * 0.1 })
         }
       }
@@ -211,7 +213,7 @@ export struct ItemGlyph {
   @Prop item: LibraryItem = {
     path: '', name: '', kind: 'note', parent: '', modifiedMs: 0, createdMs: 0, size: 0, childCount: 0
   };
-  @Prop fallback: string = '#000000';
+  @Prop fallback: string = Ink.inkBlack;
   @Prop glyphSize: number = 24;
 
   build() {
@@ -290,19 +292,40 @@ export struct NotebookCover {
 export struct PinBadge {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop badgeSize: number = 24;
+  /** The pin and the word "Pinned" (status as icon and words, flow 1 tile); the pin alone where space is short. */
+  @Prop withWord: boolean = false;
 
   build() {
-    Stack() {
-      SymbolGlyph($r('sys.symbol.pin_fill'))
-        .fontSize(this.badgeSize * 0.6)
-        .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+    if (this.withWord) {
+      Row({ space: 2 }) {
+        SymbolGlyph($r('sys.symbol.pin_fill'))
+          .fontSize(this.badgeSize * 0.5)
+          .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+        Text($r('app.string.lib4_pinned_badge'))
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.caption)
+          .fontColor(inkColors(this.colorMode).onSurface)
+          .maxLines(1)
+      }
+      .height(this.badgeSize)
+      .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(8) })
+      .borderRadius(this.badgeSize / 2)
+      .backgroundColor(inkColors(this.colorMode).surfaceRaised)
+      .shadow(inkPanelShadow(false, 4))
+      .accessibilityGroup(true)
+    } else {
+      Stack() {
+        SymbolGlyph($r('sys.symbol.pin_fill'))
+          .fontSize(this.badgeSize * 0.6)
+          .fontColor([inkColors(this.colorMode).onSurfaceMuted])
+      }
+      .width(this.badgeSize)
+      .height(this.badgeSize)
+      .borderRadius(this.badgeSize / 2)
+      .backgroundColor(inkColors(this.colorMode).surfaceRaised)
+      .shadow(inkPanelShadow(false, 4))
+      .accessibilityText($r('app.string.pinned'))
     }
-    .width(this.badgeSize)
-    .height(this.badgeSize)
-    .borderRadius(this.badgeSize / 2)
-    .backgroundColor(inkColors(this.colorMode).surfaceRaised)
-    .shadow({ radius: 4, color: '#26000000', offsetY: 1 })
-    .accessibilityText($r('app.string.pinned'))
   }
 }
 

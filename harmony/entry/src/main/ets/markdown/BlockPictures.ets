@@ -5,7 +5,7 @@ import { InkIcon } from '../components/InkIcon';
 import { ReadingFont } from '../design/ReadingFont';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
-import { withAlpha } from './Callouts';
+import { solidMix } from '../design/ColorMix';
 
 // What a rich block looks like in the live view when the caret is elsewhere (MD-16, MD-17,
 // MD-18, MD-19). These builders are drawn once into a bitmap (componentSnapshot) that the editor
@@ -35,7 +35,7 @@ export class BlockPictureData {
   title: string = '';
   /** Callout: icon path and '#RRGGBB'. */
   icon: string = '';
-  color: string = '#027AFF';
+  color: string = '#027AFF'; // ink-content: a callout's default color, part of the note's Markdown
   /** -1 folded, 0 not foldable, 1 open. */
   fold: number = 0;
   lines: PictureLine[] = [];
@@ -104,7 +104,7 @@ export function calloutPicture(d: BlockPictureData) {
   }
   .width(d.width)
   .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-  .backgroundColor(withAlpha(d.color, 0.1))
+  .backgroundColor(solidMix(d.color, d.colors.surface, 0.1))
   .borderRadius(Radius.m)
   .border({ width: { start: LengthMetrics.vp(3) }, color: { start: d.color } })
   .direction(Direction.Auto)

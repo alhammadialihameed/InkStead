@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Button: a labeled action in five variants."""
+"""Button: a labeled action in six variants."""
 
 from ._common import classes, t
 
@@ -13,9 +13,10 @@ font:600 var(--fs,17px)/1.2 var(--ui);white-space:nowrap;transition:transform .1
 box-shadow:inset 0 0 0 1px var(--e-button-secondary-edge)}
 .btn.quiet{background:none;color:var(--e-button-quiet-label)}
 .btn.danger{background:var(--e-button-danger-fill);color:var(--e-button-danger-label)}
+.btn.quiet-danger{background:none;color:var(--e-button-quiet-danger-label)}
 .btn.icon{background:none;color:var(--e-button-icon);padding:0!important;width:44px;min-width:44px}
 .btn.dis{background:var(--e-button-disabled-fill);color:var(--e-button-disabled-label);box-shadow:none;cursor:default}
-.btn.quiet.dis,.btn.icon.dis{background:none}
+.btn.quiet.dis,.btn.icon.dis,.btn.quiet-danger.dis{background:none}
 .btn.secondary.dis{box-shadow:inset 0 0 0 1px var(--e-button-disabled-edge)}
 .btn.focused{outline:2px solid var(--e-button-focus);outline-offset:2px}
 .btn svg{width:22px;height:22px}
@@ -36,15 +37,20 @@ box-shadow:inset 0 0 0 1px var(--e-button-secondary-edge)}
 MORE = ('<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.75"/>'
         '<circle cx="12" cy="12" r="1.75"/><circle cx="18.5" cy="12" r="1.75"/></g></svg>')
 
-LABELS = {"primary": "Import PDF", "secondary": "Choose folder", "quiet": "Cancel", "danger": "Delete", "icon": "More"}
+LABELS = {"primary": "Import PDF", "secondary": "Choose folder", "quiet": "Cancel", "danger": "Delete",
+          "quiet-danger": "Remove", "icon": "More"}
 
 VARIANT_STATES = [
-    ("primary", "Primary"), ("secondary", "Secondary"), ("quiet", "Quiet"), ("danger", "Danger"), ("icon", "Icon"),
+    ("primary", "Primary"), ("secondary", "Secondary"), ("quiet", "Quiet"), ("danger", "Danger"),
+    ("quiet-danger", "Quiet danger"), ("icon", "Icon"),
 ]
 
 
 def draw(state: str, platform: str = "apple", rtl: bool = False) -> str:
-    variant, _, mod = state.partition("-")
+    if state.startswith("quiet-danger"):
+        variant, mod = "quiet-danger", state[len("quiet-danger-"):]
+    else:
+        variant, _, mod = state.partition("-")
     cls = classes("btn", variant, f"p-{platform}", mod == "pressed" and "pressed", mod == "hover" and "hover",
                   mod == "focused" and "focused", mod == "disabled" and "dis")
     label = t(LABELS[variant], rtl)

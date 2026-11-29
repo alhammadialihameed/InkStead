@@ -13,6 +13,7 @@ import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /**
  * One tab's item in a pane or the floating window: the notebook editor, the Markdown editor, the
@@ -27,6 +28,8 @@ export struct TabPane {
   @Prop page: string = '';
   /** The line of a note to start at (from search); -1 for the saved place. */
   @Prop line: number = -1;
+  /** The pane's own breakpoint (split view, floating window); '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   /** The editor's close or back button: its tab closes. */
   onClose: () => void = () => {
   };
@@ -34,6 +37,9 @@ export struct TabPane {
   onOpenPath: (path: string, pageId: string, line: number) => void = () => {
   };
   onOpenTag: (tag: string) => void = () => {
+  };
+  /** Study now from a notebook's Make cards from this note: the library's Study place. */
+  onOpenStudy: () => void = () => {
   };
   /** The note was renamed or moved: its tab follows. */
   onRenamed: (path: string) => void = () => {
@@ -64,24 +70,30 @@ export struct TabPane {
           notebookId: this.item.notebookId ?? '',
           notebookPath: this.path,
           initialPageId: this.page,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
+          onOpenStudy: () => this.onOpenStudy(),
           onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
         })
       } else if (this.item.kind === 'note') {
         MarkdownEditor({
           notePath: this.path,
           initialLine: this.line,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
           onOpenNote: (path: string, line: number) => this.onOpenPath(path, '', line),
           onOpenTag: (tag: string) => this.onOpenTag(tag),
+          onOpenStudy: () => this.onOpenStudy(),
           onRenamed: (path: string) => this.onRenamed(path)
         })
       } else if (isDocPath(this.path)) {
         DocumentView({
           docPath: this.path,
           initialPage: this.page.length > 0 && Number.isFinite(Number(this.page)) ? Number(this.page) : -1,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
-          onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
+          onOpenNote: (path: string) => this.onOpenPath(path, '', -1),
+          onOpenStudy: () => this.onOpenStudy()
         })
       } else {
         this.message($r('app.string.cannot_open_file'), false)
@@ -116,10 +128,11 @@ export struct TabPane {
         .fontColor(this.c().onSurfaceMuted)
         .textAlign(TextAlign.Center)
       if (unlock) {
-        Button($r('app.string.tabs_unlock'))
-          .fontSize(TypeSize.callout)
-          .id('tabUnlock')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.tabs_unlock'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'tabUnlock',
+          onTap: () => {
             const item = this.item;
             // M9: a locked notebook asks for the face, finger or PIN (or the password while locked).
             if (item !== undefined && item.locked === true) {
@@ -134,13 +147,14 @@ export struct TabPane {
             EncryptionCenter.ask('unlock', 'encrypt', () => {
               this.locked = false;
             });
-          })
+          }
+        })
       }
-      Button($r('app.string.tabs_close'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.onClose())
+      InkButton({
+        label: $r('app.string.tabs_close'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onClose()
+      })
     }
     .width('100%')
     .height('100%')

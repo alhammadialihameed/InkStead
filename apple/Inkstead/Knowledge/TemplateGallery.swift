@@ -222,11 +222,12 @@ struct TemplateGallerySheet: View {
         }
         .background(colors.surfaceRaised)
         .presentationSizing(TemplateGallerySizing())
-        .alert(Text(k: "This template can't be used"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button(role: .cancel) {} label: { Text(k: "OK") }
-        } message: {
-            Text(verbatim: failure ?? "")
-        }
+        .inkAlert(
+            Text(k: "This template can't be used"),
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+            message: Text(verbatim: failure ?? ""),
+            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+        )
         .task {
             templates = (try? library.knowledge?.templates()) ?? []
             var read: [String: String] = [:]
@@ -258,16 +259,15 @@ struct TemplateGallerySheet: View {
             Text(verbatim: folderLine)
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: 0)
-            Button { dismiss() } label: {
+            InkTapArea { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(k: "Close"))
             .accessibilityIdentifier("template.close")
         }
@@ -291,32 +291,14 @@ struct TemplateGallerySheet: View {
 
     private var footer: some View {
         let buttons = HStack(spacing: Tokens.Spacing.s3) {
-            Button { dismiss() } label: {
-                Text(k: "Cancel")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 48)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            InkButton(variant: .secondary) { dismiss() } label: { Text(k: "Cancel") }
+                .accessibilityIdentifier("template.cancel")
+            InkButton(variant: .primary, action: use) {
+                if asking.isEmpty { Text(k: "Use template") } else { Text(k: "Create note") }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("template.cancel")
-            Button(action: use) {
-                Group {
-                    if asking.isEmpty { Text(k: "Use template") } else { Text(k: "Create note") }
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(colors.onAccent)
-                .padding(.horizontal, Tokens.Spacing.s6)
-                .frame(minHeight: 48)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accent))
-            }
-            .buttonStyle(.plain)
             .accessibilityIdentifier(asking.isEmpty ? "template.use" : "template.continue")
         }
-        let toggle = Toggle(isOn: isDefault) { Text(k: "Use as the default for this folder").font(.subheadline) }
-            .toggleStyle(.inkSwitch)
+        let toggle = InkToggle(isOn: isDefault, kind: .switch) { Text(k: "Use as the default for this folder").font(.subheadline) }
             .fixedSize()
             .accessibilityIdentifier("template.default")
         return ViewThatFits(in: .horizontal) {
@@ -375,7 +357,7 @@ struct TemplateGallerySheet: View {
 
     private func chipButton(_ item: String?, title: String) -> some View {
         let on = chip == item
-        return Button {
+        return InkTapArea {
             chip = item
             if let item, !selected.isEmpty, !TemplateGallery.matches(selected, chip: item, folder: templatesFolder) {
                 selected = templates.first { TemplateGallery.matches($0.path, chip: item, folder: templatesFolder) }?.path ?? ""
@@ -386,19 +368,18 @@ struct TemplateGallerySheet: View {
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
                 .padding(.horizontal, 9)
                 .frame(minHeight: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? colors.accentContainer : colors.surfaceRaised))
+                .inkSelected(on, in: RoundedRectangle(cornerRadius: 7, style: .continuous), unselectedFill: colors.surfaceRaised)
                 .overlay {
-                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
+                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
                 }
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("template.category")
     }
 
     private func card(path: String, name: String, line: String) -> some View {
         let on = selected == path
-        return Button {
+        return InkTapArea {
             selected = path
             asking = []
             answers = [:]
@@ -417,26 +398,25 @@ struct TemplateGallerySheet: View {
                 .frame(height: 144)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2.5 : 1)
+                        .strokeBorder(on ? colors.accent : colors.outlineStrong, lineWidth: on ? 2.5 : 1)
                 }
                 .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 8, y: 6)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(wrappingAtLargeSizes: 2)
                     if !line.isEmpty {
                         Text(verbatim: line)
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(2)
+                            .lineLimit(wrappingAtLargeSizes: 2)
                     }
                 }
                 .multilineTextAlignment(.leading)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("template.card.\(path.isEmpty ? "Blank" : name)")
@@ -524,7 +504,7 @@ struct TemplateGallerySheet: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline.opacity(0.7), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
         // Markdown reads left to right, also in Arabic.
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .combine)
@@ -535,19 +515,18 @@ struct TemplateGallerySheet: View {
     private var questions: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             ForEach(asking) { prompt in
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                    Text(verbatim: prompt.question).font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurface)
-                    if prompt.options.isEmpty {
-                        TextField(text: binding(prompt.key)) { Text(verbatim: prompt.question) }
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit(use)
-                    } else {
-                        Picker(selection: binding(prompt.key)) {
+                if prompt.options.isEmpty {
+                    // The Text field draws the question as its label above the field.
+                    InkTextField(Text(verbatim: prompt.question), text: binding(prompt.key))
+                        .onSubmit(use)
+                } else {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        Text(verbatim: prompt.question).font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurface)
+                        InkPicker(selection: binding(prompt.key), kind: .menu) {
                             ForEach(prompt.options, id: \.self) { Text(verbatim: $0).tag($0) }
                         } label: {
                             Text(verbatim: prompt.question)
                         }
-                        .pickerStyle(.menu)
                     }
                 }
             }
@@ -609,20 +588,20 @@ private struct TemplateSketch: View {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     switch line {
                     case .title(let f):
-                        RoundedRectangle(cornerRadius: 2).fill(colors.onSurface.opacity(0.8)).frame(width: w * f, height: 7).padding(.bottom, 1)
+                        RoundedRectangle(cornerRadius: 2).fill(colors.onSurface).frame(width: w * f, height: 7).padding(.bottom, 1)
                     case .properties(let f):
                         RoundedRectangle(cornerRadius: 2).fill(colors.accentContainer).frame(width: w * f, height: 5)
                     case .heading(let f):
-                        RoundedRectangle(cornerRadius: 2).fill(colors.onSurface.opacity(0.55)).frame(width: w * f, height: 5)
+                        RoundedRectangle(cornerRadius: 2).fill(colors.onSurfaceMuted).frame(width: w * f, height: 5)
                     case .task(let f):
                         HStack(spacing: 4) {
                             RoundedRectangle(cornerRadius: 2).strokeBorder(colors.outlineStrong, lineWidth: 1.2).frame(width: 6, height: 6)
                             RoundedRectangle(cornerRadius: 2).fill(colors.outline).frame(width: w * f, height: 4)
                         }
                     case .block:
-                        RoundedRectangle(cornerRadius: 4).fill(colors.accentContainer.opacity(0.5)).frame(height: 16)
+                        RoundedRectangle(cornerRadius: 4).fill(colors.accentContainer).frame(height: 16)
                     case .text(let f):
-                        RoundedRectangle(cornerRadius: 2).fill(colors.outline.opacity(0.8)).frame(width: w * f, height: 4)
+                        RoundedRectangle(cornerRadius: 2).fill(colors.outline).frame(width: w * f, height: 4)
                     }
                 }
             }

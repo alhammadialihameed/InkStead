@@ -178,18 +178,21 @@ private struct NoteCard: View {
                     if entry.encrypted {
                         // No preview: the text stays encrypted (SYN-23).
                         Label(EL.tr("Encrypted"), systemImage: "lock.fill")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
+                    // The page's first lines drawn small, as a picture of the page (HIG: 11 pt is the smallest text):
+                    // art, not text to read, so VoiceOver skips them; the name says what the card is.
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line)
                             .font(.system(size: 10))
                             .foregroundStyle(colors.onSurfaceMuted)
                             .lineLimit(3)
+                            .accessibilityHidden(true)
                     }
                     if !tags.isEmpty {
                         Text(verbatim: tags.joined(separator: " "))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.accent)
                             .lineLimit(wrappingAtLargeSizes: 1)
                     }
@@ -243,7 +246,7 @@ private struct CoverLabel: View {
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, Tokens.Spacing.s2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(Color.white.opacity(0.92)))
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(Color.white.opacity(0.92))) // ink-content: the label sits on the page's white paper, under the page's black ink
             .padding(.leading, Tokens.Spacing.s6)
             .padding(.trailing, Tokens.Spacing.s4)
             .padding(.top, Tokens.Spacing.s6)
@@ -317,7 +320,8 @@ private struct SamplePageArt: View {
     /// "#RRGGBB" as a color; the ink black without one.
     private static func color(_ hex: String?) -> UIColor {
         guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return .black }
-        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, // ink-content: a text color the page preview itself stores
+                        green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     /// The `<text>` elements of a page preview, with their place, size and face.
@@ -361,7 +365,7 @@ private struct FileArt: View {
                 } else {
                     Image(systemName: entry.isImage ? "photo" : "doc")
                         .font(.system(size: 36))
-                        .foregroundStyle(colors.onSurfaceMuted.opacity(0.6))
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -459,7 +463,7 @@ struct EntryRow: View {
         }
         .frame(minHeight: Tokens.Size.hitTarget)
         .contentShape(Rectangle())
-        .background(isDropTarget ? colors.accentContainer.opacity(0.6) : Color.clear)
+        .background(isDropTarget ? colors.accentContainer : Color.clear)
         .accessibilityElement(children: .combine)
     }
 
@@ -518,7 +522,8 @@ struct RecentTile: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(width: min(max(width, 236), 440))
+        // Never wider than most of the shelf: at the accessibility sizes a 440 pt tile was wider than an iPhone.
+        .containerRelativeFrame(.horizontal) { length, _ in min(max(width, 236), 440, length * 0.85) }
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised)
         )
@@ -566,14 +571,16 @@ struct ToastBar: View {
             Text(verbatim: toast.message)
                 .font(.subheadline)
             if let title = toast.actionTitle, let action = toast.action {
-                Button {
+                InkTapArea {
                     action()
                     onDismiss()
                 } label: {
                     Text(verbatim: title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(ToastTokens.action(colors))
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accentContainer)
                 .accessibilityIdentifier("toast.action")
             }
         }
@@ -600,7 +607,11 @@ private struct LibraryToastHost: View {
                 .task(id: toast.id) {
                     // Several screens can host the toast (each tab, an editor);
                     // one that goes away cancels its wait and leaves the toast.
-                    guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+                    // A plain toast 4 s, one with Undo or Reopen 10 s (flow 13), then as long as the pen is down.
+                    let hold = InkToast.hold(hasAction: toast.action != nil)
+                    guard (try? await Task.sleep(for: .seconds(hold))) != nil else { return }
+                    await InkMotion.penLifted()
+                    guard !Task.isCancelled else { return }
                     if store.toast?.id == toast.id {
                         withInkExit(Tokens.Motion.toast) { store.toast = nil }
                     }
@@ -615,6 +626,7 @@ extension View {
     func libraryToast(_ store: LibraryStore) -> some View {
         overlay(alignment: .bottom) {
             LibraryToastHost(store: store)
+                .clearOfFold()
         }
     }
 }

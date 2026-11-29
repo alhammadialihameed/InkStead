@@ -523,6 +523,9 @@ export class ButtonTokens {
   static dangerLabel(c: ThemeColors): string {
     return c.onDanger;
   }
+  static quietDangerLabel(c: ThemeColors): string {
+    return c.danger;
+  }
   static icon(c: ThemeColors): string {
     return c.onSurface;
   }
@@ -2652,7 +2655,7 @@ export class LiveActivityTokens {
 /** Live math answer (group 5). */
 export class LiveMathAnswerTokens {
   static answer(c: ThemeColors): string {
-    return c.lasso;
+    return c.answerInk;
   }
   static ring(c: ThemeColors): string {
     return c.lasso;

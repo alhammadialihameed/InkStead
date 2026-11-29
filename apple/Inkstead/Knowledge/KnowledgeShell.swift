@@ -80,7 +80,7 @@ struct SavedTaskViewRows: View {
         ForEach(KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)) { view in
             let place = KnowledgePlace.savedView(view.id)
             let isSelected = selection == .knowledge(place)
-            Button { onSelect(.knowledge(place)) } label: {
+            InkTapArea { onSelect(.knowledge(place)) } label: {
                 HStack(spacing: Tokens.Spacing.s2) {
                     Image(systemName: view.icon).font(.footnote).frame(width: iconWidth)
                     Text(verbatim: view.name).font(.footnote.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
@@ -94,12 +94,11 @@ struct SavedTaskViewRows: View {
                 .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 .padding(.leading, Tokens.Spacing.s3 + Tokens.Spacing.s6)
                 .padding(.trailing, Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(isSelected ? colors.surfaceRaised : Color.clear))
                 .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("sidebar.knowledge.\(place)")
         }
@@ -115,22 +114,24 @@ struct KnowledgeSidebarBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
+            // One symbol for one meaning: Today is the calendar, as the iPhone's Today tab (#772).
+            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar")
             // Saved task views sit under Tasks (SavedTaskViewRows).
-            row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
-            row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")
+            // A file's name on screen; VoiceOver says what it is, then the name (audit: "todo.txt" is not readable).
+            row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark", spoken: KL.tr("To-do list file"))
+            row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar", spoken: KL.tr("Calendar file"))
         }
     }
 
     /// The icon's slot grows with the text, so a large icon never covers the name.
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
-    private func row(_ place: String, title: String, icon: String) -> some View {
+    private func row(_ place: String, title: String, icon: String, spoken: String? = nil) -> some View {
         let isSelected = selection == .knowledge(place)
-        return Button { onSelect(.knowledge(place)) } label: {
+        return InkTapArea { onSelect(.knowledge(place)) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: icon).frame(width: iconWidth)
-                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
@@ -140,7 +141,8 @@ struct KnowledgeSidebarBlock: View {
                 .fill(isSelected ? colors.surfaceRaised : Color.clear))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: spoken ?? title))
+        .accessibilityValue(Text(verbatim: spoken == nil ? "" : title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.knowledge.\(place)")
     }
@@ -181,27 +183,23 @@ struct TodayKnowledgeView: View {
     }
 
     private var dailyButton: some View {
-        Button { KnowledgeActions.shared.request = .daily } label: {
+        InkButton(variant: .primary) { KnowledgeActions.shared.request = .daily } label: {
             KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
         }
-        .buttonStyle(.inkProminent)
     }
 
     @ViewBuilder
     private var captureButtons: some View {
-        Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
+        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
             KLabel("Type", systemImage: "keyboard")
         }
-        .buttonStyle(.inkSecondary)
-        Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
+        InkButton(variant: .secondary) { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
             KLabel("Write", systemImage: "pencil.tip")
         }
-        .buttonStyle(.inkSecondary)
         if CameraPicker.isAvailable {
-            Button { showsCamera = true } label: {
+            InkButton(variant: .secondary) { showsCamera = true } label: {
                 KLabel("Photo", systemImage: "camera")
             }
-            .buttonStyle(.inkSecondary)
             .accessibilityIdentifier("today.capturePhoto")
         }
     }
@@ -321,7 +319,7 @@ struct KnowledgeFileScreen: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onClose) { Image(systemName: "chevron.backward") }
+                    InkBarButton(action: onClose) { Image(systemName: "chevron.backward") }
                         .accessibilityLabel(Text(k: "Back"))
                 }
             }
@@ -378,15 +376,15 @@ struct KnowledgeNewMenuItems: View {
     let parent: String
 
     var body: some View {
-        Button { KnowledgeActions.shared.request = .newChecklist(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.request = .newChecklist(parent: parent) } label: {
             KLabel("New checklist", systemImage: "checklist")
         }
         .accessibilityIdentifier("new.checklist")
-        Button { KnowledgeActions.shared.request = .newFromTemplate(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.request = .newFromTemplate(parent: parent) } label: {
             KLabel("New note from template", systemImage: "doc.on.doc")
         }
         .accessibilityIdentifier("new.fromTemplate")
-        Button { KnowledgeActions.shared.request = .newBase(parent: parent) } label: {
+        InkMenuItemButton { KnowledgeActions.shared.request = .newBase(parent: parent) } label: {
             KLabel("New database view", systemImage: "tablecells")
         }
         .accessibilityIdentifier("new.base")
@@ -441,7 +439,7 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
             // ORG-20: "Open a note" and "Start a recording" from Siri and Shortcuts.
             .onReceive(NotificationCenter.default.publisher(for: AssistantRequests.posted)) { _ in
-                if let request = AssistantRequests.take() { performAssistant(request) }
+                if let request = AssistantRequests.takeForApp() { performAssistant(request) }
             }
             // ORG-08: a note's title tapped in Spotlight.
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
@@ -450,7 +448,7 @@ private struct KnowledgeChrome: ViewModifier {
                 AssistantRequests.post(.open(path))
             }
             .task(id: store.isLoaded) {
-                guard store.isLoaded, let request = AssistantRequests.take() else { return }
+                guard store.isLoaded, let request = AssistantRequests.takeForApp() else { return }
                 performAssistant(request)
             }
             .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in
@@ -488,15 +486,19 @@ private struct KnowledgeChrome: ViewModifier {
                 .environment(store)
                 .inkThemed()
             }
-            .alert(Text(k: "New database view"), isPresented: Binding(get: { baseParent != nil }, set: { if !$0 { baseParent = nil } })) {
-                TextField(text: $baseName) { Text(k: "Name") }
-                Button(role: .cancel) { baseName = "" } label: { Text(k: "Cancel") }
-                Button {
-                    createBase()
-                } label: { Text(k: "Create") }
-            } message: {
-                Text(k: "Shows the notes in this folder as a table. Change the filters and views in the file.")
-            }
+            // The dialog clears `baseParent` (its isPresented) before Create runs, so Create keeps the folder.
+            .inkAlert(
+                Text(k: "New database view"),
+                isPresented: Binding(get: { baseParent != nil }, set: { if !$0 { baseParent = nil } }),
+                message: Text(k: "Shows the notes in this folder as a table. Change the filters and views in the file."),
+                actions: [
+                    InkAlertAction(Text(k: "Cancel"), role: .cancel) { baseName = "" },
+                    InkAlertAction(Text(k: "Create")) { [baseParent] in
+                        if let baseParent { createBase(in: baseParent) }
+                    },
+                ],
+                field: AnyView(InkTextField(Text(k: "Name"), text: $baseName))
+            )
             // Over the library: while a note is open over it, the reminders wait
             // for it to close instead of being lost.
             .sheet(isPresented: Binding(get: { !reminders.missed.isEmpty && store.presented == nil },
@@ -642,8 +644,8 @@ private struct KnowledgeChrome: ViewModifier {
         }
     }
 
-    private func createBase() {
-        guard let parent = baseParent, let knowledge = store.backend?.knowledge else { return }
+    private func createBase(in parent: String) {
+        guard let knowledge = store.backend?.knowledge else { return }
         let name = baseName.trimmingCharacters(in: .whitespaces)
         baseParent = nil
         baseName = ""

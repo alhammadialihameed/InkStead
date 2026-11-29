@@ -65,6 +65,9 @@ import org.inkstead.app.document.DocSize
 import org.inkstead.app.document.OwnOutlineEntry
 import org.inkstead.app.document.ReaderPages
 import org.inkstead.app.ink.Templates
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Flow 4 parts the core added in PR #137:
@@ -83,7 +86,7 @@ internal fun InsertedPaper(size: DocSize, modifier: Modifier = Modifier) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val w = size.width.coerceAtLeast(1f)
     val h = size.height.coerceAtLeast(1f)
-    Canvas(modifier.aspectRatio((w / h).coerceIn(0.3f, 3f)).background(Color.White)) {
+    Canvas(modifier.aspectRatio((w / h).coerceIn(0.3f, 3f)).background(Color.White)) { // ink-content: the page on white paper, as the file draws it
         val scale = this.size.width / w
         val pattern = Templates.pattern(ReaderPages.PAPER, w, h, rtl)
         for (l in pattern.lines) {
@@ -112,6 +115,7 @@ internal fun InsertedPageView(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val after = ReaderPages.after(session.readingOrder, id) ?: session.currentPage
     val label = session.pageEntries.firstOrNull { it.inserted == id }?.label ?: "${after + 1} +1"
     var confirm by remember(id) { mutableStateOf(false) }
@@ -130,15 +134,9 @@ internal fun InsertedPageView(
             .testTag("insertedPage"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { session.insertedShown = null }, modifier = Modifier.testTag("insertedBack")) {
-                Icon(painterResource(R.drawable.ic_back), contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.reader_back_to_page, after + 1), modifier = Modifier.padding(start = Spacing.s1))
-            }
+            InkButton(stringResource(R.string.reader_back_to_page, after + 1), { session.insertedShown = null }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_back), modifier = Modifier.testTag("insertedBack"))
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { confirm = true }, modifier = Modifier.testTag("insertedDelete")) {
-                Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = ink.danger, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.reader_delete_page), color = ink.danger, modifier = Modifier.padding(start = Spacing.s1))
-            }
+            InkButton(stringResource(R.string.reader_delete_page), { confirm = true }, style = InkButtonStyle.Danger, icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("insertedDelete"))
         }
         val name = stringResource(R.string.reader_inserted_page, label)
         val repository = session.repository
@@ -203,12 +201,12 @@ internal fun InsertedPageView(
             title = { Text(stringResource(R.string.reader_delete_inserted_title)) },
             text = { Text(stringResource(R.string.reader_pdf_stays)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.reader_delete_page), {
                     confirm = false
-                    session.deleteInsertedPage(id) { onMessage(context.getString(R.string.reader_inserted_deleted)) }
-                }, modifier = Modifier.testTag("insertedDeleteConfirm")) { Text(stringResource(R.string.reader_delete_page), color = ink.danger) }
+                    session.deleteInsertedPage(id) { onMessage(uiResources.getString(R.string.reader_inserted_deleted)) }
+                }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("insertedDeleteConfirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -219,6 +217,7 @@ internal fun InsertedPageView(
 internal fun InsertedPageTile(session: PdfSession, entry: ReaderPages.Entry, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val id = entry.inserted ?: return
     val on = session.insertedShown == id
     var menu by remember { mutableStateOf(false) }
@@ -259,7 +258,7 @@ internal fun InsertedPageTile(session: PdfSession, entry: ReaderPages.Entry, onM
                 leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null) },
                 onClick = {
                     menu = false
-                    session.deleteInsertedPage(id) { onMessage(context.getString(R.string.reader_inserted_deleted)) }
+                    session.deleteInsertedPage(id) { onMessage(uiResources.getString(R.string.reader_inserted_deleted)) }
                 },
             )
         }
@@ -327,10 +326,7 @@ internal fun OwnOutlineSection(
                 color = ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            TextButton(onClick = { naming = null to suggestedTitle() }, modifier = Modifier.testTag("ownOutlineAdd")) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(addLabel, modifier = Modifier.padding(start = 4.dp))
-            }
+            InkButton(addLabel, { naming = null to suggestedTitle() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.testTag("ownOutlineAdd"))
         }
         entries.forEach { e ->
             Box {
@@ -396,26 +392,16 @@ internal fun OwnOutlineSection(
             onDismissRequest = { naming = null },
             title = { Text(stringResource(if (entry == null) R.string.reader_outline_add_title else R.string.reader_outline_rename)) },
             text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.reader_outline_title)) },
-                    modifier = Modifier.fillMaxWidth().testTag("ownOutlineTitle"),
-                )
+                InkTextField(draft, { draft = it }, stringResource(R.string.reader_outline_title), modifier = Modifier.fillMaxWidth().testTag("ownOutlineTitle"))
             },
             confirmButton = {
-                TextButton(
-                    enabled = draft.isNotBlank(),
-                    onClick = {
+                InkButton(stringResource(R.string.kb_correct_save), {
                         val title = draft.trim()
                         naming = null
                         if (entry == null) onAdd(title) else onUpdate(entry, title, entry.level)
-                    },
-                    modifier = Modifier.testTag("ownOutlineSave"),
-                ) { Text(stringResource(R.string.kb_correct_save)) }
+                    }, style = InkButtonStyle.Quiet, enabled = draft.isNotBlank(), modifier = Modifier.testTag("ownOutlineSave"))
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { naming = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -424,19 +410,20 @@ internal fun OwnOutlineSection(
 @Composable
 internal fun PdfOwnOutline(session: PdfSession, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     OwnOutlineSection(
         entries = session.ownOutline,
         addLabel = stringResource(R.string.reader_outline_add_page),
         suggestedTitle = {
             val page = session.insertedShown?.let { ReaderPages.after(session.readingOrder, it) } ?: session.currentPage
-            session.sectionOf(page)?.title ?: context.getString(R.string.doc_page_heading, page + 1)
+            session.sectionOf(page)?.title ?: uiResources.getString(R.string.doc_page_heading, page + 1)
         },
         placeLabel = { e -> e.page?.let { (it + 1).toString() } },
         onAdd = { title ->
-            session.addOwnOutline(title) { ok -> onMessage(context.getString(if (ok) R.string.reader_outline_added else R.string.toast_action_failed)) }
+            session.addOwnOutline(title) { ok -> onMessage(uiResources.getString(if (ok) R.string.reader_outline_added else R.string.toast_action_failed)) }
         },
         onUpdate = { e, title, level -> session.updateOwnOutline(e, title, level) },
-        onRemove = { e -> session.removeOwnOutline(e) { onMessage(context.getString(R.string.reader_outline_removed)) } },
+        onRemove = { e -> session.removeOwnOutline(e) { onMessage(uiResources.getString(R.string.reader_outline_removed)) } },
         onShow = { e -> e.page?.takeIf { it in 0 until session.pageCount }?.let(session::jumpTo) },
     )
 }

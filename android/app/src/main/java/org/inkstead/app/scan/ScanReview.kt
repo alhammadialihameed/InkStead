@@ -2,6 +2,9 @@
 
 package org.inkstead.app.scan
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -91,14 +94,22 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.CropHandlesTokens
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
 
-/** The dark desk the pages lie on, as in the prototype, in light and dark theme alike. */
-internal val ScanDesk = Color(0xFF262B2C)
+/** Scanning always sits on a dark desk, in light and dark theme alike: its colors come from the dark set. */
+internal val ScanDark = InkTokens.Theme.DARK.colors
+
+/** The dark desk the pages lie on (crop-handles.json's desk, in the dark set). */
+internal val ScanDesk = CropHandlesTokens.desk(ScanDark)
 
 /** The page as it will be saved, read off the main thread; null while it loads. */
 @Composable
@@ -133,6 +144,9 @@ internal fun ScanReviewScreen(
     onSave: () -> Unit,
     onRetake: () -> Unit,
     onToast: (String) -> Unit,
+    /** A message with Undo, such as "Page 1 deleted". */
+    onUndoToast: (String, () -> Unit) -> Unit = { text, _ -> onToast(text) },
+    toastAction: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
     val count = flow.pages.size
@@ -142,9 +156,7 @@ internal fun ScanReviewScreen(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s3, vertical = Spacing.s2),
         ) {
-            IconButton(onClick = onClose, modifier = Modifier.testTag("scanClose")) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.scan_discard_a11y), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_discard_a11y), onClose, modifier = Modifier.testTag("scanClose"), tint = ink.onSurface)
             Column(Modifier.weight(1f)) {
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("scanSubtitle"))
                 Text(
@@ -155,25 +167,8 @@ internal fun ScanReviewScreen(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            OutlinedButton(
-                onClick = onAddPages,
-                enabled = flow.draft == null,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"),
-            ) {
-                Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.scan_add_pages), color = ink.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
-            }
-            Button(
-                onClick = onSave,
-                enabled = count > 0 && flow.draft == null,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"),
-            ) {
-                Text(pluralStringResource(R.plurals.scan_save_pages, count, count), fontWeight = FontWeight.SemiBold)
-            }
+            InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
+            InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
         }
         HorizontalDivider(color = ink.outline)
         Row(Modifier.weight(1f)) {
@@ -186,8 +181,19 @@ internal fun ScanReviewScreen(
                         CropEditor(page, flow.selected, count, draft, onDraft = { flow.draft = it })
                     } else if (page != null) {
                         PagePreview(page, flow.selected, count)
+                    } else if (count == 0) {
+                        // The last page was deleted: say so, so Undo can still bring it back (flow 10 bug).
+                        org.inkstead.inkdesign.InkEmptyState(
+                            title = stringResource(R.string.scan_no_pages),
+                            text = stringResource(R.string.scan_no_pages_detail),
+                            primaryLabel = stringResource(R.string.scan_add_pages),
+                            onPrimary = onAddPages,
+                            quietLabel = stringResource(R.string.cancel),
+                            onQuiet = onClose,
+                            modifier = Modifier.align(Alignment.Center).background(ink.surface, RoundedCornerShape(18.dp)).testTag("scanNoPages"),
+                        )
                     }
-                    if (toast != null) ScanToast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.s4))
+                    if (toast != null) ScanToast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.s4), toastAction)
                 }
             }
         }
@@ -210,7 +216,7 @@ internal fun ScanReviewScreen(
                 },
             )
         } else if (page != null) {
-            ToolBar(flow, page, onRetake, onToast)
+            ToolBar(flow, page, onRetake, onToast, onUndoToast)
         }
     }
 }
@@ -324,28 +330,50 @@ internal fun Pill(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = Color.White,
+        color = ScanDark.onSurface,
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xCC0E1415))
+            .background(ScanDark.surfaceRaised)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
 
 @Composable
-internal fun ScanToast(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White,
+internal fun ScanToast(text: String, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .widthIn(max = 520.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xF00E1415))
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-            .semantics { this.contentDescription = text }
+            .background(ScanDark.surfaceRaised)
+            .padding(start = Spacing.s4, end = if (action != null) Spacing.s1 else Spacing.s4)
+            .heightIn(min = 48.dp)
             .testTag("scanToast"),
-    )
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = ScanDark.onSurface,
+            // Read when it appears (a polite live region), as a snackbar is.
+            modifier = Modifier.weight(1f, fill = false).padding(vertical = Spacing.s3).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (action != null) {
+            Text(
+                action.first,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ScanDark.accent,
+                modifier = Modifier
+                    .padding(start = Spacing.s2)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = action.second)
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight()
+                    .padding(horizontal = Spacing.s3)
+                    .testTag("scanToastAction"),
+            )
+        }
+    }
 }
 
 /**
@@ -392,20 +420,34 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                 }
                 // Outside the crop the photo is dimmed.
                 clipPath(edge, ClipOp.Difference) {
-                    drawRect(Color.Black.copy(alpha = 0.55f), Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
+                    drawRect(ScanDark.scrim, Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
                 }
-                drawPath(edge, Color.White, style = Stroke(width = 3.dp.toPx()))
-                drawPath(edge, ink.accent, style = Stroke(width = 1.5.dp.toPx()))
+                drawPath(edge, CropHandlesTokens.handleFill(ScanDark), style = Stroke(width = 3.dp.toPx()))
+                drawPath(edge, CropHandlesTokens.edge(ScanDark), style = Stroke(width = 1.5.dp.toPx()))
             }
             val handle = 44.dp
             val half = with(density) { handle.toPx() / 2 }
+            // Flow 10 bug (crop-handles.json): TalkBack moves a corner with actions, no dragging needed.
+            val moveWords = listOf(R.string.scan_move_up, R.string.scan_move_down, R.string.scan_move_left, R.string.scan_move_right).map { stringResource(it) }
+            val steps = listOf(0f to -0.02f, 0f to 0.02f, -0.02f to 0f, 0.02f to 0f)
             draft.corners.forEachIndexed { i, c ->
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .absoluteOffset { IntOffset((left + c.x * w - half).roundToInt(), (top + c.y * h - half).roundToInt()) }
                         .size(handle)
-                        .semantics { contentDescription = names[i]; role = Role.Button }
+                        .semantics {
+                            contentDescription = names[i]
+                            role = Role.Button
+                            customActions = moveWords.mapIndexed { k, word ->
+                                CustomAccessibilityAction(word) {
+                                    val p = current.corners[i]
+                                    val (dx, dy) = steps[k]
+                                    onDraft(current.move(i, (p.x + dx).coerceIn(0f, 1f), (p.y + dy).coerceIn(0f, 1f)))
+                                    true
+                                }
+                            }
+                        }
                         .pointerInput(i, w, h) {
                             detectDragGestures { change, delta ->
                                 change.consume()
@@ -415,7 +457,7 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                         }
                         .testTag("scanCorner-$i"),
                 ) {
-                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White).border(2.dp, ink.accent, CircleShape))
+                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(CropHandlesTokens.handleFill(ScanDark)).border(2.dp, CropHandlesTokens.handle(ScanDark), CircleShape))
                 }
             }
         }
@@ -430,23 +472,16 @@ private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
         modifier = Modifier.fillMaxWidth().background(ink.surface).padding(horizontal = Spacing.s6, vertical = Spacing.s3).testTag("scanCropBar"),
     ) {
-        OutlinedButton(onClick = onWhole, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ink.outline), modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropWhole")) {
-            Text(stringResource(R.string.scan_whole_photo), color = ink.onSurface)
-        }
+        InkButton(stringResource(R.string.scan_whole_photo), onWhole, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropWhole"))
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel")) { Text(stringResource(R.string.scan_crop_cancel), color = ink.onSurface) }
-        Button(
-            onClick = onDone,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"),
-        ) { Text(stringResource(R.string.scan_crop_done), fontWeight = FontWeight.SemiBold) }
+        InkButton(stringResource(R.string.scan_crop_cancel), onCancel, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel"))
+        InkButton(stringResource(R.string.scan_crop_done), onDone, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"))
     }
 }
 
 /** Crop, Rotate, the three filters with "Use for all pages", Retake and Delete (Review A1). */
 @Composable
-private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToast: (String) -> Unit) {
+private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToast: (String) -> Unit, onUndoToast: (String, () -> Unit) -> Unit) {
     val ink = LocalInkColors.current
     val names = mapOf(
         ScanFilter.Original to stringResource(R.string.scan_filter_original),
@@ -493,18 +528,17 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
                         )
                     }
                 }
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.scan_use_for_all), {
                         flow.pages = ScanPages.filterAll(flow.pages, page.filter)
                         onToast(allDone)
-                    },
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"),
-                ) { Text(stringResource(R.string.scan_use_for_all), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"))
                 Divider()
                 ToolButton(R.drawable.ic_camera, R.string.scan_retake, "scanRetake", onClick = onRetake)
+                val lastDeleted = stringResource(R.string.scan_last_deleted)
                 ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger) {
+                    val last = flow.pages.size == 1
                     flow.delete()
-                    onToast(deleted)
+                    onUndoToast(if (last) lastDeleted else deleted) { flow.undoDelete() }
                 }
             }
         }
@@ -533,6 +567,6 @@ internal fun ToolButton(icon: Int, label: Int, tag: String, pressed: Boolean = f
             .testTag(tag),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

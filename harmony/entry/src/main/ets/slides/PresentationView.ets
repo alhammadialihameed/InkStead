@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { common } from '@kit.AbilityKit';
 import { webview } from '@kit.ArkWeb';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
@@ -27,11 +28,12 @@ import { fillRendered } from '../markdown/RenderJobs';
 import { RenderService } from '../markdown/RenderService';
 import { AudienceDisplay } from './AudienceDisplay';
 import { elapsedText, fitSlide, SlideFrame, slideAfterSwipe, slidesDocument, stepForKey } from './SlideLogic';
+import { InkToolbarButton } from 'inkdesign';
 
 /** createPdf counts in inches; 13.333 x 7.5 is a 16:9 page at 96 dpi for 1280 px. */
 const PDF_WIDTH_IN = 13.333;
 const PRINT_API = 14;
-const INK_COLOR = '#E5484D';
+const INK_COLOR = '#E5484D'; // ink-content: the presentation stage: black with light text in every theme (a projector)
 
 class InkPoint2 {
   x: number;
@@ -195,7 +197,7 @@ export struct PresentationView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#000000')
+    .backgroundColor('#000000') // ink-content: the presentation stage: black with light text in every theme (a projector)
     .onKeyEvent((event: KeyEvent) => this.onKey(event))
     .focusable(true)
     .defaultFocus(true)
@@ -254,14 +256,14 @@ export struct PresentationView {
         Text(this.elapsed)
           .fontSize(TypeSize.largeTitle)
           .fontWeight(FontWeights.largeTitle)
-          .fontColor('#FFFFFF')
+          .fontColor('#FFFFFF') // ink-content: the presentation stage: black with light text in every theme (a projector)
           .direction(Direction.Ltr)
         Text(`${this.index + 1} / ${this.deck.slides.length}`)
           .fontSize(TypeSize.subhead)
-          .fontColor('#B0B8B9')
+          .fontColor('#B0B8B9') // ink-content: the presentation stage: black with light text in every theme (a projector)
         Text($r('app.string.kn_next_slide'))
           .fontSize(TypeSize.footnote)
-          .fontColor('#B0B8B9')
+          .fontColor('#B0B8B9') // ink-content: the presentation stage: black with light text in every theme (a projector)
           .width('100%')
         Web({ src: '', controller: this.nextWeb })
           .width('100%')
@@ -274,12 +276,12 @@ export struct PresentationView {
           })
         Text($r('app.string.kn_speaker_notes'))
           .fontSize(TypeSize.footnote)
-          .fontColor('#B0B8B9')
+          .fontColor('#B0B8B9') // ink-content: the presentation stage: black with light text in every theme (a projector)
           .width('100%')
         Scroll() {
           Text(this.captured && !this.external ? $r('app.string.kn_notes_hidden') : this.currentNotes())
             .fontSize(TypeSize.body)
-            .fontColor('#FFFFFF')
+            .fontColor('#FFFFFF') // ink-content: the presentation stage: black with light text in every theme (a projector)
             .width('100%')
         }
         .layoutWeight(1)
@@ -301,7 +303,7 @@ export struct PresentationView {
       this.barButton(KIcons.prev, $r('app.string.kn_previous_slide'), () => this.go(-1), true)
       Text(`${this.index + 1} / ${this.deck.slides.length}`)
         .fontSize(TypeSize.subhead)
-        .fontColor('#FFFFFF')
+        .fontColor('#FFFFFF') // ink-content: the presentation stage: black with light text in every theme (a projector)
         .direction(Direction.Ltr)
       this.barButton(KIcons.next, $r('app.string.kn_next_slide'), () => this.go(1), true)
       Blank()
@@ -327,24 +329,32 @@ export struct PresentationView {
     .width('100%')
     .height(Size.toolbarHeight)
     .padding({ left: Spacing.s3, right: Spacing.s3 })
-    .backgroundColor('#99000000')
+    .backgroundColor('#99000000') // ink-content: the presentation stage: black with light text in every theme (a projector)
   }
 
   @Builder
   barButton(icon: string, label: Resource, action: () => void, directional: boolean = false) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        color: (icon === KIcons.ink && this.inkOn) || (icon === CanvasIcons.laser && this.laserOn) ? INK_COLOR : '#FFFFFF',
-        iconSize: 22,
-        directional: directional
-      })
+    // The stage is always dark, so the bar uses the dark theme; ink, laser and the presenter view
+    // are on while they are.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: directional,
+      on: this.barOn(icon),
+      theme: 'dark',
+      onTap: action
+    })
+  }
+
+  /** Ink, laser and presenter view are toggles; the other bar buttons are actions. */
+  private barOn(icon: string): boolean | undefined {
+    if (icon === KIcons.ink) {
+      return this.inkOn;
     }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
+    if (icon === CanvasIcons.laser) {
+      return this.laserOn;
+    }
+    return icon === KIcons.present ? this.presenter : undefined;
   }
 
   // Slides
@@ -664,7 +674,7 @@ export struct PresentationView {
       LibraryApi.of(context).importFile(tmp, folderOf(this.notePath));
       bumpLibrary();
       fs.unlinkSync(tmp);
-      promptAction.showToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: Motion.toastHold });
     } catch (e) {
       this.exportFailed(e);
     }
@@ -675,7 +685,7 @@ export struct PresentationView {
     hilog.error(0x0000, 'Inkstead', 'slides PDF failed: %{public}s', errorText(e));
     this.exporting = false;
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

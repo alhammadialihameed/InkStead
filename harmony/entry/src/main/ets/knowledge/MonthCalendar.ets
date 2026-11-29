@@ -6,6 +6,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { addMonthToMonth, dayName, firstDayFor, langOf, monthCells, monthLabel, weekOrder } from './Dates';
 import { KIcons } from './KnowledgeIcons';
+import { InkToolbarButton } from 'inkdesign';
 
 class DayCell {
   date: string;
@@ -60,28 +61,24 @@ export struct MonthCalendar {
   build() {
     Column({ space: Spacing.s1 }) {
       Row() {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: KIcons.prev, color: this.c().onSurface, iconSize: 20, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_previous_month'))
-        .onClick(() => this.onMonth(addMonthToMonth(this.month, -1)))
+        InkToolbarButton({
+          icon: KIcons.prev,
+          label: $r('app.string.kn_previous_month'),
+          directional: true,
+          onTap: () => this.onMonth(addMonthToMonth(this.month, -1))
+        })
         Text(monthLabel(this.month, AppSettings.languageTag()))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: KIcons.next, color: this.c().onSurface, iconSize: 20, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_next_month'))
-        .onClick(() => this.onMonth(addMonthToMonth(this.month, 1)))
+        InkToolbarButton({
+          icon: KIcons.next,
+          label: $r('app.string.kn_next_month'),
+          directional: true,
+          onTap: () => this.onMonth(addMonthToMonth(this.month, 1))
+        })
       }
       .width('100%')
 

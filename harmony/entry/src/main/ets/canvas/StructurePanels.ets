@@ -7,7 +7,6 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasNotebook, LayerInfo, OutlineItem } from './CanvasApi';
 import { HandwritingHeading } from 'libinkstead_ohos.so';
-import { CanvasIcons } from './CanvasIcons';
 import { CanvasSession } from './CanvasSession';
 import {
   canAddLayer,
@@ -19,8 +18,16 @@ import {
   liveLayers,
   withLayer
 } from './LayerModel';
-import { indent, outdent, OutlineRow, outlineRows, rowIndent, shift } from './OutlineModel';
-import { inkMenu } from '../design/SheetStyle';
+import { indent, outdent, OutlineRow, outlineRows, shift } from './OutlineModel';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkLayerRow,
+  InkOutlineRow,
+  InkSelection,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -59,7 +66,9 @@ export struct SidebarTabs {
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)
       .backgroundColor(this.selected === id ? this.c().surfaceRaised : Color.Transparent)
-      .shadow(this.selected === id ? { radius: 3, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .border(InkSelection.edge(this.c(), this.selected === id))
+      .accessibilitySelected(this.selected === id)
+      .shadow(inkPanelShadow(this.selected !== id, 3))
       .id(`sidebar-${id}`)
       .onClick(() => this.onSelect(id))
   }
@@ -103,20 +112,17 @@ export struct LayersPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .enabled(canAddLayer(this.live))
-        .accessibilityText($r('app.string.layer_add'))
-        .id('layerAdd')
-        .onClick(() => this.act('add layer', (b: CanvasNotebook) => {
-          const top = this.live.length > 0 ? this.live[0].id : null;
-          const l = b.addLayer(this.newName(), top);
-          this.session.setActiveLayer(l.id);
-        }))
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.layer_add'),
+          available: canAddLayer(this.live),
+          controlId: 'layerAdd',
+          onTap: () => this.act('add layer', (b: CanvasNotebook) => {
+            const top = this.live.length > 0 ? this.live[0].id : null;
+            const l = b.addLayer(this.newName(), top);
+            this.session.setActiveLayer(l.id);
+          })
+        })
       }
       .width('100%')
       .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
@@ -148,66 +154,34 @@ export struct LayersPanel {
     .height('100%')
   }
 
+  /** Layers panel (group 5): eye, name, lock and the layer menu; the current layer is marked. */
   @Builder
   layerRow(l: LayerInfo) {
-    Row({ space: Spacing.s1 }) {
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: eyeState(l) === 'closed' ? CanvasIcons.eyeOff : CanvasIcons.eye,
-          color: eyeState(l) === 'open' ? this.c().onSurface : this.c().onSurfaceMuted })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .opacity(eyeState(l) === 'half' ? 0.5 : 1)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText(l.visible ? $r('app.string.layer_hide') : $r('app.string.layer_show'))
-      .onClick(() => this.act('show layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name, !l.visible,
-        l.locked, l.opacity))))
-
-      Column() {
-        Text(l.name)
-          .fontSize(TypeSize.body)
-          .fontWeight(l.id === this.active ? FontWeights.headline : FontWeights.callout)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (l.hiddenOnPage || l.opacity < 1) {
-          Text(l.hiddenOnPage ? $r('app.string.layer_hidden_here') :
-            $r('app.string.layer_opacity', `${Math.round(l.opacity * 100)} %`))
-            .fontSize(TypeSize.caption)
-            .fontColor(this.c().onSurfaceMuted)
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .onClick(() => {
+    InkLayerRow({
+      name: l.name,
+      meta: l.hiddenOnPage ? $r('app.string.layer_hidden_here') :
+        (l.opacity < 1 ? $r('app.string.layer_opacity', `${Math.round(l.opacity * 100)} %`) : ''),
+      current: l.id === this.active,
+      shown: l.visible,
+      dimEye: eyeState(l) === 'half',
+      locked: l.locked,
+      showLabel: $r('app.string.layer_show'),
+      lockLabel: $r('app.string.layer_lock'),
+      moreLabel: $r('app.string.more'),
+      hasMenu: true,
+      controlId: `layer-${l.id}`,
+      onChoose: () => {
         this.session.setActiveLayer(l.id);
         this.active = l.id;
         this.onChanged();
-      })
-
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: CanvasIcons.lock, color: l.locked ? this.c().onSurface : this.c().outlineStrong })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText(l.locked ? $r('app.string.layer_unlock') : $r('app.string.layer_lock'))
-      .onClick(() => this.act('lock layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name, l.visible,
-        !l.locked, l.opacity))))
-
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.layerMenu(l), inkMenu())
+      },
+      onShow: (shown: boolean) => this.act('show layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name,
+        shown, l.locked, l.opacity))),
+      onLock: (locked: boolean) => this.act('lock layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name,
+        l.visible, locked, l.opacity)))
+    }) {
+      this.layerMenu(l)
     }
-    .width('100%')
-    .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .borderRadius(Radius.m)
-    .backgroundColor(l.id === this.active ? this.c().accentContainer : Color.Transparent)
   }
 
   @Builder
@@ -260,11 +234,11 @@ export struct LayersPanel {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.restore'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.act('restore layer', (b: CanvasNotebook) => b.restoreLayer(l.id)))
+      InkButton({
+        label: $r('app.string.restore'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.act('restore layer', (b: CanvasNotebook) => b.restoreLayer(l.id))
+      })
     }
     .width('100%')
     .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
@@ -340,15 +314,12 @@ export struct OutlinePanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.outline_add'))
-        .id('outlineAdd')
-        .onClick(() => this.onAdd())
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.outline_add'),
+          controlId: 'outlineAdd',
+          onTap: () => this.onAdd()
+        })
       }
       .width('100%')
       .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
@@ -426,6 +397,8 @@ export struct OutlinePanel {
     .padding({ start: LengthMetrics.vp(12 + h.level * 20 + Spacing.s3), end: LengthMetrics.vp(Spacing.s4) })
     .borderRadius(10)
     .backgroundColor(h.level === 0 && h.pageId === this.currentPageId ? this.c().surfaceRaised : Color.Transparent)
+    .border(InkSelection.edge(this.c(), h.level === 0 && h.pageId === this.currentPageId))
+    .accessibilitySelected(h.level === 0 && h.pageId === this.currentPageId)
     .accessibilityGroup(true)
     .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.outline_found_row').id, h.title,
       h.pageIndex + 1))
@@ -433,48 +406,22 @@ export struct OutlinePanel {
     .id('foundHeading')
   }
 
+  /** Outline (group 5): the heading, its disclosure, a deleted page's heading drawn through, and its menu. */
   @Builder
   outlineRow(row: OutlineRow) {
-    Row({ space: Spacing.s1 }) {
-      if (row.hasChildren) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: row.collapsed ? IconPaths.chevronRight : IconPaths.chevronDown, directional: row.collapsed,
-            color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(32)
-        .height(32)
-        // A 48 vp touch target around the smaller visual (design/accessibility.md).
-        .responseRegion({ x: -8, y: -8, width: 48, height: 48 })
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.toggle(row.item.id))
-      } else {
-        Blank().width(32)
-      }
-      Text(row.item.title)
-        .fontSize(row.level === 0 ? TypeSize.body : TypeSize.subhead)
-        .fontWeight(row.level === 0 ? FontWeights.headline : FontWeights.callout)
-        .fontColor(row.item.pageDeleted ? this.c().onSurfaceMuted : this.c().onSurface)
-        .decoration({ type: row.item.pageDeleted ? TextDecorationType.LineThrough : TextDecorationType.None })
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .onClick(() => {
-          if (!row.item.pageDeleted) {
-            this.onOpen(row.item);
-          }
-        })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurfaceMuted, iconSize: 20 })
-      }
-      .width(36)
-      .height(36)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.rowMenu(row.item), inkMenu())
+    InkOutlineRow({
+      words: row.item.title,
+      level: row.level + 1,
+      open: row.hasChildren ? !row.collapsed : undefined,
+      struck: row.item.pageDeleted,
+      hasMenu: true,
+      moreLabel: $r('app.string.more'),
+      controlId: `outline-${row.item.id}`,
+      onTap: () => this.onOpen(row.item),
+      onToggle: () => this.toggle(row.item.id)
+    }) {
+      this.rowMenu(row.item)
     }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding({ start: LengthMetrics.vp(Spacing.s2 + rowIndent(row.level, 16)), end: LengthMetrics.vp(Spacing.s1) })
   }
 
   @Builder

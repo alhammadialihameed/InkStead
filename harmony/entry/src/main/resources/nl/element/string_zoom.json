@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "zoom_window",
+      "value": "Zoomvenster"
+    },
+    {
+      "name": "zoom_move_back",
+      "value": "Terug"
+    },
+    {
+      "name": "zoom_new_line",
+      "value": "Nieuwe regel"
+    },
+    {
+      "name": "zoom_close",
+      "value": "Zoomvenster sluiten"
+    },
+    {
+      "name": "zoom_area",
+      "value": "Zoomvenster, schrijfvlak"
+    },
+    {
+      "name": "zoom_last_line",
+      "value": "Laatste regel van de pagina. Voeg een pagina toe om verder te gaan."
+    }
+  ]
+}

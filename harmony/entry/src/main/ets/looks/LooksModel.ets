@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { BuiltinCover, LibraryItem } from 'libinkstead_ohos.so';
+import { InkTheme } from 'inkdesign';
+import { Ink } from '../design/Tokens';
+import { contrastOf } from '../editor/DarkPages';
 
 // M9 (folder colors, covers, pinned notes): the pure part. Palette names to theme colors, symbol
 // names to HarmonyOS symbols, cover values, cache keys and picture sizes. Tested in Looks.test.ets.
@@ -18,6 +21,7 @@ class PaletteColor {
   }
 }
 
+// ink-content-begin: the folder and notebook colors a person picks from (looks.md), light and dark
 const PALETTE: PaletteColor[] = [
   new PaletteColor('red', '#D62828', '#F06A6A'),
   new PaletteColor('orange', '#E8740F', '#F59A4A'),
@@ -30,6 +34,7 @@ const PALETTE: PaletteColor[] = [
   new PaletteColor('brown', '#8A5A2B', '#C08A5A'),
   new PaletteColor('gray', '#6B6B6B', '#A0A0A0')
 ];
+// ink-content-end
 
 /** The palette names in picker order (the core's folderColors()). */
 export const PALETTE_NAMES: string[] = PALETTE.map((c: PaletteColor) => c.name);
@@ -39,8 +44,16 @@ export const SYMBOL_NAMES: string[] =
   ['star', 'heart', 'book', 'briefcase', 'school', 'science', 'lightbulb', 'music', 'home', 'globe', 'calendar',
     'pencil'];
 
-/** The symbol and onColor drawn on a colored folder or swatch. */
-export const ON_COLOR: string = '#FFFFFF';
+/**
+ * The symbol or check drawn on a colored folder or swatch: the palette's black or the light page's
+ * white, whichever contrasts more with that color (a light yellow gets black, a deep blue white).
+ */
+export function onSwatch(color: string): string {
+  const hex = color.startsWith('#') ? color.substring(1) : color;
+  const rgb = `#${hex.length === 8 ? hex.substring(2) : hex}`;
+  const light = InkTheme.colors(InkTheme.LIGHT).page;
+  return contrastOf(rgb, Ink.inkBlack) >= contrastOf(rgb, light) ? Ink.inkBlack : light;
+}
 
 /** Width of a notebook cover in a grid tile, in pixels (about twice the tile width). */
 export const COVER_TILE_PX: number = 480;
@@ -58,16 +71,6 @@ export function folderColorHex(name: string | null | undefined, dark: boolean): 
   }
   const c = PALETTE.find((p: PaletteColor) => p.name === name);
   return c === undefined ? undefined : (dark ? c.dark : c.light);
-}
-
-/** '#RRGGBB' with an alpha in front ('#AARRGGBB'), for the tinted tile background. */
-export function withAlpha(hex: string, alpha: number): string {
-  const rgb = hex.startsWith('#') ? hex.substring(1) : hex;
-  if (rgb.length !== 6) {
-    return hex;
-  }
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
-  return `#${(a < 16 ? '0' : '') + a.toString(16).toUpperCase()}${rgb.toUpperCase()}`;
 }
 
 /**

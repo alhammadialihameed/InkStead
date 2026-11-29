@@ -2,8 +2,10 @@
 
 package org.inkstead.app.knowledge
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +68,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Daily notes (MD-12) and the Today place: today's note, what is due, today's calendar.txt
@@ -85,7 +89,7 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val today = LocalDate.now()
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var agenda by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
@@ -134,6 +138,8 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 color = ink.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
+            // T9 (Ali 2026-11-27): this week as a strip at the top; a day opens its daily note.
+            WeekStrip(today, locale, dates, onPick = ::openDaily)
             // Today's note.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -205,15 +211,30 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                     }
                 }
             }
-            // The month of daily notes.
-            Column(
-                Modifier
-                    .widthIn(max = 420.dp)
-                    .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.m))
-                    .padding(Spacing.s3),
-            ) {
-                MonthHeader(month, locale, onMonth = { month = it })
-                MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = ::openDaily)
+            // The month of daily notes, behind "Go to a date…" (T9).
+            var monthOpen by remember { mutableStateOf(false) }
+            org.inkstead.inkdesign.InkButton(
+                stringResource(R.string.kb_go_to_date),
+                { monthOpen = true },
+                style = org.inkstead.inkdesign.InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("todayGoToDate"),
+            )
+            if (monthOpen) {
+                org.inkstead.app.design.InkAlertDialog(
+                    onDismissRequest = { monthOpen = false },
+                    title = { Text(stringResource(R.string.kb_go_to_date)) },
+                    text = {
+                        Column {
+                            MonthHeader(month, locale, onMonth = { month = it })
+                            MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = { d ->
+                                monthOpen = false
+                                openDaily(d)
+                            })
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), { monthOpen = false }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+                )
             }
         }
         // #312: on the phone New is a FAB (P3 A) with what the iPad's Today makes: today's note,
@@ -257,11 +278,29 @@ private fun MonthHeader(month: YearMonth, locale: Locale, onMonth: (YearMonth) -
 fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, onOpenPath: (String) -> Unit) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     var calendar by remember { mutableStateOf(false) }
+    // The day the bar shows: the open note's, or a day without a note (Ali 2026-11-26, M10: browsing makes no files).
+    var shown by remember(date) { mutableStateOf(date) }
     fun step(n: Int) {
+        val target = shown.plusDays(n.toLong())
+        if (target == date) {
+            shown = date
+            return
+        }
         scope.launch {
-            runCatching { repository.know { adjacentDaily(path, n) ?: dailyNote(date.plusDays(n.toLong()).toString()) } }
+            val has = runCatching { repository.know { dailyNoteDates(YearMonth.from(target).toString()) } }.getOrDefault(emptyList())
+                .any { it.take(10) == target.toString() }
+            if (has) {
+                runCatching { repository.know { dailyNote(target.toString()) } }.onSuccess { onOpenPath(it.path) }
+            } else {
+                shown = target
+            }
+        }
+    }
+    fun create(day: LocalDate) {
+        scope.launch {
+            runCatching { repository.know { dailyNote(day.toString()) } }
                 .onSuccess {
                     repository.changed()
                     onOpenPath(it.path)
@@ -279,7 +318,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
     ) {
         KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_day), tag = "dailyPrevious") { step(-1) }
         Text(
-            date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            shown.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
             style = MaterialTheme.typography.labelLarge,
             color = ink.onSurface,
             maxLines = 1,
@@ -288,6 +327,18 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
         )
         KbIconButton(R.drawable.ic_kb_calendar, stringResource(R.string.kb_daily_calendar), tag = "dailyCalendar") { calendar = true }
         KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_day), tag = "dailyNext") { step(1) }
+    }
+    if (shown != date) {
+        // `f3_md_daily_next`: a day without a note, and the way to make it.
+        val day = shown.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken).padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("dailyEmpty"),
+        ) {
+            Text(stringResource(R.string.md_daily_none, day), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+            Text(stringResource(R.string.md_daily_none_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.md_daily_create), { create(shown) }, modifier = Modifier.testTag("dailyCreate"))
+        }
     }
     if (calendar) {
         var month by remember { mutableStateOf(YearMonth.from(date)) }
@@ -312,8 +363,50 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
                     })
                 }
             },
-            confirmButton = { TextButton(onClick = { calendar = false }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { InkButton(stringResource(R.string.close), { calendar = false }, style = InkButtonStyle.Quiet) },
         )
     }
     HorizontalDivider(color = ink.outline)
+}
+
+/** This week, a day per cell: the short weekday, the date, a dot under a day with a daily note; today is filled (T9). */
+@Composable
+private fun WeekStrip(today: LocalDate, locale: Locale, marked: Set<LocalDate>, onPick: (LocalDate) -> Unit) {
+    val ink = LocalInkColors.current
+    val first = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(WeekFields.of(locale).firstDayOfWeek))
+    val long = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).testTag("todayWeek")) {
+        (0L until 7L).map { first.plusDays(it) }.forEach { day ->
+            val isToday = day == today
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(InkTokens.Radius.m))
+                    .background(if (isToday) ink.accent else ink.surfaceSunken)
+                    .clickable(role = Role.Button, onClickLabel = long.format(day)) { onPick(day) }
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = Spacing.s2)
+                    .semantics(mergeDescendants = true) { contentDescription = long.format(day) },
+            ) {
+                Text(
+                    day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isToday) ink.onAccent else ink.onSurfaceMuted,
+                )
+                Text(
+                    day.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isToday) ink.onAccent else ink.onSurface,
+                )
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .size(5.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (day in marked) (if (isToday) ink.onAccent else ink.accent) else androidx.compose.ui.graphics.Color.Transparent),
+                )
+            }
+        }
+    }
 }

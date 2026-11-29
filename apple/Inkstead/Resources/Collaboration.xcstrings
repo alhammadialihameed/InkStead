@@ -116,6 +116,29 @@
         }
       }
     },
+    "Add library…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة مكتبة…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add library…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheek toevoegen…"
+          }
+        }
+      }
+    },
     "Admin": {
       "extractionState": "manual",
       "localizations": {
@@ -507,6 +530,29 @@
         }
       }
     },
+    "Invite link copied. It works for 7 days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم نسخ رابط الدعوة. يعمل لمدة ٧ أيام."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link copied. It works for 7 days."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitnodigingslink gekopieerd. Hij werkt 7 dagen."
+          }
+        }
+      }
+    },
     "Invite people": {
       "extractionState": "manual",
       "localizations": {
@@ -714,6 +760,29 @@
         }
       }
     },
+    "Manage libraries…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة المكتبات…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage libraries…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheken beheren…"
+          }
+        }
+      }
+    },
     "My library": {
       "extractionState": "manual",
       "localizations": {
@@ -917,6 +986,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ verwijderen"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة %@؟"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ verwijderen?"
           }
         }
       }
@@ -1266,6 +1358,29 @@
         }
       }
     },
+    "Shared with you": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشتركة معك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with you"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met jou gedeeld"
+          }
+        }
+      }
+    },
     "Shared, not on this iPad": {
       "extractionState": "manual",
       "localizations": {
@@ -1285,6 +1400,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gedeeld, niet op deze iPad"
+          }
+        }
+      }
+    },
+    "Shared, not on this iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشترك، وليس على هذا الـiPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared, not on this iPhone"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedeeld, niet op deze iPhone"
           }
         }
       }

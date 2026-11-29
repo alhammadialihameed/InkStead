@@ -50,6 +50,8 @@ import org.inkstead.app.document.DocumentHandle
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.reader.PdfSession
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The reader's PDF with recognized text where it has none of its own; [doc] itself without OCR. */
 fun withRecognizedText(library: InkLibraryHandle, doc: DocumentHandle): DocumentHandle =
@@ -66,6 +68,7 @@ private val dismissed = HashSet<String>()
 @Composable
 fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val library = session.repository.library
     val api = remember(library) { OcrBridge.of(library) } ?: return
@@ -79,7 +82,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         offer = false
         ScanOcr.start(library, path, session.currentPage, langs) { pages ->
             when {
-                pages == null -> showNow(context.getString(R.string.scan_ocr_failed))
+                pages == null -> showNow(uiResources.getString(R.string.scan_ocr_failed))
                 pages > 0 -> showNow(context.resources.getQuantityString(R.plurals.scan_ocr_done, pages, pages))
             }
         }
@@ -139,6 +142,14 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onAccentContainer,
                 )
+                if (state.skipped > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.scan_ocr_skipped, state.skipped, state.skipped),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onAccentContainer,
+                        modifier = Modifier.testTag("scanOcrSkipped"),
+                    )
+                }
                 LinearProgressIndicator(
                     progress = { state.fraction },
                     color = ink.accent,
@@ -146,11 +157,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1),
                 )
             }
-            OutlinedButton(
-                onClick = { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"),
-            ) { Text(stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause), color = ink.onSurface) }
+            InkButton(stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause), { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"))
         }
         HorizontalDivider(color = ink.outline)
     } else if (offer) {
@@ -164,21 +171,12 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                 Text(stringResource(R.string.scan_bar_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
                 Text(stringResource(R.string.scan_bar_sub), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
             }
-            Text(ocrLanguageNames(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
-            TextButton(
-                onClick = {
+            InkButton(stringResource(R.string.scan_not_now), {
                     dismissed += path
                     offer = false
-                    show(context.getString(R.string.scan_later))
-                },
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskNotNow"),
-            ) { Text(stringResource(R.string.scan_not_now), color = ink.onSurface) }
-            Button(
-                onClick = ::start,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskRecognize"),
-            ) { Text(stringResource(R.string.scan_bar_recognize), fontWeight = FontWeight.SemiBold) }
+                    show(uiResources.getString(R.string.scan_later))
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskNotNow"))
+            InkButton(stringResource(R.string.scan_bar_recognize), ::start, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskRecognize"))
         }
         HorizontalDivider(color = ink.outline)
     }

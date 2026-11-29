@@ -15,7 +15,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -23,12 +25,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -92,6 +91,7 @@ import org.inkstead.app.design.InkLoader
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.SortOrder
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.library.Handoff
@@ -113,6 +113,7 @@ import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
 import org.inkstead.app.ui.sync.SyncSettingsScreen
 import org.inkstead.app.ui.sync.rememberNow
+import org.inkstead.inkdesign.InkIconButton
 
 /** Whether this process already logged its cold start. */
 internal object StartupTrace {
@@ -168,6 +169,17 @@ private fun InksteadAppBody() {
             val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
             // M7: the study timer over every screen, and focus mode (LRN-09, LRN-10).
             LaunchedEffect(repository) { org.inkstead.app.study.StudyTimer.attach(context, repository) }
+            // AUD-25: questions asked during a recording whose transcript was made while the app was away.
+            LaunchedEffect(repository) {
+                org.inkstead.app.ai.PendingRecordingQuestions.init(context)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        org.inkstead.app.ai.PendingRecordingQuestions.flush(org.inkstead.app.ai.AiBridge.support?.service(repository.library)) { path ->
+                            runCatching { repository.library.item(path) }.isSuccess
+                        }
+                    }
+                }
+            }
             val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
             DisposableEffect(lifecycle) {
                 // Phases that ended while the app was away are settled when it comes back.
@@ -268,7 +280,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     val collab = remember { org.inkstead.app.collab.CollabBridge.support?.let { org.inkstead.app.collab.CollabActions(it) } }
     // M9: folder colors and symbols, notebook covers, pins.
     val looks = org.inkstead.app.looks.rememberLooks(repository, encryptionScope)
+    // A half-open foldable's hinge: bars across it take their compact form, floating ones move clear (InkFold.kt).
+    val folds = currentWindowAdaptiveInfo().windowPosture.hingeList.filter { it.isSeparating || it.isOccluding }.map { it.bounds }
     androidx.compose.runtime.CompositionLocalProvider(
+        org.inkstead.inkdesign.LocalFolds provides folds,
         org.inkstead.app.encryption.LocalEncryption provides encryption,
         org.inkstead.app.collab.LocalCollab provides collab,
         org.inkstead.app.looks.LocalLooks provides looks,
@@ -287,9 +302,24 @@ private fun AppFrameBody(
     encryption: org.inkstead.app.encryption.EncryptionActions?,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // A message from a note that closed (flow 3: "“Lab 4” moved to Trash" with Undo).
+    // Watched, not keyed on: taking it clears it, and a key change would cancel the toast it just started.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { org.inkstead.app.markdown.AppNotices.pending.value }.collect {
+            val n = org.inkstead.app.markdown.AppNotices.take() ?: return@collect
+            launch {
+                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+            }
+        }
+    }
+    // Flow 1: unpinning says so on the frame's snackbar, with Undo.
+    val looksForSnackbar = org.inkstead.app.looks.LocalLooks.current
+    androidx.compose.runtime.SideEffect { looksForSnackbar?.snackbar = snackbar }
     // The top of the library: the Notes home on a phone (#255), All notes beside the sidebar.
     val rootPlace = if (layout == AppLayout.BottomBar) Place.Home else Place.AllNotes
     var placeCode by rememberSaveable { mutableStateOf(rootPlace.encode()) }
@@ -364,7 +394,7 @@ private fun AppFrameBody(
     LaunchedEffect(indexing) {
         if (!indexing || settings.indexHintShown) return@LaunchedEffect
         settings.markIndexHintShown()
-        snackbar.showSnackbar(context.getString(R.string.lib_indexing_hint), withDismissAction = true)
+        snackbar.showSnackbar(uiResources.getString(R.string.lib_indexing_hint), withDismissAction = true)
     }
     // Recordings repaired at launch (AUD-01): say which ones.
     val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
@@ -373,9 +403,9 @@ private fun AppFrameBody(
         if (list.isEmpty()) return@LaunchedEffect
         org.inkstead.app.audio.AudioRecorder.consumeRepaired()
         val text = if (list.size == 1) {
-            context.getString(R.string.audio_repaired_one, list[0].recording.title, list[0].notebookPath.substringAfterLast('/').removeSuffix(".ink"))
+            uiResources.getString(R.string.audio_repaired_one, list[0].recording.title, list[0].notebookPath.substringAfterLast('/').removeSuffix(".ink"))
         } else {
-            context.getString(R.string.audio_repaired_many, list.size)
+            uiResources.getString(R.string.audio_repaired_many, list.size)
         }
         snackbar.showSnackbar(text, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
     }
@@ -466,7 +496,7 @@ private fun AppFrameBody(
             } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
             } else {
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
             }
         }
     }
@@ -504,7 +534,7 @@ private fun AppFrameBody(
                     }
                     open(item, line)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
         }
     }
 
@@ -527,7 +557,7 @@ private fun AppFrameBody(
                         .onSuccess { item ->
                             if (item.notebookId != null) openNotebook(item, target.pageId) else open(item)
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
                 }
             }
             is org.inkstead.app.search.SearchTarget.Recording -> {
@@ -540,15 +570,15 @@ private fun AppFrameBody(
     }
 
     fun newNote(folder: String) {
-        val name = context.getString(R.string.new_note_name)
+        val name = uiResources.getString(R.string.new_note_name)
         if (org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(org.inkstead.app.knowledge.KnowledgeSettings.forApp(context), folder, name)) return
         scope.launch {
-            runCatching { repository.io { createNote(folder, context.getString(R.string.new_note_name)) } }
+            runCatching { repository.io { createNote(folder, uiResources.getString(R.string.new_note_name)) } }
                 .onSuccess {
                     repository.changed()
                     open(it)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -564,7 +594,7 @@ private fun AppFrameBody(
                         open(item)
                     }
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
         }
     }
 
@@ -584,16 +614,65 @@ private fun AppFrameBody(
         // Clearing the pending link restarts this effect, which would cancel the saving, so it
         // runs in the frame's scope.
         scope.launch {
-            launch { snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page)) }
-            val result = runCatching { WebClipper.save(context, repository, url) }
+            // DOC-16: "Save this web page" asks note or PDF, unless the person said to remember the choice.
+            val remembered = org.inkstead.app.document.WebSaveChoice.remembered(context)
+            if (remembered == null) {
+                PendingShare.done(url)
+                org.inkstead.app.document.WebPageAsk.open(url)
+                return@launch
+            }
+            launch { snackbar.showSnackbar(uiResources.getString(R.string.doc_saving_web_page)) }
+            val result = runCatching {
+                if (remembered == org.inkstead.app.document.WebSaveChoice.Note) {
+                    org.inkstead.app.document.WebNoteSaver.saveAsNote(repository, url)
+                } else {
+                    WebClipper.save(context, repository, url)
+                }
+            }
             // Off the disk only now that the save has finished; the next link's turn comes.
             PendingShare.done(url)
             result
                 .onSuccess { saved ->
                     repository.changed()
-                    workspace.open(OpenDoc.Document(saved.path))
+                    open(saved)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
+                .onFailure { e ->
+                    when (org.inkstead.app.document.WebNoteText.failure(e.message.orEmpty())) {
+                        // No connection: the link is kept and saved as a note once the app is back.
+                        org.inkstead.app.document.WebNoteText.Failure.Offline -> if (remembered == org.inkstead.app.document.WebSaveChoice.Note) {
+                            org.inkstead.app.document.WebNoteSaver.keepForLater(repository, url)
+                            snackbar.showSnackbar(uiResources.getString(R.string.web_offline_kept))
+                        } else {
+                            snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed))
+                        }
+                        // No readable part: the sheet offers Save as PDF.
+                        org.inkstead.app.document.WebNoteText.Failure.NoReadablePart -> org.inkstead.app.document.WebPageAsk.open(url)
+                        else -> snackbar.showSnackbar(uiResources.getString(R.string.doc_web_page_failed))
+                    }
+                }
+        }
+    }
+
+    // DOC-16: "Save this web page", from New › Web page or a shared link.
+    org.inkstead.app.document.WebPageAsk.address?.let { address ->
+        org.inkstead.app.document.WebPageSheet(
+            repository = repository,
+            address = address,
+            onDismiss = { org.inkstead.app.document.WebPageAsk.close() },
+            onSaved = { item ->
+                org.inkstead.app.document.WebPageAsk.close()
+                repository.changed()
+                open(item)
+            },
+            onMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
+        )
+    }
+    // DOC-16: links kept while offline are saved as notes once the app is back (each was the person's own Save).
+    LaunchedEffect(repository) {
+        val saved = org.inkstead.app.document.WebNoteSaver.savePending(repository)
+        if (saved > 0) {
+            repository.changed()
+            snackbar.showSnackbar(uiResources.getQuantityString(R.plurals.web_pending_saved, saved, saved))
         }
     }
 
@@ -620,7 +699,7 @@ private fun AppFrameBody(
             }
             if (closing.isNotEmpty()) {
                 closing.forEach { workspace.close(it.path) }
-                snackbar.showSnackbar(context.getString(R.string.applock_toast_locked))
+                snackbar.showSnackbar(uiResources.getString(R.string.applock_toast_locked))
             }
         }
         val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks }
@@ -643,7 +722,7 @@ private fun AppFrameBody(
             }
             if (encrypted.isNotEmpty()) {
                 encrypted.forEach { workspace.close(it.path) }
-                snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
+                snackbar.showSnackbar(uiResources.getString(R.string.enc_toast_locked))
             }
         }
     }
@@ -773,7 +852,7 @@ private fun AppFrameBody(
                                 repository.changed()
                                 open(it)
                             }
-                            .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
                     }
                 },
             )
@@ -821,6 +900,11 @@ private fun AppFrameBody(
             }
         }
     }
+    // New in the tablet's rail or drawer: the item is made in the folder on screen, else in All notes.
+    val railNew: (String) -> Unit = { kind ->
+        LibraryNewRequest.pending = kind
+        if (place !is Place.Folder) go(Place.AllNotes)
+    }
     val sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit = { onDone ->
         Sidebar(
             repository = repository,
@@ -860,9 +944,10 @@ private fun AppFrameBody(
                     folder = currentFolder,
                     onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
                     onNew = { kind ->
-                        LibraryNewRequest.pending = kind
-                        if (place !is Place.Folder) go(Place.AllNotes)
+                        railNew(kind)
+                        onDone()
                     },
+                    onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
                 )
             },
         )
@@ -875,7 +960,6 @@ private fun AppFrameBody(
             repository = repository,
             onPlace = ::go,
             onOpen = { open(it) },
-            onOpenSettings = { showSettings = true },
             onOpenSync = { syncCode = SyncPage.Main.name },
             onNew = { kind ->
                 when (kind) {
@@ -905,7 +989,23 @@ private fun AppFrameBody(
     val libraryFrame: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().then(shortcuts)) {
                 when (layout) {
-                    AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
+                    AppLayout.Sidebar -> TabletFrame(
+                        place = place,
+                        sidebar = sidebar,
+                        content = content,
+                        snackbar = snackbar,
+                        onQuickOpen = { showSwitcher = true },
+                        onSearch = { go(Place.Search) },
+                        onPlace = ::go,
+                        newButton = {
+                            RailNewButton(
+                                currentFolder,
+                                onNew = railNew,
+                                compact = true,
+                                newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
+                            )
+                        },
+                    )
                     AppLayout.BottomBar -> PhoneFrame(
                         place = place,
                         content = content,
@@ -915,6 +1015,9 @@ private fun AppFrameBody(
                         onSearch = { go(Place.Search) },
                         onBack = { go(upFrom(place, rootPlace)) },
                         onHome = { go(rootPlace) },
+                        onOpenSettings = { showSettings = true },
+                        settings = settings,
+                        repository = repository,
                     )
                 }
             }
@@ -1139,10 +1242,10 @@ private fun PlaceContent(
         )
         is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
         Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
-        Place.Recent -> RecentScreen(repository, onOpen)
+        Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) })
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
-        Place.Pinned -> PinnedScreen(repository, onOpen = onOpen)
+        Place.Pinned -> PinnedScreen(repository, onOpen = onOpen, snackbar = snackbar)
         Place.VoiceNotes -> {
             val scope = rememberCoroutineScope()
             org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
@@ -1155,7 +1258,13 @@ private fun PlaceContent(
 
 /** Where Back goes from [place]: the parent folder, else the top of the library ([root]). */
 private fun upFrom(place: Place, root: Place): Place =
-    if (place is Place.Folder && place.path.isNotEmpty()) Place.Folder(LibraryPaths.parentOf(place.path)) else root
+    if (place is Place.Folder && place.path.isNotEmpty()) {
+        val parent = LibraryPaths.parentOf(place.path)
+        // On a phone a top-level folder opens from the Notes home, so Back returns there (flow 1, `f1_a_pb_folder_phone`).
+        if (parent.isEmpty() && root == Place.Home) root else Place.Folder(parent)
+    } else {
+        root
+    }
 
 @Composable
 private fun placeTitle(place: Place): String = when (place) {
@@ -1336,6 +1445,21 @@ private fun DocumentHost(repository: InkRepository, doc: OpenDoc.Document, onClo
     }
 }
 
+/** The collapsed rail's places (flow 1, Ali 2026-11-26): Today, All notes, Study, Tasks, Voice notes. */
+private enum class RailPlace(@androidx.annotation.StringRes val label: Int, @androidx.annotation.DrawableRes val icon: Int, val place: Place) {
+    Today(R.string.today, R.drawable.ic_today, Place.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODAY)),
+    AllNotes(R.string.all_notes, R.drawable.ic_note, Place.AllNotes),
+    Study(R.string.study, R.drawable.ic_study, Place.Study),
+    Tasks(R.string.tasks, R.drawable.ic_tasks, Place.Tasks),
+    VoiceNotes(R.string.voice_notes, R.drawable.ic_mic, Place.VoiceNotes),
+}
+
+/**
+ * The tablet frame (flow 1, decision 6, Ali 2026-11-26): a 96 dp navigation rail at the leading edge with the menu
+ * button, New (a 56 dp FAB) and the five main places; the menu button opens the whole sidebar as a modal drawer over
+ * the screen, with the scrim. The drawer's content is only composed while it shows, so New and the sidebar's rows are
+ * on screen once each.
+ */
 @Composable
 private fun TabletFrame(
     place: Place,
@@ -1343,25 +1467,75 @@ private fun TabletFrame(
     content: @Composable () -> Unit,
     snackbar: SnackbarHostState,
     onQuickOpen: () -> Unit,
+    onSearch: () -> Unit,
+    onPlace: (Place) -> Unit,
+    newButton: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    PermanentNavigationDrawer(
+    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val drawerShown = drawer.currentValue == androidx.compose.material3.DrawerValue.Open ||
+        drawer.targetValue == androidx.compose.material3.DrawerValue.Open
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawer,
+        scrimColor = ink.scrim,
         drawerContent = {
-            PermanentDrawerSheet(
-                modifier = Modifier.width(InkTokens.Size.sidebarWidth).testTag("sidebar"),
-                drawerContainerColor = ink.surface,
+            androidx.compose.material3.ModalDrawerSheet(
+                drawerState = drawer,
+                modifier = Modifier.width(InkTokens.Size.sidebarWidth).padding(vertical = 24.dp).testTag("sidebar"),
+                drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
+                drawerContainerColor = ink.surfaceRaised,
             ) {
-                sidebar {}
+                if (drawerShown || drawer.isAnimationRunning) sidebar { scope.launch { drawer.close() } }
             }
         },
     ) {
-        Scaffold(
-            topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen) },
-            snackbarHost = { SnackbarHost(snackbar) },
-            containerColor = ink.surface,
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+            val selected = when {
+                place is Place.Folder -> RailPlace.AllNotes.ordinal
+                else -> RailPlace.entries.indexOfFirst { it.place == place }
+            }
+            org.inkstead.inkdesign.InkNavigationRail(
+                sections = RailPlace.entries.map {
+                    org.inkstead.inkdesign.InkSection(stringResource(it.label), painterResource(it.icon), tag = "rail-${it.name}")
+                },
+                selected = selected,
+                onSelect = { onPlace(RailPlace.entries[it].place) },
+                width = 96.dp,
+                divider = false,
+                header = {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_menu),
+                        stringResource(R.string.rail_open_menu),
+                        { scope.launch { drawer.open() } },
+                        modifier = Modifier.testTag("openDrawer"),
+                        tint = ink.onSurface,
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    // While the drawer shows, New is in its header instead.
+                    if (!drawerShown) newButton()
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                },
+                modifier = Modifier.testTag("rail"),
+            )
+            Scaffold(
+                topBar = {
+                    FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch.takeIf { place != Place.Search }) {
+                        // + (New flashcard) on Study (#185, decision 11A).
+                        if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction()
+                    }
+                },
+                snackbarHost = { SnackbarHost(snackbar) },
+                containerColor = ink.surface,
+                modifier = Modifier.weight(1f),
+            ) { padding ->
+                Box(Modifier.padding(padding).fillMaxSize()) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+                    // What keeps playing after leaving its notebook (R11).
+                    org.inkstead.app.audio.LibraryMiniPlayer(
+                        Modifier.align(Alignment.BottomCenter).padding(InkTokens.Spacing.s4).widthIn(max = 520.dp).fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -1377,8 +1551,23 @@ private fun PhoneFrame(
     onSearch: () -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
+    onOpenSettings: () -> Unit,
+    settings: AppSettings,
+    repository: InkRepository,
 ) {
-    var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
+    // Ali 2026-11-26: the phone opens on Notes for a new or empty library, then on the last tab used.
+    var selected by rememberSaveable { mutableStateOf(PhoneTab.entries.firstOrNull { it.name == settings.phoneTab } ?: PhoneTab.Notes) }
+    var startChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (startChecked) return@LaunchedEffect
+        startChecked = true
+        if (selected != PhoneTab.Notes) {
+            // Off the main thread, as the Notes home reads it (the library opens here if it isn't yet).
+            val empty = runCatching { repository.io { listFolder("", SortOrder.Default).isEmpty() } }.getOrDefault(false)
+            if (empty) selected = PhoneTab.Notes
+        }
+    }
+    LaunchedEffect(selected) { settings.phoneTab = selected.name }
     // A place with its own tab (an app link to Tasks) selects that tab, so the bottom bar does
     // not show Notes over the Tasks screen.
     LaunchedEffect(place) {
@@ -1391,33 +1580,45 @@ private fun PhoneFrame(
     val atHome = selected == PhoneTab.Notes && place == Place.Home
     Scaffold(
         topBar = {
-            if (!atHome) {
+            // While the library selects, its own toolbar (3 selected, Select all, Done) takes the bar's place (`f1_select_phone`).
+            if (!atHome && !PhoneBars.selecting) {
                 FrameTopBar(
                     title = if (selected == PhoneTab.Notes) placeTitle(place) else stringResource(selected.label),
                     onBack = if (selected == PhoneTab.Notes) onBack else null,
                     onQuickOpen = onQuickOpen,
-                    onSearch = onSearch,
-                )
+                    // No Search button while Search is open (`f5_search`).
+                    onSearch = onSearch.takeIf { place != Place.Search },
+                    // Flow 1 (`f9_today_phone`): Settings sits on Today's top bar, not on the Notes home.
+                    onSettings = if (selected == PhoneTab.Today) onOpenSettings else null,
+                ) {
+                    // + (New flashcard) on the Study tab (#185, decision 11A).
+                    if (selected == PhoneTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
             }
         },
         bottomBar = {
             // While the library selects, its action bar takes this place (#313).
-            if (!PhoneBars.selecting) NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
-                PhoneTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = tab == selected,
-                        onClick = {
-                            // Notes again goes back to its home (M3: reselecting a destination).
-                            if (tab == PhoneTab.Notes && selected == PhoneTab.Notes) onHome()
-                            selected = tab
-                        },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
-                    )
+            if (!PhoneBars.selecting) Column {
+                // What keeps playing after leaving its notebook sits above the tabs (R11).
+                org.inkstead.app.audio.LibraryMiniPlayer(Modifier.fillMaxWidth().padding(horizontal = InkTokens.Spacing.s3).padding(bottom = InkTokens.Spacing.s2))
+                NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
+                    PhoneTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == selected,
+                            onClick = {
+                                // Notes again goes back to its home (M3: reselecting a destination).
+                                if (tab == PhoneTab.Notes && selected == PhoneTab.Notes) onHome()
+                                selected = tab
+                            },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) },
+                        )
+                    }
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Above New when a FAB is on screen (M3: a snackbar never covers the FAB).
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (PhoneBars.fabs > 0) SnackbarOverFab else 0.dp)) },
         containerColor = ink.surface,
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).
@@ -1447,26 +1648,27 @@ private fun FrameTopBar(
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    /** The place's own actions, first in the bar: + (New flashcard) on Study (#185). */
+    actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("placeBack")) {
-                    // Mirrors itself in right-to-left (autoMirrored drawable).
-                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                }
+                // Mirrors itself in right-to-left (autoMirrored drawable).
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("placeBack"))
             }
         },
         actions = {
+            actions()
             if (onSearch != null) {
-                IconButton(onClick = onSearch) {
-                    Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search))
-                }
+                InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
             }
-            IconButton(onClick = onQuickOpen, modifier = Modifier.testTag("quickOpen")) {
-                Icon(painterResource(R.drawable.ic_quick_open), contentDescription = stringResource(R.string.quick_open))
+            InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
+            if (onSettings != null) {
+                InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

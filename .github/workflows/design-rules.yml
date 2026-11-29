@@ -34,3 +34,13 @@ jobs:
 
       - name: Text has room at the largest font size and edges mirror (HarmonyOS editor)
         run: python tools/design/check_text_room.py
+
+      - name: A selected state is fill and accent edge, never the fill alone (DS-1)
+        run: python tools/design/check_selected_edge.py
+
+      - name: A control's edge is never `outline` alone (editor and InkDesign)
+        run: python tools/design/check_outline_edges.py
+
+      # Apple first; Android and HarmonyOS join once their settings-search words are their own (29 November).
+      - name: Every string uses its own platform's words (ready-for-1.0, section 3)
+        run: python tools/design/check_words.py --platform apple

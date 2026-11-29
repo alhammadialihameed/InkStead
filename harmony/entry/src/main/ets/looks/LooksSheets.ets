@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -27,9 +28,10 @@ import {
   COVER_SHEET_PX,
   coverChoiceOf,
   folderColorHex,
-  ON_COLOR
+  onSwatch
 } from './LooksModel';
 import { colorLabel, coverLabel, FolderArt, isDark, symbolLabel, symbolResource } from './LooksViews';
+import { InkButton, InkButtonVariant, InkSelection } from 'inkdesign';
 
 // M9 sheets: "Color and symbol" for a folder and "Cover" for a notebook. Changes apply at once;
 // Done closes. Drawn as overlays inside the screen, like the folder picker.
@@ -133,7 +135,7 @@ export struct ColorSymbolSheet {
         if (this.color === name) {
           SymbolGlyph($r('sys.symbol.checkmark'))
             .fontSize(SWATCH * 0.5)
-            .fontColor([ON_COLOR])
+            .fontColor([onSwatch(folderColorHex(name, isDark(this.colorMode)) ?? this.c().outline)])
         }
       }
     }
@@ -164,6 +166,7 @@ export struct ColorSymbolSheet {
     .height(SYMBOL_CELL)
     .borderRadius(Radius.m)
     .backgroundColor(this.symbol === name ? this.c().accentContainer : Color.Transparent)
+    .border(InkSelection.edge(this.c(), this.symbol === name))
     .margin(Spacing.s1)
     .onClick(() => this.pickSymbol(name))
     .accessibilityText(symbolLabel(name))
@@ -292,22 +295,13 @@ export struct CoverSheet {
             .rowsGap(Spacing.s3)
             .width('100%')
 
-            Button({ type: ButtonType.Capsule, stateEffect: true }) {
-              Row({ space: Spacing.s2 }) {
-                SymbolGlyph($r('sys.symbol.picture'))
-                  .fontSize(20)
-                  .fontColor([this.c().accent])
-                Text($r('app.string.looks_choose_picture'))
-                  .fontSize(TypeSize.callout)
-                  .fontColor(this.c().accent)
-              }
-              .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-            }
-            .height(Size.hitTarget)
-            .backgroundColor(this.c().surfaceSunken)
-            .enabled(!this.busy)
-            .onClick(() => this.choosePicture())
-            .id('looksChoosePicture')
+            InkButton({
+              label: $r('app.string.looks_choose_picture'),
+              variant: InkButtonVariant.SECONDARY,
+              available: !this.busy,
+              controlId: 'looksChoosePicture',
+              onTap: () => this.choosePicture()
+            })
           }
           .padding(Spacing.s4)
           .alignItems(HorizontalAlign.Start)
@@ -501,12 +495,12 @@ function sheetHeader(title: Resource, c: ThemeColors, onDone: () => void) {
       .fontWeight(FontWeights.headline)
       .fontColor(c.onSurface)
       .layoutWeight(1)
-    Button($r('app.string.done'))
-      .fontColor(c.accent)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .onClick(() => onDone())
-      .id('looksDone')
+    InkButton({
+      label: $r('app.string.done'),
+      variant: InkButtonVariant.QUIET,
+      controlId: 'looksDone',
+      onTap: () => onDone()
+    })
   }
   .width('100%')
   .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))
@@ -523,7 +517,7 @@ function sectionTitle(title: Resource, c: ThemeColors) {
 
 function toast(message: Resource): void {
   try {
-    promptAction.showToast({ message: message, duration: Motion.toastHold });
+    inkToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     hilog.warn(0x0000, 'Inkstead', 'toast failed');
   }

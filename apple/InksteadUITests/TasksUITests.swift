@@ -12,7 +12,8 @@ final class TasksUITests: XCTestCase {
 
     @MainActor
     func testFilterAndDateATask() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The iPad in landscape, its sidebar beside the content; the iPhone has the Tasks tab.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"]
         app.launchArguments += UITestLaunch.fresh()
@@ -20,11 +21,9 @@ final class TasksUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
 
-        let tasks = app.buttons["sidebar.tasks"].firstMatch
-        for _ in 0..<4 where !(tasks.exists && tasks.isHittable) {
-            app.swipeUp()
-        }
-        XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar")
+        // The iPhone has no sidebar: Tasks is a tab there (b5c: "Tasks not in the sidebar" on the iPhone).
+        let tasks = PhoneLibrary.usesTabletShell(app) ? SidebarList.row(app, "sidebar.tasks") : PhoneTabs.tab(app, "Tasks")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")
         tasks.tap()
 
         // The sample's tasks have no date: No date starts folded.
@@ -44,8 +43,28 @@ final class TasksUITests: XCTestCase {
         markdown.tap()
         XCTAssertTrue(app.buttons["tasks.saveView"].waitForExistence(timeout: 5), "Save view not shown while filtering")
         XCTAssertTrue(app.staticTexts["tasks.filterCount"].exists, "count of the filter not shown")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-        app.buttons["tasks.clear"].firstMatch.tap()
+        // Close the menu by a tap beside it, not at the window's middle: on the open Duo that is the hinge, the menu
+        // stayed open and its dismiss region covered Clear (r20b: "Not hittable" at 737, 153).
+        // Then, where the popover stays up (r22 open Duo: the tap beside it didn't close it), Escape, and last the
+        // chip that opened it.
+        let closed = NSPredicate(format: "exists == false")
+        func menuCloses(_ seconds: TimeInterval) -> Bool {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: closed, object: markdown)], timeout: seconds) == .completed
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.95)).tap()
+        if !menuCloses(2) { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []) }
+        if !menuCloses(2) { app.buttons["tasks.filter.sources"].firstMatch.tap() }
+        XCTAssertTrue(menuCloses(3), "the sources menu did not close")
+        // Clear ends the row of chips, which scrolls sideways: in a narrow column (the open Duo's half beside the
+        // hinge) it starts out of view, and XCUITest can't scroll it there itself (r18 open Duo: hit point {-1, -1}).
+        let clear = app.buttons["tasks.clear"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "no Clear while filtering")
+        // Swiped on a chip, so the row itself scrolls (not the list around it).
+        let chip = app.buttons["tasks.filter.sources"].firstMatch
+        for _ in 0..<4 where !clear.isHittable && chip.exists && chip.isHittable {
+            chip.swipeLeft(velocity: .slow)
+        }
+        clear.tap()
         XCTAssertFalse(app.buttons["tasks.saveView"].waitForExistence(timeout: 2))
 
         // The picker at the task: the line it will write, then Today.
@@ -57,8 +76,33 @@ final class TasksUITests: XCTestCase {
         let line = app.staticTexts["tasks.picker.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "picker not shown")
         XCTAssertTrue(line.label.hasPrefix("- [ ] Measure each length three times"), line.label)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today,")).firstMatch.tap()
-        XCTAssertTrue(line.label.contains("📅"), line.label)
+        // The picker's own Today, by its id: a label search can find another "Today, …" first (r7 iPhone: the line
+        // kept no date). The line is waited for, not read right after the tap.
+        // The sheet settles first: in r11 it was still moving when Today was tapped, and the tap chose nothing.
+        let todayChip = app.buttons["tasks.picker.today"].firstMatch
+        var last = CGRect.null
+        for _ in 0..<10 where todayChip.frame != last {
+            last = todayChip.frame
+            _ = todayChip.waitForNonExistence(timeout: 0.3)
+        }
+        // Any picker line with the date: on the iPhone the first match kept the old text while the screen showed
+        // "📅 2026-11-27" (r8 recording), so the line is found by what it says, not by being first.
+        let dated = app.staticTexts.matching(identifier: "tasks.picker.line")
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "📅", "📅")).firstMatch
+        todayChip.tap()
+        if !dated.waitForExistence(timeout: 3) {
+            // Kept for the run's report: what the screen and the tree showed, then one more tap.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "after Today"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree after Today"
+            tree.lifetime = .keepAlways
+            add(tree)
+            todayChip.tap()
+        }
+        XCTAssertTrue(dated.waitForExistence(timeout: 5), "no date in the line: \(line.label)")
         app.buttons["tasks.picker.done"].firstMatch.tap()
 
         // Now due today, in its file.

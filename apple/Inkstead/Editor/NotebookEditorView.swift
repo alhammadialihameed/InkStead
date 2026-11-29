@@ -31,7 +31,7 @@ struct NotebookEditorScreen: View {
                 } description: {
                     Text(failure)
                 } actions: {
-                    Button(action: onClose) { origin.map { Text(verbatim: $0) } ?? Text("Back") }
+                    InkButton(variant: .quiet, action: onClose) { origin.map { Text(verbatim: $0) } ?? Text("Back") }
                 }
                 .background(colors.surface)
             } else {
@@ -62,7 +62,7 @@ struct NotebookEditorScreen: View {
 
     private func close() {
         Perf.begin(Perf.Mark.back)
-        model?.flushSaves()
+        model?.flushSavesForClosing()
         onClose()
         Perf.endAtNextFrame(Perf.Mark.back)
     }
@@ -84,7 +84,15 @@ struct NotebookEditorView: View {
     @State private var scanning = false
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    /// Flow 14: Settings › AI from "Turn on AI features", and the note's Views panel.
+    @State private var showsAISettings = false
+    @State private var showsViews = false
+    @State private var viewsModel: NoteViewsModel?
     @State private var showsHistory = false
+    /// The side panel: Cards from this note (LRN-16) or Listen (AUD-26).
+    @State private var notePanel: NoteSidePanelItem?
+    /// AUD-25: Ask during the recording.
+    @State private var askRecording: AskRecordingModel?
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
     /// Flow 2: the notebook's PDF on its way to the share sheet.
@@ -92,6 +100,8 @@ struct NotebookEditorView: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.layoutDirection) private var direction
     @State private var tips = Tips.shared
@@ -133,9 +143,31 @@ struct NotebookEditorView: View {
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
+                onTurnOnAI: { showsAISettings = true },
+                viewsOpen: showsViews,
+                onViews: { withInkAnimation(Tokens.Motion.panel) { showsViews.toggle() } },
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
+                },
+                onListen: { service in
+                    model.flushSaves()
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                                    title: model.title, notebookID: model.notebookID))
+                },
+                onCardsFromNote: { service in
+                    model.flushSaves()
+                    guard let entry = try? model.library.item(model.notebookPath) else { return }
+                    Task { @MainActor in
+                        notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                    }
+                },
+                onAskRecording: { service in
+                    guard let status = RecordingController.shared.status else { return }
+                    askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
+                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
+                                                     recordingID: status.id,
+                                                     isPrivate: (try? model.library.item(model.notebookPath)).map { $0.encrypted || $0.locked } ?? true)
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
@@ -146,6 +178,7 @@ struct NotebookEditorView: View {
             // Flow 5: search inside this notebook, under the title bar (Search A3).
             if model.find.isOpen, !focused {
                 NotebookFindBar(model: model, isCompact: isCompact)
+                    .inFoldHalf()
                     .transition(.inkSlide(.top))
             }
             // Flow 9, Notify A4: opened from the reminder of a handwritten task.
@@ -158,6 +191,7 @@ struct NotebookEditorView: View {
                 }
                 .padding(.top, Tokens.Spacing.s2)
                 .padding(.horizontal, Tokens.Spacing.s4)
+                .inFoldHalf()
                 .transition(.inkSlide(.top))
             }
             HStack(spacing: 0) {
@@ -165,6 +199,17 @@ struct NotebookEditorView: View {
                 if !panelTrails { sidePanel }
                 pageArea
                 if panelTrails { sidePanel }
+            }
+            // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
+            .overlay(alignment: Alignment(horizontal: FoldLayout.viewsPanelHalf(hand: hand.hand), vertical: .center)) {
+                if showsViews, let width = FoldLayout.viewsPanelWidth(fold: foldOffset), let viewsModel {
+                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                        .frame(width: width)
+                        .frame(maxHeight: .infinity)
+                        .background(colors.surface)
+                        .accessibilityIdentifier("views.foldHalf")
+                        .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
+                }
             }
         }
         .background(colors.surfaceSunken)
@@ -176,7 +221,7 @@ struct NotebookEditorView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showsPanel = false }
+                            InkBarButton("Done") { showsPanel = false }
                         }
                     }
             }
@@ -215,8 +260,83 @@ struct NotebookEditorView: View {
         }
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, onOpen: openSource)
+                // The open Duo: Ask and the other AI sheets in one half, as Settings › AI (M12h).
+                .inFoldHalf()
+                .environment(\.foldOffset, foldOffset)
                 .environment(store)
                 .inkThemed()
+        }
+        // Flow 14: "Turn on AI features" opens Settings › AI, where the switch is first.
+        .sheet(isPresented: $showsAISettings) {
+            NavigationStack {
+                AISettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            InkBarButton("Done") { showsAISettings = false }
+                        }
+                    }
+            }
+            // The open Duo: the switch's row in one half, not across the hinge (M12h).
+            .inFoldHalf()
+            .environment(\.foldOffset, foldOffset)
+            .environment(store)
+            .inkThemed()
+        }
+        // On iPhone the views are a sheet (f14_note_views_*_phone).
+        .sheet(isPresented: Binding(get: { showsViews && isCompact && foldOffset == nil && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                    .inkSheetDetents()
+                    .inkThemed()
+            }
+        }
+        .onChange(of: showsViews) { _, open in
+            guard open else { return }
+            if !isCompact { notePanel = nil }
+            model.flushSaves()
+            if viewsModel == nil || viewsModel?.path != model.notebookPath, let service = aiService {
+                let views = NoteViewsModel(service: service, library: model.library, path: model.notebookPath)
+                views.noteTitle = model.title
+                views.notebookID = model.notebookID
+                // Flow 14: the page in view for Copy to notes, its number, its undo, and opening a source.
+                let editor = model
+                views.currentPageID = { [weak editor] in editor?.currentPage?.id }
+                views.pageNumber = { [weak editor] id in editor?.pages.firstIndex(where: { $0.id == id }).map { $0 + 1 } }
+                views.onCopied = { [weak editor, weak views] copy in
+                    editor?.viewCopied(copy) { views?.copyEdited() }
+                }
+                views.onUndoCopy = { [weak editor] copy in editor?.undoViewCopy(copy) }
+                views.onOpenSource = { path, pageID in openViewSource(path: path, pageID: pageID) }
+                // LRN-16: the editor's own Make cards on the view's file, beside the page or as a sheet; the views
+                // close (one panel at a time), and a cards panel already open gives way to this one.
+                views.onMakeCards = { view in
+                    guard let entry = try? model.library.item(model.notebookPath) else { return }
+                    model.flushSaves()
+                    showsViews = false
+                    Task { @MainActor in
+                        notePanel = .cards(await CardsFromNoteModel.forView(view, of: entry, service: service, library: model.library))
+                    }
+                }
+                viewsModel = views
+            }
+        }
+        // Beside the page on iPad, a sheet on iPhone (f6-m12 "Cards from this note", f5-m12 "Listen to a note"). The
+        // note's views (AUD-23) share that inspector: one column beside the page, the handwriting still in sight.
+        .noteSidePanel($notePanel, isCompact: isCompact, other: showsViews && foldOffset == nil && viewsModel != nil,
+                       onCloseOther: { showsViews = false }) {
+            if let viewsModel {
+                NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+            }
+        }
+        // One of the two at a time in that column.
+        .onChange(of: notePanel == nil) { _, closed in if !closed, !isCompact { showsViews = false } }
+        // Opened once the recording card's popover has gone.
+        .sheet(item: $askRecording) { ask in
+            AskRecordingPanel(model: ask, onClose: { askRecording = nil }, onPlay: { ms in
+                guard let recording = model.audio.recordings.first(where: { $0.id == ask.recordingID }) else { return }
+                askRecording = nil
+                model.play(recording, from: ms)
+            })
         }
         .sheet(isPresented: $showsHistory) {
             if let source = NotebookVersionSource(notebook: model.notebook) {
@@ -226,14 +346,12 @@ struct NotebookEditorView: View {
                 .inkThemed()
             }
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -246,7 +364,15 @@ struct NotebookEditorView: View {
             model.checkpointVersions()
             model.audioEditorClosed()
         }
-        .modifier(EditorAudioModifiers(model: model))
+        // Free up space (A5-2): back to the library, on its Trash. The request waits until the open items have closed:
+        // set while the cover was still going, it could be lost.
+        .modifier(EditorAudioModifiers(model: model, onFreeUpSpace: {
+            if let store {
+                store.showAfterClosing(.trash, close: onClose)
+            } else {
+                onClose()
+            }
+        }))
         // In a modifier of its own: reading the page here would rebuild the
         // whole editor on every page change.
         .modifier(EditorPageHooks(model: model, store: store, pane: pane))
@@ -291,7 +417,7 @@ struct NotebookEditorView: View {
         .inkAnimation(Tokens.Motion.bar, value: model.find.isOpen)
         // ⌘⇧F turns focus mode on and off.
         .background {
-            Button("") { FocusMode.shared.isActive.toggle() }
+            InkMenuItemButton("") { FocusMode.shared.isActive.toggle() }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -395,6 +521,13 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// On the open Duo, the half the floating tray sits in: the left one for a right hand, the right one for a
+    /// left hand, whatever the language's direction.
+    private var trayHalf: HorizontalAlignment {
+        let physicalLeft = hand.hand != .left
+        return physicalLeft == (direction == .leftToRight) ? .leading : .trailing
+    }
+
     /// Where this device keeps the toolbar (M9); it floats on a phone.
     private var placement: ToolbarPlacement {
         PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
@@ -407,6 +540,7 @@ struct NotebookEditorView: View {
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
                 FirstOpenHint()
+                    .inFoldHalf()
                     .padding(.top, Tokens.Spacing.s8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .transition(.inkFade)
@@ -420,7 +554,8 @@ struct NotebookEditorView: View {
             }
             if model.showsTapeCard, !focused {
                 TapeCard(model: model)
-                    .frame(maxWidth: isCompact ? .infinity : 340)
+                    // Full width on a phone; on the open Duo the card stays in the trailing half.
+                    .frame(maxWidth: isCompact && foldOffset == nil ? .infinity : 340)
                     .padding(Tokens.Spacing.s4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.inkFade)
@@ -429,11 +564,12 @@ struct NotebookEditorView: View {
             // M9: the toolbar docked at the top or on a side.
             if !model.isReadOnly, model.strokeReplay == nil, placement != .floating {
                 ToolTray(model: model, placement: placement)
-                    .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
+                    // Left and right are the screen's, in Arabic too (UI-06).
+                    .padding(placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
                     .frame(
                         maxWidth: .infinity, maxHeight: .infinity,
-                        alignment: placement == .top ? .top : placement == .left ? .leading : .trailing
+                        alignment: placement == .top ? .top : placement.edge(in: direction) == .leading ? .leading : .trailing
                     )
             }
             if model.isPlanner {
@@ -442,12 +578,18 @@ struct NotebookEditorView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
             if model.showsSqueezePalette {
-                Color.black.opacity(0.001)
+                Color.clear
                     .ignoresSafeArea()
+                    .contentShape(Rectangle())
                     .onTapGesture { model.showsSqueezePalette = false }
-                SqueezePalette(model: model)
-                    .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
-                    .transition(.inkPop())
+                // The squeeze point is the screen's; `position` mirrors in Arabic, so the point is mirrored back
+                // and the palette opens at the pen (as the tool fan does).
+                GeometryReader { geo in
+                    let point = model.squeezePoint ?? CGPoint(x: 200, y: 200)
+                    SqueezePalette(model: model)
+                        .position(direction == .rightToLeft ? CGPoint(x: geo.size.width - point.x, y: point.y) : point)
+                }
+                .transition(.inkPop())
             }
 
             VStack(spacing: Tokens.Spacing.s3) {
@@ -464,7 +606,7 @@ struct NotebookEditorView: View {
                         .transition(.inkPop(anchor: .bottom))
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
-                    LassoBar(model: model)
+                    LassoBar(model: model, onContinueInAsk: { aiSheet = .ask($0) })
                         .transition(.inkPop(anchor: .bottom))
                 }
                 // The pen box as a panel above the floating tray (flow 2, Pen settings A2).
@@ -478,6 +620,10 @@ struct NotebookEditorView: View {
                         ))
                         .padding(.horizontal, Tokens.Spacing.s4)
                 }
+                // The phone's recording bar and the player, above the tray (flow 5 R1, R3).
+                if model.hasAudio, model.strokeReplay == nil {
+                    EditorAudioBottom(model: model, isCompact: isCompact)
+                }
                 if model.strokeReplay != nil {
                     // The replay bar takes the tray's place (`e2-replay`, `e2-phone-replay`).
                     StrokeReplayBar(model: model, compact: isCompact)
@@ -486,7 +632,8 @@ struct NotebookEditorView: View {
                 } else if model.isReadOnly {
                     ReadModeBar(model: model)
                 } else if isCompact {
-                    PhoneToolBar(model: model)
+                    // The selection bar takes the tray's place while something is selected (e2-phone-lasso).
+                    if model.selection.isEmpty { PhoneToolBar(model: model) }
                 } else if placement == .floating {
                     ToolTray(model: model)
                         .tipAnchor(InkTip.penSettings.anchorID)
@@ -495,6 +642,9 @@ struct NotebookEditorView: View {
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
+            // The open Duo: the tray and its bars in the half away from the writing hand, so the hand doesn't
+            // cover them and they are off the hinge (docs/design-system/folds.md, step 3).
+            .inFoldHalf(trayHalf)
             .inkAnimation(Tokens.Motion.popover, value: model.selection.isEmpty)
             .inkAnimation(Tokens.Motion.popover, value: model.showsPenBox)
             // The pen box panel is for pens: another tool or a selection closes it.
@@ -538,6 +688,18 @@ struct NotebookEditorView: View {
         aiSheet = ask
             ? .ask(AIAskModel(service: service, notePath: path, folderPath: LibraryPath.parent(path)))
             : .summary(AISummaryModel(service: service, path: path))
+    }
+
+    /// A view's source: a page of this notebook beside the views, anything else opened as usual.
+    private func openViewSource(path: String, pageID: String?) {
+        // A recording or picture inside a notebook: the notebook, at its page.
+        let file = path.range(of: ".ink/").map { String(path[..<$0.lowerBound]) + ".ink" } ?? path
+        if file == model.notebookPath {
+            if let pageID { model.go(toPage: pageID) }
+        } else if let store {
+            model.flushSaves()
+            store.open(path: file, pageID: pageID)
+        }
     }
 
     private func openSource(_ passage: AIPassage) {
@@ -603,6 +765,36 @@ struct InkCanvas: UIViewRepresentable {
 
 // MARK: - Title bar
 
+/// The title bar's two lines: "School · Page 2 of 5" and the notebook's title.
+private struct EditorTitleLines: View {
+    let model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: model.contextLine)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.pageNumber")
+            // The bar doesn't grow: a long title ends in "…", and
+            // VoiceOver reads it whole.
+            Text(model.title)
+                .font(.reading(.headline))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+                .accessibilityIdentifier("editor.title")
+        }
+        // The bar is 60 pt: its two lines stop growing at the largest standard size, as the bar's buttons do (HIG:
+        // Toolbars), and the Large Content Viewer shows them whole (the iPhone's largest-text audit: "Page 1 of
+        // 4" clipped).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: "\(model.contextLine)\n") + Text(model.title) }
+    }
+}
+
 private struct EditorTitleBar: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
@@ -617,10 +809,21 @@ private struct EditorTitleBar: View {
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // Flow 14: "Turn on AI features" in More, and the Views button.
+    let onTurnOnAI: () -> Void
+    let viewsOpen: Bool
+    let onViews: () -> Void
     // M8
     let onHistory: () -> Void
+    /// AUD-26: Listen to the notebook.
+    let onListen: (AIService) -> Void
+    /// LRN-16: Make cards from this note, in the side panel.
+    let onCardsFromNote: (AIService) -> Void
+    /// AUD-25: Ask during the recording.
+    let onAskRecording: (AIService) -> Void
     // M9
     let onLockNow: (() -> Void)?
+    @Environment(\.layoutDirection) private var titleDirection
     // Flow 2: Share and Find in notebook.
     let onShare: () -> Void
     let onFind: () -> Void
@@ -628,8 +831,11 @@ private struct EditorTitleBar: View {
 
     /// The workspace tab this bar belongs to: More › Open side by side (`e2-narrow`).
     @Environment(\.workspacePane) private var pane
+    @Environment(\.foldOffset) private var foldOffset
     @State private var showsInfo = false
     @State private var showsMore = false
+    /// AUD-22: what the AI switches show.
+    @State private var aiState = AIState()
     /// What a More row runs once the menu has gone (a sheet can't open over it).
     @State private var pendingMore: (() -> Void)?
     /// The bar's width. Narrow (beside the transcript, in portrait, side by
@@ -655,27 +861,26 @@ private struct EditorTitleBar: View {
 
     private var content: some View {
         HStack(spacing: Tokens.Spacing.s1) {
+            // Back, Pages and the title; on the open Duo they end before the hinge.
+            HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                // Points the way back, so to the right in Arabic (UI-08).
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
+                // language (HandLayout); the drawn icon has its bar on the left.
                 InkIconView(icon: .sidebar, size: 20)
+                    .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
+                                                            rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.contextLine)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityIdentifier("editor.pageNumber")
-                // The bar doesn't grow: a long title ends in "…", and
-                // VoiceOver reads it whole.
-                Text(model.title)
-                    .font(.reading(.headline))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("editor.title")
+            // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
+            // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
+            EditorTitleLines(model: model)
+                .padding(.leading, Tokens.Spacing.s1)
+                .layoutPriority(1)
             }
-            .padding(.leading, Tokens.Spacing.s1)
+            .beforeFold()
             .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
@@ -684,59 +889,66 @@ private struct EditorTitleBar: View {
                 .padding(.trailing, Tokens.Spacing.s2)
 
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
-                RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }
+                RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
                     .transition(.inkSlide(.top))
                     .popover(isPresented: $model.audio.showsRecordingCard) {
                         RecordingCard(
                             recorder: recorder,
+                            onMark: model.recordingMarked,
+                            onRename: { model.nameMark($0, number: $1) },
                             onStop: { Task { await model.stopRecording() } },
-                            onClose: { model.audio.showsRecordingCard = false }
+                            onClose: { model.audio.showsRecordingCard = false },
+                            onAsk: askRecordingAllowed.map { service -> () -> Void in {
+                                model.audio.showsRecordingCard = false
+                                onAskRecording(service)
+                            } }
                         )
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
                     }
                     .padding(.trailing, Tokens.Spacing.s1)
+            } else if model.hasAudio, model.playerRecording != nil, !model.audio.panelOpen {
+                // The hidden player comes back from the same place in the title bar (flow 5 R3).
+                ShowPlayerCapsule(player: .shared) { model.openAudioPanel() }
+                    .transition(.inkSlide(.top))
+                    .padding(.trailing, Tokens.Spacing.s1)
             }
 
-            BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
-                InkIconView(icon: .undo, size: 20)
-            }
-            .disabled(!model.canUndo)
-            .keyboardShortcut("z", modifiers: .command)
-            BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
-                InkIconView(icon: .redo, size: 20)
-            }
-            .disabled(!model.canRedo)
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            // Draw with finger, on this device, at once (#195). A phone's
-            // bar has no room; its switch is in Settings.
-            if model.hasCanvas, !isCompact {
-                BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
-                          action: model.toggleFingerDrawing) {
-                    Image(systemName: "hand.draw").font(.body.weight(.medium))
-                }
+            if model.readMode {
+                // Read mode: the pens are off, so the writing buttons go (e2-read).
+                Text("Read only")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, Tokens.Spacing.s1)
+                    .background(Capsule().fill(colors.surfaceSunken))
+                    .accessibilityIdentifier("editor.readOnly")
+            } else {
+                writingButtons
             }
             // What goes onto the page, grouped on a sunken track (flow 2, Writing):
             // text box, shapes and image in notebooks with the canvas, and the
             // microphone. On a phone they live in the tray and More (M9).
-            if !isCompact, model.hasCanvas || model.hasAudio {
+            // Find and Info are in More (Ali, 2026-11-26).
+            if !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
                 divider
-                insertGroup
+                if model.hasCanvas || !model.isRecordingHere { insertGroup }
                 if model.hasAudio {
-                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.panelOpen, action: model.toggleAudioPanel) {
+                    // Audio opens the notebook's recordings (flow 5 `recordings`); a row plays in the player.
+                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.showsRecordings, action: model.showRecordings) {
                         Image(systemName: "waveform")
+                    }
+                    .popover(isPresented: Binding(get: { model.audio.showsRecordings && !isCompact },
+                                                  set: { if !$0 { model.audio.showsRecordings = false } })) {
+                        RecordingsList(model: model, player: .shared) { model.audio.showsRecordings = false }
+                            .presentationCompactAdaptation(.popover)
+                            .inkThemed()
                     }
                     // The transcript beside the page (flow 5, Transcript).
                     if model.speechLibrary != nil {
                         BarButton(text: Text(speech: "Transcript"), id: "editor.transcript", isOn: model.audio.showsTranscript, action: model.toggleTranscript) {
                             Image(systemName: "text.quote")
                         }
-                    }
-                }
-                // Flow 5: search inside this notebook, beside the transcript as in the prototype.
-                if model.canFindInNotebook {
-                    BarButton(text: Text(search: "Find in this notebook"), id: "editor.findBar", isOn: model.find.isOpen, action: onFind) {
-                        Image(systemName: "magnifyingglass").font(.body.weight(.medium))
                     }
                 }
                 divider
@@ -752,15 +964,20 @@ private struct EditorTitleBar: View {
                     model.toggleTapeCard()
                 }
             }
-            if !narrow { infoButton }
             if model.hasCanvas, !isCompact, !narrow {
                 BarButton(label: "Share", id: "editor.share", action: onShare) {
                     Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
                 }
             }
+            if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
+                // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
+                BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack").font(.body.weight(.medium))
+                }
+            }
             moreMenu
-                // Beside the transcript Notebook info opens from More.
-                .popover(isPresented: Binding(get: { narrow && showsInfo }, set: { if !$0 { showsInfo = false } }), arrowEdge: .top) {
+                // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
+                .popover(isPresented: $showsInfo, arrowEdge: .top) {
                     NotebookInfoPanel(model: model)
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
@@ -774,6 +991,20 @@ private struct EditorTitleBar: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.titleBar")
+        .readsAIState(aiService, into: $aiState)
+        // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
+        .onChange(of: wantsLiveTranscript, initial: true) { _, wanted in
+            recorder.updateLiveTranscript(wanted, speech: model.speechLibrary)
+        }
+    }
+
+    private var wantsLiveTranscript: Bool {
+        RecordingController.wantsLiveTranscript(
+            recording: recorder.isRecording(in: model.notebookID),
+            askShown: askRecordingAllowed != nil,
+            liveSetting: SpeechSettings.shared.liveTranscript,
+            voiceNoteRecording: VoiceNoteRecorder.shared.isRecording
+        )
     }
 
     private var recorder: RecordingController { .shared }
@@ -781,7 +1012,7 @@ private struct EditorTitleBar: View {
     /// The microphone (AUD-01): starts a recording, or opens its card.
     private var recordButton: some View {
         let here = recorder.isRecording(in: model.notebookID)
-        return Button {
+        return InkTapArea(pressedFill: true) {
             if here {
                 model.audio.showsRecordingCard.toggle()
             } else {
@@ -795,7 +1026,6 @@ private struct EditorTitleBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(audio: here ? "Recording controls" : "Record"))
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier("editor.record")
@@ -807,6 +1037,10 @@ private struct EditorTitleBar: View {
         HStack(spacing: 0) {
             // Beside the transcript the text box, shapes and image stay in
             // the tool tray's More tools; the microphone stays.
+            if model.hasCanvas, narrow {
+                // A narrow window (Split View, the open Duo): one Insert menu (e2-narrow).
+                insertMenu
+            }
             if model.hasCanvas, !narrow {
                 insertButton("Text box", text: Text(canvas: "Text"), id: "editor.insert.text", icon: .text, isOn: model.tool == .text) {
                     model.selectTool(.text)
@@ -818,40 +1052,66 @@ private struct EditorTitleBar: View {
                     model.canvasSheet = .photos
                 }
             }
-            if model.hasAudio {
+            // While this notebook records, the capsule does the microphone's job (flow 5 R5).
+            if model.hasAudio, !model.isRecordingHere {
                 recordButton
             }
         }
         .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            InkIconView(icon: icon, size: 21)
-                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
-                // The whole 44 pt is the button (HIG), the tile drawn inside it.
+    private var insertMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton { model.selectTool(.text) } label: { Label { Text(canvas: "Text box") } icon: { Image(systemName: "textformat") } }
+            InkMenuItemButton { model.selectTool(.shape) } label: { Label { Text(canvas: "Shapes") } icon: { Image(systemName: "square.on.circle") } }
+            InkMenuItemButton { model.canvasSheet = .photos } label: { Label { Text(canvas: "Image") } icon: { Image(systemName: "photo") } }
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(Text(canvas: "Insert"))
+        .accessibilityIdentifier("editor.insert")
+    }
+
+    private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
+        InkTapArea(pressedFill: true, action: action) {
+            InkIconView(icon: icon, size: 21)
+                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 38, height: 38)
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
         .accessibilityLabel(text)
         .largeToolbarLabel(text)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 
-    /// Notebook info (flow 2): what the app knows about the notebook.
-    private var infoButton: some View {
-        BarButton(label: "Notebook info", id: "editor.info", isOn: showsInfo, action: { showsInfo.toggle() }) {
-            Image(systemName: "info.circle").font(.body.weight(.medium))
+    /// Draw with finger first (e2-write: before Undo, flow2.md "Touch input"), then Undo and Redo.
+    @ViewBuilder
+    private var writingButtons: some View {
+        // Draw with finger, on this device, at once (#195). A phone's
+        // bar has no room; its switch is in the tray.
+        if model.hasCanvas, !isCompact {
+            BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
+                      action: model.toggleFingerDrawing) {
+                Image(systemName: "hand.draw").font(.body.weight(.medium))
+            }
         }
-        .popover(isPresented: $showsInfo, arrowEdge: .top) {
-            NotebookInfoPanel(model: model)
-                .presentationCompactAdaptation(.popover)
-                .inkThemed()
+        BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
+            InkIconView(icon: .undo, size: 20)
         }
+        .disabled(!model.canUndo)
+        .keyboardShortcut("z", modifiers: .command)
+        BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
+            InkIconView(icon: .redo, size: 20)
+        }
+        .disabled(!model.canRedo)
+        .keyboardShortcut("z", modifiers: [.command, .shift])
     }
 
     private func nextPage() {
@@ -884,7 +1144,11 @@ private struct EditorTitleBar: View {
         .sheet(isPresented: Binding(get: { showsMore && isCompact }, set: { showsMore = $0 })) {
             // Full height only (e2-phone-more): iOS 26 draws a sheet at the medium detent at about 96 %,
             // which takes the 44 pt rows under the HIG's 44 pt hit target (#284).
+            // On the open Duo the sheet spans the window: its rows in the half after the fold, not across the hinge
+            // (M12h Duo: every row centred on the hinge, a tap there did nothing).
             moreContent(asSheet: true)
+                .inFoldHalf()
+                .environment(\.foldOffset, foldOffset)
                 .presentationDetents([.large])
                 .inkThemed()
         }
@@ -895,7 +1159,7 @@ private struct EditorTitleBar: View {
             // A planner's dates stay on top (flow 9).
             if model.hasCanvas, model.isPlanner, !asSheet {
                 HStack {
-                    Button(CanvasL10n.tr("Today"), systemImage: "calendar") { pick { model.goToToday() } }
+                    InkButton(CanvasL10n.tr("Today"), systemImage: "calendar", variant: .quiet) { pick { model.goToToday() } }
                     Spacer()
                     PlannerCalendarMenu(model: model)
                 }
@@ -906,6 +1170,8 @@ private struct EditorTitleBar: View {
                 groups: moreGroups,
                 columns: width >= 700 ? 2 : 1,
                 asSheet: asSheet,
+                note: aiService != nil && AIEntryRules.showsMoreNote(aiState, compact: asSheet)
+                    ? Text(verbatim: AIL10n.tr(AIEntryRules.cardSentenceKey(pad: false))) : nil,
                 onPick: { row in
                     switch row.kind {
                     case let .action(run): pick(run)
@@ -928,6 +1194,12 @@ private struct EditorTitleBar: View {
         showsMore = false
     }
 
+    /// AUD-25: the service while AI and its "Ask during a recording" switch are on.
+    private var askRecordingAllowed: AIService? {
+        guard let aiService, aiState.enabled, aiState.features[.askRecording] ?? true else { return nil }
+        return aiService
+    }
+
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
         if isCompact, model.hasCanvas, model.isPlanner {
@@ -944,9 +1216,11 @@ private struct EditorTitleBar: View {
                                 symbol: current.bookmarked ? "bookmark.slash" : "bookmark",
                                 kind: .action { model.toggleBookmark(current.id) }))
         }
-        page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus", kind: .action(onAddPage)))
+        page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus",
+                            enabled: PageMenuRules.canAddPage(readMode: model.readMode), kind: .action(onAddPage)))
         page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onOverview)))
-        page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext", kind: .action(onChangePaper)))
+        page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext",
+                            enabled: PageMenuRules.canChangePage(readOnly: model.isReadOnly), kind: .action(onChangePaper)))
 
         var work: [MoreRow] = []
         if model.hasAudio {
@@ -955,10 +1229,20 @@ private struct EditorTitleBar: View {
                                     kind: .action { Task { await model.startRecording() } }))
             }
             work.append(MoreRow(id: "editor.more.audio", title: Text("Recordings and transcript"), symbol: "waveform",
-                                kind: .action(model.toggleAudioPanel)))
+                                kind: .action(model.showRecordings)))
             if isCompact, model.speechLibrary != nil {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
+            }
+        }
+        // AUD-26: the note read aloud with the device's voices (not an AI feature; "As a conversation" is).
+        if let service = aiService {
+            work.append(MoreRow(id: "editor.listen", title: Text(audio: "Listen"), symbol: "speaker.wave.2",
+                                kind: .action { onListen(service) }))
+            // LRN-16: "Make cards from this note" (spec step 1), while AI and its card switch are on.
+            if aiState.enabled, aiState.features[.generateCards] ?? true {
+                work.append(MoreRow(id: "editor.cardsFromNote", title: Text(s: "Make cards from this note"),
+                                    symbol: "rectangle.on.rectangle.angled", kind: .action { onCardsFromNote(service) }))
             }
         }
         // Between Recordings and Read mode, as `e2-more` has it.
@@ -969,9 +1253,13 @@ private struct EditorTitleBar: View {
                                 kind: .action { model.setReadMode(!model.readMode) }))
         }
         if aiService?.isOn == true {
-            // Flow 5: Summarize and Ask, between Read mode and Focus mode.
-            work.append(MoreRow(id: "editor.summarize", title: Text(verbatim: AIL10n.tr("Summarize")), symbol: "sparkles", kind: .action(onSummarize)))
-            work.append(MoreRow(id: "editor.ask", title: Text(verbatim: AIL10n.tr("Ask about this notebook")), symbol: "questionmark.bubble", kind: .action(onAsk)))
+            // Flow 5: Summarize and Ask, between Read mode and Focus mode; each behind its switch (AUD-22).
+            if aiState.shows(.summaries) {
+                work.append(MoreRow(id: "editor.summarize", title: Text(verbatim: AIL10n.tr("Summarize")), symbol: "sparkles", kind: .action(onSummarize)))
+            }
+            if aiState.shows(.ask) {
+                work.append(MoreRow(id: "editor.ask", title: Text(verbatim: AIL10n.tr("Ask about this notebook")), symbol: "questionmark.bubble", kind: .action(onAsk)))
+            }
         }
         if !isCompact {
             // Focus mode and Draw with finger need the iPad (e2-phone-more).
@@ -1017,10 +1305,16 @@ private struct EditorTitleBar: View {
         }
 
         var groups = [page, work, notebook].filter { !$0.isEmpty }
+        if aiService != nil, AIEntryRules.showsTurnOnRow(aiState) {
+            // Flow 14 (`f14_notebook_menu_turn_on_ai_features_phone`): the first row while AI is off.
+            groups.insert([MoreRow(id: "editor.turnOnAI", title: Text(verbatim: AIL10n.tr("Turn on AI features")), symbol: "sparkles",
+                                   kind: .action(onTurnOnAI))], at: 0)
+        }
         if let current = model.currentPage {
             // Dimmed on the only page (note menu T5).
             groups.append([MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true,
-                                   enabled: PageMenuRules.canDelete(pages: model.pages.count),
+                                   enabled: PageMenuRules.canDelete(pages: model.pages.count)
+                                       && PageMenuRules.canChangePage(readOnly: model.isReadOnly),
                                    kind: .action { model.deletePage(current.id) })])
         }
         return groups
@@ -1051,17 +1345,13 @@ private struct BarButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             content()
-                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(isOn ? colors.accentContainer : Color.clear)
-                )
+                .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
@@ -1103,7 +1393,7 @@ private struct StudyBarPill: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(pressedFill: true, action: action) {
             // At the accessibility sizes the bar has no room for the name:
             // the symbol alone, read by its name.
             Group {
@@ -1114,18 +1404,15 @@ private struct StudyBarPill: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isOn ? (tint == .tape ? Color(hex: 0x3D2F00) : colors.onAccentContainer) : colors.onSurface)
+            .foregroundStyle(isOn ? (tint == .tape ? Tokens.Ink.inkBlack : colors.onAccentContainer) : colors.onSurface)
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isOn ? (tint == .tape ? Color(hex: 0xFFE9A8) : colors.accentContainer) : Color.clear)
-            )
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 10, style: .continuous),
+                         selectedFill: tint == .tape ? TapeStripTokens.fill(colors) : nil)
             // Tapped in 44 pt; the pill stays 36 pt.
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel(Text(s: key))
         .largeToolbarLabel(Text(s: key))
@@ -1149,7 +1436,7 @@ struct ToastView: View {
             Text(toast.message)
                 .font(.subheadline)
             if let action = toast.actionTitle {
-                Button(action, action: onAction)
+                InkTapArea(action: onAction) { Text(action) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accentContainer)
                     .accessibilityIdentifier(actionID)
@@ -1177,7 +1464,7 @@ private struct SelectionBar: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .padding(.horizontal, Tokens.Spacing.s3)
             Rectangle().fill(colors.outline).frame(width: 1, height: 28)
-            Button(role: .destructive, action: model.deleteSelection) {
+            InkTapArea(role: .destructive, action: model.deleteSelection) {
                 Label("Delete", systemImage: "trash")
                     .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.medium))
@@ -1186,7 +1473,7 @@ private struct SelectionBar: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityIdentifier("selection.delete")
-            Button(action: model.clearSelection) {
+            InkTapArea(action: model.clearSelection) {
                 Text("Done")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accent)
@@ -1195,7 +1482,6 @@ private struct SelectionBar: View {
             }
             .accessibilityIdentifier("selection.done")
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, Tokens.Spacing.s2)
         .padding(.vertical, Tokens.Spacing.s1)
         .background(
@@ -1205,7 +1491,7 @@ private struct SelectionBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the edge of a floating card; its controls have their own
         )
     }
 }

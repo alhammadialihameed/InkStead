@@ -75,6 +75,9 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSegmented
 
 /**
  * The local graph of a note (MD-22): the note in the middle, what it links to and what links to it
@@ -189,27 +192,17 @@ private fun GraphControls(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
     ) {
         Text(stringResource(R.string.graph_depth), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-        SingleChoiceSegmentedButtonRow(Modifier.width(120.dp).testTag("graphDepth")) {
-            (1..3).forEach { d ->
-                SegmentedButton(
-                    selected = options.depth == d,
-                    onClick = { onOptions(options.copy(depth = d), true) },
-                    shape = SegmentedButtonDefaults.itemShape(d - 1, 3),
-                    icon = {},
-                    modifier = Modifier.testTag("graphDepth$d"),
-                ) { Text("$d") }
-            }
-        }
+        InkSegmented(
+            options = listOf("1", "2", "3"),
+            selected = options.depth - 1,
+            onSelect = { onOptions(options.copy(depth = it + 1), true) },
+            modifier = Modifier.width(168.dp).testTag("graphDepth"),
+            tags = listOf("graphDepth1", "graphDepth2", "graphDepth3"),
+        )
         Box(Modifier.weight(1f))
         Box {
             val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
-            IconButton(onClick = { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter")) {
-                Icon(
-                    painterResource(R.drawable.ic_sliders),
-                    contentDescription = stringResource(R.string.graph_filter),
-                    tint = if (filtering) ink.accent else ink.onSurface,
-                )
-            }
+            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
@@ -241,13 +234,9 @@ private fun GraphControls(
                 }
             }
         }
-        IconButton(onClick = onFit, modifier = Modifier.size(40.dp).testTag("graphFit")) {
-            Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.graph_fit), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.testTag("graphFit"), tint = ink.onSurface)
         if (onExpand != null) {
-            IconButton(onClick = onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand")) {
-                Icon(painterResource(R.drawable.ic_expand), contentDescription = stringResource(R.string.graph_full_screen), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.testTag("graphExpand"), tint = ink.onSurface)
         }
     }
 }
@@ -266,7 +255,7 @@ private fun MenuLabel(text: String) {
 private fun CheckItem(text: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     DropdownMenuItem(
         text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
+        leadingIcon = { InkCheckbox(checked = checked, onCheckedChange = null) },
         onClick = { onChange(!checked) },
         modifier = Modifier.testTag(tag),
     )
@@ -309,7 +298,7 @@ private fun GraphCanvas(
                     radiusDp(a) * density.density,
                     radiusDp(b) * density.density,
                     edge.both,
-                    (if (central) ink.accent else ink.outlineStrong).copy(alpha = 0.7f),
+                    if (central) ink.accent else ink.outlineStrong,
                 )
             }
         }
@@ -328,7 +317,8 @@ private fun GraphCanvas(
 }
 
 /** A line between two nodes, ending at their rims, with an arrowhead at the linked node. */
-private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both: Boolean, color: Color) {
+/** An edge at 70 %, so the nodes over it stay the stronger shapes. */
+private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both: Boolean, color: Color, alpha: Float = 0.7f) {
     val dx = q.x - p.x
     val dy = q.y - p.y
     val length = sqrt(dx * dx + dy * dy)
@@ -338,7 +328,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
     val start = Offset(p.x + ux * (r0 + 1), p.y + uy * (r0 + 1))
     val end = Offset(q.x - ux * (r1 + 1), q.y - uy * (r1 + 1))
     val stroke = 1.2f * density
-    drawLine(color, start, end, strokeWidth = stroke)
+    drawLine(color, start, end, strokeWidth = stroke, alpha = alpha)
     fun head(tip: Offset, x: Float, y: Float) {
         val s = 7f * density
         val path = Path().apply {
@@ -347,7 +337,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
             lineTo(tip.x - x * s + y * s * 0.5f, tip.y - y * s - x * s * 0.5f)
             close()
         }
-        drawPath(path, color)
+        drawPath(path, color, alpha = alpha)
     }
     head(end, ux, uy)
     if (both) head(start, -ux, -uy)
@@ -358,6 +348,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
 private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val r = radiusDp(node)
     val hit = maxOf(2 * r, 32f)
     var details by remember { mutableStateOf(false) }
@@ -365,8 +356,8 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
     // The column is LABEL_WIDTH wide with the circle at its top centre, on the node's point.
     val links = context.resources.getQuantityString(R.plurals.graph_links, node.links, node.links)
     val state = when {
-        node.kind == GraphNodeKind.Missing -> context.getString(R.string.graph_missing) + ", " + links
-        node.locked -> context.getString(R.string.graph_locked) + ", " + links
+        node.kind == GraphNodeKind.Missing -> uiResources.getString(R.string.graph_missing) + ", " + links
+        node.locked -> uiResources.getString(R.string.graph_locked) + ", " + links
         else -> links
     }
     Column(
@@ -467,9 +458,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("graphClose")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("graphClose"), tint = ink.onSurface)
                 }
                 GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f))
             }

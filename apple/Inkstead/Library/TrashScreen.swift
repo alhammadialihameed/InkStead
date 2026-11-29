@@ -24,21 +24,23 @@ struct TrashScreen: View {
                             TrashRow(item: item)
                                 .listRowBackground(colors.surface)
                                 .swipeActions(edge: .leading) {
-                                    Button { restore(item) } label: {
+                                    InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
+                                    .accessibilityIdentifier("trash.restore")
                                     .tint(colors.accent)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { deleting = item } label: {
+                                    InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
                                 }
                                 .contextMenu {
-                                    Button { restore(item) } label: {
+                                    InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
-                                    Button(role: .destructive) { deleting = item } label: {
+                                    .accessibilityIdentifier("trash.restore")
+                                    InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
                                 }
@@ -62,31 +64,36 @@ struct TrashScreen: View {
         .background(colors.surface)
         .navigationTitle(Text("Trash"))
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Empty trash", role: .destructive) { confirmsEmpty = true }
-                    .disabled(items.isEmpty)
-                    .accessibilityIdentifier("trash.empty")
+            // An empty trash has nothing to empty: the button leaves the bar (trash-empty).
+            if !items.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    InkBarButton("Empty trash", role: .destructive) { confirmsEmpty = true }
+                        .accessibilityIdentifier("trash.empty")
+                }
             }
         }
-        .confirmationDialog(
+        // The dialog clears `deleting` (its isPresented) before an action runs, so Delete keeps the item it was opened for.
+        .inkAlert(
             Text("Delete permanently?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Delete permanently", role: .destructive) {
-                if let item = deleting { remove(item) }
-                deleting = nil
-            }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: {
-            Text("This can't be undone.")
-        }
-        .confirmationDialog(Text("Empty the trash?"), isPresented: $confirmsEmpty, titleVisibility: .visible) {
-            Button("Empty trash", role: .destructive) { emptyTrash() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Everything in the trash is deleted for good. This can't be undone.")
-        }
+            // Says what goes (trash-delete-one).
+            message: Text(verbatim: L10n.tr("“\(deleting?.name ?? "")” is deleted for good. This can't be undone.")),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { deleting = nil },
+                InkAlertAction(Text("Delete permanently"), role: .destructive) { [deleting] in
+                    if let item = deleting { remove(item) }
+                },
+            ]
+        )
+        .inkAlert(
+            Text("Empty the trash?"),
+            isPresented: $confirmsEmpty,
+            message: Text(verbatim: L10n.tr("Everything in the trash is deleted for good: \(items.count) items. This can't be undone.")),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Empty trash"), role: .destructive) { emptyTrash() },
+            ]
+        )
         .task(id: store.revision) { await load() }
     }
 
@@ -102,7 +109,11 @@ struct TrashScreen: View {
             let entry = try backend.restoreTrash(id: item.id)
             store.changed()
             let folder = entry.parent.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(entry.parent)
-            store.show(L10n.tr("Restored to \(folder)"))
+            // Names the item, and Undo puts it back in the trash (toast, 10 s).
+            store.show(L10n.tr("Restored “\(item.name)” to \(folder)")) {
+                _ = try? backend.trash(entry.path)
+                store.changed()
+            }
         } catch {
             store.errorMessage = error.userMessage
         }
@@ -112,6 +123,8 @@ struct TrashScreen: View {
         do {
             try store.backend?.deleteTrash(id: item.id)
             store.changed()
+            // No Undo: it is gone (trash-deleted).
+            store.show(L10n.tr("Deleted “\(item.name)” for good"))
         } catch {
             store.errorMessage = error.userMessage
         }
@@ -146,7 +159,7 @@ private struct TrashRow: View {
                     if item.originalParent.isEmpty {
                         Text("From All notes")
                     } else {
-                        Text("From \(LibraryPath.lastComponent(item.originalParent))")
+                        Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
                     }
                     Text(verbatim: "·")
                     Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
@@ -158,7 +171,8 @@ private struct TrashRow: View {
             Spacer(minLength: 0)
             Text("\(item.daysLeft) days left")
                 .font(.footnote)
-                .foregroundStyle(item.daysLeft <= 3 ? colors.danger : colors.onSurfaceMuted)
+                // Under a week left turns it to the danger color (trash-row.json).
+                .foregroundStyle(item.daysLeft < 7 ? colors.danger : colors.onSurfaceMuted)
         }
         .frame(minHeight: Tokens.Size.hitTarget)
         .accessibilityElement(children: .combine)

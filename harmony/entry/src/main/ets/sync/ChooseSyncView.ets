@@ -15,6 +15,14 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkChoiceCard,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkTextField
+} from 'inkdesign';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -114,17 +122,14 @@ export struct ChooseSyncView {
         Text($r('app.string.sync_device_name_label'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        TextInput({ text: this.deviceName })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget + 4)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .onChange((v: string) => {
+        InkTextField({
+          value: this.deviceName,
+          controlId: 'syncDeviceName',
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => {
             this.deviceName = v;
-          })
-          .id('syncDeviceName')
+          }
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -140,31 +145,21 @@ export struct ChooseSyncView {
         CloudAuthStatus({ mode: 'connect' })
       }
 
-      Button() {
-        if (this.busy) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text($r('app.string.sync_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
+      // While it connects the button says so.
+      InkButton({
+        label: this.busy ? $r('app.string.sync_connecting') : this.buttonLabel(),
+        variant: InkButtonVariant.PRIMARY,
+        available: this.firstRun ? dimmedReason(this.method, this.offer()).length === 0 : this.canStart(),
+        fill: true,
+        controlId: this.firstRun ? 'onboardingSync' : 'syncTurnOn',
+        onTap: () => {
+          if (this.firstRun) {
+            this.onChoose(new SyncPick(this.method, this.method === 'cloud' ? this.provider : ''));
+          } else {
+            this.start();
           }
-        } else {
-          Text(this.buttonLabel())
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(this.firstRun ? dimmedReason(this.method, this.offer()).length === 0 : this.canStart())
-      .onClick(() => {
-        if (this.firstRun) {
-          this.onChoose(new SyncPick(this.method, this.method === 'cloud' ? this.provider : ''));
-        } else {
-          this.start();
         }
       })
-      .id(this.firstRun ? 'onboardingSync' : 'syncTurnOn')
 
       Row({ space: Spacing.s2 }) {
         InkIcon({ path: IconPaths.key, iconSize: 16, color: this.c().onSurfaceMuted })
@@ -180,81 +175,48 @@ export struct ChooseSyncView {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** One choice card; the selected one has the accent ring. */
+  /** One choice card (Choice card): the chosen one has the accent edge and the radio. */
   @Builder
   option(id: string, icon: string, title: Resource, sub: Resource, enabled: boolean) {
-    Row({ space: Spacing.s3 }) {
+    InkChoiceCard({
+      title: title,
+      line: sub,
+      selected: this.method === id,
+      available: enabled,
+      group: 'syncMethod',
+      controlId: `syncMethod-${id}`,
+      onChoose: () => {
+        if (!this.busy) {
+          this.method = id;
+          this.failure = '';
+        }
+      }
+    }) {
       InkIcon({ path: icon, color: enabled ? this.c().accent : this.c().onSurfaceMuted })
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(enabled ? this.c().onSurface : this.c().onSurfaceMuted)
-        Text(sub)
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Radio({ value: id, group: 'syncMethod' })
-        .checked(this.method === id)
-        .enabled(enabled)
-        .radioStyle({ checkedBackgroundColor: this.c().accent })
-        .hitTestBehavior(HitTestMode.None)
     }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget + 16 })
-    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-    .borderRadius(Radius.l)
-    .backgroundColor(this.method === id ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.method === id ? 2 : 0, color: this.c().accent, radius: Radius.l })
-    .opacity(enabled ? 1 : 0.6)
-    .accessibilityGroup(true)
-    .onClick(() => {
-      if (enabled && !this.busy) {
-        this.method = id;
-        this.failure = '';
-      }
-    })
-    .id(`syncMethod-${id}`)
   }
 
   @Builder
   cloudDetails() {
     Column({ space: Spacing.s2 }) {
       ForEach(cloudOptions(), (o: CloudOption) => {
-        Row({ space: Spacing.s3 }) {
-          InkIcon({ path: IconPaths.cloud, iconSize: 20, color: this.c().onSurface })
-          Column({ space: 2 }) {
-            Text(o.name)
-              .fontSize(TypeSize.body)
-              .fontColor(o.configured() ? this.c().onSurface : this.c().onSurfaceMuted)
-            if (!o.configured()) {
-              Text($r('app.string.cloud_not_configured'))
-                .fontSize(TypeSize.footnote)
-                .fontColor(this.c().onSurfaceMuted)
+        // Settings rows (group 4): a choice of providers; one that isn't set up says so and can't be chosen.
+        InkSettingsRow({
+          kind: InkSettingsRowKind.CHOICE,
+          title: o.name,
+          hint: o.configured() ? '' : $r('app.string.cloud_not_configured'),
+          on: this.provider === o.provider,
+          available: o.configured(),
+          tileIcon: IconPaths.cloud,
+          group: 'syncProvider',
+          divider: false,
+          controlId: `syncProvider-${o.provider}`,
+          onTap: () => {
+            if (!this.authBusy) {
+              this.provider = o.provider;
             }
           }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          Radio({ value: `${o.provider}`, group: 'syncProvider' })
-            .checked(this.provider === o.provider)
-            .enabled(o.configured())
-            .radioStyle({ checkedBackgroundColor: this.c().accent })
-            .hitTestBehavior(HitTestMode.None)
-        }
-        .width('100%')
-        .constraintSize({ minHeight: Size.hitTarget })
-        .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .opacity(o.configured() ? 1 : 0.6)
-        .onClick(() => {
-          if (o.configured() && !this.authBusy) {
-            this.provider = o.provider;
-          }
         })
-        .id(`syncProvider-${o.provider}`)
       }, (o: CloudOption) => `${o.provider}`)
       Text($r('app.string.choose_cloud_note'))
         .fontSize(TypeSize.footnote)
@@ -271,19 +233,16 @@ export struct ChooseSyncView {
       Text($r('app.string.sync_server_label'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.server, placeholder: $r('app.string.sync_server_placeholder') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.URL)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.server,
+        placeholder: $r('app.string.sync_server_placeholder'),
+        inputType: InputType.URL,
+        controlId: 'syncServer',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.server = v;
-        })
-        .id('syncServer')
+        }
+      })
       Text($r('app.string.sync_server_hint'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)

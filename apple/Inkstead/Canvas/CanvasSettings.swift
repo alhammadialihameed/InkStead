@@ -34,6 +34,7 @@ final class CanvasSettings {
         lassoRectangle = string("canvas.lassoMode", "freeform") == "rectangle"
         lassoMostly = string("canvas.selectionRule", "mostly") == "mostly"
         circleToSelect = bool("canvas.circleToSelect", true)
+        fingerChip = bool("canvas.fingerChip", true)
         circleToSelectTips = Int(double("canvas.circleToSelectTips", 0))
         scaleLineWidth = bool("canvas.scaleLineWidth", true)
         smartAlignment = bool("canvas.smartAlignment", true)
@@ -96,6 +97,8 @@ final class CanvasSettings {
     /// Circle to select (PEN-35, lasso T15): a loop held still around ink selects it. On by
     /// default; belongs to the device.
     var circleToSelect: Bool { didSet { defaults.set(circleToSelect, forKey: "canvas.circleToSelect") } }
+    /// Held finger (flow 12 settings A1): "Show what the pen does", the chip above the finger. On by default.
+    var fingerChip: Bool { didSet { defaults.set(fingerChip, forKey: "canvas.fingerChip") } }
     /// How often the circle to select tip was shown on this device; it shows three times.
     var circleToSelectTips: Int { didSet { defaults.set(circleToSelectTips, forKey: "canvas.circleToSelectTips") } }
 
@@ -228,7 +231,7 @@ struct CanvasSettingsView: View {
     }
 
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) { Text(canvas: key) }
+        InkToggle(isOn: value) { Text(canvas: key) }
     }
 
     var body: some View {
@@ -262,14 +265,13 @@ struct CanvasSettingsView: View {
                     SettingLabel(Text(verbatim: L10n.tr("Draw with finger")),
                                  detail: Text(verbatim: L10n.tr("Fingers draw until a pen is used, then only the pen writes")), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Picker(selection: $fingerDrawing) {
+                    InkPicker(selection: $fingerDrawing) {
                         Text(verbatim: L10n.tr("Automatic")).tag("automatic")
                         Text(verbatim: L10n.tr("Always")).tag("always")
                         Text(verbatim: L10n.tr("Never")).tag("never")
                     } label: {
                         Text(verbatim: L10n.tr("Draw with finger"))
                     }
-                    .pickerStyle(.menu)
                     .labelsHidden()
                     .fixedSize()
                     .accessibilityIdentifier("settings.finger")
@@ -278,71 +280,58 @@ struct CanvasSettingsView: View {
                 HStack {
                     SettingLabel(Text(verbatim: L10n.tr("Palm size")), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Picker(selection: palm) {
-                        ForEach(PalmSize.allCases) { Text(verbatim: $0.title).tag($0) }
-                    } label: {
-                        Text(verbatim: L10n.tr("Palm size"))
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text(verbatim: L10n.tr("Palm size")), selection: palm,
+                        segments: PalmSize.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                     .fixedSize()
                     .accessibilityIdentifier("settings.palm")
                 }
                 .settingsRow("settings.palm")
-                Picker(selection: $settings.doubleTapAction) {
-                    Text(canvas: "Follow system").tag("system")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Show color palette").tag("palette")
-                    Text(canvas: "Undo").tag("undo")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    SettingLabel(Text(canvas: "Double tap"), scope: .thisDevice)
+                // Apple Pencil and hover are an iPad's (flow 8: Apple Pencil rows on iPad only).
+                if DeviceName.isPad {
+                    InkPicker(selection: $settings.doubleTapAction) {
+                        Text(canvas: "Follow system").tag("system")
+                        Text(canvas: "Switch to eraser").tag("eraser")
+                        Text(canvas: "Switch to previous tool").tag("previous")
+                        Text(canvas: "Show color palette").tag("palette")
+                        Text(canvas: "Undo").tag("undo")
+                        Text(canvas: "Nothing").tag("nothing")
+                    } label: {
+                        SettingLabel(Text(canvas: "Double tap"), scope: .thisDevice)
+                    }
+                    .accessibilityIdentifier("settings.doubleTap")
+                    .settingsRow("settings.doubleTap")
+                    InkPicker(selection: $settings.squeezeAction) {
+                        Text(canvas: "Context palette").tag("palette")
+                        Text(canvas: "Switch to eraser").tag("eraser")
+                        Text(canvas: "Switch to previous tool").tag("previous")
+                        Text(canvas: "Laser pointer").tag("laser")
+                        Text(canvas: "Nothing").tag("nothing")
+                    } label: {
+                        SettingLabel(Text(canvas: "Squeeze"), detail: Text(verbatim: "Apple Pencil Pro"), scope: .thisDevice)
+                    }
+                    .accessibilityIdentifier("settings.squeeze")
+                    .settingsRow("settings.squeeze")
+                    toggle("Hover preview", $settings.hoverPreview)
                 }
-                .accessibilityIdentifier("settings.doubleTap")
-                .settingsRow("settings.doubleTap")
-                Picker(selection: $settings.squeezeAction) {
-                    Text(canvas: "Context palette").tag("palette")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Laser pointer").tag("laser")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    SettingLabel(Text(canvas: "Squeeze"), detail: Text(verbatim: "Apple Pencil Pro"), scope: .thisDevice)
-                }
-                .accessibilityIdentifier("settings.squeeze")
-                .settingsRow("settings.squeeze")
-                toggle("Hover preview", $settings.hoverPreview)
             } header: {
                 SettingsSectionHeader(Text(verbatim: L10n.tr("Pen and touch")))
             } footer: {
                 Text(canvas: "Pen gestures are kept on this device.")
             }
+            // Flow 8: Check your pen, a row that opens the test page.
             Section {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: "pencil.tip")
-                        .foregroundStyle(.tint)
-                        .frame(width: 40, height: 40)
-                        .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                        .accessibilityHidden(true)
-                    SettingLabel(Text(verbatim: L10n.tr("Test page and pressure")),
-                                 detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")
-                                     + " " + L10n.tr("Pressure now: \((PenPressure.choice ?? .standard).title)")))
-                    Spacer(minLength: Tokens.Spacing.s2)
-                    Button {
-                        push(.penTest)
-                    } label: {
-                        Text(verbatim: L10n.tr("Open test page"))
-                    }
-                    .buttonStyle(.inkBarProminent)
-                    .fixedSize()
-                    .accessibilityIdentifier("settings.penTest")
+                NavigationLink(value: SettingsRoute.page(.penTest)) {
+                    SettingLabel(Text(verbatim: L10n.tr("Check your pen")),
+                                 detail: Text(verbatim: DeviceName.isPad
+                                     ? L10n.tr("Write on a page and see pressure and tilt as you go.")
+                                     : L10n.tr("Write on a page and see speed as you go.")))
                 }
+                .accessibilityIdentifier("settings.penTest")
                 .settingsRow("settings.penTest")
-            } header: {
-                SettingsSectionHeader(Text(verbatim: L10n.tr("Check your pen")))
             }
+
             Section {
-                Picker(selection: $settings.holdToShape) {
+                InkPicker(selection: $settings.holdToShape) {
                     ForEach(HoldToShape.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
                     Text(canvas: "Hold to shape")
@@ -350,12 +339,14 @@ struct CanvasSettingsView: View {
                 .accessibilityIdentifier("settings.holdToShape")
                 toggle("Snap to angles", $settings.snapAngles)
                 toggle("Scribble to erase", $settings.scribbleToErase)
+                // PEN-35, lasso T15: a loop held still around ink selects it.
+                toggle("Circle to select", $settings.circleToSelect)
             } header: {
                 SettingsSectionHeader(Text(canvas: "Shapes"), scope: .thisDevice)
             }
 
             Section {
-                Picker(selection: $settings.lassoMostly) {
+                InkPicker(selection: $settings.lassoMostly) {
                     Text(canvas: "Mostly inside the loop").tag(true)
                     Text(canvas: "Fully inside the loop").tag(false)
                 } label: {
@@ -364,20 +355,20 @@ struct CanvasSettingsView: View {
                 toggle("Scale line width", $settings.scaleLineWidth)
                 toggle("Snap when rotating", $settings.snapWhenRotating)
                 toggle("Smart alignment", $settings.smartAlignment)
-                toggle("Snap to template grid", $settings.snapToGrid)
+                toggle("Snap objects to the grid", $settings.snapToGrid)
                 toggle("Snap to objects", $settings.snapToObjects)
             } header: {
                 SettingsSectionHeader(Text(canvas: "Lasso and objects"), scope: .thisDevice)
             }
 
             Section {
-                Picker(selection: $settings.rulerImperial) {
+                InkPicker(selection: $settings.rulerImperial) {
                     Text(canvas: "Centimeters").tag(false)
                     Text(canvas: "Inches").tag(true)
                 } label: {
                     Text(canvas: "Ruler unit")
                 }
-                Picker(selection: $settings.rulerScale) {
+                InkPicker(selection: $settings.rulerScale) {
                     Text(verbatim: "1:1").tag(1.0)
                     Text(verbatim: "1:10").tag(10.0)
                     Text(verbatim: "1:50").tag(50.0)
@@ -393,20 +384,20 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.laserTrail) {
+                InkPicker(selection: $settings.laserTrail) {
                     Text(canvas: "Trail").tag(true)
                     Text(canvas: "Dot").tag(false)
                 } label: {
                     Text(canvas: "Laser pointer")
                 }
-                Picker(selection: $settings.laserFade) {
+                InkPicker(selection: $settings.laserFade) {
                     Text(verbatim: "1 s").tag(1.0)
                     Text(verbatim: "1.5 s").tag(1.5)
                     Text(verbatim: "3 s").tag(3.0)
                 } label: {
                     Text(canvas: "Fade after")
                 }
-                Picker(selection: $settings.zoomMagnification) {
+                InkPicker(selection: $settings.zoomMagnification) {
                     ForEach([2.0, 3.0, 4.0, 5.0, 6.0], id: \.self) { value in
                         Text(verbatim: "\(Int(value))×").tag(value)
                     }
@@ -423,14 +414,14 @@ struct CanvasSettingsView: View {
                 toggle("Follow links with the pen while writing", $settings.penFollowsLinks)
                 toggle("New layer above the active layer", $settings.newLayerAboveActive)
                 toggle("Push to the next page when inserting space", $settings.insertSpacePushes)
-                Picker(selection: $settings.reflowDirection) {
+                InkPicker(selection: $settings.reflowDirection) {
                     Text(canvas: "From the app language").tag("auto")
                     Text(canvas: "Left to right").tag("ltr")
                     Text(canvas: "Right to left").tag("rtl")
                 } label: {
                     Text(canvas: "Reflow direction")
                 }
-                Picker(selection: $settings.outlineLevels) {
+                InkPicker(selection: $settings.outlineLevels) {
                     Text(verbatim: "1").tag(1)
                     Text(verbatim: "2").tag(2)
                     Text(canvas: "All").tag(6)
@@ -443,7 +434,7 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.imageOriginal) {
+                InkPicker(selection: $settings.imageOriginal) {
                     Text(canvas: "Optimized").tag(false)
                     Text(canvas: "Original").tag(true)
                 } label: {
@@ -457,7 +448,7 @@ struct CanvasSettingsView: View {
 
             Section {
                 toggle("Start a block when the pen touches the text", $settings.inkBlockAutostart)
-                Picker(selection: $settings.inkBlockBackground) {
+                InkPicker(selection: $settings.inkBlockBackground) {
                     Text(canvas: "Blank").tag("blank")
                     Text(canvas: "Lined").tag("lined")
                     Text(canvas: "Grid").tag("grid")
@@ -492,48 +483,154 @@ struct CanvasSettingsView: View {
 
 /// Settings › Pen and handwriting › Finger held (PEN-31): one switch, then a
 /// row per tool with its second behavior, Nothing last. Synced.
+/// Pen and handwriting › Held finger: a row with its state that opens the page (flow 12, settings A1).
 struct FingerHeldSection: View {
     let tools: InkToolsLibraryBackend
-    @State private var settings = FingerModifierSettings()
+    @State private var enabled = false
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { settings.enabled }, set: { settings.enabled = $0; save() })) {
-                SettingLabel(Text(canvas: "Finger modifiers"),
-                             detail: Text(canvas: "Hold one finger on the page and the pen does something else until you lift it."),
-                             scope: .followsYou)
-            }
-            .accessibilityIdentifier("settings.fingerModifiers")
-            .settingsRow("settings.fingerModifiers")
-            if settings.enabled {
-                ForEach(FingerToolGroup.allCases, id: \.self) { group in
-                    HStack {
-                        Label { Text(canvas: group.title) } icon: { Image(systemName: group.symbol) }
-                        Spacer(minLength: Tokens.Spacing.s3)
-                        Picker(selection: Binding(get: { settings[group] }, set: { settings[group] = $0; save() })) {
-                            ForEach(group.choices, id: \.self) { behavior in
-                                Text(verbatim: behavior.title(eraser: .precise)).tag(behavior)
-                            }
-                        } label: {
-                            Text(canvas: group.title)
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityIdentifier("settings.fingerHeld.\(group.rawValue)")
-                    }
+            NavigationLink {
+                HeldFingerPage(tools: tools)
+            } label: {
+                LabeledContent {
+                    Text(canvas: enabled ? "On" : "Off")
+                } label: {
+                    SettingLabel(Text(canvas: "Held finger"), scope: .followsYou)
                 }
             }
+            .accessibilityIdentifier("settings.heldFinger")
+            .settingsRow("settings.heldFinger")
         } header: {
-            SettingsSectionHeader(Text(canvas: "Finger held"), scope: .followsYou)
+            SettingsSectionHeader(Text(canvas: "Held finger"), scope: .followsYou)
         } footer: {
             Text(canvas: "Off while fingers draw (Draw with finger).")
         }
+        .onAppear { enabled = tools.fingerModifiers().enabled }
+    }
+}
+
+/// Settings › Pen and handwriting › Held finger (flow 12, settings A1): the switch, what each tool
+/// does, and whether the chip shows. The choices sync; the chip belongs to the device.
+struct HeldFingerPage: View {
+    let tools: InkToolsLibraryBackend
+    @State private var settings = FingerModifierSettings()
+    @Bindable private var canvasSettings = CanvasSettings.shared
+
+    var body: some View {
+        Form {
+            Section {
+                InkToggle(isOn: Binding(get: { settings.enabled }, set: { settings.enabled = $0; save() })) {
+                    SettingLabel(Text(canvas: "Held finger"),
+                                 detail: Text(canvas: "While the pen writes, rest one finger still on the page and the pen does something else until you lift the finger."),
+                                 scope: .followsYou)
+                }
+                .accessibilityIdentifier("settings.fingerModifiers")
+                .settingsRow("settings.fingerModifiers")
+            }
+            if settings.enabled {
+                Section {
+                    ForEach(FingerToolGroup.allCases, id: \.self) { group in
+                        NavigationLink {
+                            HeldFingerChoices(group: group, choice: Binding(get: { settings[group] }, set: { settings[group] = $0; save() }))
+                        } label: {
+                            LabeledContent {
+                                Text(verbatim: settings[group].settingsTitle(in: group))
+                            } label: {
+                                Label { Text(canvas: group.title) } icon: { Image(systemName: group.symbol) }
+                            }
+                        }
+                        .accessibilityIdentifier("settings.fingerHeld.\(group.rawValue)")
+                    }
+                } header: {
+                    Text(canvas: "Per tool")
+                } footer: {
+                    Text(canvas: "Only while the pen writes or is about to; a finger on its own never changes a stroke. To straighten a finger stroke, use Hold to shape in Pen and handwriting. Your choices sync.")
+                }
+                Section {
+                    InkToggle(isOn: $canvasSettings.fingerChip) {
+                        SettingLabel(Text(canvas: "Show what the pen does"),
+                                     detail: Text(canvas: "A chip above the finger names it"), scope: .thisDevice)
+                    }
+                    .accessibilityIdentifier("settings.fingerChip")
+                } header: {
+                    Text(canvas: "When the finger is held")
+                }
+            }
+        }
+        .navigationTitle(Text(canvas: "Held finger"))
         .onAppear { settings = tools.fingerModifiers() }
     }
 
     private func save() {
         try? tools.setFingerModifiers(settings)
+    }
+}
+
+/// One tool's choices, each with a line on what it does (flow 12, settings A1).
+private struct HeldFingerChoices: View {
+    let group: FingerToolGroup
+    @Binding var choice: FingerBehavior
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(group.choices, id: \.self) { behavior in
+                    InkTapArea(inList: true) {
+                        choice = behavior
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: behavior.settingsTitle(in: group))
+                                if let detail = behavior.detail(in: group) {
+                                    Text(verbatim: detail).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                }
+                            }
+                            Spacer(minLength: Tokens.Spacing.s3)
+                            if choice == behavior {
+                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(choice == behavior ? .isSelected : [])
+                    .accessibilityIdentifier("settings.fingerHeld.\(group.rawValue).\(behavior.rawValue)")
+                }
+            } footer: {
+                Text(canvas: group == .eraser
+                     ? "When the eraser is set to Whole stroke, this choice reads Precise. The chip above your finger shows the choice while you hold."
+                     : "The chip above your finger shows the choice while you hold.")
+            }
+        }
+        .navigationTitle(Text(canvas: group.title))
+    }
+}
+
+extension FingerBehavior {
+    /// The name in Settings: as the chip says it, but "Fill within lines" for the fill.
+    func settingsTitle(in group: FingerToolGroup) -> String {
+        self == .fill ? CanvasL10n.tr("Fill within lines") : title(eraser: .precise)
+    }
+
+    /// What the choice does, under its name (flow 12, settings A1); the lasso's need none.
+    func detail(in group: FingerToolGroup) -> String? {
+        switch self {
+        case .fill: CanvasL10n.tr("Paint inside the lines you touch")
+        case .straightLine: CanvasL10n.tr("A straight stroke, in 15° steps")
+        case .otherEraser: CanvasL10n.tr("While your eraser erases part of a stroke")
+        case .keepProportions: CanvasL10n.tr("Circles stay round, squares square")
+        case .fromCenter: CanvasL10n.tr("The shape grows out of where you start")
+        case .addToSelection, .removeFromSelection: nil
+        case .nothing:
+            switch group {
+            case .highlighter: CanvasL10n.tr("The highlighter draws as usual")
+            case .pen: CanvasL10n.tr("The pen draws as usual")
+            case .eraser: CanvasL10n.tr("The eraser erases as usual")
+            case .lasso, .shapes: nil
+            }
+        }
     }
 }
 

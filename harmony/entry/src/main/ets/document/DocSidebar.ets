@@ -13,6 +13,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { arkColor, currentOutlineIndex, fromCorePage, hasChildren, highlightPage, visibleOutline } from './DocModel';
 import { PdfSession } from './PdfSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkSelection, InkTextField } from 'inkdesign';
 
 // The reader's sidebar (DOC-04 step 1, flow 4 Nav A1 to A4): Contents (the outline as a
 // collapsible tree, the section being read marked "Here"), Pages (thumbnails with All, Annotated
@@ -37,6 +38,8 @@ export struct DocSidebar {
   @State collapsed: number[] = [];
   /** Pages filter: 0 all, 1 annotated, 2 bookmarked (Nav A2). */
   @State pageFilter: number = 0;
+  /** Flow 4 P6 (Ali, 26 Nov 2026): the Notes tab by kind: 0 all, 1 highlights, 2 notes (ink comes later). */
+  @State notesFilter: number = 0;
   onOpenEntry: (entry: OutlineEntry) => void = () => {
   };
   onOpenPage: (page: number) => void = () => {
@@ -105,6 +108,7 @@ export struct DocSidebar {
       } else if (this.tab === 3) {
         this.bookmarkList()
       } else {
+        this.notesFilters()
         this.annotations()
       }
     }
@@ -137,9 +141,9 @@ export struct DocSidebar {
   @Builder
   pageFilters() {
     Row({ space: 2 }) {
-      this.filterButton($r('app.string.reader_filter_all'), 0)
-      this.filterButton($r('app.string.reader_filter_annotated'), 1)
-      this.filterButton($r('app.string.reader_filter_bookmarked'), 2)
+      this.filterButton($r('app.string.reader_filter_all'), 0, false)
+      this.filterButton($r('app.string.reader_filter_annotated'), 1, false)
+      this.filterButton($r('app.string.reader_filter_bookmarked'), 2, false)
     }
     .padding(3)
     .borderRadius(Radius.m)
@@ -147,19 +151,52 @@ export struct DocSidebar {
     .margin({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2 })
   }
 
+  /** Flow 4 P6: All, Highlights (no note) and Notes (with a note) over the Notes tab. */
   @Builder
-  filterButton(label: Resource, index: number) {
+  notesFilters() {
+    if (this.highlights.length > 0) {
+      Row({ space: 2 }) {
+        this.filterButton($r('app.string.reader_filter_all'), 0, true)
+        this.filterButton($r('app.string.reader_filter_highlights'), 1, true)
+        this.filterButton($r('app.string.reader_filter_notes'), 2, true)
+      }
+      .padding(3)
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().surfaceSunken)
+      .margin({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2 })
+      .id('notesFilter')
+    }
+  }
+
+  @Builder
+  filterButton(label: Resource, index: number, notes: boolean) {
     Text(label)
       .fontSize(TypeSize.footnote)
-      .fontWeight(this.pageFilter === index ? FontWeights.headline : FontWeights.footnote)
-      .fontColor(this.pageFilter === index ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.pageFilter === index ? this.c().surfaceRaised : Color.Transparent)
+      .fontWeight(this.filterIs(index, notes) ? FontWeights.headline : FontWeights.footnote)
+      .fontColor(this.filterIs(index, notes) ? this.c().accent : this.c().onSurface)
+      .backgroundColor(this.filterIs(index, notes) ? this.c().surfaceRaised : Color.Transparent)
+      .border(InkSelection.edge(this.c(), this.filterIs(index, notes)))
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.s)
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-      .accessibilitySelected(this.pageFilter === index)
+      .accessibilitySelected(this.filterIs(index, notes))
       .onClick(() => {
-        this.pageFilter = index;
+        if (notes) {
+          this.notesFilter = index;
+        } else {
+          this.pageFilter = index;
+        }
       })
+  }
+
+  private filterIs(index: number, notes: boolean): boolean {
+    return (notes ? this.notesFilter : this.pageFilter) === index;
+  }
+
+  /** The marks the Notes filter shows. */
+  private shownMarks(): Highlight[] {
+    return this.highlights.filter((h: Highlight) => this.notesFilter === 0 ||
+      (this.notesFilter === 1 ? h.note.trim().length === 0 : h.note.trim().length > 0));
   }
 
   @Builder
@@ -234,13 +271,12 @@ export struct DocSidebar {
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
           .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
-        Button(this.ownAddLabel, { type: ButtonType.Normal })
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.startNaming('', this.ownSuggested(), 1))
-          .id('ownOutlineAdd')
+        InkButton({
+          label: this.ownAddLabel,
+          variant: InkButtonVariant.QUIET,
+          controlId: 'ownOutlineAdd',
+          onTap: () => this.startNaming('', this.ownSuggested(), 1)
+        })
       }
       .width('100%')
       .padding({ left: Spacing.s4, right: Spacing.s2 })
@@ -299,27 +335,32 @@ export struct DocSidebar {
   @Builder
   namingContent() {
     Column({ space: Spacing.s3 }) {
-      TextInput({ text: this.namingDraft, placeholder: $r('app.string.reader_outline_title') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.namingDraft,
+        placeholder: $r('app.string.reader_outline_title'),
+        controlId: 'ownOutlineTitle',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.namingDraft = v;
-        })
-        .id('ownOutlineTitle')
+        }
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().onSurface)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.naming = false;
-          })
-        Button($r('app.string.cg_correct_save'))
-          .enabled(this.namingDraft.trim().length > 0)
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .onClick(() => this.finishNaming())
-          .id('ownOutlineSave')
+          }
+        })
+        InkButton({
+          label: $r('app.string.cg_correct_save'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.namingDraft.trim().length > 0,
+          controlId: 'ownOutlineSave',
+          onTap: () => this.finishNaming()
+        })
       }
       .width('100%')
     }
@@ -358,6 +399,8 @@ export struct DocSidebar {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .width(20)
+          // A 48 vp target around the 20 vp arrow.
+          .responseRegion({ x: -14, y: -12, width: 48, height: 48 })
           .onClick(() => this.toggle(i))
       } else {
         Blank().width(20)
@@ -429,7 +472,7 @@ export struct DocSidebar {
           .aspectRatio(0.7)
           .justifyContent(FlexAlign.Center)
           .borderRadius(Radius.s)
-          .border({ width: 1, color: this.c().outline })
+          .border({ width: 1, color: this.c().outlineStrong })
           .accessibilityText($r('app.string.reader_insert_after_this'))
           .onClick(() => this.onInsertAfter(this.currentPage))
           .id('insertPage')
@@ -451,7 +494,7 @@ export struct DocSidebar {
       this.empty($r('app.string.doc_no_annotations'))
     } else {
       List({ space: Spacing.s1 }) {
-        ForEach(this.highlights, (h: Highlight) => {
+        ForEach(this.shownMarks(), (h: Highlight) => {
           ListItem() {
             Row({ space: Spacing.s2 }) {
               Column()
@@ -657,7 +700,7 @@ export struct InsertedPaper {
     Canvas(this.ctx)
       .width('100%')
       .aspectRatio(Math.min(3, Math.max(0.3, this.pageWidth / Math.max(1, this.pageHeight))))
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: a page thumbnail's white paper
       .onReady(() => this.draw())
       .onAreaChange(() => this.draw())
       .accessibilityLevel('no')

@@ -126,6 +126,10 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.TipId
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Bases (MD-19): a `.base` file or a `base` block as a table, kanban, list or cards. The core
@@ -313,6 +317,7 @@ fun BaseScreen(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var revision by remember { mutableIntStateOf(0) }
     val state = rememberBaseState(repository, path, revision)
     val snackbar = remember { SnackbarHostState() }
@@ -329,14 +334,7 @@ fun BaseScreen(
                 onBack = onBack,
             ) {
                 if (searching) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search)) },
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp).testTag("baseSearchField"),
-                    )
+                    InkTextField(query, { query = it }, stringResource(R.string.search), modifier = Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp).testTag("baseSearchField"), showLabel = false, textStyle = MaterialTheme.typography.bodyMedium)
                 }
                 KbIconButton(R.drawable.ic_search, stringResource(R.string.search), pressed = searching, tag = "baseSearch") {
                     searching = !searching
@@ -347,7 +345,7 @@ fun BaseScreen(
                         scope.launch {
                             val text = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
                             if (text == null) {
-                                snackbar.showSnackbar(context.getString(R.string.kb_action_failed))
+                                snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed))
                             } else {
                                 org.inkstead.app.markdown.shareText(context, text, LibraryPaths.fileName(path), "text/plain")
                             }
@@ -408,6 +406,7 @@ private fun BaseBody(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val result = state.result
     var newIn by remember { mutableStateOf<String?>(null) }
@@ -441,7 +440,7 @@ private fun BaseBody(
                             repository.changed()
                             onChanged()
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.kb_action_failed)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
                 }
             }
         }
@@ -476,7 +475,7 @@ private fun BaseBody(
             // As Main's table: a tap moves the status on (Planned, Draft, In review, Done).
             val next = BaseLook.nextStatus(row.cells.getOrNull(col).orEmpty())
             write { setNoteProperty(row.path, BaseLook.key(column), next) }
-            scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_set, row.cells.firstOrNull().orEmpty(), next)) }
+            scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.f3_status_set, row.cells.firstOrNull().orEmpty(), next)) }
             return
         }
         editing = row to col
@@ -591,7 +590,7 @@ private fun BaseBody(
                             onChanged()
                             onOpen(it.path)
                         }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.kb_action_failed)) }
+                        .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.kb_action_failed)) }
                 }
             },
         )
@@ -694,6 +693,8 @@ private fun BaseToolbar(
                         modifier = Modifier
                             .heightIn(min = 36.dp)
                             .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                            // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen view.
+                            .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                             .clip(shape)
                             .selectable(selected = selected, role = Role.Tab) { onView(v.name) }
                             .padding(horizontal = Spacing.s3)
@@ -722,7 +723,7 @@ private fun BaseToolbar(
                     .testTag("baseGroupedBy"),
             ) {
                 Icon(painterResource(R.drawable.ic_kb_kanban), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
-                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+                Text(stringResource(R.string.f3_base_grouped_by, title), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (table || current?.kind == "kanban") {
@@ -790,16 +791,7 @@ private fun BaseToolbar(
             }
         }
         if (writable && showNew) {
-            Button(
-                onClick = onNew,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.padding(start = Spacing.s1).heightIn(min = 40.dp).testTag("baseNewNote"),
-            ) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.kb_base_new_note), maxLines = 1)
-            }
+            InkButton(stringResource(R.string.kb_base_new_note), onNew, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.padding(start = Spacing.s1).heightIn(min = 40.dp).testTag("baseNewNote"))
         }
     }
 }
@@ -996,24 +988,18 @@ private fun ChoiceDialog(title: String, current: String, options: List<String>, 
                             .heightIn(min = 44.dp)
                             .testTag("baseChoice-$option"),
                     ) {
-                        RadioButton(selected = option.equals(current.trim(), ignoreCase = true), onClick = null)
+                        InkRadio(selected = option.equals(current.trim(), ignoreCase = true), onClick = null)
                         Spacer(Modifier.width(Spacing.s2))
                         Text(isolate(option), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     }
                 }
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.f3_base_other_value)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("promptField"),
-                )
+                InkTextField(typed, { typed = it }, stringResource(R.string.f3_base_other_value), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("promptField"))
             }
         },
         confirmButton = {
-            TextButton(enabled = typed.isNotBlank(), onClick = { onPick(typed.trim()) }, modifier = Modifier.testTag("promptConfirm")) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.done), { onPick(typed.trim()) }, style = InkButtonStyle.Quiet, enabled = typed.isNotBlank(), modifier = Modifier.testTag("promptConfirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1072,7 +1058,7 @@ private fun BaseTable(
                         Cell(widthOf(kind), click) { CellValue(kind, column, row.cells.getOrNull(i).orEmpty()) }
                     }
                 }
-                HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+                HorizontalDivider(color = ink.outline)
             }
         }
         if (grouped == null) {
@@ -1085,7 +1071,7 @@ private fun BaseTable(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ink.surfaceSunken.copy(alpha = 0.5f))
+                            .background(ink.surfaceSunken)
                             .padding(horizontal = Spacing.s3, vertical = Spacing.s2)
                             .semantics(mergeDescendants = true) { heading() },
                     ) {
@@ -1120,7 +1106,7 @@ private fun BaseTable(
             }
         }
         item(key = "summary") {
-            TableRow(horizontal, Modifier.background(ink.surfaceSunken.copy(alpha = 0.5f)).testTag("baseSummary")) {
+            TableRow(horizontal, Modifier.background(ink.surfaceSunken).testTag("baseSummary")) {
                 visible.forEach { i ->
                     val kind = kinds.getOrElse(i) { ColumnKind.Text }
                     val summary = BaseLook.summary(kind, rows.map { it.cells.getOrNull(i).orEmpty() })
@@ -1205,7 +1191,7 @@ private fun CellValue(kind: ColumnKind, column: String, cell: String) {
     val ink = LocalInkColors.current
     val t = cell.trim()
     if (kind != ColumnKind.Name && (t.isEmpty() || t == "[]")) {
-        Text(stringResource(R.string.f3_base_empty), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted.copy(alpha = 0.7f))
+        Text(stringResource(R.string.f3_base_empty), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         return
     }
     when (kind) {
@@ -1271,6 +1257,7 @@ private fun BaseKanban(
     val groups = BaseLook.orderGroups(result.groups.ifEmpty { rows.map { it.group }.distinct() }, view.groupBy)
     val noValue = stringResource(R.string.kb_base_no_value)
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val columnWidth = 272.dp
@@ -1301,7 +1288,7 @@ private fun BaseKanban(
                     modifier = Modifier
                         .zIndex(if (dragFrom == gi) 1f else 0f)
                         .width(columnWidth)
-                        .background(if (over) ink.accentContainer.copy(alpha = 0.5f) else ink.surfaceSunken.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                        .background(if (over) ink.accentContainer else ink.surfaceSunken, RoundedCornerShape(14.dp))
                         .then(if (over) Modifier.border(2.dp, ink.accent, RoundedCornerShape(14.dp)) else Modifier)
                         .padding(Spacing.s2)
                         .testTag("kanbanColumn-$name"),
@@ -1329,7 +1316,7 @@ private fun BaseKanban(
                         val lifted = dragging == row
                         val moves = if (canMove) {
                             groups.filter { !BaseLook.inGroup(it, group) }.map { to ->
-                                CustomAccessibilityAction(context.getString(R.string.kb_base_move_to, to.ifEmpty { noValue })) {
+                                CustomAccessibilityAction(uiResources.getString(R.string.kb_base_move_to, to.ifEmpty { noValue })) {
                                     onMove(row, to)
                                     true
                                 }
@@ -1417,7 +1404,7 @@ private fun KanbanCard(row: BaseRow, result: BaseResult, kinds: List<ColumnKind>
             .fillMaxWidth()
             .shadow(1.dp, RoundedCornerShape(12.dp))
             .background(ink.surfaceRaised, RoundedCornerShape(12.dp))
-            .border(1.dp, ink.outline.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(Spacing.s3)
@@ -1524,7 +1511,7 @@ private fun BaseList(result: BaseResult, rows: List<BaseRow>, onOpen: (String) -
                 val rest = row.cells.drop(1).filter { it.isNotBlank() }.joinToString(" · ") { cellText(it) }
                 if (rest.isNotEmpty()) Text(rest, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+            HorizontalDivider(color = ink.outline)
         }
     }
 }
@@ -1573,17 +1560,11 @@ fun TextPromptDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(label) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("promptField"),
-                )
+                InkTextField(text, { text = it }, label, modifier = Modifier.fillMaxWidth().testTag("promptField"))
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, modifier = Modifier.testTag("promptConfirm")) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(confirm, { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("promptConfirm")) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1602,13 +1583,7 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
         title = { Text(stringResource(R.string.kb_new_base)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.kb_base_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("baseName"),
-                )
+                InkTextField(name, { name = it }, stringResource(R.string.kb_base_name), modifier = Modifier.fillMaxWidth().testTag("baseName"))
                 Text(stringResource(R.string.kb_base_shows), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 listOf(
                     stringResource(R.string.kb_base_scope_all),
@@ -1620,35 +1595,25 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { scope = i },
                     ) {
-                        RadioButton(selected = scope == i, onClick = { scope = i })
+                        InkRadio(selected = scope == i, onClick = { scope = i })
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                     }
                 }
                 if (scope == 2) {
-                    OutlinedTextField(
-                        value = tag,
-                        onValueChange = { tag = it.removePrefix("#") },
-                        label = { Text(stringResource(R.string.kb_tag)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    InkTextField(tag, { tag = it.removePrefix("#") }, stringResource(R.string.kb_tag), modifier = Modifier.fillMaxWidth())
                 }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = LibraryPaths.cleanName(name) != null && (scope != 2 || tag.isNotBlank()),
-                onClick = {
+            InkButton(stringResource(R.string.create), {
                     val s = when (scope) {
                         1 -> "folder:$folder"
                         2 -> "tag:${tag.trim()}"
                         else -> ""
                     }
-                    onCreate(LibraryPaths.cleanName(name) ?: return@TextButton, s)
-                },
-                modifier = Modifier.testTag("baseCreate"),
-            ) { Text(stringResource(R.string.create)) }
+                    onCreate(LibraryPaths.cleanName(name) ?: return@InkButton, s)
+                }, style = InkButtonStyle.Quiet, enabled = LibraryPaths.cleanName(name) != null && (scope != 2 || tag.isNotBlank()), modifier = Modifier.testTag("baseCreate"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

@@ -79,6 +79,9 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * The first run's hand and pen step (flow 11, Step 2 of 3): which hand writes, a practice strip
@@ -344,7 +347,7 @@ private fun FingerSwitchRow(on: Boolean, onChange: (Boolean) -> Unit) {
             Text(stringResource(R.string.hand_finger_switch), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
             Text(stringResource(R.string.hand_finger_switch_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        Switch(checked = on, onCheckedChange = null)
+        InkSwitch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -367,7 +370,7 @@ internal fun HandPicture(hand: WritingHand, modifier: Modifier) {
         // The pen, from the hand's side up to the end of the line.
         drawLine(ink.accent, Offset(x(0.6f), h * 0.52f), Offset(x(0.86f), h * 0.18f), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
         // The resting palm.
-        drawOval(ink.outlineStrong.copy(alpha = 0.55f), topLeft = Offset(x(if (hand == WritingHand.Left) 0.98f else 0.62f), h * 0.66f), size = GeoSize(w * 0.36f, h * 0.24f))
+        drawOval(ink.outlineStrong, topLeft = Offset(x(if (hand == WritingHand.Left) 0.98f else 0.62f), h * 0.66f), size = GeoSize(w * 0.36f, h * 0.24f), alpha = 0.55f)
     }
 }
 
@@ -482,7 +485,7 @@ private fun PracticeStrip(finger: Boolean, palmRadiusDp: Float, onPalm: (Writing
             Text(
                 stringResource(if (finger) R.string.hand_strip_finger else R.string.hand_strip_pen),
                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontStyle = FontStyle.Italic),
-                color = ink.onSurfaceMuted.copy(alpha = 0.7f),
+                color = ink.onSurfaceMuted,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = Spacing.s6),
             )
         } else {
@@ -526,7 +529,7 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
     val title = when {
         finger -> stringResource(R.string.hand_finger)
         kind == PenKind.None -> stringResource(R.string.hand_pen_waiting)
-        found.name != null -> "⁨${found.name}⁩"
+        found.name != null -> "\u2068${found.name}\u2069"
         else -> stringResource(R.string.hand_pen)
     }
     val detail = when {
@@ -575,7 +578,5 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
 /** The step's text links (Clear, No pen?, Use a pen, Change): accent text at least the hit target tall. */
 @Composable
 private fun StepLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = Size.hitTarget)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.accent)
-    }
+    InkButton(label, onClick, style = InkButtonStyle.Quiet, modifier = modifier.heightIn(min = Size.hitTarget))
 }

@@ -25,7 +25,7 @@
     <string name="scan_back">Terug</string>
     <string name="scan_hint">Zorg dat de hele pagina in beeld is, of leg vast en snijd zelf bij.</string>
     <string name="scan_own_camera">Deze tablet heeft geen systeemscanner, dus Inkstead gebruikt een eigen scanner.</string>
-    <string name="scan_no_camera">Dit apparaat heeft geen camera. Importeer in plaats daarvan een foto of pdf.</string>
+    <string name="scan_no_camera">Dit apparaat heeft geen documentcamera. Importeer in plaats daarvan een foto of pdf van de pagina\'s.</string>
     <string name="scan_capture_failed">De foto kon niet worden gemaakt. Probeer het opnieuw.</string>
 
     <string name="scan_denied_title">Cameratoegang staat uit</string>
@@ -113,6 +113,7 @@
     <string name="scan_languages">Talen</string>
     <string name="scan_about_seconds">Ongeveer %1$d s</string>
     <string name="scan_save_pdf">Pdf bewaren</string>
+    <string name="scan_saving">Bewaren…</string>
     <string name="scan_create_notebook">Notitieboek maken</string>
     <plurals name="scan_add_to">
         <item quantity="one">%1$d pagina toevoegen aan %2$s</item>
@@ -156,4 +157,22 @@
         <item quantity="one">Tekst herkennen op %1$d pagina</item>
         <item quantity="other">Tekst herkennen op %1$d pagina\'s</item>
     </plurals>
+    <string name="scan_no_pages_detail">Voeg pagina\'s toe met de camera, of annuleer de scan.</string>
+    <string name="scan_last_deleted">Laatste pagina verwijderd</string>
+    <string name="scan_no_camera_title">Geen camerascanner hier</string>
+    <string name="scan_move_left">Naar links</string>
+    <string name="scan_move_right">Naar rechts</string>
+    <plurals name="scan_ocr_skipped">
+        <item quantity="one">%d pagina kon niet worden gelezen en is overgeslagen.</item>
+        <item quantity="other">%d pagina\'s konden niet worden gelezen en zijn overgeslagen.</item>
+    </plurals>
+    <string name="scan_lang_automatic">Automatisch (%1$s)</string>
+    <string name="scan_start_title">Pagina\'s scannen met de camera</string>
+    <string name="scan_start_point1">Maak een foto van elke pagina en zet de bijsnijding daarna zelf goed</string>
+    <string name="scan_start_point2">Tekst wordt op deze tablet herkend, zodat zoeken hem vindt</string>
+    <string name="scan_start_point3">Pagina\'s blijven op deze tablet tot je ze synchroniseert</string>
+    <string name="scan_start_continue">Doorgaan</string>
+    <string name="scan_start_body">Inkstead vraagt hierna om de camera. Die staat alleen aan terwijl je scant.</string>
+    <string name="scan_start_point2_phone">Tekst wordt op deze telefoon herkend, zodat zoeken hem vindt</string>
+    <string name="scan_start_point3_phone">Pagina\'s blijven op deze telefoon tot je ze synchroniseert</string>
 </resources>

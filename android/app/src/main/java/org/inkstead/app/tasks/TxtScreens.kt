@@ -2,6 +2,9 @@
 
 package org.inkstead.app.tasks
 
+import androidx.compose.ui.draw.drawBehind
+import org.inkstead.inkdesign.CalendarTokens
+import org.inkstead.inkdesign.TaskRowTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -101,6 +103,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * todo.txt (LRN-13) and calendar.txt (LRN-14): plain text files with a list view and a text
@@ -219,6 +224,7 @@ private fun ViewToggle(text: Boolean, onToggle: () -> Unit) {
 fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val snackbar = remember { SnackbarHostState() }
@@ -263,7 +269,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     TodoMenu(menu, { menu = it }) {
                         change {
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(context.getString(R.string.kb_archived, n))
+                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
                     }
                 }
@@ -274,7 +280,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     TodoMenu(menu, { menu = it }) {
                         change {
                             val n = repository.know { todoArchive(path, settings[KnowledgeSettings.TODO_DONE_PATH]) }
-                            snackbar.showSnackbar(context.getString(R.string.kb_archived, n))
+                            snackbar.showSnackbar(uiResources.getString(R.string.kb_archived, n))
                         }
                     }
                 }
@@ -314,7 +320,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                                 },
                                 onEdit = { editing = task },
                             )
-                            HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+                            HorizontalDivider(color = TaskRowTokens.divider(ink))
                         }
                     }
                 }
@@ -445,15 +451,7 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2)) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_todo_input)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f).testTag("todoInput"),
-                )
+                InkTextField(input, { input = it }, stringResource(R.string.kb_todo_input), modifier = Modifier.weight(1f).testTag("todoInput"), showLabel = false, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
                 KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_task), enabled = input.isNotBlank(), tag = "todoAdd") { add() }
             }
         }
@@ -468,18 +466,20 @@ private fun LineEditDialog(title: String, initial: String, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.replace("\n", " ") },
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            InkTextField(
+                text,
+                { text = it.replace("\n", " ") },
+                title,
                 modifier = Modifier.fillMaxWidth().testTag("lineEdit"),
+                showLabel = false,
+                textStyle = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, modifier = Modifier.testTag("lineSave")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onSave(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("lineSave")) },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                if (onDelete != null) InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
             }
         },
     )
@@ -497,7 +497,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val snackbar = remember { SnackbarHostState() }
     val today = LocalDate.now()
     var view by remember { mutableStateOf(settings[KnowledgeSettings.CALENDAR_VIEW]) }
@@ -536,16 +536,16 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             Box {
                 KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "calendarMenu") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    listOf("list" to R.string.kb_list_view, "week" to R.string.kb_week_view, "month" to R.string.kb_month_view, "text" to R.string.kb_text_view).forEach { (v, label) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(label)) },
-                            trailingIcon = { if (view == v) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                            onClick = {
-                                menu = false
-                                view = v
-                            },
-                        )
-                    }
+                    // T8 (Ali 2026-11-27): List, Week and Month are the segments; the file as text stays a More item.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.kb_text_view)) },
+                        trailingIcon = { if (view == "text") Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            view = if (view == "text") "list" else "text"
+                        },
+                        modifier = Modifier.testTag("calendarTextView"),
+                    )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.kb_generate_year, anchor.year)) },
@@ -574,13 +574,23 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.s2), horizontalArrangement = Arrangement.End) { actions() }
             }
+            if (view != "text") {
+                val views = listOf("list", "week", "month")
+                org.inkstead.inkdesign.InkSegmented(
+                    options = listOf(stringResource(R.string.kb_list_view), stringResource(R.string.kb_week_view), stringResource(R.string.kb_month_view)),
+                    selected = views.indexOf(view).coerceAtLeast(0),
+                    onSelect = { view = views[it] },
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                    tags = views.map { "calView-$it" },
+                )
+            }
             if (needsSort && view != "text") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
                     Text(stringResource(R.string.kb_calendar_unsorted), style = MaterialTheme.typography.bodySmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { change { repository.know { calendarSortMerge(path) } } }) { Text(stringResource(R.string.kb_sort_merge)) }
+                    InkButton(stringResource(R.string.kb_sort_merge), { change { repository.know { calendarSortMerge(path) } } }, style = InkButtonStyle.Quiet)
                 }
             }
             if (view == "week" || view == "month") {
@@ -592,9 +602,9 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                             range.second.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
                     }
                     Text(label, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f).padding(start = Spacing.s2))
-                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
+                    KbIconButton(R.drawable.ic_chevron_left, stringResource(if (view == "month") R.string.kb_previous_month else R.string.kb_previous_week)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
                     KbChip(stringResource(R.string.kb_today)) { anchor = today; picked = today }
-                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
+                    KbIconButton(R.drawable.ic_chevron_right, stringResource(if (view == "month") R.string.kb_next_month else R.string.kb_next_week)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
                 }
             }
             Box(Modifier.weight(1f)) {
@@ -662,7 +672,7 @@ private fun DayBlock(date: LocalDate, day: CalendarDay?, today: LocalDate, local
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (isToday) ink.accentContainer.copy(alpha = 0.4f) else Color.Transparent)
+            .then(if (isToday) Modifier.drawBehind { drawRect(CalendarTokens.todayRing(ink), alpha = 0.12f) } else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     ) {
@@ -692,7 +702,7 @@ private fun DayBlock(date: LocalDate, day: CalendarDay?, today: LocalDate, local
             }
         }
     }
-    HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+    HorizontalDivider(color = TaskRowTokens.divider(ink))
 }
 
 @Composable
@@ -713,15 +723,7 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
                     icon = R.drawable.ic_kb_calendar,
                     tag = "calendarDate",
                 ) { pickDate = true }
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_calendar_input)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f).testTag("calendarInput"),
-                )
+                InkTextField(input, { input = it }, stringResource(R.string.kb_calendar_input), modifier = Modifier.weight(1f).testTag("calendarInput"), showLabel = false, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
                 KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_entry), enabled = input.isNotBlank(), tag = "calendarAdd") { add() }
             }
         }
@@ -743,7 +745,7 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
                     pickDate = false
                 })
             },
-            confirmButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { InkButton(stringResource(R.string.close), { pickDate = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }

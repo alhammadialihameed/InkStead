@@ -43,7 +43,7 @@ struct QuizSetupSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(selection: $source) {
+                    InkPicker(selection: $source) {
                         Text(s: "All decks").tag(QuizSource.deck(""))
                         ForEach(decks) { deck in
                             Text(deck.deck.replacingOccurrences(of: "/", with: " / ")).tag(QuizSource.deck(deck.deck))
@@ -56,11 +56,9 @@ struct QuizSetupSheet: View {
                     }
                 }
                 Section {
-                    Stepper(value: $settings.count, in: 3...50) {
-                        Text(SL.tr("\(settings.count) questions"))
-                    }
+                    InkStepper(Text(s: "Questions"), value: $settings.count, in: 3...50, valueText: Text(SL.tr("\(settings.count) questions")))
                     ForEach(kinds, id: \.0) { kind in
-                        Toggle(isOn: Binding(
+                        InkToggle(isOn: Binding(
                             get: { settings.kinds.contains(kind.0) },
                             set: { on in
                                 if on { settings.kinds.append(kind.0) } else { settings.kinds.removeAll { $0 == kind.0 } }
@@ -71,13 +69,13 @@ struct QuizSetupSheet: View {
                     Text(s: "Questions")
                 }
                 Section {
-                    Picker(selection: $settings.timeLimit) {
+                    InkPicker(selection: $settings.timeLimit) {
                         Text(s: "None").tag(0)
                         ForEach([5, 10, 20, 30], id: \.self) { m in Text(SL.tr("\(m) min")).tag(m * 60) }
                     } label: { Text(s: "Time limit") }
-                    Toggle(isOn: $settings.hardOnly) { Text(s: "Hard cards only") }
-                    Toggle(isOn: $settings.shuffle) { Text(s: "Shuffle answers") }
-                    Toggle(isOn: $countsAsReview) {
+                    InkToggle(isOn: $settings.hardOnly) { Text(s: "Hard cards only") }
+                    InkToggle(isOn: $settings.shuffle) { Text(s: "Shuffle answers") }
+                    InkToggle(isOn: $countsAsReview) {
                         VStack(alignment: .leading) {
                             Text(s: "Counts as review")
                             Text(s: "Right answers count as Good, wrong ones as Again.").font(.caption).foregroundStyle(colors.onSurfaceMuted)
@@ -95,9 +93,9 @@ struct QuizSetupSheet: View {
             .navigationTitle(SL.tr("Quiz"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(SL.tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { InkBarButton(SL.tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(SL.tr("Start")) { start() }
+                    InkBarButton(SL.tr("Start")) { start() }
                         .disabled(settings.kinds.isEmpty)
                         .accessibilityIdentifier("quiz.start")
                 }
@@ -286,8 +284,7 @@ struct QuizRunView: View {
     private func header(_ model: QuizModel) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Button { dismiss() } label: { Image(systemName: "xmark") }
-                    .accessibilityLabel(Text(s: "Close"))
+                InkIconButton(Text(s: "Close"), systemImage: "xmark") { dismiss() }
                 Text(quiz.title).font(.headline)
                 Spacer()
                 if model.result == nil {
@@ -339,15 +336,14 @@ struct QuizRunView: View {
                            ink: UIColor(colors.onSurface), line: UIColor(colors.outline))
                     .frame(height: 200)
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outlineStrong))
                     .disabled(model.checked != nil)
                 if model.checked != nil && !model.typed.isEmpty {
                     Text(SL.tr("Read as: \(model.typed)")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
                 }
             }
         default:
-            TextField(SL.tr("Your answer"), text: Binding(get: { model.typed }, set: { model.typed = $0 }))
-                .textFieldStyle(.roundedBorder)
+            InkTextField(Text(verbatim: SL.tr("Your answer")), text: Binding(get: { model.typed }, set: { model.typed = $0 }))
                 .font(.title3)
                 .disabled(model.checked != nil)
                 .onSubmit { Task { await model.check() } }
@@ -357,8 +353,8 @@ struct QuizRunView: View {
 
     private func optionButton(_ text: String, index: Int, q: QuizQuestionEntry, model: QuizModel) -> some View {
         let right = q.kind == "true-false" ? q.correct.first == index : q.correct.contains(index)
-        let state: Color? = model.checked == nil ? nil : (right ? StudyColors.good : (model.chosen == index ? StudyColors.again : nil))
-        return Button {
+        let state: Color? = model.checked == nil ? nil : (right ? StudyColors.of(colors).good : (model.chosen == index ? StudyColors.of(colors).again : nil))
+        return InkTapArea {
             guard model.checked == nil else { return }
             model.chosen = index
             Task { await model.check() }
@@ -367,9 +363,8 @@ struct QuizRunView: View {
                 .padding(Tokens.Spacing.s4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background((state ?? colors.surfaceRaised).opacity(state == nil ? 1 : 0.15), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(state ?? (model.chosen == index ? colors.accent : colors.outline)))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(state ?? (model.chosen == index ? colors.accent : colors.outlineStrong)))
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("quiz.option.\(index)")
     }
 
@@ -401,14 +396,13 @@ struct QuizRunView: View {
     }
 
     private func matchCell(_ text: String, selected: Bool, paired: Bool, wrong: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             CardSideView(markdown: text, notePath: notePath, library: library, prominent: false)
                 .padding(Tokens.Spacing.s3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(paired ? colors.accentContainer : colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(wrong ? StudyColors.again : (selected ? colors.accent : colors.outline), lineWidth: selected ? 2 : 1))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(wrong ? StudyColors.of(colors).again : (selected ? colors.accent : colors.outlineStrong), lineWidth: selected ? 2 : 1))
         }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -417,21 +411,20 @@ struct QuizRunView: View {
             HStack {
                 Text(s: "Almost right: count it?")
                 Spacer()
-                Button(SL.tr("No")) { model.finish(false) }.buttonStyle(.inkSecondary)
-                Button(SL.tr("Yes")) { model.finish(true) }.buttonStyle(.inkProminent)
+                InkButton(SL.tr("No"), variant: .secondary) { model.finish(false) }
+                InkButton(SL.tr("Yes")) { model.finish(true) }
             }
         } else if let checked = model.checked {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 Label(checked ? SL.tr("Right") : SL.tr("Wrong"), systemImage: checked ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .font(.headline)
-                    .foregroundStyle(checked ? StudyColors.good : StudyColors.again)
+                    .foregroundStyle(checked ? StudyColors.of(colors).good : StudyColors.of(colors).again)
                 if !checked && !q.accepted.isEmpty {
                     Text(SL.tr("The answer: \(q.accepted.joined(separator: " | "))"))
                 }
-                Button { model.next() } label: {
+                InkButton(variant: .primary) { model.next() } label: {
                     Text(s: "Next").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.inkProminent)
                 .keyboardShortcut(.return, modifiers: [])
                 .accessibilityIdentifier("quiz.next")
             }
@@ -440,14 +433,13 @@ struct QuizRunView: View {
             HStack {
                 Text(s: "Compare with the answer, then grade yourself.")
                 Spacer()
-                Button(SL.tr("Wrong")) { model.finish(false) }.buttonStyle(.inkSecondary)
-                Button(SL.tr("Right")) { model.finish(true) }.buttonStyle(.inkProminent)
+                InkButton(SL.tr("Wrong"), variant: .secondary) { model.finish(false) }
+                InkButton(SL.tr("Right")) { model.finish(true) }
             }
         } else if ["type", "write", "match"].contains(q.kind) {
-            Button { Task { await model.check() } } label: {
+            InkButton(variant: .primary) { Task { await model.check() } } label: {
                 Text(s: "Check").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.inkProminent)
             .accessibilityIdentifier("quiz.check")
         }
     }
@@ -468,7 +460,7 @@ struct QuizRunView: View {
                             Text(q?.kind == "match" ? SL.tr("Mix and match") : (a.question.components(separatedBy: "\n").first ?? a.question))
                                 .font(.reading(.body, weight: .semibold))
                             if let q {
-                                Text(answerText(q)).foregroundStyle(StudyColors.good)
+                                Text(answerText(q)).foregroundStyle(StudyColors.of(colors).good)
                             }
                         }
                         .padding(Tokens.Spacing.s3)
@@ -478,14 +470,11 @@ struct QuizRunView: View {
                 }
                 HStack(spacing: Tokens.Spacing.s3) {
                     if !wrong.isEmpty {
-                        Button { model.practiceMistakes() } label: { SLabel("Practice mistakes", systemImage: "arrow.counterclockwise") }
-                            .buttonStyle(.inkSecondary)
+                        InkButton(variant: .secondary) { model.practiceMistakes() } label: { SLabel("Practice mistakes", systemImage: "arrow.counterclockwise") }
                     }
-                    Button { export(model) } label: { SLabel("Export as HTML", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.inkSecondary)
+                    InkButton(variant: .secondary) { export(model) } label: { SLabel("Export as HTML", systemImage: "square.and.arrow.up") }
                     Spacer()
-                    Button { dismiss() } label: { Text(s: "Done").frame(minWidth: 100, minHeight: 36) }
-                        .buttonStyle(.inkProminent)
+                    InkButton(variant: .primary) { dismiss() } label: { Text(s: "Done").frame(minWidth: 100, minHeight: 36) }
                         .accessibilityIdentifier("quiz.done")
                 }
                 if let exportURL {

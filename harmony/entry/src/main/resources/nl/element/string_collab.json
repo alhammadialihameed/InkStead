@@ -173,6 +173,10 @@
       "value": "Uitnodigingslink maken"
     },
     {
+      "name": "collab_creating_invite",
+      "value": "Link maken…"
+    },
+    {
       "name": "collab_copy",
       "value": "Kopiëren"
     },

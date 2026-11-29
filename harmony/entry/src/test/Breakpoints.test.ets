@@ -8,6 +8,13 @@ import { drawsTrayObjects, hasTrayObject } from '../main/ets/editor/TrayObject';
 
 export default function breakpointsTest() {
   describe('Breakpoints', () => {
+    // Flow 1 (QA-HM-2): the library's side bar from md; only a phone has the Notes home.
+    it('givesTheLibraryASideBarFromMd', 0, () => {
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.SM)).assertFalse();
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.MD)).assertTrue();
+      expect(Breakpoints.libraryHasSidebar(Breakpoints.LG)).assertTrue();
+    });
+
     it('usesSidebarOnlyFromExpandedWidth', 0, () => {
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(390))).assertFalse();
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(800))).assertFalse();
@@ -15,10 +22,29 @@ export default function breakpointsTest() {
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(1280))).assertTrue();
     });
 
+    // Per device (as Android's AppLayoutWindowsTest): the sidebar from 840 vp, the tab bar below,
+    // the unfolded foldable and the tablet in portrait included.
+    it('eachDeviceWindowGetsItsLayout', 0, () => {
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(412))).assertFalse(); // phone
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(360))).assertFalse(); // foldable, folded
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(673))).assertFalse(); // foldable, unfolded
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(800))).assertFalse(); // tablet, portrait
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(1280))).assertTrue(); // tablet, landscape
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(915))).assertTrue(); // phone, landscape
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(839))).assertFalse();
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(673))).assertFalse();
+    });
+
     it('picksGridColumnsPerBreakpoint', 0, () => {
       expect(Breakpoints.gridColumns(Breakpoints.SM)).assertEqual(2);
       expect(Breakpoints.gridColumns(Breakpoints.MD)).assertEqual(3);
       expect(Breakpoints.gridColumns(Breakpoints.LG)).assertEqual(4);
+      // Flow 1's library grid: 3 on a phone (2 at the largest text), 5 in a landscape tablet's pane, 4 in portrait.
+      expect(Breakpoints.libraryGridColumns(true, 360, 1, 2)).assertEqual(3);
+      expect(Breakpoints.libraryGridColumns(true, 360, 1.75, 2)).assertEqual(2);
+      expect(Breakpoints.libraryGridColumns(false, 916, 1, 4)).assertEqual(5);
+      expect(Breakpoints.libraryGridColumns(false, 800, 1, 3)).assertEqual(4);
+      expect(Breakpoints.libraryGridColumns(false, 0, 1, 4)).assertEqual(4);
     });
 
     it('treatsOnlyTheSmallBreakpointAsAPhone', 0, () => {
@@ -55,6 +81,20 @@ export default function breakpointsTest() {
       for (const tool of phone) {
         expect(hasTrayObject(tool)).assertTrue();
       }
+    });
+
+    // HDS component-level breakpoints: a pane's own width; '' (the window's) until measured.
+    it('givesAPaneItsOwnBreakpoint', 0, () => {
+      expect(Breakpoints.ofPane(0)).assertEqual('');
+      expect(Breakpoints.ofPane(-1)).assertEqual('');
+      expect(Breakpoints.ofPane(Number.NaN)).assertEqual('');
+      expect(Breakpoints.ofPane(320)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.ofPane(599)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.ofPane(600)).assertEqual(Breakpoints.MD);
+      expect(Breakpoints.ofPane(840)).assertEqual(Breakpoints.LG);
+      expect(Breakpoints.effective('', Breakpoints.LG)).assertEqual(Breakpoints.LG);
+      expect(Breakpoints.effective(Breakpoints.SM, Breakpoints.LG)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.effective(Breakpoints.MD, Breakpoints.SM)).assertEqual(Breakpoints.MD);
     });
 
     it('keepsSevenToolsInTheOrderOnAPhone', 0, () => {

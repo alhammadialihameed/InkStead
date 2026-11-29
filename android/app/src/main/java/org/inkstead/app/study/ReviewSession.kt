@@ -120,6 +120,9 @@ import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkReviewButton
 
 /*
  * A review session (LRN-05, flow 6 "Review" A1): the card with its question, a scratch area to
@@ -237,7 +240,8 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
 
     suspend fun rate(rating: Int) {
         val c = card ?: return
-        if (!flipped && !request.practice) {
+        // Practice turns the card first too, then Wrong / Right with no intervals (F4).
+        if (!flipped) {
             flipped = true
             return
         }
@@ -402,6 +406,7 @@ fun ReviewSession(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
     // "Review the cards you missed" starts a practice round over them in the same window.
@@ -413,7 +418,7 @@ fun ReviewSession(
     val speech = rememberCardSpeech()
     // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
     var sourceOpen by remember { mutableStateOf(false) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val wide = (org.inkstead.app.ui.currentWidthClass() == org.inkstead.app.ui.WidthClass.Expanded)
 
     LaunchedEffect(model) {
         model.start()
@@ -454,15 +459,14 @@ fun ReviewSession(
     ) {
         // Focus mode (LRN-10): only the card is left, and a small way out.
         if (FocusMode.active) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
-                LeaveFocusButton()
-            }
+            FocusBanner()
         } else ReviewTopBar(
             model = model,
             sourceOpen = sourceOpen,
             onSource = if (wide && CardSource.parse(model.card?.source) != null) ({ sourceOpen = !sourceOpen }) else null,
             showScratch = showScratch,
             showIntervals = showIntervals,
+            compact = org.inkstead.app.ui.currentWidthClass().isCompact,
             onClose = onClose,
             onOpen = ::open,
             onScratch = {
@@ -503,7 +507,7 @@ fun ReviewSession(
                         onStar = {
                             scope.launch {
                                 val on = model.toggleStar() ?: return@launch
-                                org.inkstead.app.a11y.Announcer.say(view, context.getString(if (on) R.string.study_star_on else R.string.study_star_off))
+                                org.inkstead.app.a11y.Announcer.say(view, uiResources.getString(if (on) R.string.study_star_on else R.string.study_star_off))
                             }
                         },
                     ) {
@@ -532,7 +536,7 @@ fun ReviewSession(
             onDismissRequest = { model.failed = null },
             title = { Text(stringResource(R.string.study_rating_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { model.failed = null }) { Text(stringResource(R.string.study_ok)) } },
+            confirmButton = { InkButton(stringResource(R.string.study_ok), { model.failed = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -545,6 +549,8 @@ private fun ReviewTopBar(
     onSource: (() -> Unit)?,
     showScratch: Boolean,
     showIntervals: Boolean,
+    /** Phones: no Focus, and Undo moves to the first row of More (F3, F5). */
+    compact: Boolean,
     onClose: () -> Unit,
     onOpen: () -> Unit,
     onScratch: (Boolean) -> Unit,
@@ -559,49 +565,69 @@ private fun ReviewTopBar(
         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3),
     ) {
         KbIconButton(R.drawable.ic_close, stringResource(R.string.study_close), tag = "studyClose", onClick = onClose)
+        // "12 of 34 cards done" over the deck (`f6_review_question`).
+        val shown = maxOf(model.total, 1)
         Column(Modifier.weight(1f).padding(start = Spacing.s1)) {
-            Text(stringResource(R.string.study), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            Text(
+                stringResource(R.string.study_review_done_line, minOf(model.done, shown), shown),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.testTag("studyProgress"),
+            )
             Text(model.request.title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        val shown = maxOf(model.total, 1)
-        Text(
-            stringResource(R.string.study_of, minOf(model.done + 1, shown), shown),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s2),
-        )
         // Source and Focus sit in the bar with their names, as in the prototype.
         if (onSource != null) {
-            TextButton(
-                onClick = onSource,
-                colors = ButtonDefaults.textButtonColors(containerColor = if (sourceOpen) ink.accentContainer else Color.Transparent),
-                modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen },
-            ) {
-                Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = if (sourceOpen) ink.onAccentContainer else ink.onSurface, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.study_source), style = MaterialTheme.typography.labelLarge, color = if (sourceOpen) ink.onAccentContainer else ink.onSurface)
+            InkButton(stringResource(R.string.study_source), onSource, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_link), modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen })
+        }
+        if (!compact) {
+            InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
+        }
+        // Edit card, then Undo (`f6_review_question`).
+        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
+        val canUndo = model.done > 0 && !model.request.practice
+        if (!compact) {
+            KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = canUndo, tag = "studyUndo") {
+                scope.launch { model.undo() }
             }
         }
-        TextButton(onClick = { FocusMode.request(true) }, modifier = Modifier.testTag("studyFocus")) {
-            Text(stringResource(R.string.timer_focus), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-        }
-        KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
-            scope.launch { model.undo() }
-        }
-        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
         Box {
             KbIconButton(R.drawable.ic_more, stringResource(R.string.study_more), enabled = model.card != null, tag = "studyMore") { menu = true }
             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (compact) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_undo)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        enabled = canUndo,
+                        onClick = {
+                            menu = false
+                            scope.launch { model.undo() }
+                        },
+                        modifier = Modifier.testTag("studyUndo"),
+                    )
+                }
                 if (!model.request.practice) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.study_bury)) }, onClick = {
                         menu = false
                         scope.launch { model.bury() }
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.study_suspend)) }, modifier = Modifier.testTag("studySuspend"), onClick = {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(stringResource(R.string.study_suspend))
+                                Text(stringResource(R.string.study_suspend_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                            }
+                        },
+                        modifier = Modifier.testTag("studySuspend"),
+                        onClick = {
                         menu = false
                         scope.launch { model.suspendCard() }
                     })
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.study_edit_card)) }, modifier = Modifier.testTag("studyMoreEdit"), onClick = {
+                    menu = false
+                    onOpen()
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.study_open_source)) }, onClick = {
                     menu = false
                     onOpen()
@@ -615,12 +641,12 @@ private fun ReviewTopBar(
                 HorizontalDivider(color = ink.outline)
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
-                    trailingIcon = { Checkbox(checked = showScratch, onCheckedChange = null) },
+                    trailingIcon = { org.inkstead.inkdesign.InkSwitch(checked = showScratch, onCheckedChange = null) },
                     onClick = { onScratch(!showScratch) },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_intervals)) },
-                    trailingIcon = { Checkbox(checked = showIntervals, onCheckedChange = null) },
+                    trailingIcon = { org.inkstead.inkdesign.InkSwitch(checked = showIntervals, onCheckedChange = null) },
                     onClick = { onIntervals(!showIntervals) },
                 )
             }
@@ -649,7 +675,7 @@ fun FlashcardView(
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = modifier
             .heightIn(min = 320.dp)
-            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(14.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .clip(shape)
@@ -756,7 +782,8 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
     }
     // Tape A3: the covers are numbered, so "Shape 4 of 6" can be found on the picture.
     val measurer = rememberTextMeasurer()
-    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = Color.White)
+    // The covers: the asked one in danger, the others muted; their numbers on them in the matching on-color.
+    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = ink.onDanger)
     val ordered = remember(card.masks) { card.masks.sortedBy { it.id } }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Text(stringResource(R.string.study_occlusion_question), style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold), color = ink.onSurface)
@@ -776,16 +803,17 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
                     for (mask in card.masks) {
                         val asked = mask.id == card.asked
                         if ((revealed && asked) || (card.mode == "hide-one-guess-one" && !asked)) continue
-                        val color = if (asked) Color.Red.copy(alpha = 0.85f) else Color.Gray.copy(alpha = 0.85f)
+                        val color = if (asked) ink.danger else ink.onSurfaceMuted
                         if (mask.shape == "path") {
                             val path = occlusionPath(mask.d, size.width, size.height)
-                            drawPath(path, color)
+                            drawPath(path, color, alpha = 0.85f)
                         } else {
                             drawRoundRect(
                                 color,
                                 topLeft = Offset((mask.x * size.width).toFloat(), (mask.y * size.height).toFloat()),
                                 size = Size((mask.width * size.width).toFloat(), (mask.height * size.height).toFloat()),
                                 cornerRadius = CornerRadius(3.dp.toPx()),
+                                alpha = 0.85f,
                             )
                         }
                         val number = measurer.measure((ordered.indexOf(mask) + 1).toString(), numberStyle)
@@ -874,7 +902,7 @@ private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s1)) {
             Text(stringResource(R.string.study_scratch), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-            TextButton(onClick = { scratch.clear() }, enabled = !scratch.isEmpty) { Text(stringResource(R.string.study_clear)) }
+            InkButton(stringResource(R.string.study_clear), { scratch.clear() }, style = InkButtonStyle.Quiet, enabled = !scratch.isEmpty)
         }
     }
 }
@@ -883,24 +911,16 @@ private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
 private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modifier, onRate: (Int) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    if (!model.flipped && !model.request.practice) {
+    if (!model.flipped) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Button(
-                onClick = { model.flipped = true },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                shape = RoundedCornerShape(Radius.l),
-                contentPadding = PaddingValues(horizontal = 44.dp),
-                modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"),
-            ) {
-                Text(stringResource(R.string.study_show_answer), style = MaterialTheme.typography.titleMedium)
-            }
+            InkButton(stringResource(R.string.study_show_answer), { model.flipped = true }, modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"))
         }
         return
     }
     val ratings = if (model.request.practice) listOf(1, 3) else model.previews.map { it.rating }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (rating in ratings) {
-            val interval = if (showIntervals) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
+            val interval = if (showIntervals && !model.request.practice) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
             RatingButton(rating, ratings.size == 2, interval, Modifier.weight(1f)) { onRate(rating) }
         }
     }
@@ -908,8 +928,6 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
 
 @Composable
 private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, modifier: Modifier, onClick: () -> Unit) {
-    val color = StudyColors.rating(rating)
-    val shape = RoundedCornerShape(if (twoButtons) 18.dp else Radius.l)
     val title = stringResource(
         if (twoButtons) {
             if (rating == 1) R.string.study_wrong else R.string.study_right
@@ -922,22 +940,15 @@ private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, mo
             }
         },
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .heightIn(min = if (twoButtons) 64.dp else 60.dp)
-            .background(color.copy(alpha = 0.14f), shape)
-            .border(1.dp, color.copy(alpha = 0.45f), shape)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = interval?.let { "$title, $it" } ?: title }
-            .padding(vertical = Spacing.s2)
-            .testTag("studyRate$rating"),
-    ) {
-        Text(title, style = (if (twoButtons) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).copy(fontWeight = FontWeight.SemiBold), color = color)
-        if (interval != null) Text(interval, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.8f))
-    }
+    // Review buttons (review-buttons.json): raised buttons with their edge, Good (Right when practising) the accent one.
+    InkReviewButton(
+        title,
+        interval.orEmpty(),
+        interval?.let { "$title, $it" } ?: title,
+        onClick,
+        modifier = modifier.heightIn(min = if (twoButtons) 64.dp else 60.dp).testTag("studyRate$rating"),
+        main = rating == 3,
+    )
 }
 
 /**
@@ -955,14 +966,14 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
     val missed = model.tally.missedCards
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).verticalScroll(rememberScrollState()).padding(Spacing.s8),
+        modifier = Modifier.fillMaxSize().background(ink.scrim).verticalScroll(rememberScrollState()).padding(Spacing.s8),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+                .shadow(24.dp, shape)
                 .background(ink.surfaceRaised, shape)
                 .padding(Spacing.s6)
                 .testTag("studySummary"),
@@ -997,27 +1008,11 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
                 WeekDots(model.week, Modifier.background(ink.surfaceSunken, RoundedCornerShape(Radius.l)).padding(vertical = Spacing.s3))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedButton(
-                    onClick = onMore,
-                    enabled = !model.request.practice,
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyMoreNew"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.study_more_new), maxLines = 2)
-                }
-                Button(
-                    onClick = onDone,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"),
-                ) {
-                    Text(stringResource(R.string.study_done))
-                }
+                InkButton(stringResource(R.string.study_more_new), onMore, style = InkButtonStyle.Secondary, enabled = !model.request.practice, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyMoreNew"))
+                InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"))
             }
             if (missed.isNotEmpty()) {
-                TextButton(onClick = { onMissed(missed) }, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("studyMissed")) {
-                    Text(pluralStringResource(R.plurals.study_review_missed, missed.size, missed.size), color = ink.accent)
-                }
+                InkButton(pluralStringResource(R.plurals.study_review_missed, missed.size, missed.size), { onMissed(missed) }, style = InkButtonStyle.Quiet, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("studyMissed"))
             }
         }
     }

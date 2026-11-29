@@ -12,6 +12,7 @@ import { PdfSession } from '../document/PdfSession';
 import { canRecognize, recognitionLanguages, ScanOcr } from './ScanOcr';
 import { OcrState, SCAN_BAR_SAMPLE, scanBarAsks } from './ScanModel';
 import { recognizedMessage } from './ScanSave';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Files whose "Recognize text?" bar was answered Not now, while the app runs. */
 const dismissed: Set<string> = new Set();
@@ -200,19 +201,18 @@ export struct ScanReaderBar {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button(s.paused ? $r('app.string.sc_resume') : $r('app.string.sc_pause'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline, radius: 12 })
-        .onClick(() => {
+      InkButton({
+        label: s.paused ? $r('app.string.sc_resume') : $r('app.string.sc_pause'),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'scanOcrPause',
+        onTap: () => {
           if (s.paused) {
             ScanOcr.resume(this.docPath);
           } else {
             ScanOcr.pause(this.docPath);
           }
-        })
-        .id('scanOcrPause')
+        }
+      })
     }
     .width('100%')
     .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
@@ -241,23 +241,22 @@ export struct ScanReaderBar {
         .fontColor(this.c().onSurfaceMuted)
         .maxLines(1)
         .accessibilityText(this.text($r('app.string.sc_languages'), this.languageNames()))
-      Button($r('app.string.sc_not_now'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.sc_not_now'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'scanAskNotNow',
+        onTap: () => {
           dismissed.add(this.docPath);
           this.offer = false;
           this.onMessage(this.text($r('app.string.sc_later')));
-        })
-        .id('scanAskNotNow')
-      Button($r('app.string.sc_bar_recognize'))
-        .height(44)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .borderRadius(12)
-        .onClick(() => this.start())
-        .id('scanAskRecognize')
+        }
+      })
+      InkButton({
+        label: $r('app.string.sc_bar_recognize'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'scanAskRecognize',
+        onTap: () => this.start()
+      })
     }
     .width('100%')
     .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })

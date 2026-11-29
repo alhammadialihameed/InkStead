@@ -2,6 +2,7 @@
 
 import { Rect } from 'libinkstead_ohos.so';
 import { CanvasObject, LayerInfo, StrokeViewM4 } from './CanvasApi';
+import { INK_BLACK_CORE } from '../editor/InkGeometry';
 
 // Reading the objects of a page (PAG-19): their JSON as typed models for drawing, and the
 // draw order of strokes and objects. Pure code without ArkUI, so it is tested in Node.
@@ -69,7 +70,7 @@ export function jStrs(o: Json, key: string): string[] {
 export class TextBoxStyle {
   font: string = 'system';
   size: number = 14;
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   bg: string = '';
   border: string = '';
   /** start, center, end or justify */
@@ -89,7 +90,7 @@ export function textStyleOf(o: Json): TextBoxStyle {
   if (typeof border === 'string') {
     style.border = border as string;
   } else if (border !== undefined && border !== null && typeof border === 'object') {
-    style.border = jStr(border as Json, 'color', '#6F8284FF');
+    style.border = jStr(border as Json, 'color', '#6F8284FF'); // ink-content: a shape's default border, stored with the page
   }
   style.align = jStr(s, 'align', style.align);
   style.dir = jStr(s, 'dir', style.dir);
@@ -204,14 +205,15 @@ export class TableModel {
 
 /**
  * The key of the table cell under a page point, for a tap that opens the table (#173): the cell
- * tapped, the first cell when the point is on no cell, '' for a table without cells.
+ * tapped, or the nearest cell for a tap on a line or just outside the table (Ali's iPad beta notes
+ * 2026-11-27, as on Apple); '' for a table without cells.
  */
 export function tableCellAt(o: CanvasObject, x: number, y: number): string {
   const t = tableOf(parseJson(o.json));
   if (t.rows.length === 0 || t.cols.length === 0) {
     return '';
   }
-  const at = t.cellAt(x - o.x, y - o.y);
+  const at = t.cellAt(Math.max(0, Math.min(x - o.x, t.width())), Math.max(0, Math.min(y - o.y, t.height())));
   return at === undefined ? t.cellKey(0, 0) : t.cellKey(at[0], at[1]);
 }
 
@@ -306,7 +308,7 @@ export function pictureOf(o: Json): PictureModel {
   if (typeof border === 'string') {
     p.border = border as string;
   } else if (border !== undefined && border !== null && typeof border === 'object') {
-    p.border = jStr(border as Json, 'color', '#6F8284FF');
+    p.border = jStr(border as Json, 'color', '#6F8284FF'); // ink-content: a shape's default border, stored with the page
   }
   return p;
 }
@@ -316,7 +318,7 @@ export class ConnectorModel {
   route: string = 'elbow';
   heads: string = 'end';
   label: string = '';
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   width: number = 1.42;
   fromObject: string = '';
   toObject: string = '';
@@ -487,6 +489,15 @@ export function drawOrder(strokes: StrokeViewM4[], objects: CanvasObject[], laye
     return z !== 0 ? z : (order.get(a) ?? 0) - (order.get(b) ?? 0);
   });
   return items;
+}
+
+/**
+ * Where the tape starts in `drawOrder`'s list (tape sorts last), or the list's length when there is
+ * none. What is drawn between the two parts (live math answers) lies under the tape. Pure.
+ */
+export function tapeStart(items: DrawItem[]): number {
+  const i = items.findIndex((item: DrawItem) => item.band === 3);
+  return i < 0 ? items.length : i;
 }
 
 /** Opacity of a layer for drawing, 1 when unknown. */

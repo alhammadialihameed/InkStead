@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -31,8 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -75,6 +72,11 @@ import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.app.ui.sync.rememberNow
 import java.text.DateFormat
 import java.util.Date
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkPasswordField
+import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
 
@@ -124,9 +126,7 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::back, modifier = Modifier.testTag("backupBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("backupBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -170,6 +170,7 @@ private fun NotSetUp(model: BackupModel) {
                 busy = model.connecting,
                 problem = model.connectProblem?.let { problemText(it) },
                 tagPrefix = "backup",
+                needsHttps = model.connectProblem == BackupProblem.NeedsHttps,
             ) { c -> scope.launch { model.connect(c.url, c.user, c.password) } }
         }
     }
@@ -203,13 +204,7 @@ private fun FolderCard(model: BackupModel) {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.backup_folder_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.testTag("backupChooseFolder")) {
-                Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(if (model.settings.isFolder) R.string.backup_folder_change else R.string.backup_folder_choose),
-                    modifier = Modifier.padding(start = Spacing.s2),
-                )
-            }
+            InkButton(stringResource(if (model.settings.isFolder) R.string.backup_folder_change else R.string.backup_folder_choose), { picker.launch(null) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("backupChooseFolder"))
         }
     }
 }
@@ -244,7 +239,7 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
                     Text(settings.folderLabel.ifBlank { stringResource(R.string.backup_folder_title) }, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 } else {
                     // Isolated, so an address reads left to right in Arabic too.
-                    Text("⁦${BackupText.serverLine(settings)}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text("\u2066${BackupText.serverLine(settings)}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 }
                 Text(
                     if (settings.lastBackupMs > 0) {
@@ -271,34 +266,42 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
         ) {
-            Button(
-                onClick = { scope.launch { model.backUpNow() } },
-                enabled = !model.backingUp,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("backupNow"),
-            ) { Text(stringResource(R.string.backup_now)) }
+            InkButton(stringResource(R.string.backup_now), { scope.launch { model.backUpNow() } }, enabled = !model.backingUp, modifier = Modifier.testTag("backupNow"))
             if (model.backingUp) Busy(stringResource(R.string.backup_backing_up))
         }
     }
 
-    SectionTitle(stringResource(R.string.backup_schedule_title))
+    // Z6 (Ali 2026-11-27): one menu row, Off / Every day / Every week, run while charging (and on Wi-Fi for a server).
+    val schedules = listOf(
+        BackupSchedule.Off to R.string.backup_schedule_off,
+        BackupSchedule.Daily to R.string.backup_schedule_daily,
+        BackupSchedule.Weekly to R.string.backup_schedule_weekly,
+    )
+    var scheduleMenu by remember { mutableStateOf(false) }
     Card {
-        listOf(
-            BackupSchedule.Off to R.string.backup_schedule_off,
-            BackupSchedule.Daily to R.string.backup_schedule_daily,
-            BackupSchedule.Weekly to R.string.backup_schedule_weekly,
-        ).forEachIndexed { i, (schedule, label) ->
-            if (i > 0) HorizontalDivider(color = ink.outline)
-            ChoiceRow(
-                label = stringResource(label),
-                selected = settings.schedule == schedule,
-                onClick = { scope.launch { model.setSchedule(schedule) } },
-                tag = "backupSchedule-${schedule.name}",
+        Box {
+            org.inkstead.inkdesign.InkSettingsValueRow(
+                title = stringResource(R.string.backup_schedule_title),
+                value = stringResource(schedules.first { it.first == settings.schedule }.second),
+                onClick = { scheduleMenu = true },
+                modifier = Modifier.testTag("backupSchedule"),
+            )
+            org.inkstead.inkdesign.InkListMenu(
+                expanded = scheduleMenu,
+                onDismiss = { scheduleMenu = false },
+                items = schedules.map { (schedule, label) ->
+                    org.inkstead.inkdesign.InkMenuItem.Tick(stringResource(label), settings.schedule == schedule) {
+                        scheduleMenu = false
+                        scope.launch { model.setSchedule(schedule) }
+                    }
+                },
+                modifier = Modifier.testTag("backupScheduleMenu"),
             )
         }
     }
     Text(
-        stringResource(R.string.backup_schedule_footer),
+        stringResource(if (settings.isFolder) R.string.backup_schedule_when_folder else R.string.backup_schedule_when) + " " +
+            stringResource(R.string.backup_schedule_footer),
         style = MaterialTheme.typography.bodySmall,
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2),
@@ -393,10 +396,9 @@ private fun EncryptSection(model: BackupModel, encryption: EncryptionActions) {
                 color = ink.onSurface,
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3),
             )
-            Switch(
+            InkSwitch(
                 checked = model.settings.encrypt,
                 onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
     }
@@ -446,7 +448,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
         model.listProblem != null -> Column(Modifier.padding(Spacing.s4)) {
             Text(problemText(model.listProblem!!), style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("backupListError"))
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedButton(onClick = { scope.launch { model.loadBackups() } }) { Text(stringResource(R.string.backup_retry)) }
+            InkButton(stringResource(R.string.backup_retry), { scope.launch { model.loadBackups() } }, style = InkButtonStyle.Secondary)
         }
         backups.isNullOrEmpty() -> Text(
             stringResource(R.string.backup_restore_empty),
@@ -478,7 +480,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
                     Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
                         Text(dates.format(Date(entry.createdMs)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                         Text(
-                            "⁨${entry.library}⁩ · ${Formatter.formatShortFileSize(context, entry.size)}",
+                            "\u2068${entry.library}\u2069 · ${Formatter.formatShortFileSize(context, entry.size)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
                         )
@@ -503,15 +505,12 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
             title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = { Text(stringResource(R.string.backup_restore_confirm_text)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.backup_restore_confirm), {
                         confirm = null
                         if (entry.encrypted) askPassword = entry else restore(entry, null)
-                    },
-                    modifier = Modifier.testTag("confirm"),
-                ) { Text(stringResource(R.string.backup_restore_confirm), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = null }, style = InkButtonStyle.Quiet) },
         )
     }
 
@@ -553,16 +552,14 @@ private fun BackupPasswordDialog(model: BackupModel, onDismiss: () -> Unit, onPa
             Column {
                 Text(stringResource(R.string.backup_password_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 Spacer(Modifier.height(Spacing.s3))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.backup_password_field)) },
-                    singleLine = true,
+                InkPasswordField(
+                    password,
+                    { password = it },
+                    stringResource(R.string.backup_password_field),
+                    stringResource(R.string.password_show), stringResource(R.string.password_hide),
                     enabled = !model.checkingPassword,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (canRestore) onPassword(password) }),
-                    modifier = Modifier.fillMaxWidth().testTag("backupBackupPassword"),
+                    fieldModifier = Modifier.testTag("backupBackupPassword"),
                 )
                 model.passwordProblem?.let { problem ->
                     Spacer(Modifier.height(Spacing.s2))
@@ -581,14 +578,10 @@ private fun BackupPasswordDialog(model: BackupModel, onDismiss: () -> Unit, onPa
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onPassword(password) },
-                enabled = canRestore,
-                modifier = Modifier.testTag("backupPasswordRestore"),
-            ) { Text(stringResource(R.string.backup_restore_confirm), color = if (canRestore) ink.accent else ink.onSurfaceMuted) }
+            InkButton(stringResource(R.string.backup_restore_confirm), { onPassword(password) }, style = InkButtonStyle.Quiet, enabled = canRestore, modifier = Modifier.testTag("backupPasswordRestore"))
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !model.checkingPassword) { Text(stringResource(R.string.cancel)) }
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, enabled = !model.checkingPassword)
         },
     )
 }
@@ -598,6 +591,7 @@ private fun problemText(problem: BackupProblem): String = when (problem) {
     is BackupProblem.Message -> problem.text
     BackupProblem.NoPassword -> stringResource(R.string.backup_no_password)
     BackupProblem.WrongPassword -> stringResource(R.string.enc_wrong_password)
+    BackupProblem.NeedsHttps -> stringResource(R.string.wd_use_https)
     BackupProblem.Unknown -> stringResource(R.string.sync_failed_unknown)
 }
 
@@ -627,27 +621,6 @@ private fun SectionTitle(text: String, top: Boolean = true) {
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, top = if (top) Spacing.s6 else 0.dp, bottom = Spacing.s2),
     )
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
-    val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
-            .testTag(tag),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
-        )
-    }
 }
 
 @Composable

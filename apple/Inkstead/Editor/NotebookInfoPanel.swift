@@ -50,7 +50,8 @@ struct NotebookInfoPanel: View {
             }
         }
         .padding(Tokens.Spacing.s4)
-        .frame(width: 320, alignment: .leading)
+        // 320 wide in its popover, narrower where the window is (Slide Over is 320 itself).
+        .frame(minWidth: 240, idealWidth: 320, maxWidth: 320, alignment: .leading)
         .background(colors.surfaceRaised)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notebookInfo")

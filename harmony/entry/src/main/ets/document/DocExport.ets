@@ -62,6 +62,43 @@ export async function exportDocument(context: common.Context, session: PdfSessio
   }
 }
 
+/**
+ * Flow 4 P3 (Ali, 26 Nov 2026): Share hands a flattened copy to the share sheet in one tap. The copy is made in the
+ * app's cache (not the library) and its absolute path returned. Throws with a message for the user.
+ */
+export async function shareCopy(context: common.Context, session: PdfSession): Promise<string> {
+  const dir = `${context.cacheDir}/share`;
+  if (!fs.accessSync(dir)) {
+    fs.mkdirSync(dir, true);
+  }
+  const name = exportName(session.path, true);
+  const dest = `${dir}/${name.substring(name.lastIndexOf('/') + 1)}`;
+  if (fs.accessSync(dest)) {
+    fs.unlinkSync(dest);
+  }
+  try {
+    session.exportFileWithCore(dest);
+    return dest;
+  } catch (e) {
+    const coreMessage = errorText(e);
+    if (session.absolutePath().length === 0) {
+      throw new Error(coreMessage);
+    }
+    const overlays = await drawOverlays(context, session);
+    if (!session.exportFileWithKit(dest, overlays)) {
+      throw new Error(coreMessage);
+    }
+    for (const o of overlays) {
+      try {
+        fs.unlinkSync(o.imagePath);
+      } catch (err) {
+        // Cache files; the system clears them too.
+      }
+    }
+    return dest;
+  }
+}
+
 function pageHasAnnotations(session: PdfSession, page: number): boolean {
   return session.highlightsOn(page).length > 0 || session.strokes(page).length > 0 ||
     session.formFields(page).some((f: FormField) => f.value.length > 0 && f.value !== 'false');
@@ -127,7 +164,7 @@ function drawStrokes(ctx: OffscreenCanvasRenderingContext2D, strokes: StrokeView
 }
 
 function drawFormValues(ctx: OffscreenCanvasRenderingContext2D, fields: FormField[]): void {
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = '#000000'; // ink-content: black ink in the exported PDF, as on paper
   ctx.textBaseline = 'middle';
   for (const f of fields) {
     const r = f.rect;
@@ -137,7 +174,7 @@ function drawFormValues(ctx: OffscreenCanvasRenderingContext2D, fields: FormFiel
     } else if ((f.kind === 'checkbox' && f.value === 'true') ||
       (f.kind === 'radio' && f.value.length > 0 && f.options.length > 0 && f.value === f.options[0])) {
       ctx.lineWidth = Math.max(1, r.height / 8);
-      ctx.strokeStyle = '#000000';
+      ctx.strokeStyle = '#000000'; // ink-content: black ink in the exported PDF, as on paper
       ctx.beginPath();
       ctx.moveTo(r.x + r.width * 0.2, r.y + r.height * 0.55);
       ctx.lineTo(r.x + r.width * 0.42, r.y + r.height * 0.78);

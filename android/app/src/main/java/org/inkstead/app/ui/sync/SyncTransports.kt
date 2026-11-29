@@ -70,6 +70,12 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.library.isInsecureTransport
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * M2b part 2 on the sync screens (flow 7): "Choose how to sync" with sync off, the transports of
@@ -162,19 +168,10 @@ private fun TurnOnPanel(
         Column(Modifier.padding(Spacing.s4)) {
             Text(intro, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.sync_device_name)) },
-                supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().testTag("syncMethodDeviceName"),
-            )
+            InkTextField(name, { name = it }, stringResource(R.string.sync_device_name), modifier = Modifier.fillMaxWidth().testTag("syncMethodDeviceName"), hint = stringResource(R.string.sync_device_name_hint), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.sync_turn_on), {
                         working = true
                         scope.launch {
                             val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
@@ -189,11 +186,7 @@ private fun TurnOnPanel(
                             }.onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("syncMethodTurnOn"),
-                ) { Text(stringResource(R.string.sync_turn_on)) }
+                    }, enabled = !working, modifier = Modifier.testTag("syncMethodTurnOn"))
                 if (working) CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
             }
         }
@@ -273,13 +266,7 @@ private fun ProviderRow(provider: CloudProvider, signIn: CloudSignInState, join:
                 color = ink.onSurfaceMuted,
             )
         }
-        OutlinedButton(
-            onClick = { signIn.start(provider, join) },
-            enabled = configured && !signIn.busy,
-            modifier = Modifier.padding(start = Spacing.s2).testTag("cloudSignIn-${provider.name}"),
-        ) {
-            Text(stringResource(if (join) R.string.join_cloud_with else R.string.cloud_sign_in))
-        }
+        InkButton(stringResource(if (join) R.string.join_cloud_with else R.string.cloud_sign_in), { signIn.start(provider, join) }, style = InkButtonStyle.Secondary, enabled = configured && !signIn.busy, modifier = Modifier.padding(start = Spacing.s2).testTag("cloudSignIn-${provider.name}"))
     }
 }
 
@@ -312,7 +299,7 @@ private fun SignInProgress(signIn: CloudSignInState, joining: Boolean = false) {
             }
         }
         if (working == null) {
-            TextButton(onClick = { signIn.cancel() }) { Text(stringResource(R.string.cancel)) }
+            InkButton(stringResource(R.string.cancel), { signIn.cancel() }, style = InkButtonStyle.Quiet)
         }
     }
 }
@@ -399,6 +386,7 @@ class CloudSignInState internal constructor(
 @Composable
 fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String?) -> Unit, onFailed: (Throwable) -> Unit): CloudSignInState {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     // "connect:GoogleDrive" or "join:Dropbox" while the browser is open; survives rotation.
     val pending = rememberSaveable { mutableStateOf<String?>(null) }
@@ -407,7 +395,7 @@ fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String
             repository = repository,
             scope = scope,
             openPage = { url -> CloudSignIn.open(context, url) },
-            noBrowser = { context.getString(R.string.cloud_no_browser) },
+            noBrowser = { uiResources.getString(R.string.cloud_no_browser) },
             pendingState = pending,
         )
     }
@@ -437,12 +425,20 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     var webDavOpen by remember { mutableStateOf(false) }
     var webDavBusy by remember { mutableStateOf(false) }
     var webDavProblem by remember { mutableStateOf<String?>(null) }
+    // #877: the setup was refused for plain http, or the running sync stopped on it.
+    var webDavSetupNeedsHttps by remember { mutableStateOf(false) }
+    var webDavNeedsHttps by remember { mutableStateOf(false) }
+    var webDavAccount by remember { mutableStateOf<Pair<String, String>?>(null) }
     var webDavLine by remember { mutableStateOf<String?>(null) }
     var disconnectWebDav by remember { mutableStateOf(false) }
+    // Y4 (Ali 2026-11-27): only the ways in use show; the others wait behind "Add another way".
+    var moreWays by remember { mutableStateOf(false) }
     LaunchedEffect(status) {
-        webDavLine = runCatching { repository.webDavAccount() }.getOrNull()?.let { (url, user) ->
+        webDavAccount = runCatching { repository.webDavAccount() }.getOrNull()
+        webDavLine = webDavAccount?.let { (url, user) ->
             org.inkstead.app.backup.BackupText.serverLine(org.inkstead.app.backup.BackupSettings.NONE.copy(url = url, user = user))
         }
+        webDavNeedsHttps = webDavAccount != null && runCatching { repository.webDavNeedsHttps() }.getOrDefault(false)
     }
     val signIn = rememberCloudSignIn(repository, onDone = {}, onFailed = onFailed)
     LaunchedEffect(status, repository.lanEnabled) {
@@ -465,7 +461,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (server != null) {
             TransportRow(
                 icon = R.drawable.ic_server,
-                title = "⁦${hostOf(server)}⁩",
+                title = "\u2066${hostOf(server)}\u2069",
                 detail = stringResource(if (Transport.Server in active) R.string.server_reachable else R.string.server_unreachable),
                 tag = "transport-Server",
             )
@@ -473,6 +469,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         }
         PROVIDERS.forEach { provider ->
             val inUse = TransportText.usesCloud(status, provider)
+            if (!inUse && !moreWays) return@forEach
             val configured = CloudConfig.isConfigured(provider)
             val name = TransportText.providerName(provider)
             TransportRow(
@@ -486,42 +483,35 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                 tag = "transport-${provider.name}",
             ) {
                 if (inUse) {
-                    TextButton(onClick = { disconnect = provider }, modifier = Modifier.testTag("cloudDisconnect-${provider.name}")) {
-                        Text(stringResource(R.string.cloud_disconnect), color = ink.danger)
-                    }
+                    InkButton(stringResource(R.string.cloud_disconnect), { disconnect = provider }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("cloudDisconnect-${provider.name}"))
                 } else {
-                    TextButton(
-                        onClick = { signIn.start(provider, join = false) },
-                        enabled = configured && !signIn.busy,
-                        modifier = Modifier.testTag("cloudConnect-${provider.name}"),
-                    ) { Text(stringResource(R.string.cloud_connect)) }
+                    InkButton(stringResource(R.string.cloud_connect), { signIn.start(provider, join = false) }, style = InkButtonStyle.Quiet, enabled = configured && !signIn.busy, modifier = Modifier.testTag("cloudConnect-${provider.name}"))
                 }
             }
             HorizontalDivider(color = ink.outline)
         }
         val webDavInUse = Transport.WebDav in active || webDavLine != null
-        TransportRow(
+        if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             title = stringResource(R.string.sync_webdav_title),
-            detail = webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint),
+            detail = if (webDavNeedsHttps) {
+                stringResource(R.string.wd_use_https)
+            } else {
+                webDavLine?.let { "\u2066$it\u2069" } ?: stringResource(R.string.sync_webdav_hint)
+            },
             tag = "transport-WebDav",
         ) {
             if (webDavInUse) {
-                TextButton(onClick = { disconnectWebDav = true }, modifier = Modifier.testTag("webdavDisconnect")) {
-                    Text(stringResource(R.string.cloud_disconnect), color = ink.danger)
-                }
+                InkButton(stringResource(R.string.cloud_disconnect), { disconnectWebDav = true }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("webdavDisconnect"))
             }
-            TextButton(onClick = { webDavOpen = !webDavOpen }, modifier = Modifier.testTag("webdavSetUp")) {
-                Text(
-                    stringResource(
+            InkButton(stringResource(
                         when {
                             webDavOpen -> R.string.cancel
+                            webDavNeedsHttps -> R.string.wd_edit_address
                             webDavInUse -> R.string.sync_webdav_sign_in_again
                             else -> R.string.sync_webdav_set_up
                         },
-                    ),
-                )
-            }
+                    ), { webDavOpen = !webDavOpen; webDavSetupNeedsHttps = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
         }
         if (webDavOpen) {
             Column(Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3)) {
@@ -530,19 +520,26 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                     busy = webDavBusy,
                     problem = webDavProblem,
                     tagPrefix = "syncWebdav",
+                    // The running sync stopped on plain http (#877): its address and user name to edit.
+                    needsHttps = webDavSetupNeedsHttps || (webDavNeedsHttps && webDavProblem == null),
+                    prefill = webDavAccount.takeIf { webDavNeedsHttps },
                 ) { c ->
                     webDavBusy = true
                     webDavProblem = null
+                    webDavSetupNeedsHttps = false
                     scope.launch {
                         runCatching { repository.connectWebDav(c.url, c.user, c.password) }
                             .onSuccess { webDavOpen = false }
-                            .onFailure { webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message }
+                            .onFailure {
+                                webDavSetupNeedsHttps = it.isInsecureTransport()
+                                webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message
+                            }
                         webDavBusy = false
                     }
                 }
             }
         }
-        HorizontalDivider(color = ink.outline)
+        if (webDavInUse || moreWays || webDavOpen) HorizontalDivider(color = ink.outline)
         TransportRow(
             icon = R.drawable.ic_wifi,
             title = stringResource(R.string.lan_title),
@@ -554,10 +551,9 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             },
             tag = "transport-Lan",
         ) {
-            Switch(
+            InkSwitch(
                 checked = repository.lanEnabled,
                 onCheckedChange = { repository.setLanSync(it) },
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
                 modifier = Modifier.testTag("lanSwitch"),
             )
         }
@@ -576,6 +572,16 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                     color = if (peer.connected) ink.success else ink.onSurfaceMuted,
                 )
             }
+        }
+        val hidden = !moreWays && (PROVIDERS.any { !TransportText.usesCloud(status, it) } || !webDavInUse)
+        if (hidden) {
+            HorizontalDivider(color = ink.outline)
+            org.inkstead.inkdesign.InkSettingsValueRow(
+                title = stringResource(R.string.sync_add_another_way),
+                value = "",
+                onClick = { moreWays = true },
+                modifier = Modifier.testTag("transportsMore"),
+            )
         }
         SignInProgress(signIn)
     }
@@ -615,7 +621,7 @@ fun transportsSummary(status: SyncStatus): String {
     if (labels.isNotEmpty()) return labels.joinToString(" · ")
     val server = TransportText.serverOf(status)
     return when {
-        server != null -> "⁦${hostOf(server)}⁩"
+        server != null -> "\u2066${hostOf(server)}\u2069"
         status.state == SyncState.Off -> ""
         else -> stringResource(R.string.transports_none)
     }
@@ -623,7 +629,7 @@ fun transportsSummary(status: SyncStatus): String {
 
 @Composable
 fun transportLabel(transport: Transport, status: SyncStatus): String = when (transport) {
-    Transport.Server -> "⁦${hostOf(TransportText.serverOf(status))}⁩"
+    Transport.Server -> "\u2066${hostOf(TransportText.serverOf(status))}\u2069"
     Transport.Lan -> stringResource(R.string.lan_title)
     Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox ->
         TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)
@@ -697,7 +703,7 @@ private fun MethodRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) ink.onSurface else ink.onSurfaceMuted)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        InkRadio(selected = selected, onClick = null, enabled = enabled)
     }
 }
 

@@ -79,6 +79,9 @@ import org.inkstead.app.library.SyncTiming
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.sync.QrCodes
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
 @Composable
@@ -90,7 +93,7 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
             .semantics { contentDescription = description }
             .testTag("pairingQr"),
     ) {
-        drawRect(Color.White)
+        drawRect(Color.White) // ink-content: a QR code is black on white so every camera reads it
         val m = matrix ?: return@Canvas
         val quiet = 4
         val cell = size.minDimension / (m.size + 2 * quiet)
@@ -98,7 +101,7 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
             for (x in 0 until m.size) {
                 if (m[x, y]) {
                     // A hair of overlap so no seams show between modules.
-                    drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f))
+                    drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f)) // ink-content: a QR code is black on white so every camera reads it
                 }
             }
         }
@@ -166,7 +169,12 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     var answer by remember { mutableStateOf(Answer.None) }
     val startCount = remember { repository.syncStatus.deviceCount }
     val now = rememberNow(1000)
-    LaunchedEffect(attempt) {
+    // Ali's beta: with only a cloud folder the code works over the same Wi-Fi only. Then a device joins through the
+    // cloud (its steps here, the code as a choice), and its request comes in here as from a scan.
+    val cloud = remember { org.inkstead.app.library.AddDeviceWay.cloud(repository.syncStatus) }
+    var useCode by remember { mutableStateOf(cloud == null) }
+    LaunchedEffect(attempt, useCode) {
+        if (!useCode) return@LaunchedEffect
         offer = null
         error = null
         answered = null
@@ -226,12 +234,24 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         color = ink.onSurface,
                         modifier = Modifier.semantics { heading() },
                     )
-                    IconButton(onClick = ::close, modifier = Modifier.align(Alignment.CenterEnd).testTag("pairClose")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), ::close, modifier = Modifier.align(Alignment.CenterEnd).testTag("pairClose"), tint = ink.onSurface)
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(Spacing.s6)) {
+                    if (!useCode && cloud != null) {
+                        if (request != null) {
+                            PairingRequestBody(
+                                request = request,
+                                answer = answer,
+                                error = error,
+                                onAnswer = { accept -> reply(request, accept) },
+                                onNewCode = null,
+                            )
+                        } else {
+                            CloudSteps(cloud)
+                        }
+                        return@Column
+                    }
                     val o = offer
                     val secondsLeft = o?.let { SyncText.secondsLeft(it.expiresMs, now) } ?: 0
                     val code: @Composable (Modifier) -> Unit = { m ->
@@ -242,7 +262,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                 secondsLeft == 0L && request == null -> {
                                     Text(stringResource(R.string.pair_expired), color = ink.onSurface, textAlign = TextAlign.Center)
                                     Spacer(Modifier.height(Spacing.s3))
-                                    Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
+                                    InkButton(stringResource(R.string.pair_new_code), { attempt++ })
                                 }
                                 showWords && o.words.isNotEmpty() -> {
                                     PairingWords(o.words, Modifier.fillMaxWidth().widthIn(max = 300.dp))
@@ -313,7 +333,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                    if (LocalConfiguration.current.screenWidthDp >= 600) {
+                    if (!org.inkstead.app.ui.currentWidthClass().isCompact) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.CenterVertically) {
                             code(Modifier.weight(0.45f))
                             side(Modifier.weight(0.55f))
@@ -329,19 +349,49 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
+                    if (!useCode && request == null) {
+                        InkButton(
+                            stringResource(R.string.sync_add_cloud_same_wifi),
+                            { useCode = true },
+                            style = InkButtonStyle.Quiet,
+                            icon = painterResource(R.drawable.ic_qr),
+                            modifier = Modifier.testTag("pairSameWifi"),
+                        )
+                    }
                     // Over the LAN only the QR code works: no words there.
-                    if (offer?.words?.isNotEmpty() == true && request == null) {
-                        TextButton(onClick = { showWords = !showWords }, modifier = Modifier.testTag("pairToggle")) {
-                            Icon(painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(Spacing.s2))
-                            Text(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan))
-                        }
+                    if (useCode && offer?.words?.isNotEmpty() == true && request == null) {
+                        InkButton(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan), { showWords = !showWords }, style = InkButtonStyle.Quiet, icon = painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("pairToggle"))
                     }
                     Spacer(Modifier.weight(1f))
-                    OutlinedButton(onClick = ::close, modifier = Modifier.testTag("pairDone")) { Text(stringResource(R.string.done)) }
+                    InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("pairDone"))
                 }
             }
         }
+    }
+}
+
+/**
+ * Add a device through your own cloud (design/sync.md, provisional): the provider named, three steps. The other device
+ * asks from "Join a library from another device"; this one says yes.
+ */
+@Composable
+private fun CloudSteps(cloud: org.inkstead.app.library.Transport) {
+    val ink = LocalInkColors.current
+    val provider = org.inkstead.app.library.TransportText.providerOf(cloud)
+    val webDav = provider == null
+    val name = "\u2068" + (if (provider != null) org.inkstead.app.library.TransportText.providerName(provider) else stringResource(R.string.sync_webdav_title)) + "\u2069"
+    Column(Modifier.testTag("addThroughCloud")) {
+        Text(stringResource(R.string.sync_add_cloud_title, name), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        Spacer(Modifier.height(Spacing.s1))
+        Text(stringResource(R.string.sync_add_cloud_line, name), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        Spacer(Modifier.height(Spacing.s4))
+        Step(1, stringResource(R.string.sync_add_cloud_step1, name), stringResource(R.string.sync_add_cloud_step1_body))
+        Step(
+            2,
+            stringResource(R.string.sync_add_cloud_step2),
+            if (webDav) stringResource(R.string.sync_add_cloud_step2_body_webdav) else stringResource(R.string.sync_add_cloud_step2_body, name),
+        )
+        Step(3, stringResource(R.string.sync_add_cloud_step3), stringResource(R.string.sync_add_cloud_step3_body))
     }
 }
 
@@ -366,7 +416,7 @@ private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
                         Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = Spacing.s3)) {
                                 Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.width(16.dp))
-                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1)
+                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -380,7 +430,7 @@ private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
 @Composable
 private fun QrCard(payload: String, modifier: Modifier = Modifier) {
     Surface(
-        color = Color.White,
+        color = Color.White, // ink-content: a QR code is black on white so every camera reads it
         shape = MaterialTheme.shapes.large,
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalInkColors.current.outline),
         modifier = modifier,
@@ -392,7 +442,7 @@ private fun QrCard(payload: String, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth(0.2f)
                     .aspectRatio(1f)
-                    .background(Color.White, MaterialTheme.shapes.small),
+                    .background(Color.White, MaterialTheme.shapes.small), // ink-content: a QR code is black on white so every camera reads it
             ) {
                 org.inkstead.app.ui.BrandMark(Modifier.fillMaxSize(0.7f))
             }
@@ -521,7 +571,7 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
         )
         if (answer == Answer.Added || answer == Answer.TurnedAway) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
+                InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -582,17 +632,8 @@ private fun PairingRequestBody(
                     }
                     Spacer(Modifier.height(Spacing.s3))
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { onAnswer(true) },
-                            enabled = answer == Answer.None,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.weight(1f).testTag("pairAdd"),
-                        ) { Text(stringResource(R.string.pair_request_add, name), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = { onAnswer(false) },
-                            enabled = answer == Answer.None,
-                            modifier = Modifier.testTag("pairDecline"),
-                        ) { Text(stringResource(R.string.pair_request_decline)) }
+                        InkButton(stringResource(R.string.pair_request_add, name), { onAnswer(true) }, enabled = answer == Answer.None, modifier = Modifier.weight(1f).testTag("pairAdd"))
+                        InkButton(stringResource(R.string.pair_request_decline), { onAnswer(false) }, style = InkButtonStyle.Secondary, enabled = answer == Answer.None, modifier = Modifier.testTag("pairDecline"))
                     }
                 }
                 Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -612,7 +653,7 @@ private fun PairingRequestBody(
                     )
                     if (onNewCode != null) {
                         Spacer(Modifier.height(Spacing.s3))
-                        Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                        InkButton(stringResource(R.string.pair_new_code), onNewCode, modifier = Modifier.testTag("pairNewCode"))
                     }
                 }
             }
@@ -645,7 +686,13 @@ internal fun Step(number: Int, title: String, detail: String?) {
 fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var copied by remember { mutableStateOf(false) }
+    // Y3: "Save as PDF" through the system's file picker; null until tried, then whether it was written.
+    var savedPdf by remember { mutableStateOf<Boolean?>(null) }
+    val pdfPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri -> if (uri != null) savedPdf = RecoveryPdf.write(context, uri, code) }
     InkDialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.padding(Spacing.s6).widthIn(max = 480.dp)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("recoveryCode")) {
@@ -663,24 +710,37 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.s3))
                 Text(stringResource(R.string.recovery_warning), style = MaterialTheme.typography.bodySmall, color = ink.warning)
+                org.inkstead.app.encryption.HideFromRecentsWhileShown()
                 Spacer(Modifier.height(Spacing.s4))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = {
-                            DeviceAuth.copy(context, context.getString(R.string.recovery_title), code, sensitive = true)
+                    InkButton(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy), {
+                            DeviceAuth.copy(context, uiResources.getString(R.string.recovery_title), code, sensitive = true)
                             copied = true
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(Spacing.s2))
-                        Text(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy))
-                    }
-                    Button(
-                        onClick = onSaved,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.weight(1f).testTag("recoverySaved"),
-                    ) { Text(stringResource(R.string.recovery_saved)) }
+                        }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.weight(1f))
+                    InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
+                }
+                InkButton(
+                    stringResource(R.string.recovery_save_pdf),
+                    { pdfPicker.launch(uiResources.getString(R.string.recovery_pdf_name) + ".pdf") },
+                    style = InkButtonStyle.Quiet,
+                    modifier = Modifier.padding(top = Spacing.s2).testTag("recoverySavePdf"),
+                )
+                savedPdf?.let { ok ->
+                    Text(
+                        stringResource(if (ok) R.string.recovery_pdf_saved else R.string.recovery_pdf_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ok) ink.onSurfaceMuted else ink.danger,
+                        modifier = Modifier.padding(top = Spacing.s1).testTag("recoveryPdfNote"),
+                    )
+                }
+                if (copied) {
+                    // Y1: Android 13 and later say "Copied" themselves; below that the whole line.
+                    Text(
+                        stringResource(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) R.string.recovery_clipboard_clears else R.string.recovery_copied_clears),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(top = Spacing.s2).testTag("recoveryClipboardNote"),
+                    )
                 }
             }
         }
@@ -695,6 +755,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
 fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val status = repository.syncStatus
     val now = rememberNow(1000)
@@ -720,8 +781,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
         HorizontalDivider(color = ink.outline)
         Spacer(Modifier.height(Spacing.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = {
+            InkButton(stringResource(if (testing) R.string.diag_testing else R.string.diag_test), {
                     testing = true
                     repository.syncNow()
                     scope.launch {
@@ -729,18 +789,20 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                         repository.refreshSync()
                         testing = false
                     }
-                },
-                enabled = !testing && status.isOn,
-                modifier = Modifier.weight(1f).testTag("diagTest"),
-            ) { Text(stringResource(if (testing) R.string.diag_testing else R.string.diag_test)) }
-            OutlinedButton(
-                onClick = {
-                    DeviceAuth.copy(context, context.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
+                }, style = InkButtonStyle.Secondary, enabled = !testing && status.isOn, modifier = Modifier.weight(1f).testTag("diagTest"))
+            InkButton(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy), {
+                    DeviceAuth.copy(context, uiResources.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
                     copied = true
-                },
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy)) }
+                }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f))
         }
+        // Y3: the diagnostic log through the share sheet, to mail or a chat without the clipboard.
+        InkButton(stringResource(R.string.diag_share), {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, uiResources.getString(R.string.diag_title))
+                    .putExtra(android.content.Intent.EXTRA_TEXT, diagnosticsText(status, coreVersion, now))
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, uiResources.getString(R.string.diag_share))) }
+            }, style = InkButtonStyle.Quiet, modifier = Modifier.padding(top = Spacing.s2).testTag("diagShare"))
         Text(
             stringResource(R.string.diag_copy_detail),
             style = MaterialTheme.typography.bodySmall,
@@ -748,7 +810,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
             modifier = Modifier.padding(top = Spacing.s2),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet)
         }
     }
 }

@@ -47,6 +47,29 @@
         }
       }
     },
+    "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بهذا الحجم من النافذة يطفو شريط الأدوات في الأسفل ويعرض أول ست أدوات. والبقية تحت «أدوات أخرى»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij deze venstergrootte zweeft de werkbalk onderaan en toont hij de eerste zes gereedschappen. De rest staat onder Meer gereedschap."
+          }
+        }
+      }
+    },
     "Back to the default toolbar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -89,6 +112,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Werkbalk aanpassen…"
+          }
+        }
+      }
+    },
+    "Drag a tool by its handle to change the order. With VoiceOver, use Move up and Move down. More tools always stays, so every tool is still in reach." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب أداة من مقبضها لتغيير الترتيب. مع VoiceOver استخدم «نقل لأعلى» و«نقل لأسفل». يبقى زر المزيد من الأدوات دائمًا، فتبقى كل الأدوات في المتناول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag a tool by its handle to change the order. With VoiceOver, use Move up and Move down. More tools always stays, so every tool is still in reach."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep een gereedschap aan zijn greep om de volgorde te wijzigen. Gebruik met VoiceOver Omhoog en Omlaag. Meer gereedschap blijft altijd staan, zodat elk gereedschap bereikbaar blijft."
           }
         }
       }

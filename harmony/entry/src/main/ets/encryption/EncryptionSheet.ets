@@ -7,7 +7,8 @@ import { passwordStrength } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { copyText, ltr } from '../sync/SyncPanels';
+import { copySecret, ltr } from '../sync/SyncPanels';
+import { AppLockCenter } from './AppLockCenter';
 import { BiometricLockState, BiometricUnlockResult } from './BiometricUnlock';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from './EncryptionCenter';
 import {
@@ -20,7 +21,7 @@ import {
   strengthLabel
 } from './EncryptionModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /** The label under the strength bar. */
 export function strengthText(label: StrengthLabel): Resource {
@@ -67,7 +68,9 @@ export struct EncryptionSheet {
   @Prop mode: EncryptionSheetMode = 'setup';
   @Prop purpose: EncryptionPurpose = 'settings';
   /** 'form', 'recover' (unlock with the recovery code) or 'code' (the code is shown). */
-  @State step: string = 'form';
+  @State @Watch('onStep') step: string = 'form';
+  /** The recovery code is on screen: the recent-apps snapshot hides the app meanwhile. */
+  private secretShown: boolean = false;
   @State current: string = '';
   @State password: string = '';
   @State repeat: string = '';
@@ -84,6 +87,21 @@ export struct EncryptionSheet {
   private bio: BiometricLockState = new BiometricLockState(false);
   onDone: (ok: boolean) => void = () => {
   };
+
+  onStep(): void {
+    const shown = this.step === 'code';
+    if (shown !== this.secretShown) {
+      this.secretShown = shown;
+      AppLockCenter.showingSecret(shown);
+    }
+  }
+
+  aboutToDisappear(): void {
+    if (this.secretShown) {
+      this.secretShown = false;
+      AppLockCenter.showingSecret(false);
+    }
+  }
 
   aboutToAppear(): void {
     this.hasRecoveryCode = EncryptionCenter.view().hasRecoveryCode;
@@ -220,20 +238,17 @@ export struct EncryptionSheet {
       Text($r('app.string.enc_recovery_code'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.recoveryCode, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX' })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontFamily('monospace')
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.busy)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.recoveryCode,
+        placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX',
+        available: !this.busy,
+        mono: true,
+        controlId: 'encRecoverCode',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.recoveryCode = v;
-        })
-        .id('encRecoverCode')
+        }
+      })
       this.newPasswordFields($r('app.string.enc_new_password'), $r('app.string.enc_repeat_new_password'), 'encRecover')
       this.errorLine()
       this.primary($r('app.string.enc_recover_button'), $r('app.string.enc_unlocking'),
@@ -301,7 +316,8 @@ export struct EncryptionSheet {
             .fontSize(TypeSize.mdH3)
             .fontFamily('monospace')
             .fontColor(this.c().onSurface)
-            .copyOption(CopyOptions.LocalDevice)
+            // Copy goes through the button, which clears the clipboard again.
+            .copyOption(CopyOptions.None)
         }, (line: string) => line)
       }
       .width('100%')
@@ -314,20 +330,22 @@ export struct EncryptionSheet {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.enc_copy'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.enc_copy'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'encCodeCopy',
+          onTap: () => copySecret(this.code, $r('app.string.recovery_copied_clears'))
+        })
           .layoutWeight(1)
-          .onClick(() => copyText(this.code, $r('app.string.enc_code_copied')))
-          .id('encCodeCopy')
-        Button($r('app.string.enc_done'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.enc_done'),
+          variant: InkButtonVariant.PRIMARY,
+          fill: true,
+          controlId: 'encCodeDone',
+          onTap: () => this.onDone(true)
+        })
           .layoutWeight(1)
-          .onClick(() => this.onDone(true))
-          .id('encCodeDone')
       }
       .width('100%')
     }
@@ -347,13 +365,13 @@ export struct EncryptionSheet {
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Button($r('app.string.cancel'))
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .enabled(!this.busy)
-        .onClick(() => this.onDone(false))
-        .id('encSheetCancel')
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        available: !this.busy,
+        controlId: 'encSheetCancel',
+        onTap: () => this.onDone(false)
+      })
     }
     .width('100%')
   }
@@ -364,17 +382,14 @@ export struct EncryptionSheet {
       Text(label)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: value })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.Password)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.busy)
-        .onChange((v: string) => onValue(v))
-        .id(fieldId)
+      InkTextField({
+        value: value,
+        kind: InkTextFieldKind.PASSWORD,
+        available: !this.busy,
+        controlId: fieldId,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => onValue(v)
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -438,26 +453,14 @@ export struct EncryptionSheet {
 
   @Builder
   primary(label: Resource, busyLabel: Resource, ready: boolean, buttonId: string, action: () => void) {
-    Button() {
-      if (this.busy) {
-        Row({ space: Spacing.s2 }) {
-          LoadingProgress().width(24).height(24).color(this.c().onAccent)
-          Text(busyLabel).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-        }
-      } else {
-        Text(label)
-          .fontColor(this.c().onAccent)
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-      }
-    }
-    .width('100%')
-    .height(Size.hitTarget + 4)
-    .backgroundColor(this.c().accent)
-    .enabled(!this.busy && ready)
-    .opacity(!this.busy && !ready ? 0.5 : 1)
-    .onClick(() => action())
-    .id(buttonId)
+    InkButton({
+      label: this.busy ? busyLabel : label,
+      variant: InkButtonVariant.PRIMARY,
+      available: !this.busy && ready,
+      fill: true,
+      controlId: buttonId,
+      onTap: () => action()
+    })
   }
 
   // Actions

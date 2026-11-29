@@ -7,6 +7,7 @@ import java.util.UUID
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 /**
@@ -407,7 +408,8 @@ val copyRenderAssets = tasks.register<Sync>("copyRenderAssets") {
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
-    compileSdk = 36
+    // 37: androidx.appfunctions 1.0.0 (ORG-20) asks for it (developer.android.com/ai/appfunctions/add-appfunctions). targetSdk stays 36.
+    compileSdk = 37
     // The NDK that strips the native libraries of a release (scripts/bundle-release.sh passes the
     // one the core was built with); without it AGP looks for its own default and packs them
     // unstripped.
@@ -591,6 +593,9 @@ android {
 }
 
 dependencies {
+    // ORG-20 App Functions (Android 16 and later): the runtime and its KSP compiler.
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.activity.compose)
     // Per-app language (AppCompatDelegate.setApplicationLocales, also below Android 13) and the
     // forced light or dark theme (setDefaultNightMode).
@@ -788,6 +793,14 @@ afterEvaluate {
             ?: rootProject.file("../core/target")
         systemProperty("jna.library.path", File(target, "debug").absolutePath)
         systemProperty("inkstead.hostCore", File(target, "debug").absolutePath)
+        // Without a core built for this computer there is nothing to play the touches on: skip with a plain
+        // line instead of failing the run that testDebugUnitTest finalizes. It runs whenever the core is there.
+        val core = File(File(target, "debug"), System.mapLibraryName("inkstead_ffi"))
+        onlyIf("the core for this computer is built") {
+            core.exists().also { built ->
+                if (!built) it.logger.lifecycle("Touch replay on the core skipped: ${core.absolutePath} is missing. Build the core for this computer (build-core.sh) to run it.")
+            }
+        }
     }
     unit.configure {
         filter.excludeTestsMatching("org.inkstead.app.editor.TouchReplayOnCoreTest")

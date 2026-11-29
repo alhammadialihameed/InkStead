@@ -11,15 +11,16 @@ import { SheetHeader } from '../canvas/InsertSheets';
 import { isoOfMs } from '../knowledge/Dates';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { agendaEvents, eventText, PlannerEvent } from './PlannerModel';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // System calendar events on a planner page (Q-PAG-13), together with the library's own agenda (dated
 // tasks and calendar notes): read-only, fetched when the sheet opens and never stored. "Put on page"
 // copies one into a text box, which is then ordinary page content.
 
 const READ_CALENDAR: Permissions = 'ohos.permission.READ_CALENDAR';
-const FALLBACK_COLOR = '#3F6FB5';
+const FALLBACK_COLOR = '#3F6FB5'; // ink-content: event colors for calendar events without one (the calendars' palette)
 /** Agenda items of the library, apart from the calendars' own colors. */
-const AGENDA_COLOR = '#2A9D8F';
+const AGENDA_COLOR = '#2A9D8F'; // ink-content: event colors for calendar events without one (the calendars' palette)
 
 /** Asks for calendar access once; false when the person said no. */
 export async function calendarAllowed(context: common.UIAbilityContext): Promise<boolean> {
@@ -126,11 +127,12 @@ export struct PlannerCalendarSheet {
                 .layoutWeight(1)
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
-              Button($r('app.string.planner_put_on_page'))
-                .fontSize(TypeSize.footnote)
-                .height(32)
+              InkButton({
+                label: $r('app.string.planner_put_on_page'),
+                variant: InkButtonVariant.PRIMARY,
+                onTap: () => this.onPut(eventText(e, (ms: number) => this.time(ms)))
+              })
                 .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
-                .onClick(() => this.onPut(eventText(e, (ms: number) => this.time(ms))))
             }
             .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s1, bottom: Spacing.s1 })
           }

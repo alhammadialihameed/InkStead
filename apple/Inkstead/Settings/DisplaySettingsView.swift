@@ -27,22 +27,24 @@ struct ToolbarCustomizeView: View {
             // position would do nothing here.
             if sizeClass == .compact {
                 Section {
-                    Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
-                        .foregroundStyle(.inkMuted)
-                        .accessibilityIdentifier("toolbar.phoneNote")
+                    // On an iPad this is a narrow window (Slide Over, Split View), not a phone.
+                    Group {
+                        if DeviceName.isPad {
+                            Text(display: "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
+                        } else {
+                            Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
+                        }
+                    }
+                    .foregroundStyle(.inkMuted)
+                    .accessibilityIdentifier("toolbar.phoneNote")
                 } header: {
                     Text(display: "Position")
                 }
             } else {
             Section {
-                Picker(DL.tr("Toolbar position"), selection: Binding(
+                InkSegmentedControl(Text(verbatim: DL.tr("Toolbar position")), selection: Binding(
                     get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-                )) {
-                    ForEach(ToolbarPlacement.allCases) { place in
-                        Text(verbatim: place.title).tag(place)
-                    }
-                }
-                .pickerStyle(.segmented)
+                ), segments: ToolbarPlacement.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                 .accessibilityIdentifier("toolbar.position")
             } header: {
                 SettingsSectionHeader(Text(display: "Position"), scope: .thisDevice)
@@ -53,6 +55,9 @@ struct ToolbarCustomizeView: View {
                     let item = ToolbarTool(id: id)
                     row(item)
                         .deleteDisabled(choices.required.contains(id))
+                        // Flow 8 (set-toolbar): the order without dragging, for VoiceOver.
+                        .accessibilityAction(named: Text(verbatim: L10n.tr("Move up"))) { move(id, by: -1) }
+                        .accessibilityAction(named: Text(verbatim: L10n.tr("Move down"))) { move(id, by: 1) }
                         .accessibilityIdentifier("toolbar.on.\(id)")
                 }
                 .onMove { from, to in
@@ -68,12 +73,12 @@ struct ToolbarCustomizeView: View {
             } header: {
                 SettingsSectionHeader(Text(display: "On the toolbar"), scope: .thisDevice)
             } footer: {
-                Text(display: "Drag to change the order. More tools always stays, so every tool is still in reach.")
+                Text(display: "Drag a tool by its handle to change the order. With VoiceOver, use Move up and Move down. More tools always stays, so every tool is still in reach.")
             }
             if !offBar.isEmpty {
                 Section {
                     ForEach(offBar) { item in
-                        Button {
+                        InkTapArea(inList: true) {
                             var tools = display.toolbar.tools
                             // New tools go before More tools, which stays last.
                             let at = tools.firstIndex(of: ToolbarTool.more.id) ?? tools.endIndex
@@ -99,7 +104,7 @@ struct ToolbarCustomizeView: View {
                 // In Settings the foot of the page restores the toolbar, as
                 // on the other groups (flow 8).
                 if !inSettings {
-                    Button(role: .destructive) {
+                    InkButton(variant: .quietDanger, role: .destructive) {
                         display.resetToolbar()
                     } label: {
                         Text(display: "Back to the default toolbar")
@@ -119,10 +124,16 @@ struct ToolbarCustomizeView: View {
         .toolbar {
             if !inSettings {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    InkBarButton("Done") { dismiss() }
                 }
             }
         }
+    }
+
+    private func move(_ id: String, by step: Int) {
+        let tools = ToolbarOrder.move(display.toolbar.tools, id, by: step, keepLast: choices.required)
+        guard tools != display.toolbar.tools else { return }
+        display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
     }
 
     private func row(_ item: ToolbarTool) -> some View {
@@ -139,6 +150,7 @@ struct ToolbarCustomizeView: View {
 /// strength and an optional schedule. Follows you to your other devices.
 struct EyeComfortSettingsView: View {
     private var settings: AppSettings { AppSettings.shared }
+    private var display: DisplaySettings { DisplaySettings.shared }
 
     private func update(_ change: (inout EyeComfortValue) -> Void) {
         var value = settings.eyeComfort
@@ -150,6 +162,10 @@ struct EyeComfortSettingsView: View {
         Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
     }
 
+    private func clock(_ minute: Int) -> String {
+        time(minute).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(settings.locale))
+    }
+
     private func minute(_ date: Date) -> Int {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
@@ -159,40 +175,47 @@ struct EyeComfortSettingsView: View {
         let value = settings.eyeComfort
         Form {
             Section {
-                Toggle(isOn: Binding(get: { value.on }, set: { on in update { $0.on = on } })) {
+                InkToggle(isOn: Binding(get: { value.on }, set: { on in update { $0.on = on } })) {
                     Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
                 }
                 .accessibilityIdentifier("eyeComfort.on")
-                VStack(alignment: .leading) {
-                    HStack {
-                        Text(display: "Strength")
-                        Spacer()
-                        Text(verbatim: "\(Int((value.strength * 100).rounded())) %")
-                            .foregroundStyle(.inkMuted)
-                            .monospacedDigit()
-                    }
-                    Slider(value: Binding(get: { value.strength }, set: { s in update { $0.strength = s } }), in: 0.1...1, step: 0.05)
-                        .accessibilityLabel(Text(display: "Strength"))
-                        .accessibilityIdentifier("eyeComfort.strength")
-                }
-                .disabled(!value.on)
+                InkSlider(Text(display: "Strength"), value: Binding(get: { value.strength }, set: { s in update { $0.strength = s } }),
+                          in: 0.1...1, step: 0.05, valueText: Text(verbatim: "\(Int((value.strength * 100).rounded())) %"))
+                    .accessibilityIdentifier("eyeComfort.strength")
+                    .disabled(!value.on)
             } footer: {
                 Text(display: "A warm tint over the app with less blue light, easier on the eyes in the evening.")
             }
             Section {
-                Toggle(isOn: Binding(get: { value.scheduled }, set: { on in update { $0.scheduled = on } })) {
+                InkToggle(isOn: Binding(get: { value.scheduled }, set: { on in update { $0.scheduled = on } })) {
                     Text(display: "On a schedule")
                 }
                 .accessibilityIdentifier("eyeComfort.scheduled")
                 if value.scheduled {
-                    DatePicker(
+                    // Flow 8 (pick-schedule): sunset to sunrise, estimated from the time zone.
+                    InkPicker(selection: Binding(get: { display.eyeComfortSunset }, set: { display.setEyeComfortSunset($0) })) {
+                        Text(verbatim: L10n.tr("Sunset to sunrise")).tag(true)
+                        Text(verbatim: L10n.tr("Set times")).tag(false)
+                    } label: {
+                        Text(verbatim: L10n.tr("Schedule"))
+                    }
+                    .accessibilityIdentifier("eyeComfort.sunset")
+                }
+                if value.scheduled && display.eyeComfortSunset {
+                    let sun = SunTimes.times(on: Date(), timeZone: .current)
+                    Text(verbatim: L10n.tr("Today \(clock(sun.sunset)) to \(clock(sun.sunrise)), estimated from your time zone. Inkstead doesn't ask where you are."))
+                        .font(.footnote)
+                        .foregroundStyle(.inkMuted)
+                        .accessibilityIdentifier("eyeComfort.sunTimes")
+                } else if value.scheduled {
+                    InkDatePicker(
                         selection: Binding(get: { time(value.fromMinute) }, set: { d in update { $0.fromMinute = minute(d) } }),
-                        displayedComponents: .hourAndMinute
+                        kind: .time
                     ) { Text(display: "From") }
                     .accessibilityIdentifier("eyeComfort.from")
-                    DatePicker(
+                    InkDatePicker(
                         selection: Binding(get: { time(value.toMinute) }, set: { d in update { $0.toMinute = minute(d) } }),
-                        displayedComponents: .hourAndMinute
+                        kind: .time
                     ) { Text(display: "To") }
                     .accessibilityIdentifier("eyeComfort.to")
                 }

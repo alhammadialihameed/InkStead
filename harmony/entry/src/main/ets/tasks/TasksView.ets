@@ -24,12 +24,11 @@ import { saveCorrections, TaskWord, taskWords, wordChanges } from './TaskCorrect
 import { TaskInkView } from './TaskInkView';
 import { TaskDatePicker } from './TaskDatePicker';
 import { decodeViews, encodeViews, groupTasks, matchesView, TaskGroup, TaskView, VIEWS_KEY } from './TaskLine';
-import { inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkSheet, inkToast } from '../design/SheetStyle';
 import {
   BANDS,
   bandOf,
   bandOn,
-  chipLabelOf,
   dueLabelOf,
   laterChoices,
   weekdayDateLabel,
@@ -39,11 +38,23 @@ import {
   taskTextOf,
   toggleBand,
   topFolderOf,
+  priorityLetter,
   viewFilters
 } from './TaskFlow9';
+import { TodoView } from './TodoView';
+import { CalendarView } from './CalendarView';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkFilterMenuChip,
+  InkFilterValue,
+  InkSelection,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -94,7 +105,8 @@ function priorityTitle(p: number): Resource {
 @Component
 export struct TasksView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   onOpenHit: (path: string, line: number) => void = () => {
   };
@@ -118,6 +130,9 @@ export struct TasksView {
   @State pickerNote: string = '';
   @State detail: TaskItem | undefined = undefined;
   @State detailSheet: boolean = false;
+  /** The inspector's todo.txt line and where the task is kept. */
+  @State detailLine: string = '';
+  @State detailKept: string = '';
   @State pickerSheet: boolean = false;
   /** Flow 9, Main: "Correct" under "Read as" for a handwritten task. */
   @State correctSheet: boolean = false;
@@ -126,6 +141,8 @@ export struct TasksView {
   @State correctBusy: boolean = false;
   @State correctFailed: boolean = false;
   @State pickerFields: TaskFields = { priority: 0 };
+  /** T4: 'todo' or 'calendar' while that file view shows inside Tasks; '' for the tasks. */
+  @State fileView: string = '';
   @State notificationsOff: boolean = false;
   @State missed: Reminder[] = [];
   @State newTask: string = '';
@@ -178,6 +195,15 @@ export struct TasksView {
 
   build() {
     Column() {
+      // Flow 9 T4 (Ali, 27 Nov 2026): todo.txt and calendar.txt open from the Views menu, inside Tasks, with Back.
+      if (this.fileView.length > 0) {
+        this.fileViewHead()
+        if (this.fileView === 'todo') {
+          TodoView()
+        } else {
+          CalendarView()
+        }
+      } else {
       this.headBar()
       if (this.notificationsOff && !this.notificationsClosed) {
         this.notificationsBanner()
@@ -220,6 +246,7 @@ export struct TasksView {
         .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s12))
         .id('taskList')
       }
+      }
     }
     .width('100%')
     .layoutWeight(1)
@@ -244,7 +271,7 @@ export struct TasksView {
     }))
     .bindSheet($$this.correctSheet, this.correctContent(), inkSheet({
       height: SheetSize.MEDIUM,
-      title: { title: $r('app.string.cg_correct') },
+      title: { title: $r('app.string.cg_correct_title') },
       onDisappear: () => {
         this.correctSheet = false;
       }
@@ -264,44 +291,44 @@ export struct TasksView {
         .layoutWeight(1)
         .id('tasksSubtitle')
       if (viewFilters(this.current) && this.currentName.length === 0) {
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          Row({ space: Spacing.s2 }) {
-            InkIcon({ path: IconPaths.bookmark, color: this.c().onSurface, iconSize: 18 })
-            Text($r('app.string.t9_save_view')).fontSize(TypeSize.subhead).fontColor(this.c().onSurface)
+        InkButton({
+          label: $r('app.string.t9_save_view'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'saveView',
+          onTap: () => {
+            this.saveName = this.chipNames().join(', ');
+            this.saveSheet = true;
           }
-        }
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
-        .onClick(() => {
-          this.saveName = this.chipNames().join(', ');
-          this.saveSheet = true;
         })
-        .id('saveView')
       }
+      InkToolbarButton({
+        icon: IconPaths.listView,
+        label: $r('app.string.t9_views'),
+        controlId: 'tasksViews',
+        hasMenu: true,
+        menu: (): void => this.filesMenu()
+      })
       if (this.currentName.length > 0) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_delete_view'))
-        .bindMenu(this.viewMenu(), inkMenu())
-        .id('viewMenu')
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.kn_delete_view'),
+          controlId: 'viewMenu',
+          hasMenu: true,
+          menu: (): void => this.viewMenu()
+        })
       }
-      Button({ type: ButtonType.Normal, stateEffect: true }) {
-        Row({ space: Spacing.s2 }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 18 })
-          Text($r('app.string.t9_new_task')).fontSize(TypeSize.subhead).fontColor(this.c().onAccent)
-        }
+      Column() {
+        InkButton({
+          label: $r('app.string.t9_new_task'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'newTask',
+          onTap: () => {
+            this.newTask = '';
+            this.newDue = 'today';
+            this.newOpen = true;
+          }
+        })
       }
-      .height(Size.hitTarget)
-      .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-      .borderRadius(Radius.m)
-      .backgroundColor(this.c().accent)
       .bindPopup(this.newOpen, {
         builder: this.newTaskPopup(),
         placement: Placement.BottomRight,
@@ -312,15 +339,47 @@ export struct TasksView {
           }
         }
       })
-      .onClick(() => {
-        this.newTask = '';
-        this.newDue = 'today';
-        this.newOpen = true;
-      })
-      .id('newTask')
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
+  }
+
+  /** The file views' head: Back to Tasks and the file's name. */
+  @Builder
+  fileViewHead() {
+    Row({ space: Spacing.s2 }) {
+      InkToolbarButton({
+        icon: IconPaths.back,
+        label: $r('app.string.back'),
+        controlId: 'tasksFileBack',
+        onTap: () => {
+          this.fileView = '';
+        }
+      })
+      Text(this.fileView === 'todo' ? $r('app.string.kn_todo') : $r('app.string.kn_calendar'))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s1, Spacing.s1))
+  }
+
+  /** T4: the Views menu: the plain-text files the tasks also live in. */
+  @Builder
+  filesMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.kn_todo') })
+        .onClick(() => {
+          this.fileView = 'todo';
+        })
+        .id('viewsTodo')
+      MenuItem({ content: $r('app.string.kn_calendar') })
+        .onClick(() => {
+          this.fileView = 'calendar';
+        })
+        .id('viewsCalendar')
+    }
   }
 
   @Builder
@@ -339,16 +398,18 @@ export struct TasksView {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
-      TextInput({ text: this.newTask, placeholder: $r('app.string.t9_what') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .height(Size.hitTarget)
-        .accessibilityText($r('app.string.t9_new_task'))
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newTask,
+        placeholder: $r('app.string.t9_what'),
+        spoken: $r('app.string.t9_new_task'),
+        controlId: 'newTaskText',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newTask = v;
-        })
-        .onSubmit(() => this.addTask())
-        .id('newTaskText')
+        },
+        onDone: () => this.addTask()
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         this.dueChip($r('app.string.t9_today'), 'today')
         this.dueChip($r('app.string.t9_tomorrow'), 'tomorrow')
@@ -359,25 +420,25 @@ export struct TasksView {
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.t9_cancel'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .height(Size.hitTarget)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.newOpen = false;
-          })
-        Button($r('app.string.t9_add_task'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .height(Size.hitTarget)
-          .enabled(this.newTask.trim().length > 0)
-          .onClick(() => this.addTask())
-          .id('addTask')
+          }
+        })
+        InkButton({
+          label: $r('app.string.t9_add_task'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.newTask.trim().length > 0,
+          controlId: 'addTask',
+          onTap: () => this.addTask()
+        })
       }
       .width('100%')
     }
-    .width(360)
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
     .padding(Spacing.s4)
     .alignItems(HorizontalAlign.Start)
   }
@@ -391,7 +452,7 @@ export struct TasksView {
       .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
       .borderRadius(Radius.m)
       .backgroundColor(this.newDue === value ? this.c().accentContainer : this.c().surfaceRaised)
-      .border({ width: this.newDue === value ? 0 : 1, color: this.c().outline })
+      .border(InkSelection.controlEdge(this.c(), this.newDue === value))
       .accessibilityChecked(this.newDue === value)
       .onClick(() => {
         this.newDue = value;
@@ -402,15 +463,17 @@ export struct TasksView {
   @Builder
   saveContent() {
     Column({ space: Spacing.s3 }) {
-      TextInput({ text: this.saveName, placeholder: $r('app.string.t9_view_name') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .height(Size.hitTarget)
-        .accessibilityText($r('app.string.t9_view_name'))
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.saveName,
+        placeholder: $r('app.string.t9_view_name'),
+        spoken: $r('app.string.t9_view_name'),
+        controlId: 'viewName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.saveName = v;
-        })
-        .id('viewName')
+        }
+      })
+        .width('100%')
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.chipNames(), (n: string) => {
           Text(isolate(n))
@@ -425,19 +488,20 @@ export struct TasksView {
       .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.t9_cancel'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.saveSheet = false;
-          })
-        Button($r('app.string.t9_save_view'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .enabled(this.saveName.trim().length > 0)
-          .onClick(() => this.saveView())
-          .id('confirmSaveView')
+          }
+        })
+        InkButton({
+          label: $r('app.string.t9_save_view'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.saveName.trim().length > 0,
+          controlId: 'confirmSaveView',
+          onTap: () => this.saveView()
+        })
       }
       .width('100%')
     }
@@ -461,22 +525,17 @@ export struct TasksView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.t9_turn_on'), { type: ButtonType.Normal })
-        .backgroundColor(this.c().surfaceRaised)
-        .fontColor(this.c().onSurface)
-        .border({ width: 1, color: this.c().outline })
-        .borderRadius(Radius.m)
-        .height(Size.hitTarget)
-        .onClick(() => this.askNotifications())
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.t9_close'))
-      .onClick(() => {
-        this.notificationsClosed = true;
+      InkButton({
+        label: $r('app.string.t9_turn_on'),
+        variant: InkButtonVariant.SECONDARY,
+        onTap: () => this.askNotifications()
+      })
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.t9_close'),
+        onTap: () => {
+          this.notificationsClosed = true;
+        }
       })
     }
     .width('100%')
@@ -497,10 +556,10 @@ export struct TasksView {
     Row({ space: Spacing.s2 }) {
       Scroll() {
         Row({ space: Spacing.s2 }) {
-          this.filterChip('source', IconPaths.inbox)
-          this.filterChip('folder', IconPaths.folder)
-          this.filterChip('tag', IconPaths.tag)
-          this.filterChip('priority', IconPaths.flag)
+          this.filterChip('source')
+          this.filterChip('folder')
+          this.filterChip('tag')
+          this.filterChip('priority')
           Text($r('app.string.t9_show_done'))
             .fontSize(TypeSize.subhead)
             .fontColor(this.current.includeDone ? this.c().onAccentContainer : this.c().onSurface)
@@ -508,7 +567,7 @@ export struct TasksView {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(Radius.m)
             .backgroundColor(this.current.includeDone ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: this.current.includeDone ? 0 : 1, color: this.c().outline })
+            .border(InkSelection.controlEdge(this.c(), this.current.includeDone))
             .accessibilityChecked(this.current.includeDone)
             .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
             .onClick(() => {
@@ -541,114 +600,34 @@ export struct TasksView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          InkIcon({ path: IconPaths.sort, color: this.c().onSurface, iconSize: 18 })
-        }
-        .width(36)
-        .height(36)
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
-        .accessibilityText($r('app.string.t9_change_sort'))
-        .responseRegion({ x: -4, y: -4, width: Size.hitTarget, height: Size.hitTarget })
-        .onClick(() => {
-          const v = this.copyView();
-          v.byPriority = !v.byPriority;
-          this.current = v;
-          this.regroup();
+        InkToolbarButton({
+          icon: IconPaths.sort,
+          label: $r('app.string.t9_change_sort'),
+          controlId: 'taskSort',
+          onTap: () => {
+            const v = this.copyView();
+            v.byPriority = !v.byPriority;
+            this.current = v;
+            this.regroup();
+          }
         })
-        .id('taskSort')
       }
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s4, 0, Spacing.s2))
   }
 
+  /** A facet's Filter menu chip: its values with their counts; set, it names them and can be cleared. */
   @Builder
-  filterChip(facet: string, icon: string) {
-    Row({ space: 6 }) {
-      Row({ space: 6 }) {
-        InkIcon({ path: icon, color: this.facetActive(facet) ? this.c().onAccentContainer : this.c().onSurface, iconSize: 16 })
-        Text(this.chipLabel(facet))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.facetActive(facet) ? this.c().onAccentContainer : this.c().onSurface)
-          .maxLines(1)
-        if (!this.facetActive(facet)) {
-          InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 14 })
-        }
-      }
-      .height(36)
-      .padding(edges(Spacing.s3, this.facetActive(facet) ? Spacing.s1 : Spacing.s3, 0, 0))
-      .accessibilityChecked(this.facetActive(facet))
-      .bindMenu(this.facetMenu(facet), inkMenu())
-      .id(`filter-${facet}`)
-      if (this.facetActive(facet)) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onAccentContainer, iconSize: 14 })
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.t9_remove_filter'))
-        .responseRegion({ x: -6, y: -6, width: Size.hitTarget, height: Size.hitTarget })
-        .onClick(() => this.clearFacet(facet))
-        .id(`filter-${facet}-clear`)
-      }
-    }
-    .borderRadius(Radius.m)
-    .backgroundColor(this.facetActive(facet) ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.facetActive(facet) ? 0 : 1, color: this.c().outline })
-    .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
-  }
-
-  /** A chip's menu: its title in small capitals, then each choice with its tick box and count. */
-  @Builder
-  facetMenu(facet: string) {
-    Column() {
-      Text(this.facetTitle(facet))
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
-        .textCase(TextCase.UpperCase)
-        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-        .width('100%')
-      if (this.facetValues(facet).length === 0) {
-        Text($r('app.string.t9_nothing_here'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurfaceMuted)
-          .padding(Spacing.s4)
-      }
-      ForEach(this.facetValues(facet), (value: string) => {
-        Row({ space: Spacing.s3 }) {
-          InkCheckbox({
-            isOn: this.facetOn(facet, value),
-            label: this.facetValueLabel(facet, value)
-          })
-            .hitTestBehavior(HitTestMode.None)
-          if (facet === 'priority' && value !== 'none') {
-            InkIcon({ path: KIcons.flag, color: this.priorityColor(value === 'high' ? 2 : value === 'medium' ? 3 : 4), iconSize: 16 })
-          }
-          Text(this.facetValueLabel(facet, value))
-            .fontSize(TypeSize.body)
-            .fontWeight(this.facetOn(facet, value) ? FontWeights.title : FontWeights.body)
-            .fontColor(this.c().onSurface)
-            .layoutWeight(1)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(`${this.facetCount(facet, value)}`)
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-        }
-        .width('100%')
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-        .backgroundColor(this.facetOn(facet, value) ? this.c().accentContainer : Color.Transparent)
-        .accessibilityChecked(this.facetOn(facet, value))
-        .onClick(() => this.toggleFacet(facet, value))
-      }, (value: string) => `${facet}:${value}:${this.facetOn(facet, value)}`)
-    }
-    .width(260)
-    .padding({ bottom: Spacing.s2 })
+  filterChip(facet: string) {
+    InkFilterMenuChip({
+      name: this.facetTitle(facet),
+      values: this.facetValues(facet).map((value: string) =>
+        new InkFilterValue(this.facetValueLabel(facet, value), this.facetCount(facet, value), this.facetOn(facet, value))),
+      controlId: `filter-${facet}`,
+      onToggle: (index: number, _checked: boolean) => this.toggleFacet(facet, this.facetValues(facet)[index]),
+      onClear: () => this.clearFacet(facet)
+    })
   }
 
   @Builder
@@ -726,7 +705,7 @@ export struct TasksView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      .height(36)
+      .height(Size.hitTarget)
       .accessibilityGroup(true)
       .accessibilityDescription(this.folded.indexOf(g.id) >= 0 ? $r('app.string.kn_folded') : $r('app.string.kn_unfolded'))
       .onClick(() => {
@@ -740,6 +719,7 @@ export struct TasksView {
           .fontWeight(FontWeights.title)
           .fontColor(this.c().accent)
           .height(36)
+          .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
           .onClick(() => this.moveToToday(g.tasks))
           .id('moveToToday')
       }
@@ -841,10 +821,19 @@ export struct TasksView {
         })
         Row() {
           if (t.priority > 0) {
-            InkIcon({ path: KIcons.flag, color: this.priorityColor(t.priority), iconSize: 14 })
+            // Flow 9 T1: the priority as its letter, in the band's colour (the letter, not the colour, says it).
+            Text(priorityLetter(t.priority))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.priorityColor(t.priority))
+              .textAlign(TextAlign.Center)
+              .width(18)
+              .height(18)
+              .borderRadius(Radius.s)
+              .border({ width: 1, color: this.priorityColor(t.priority) })
           }
         }
-        .width(18)
+        .width(22)
         .accessibilityText(t.priority > 0 ? this.priorityText(t.priority) : '')
       }
       .padding(edges(0, Spacing.s3, 0, 0))
@@ -918,72 +907,159 @@ export struct TasksView {
     this.changed();
   }
 
+  /**
+   * The task inspector (flow 9 T2, Ali 2026-11-27): tapping a task opens it here instead of jumping
+   * to its note. Its ink and reading with Correct the reading, Date / Remind me / Repeat / Priority
+   * (each opens the picker), tags and projects, the todo.txt line, where it is kept, and Open +
+   * Mark as done.
+   */
   @Builder
   detailContent() {
-    Column({ space: Spacing.s3 }) {
-      if (this.detail !== undefined) {
-        Text((this.detail as TaskItem).text.length === 0 && (this.detail as TaskItem).source === 'notebook' ?
-          $r('app.string.kn_notebook_checkbox') : (this.detail as TaskItem).text)
-          .fontSize(TypeSize.title)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-          .width('100%')
-        // Flow 9, Main: what the handwriting was read as, and Correct.
-        if ((this.detail as TaskItem).source === 'notebook' && (this.detail as TaskItem).text.length > 0 &&
-          (this.detail as TaskItem).objectId !== undefined && (this.detail as TaskItem).objectId !== null) {
-          Row({ space: Spacing.s2 }) {
-            Text(this.strOf('r2_read_as', (this.detail as TaskItem).text))
-              .fontSize(TypeSize.footnote)
-              .fontColor(this.c().onSurfaceMuted)
-              .layoutWeight(1)
-              .id('taskReadAs')
-            Button($r('app.string.cg_correct'), { type: ButtonType.Normal })
-              .height(Size.hitTarget)
-              .fontSize(TypeSize.footnote)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().accent)
-              .backgroundColor(Color.Transparent)
-              .onClick(() => this.openCorrect())
-              .id('taskCorrect')
+    Scroll() {
+      Column({ space: Spacing.s3 }) {
+        if (this.detail !== undefined) {
+          if (this.inkOf(this.detail) !== null) {
+            TaskInkView({
+              shape: this.inkOf(this.detail) as TaskInkShape,
+              lineHeight: 40,
+              dim: (this.detail as TaskItem).done,
+              label: ''
+            })
+              .accessibilityText($r('app.string.cg_correct_ink'))
+              .id('taskInspectorInk')
+          } else {
+            Text((this.detail as TaskItem).text.length === 0 && (this.detail as TaskItem).source === 'notebook' ?
+              $r('app.string.kn_notebook_checkbox') : (this.detail as TaskItem).text)
+              .fontSize(TypeSize.title)
+              .fontWeight(FontWeights.title)
+              .fontColor(this.c().onSurface)
+              .width('100%')
+          }
+          // What the handwriting was read as, and Correct the reading (T3).
+          if ((this.detail as TaskItem).source === 'notebook' && (this.detail as TaskItem).text.length > 0 &&
+            (this.detail as TaskItem).objectId !== undefined && (this.detail as TaskItem).objectId !== null) {
+            Row({ space: Spacing.s2 }) {
+              Text(this.strOf('r2_read_as', (this.detail as TaskItem).text))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+                .layoutWeight(1)
+                .id('taskReadAs')
+              InkButton({
+                label: $r('app.string.cg_correct_title'),
+                variant: InkButtonVariant.QUIET,
+                controlId: 'taskCorrect',
+                onTap: () => this.openCorrect()
+              })
+            }
+            .width('100%')
+            .padding(Spacing.s2)
+            .borderRadius(Radius.m)
+            .backgroundColor(this.c().surfaceSunken)
+          }
+          Column() {
+            this.inspectorRow(KIcons.calendar, $r('app.string.t9_date'), this.detailDue(), 'taskInspectorDate')
+            this.inspectorRow(KIcons.bell, $r('app.string.t9_remind_me'), this.detailReminder(), 'taskInspectorRemind')
+            this.inspectorRow(KIcons.repeat, $r('app.string.kn_repeat'), (this.detail as TaskItem).recurrence ?? '',
+              'taskInspectorRepeat')
+            this.inspectorRow(KIcons.flag, $r('app.string.kn_priority'), (this.detail as TaskItem).priority > 0 ?
+              `${priorityLetter((this.detail as TaskItem).priority)} · ${this.priorityText((this.detail as TaskItem).priority)}` :
+              '', 'taskInspectorPriority')
           }
           .width('100%')
-          .padding(Spacing.s2)
           .borderRadius(Radius.m)
-          .backgroundColor(this.c().surfaceSunken)
+          .backgroundColor(this.c().surfaceRaised)
+          if (this.detailTags().length > 0) {
+            this.detailRow(KIcons.list, $r('app.string.t9_tags_projects'), this.detailTags())
+          }
+          // The todo.txt line as written, or where a note's task is kept.
+          if ((this.detail as TaskItem).source === 'todotxt' && this.detailLine.length > 0) {
+            Column({ space: 2 }) {
+              Text($r('app.string.t9_written_todo'))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+              Text(this.detailLine)
+                .fontSize(TypeSize.footnote)
+                .fontFamily('monospace')
+                .fontColor(this.c().onSurface)
+                .direction(Direction.Ltr)
+                .id('taskInspectorLine')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+          }
+          Text(this.detailKept)
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+            .id('taskInspectorKept')
+          Row({ space: Spacing.s2 }) {
+            InkButton({
+              label: this.openLabel(),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'taskInspectorOpen',
+              onTap: () => this.openSource()
+            })
+            Blank()
+            InkButton({
+              label: (this.detail as TaskItem).done ? $r('app.string.t9_mark_open') : $r('app.string.t9_mark_done'),
+              variant: InkButtonVariant.PRIMARY,
+              controlId: 'taskInspectorDone',
+              onTap: () => {
+                const t = this.detail as TaskItem;
+                this.detailSheet = false;
+                this.setDone(t, !t.done);
+              }
+            })
+          }
+          .width('100%')
         }
-        this.detailRow(KIcons.calendar, $r('app.string.kn_due'), this.detailDue())
-        this.detailRow(KIcons.bell, $r('app.string.kn_reminder'), (this.detail as TaskItem).reminder ?? '—')
-        this.detailRow(KIcons.repeat, $r('app.string.kn_repeat'), (this.detail as TaskItem).recurrence ?? '—')
-        this.detailRow(KIcons.flag, $r('app.string.kn_priority'), (this.detail as TaskItem).priority > 0 ?
-          `${(this.detail as TaskItem).priority}` : '—')
-        this.detailRow(KIcons.list, $r('app.string.kn_tags'), (this.detail as TaskItem).tags
-          .concat((this.detail as TaskItem).projects).concat((this.detail as TaskItem).contexts).join(' '))
-        Row({ space: Spacing.s2 }) {
-          Button($r('app.string.kn_open_source'), { type: ButtonType.Capsule })
-            .backgroundColor(this.c().surfaceRaised)
-            .fontColor(this.c().onSurface)
-            .onClick(() => this.openSource())
-          Blank()
-          Button($r('app.string.kn_edit_dates'), { type: ButtonType.Capsule })
-            .backgroundColor(this.c().accent)
-            .fontColor(this.c().onAccent)
-            .onClick(() => this.editDates())
-        }
-        .width('100%')
       }
+      .width('100%')
+      .padding(Spacing.s4)
+    }
+    .scrollBar(BarState.Auto)
+    .edgeEffect(EdgeEffect.None)
+  }
+
+  /** One of Date, Remind me, Repeat and Priority: a 48 vp row that opens the picker. */
+  @Builder
+  inspectorRow(icon: string, label: Resource, value: string, id: string) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, color: this.c().onSurfaceMuted, iconSize: 18 })
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(value.length > 0 ? value : '—')
+        .fontSize(TypeSize.subhead)
+        .fontColor(value.length > 0 ? this.c().onSurface : this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: '55%' })
+      InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16, directional: true })
     }
     .width('100%')
-    .padding(Spacing.s4)
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+    .accessibilityGroup(true)
+    .onClick(() => this.editDates())
+    .id(id)
   }
 
   /** The words the task was read as, each to type again; the ink stays as written. */
   @Builder
   correctContent() {
     Column({ space: Spacing.s3 }) {
-      Text($r('app.string.cg_correct_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .width('100%')
+      // T3 (Ali 2026-11-27): the ink on top, as written, so the reading can be checked against it.
+      if (this.detail !== undefined && this.inkOf(this.detail) !== null) {
+        TaskInkView({
+          shape: this.inkOf(this.detail) as TaskInkShape,
+          lineHeight: 40,
+          label: ''
+        })
+          .accessibilityText($r('app.string.cg_correct_ink'))
+          .id('taskCorrectInk')
+      }
       if (this.correctWords.length === 0) {
         Text($r('app.string.cg_correct_unknown'))
           .fontSize(TypeSize.body)
@@ -992,24 +1068,37 @@ export struct TasksView {
           .id('taskCorrectNone')
       } else {
         ForEach(this.correctWords, (w: TaskWord, i: number) => {
-          TextInput({ text: this.correctTyped[i] ?? w.text, placeholder: this.correctWords.length === 1 ?
-            $r('app.string.cg_correct_read_as') : $r('app.string.cg_correct_word', i + 1) })
-            .editMenuOptions(aiTextMenu())
-            .width('100%')
-            .accessibilityText(this.correctWords.length === 1 ? $r('app.string.cg_correct_read_as') :
-              $r('app.string.cg_correct_word', i + 1))
-            .onChange((v: string) => {
+          InkTextField({
+            value: this.correctTyped[i] ?? w.text,
+            placeholder: this.correctWords.length === 1 ?
+            $r('app.string.cg_correct_read_as') : $r('app.string.cg_correct_word', i + 1),
+            spoken: this.correctWords.length === 1 ? $r('app.string.cg_correct_read_as') :
+              $r('app.string.cg_correct_word', i + 1),
+            controlId: `taskCorrectField${i}`,
+            editMenu: aiTextMenu(),
+            onValue: (v: string) => {
               const next = this.correctTyped.slice();
               next[i] = v;
               this.correctTyped = next;
-            })
-            .id(`taskCorrectField${i}`)
+            }
+          })
+            .width('100%')
         }, (w: TaskWord, i: number) => `${i}/${w.strokes.join(',')}`)
+        Text($r('app.string.cg_correct_was', this.correctWords.map((w: TaskWord) => w.text).join(' ')))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .id('taskCorrectWas')
         Text($r('app.string.cg_correct_empty'))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .width('100%')
       }
+      // The design's hint under the fields.
+      Text($r('app.string.cg_correct_hint'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
       if (this.correctFailed) {
         Text($r('app.string.toast_failed'))
           .fontSize(TypeSize.caption)
@@ -1018,18 +1107,20 @@ export struct TasksView {
       }
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().surfaceRaised)
-          .fontColor(this.c().onSurface)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => {
             this.correctSheet = false;
-          })
-        Button($r('app.string.cg_correct_save'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .enabled(!this.correctBusy && this.correctWords.length > 0)
-          .onClick(() => this.saveCorrect())
-          .id('taskCorrectSave')
+          }
+        })
+        InkButton({
+          label: $r('app.string.cg_correct_save'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.correctBusy && this.correctWords.length > 0,
+          controlId: 'taskCorrectSave',
+          onTap: () => this.saveCorrect()
+        })
       }
       .width('100%')
     }
@@ -1220,29 +1311,6 @@ export struct TasksView {
     return isolate(value);
   }
 
-  private chipLabel(facet: string): string {
-    const rm = getContext(this).resourceManager;
-    const v = this.current;
-    switch (facet) {
-      case 'source':
-        return chipLabelOf(v.sources.map((x: string) => this.facetValueLabel('source', x)), this.str('t9_all_sources'),
-          (x: string) => rm.getStringByNameSync('t9_from', x), (n: number) => rm.getStringByNameSync('t9_n_sources', n));
-      case 'folder':
-        return chipLabelOf(v.folders, this.str('kn_folder'), (x: string) => isolate(x),
-          (n: number) => rm.getStringByNameSync('t9_n_folders', n));
-      case 'tag': {
-        const picked = this.facetValues('tag').filter((x: string) => this.facetOn('tag', x));
-        const shown = picked.length > 0 ? picked : v.tags;
-        return chipLabelOf(shown, this.str('kn_tag'), (x: string) => isolate(x),
-          (n: number) => rm.getStringByNameSync('t9_n_tags', n));
-      }
-      default:
-        return chipLabelOf(BANDS.filter((b: string) => bandOn(v, b)).map((b: string) => this.facetValueLabel('priority', b)),
-          this.str('kn_priority'), (x: string) => rm.getStringByNameSync('t9_priority_named', x),
-          (n: number) => rm.getStringByNameSync('t9_n_priorities', n));
-    }
-  }
-
   /** The names of the picked filters, for Save view. */
   private chipNames(): string[] {
     const v = this.current;
@@ -1399,7 +1467,7 @@ export struct TasksView {
     this.saveSheet = false;
     bumpLibrary();
     try {
-      promptAction.showToast({
+      inkToast({
         message: getContext(this).resourceManager.getStringByNameSync('t9_saved_sidebar', v.name),
         duration: Motion.toastHold
       });
@@ -1464,7 +1532,60 @@ export struct TasksView {
 
   private openDetail(t: TaskItem): void {
     this.detail = t;
+    this.detailLine = t.source === 'todotxt' ? this.lineOf(t) : '';
+    this.detailKept = this.keptText(t);
     this.detailSheet = true;
+  }
+
+  private lineOf(t: TaskItem): string {
+    try {
+      const lines = Knowledge.of(getContext(this)).openText(t.path).text().split('\n');
+      return t.line >= 0 && t.line < lines.length ? lines[t.line].replace(/\r$/, '') : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Where the task is kept: with page N of a notebook, or the note or file and its line. */
+  private keptText(t: TaskItem): string {
+    if (t.source === 'notebook') {
+      const place = taskPlace(appLibrary(getContext(this)), t, AppSettings.isRtl());
+      const book = t.path.split('/').pop() ?? t.path;
+      const name = book.toLowerCase().endsWith('.ink') ? book.substring(0, book.length - 4) : book;
+      return place !== undefined && place.number > 0 ?
+        getContext(this).resourceManager.getStringByNameSync('cg_saved_with_page', place.number, name) :
+        getContext(this).resourceManager.getStringByNameSync('cg_saved_with_notebook', name);
+    }
+    return getContext(this).resourceManager.getStringByNameSync('t9_kept_in', this.whereLabel(t));
+  }
+
+  /** Open page N, Open note, or Show in todo.txt. */
+  private openLabel(): Resource {
+    const t = this.detail;
+    if (t !== undefined && t.source === 'todotxt') {
+      return $r('app.string.t9_show_in_todo');
+    }
+    if (t !== undefined && t.source === 'notebook') {
+      const place = taskPlace(appLibrary(getContext(this)), t, AppSettings.isRtl());
+      if (place !== undefined && place.number > 0) {
+        return $r('app.string.t9_open_page', place.number);
+      }
+    }
+    return $r('app.string.kn_open_source');
+  }
+
+  private detailReminder(): string {
+    const r = this.detail?.reminder;
+    if (r === undefined || r === null || r.length < 10) {
+      return '';
+    }
+    const day = weekdayDateLabel(r.substring(0, 10), AppSettings.languageTag());
+    return r.length >= 16 ? `${day}, ${r.substring(11, 16)}` : day;
+  }
+
+  private detailTags(): string {
+    const t = this.detail;
+    return t === undefined ? '' : t.tags.concat(t.projects).concat(t.contexts).join(' ');
   }
 
   private openSource(): void {
@@ -1595,7 +1716,7 @@ export struct TasksView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'task change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

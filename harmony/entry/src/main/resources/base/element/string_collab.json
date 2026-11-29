@@ -173,6 +173,10 @@
       "value": "Create invite link"
     },
     {
+      "name": "collab_creating_invite",
+      "value": "Creating link…"
+    },
+    {
       "name": "collab_copy",
       "value": "Copy"
     },

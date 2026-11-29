@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { inkToast } from '../design/SheetStyle';
 import { connection } from '@kit.NetworkKit';
 import { promptAction } from '@kit.ArkUI';
 import { AiAssistant, AiLocalModel, AiLocalStatus, ModelDownload } from 'libinkstead_ohos.so';
@@ -11,6 +12,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { SpeechKeys } from '../speech/SpeechCenter';
 import { deviceRamMb } from '../speech/SpeechSettingsSection';
 import { failureOf } from './AiModel';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /**
  * The local models (AUD-15): answer models and the embedding model for search by meaning, from
@@ -51,12 +53,12 @@ export struct LocalModelsGroup {
       Column() {
         if (this.models.length === 0) {
           this.note($r('app.string.ai_local_no_list'))
-          Button($r('app.string.ai_local_refresh'))
-            .type(ButtonType.Normal)
-            .backgroundColor(Color.Transparent)
-            .fontColor(this.c().accent)
-            .onClick(() => this.reload(true))
-            .id('aiLocalRefresh')
+          InkButton({
+            label: $r('app.string.ai_local_refresh'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'aiLocalRefresh',
+            onTap: () => this.reload(true)
+          })
         }
         ForEach(this.models, (m: AiLocalModel) => {
           this.row(m)
@@ -198,7 +200,7 @@ export struct LocalModelsGroup {
       return;
     }
     if (DeviceStore.get(getContext(this), SpeechKeys.WIFI_ONLY, 'true') === 'true' && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.ai_local_wifi_needed'), duration: Motion.toastHold });
+      inkToast({ message: $r('app.string.ai_local_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -212,7 +214,7 @@ export struct LocalModelsGroup {
     try {
       await ai.downloadLocalModel(m.id, this.ram, null);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -231,7 +233,7 @@ export struct LocalModelsGroup {
         this.onUse('');
       }
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
+      inkToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
     this.reload(false);
   }

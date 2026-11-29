@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -128,7 +129,7 @@ fun WeekDots(days: List<Int>, modifier: Modifier = Modifier) {
                             drawCircle(ink.accent, radius = (size.minDimension - width) / 2, style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
                         }
                     }
-                    if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = if (isToday) Color(0xFF3D2F00) else ink.onAccent, modifier = Modifier.size(14.dp))
+                    if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = if (isToday) InkTokens.Ink.inkBlack else ink.onAccent, modifier = Modifier.size(14.dp))
                 }
                 Text(
                     today.plusDays((i - 6).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
@@ -164,9 +165,10 @@ fun HeatLegend() {
 
 fun heatColor(level: Int, ink: InkTokens.Colors): Color = when (level) {
     0 -> ink.surfaceSunken
-    1 -> ink.accent.copy(alpha = 0.25f)
-    2 -> ink.accent.copy(alpha = 0.45f)
-    3 -> ink.accent.copy(alpha = 0.7f)
+    // Steps from no study to the accent, mixed solid so each step keeps its contrast.
+    1 -> lerp(ink.surfaceSunken, ink.accent, 0.3f)
+    2 -> lerp(ink.surfaceSunken, ink.accent, 0.5f)
+    3 -> lerp(ink.surfaceSunken, ink.accent, 0.75f)
     else -> ink.accent
 }
 
@@ -240,15 +242,15 @@ fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modi
     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
         // A small stack of three cards, 128 high, as in the prototype.
         Box(Modifier.fillMaxWidth().height(128.dp).padding(bottom = 8.dp)) {
-            Box(Modifier.fillMaxWidth().height(110.dp).padding(horizontal = 18.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline.copy(alpha = 0.7f), shape))
-            Box(Modifier.fillMaxWidth().padding(top = 7.dp).height(110.dp).padding(horizontal = 9.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline.copy(alpha = 0.7f), shape))
+            Box(Modifier.fillMaxWidth().height(110.dp).padding(horizontal = 18.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape))
+            Box(Modifier.fillMaxWidth().padding(top = 7.dp).height(110.dp).padding(horizontal = 9.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape))
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
                     .height(114.dp)
-                    .shadow(8.dp, shape, ambientColor = Color(0x12102022), spotColor = Color(0x12102022))
+                    .shadow(8.dp, shape)
                     .background(ink.surfaceRaised, shape)
                     .border(1.dp, ink.outline, shape)
                     .clip(shape)
@@ -264,7 +266,7 @@ fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modi
                 Text(
                     "${deck.due}",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
+                    color = ink.onAccent,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -306,6 +308,11 @@ fun StudySegments(
     tags: List<String?> = emptyList(),
     fill: Boolean = false,
 ) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (options.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(options.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(options, selected, onSelect, modifier, tags = tags.takeIf { t -> t.size == options.size && t.all { it != null } }?.map { it!! })
+        return
+    }
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(10.dp)
     Row(
@@ -320,6 +327,8 @@ fun StudySegments(
                     .then(if (fill) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 34.dp)
                     .then(if (on) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                    // Phase 5 (M3 sizes, 5.5): the accent edge carries the choice.
+                    .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                     .clip(shape)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = if (fill) 6.dp else 12.dp)

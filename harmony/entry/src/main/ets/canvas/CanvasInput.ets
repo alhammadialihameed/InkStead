@@ -51,7 +51,7 @@ import {
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
 import { StickyNote } from './StickyNote';
 import { PageVideo } from './PageVideo';
-import { pointInPolygon } from '../editor/InkGeometry';
+import { INK_BLACK_CORE, pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
   boxHandleDistance,
@@ -244,7 +244,7 @@ export class CanvasInput {
 
   // Set by the canvas before each pen-down.
   tool: string = 'ballpoint';
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   width: number = 2.2;
   eraserPartial: boolean = false;
   eraserRadius: number = 8;
@@ -261,7 +261,7 @@ export class CanvasInput {
 
   mode: InputMode = 'none';
   points: InkPoint[] = [];
-  style: PenStyle = penStyle('ballpoint', '#1A1A1AFF', 2.2);
+  style: PenStyle = penStyle('ballpoint', INK_BLACK_CORE, 2.2);
   /** The shape the stroke snapped to (hold-to-snap or a panel shape), shown instead of the ink. */
   fit: ShapeFit | undefined = undefined;
   lassoPoly: number[] = [];
@@ -715,6 +715,15 @@ export class CanvasInput {
       default:
         break;
     }
+    this.finish();
+  }
+
+  /**
+   * Takes back the stroke in progress without writing it: a second finger came too soon, so the
+   * stroke was the start of a two-finger scroll (SECOND_FINGER_MS).
+   */
+  discard(): void {
+    this.laser.lift();
     this.finish();
   }
 
@@ -1376,6 +1385,20 @@ export class CanvasInput {
 
   /** Opens or closes the tape under (x, y) (PEN-22); false when there is none. */
   private toggleTapeAt(x: number, y: number): boolean {
+    const id = this.tapeAt(x, y);
+    if (id === '') {
+      return false;
+    }
+    this.tape.toggle(id);
+    this.onRedrawDry();
+    return true;
+  }
+
+  /**
+   * The id of the top strip of tape under page point (x, y), or ''. Tape lies over everything, a live
+   * math answer too, so a tap there is for the tape (Ali's beta notes 2026-11-27, Apple #169).
+   */
+  tapeAt(x: number, y: number): string {
     // Not through the hit test: it gives the object on top of the page, and tape is drawn over
     // objects. The strip's own outline decides, so a tap beside a slanted strip isn't taken.
     const r = this.tapReach;
@@ -1391,11 +1414,9 @@ export class CanvasInput {
       if (st.outline.length >= 6 && !pointInPolygon(x, y, st.outline)) {
         continue;
       }
-      this.tape.toggle(st.id);
-      this.onRedrawDry();
-      return true;
+      return st.id;
     }
-    return false;
+    return '';
   }
 
   /** A video to play in place from `fromMs` (-1: where it was), or to stop when it plays (PAG-27). */

@@ -32,15 +32,13 @@ final class StudyMakeUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
+        EditorPage.openNewNotebook(app)
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
 
         func drag(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
-                .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+            EditorPage.point(app, canvas, x0, y0)
+                .press(forDuration: 0.1, thenDragTo: EditorPage.point(app, canvas, x1, y1))
         }
         // A word of "handwriting" to make a card from.
         drag(0.3, 0.2, 0.55, 0.22)
@@ -50,7 +48,7 @@ final class StudyMakeUITests: XCTestCase {
         let lassoCards = app.buttons["editor.lassoCards"].firstMatch
         XCTAssertTrue(lassoCards.waitForExistence(timeout: 5), "Lasso picks cards not in the title bar")
         lassoCards.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.21)).tap()
+        EditorPage.point(app, canvas, 0.42, 0.21).tap()
         var answer = app.textFields["card.answerText"].firstMatch
         if !answer.waitForExistence(timeout: 5) { answer = app.textViews["card.answerText"].firstMatch }
         XCTAssertTrue(answer.waitForExistence(timeout: 5), "the lasso did not open the card panel")
@@ -84,8 +82,7 @@ final class StudyMakeUITests: XCTestCase {
 
         // Study: the cards just made.
         app.buttons["editor.back"].firstMatch.tap()
-        let study = app.buttons["sidebar.study"].firstMatch
-        for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+        let study = SidebarList.row(app, "sidebar.study")
         XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
         study.tap()
         let start = app.buttons["study.start"].firstMatch

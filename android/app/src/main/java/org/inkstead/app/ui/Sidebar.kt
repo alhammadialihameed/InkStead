@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.border
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -57,6 +58,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.ui.sync.SyncStatusCard
+import org.inkstead.inkdesign.InkIconButton
 
 /** Places in the sidebar, in the order of design/app-frame.md. */
 enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: Int, val place: Place) {
@@ -95,7 +97,6 @@ fun ColumnScope.Sidebar(
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
-    var trashCount by remember { mutableStateOf(0) }
     // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
     var allCount by remember { mutableStateOf<Int?>(null) }
     var pinnedCount by remember { mutableStateOf(0) }
@@ -103,13 +104,12 @@ fun ColumnScope.Sidebar(
     LaunchedEffect(repository.revision) {
         runCatching {
             repository.io {
-                Triple(listFolder("", SortOrder.Default), tags(), listTrash().size)
+                Triple(listFolder("", SortOrder.Default), tags(), org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { listFolder(it, SortOrder.Default) }.items.size)
             }
-        }.onSuccess { (root, t, n) ->
+        }.onSuccess { (root, t, notes) ->
             folders = root.filter { it.kind == ItemKind.Folder }
-            allCount = root.size
+            allCount = notes
             tags = t
-            trashCount = n
         }
         pinnedCount = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull()
@@ -145,9 +145,12 @@ fun ColumnScope.Sidebar(
         }
         Spacer(Modifier.size(Spacing.s2))
 
+        // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
+        SectionHeader(stringResource(R.string.sidebar_more))
         SidebarItem(SidebarDestination.Tags, place, onPlace)
         TagTree(tags, place, onPlace)
-        if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = header == null)
+        // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
+        if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
         // Flow 9: Tasks with its open count, and the saved views under it with theirs.
@@ -182,7 +185,8 @@ fun ColumnScope.Sidebar(
             )
         }
         org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
-        SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
+        // No count on Trash (flow 1, Ali 2026-11-26).
+        SidebarItem(SidebarDestination.Trash, place, onPlace)
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
@@ -233,6 +237,7 @@ private fun SearchField(selected: Boolean, onClick: () -> Unit) {
         color = if (selected) ink.accentContainer else ink.surfaceSunken,
         contentColor = if (selected) ink.onAccentContainer else ink.onSurfaceMuted,
         shape = MaterialTheme.shapes.medium,
+        border = if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.SidebarTokens.selectedEdge(ink)) else null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Size.hitTarget)
@@ -311,7 +316,10 @@ private fun DrawerRow(
             unselectedIconColor = ink.onSurface,
             unselectedBadgeColor = ink.onSurfaceMuted,
         ),
-        modifier = modifier.heightIn(min = Size.hitTarget),
+        // Phase 5 (M3 sizes, 5.2): the accent edge InkSidebarRow draws, so the state does not rest on the fill (1.2:1).
+        modifier = modifier
+            .heightIn(min = Size.hitTarget)
+            .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SidebarTokens.selectedEdge(ink), MaterialTheme.shapes.medium) else Modifier),
     )
 }
 
@@ -348,7 +356,8 @@ private fun FolderNode(
     ) {
         if (hasChildren) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(32.dp)) {
+            // Phase 5 (M3 sizes, 4.3): the 48 dp target of IconButton, not 32 dp.
+            IconButton(onClick = { expanded = !expanded }) {
                 Icon(
                     painterResource(R.drawable.ic_chevron_down),
                     contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
@@ -430,12 +439,6 @@ private fun SidebarFooter(repository: InkRepository, onOpenSettings: () -> Unit,
             .padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1),
     ) {
         SyncStatusCard(repository, onOpenSyncSettings = onOpenSync, onAddDevice = onAddDevice, modifier = Modifier.weight(1f))
-        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("sidebarSettings")) {
-            Icon(
-                painterResource(R.drawable.ic_settings),
-                contentDescription = stringResource(R.string.settings),
-                tint = ink.onSurface,
-            )
-        }
+        InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.testTag("sidebarSettings"), tint = ink.onSurface)
     }
 }

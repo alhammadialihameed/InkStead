@@ -57,3 +57,128 @@ In debug builds, open it from Settings › Crash reports › Design gallery. The
 
 Haptics beyond the system's own (the stepper's tick, the composer's impact) need `ohos.permission.VIBRATE`. The
 app doesn't ask for that permission yet.
+
+## Group 5, Canvas and ink tools (part A)
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Swatch | `InkPenSwatch` | none (our own swatch) | "Blue, selected" read out (API 13 and up) |
+| Width picker | `InkWidthPicker` | own-control (the page asks for SegmentButton, whose images can't take the dot colors) | The arrow keys between widths |
+| Width slider | `InkWidthSlider`, `InkWidthScale` | native (Slider, steps as the ruler's ticks) | The disabled look; the steps' haptic |
+| Tool button | `InkToolButton` | native (Button) | "Pen, blue, selected"; Draw with finger "off" |
+
+## Group 5, Canvas and ink tools (part B)
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Tool tray | `InkToolTray` (the floating pen panel), `InkTrayPenSlot`, `InkTrayColorWheel` | none (our own panel; the screen draws its pens) | Drag, collapse and open with the screen reader; stylus hover |
+| Pen box | `InkPenTile`, `InkPenBoxLabel`, `InkPenBoxSetting` | none (our tiles; the screen's Grid reorders) | "Blue, fountain pen, 0.7 millimeters, selected"; the long press menu |
+
+## Group 5, Canvas and ink tools (the rest)
+
+Every element's colors are in `tools/InkToolLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Color picker | `InkToolPanel`, `InkPanelChoice`, `InkPanelIconButton`, `InkPenSwatch` | none (our picker in the screen's popup or sheet) | Tabs and colors read out as selected |
+| Quick palette | `InkQuickPalette`, `InkPaletteGeometry` | none (our ring in an overlay) | The stylus gesture; ring order for the screen reader |
+| Tool options panel | `InkToolPanel`, `InkPanelChoice`, `InkOptionsRow`, `InkOptionsDangerRow` | native popup or sheet, our contents | "Highlighter, checked" |
+| Shape picker, Sticker picker | `InkPanelTile`, `InkPanelChoice` | none (our tiles) | "Pie, selected" |
+| Layers panel | `InkLayerRow` | own-style (rows in the screen's List) | Eye and lock read on or off |
+| Add page options | `InkPaperSwatch` with group 1's Segmented control, Switch row and Button | native | "Dark, selected" |
+| Lock badge | `InkLockBadge` | none | Read with its item |
+| Page strip, Page thumbnail | `InkPageThumb`, `InkAddPageTile` | none (in the screen's List or Grid) | "Page 47, current page, bookmarked" |
+| Outline | `InkOutlineRow` | own-style | "…, collapsed" and selected |
+| Zoom window | `InkZoomWindow` | none (the screen's Canvas as the area) | Move back unavailable at the page start |
+| Lasso selection, Ruler, Guide line, Laser pointer, Finger chip, Text box, Table, Link chip, Whiteboard minimap, Connector, Tape strip, Presence cursor, Sticky note, Video on the page, Live math answer, Formula and graph | `InkCanvasDraw` (drawing helpers the canvas renderer calls), `InkCanvasReaderLayer` with `InkCanvasNode` (an invisible box per thing, since Canvas has no virtual nodes) | none (on the canvas) | The reader boxes reached in order and activated by a double tap, touches still reaching the canvas |
+
+## Group 6, Reading and writing
+
+Every element's colors are in `reading/InkReadingLooks.ets` (one `…Look` per element, from its element tokens,
+each checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Editor blocks | `InkCallout`, `InkQuote`, `InkTaskLine`, `InkCodeBlock`, `InkEmbedBox` (builder spans in the screen's RichEditor) | none | "checkbox, checked"; Copy code |
+| Format bar | `InkFormatBar`, `InkFormatTool`, `InkFormatSeparator` | our Row above the keyboard | "Bold, selected" |
+| Link suggestions | `InkSuggestionRow`, `InkMatch` | rows in the screen's popup at the caret | The keyboard stays with the editor |
+| Backlinks | `InkBacklinkCard` | own-control | Read as one button |
+| Note info | `InkNoteInfoRow` | own-style | Tags and checkbox read out |
+| Local graph | `InkGraphDraw` on the screen's Canvas, `InkGraphCard`, `InkCanvasReaderLayer` for the nodes | none | Nodes reached in order |
+| Table view | `InkTableHeader`, `InkTableRow` | none (rows in the screen's List) | Rows read with their header names |
+| Kanban board | `InkKanbanHeader`, `InkKanbanCard` | none | Move to actions |
+| Presenter bar | `InkPresenterBar`, `InkPresenterButton` | own-style | "Slide 4 of 12"; pen selected |
+| PDF selection menu | `InkSelectionMenu`, `InkSelectionAction` | own-control | Placement of bindSelectionMenu |
+| Highlight colors | `InkHighlightColorRow` | native rows | "Yellow, selected" |
+| Extra margin | `InkMarginHandle`, `InkMarginDraw` | none | Adjustable by keyboard and screen reader |
+| Excerpt | `InkExcerpt` | none | The source read as a link |
+| PDF form field | `InkFormFieldFrame` | own-control | Whether PDF Kit fills forms itself |
+| ePub reader settings | `InkPageColorOption` with group 1's Slider and Segmented control | own-style | "Sepia, page color, selected" |
+| Look up card | `InkLookUpCard`, `InkLookUpAction` | own-style | An Arabic translation runs right to left |
+
+## Group 7, Study and tasks
+
+Every element's colors are in `study/InkStudyLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Flashcard | `InkFlashcard`, `InkSessionSegments`, `InkCardTypeTile` | none | "Card 4 of 7. Question: …"; the turned card read |
+| Review buttons | `InkReviewButton` | native (capsule Button) | "Good, again in 1 day"; Return takes Good |
+| Study statistics | `InkStatsCard`, `InkStatsDraw` on the screen's Canvas | none | The days read in the description |
+| Streak | `InkStreak`, `InkStreakPill` | none | Read as one |
+| Study timer | `InkStudyTimer`, `InkTimerPreset`, `InkTimerText` | native (Progress, Ring) | The break announced once |
+| Deck tile | `InkDeckTile` | none | "Physics, 48 cards, 12 new …" |
+| Quiz | `InkQuizOption`, `InkQuizScore`, `InkSessionSegments` | none | "Wrong. Right answer: …" |
+| Card mark | `InkCardMark` | none (in the canvas overlay) | "Flashcard, Physics, due tomorrow" |
+| Writing pad | `InkWritingPad` around the screen's ink canvas | none | "Scratch area, not saved" |
+| Task row | `InkTaskRow` | own-style | "…, checkbox, not checked" |
+
+## Group 8, Recording and assistant
+
+Every element's colors are in `audio/InkAudioLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Recording bar | `InkRecordingCapsule`, `InkRecordingCard`, `InkRecordingButton` | none (the card in the capsule's popup or sheet) | "Recording, 12 minutes 48 seconds"; the dot still with reduced motion |
+| Audio player | `InkAudioPlayer`, `InkWaveform`, `InkWave` | none (over AVPlayer) | Position read and adjusted |
+| Transcript | `InkTranscriptPassage`, `InkTranscribingCard` | none (in the screen's List) | "…, playing" on the passage playing |
+| Assistant messages | `InkMessageBubble`, `InkSourceNumber` | none | Sources read as links |
+| Recognition result | `InkRecognitionCard` | none | The picked alternative read as selected |
+| Ask card | `InkAskCard` | none (popup or sheet) | "Ask about this, dialog"; Send off while empty |
+| Note views panel | `InkViewTab`, `InkViewActionItem`, `InkViewStaleNotice` | none (in the side bar or a sheet) | "Key points, tab, selected" |
+
+## Group 9, Security, devices and sharing
+
+Every element's colors are in `security/InkSecurityLooks.ets` (one `…Look` per element, from its element tokens,
+each checked in the local tests against its page). The names match Android's `InkSecurityPieces.kt`; the
+device row's state is group 3's `InkSyncState`, as on Android (Attention in danger with its icon).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Camera controls | `InkCameraTool`, `InkCameraBottomBar`, `InkScanDraw.outline` | none (on Camera Kit) | "Take page"; the line announced when it changes |
+| Crop handles | `InkScanDraw.crop`, `InkCropRatios`, `InkCropBar` | none | Corners moved with the screen reader |
+| QR pairing | `InkPairingCode`, `InkPairingWords`, `InkPairingDigits`, `InkPairingCamera`, `InkCodeStandIn` | none | The time left read each minute |
+| Recovery code | `InkRecoveryWords`, `InkRecoveryWarning`, `InkRecoveryActions`, `InkRecoveryField` | none | Each word one item with its number |
+| Device row | `InkDeviceRow`, `InkDeviceDetail`, `InkDeviceIcons` | own-style | "…, Synced 2 minutes ago, Synced" |
+| Sharing row | `InkSharingRow`, `InkJoinRequest` | own-style | The role chip opens its menu |
+| Author colors (a proposal until #310) | `InkAuthorRun`, `InkAuthorLegend`, `InkAuthorAvatar`, `InkWhoWrote`, `inkAuthorColors` | none | "… Written by Noor." |
+| App lock | `InkAppLock`, `InkLockShield`, `InkLockedTab` | none (over User Authentication Kit) | Privacy mode hides the recent-tasks picture |
+| Onboarding step | `InkOnboardingStep`, `InkStepDots`, `InkPromise` | none | "Step 2 of 3. …" |
+
+## Group 10, System surfaces
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Widget | `InkWidgetLook`, `InkWidgetPreview` (gallery); the app's service widget (`widget/pages/CaptureCard`) takes the widget tokens as color resources, light and dark | native (ArkTS service widget) | The card in dark mode; "Write, button" |
+| Live Activity | `InkLiveActivityLook`, `InkLiveViewPreview` (gallery) | native (Live View Kit, or an ongoing notification) | Whether Live View Kit lets Inkstead in |
+| Control Center control | `InkControlCenterControlLook` only | none: HarmonyOS Control Panel has no place for apps | The lock screen's note entry |
+
+The gallery now holds all 134 element pages; the local test checks the count.
+
+**Tray pens (2026-11-24, the owner's choice):** the pens stand in the tray drawn flat as on the Tool tray page
+(`InkTrayPen`: the barrel in the page color with its outline-strong edge, the ink on the tip and band), not as the
+prototype's pictures. **Widths:** three steps per pen, thin, default and thick (`docs/spec/tools/width-steps.md`);
+any other width from the Width slider.

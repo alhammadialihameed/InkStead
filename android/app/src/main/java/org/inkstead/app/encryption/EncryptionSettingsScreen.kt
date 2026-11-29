@@ -53,6 +53,11 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
+import org.inkstead.inkdesign.InkSwitch
 
 /** The value of the Settings row: Off, Locked or Unlocked. */
 fun encryptionValue(status: EncryptionStatus): Int = when {
@@ -87,9 +92,7 @@ fun EncryptionSettingsScreen(actions: EncryptionActions, onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.enc_settings_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("encryptionBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("encryptionBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -122,11 +125,7 @@ private fun NotSetUpPage(actions: EncryptionActions) {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.enc_settings_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
-            Button(
-                onClick = { actions.model.startSetUp() },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("encryptionChoosePassword"),
-            ) { Text(stringResource(R.string.enc_setup_title)) }
+            InkButton(stringResource(R.string.enc_setup_title), { actions.model.startSetUp() }, modifier = Modifier.testTag("encryptionChoosePassword"))
         }
     }
 }
@@ -160,21 +159,12 @@ private fun SetUpPage(actions: EncryptionActions) {
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3).testTag("encryptionStatus"),
             )
             if (status.unlocked) {
-                OutlinedButton(
-                    onClick = {
+                InkButton(stringResource(R.string.enc_lock_now), {
                         actions.launch { lockNow() }
                         org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_encryption_locked))
-                    },
-                    modifier = Modifier.testTag("encryptionLockNow"),
-                ) {
-                    Text(stringResource(R.string.enc_lock_now))
-                }
+                    }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("encryptionLockNow"))
             } else {
-                Button(
-                    onClick = { model.startUnlock() },
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("encryptionUnlockButton"),
-                ) { Text(stringResource(R.string.enc_unlock)) }
+                InkButton(stringResource(R.string.enc_unlock), { model.startUnlock() }, modifier = Modifier.testTag("encryptionUnlockButton"))
             }
         }
     }
@@ -218,10 +208,9 @@ private fun SetUpPage(actions: EncryptionActions) {
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(
+                InkSwitch(
                     checked = status.showLockedTitles,
                     onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                 )
             }
         }
@@ -302,11 +291,10 @@ private fun BiometricSection(actions: EncryptionActions) {
                 color = if (toggle.enabled || toggle.checked) ink.onSurface else ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3),
             )
-            Switch(
+            InkSwitch(
                 checked = toggle.checked,
                 onCheckedChange = null,
                 enabled = toggle.enabled,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
     }
@@ -392,10 +380,6 @@ internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, ta
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
-        )
+        InkRadio(selected = selected, onClick = null)
     }
 }

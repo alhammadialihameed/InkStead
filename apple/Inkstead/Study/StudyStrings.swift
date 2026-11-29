@@ -62,17 +62,24 @@ struct SLabel: View {
     }
 }
 
-/// The colors of new, learning and due counts (design flow 6).
-enum StudyColors {
-    static let new = Color(hex: 0x3A62C9)
-    static let learning = Color(hex: 0xB0611F)
-    static let due = Color(hex: 0x3F8A4F)
-    static let again = Color(hex: 0xC94A4A)
-    static let hard = Color(hex: 0xD49A3A)
-    static let good = Color(hex: 0x4E9A62)
-    static let easy = Color(hex: 0x5578C9)
+/// The colors of new, learning and due counts and of the four ratings (design flow 6), from the element tokens of
+/// the theme: the Deck tile's counts and the Study statistics' ratings. `StudyColors.of(colors).due`.
+struct StudyColors {
+    let new: Color
+    let learning: Color
+    let due: Color
+    let again: Color
+    let hard: Color
+    let good: Color
+    let easy: Color
 
-    static func rating(_ r: Int) -> Color {
+    static func of(_ c: Tokens.Color) -> StudyColors {
+        StudyColors(new: DeckTileTokens.new(c), learning: DeckTileTokens.learning(c), due: DeckTileTokens.due(c),
+                    again: StudyStatisticsTokens.again(c), hard: StudyStatisticsTokens.hard(c),
+                    good: StudyStatisticsTokens.good(c), easy: StudyStatisticsTokens.easy(c))
+    }
+
+    func rating(_ r: Int) -> Color {
         switch r {
         case 1: again
         case 2: hard

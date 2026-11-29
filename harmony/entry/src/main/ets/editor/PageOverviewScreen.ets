@@ -22,6 +22,7 @@ import {
 } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { pageItemKey } from './PageItemKey';
+import { InkButton, InkButtonVariant, inkPanelShadow, InkTextField } from 'inkdesign';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -45,6 +46,8 @@ export struct PageOverviewScreen {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** Read mode: the page menu dims Change paper and Delete page. */
+  @Prop readMode: boolean = false;
   menuActions: PageMenuActions = new PageMenuActions();
   @State menuShown: boolean = false;
   /** A hold that opened the sheet is not also a tap that opens the page under it (#536 review). */
@@ -252,6 +255,7 @@ export struct PageOverviewScreen {
     s.hasLiveMath = this.hasLiveMath;
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
+    s.readMode = this.readMode;
     return pageMenuEntries(s);
   }
 
@@ -390,8 +394,8 @@ export struct PageOverviewScreen {
     .padding({ left: Spacing.s2, right: Spacing.s2 })
     .borderRadius(28)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .border({ width: 1, color: this.c().outline }) // outline-ok: a bar container
+    .shadow(inkPanelShadow(false, 12))
     .id('overviewBar')
   }
 
@@ -423,22 +427,29 @@ export struct PageOverviewScreen {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
-      TextInput({ placeholder: $r('app.string.ov_name'), text: this.newNotebookName })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newNotebookName,
+        placeholder: $r('app.string.ov_name'),
+        controlId: 'overviewNewNotebookName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newNotebookName = v;
-        })
-        .id('overviewNewNotebookName')
-      Button($r('app.string.ov_move'))
-        .width('100%')
-        .constraintSize({ minHeight: Size.hitTarget })
-        .onClick(() => {
+        }
+      })
+      InkButton({
+        label: $r('app.string.ov_move'),
+        variant: InkButtonVariant.PRIMARY,
+        fill: true,
+        controlId: 'overviewNewNotebookMove',
+        onTap: () => {
           this.askNewNotebook = false;
           this.onMoveToNew(chosenInOrder(this.pages, this.chosen), this.newNotebookName);
           this.chosen = [];
           this.selecting = false;
-        })
-        .id('overviewNewNotebookMove')
+        }
+      })
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
     }
     .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s6 })
   }

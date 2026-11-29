@@ -2,8 +2,34 @@
 
 import SwiftUI
 
-enum PhoneTab: Hashable {
+enum PhoneTab: String, Hashable {
     case today, notes, study, tasks, voice
+
+    private static let lastKey = "phone.lastTab"
+
+    /// The tab the app opens on (Ali, 2026-11-26, "Notities, dan laatste"): Notes the first time, then the tab used
+    /// last. A new or empty library opens on Notes too (see PhoneRootView), where flow 1 starts.
+    static var start: PhoneTab {
+        UserDefaults.standard.string(forKey: lastKey).flatMap(PhoneTab.init(rawValue:)) ?? .notes
+    }
+
+    static func remember(_ tab: PhoneTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: lastKey)
+    }
+}
+
+/// Where the iPhone shows a place asked for by its section: the tab that is that place, or the Notes stack.
+enum PhoneSectionRoute {
+    static func destination(_ section: LibrarySection) -> (tab: PhoneTab, routes: [LibraryRoute]) {
+        switch section {
+        case .voiceNotes: (.voice, [])
+        case .study: (.study, [])
+        case .tasks: (.tasks, [])
+        // All notes is the top folder on the iPhone's Notes stack, as its row pushes it.
+        case .allNotes: (.notes, [.folder("")])
+        default: (.notes, [.section(section)])
+        }
+    }
 }
 
 /// iPhone shell: a tab bar with Today, Notes, Study, Tasks and Voice. The
@@ -11,7 +37,7 @@ enum PhoneTab: Hashable {
 /// folders, notes and editors push over it.
 struct PhoneRootView: View {
     @State private var store = LibraryStore()
-    @State private var tab: PhoneTab = .today
+    @State private var tab: PhoneTab = .start
     @State private var showsSettings = false
     @State private var settingsPage: SettingsPage?
     @State private var notesNavigator = LibraryNavigator(rootFolder: nil)
@@ -19,7 +45,8 @@ struct PhoneRootView: View {
     var body: some View {
         // The toast sits inside each tab, so it stays above the tab bar.
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "sun.max", value: PhoneTab.today) {
+            // The design's Today icon is the calendar (chrome.js TABS).
+            Tab("Today", systemImage: "calendar", value: PhoneTab.today) {
                 NavigationStack {
                     TodayView()
                         .toolbar { settingsItem }
@@ -35,7 +62,9 @@ struct PhoneRootView: View {
             }
             Tab("Study", systemImage: LibrarySection.study.systemImage, value: PhoneTab.study) {
                 NavigationStack {
+                    // Settings in the same place on every tab (HIG: Tab bars).
                     StudyScreen()
+                        .toolbar { settingsItem }
                 }
                 .libraryToast(store)
             }
@@ -53,9 +82,16 @@ struct PhoneRootView: View {
                                         KLabel("calendar.txt", systemImage: "calendar")
                                     }
                                 } label: {
-                                    Image(systemName: "ellipsis.circle")
+                                    // iOS 26 draws the bar's own circle around it (HIG: Toolbars).
+                                    if #available(iOS 26, *) {
+                                        Image(systemName: "ellipsis")
+                                    } else {
+                                        Image(systemName: "ellipsis.circle")
+                                    }
                                 }
+                                .accessibilityLabel(Text("More"))
                             }
+                            settingsItem
                         }
                 }
                 .libraryToast(store)
@@ -68,14 +104,34 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
+        // The system tab bar, as a tab bar (not a sidebar), on every iPhone. On the Duo's cover the system puts it
+        // in a column down the trailing edge, as it does the Dock and Safari's toolbar there; that stays (Ali,
+        // 2026-11-26, design/elements/tab-bar.json, iPhone Duo).
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
+        // iOS 26: the glass tab bar shrinks to the chosen tab while a list scrolls down (tab-bar.json, iPhone tab bar).
+        .modifier(TabBarMinimizes())
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
+        .onChange(of: tab) { _, new in PhoneTab.remember(new) }
+        // A new or empty library opens on Notes, where flow 1 starts, whatever tab was used last.
+        .task(id: store.backend == nil) {
+            guard tab != .notes, let backend = store.backend else { return }
+            let empty = await Task.detached(priority: .userInitiated) {
+                ((try? backend.listFolder("", sort: SortSpec())) ?? []).isEmpty
+            }.value
+            if empty { tab = .notes }
+        }
         // M6: `inkstead://tasks` shows the Tasks tab.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
         .onChange(of: store.sectionRequest) { _, section in
             guard let section else { return }
             store.sectionRequest = nil
-            if section == .voiceNotes { tab = .voice }
+            // Its own tab where the iPhone has one; else on the Notes stack (A5-2: Free up space shows Trash there,
+            // which this ignored before).
+            let place = PhoneSectionRoute.destination(section)
+            tab = place.tab
+            if place.tab == .notes { notesNavigator.stack = place.routes }
         }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
@@ -94,6 +150,9 @@ struct PhoneRootView: View {
             SettingsView(page: settingsPage)
                 .environment(store)
                 .inkThemed()
+                // On a wide window (iPhone Duo open) a page sheet, as on iPad, not a
+                // narrow form sheet; at compact width it is the usual sheet.
+                .presentationSizing(.page)
                 .pairingRequestPrompt(store, isCovering: true)
         }
     }
@@ -223,22 +282,36 @@ enum TodayItems {
     }
 }
 
-/// The phone's first Notes screen: the sidebar places that are not tabs,
-/// the top-level folders and the tags.
+/// The phone's first Notes screen: the sidebar places that are not tabs (Recent, Pinned, All notes, Tags), the
+/// top-level folders, and Trash with the library switcher at the end.
 struct NotesHomeView: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @State private var folders: [LibraryEntry] = []
+    /// The Synced row's details as a sheet (flow 7, status-phone).
+    @State private var showsSyncDetails = false
+    /// What the details asked for, done once their sheet is gone.
+    @State private var afterSyncDetails: (() -> Void)?
+    @State private var showsAddDevice = false
 
     var body: some View {
         List {
             Section {
-                NavigationLink(value: LibraryRoute.syncSettings) {
-                    SyncStatusRow()
+                if store.syncInfo.isEnabled {
+                    // With sync on, the row opens the details as a sheet (state, ways, devices,
+                    // Add device and Sync settings), as the sidebar card does on iPad.
+                    InkTapArea(inList: true, action: { showsSyncDetails = true }) {
+                        SyncStatusRow()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityHint(Text("Shows sync details and your devices"))
+                } else {
+                    NavigationLink(value: LibraryRoute.syncSettings) {
+                        SyncStatusRow()
+                    }
                 }
-            }
-            Section {
-                row(.search)
             }
             Section {
                 row(.recent)
@@ -248,6 +321,7 @@ struct NotesHomeView: View {
                     Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
                 }
                 .accessibilityIdentifier("notes.allNotes")
+                row(.tags)
             }
             Section {
                 if folders.isEmpty {
@@ -277,20 +351,29 @@ struct NotesHomeView: View {
             } header: {
                 Text("Folders")
             }
+            // Decision 2 (2026-11-26): Trash and My library as one small group at the end; My library is the
+            // library switcher's menu (decision 10), as the iPad sidebar's top row.
             Section {
-                row(.tags)
                 row(.trash)
+                SidebarCollabBlock()
             }
         }
         .scrollContentBackground(.hidden)
         .background(colors.surface)
         .navigationTitle(Text("Notes"))
         .toolbar {
+            // Search in the bar, not a row two levels down (HIG: Search fields; flow 1 `library-phone`).
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: LibraryRoute.section(.search)) {
+                    Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                }
+                .accessibilityIdentifier("notes.search")
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button {
                     store.showsQuickSwitcher = true
                 } label: {
-                    Label("Quick switcher", systemImage: "arrow.up.forward.square")
+                    Label("Quick switcher", systemImage: "rectangle.stack")
                 }
                 .accessibilityIdentifier("library.quickSwitcher")
             }
@@ -300,6 +383,31 @@ struct NotesHomeView: View {
             folders = await Task.detached(priority: .utility) {
                 ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
             }.value
+        }
+        .sheet(isPresented: $showsSyncDetails, onDismiss: {
+            afterSyncDetails?()
+            afterSyncDetails = nil
+        }) {
+            SyncDetailsView(
+                onAddDevice: {
+                    afterSyncDetails = { showsAddDevice = true }
+                    showsSyncDetails = false
+                },
+                onSettings: {
+                    afterSyncDetails = { navigator.push(.syncSettings) }
+                    showsSyncDetails = false
+                },
+                isSheet: true
+            )
+            .environment(store)
+            .inkThemed()
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showsAddDevice) {
+            AddDeviceView()
+                .environment(store)
+                .inkThemed()
         }
     }
 
@@ -314,4 +422,31 @@ struct NotesHomeView: View {
 #Preview {
     PhoneRootView()
         .inkThemed()
+}
+
+/// The system's minimize on scroll, where there is one (iOS 26). With Reduce Transparency on (Inkstead's own On,
+/// or iOS's while the app's is System) the tab bar is the solid raised surface instead of glass.
+private struct TabBarMinimizes: ViewModifier {
+    @Environment(\.inkColors) private var colors
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+
+    private var solid: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
+
+    func body(content: Content) -> some View {
+        let minimizing: AnyView = {
+            if #available(iOS 26, *) { return AnyView(content.tabBarMinimizeBehavior(.onScrollDown)) }
+            return AnyView(content)
+        }()
+        if solid {
+            minimizing
+                .toolbarBackground(colors.surfaceRaised, for: .tabBar)
+                .toolbarBackgroundVisibility(.visible, for: .tabBar)
+        } else {
+            minimizing
+        }
+    }
 }

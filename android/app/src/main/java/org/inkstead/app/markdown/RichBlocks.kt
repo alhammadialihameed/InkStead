@@ -2,6 +2,7 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.geometry.CornerRadius
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -106,6 +107,7 @@ import org.inkstead.app.knowledge.StubSlides
 import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.MdSpan
 import java.io.File
+import org.inkstead.inkdesign.InkIconButton
 
 /** What the rich blocks of one note need from the editor around them. */
 class BlockEnv(
@@ -253,7 +255,7 @@ fun HtmlBox(html: String, modifier: Modifier = Modifier) {
                 settings.blockNetworkLoads = true
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.TRANSPARENT) // ink-content: the web view is see-through so the note's page shows behind it
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
                 }
@@ -397,9 +399,7 @@ fun MermaidView(source: String, modifier: Modifier = Modifier, onEdit: (() -> Un
             Surface(color = ink.surface, modifier = Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
                     ZoomBox(Modifier.fillMaxSize()) { DiagramImage(svg, bitmap, Modifier.fillMaxSize()) }
-                    IconButton(onClick = { fullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s2)) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.kb_close))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.kb_close), { fullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s2))
                 }
             }
         }
@@ -515,15 +515,10 @@ fun CodeView(lang: String, code: String, modifier: Modifier = Modifier) {
                         color = ink.onSurfaceMuted,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(
-                        onClick = {
+                    InkIconButton(painterResource(R.drawable.ic_copy), stringResource(R.string.kb_copy), {
                             clipboard.setText(AnnotatedString(code))
                             Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.testTag("codeCopy"),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.kb_copy), tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
-                    }
+                        }, modifier = Modifier.testTag("codeCopy"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(18.dp))
                 }
                 val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, lineHeight = InkTokens.LineHeight.code, color = ink.onSurface)
                 Row(Modifier.padding(start = Spacing.s3, end = Spacing.s3, bottom = Spacing.s3)) {
@@ -606,7 +601,7 @@ fun CalloutView(block: MdBlock, text: String, onEdit: (() -> Unit)?, modifier: M
         Column(
             modifier
                 .fillMaxWidth()
-                .background(color.copy(alpha = 0.1f), RoundedCornerShape(InkTokens.Radius.s))
+                .drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(InkTokens.Radius.s.toPx()), alpha = 0.1f) }
                 .drawBehind {
                     // The border on the start side: right in right-to-left text (MD-16).
                     val x = if (dir == LayoutDirection.Rtl) size.width - 1.5.dp.toPx() else 1.5.dp.toPx()

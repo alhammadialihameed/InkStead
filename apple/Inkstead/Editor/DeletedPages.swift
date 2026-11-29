@@ -11,7 +11,7 @@ struct DeletedPagesRow: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: "trash")
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -30,10 +30,9 @@ struct DeletedPagesRow: View {
             .padding(.horizontal, Tokens.Spacing.s3 + 2)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surface))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("pages.deleted")
     }
@@ -74,7 +73,7 @@ struct DeletedPagesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    InkBarButton("Done") { dismiss() }
                         .accessibilityIdentifier("pages.deleted.done")
                 }
             }
@@ -94,7 +93,7 @@ private struct DeletedPageCell: View {
         VStack(spacing: Tokens.Spacing.s1) {
             PageThumbnail(model: model, page: deleted.page)
                 .opacity(0.45)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.outline, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(colors.outlineStrong, lineWidth: 1))
                 .accessibilityHidden(true)
             Text("Page \(deleted.number)")
                 .font(.footnote.weight(.semibold))
@@ -102,7 +101,7 @@ private struct DeletedPageCell: View {
             Text("\(deleted.daysLeft) days left")
                 .font(.caption)
                 .foregroundStyle(deleted.daysLeft <= 3 ? colors.danger : colors.onSurfaceMuted)
-            Button {
+            InkButton(variant: .secondary) {
                 model.restorePage(deleted.id)
                 if model.deletedPages.isEmpty { dismiss() }
             } label: {
@@ -110,7 +109,6 @@ private struct DeletedPageCell: View {
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.inkSecondary)
             .accessibilityLabel(Text("Restore page \(deleted.number)"))
             .accessibilityIdentifier("pages.deleted.restore.\(deleted.number)")
         }

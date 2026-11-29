@@ -44,7 +44,7 @@ final class PlannerCalendar {
     }
 
     /// The color of agenda items from the library, apart from the calendars' own.
-    static let agendaColor = UIColor.systemTeal.cgColor
+    static let agendaColor = UIColor.systemTeal.cgColor // ink-content: agenda items on the planner page, as a calendar's own color
 
     /// One event of a day, before it is laid out.
     private struct DayEvent {
@@ -89,7 +89,7 @@ final class PlannerCalendar {
                             title: event.title ?? "",
                             time: event.isAllDay ? "" : time.string(from: event.startDate),
                             sortKey: event.isAllDay ? "" : hhmm,
-                            color: event.calendar.cgColor ?? UIColor.systemBlue.cgColor
+                            color: event.calendar.cgColor ?? UIColor.systemBlue.cgColor // ink-content: the system's default calendar color
                         )
                     }
                 }

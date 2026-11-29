@@ -53,6 +53,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.FlashcardTokens
 
 /*
  * Flow 6 in the notebook's title bar and beside the page: "Lasso picks cards" (Make A1) and the
@@ -71,6 +72,8 @@ fun LassoPicksButton(on: Boolean, onClick: () -> Unit) {
             .heightIn(min = 40.dp)
             .clip(shape)
             .background(if (on) ink.accentContainer else Color.Transparent, shape)
+            // Phase 5 (M3 sizes, 5.7): the accent edge carries "on".
+            .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), shape) else Modifier)
             .clickable(role = Role.Switch, onClick = onClick)
             .semantics { toggleableState = ToggleableState(on) }
             .padding(horizontal = 12.dp)
@@ -78,7 +81,7 @@ fun LassoPicksButton(on: Boolean, onClick: () -> Unit) {
     ) {
         val color = if (on) ink.onAccentContainer else ink.onSurface
         Icon(painterResource(R.drawable.ic_lasso), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.study_lasso_picks), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+        Text(stringResource(R.string.study_lasso_picks), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -112,7 +115,7 @@ fun TapeCard(
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier
-            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(10.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .padding(Spacing.s4)
@@ -190,7 +193,7 @@ private fun TapeMadeCard(made: MadeCards, onStudy: ((MadeCards) -> Unit)?, onClo
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier
-            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(10.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .padding(Spacing.s4)
@@ -228,7 +231,7 @@ private fun TapeMadeCard(made: MadeCards, onStudy: ((MadeCards) -> Unit)?, onClo
                             .testTag("tapeStudyNow"),
                     ) {
                         Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = ink.onAccent, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.r2_study_them_now), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccent, maxLines = 1)
+                        Text(stringResource(R.string.r2_study_them_now), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccent, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 Box(
@@ -242,7 +245,7 @@ private fun TapeMadeCard(made: MadeCards, onStudy: ((MadeCards) -> Unit)?, onClo
                         .padding(horizontal = 14.dp)
                         .testTag("tapeNotNow"),
                 ) {
-                    Text(stringResource(R.string.r2_not_now), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1)
+                    Text(stringResource(R.string.r2_not_now), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -277,7 +280,7 @@ fun TapePill(on: Boolean, onClick: () -> Unit) {
     ) {
         val color = ink.onSurface
         Icon(painterResource(R.drawable.ic_tape), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.r2_tape_pill), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+        Text(stringResource(R.string.r2_tape_pill), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -314,7 +317,7 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
                         modifier = Modifier
                             .width(196.dp)
                             .shadow(2.dp, shape)
-                            .background(Color.White, shape)
+                            .background(FlashcardTokens.face(ink), shape)
                             .border(1.dp, ink.outline, shape)
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                             .semantics(mergeDescendants = true) { contentDescription = "$q, $a" },
@@ -332,14 +335,14 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .shadow(10.dp, pill, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
+                .shadow(10.dp, pill)
                 .background(ink.surfaceRaised, pill)
                 .border(1.dp, ink.outline, pill)
                 .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                 .testTag("quickPill"),
         ) {
             Icon(painterResource(R.drawable.ic_lasso), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
-            Text(stringResource(R.string.study_quick_mode), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1)
+            Text(stringResource(R.string.study_quick_mode), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             val line = if (QuickSteps.step(draft) == QuickSteps.Step.Question) R.string.r2_quick_line else R.string.study_now_answer
             Text(
                 stringResource(line),
@@ -353,7 +356,7 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.heightIn(min = 32.dp).background(ink.accentContainer, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp),
             ) {
-                Text(pluralStringResource(R.plurals.r2_cards, n, n), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccentContainer, maxLines = 1, modifier = Modifier.testTag("quickCount"))
+                Text(pluralStringResource(R.plurals.r2_cards, n, n), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccentContainer, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("quickCount"))
             }
             Box(
                 contentAlignment = Alignment.Center,
@@ -367,7 +370,7 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
                     .padding(horizontal = 16.dp)
                     .testTag("quickDone"),
             ) {
-                Text(stringResource(R.string.study_done), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccent, maxLines = 1)
+                Text(stringResource(R.string.study_done), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onAccent, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

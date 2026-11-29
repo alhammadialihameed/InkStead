@@ -67,6 +67,9 @@
       {
         "name": "EntryAbility",
         "srcEntry": "./ets/entryability/EntryAbility.ets",
+        // HDS sizes: the smallest window the layouts are made for (sm starts at 320 vp).
+        "minWindowWidth": 320,
+        "minWindowHeight": 320,
         "description": "$string:EntryAbility_desc",
         "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",
@@ -120,6 +123,25 @@
                 "scheme": "inkstead"
               }
             ]
+          },
+          // DOC-16: a target of the share panel for one link, or text with a link in it
+          // (document/SharedWebPage.ets); "Save this web page" opens with the address.
+          {
+            "actions": [
+              "ohos.want.action.sendData"
+            ],
+            "uris": [
+              {
+                "scheme": "file",
+                "utd": "general.hyperlink",
+                "maxFileSupported": 1
+              },
+              {
+                "scheme": "file",
+                "utd": "general.text",
+                "maxFileSupported": 1
+              }
+            ]
           }
         ]
       },
@@ -128,6 +150,9 @@
       {
         "name": "WindowAbility",
         "srcEntry": "./ets/windowability/WindowAbility.ets",
+        // HDS sizes: the smallest window the layouts are made for (sm starts at 320 vp).
+        "minWindowWidth": 320,
+        "minWindowHeight": 320,
         "description": "$string:window_ability_desc",
         "icon": "$media:layered_image",
         "label": "$string:EntryAbility_label",

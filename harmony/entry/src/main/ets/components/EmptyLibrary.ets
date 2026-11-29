@@ -6,6 +6,7 @@ import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** One quick action of the empty library. */
 class QuickAction {
@@ -29,8 +30,8 @@ const SQUIGGLE = 'M 12 48 c 10 -22 18 -30 24 -26 c 6 4 -6 26 2 26 c 8 0 12 -30 2
   'c 10 0 10 -22 18 -22 c 8 0 4 22 12 22 c 8 0 10 -14 16 -18';
 
 /**
- * Empty library A1 (flow 1): the quick actions (New notebook, Record where voice notes exist,
- * Scan where the device has the document scanner, Import; Quick note has no feature here yet),
+ * Empty library A1 (flow 1): the four quick actions (New notebook, Quick note, Record where voice notes exist,
+ * Import; no Scan, decided 26 Nov 2026: scanning starts from New › Scan document),
  * "Get started" with its four steps and the empty shelf on dotted paper.
  */
 @Component
@@ -39,8 +40,6 @@ export struct EmptyLibrary {
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   @Prop syncOn: boolean = false;
   @Prop canRecord: boolean = true;
-  /** Flow 10: Vision Kit's document scanner is on this device. */
-  @Prop canScan: boolean = false;
   /** Where the library lives, for the first step. */
   @Prop place: ResourceStr = '';
   /** The import sheet's apps, for "Goodnotes, Notability, OneNote and 6 more". */
@@ -50,7 +49,8 @@ export struct EmptyLibrary {
   };
   onRecord: () => void = () => {
   };
-  onScan: () => void = () => {
+  /** Quick note: one page, right now (a new note, flow 3). */
+  onQuickNote: () => void = () => {
   };
   onImport: () => void = () => {
   };
@@ -102,11 +102,9 @@ export struct EmptyLibrary {
     const list: QuickAction[] = [
       new QuickAction('quickNotebook', IconPaths.notebook, $r('app.string.new_notebook'), $r('app.string.lib_quick_notebook_meta'), 'accent')
     ];
+    list.push(new QuickAction('quickNote', IconPaths.note, $r('app.string.lib4_quick_note'), $r('app.string.lib4_quick_note_meta'), 'info'));
     if (this.canRecord) {
       list.push(new QuickAction('quickRecord', IconPaths.mic, $r('app.string.lib_quick_record'), $r('app.string.lib_quick_record_meta'), 'danger'));
-    }
-    if (this.canScan) {
-      list.push(new QuickAction('quickScan', IconPaths.scan, $r('app.string.sc_scan'), $r('app.string.lib_quick_scan_meta'), 'info'));
     }
     list.push(new QuickAction('quickImport', IconPaths.importFile, $r('app.string.import'), $r('app.string.lib_quick_import_meta'), 'neutral'));
     return list;
@@ -152,8 +150,8 @@ export struct EmptyLibrary {
       this.onNewNotebook();
     } else if (id === 'quickRecord') {
       this.onRecord();
-    } else if (id === 'quickScan') {
-      this.onScan();
+    } else if (id === 'quickNote') {
+      this.onQuickNote();
     } else {
       this.onImport();
     }
@@ -238,16 +236,11 @@ export struct EmptyLibrary {
       .accessibilityGroup(true)
       .accessibilityDescription(done ? $r('app.string.lib_step_done') : $r('app.string.lib_step_open'))
       if (action.length > 0) {
-        Button(this.actionLabel(action))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(action === 'import' ? this.c().onAccent : this.c().onSurface)
-          .backgroundColor(action === 'import' ? this.c().accent : this.c().surfaceRaised)
-          .border(action === 'import' ? { width: 0 } : { width: 1, color: this.c().outline })
-          .borderRadius(10)
-          .height(40)
-          .padding({ left: Spacing.s4, right: Spacing.s4 })
-          .onClick(() => {
+        InkButton({
+          label: this.actionLabel(action),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: `start-${action}`,
+          onTap: () => {
             if (action === 'import') {
               this.onImport();
             } else if (action === 'write') {
@@ -255,8 +248,8 @@ export struct EmptyLibrary {
             } else {
               this.onSetUpSync();
             }
-          })
-          .id(`start-${action}`)
+          }
+        })
       }
     }
     .width('100%')

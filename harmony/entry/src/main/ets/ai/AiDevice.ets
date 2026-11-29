@@ -87,6 +87,57 @@ export function aiIsOn(ai: AiAssistant | undefined): boolean {
   }
 }
 
+/** Whether Ask shows in the lasso bar (flow 14 S2): AI on, "Ask about a selection" on, and an engine for Ask. */
+export function askSelectionShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'askSelection') && ai.engineConfig('ask').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Whether Ask shows in the recording card (AUD-25): AI on, "Ask during a recording" on, and an engine. */
+export function askRecordingShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'askRecording') && ai.engineConfig('ask').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Whether the Views button shows (flow 14 S6): AI on, Note views on, and an engine. */
+export function noteViewsShow(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined) {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'noteViews') && ai.engineConfig('summarize').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Whether Study's Make cards offers "Make cards from a note" (LRN-16): AI on, "Cards and quiz questions" on, an engine
+ * for cards, and a core that makes them. Otherwise Make cards is the plain button (the lasso).
+ */
+export function cardsFromNoteShows(ai: AiAssistant | undefined): boolean {
+  if (ai === undefined || typeof ai.prepareCards !== 'function') {
+    return false;
+  }
+  try {
+    return aiShows(ai.aiState(), 'generateCards') && ai.engineConfig('quiz').engine !== 'off';
+  } catch (e) {
+    return false;
+  }
+}
+
 export function engineOf(ai: AiAssistant, feature: AiFeature | null): AiEngineConfig {
   return ai.engineConfig(feature);
 }

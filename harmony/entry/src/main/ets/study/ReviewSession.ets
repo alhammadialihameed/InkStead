@@ -15,14 +15,14 @@ import { CardSide, OcclusionPicture } from './CardSide';
 import { FOCUS_KEY, FocusMode } from './FocusMode';
 import { ReviewModel } from './ReviewModel';
 import { ScratchModel, ScratchPad } from './ScratchPad';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle } from './StudyFormat';
 import { Figure, RatingBar, ratingName, StreakChip, WeekCard } from './StudyPieces';
 import { parseCardSource, SourcePanel } from './SourcePanel';
 import { Breakpoints } from '../common/Breakpoints';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
-import { inkMenu } from '../design/SheetStyle';
 import { InkMotion, InkSmall } from '../design/Motion';
+import { InkButton, InkButtonVariant, InkReviewButton, InkTagChip, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -60,7 +60,8 @@ export struct ReviewSession {
   @State showIntervals: boolean = true;
   // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
   @State sourceOpen: boolean = false;
-  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
+    AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   onClose: () => void = () => {
   };
   onOpen: (path: string, line: number) => void = () => {
@@ -169,49 +170,39 @@ export struct ReviewSession {
         .padding({ left: Spacing.s2, right: Spacing.s2 })
       // Source and Focus sit in the bar with their names, as in the prototype.
       if (this.hasSource()) {
-        Button({ type: ButtonType.Normal }) {
-          Row({ space: 6 }) {
-            InkIcon({
-              path: IconPaths.link,
-              color: this.sourceOpen ? this.c().onAccentContainer : this.c().onSurface,
-              iconSize: 16
-            })
-            Text($r('app.string.study_source'))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.sourceOpen ? this.c().onAccentContainer : this.c().onSurface)
+        // A toggle with its name: selected while the source shows beside the card.
+        InkTagChip({
+          label: $r('app.string.study_source'),
+          selected: this.sourceOpen,
+          controlId: 'studySourceButton',
+          onTap: () => {
+            this.sourceOpen = !this.sourceOpen;
           }
-        }
-        .height(Size.hitTarget)
-        .padding({ left: Spacing.s3, right: Spacing.s3 })
-        .borderRadius(Radius.m)
-        .backgroundColor(this.sourceOpen ? this.c().accentContainer : Color.Transparent)
-        .accessibilitySelected(this.sourceOpen)
-        .onClick(() => {
-          this.sourceOpen = !this.sourceOpen;
         })
-        .id('studySourceButton')
       }
-      Button($r('app.string.timer_focus'), { type: ButtonType.Normal })
-        .height(Size.hitTarget)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => FocusMode.toggle())
-        .id('studyFocusBar')
-      this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
-        'studyUndo', () => this.model.undo())
+      if (FocusMode.offered()) {
+        InkButton({
+          label: $r('app.string.timer_focus'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'studyFocusBar',
+          onTap: () => FocusMode.toggle()
+        })
+      }
+      // Flow 6 F5 (Ali, 26 Nov 2026): on a phone Undo is the first row of More, not in the bar.
+      if (this.breakpoint !== Breakpoints.SM) {
+        this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
+          'studyUndo', () => this.model.undo())
+      }
       this.iconButton(IconPaths.rename, $r('app.string.study_edit_card'), this.model.card !== undefined, 'studyEdit',
         () => this.open())
-      Button({ type: ButtonType.Circle }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .enabled(this.model.card !== undefined)
-      .accessibilityText($r('app.string.study_more'))
-      .bindMenu(this.moreMenu(), inkMenu())
-      .id('studyMore')
+      InkToolbarButton({
+        icon: IconPaths.more,
+        label: $r('app.string.study_more'),
+        available: this.model.card !== undefined,
+        controlId: 'studyMore',
+        hasMenu: true,
+        menu: (): void => this.moreMenu()
+      })
     }
     .width('100%')
     .height(60)
@@ -221,6 +212,12 @@ export struct ReviewSession {
   @Builder
   moreMenu() {
     Menu() {
+      if (this.breakpoint === Breakpoints.SM) {
+        MenuItem({ content: $r('app.string.study_undo') })
+          .enabled(this.model.done > 0 && !this.model.request.practice)
+          .onClick(() => this.model.undo())
+          .id('studyUndo')
+      }
       if (!this.model.request.practice) {
         MenuItem({ content: $r('app.string.study_bury') }).onClick(() => this.model.bury())
         MenuItem({ content: $r('app.string.study_suspend') })
@@ -233,9 +230,11 @@ export struct ReviewSession {
           .onClick(() => this.model.updateFromSource())
           .id('studyUpdateSource')
       }
-      MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
-        .onClick(() => FocusMode.toggle())
-        .id('studyFocus')
+      if (FocusMode.offered()) {
+        MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
+          .onClick(() => FocusMode.toggle())
+          .id('studyFocus')
+      }
       MenuItemGroup() {
         MenuItem({ content: $r('app.string.study_show_scratch') })
           .selectIcon(true)
@@ -257,16 +256,15 @@ export struct ReviewSession {
 
   @Builder
   iconButton(icon: string, label: Resource, enabled: boolean, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle }) {
-      InkIcon({ path: icon, color: enabled ? this.c().onSurface : this.c().outlineStrong })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .enabled(enabled)
-    .accessibilityText(label)
-    .onClick(action)
-    .id(id)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      // Phase 5 RTL: Undo points the other way in right to left.
+      directional: icon === IconPaths.undo,
+      available: enabled,
+      controlId: id,
+      onTap: action
+    })
   }
 
   /**
@@ -402,7 +400,7 @@ export struct ReviewSession {
     .padding(edges(26, 26, Spacing.s4, 22))
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: 22 })
-    .shadow({ radius: 22, color: '#14102022', offsetY: 18 })
+    .shadow(inkPanelShadow(false, 22))
     .onClick(() => this.flip())
     .accessibilityText($r('app.string.study_turn'))
     .id('studyCard')
@@ -446,11 +444,11 @@ export struct ReviewSession {
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
           .hitTestBehavior(HitTestMode.Transparent)
-        Button($r('app.string.study_clear'), { type: ButtonType.Normal })
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.scratch.clear())
+        InkButton({
+          label: $r('app.string.study_clear'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.scratch.clear()
+        })
       }
       .width('100%')
       .padding({ left: Spacing.s4, right: Spacing.s1 })
@@ -464,17 +462,15 @@ export struct ReviewSession {
 
   @Builder
   ratingRow() {
-    if (!this.model.flipped && !this.model.request.practice) {
-      Button($r('app.string.study_show_answer'), { type: ButtonType.Normal })
-        .height(58)
-        .padding(edges(44, 44, 0, 0))
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .borderRadius(Radius.l)
-        .onClick(() => this.flip())
-        .id('studyFlip')
+    // Flow 6 F4 (Ali, 26 Nov 2026): practice too turns the card first (Show answer), then Wrong / Right with no
+    // intervals (nothing is saved).
+    if (!this.model.flipped) {
+      InkButton({
+        label: $r('app.string.study_show_answer'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'studyFlip',
+        onTap: () => this.flip()
+      })
     } else {
       Row({ space: 10 }) {
         ForEach(this.model.ratings(), (r: number) => {
@@ -485,28 +481,21 @@ export struct ReviewSession {
     }
   }
 
+  /**
+   * A rating: the Review buttons element (InkReviewButton). Good, or Right with two buttons, is the
+   * main one in the accent; the others are raised with their edge. The interval shows under the
+   * word when Show intervals is on; the screen reader hears both.
+   */
   @Builder
   ratingButton(rating: number) {
-    Column() {
-      Text(ratingName(rating, this.model.twoButtons()))
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.headline)
-        .fontColor(StudyColors.rating(rating))
-      if (this.intervalOf(rating).length > 0) {
-        Text(this.intervalOf(rating))
-          .fontSize(TypeSize.caption)
-          .fontColor(withAlpha(StudyColors.rating(rating), 0.8))
-      }
-    }
-    .layoutWeight(1)
-    .constraintSize({ minHeight: this.model.twoButtons() ? 64 : 60 })
-    .justifyContent(FlexAlign.Center)
-    .padding({ top: Spacing.s2, bottom: Spacing.s2 })
-    .backgroundColor(withAlpha(StudyColors.rating(rating), 0.14))
-    .border({ width: 1, color: withAlpha(StudyColors.rating(rating), 0.45), radius: this.model.twoButtons() ? 18 : Radius.l })
-    .onClick(() => this.rate(rating))
-    .accessibilityGroup(true)
-    .id(`studyRate${rating}`)
+    InkReviewButton({
+      label: ratingName(rating, this.model.twoButtons()),
+      interval: this.intervalOf(rating),
+      main: rating === 3,
+      controlId: `studyRate${rating}`,
+      onRate: () => this.rate(rating)
+    })
+      .layoutWeight(1)
   }
 
   private intervalOf(rating: number): string {
@@ -571,43 +560,33 @@ export struct ReviewSession {
           .borderRadius(Radius.l)
         }
         Row({ space: Spacing.s3 }) {
-          Button() {
-            Row({ space: 6 }) {
-              InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 16 })
-              Text($r('app.string.study_more_new')).fontSize(TypeSize.body).fontColor(this.c().onSurface).maxLines(2)
-            }
-          }
-          .type(ButtonType.Normal)
-          .layoutWeight(1)
-          .height(50)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: 14 })
-          .enabled(!this.model.request.practice)
-          .opacity(this.model.request.practice ? 0.5 : 1)
-          .onClick(() => this.model.studyMoreNew())
-          .id('studyMoreNew')
-          Button($r('app.string.study_done'), { type: ButtonType.Normal })
+          InkButton({
+            label: $r('app.string.study_more_new'),
+            variant: InkButtonVariant.SECONDARY,
+            available: !this.model.request.practice,
+            fill: true,
+            controlId: 'studyMoreNew',
+            onTap: () => this.model.studyMoreNew()
+          })
             .layoutWeight(1)
-            .height(50)
-            .fontColor(this.c().onAccent)
-            .fontWeight(FontWeights.headline)
-            .backgroundColor(this.c().accent)
-            .borderRadius(14)
-            .onClick(() => this.onClose())
-            .id('studyDone')
+          InkButton({
+            label: $r('app.string.study_done'),
+            variant: InkButtonVariant.PRIMARY,
+            fill: true,
+            controlId: 'studyDone',
+            onTap: () => this.onClose()
+          })
+            .layoutWeight(1)
         }
         .width('100%')
         if (this.model.tally.missedCards.length > 0) {
-          Button(plural(getContext(this), $r('app.plural.study_review_missed'), this.model.tally.missedCards.length),
-            { type: ButtonType.Normal })
-            .height(Size.hitTarget)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
+          InkButton({
+            label: plural(getContext(this), $r('app.plural.study_review_missed'), this.model.tally.missedCards.length),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'studyMissed',
+            onTap: () => this.onMissed(this.model.tally.missedCards)
+          })
             .alignSelf(ItemAlign.Center)
-            .onClick(() => this.onMissed(this.model.tally.missedCards))
-            .id('studyMissed')
         }
       }
       .width('100%')
@@ -616,13 +595,13 @@ export struct ReviewSession {
       .alignItems(HorizontalAlign.Start)
       .backgroundColor(this.c().surfaceRaised)
       .borderRadius(Radius.xl)
-      .shadow({ radius: 24, color: '#2E000000', offsetY: 8 })
+      .shadow(inkPanelShadow(false, 24))
       .id('studySummary')
     }
     .layoutWeight(1)
     .width('100%')
     .padding(Spacing.s8)
-    .backgroundColor('#2E000000')
+    .backgroundColor(this.c().scrim)
     .align(Alignment.Center)
   }
 
@@ -649,7 +628,7 @@ export struct ReviewSession {
   }
 
   private rate(rating: number): void {
-    if (!this.model.flipped && !this.model.request.practice) {
+    if (!this.model.flipped) {
       this.flip();
       return;
     }

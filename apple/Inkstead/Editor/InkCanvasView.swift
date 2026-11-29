@@ -34,6 +34,8 @@ protocol InkCanvasDelegate: AnyObject {
     /// A scroll is heading for page `id`, which becomes live when it rests:
     /// the delegate may read it ahead.
     func canvasPrefetchFlowPage(_ id: String)
+    /// The page in view changed while the flow scrolls (the corner chip shows it): the title bar names the same page.
+    func canvasFlowVisiblePage(_ id: String)
     /// A picture of a page in the flow, `size` in pt; `done` on the main thread.
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void)
     /// A double tap on a whiteboard: show everything on it (PAG-13).
@@ -142,6 +144,7 @@ extension InkCanvasDelegate {
     var canvasFlowRightToLeft: Bool { false }
     func canvasOpenFlowPage(_ id: String) {}
     func canvasPrefetchFlowPage(_ id: String) {}
+    func canvasFlowVisiblePage(_ id: String) {}
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {}
 
     func canvasWetStroke(style: InkStyle) -> WetInkStroke {
@@ -168,6 +171,8 @@ enum CanvasMenuAction: String, CaseIterable {
     case cut, copy, paste, delete, duplicate, bringToFront, sendToBack, lock, unlock
     /// A long press on an empty spot inserts there (#194).
     case textBox, image, table
+    /// What one held object offers (e2-hold-*; Ali, 2026-11-26, decision 9).
+    case crop, altText, addLink, editText, addRow, addColumn, check
 
     var title: String {
         switch self {
@@ -183,6 +188,26 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: CanvasL10n.tr("Text box")
         case .image: CanvasL10n.tr("Image")
         case .table: CanvasL10n.tr("Table")
+        case .crop: CanvasL10n.tr("Crop…")
+        case .altText: CanvasL10n.tr("Alt text…")
+        case .addLink: CanvasL10n.tr("Add link…")
+        case .editText: CanvasL10n.tr("Edit text")
+        case .addRow: CanvasL10n.tr("Add row")
+        case .addColumn: CanvasL10n.tr("Add column")
+        case .check: CanvasL10n.tr("Check")
+        }
+    }
+
+    /// The menu for one held object, by its kind (e2-hold-textbox, -table, -checkbox, -sticker, e2-image-placed);
+    /// nil for ink or several things, which keep the whole menu. Cut, Duplicate and Lock stay in the lasso bar.
+    static func forObject(_ kind: InkObjectKind) -> [CanvasMenuAction]? {
+        switch kind {
+        case .image: [.cut, .copy, .duplicate, .crop, .altText, .addLink, .bringToFront, .delete]
+        case .text: [.editText, .copy, .duplicate, .delete]
+        case .table: [.addRow, .addColumn, .copy, .delete]
+        case .checkbox: [.check, .delete]
+        case .sticker: [.copy, .duplicate, .bringToFront, .delete]
+        default: nil
         }
     }
 
@@ -200,6 +225,13 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: "textformat"
         case .image: "photo"
         case .table: "tablecells"
+        case .crop: "crop"
+        case .altText: "text.below.photo"
+        case .addLink: "link"
+        case .editText: "character.cursor.ibeam"
+        case .addRow: "plus"
+        case .addColumn: "plus"
+        case .check: "checkmark.square"
         }
     }
 }
@@ -278,12 +310,18 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowSlotViews: [String: PageSlotView] = [:]
     let flowPageNumber = UILabel()
     var flowNumberHide: DispatchWorkItem?
+    /// The view size the page number was last placed for.
+    var flowNumberPlacement: CGSize = .zero
+    /// The page chip's height when it was last placed: it follows the text size (DS-4).
+    var flowNumberHeight: CGFloat = 0
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false
     /// The app moved the view to a place on the live page (Find, a link,
     /// following): it stays live until the person scrolls.
     var flowKeepsLive = false
+    /// The page in view the delegate last heard of, so it hears of each change once, not per frame.
+    var flowVisiblePageID: String?
     /// The page the page view shows now.
     var livePageID: String?
     /// The last picture of the page that was live, until the core's picture
@@ -1016,6 +1054,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             return
         }
         let maxY = max(-scrollView.contentInset.top, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
+        // The box is on the live page: when the scroll rests, the page the view is on must not become live, or its
+        // load ends the typing and drops the new empty box (Duo cover: the keyboard leaves room for the next page's
+        // top, batch 3).
+        flowKeepsLive = true
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(max(-scrollView.contentInset.top, y), maxY)), animated: true)
     }
 
@@ -1152,7 +1194,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var replayHidden: Set<String> = []
     private var replayLooks: [String: InkItemReplay] = [:]
     private var audioMarkIDs: [String] = []
-    var audioAccent: UIColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 1)
+    var audioAccent: UIColor = UIColor(Tokens.Theme.light.colors.accent)
 
     // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
@@ -1217,7 +1259,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
 
     // Laser (PEN-23): points with their time, on this device only.
-    private var laserPoints: [(point: CGPoint, time: CFTimeInterval)] = []
+    private var laserPoints: [(point: CGPoint, time: CFTimeInterval, touch: Int)] = []
+    /// Counts laser touches, so two touches within the fade aren't joined by a line (the owner's beta, #170).
+    private var laserTouch = 0
     private var laserLink: CADisplayLink?
 
     // Hover (PEN-06).
@@ -1259,7 +1303,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func setUp() {
         // Multiple touches, so a resting palm never blocks the pencil (PEN-04).
         isMultipleTouchEnabled = true
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.08
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 4)
@@ -1286,19 +1330,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         audioMarksLayer.lineDashPattern = [1.5, 3]
         audioMarksLayer.lineCap = .round
         // The yellow highlighter of the design tokens (ink.hlYellow, #FFE14D).
-        searchLayer.fillColor = UIColor(red: 1, green: 0.882, blue: 0.302, alpha: 0.35).cgColor
-        searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor
+        searchLayer.fillColor = UIColor(Tokens.Ink.hlYellow).withAlphaComponent(0.35).cgColor
+        searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor // ink-content: the edge of a found word's highlighter mark on the page
         searchLayer.lineWidth = 1.5
-        currentSearchLayer.fillColor = UIColor(red: 1, green: 0.847, blue: 0.302, alpha: 0.4).cgColor
+        currentSearchLayer.fillColor = UIColor(red: 1, green: 0.847, blue: 0.302, alpha: 0.4).cgColor // ink-content: the current match's warmer highlighter mark on the page
         currentSearchLayer.lineWidth = 2
         cardMarksLayer.fillColor = UIColor.systemBackground.withAlphaComponent(0.9).cgColor
-        cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor
+        cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor // ink-content: the study card marks drawn on the page, one color on every page
         cardMarksLayer.lineWidth = 1.2
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
         // The fill's brush width at the pen tip (flow 12, fill A1).
         fillRingLayer.fillColor = nil
-        fillRingLayer.strokeColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.9).cgColor
+        fillRingLayer.strokeColor = UIColor(Tokens.Theme.light.colors.accent).withAlphaComponent(0.9).cgColor
         fillRingLayer.lineWidth = 1.2
         fillRingLayer.lineDashPattern = [4, 4]
         previewLayer.fillColor = nil
@@ -1310,9 +1354,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         selectionBoxLayer.lineWidth = 1.5
         guidesLayer.fillColor = nil
         guidesLayer.lineWidth = 1
-        guidesLayer.strokeColor = UIColor.systemPink.cgColor
+        guidesLayer.strokeColor = UIColor.systemPink.cgColor // ink-content: the alignment guides on the page, magenta as drawing apps show them
         cursorLayer.fillColor = nil
         cursorLayer.lineWidth = 1
+        // ink-content-begin: the ruler lies on the page as a real ruler, the same on every page
         rulerLayer.fillColor = UIColor(white: 0.97, alpha: 0.82).cgColor
         rulerLayer.strokeColor = UIColor(white: 0.45, alpha: 0.9).cgColor
         rulerLayer.lineWidth = 1
@@ -1321,6 +1366,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         rulerLayer.shadowOffset = CGSize(width: 0, height: 2)
         rulerTicksLayer.fillColor = nil
         rulerTicksLayer.strokeColor = UIColor(white: 0.2, alpha: 0.9).cgColor
+        // ink-content-end
         rulerTicksLayer.lineWidth = 0.6
         mirrorLayer.fillColor = nil
         mirrorLayer.lineDashPattern = [8, 6]
@@ -1443,14 +1489,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let dot = CAShapeLayer()
             dot.path = UIBezierPath(ovalIn: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10)).cgPath
             dot.fillColor = color.cgColor
-            dot.strokeColor = UIColor.white.cgColor
+            dot.strokeColor = PeerColor.words(on: color).cgColor
             dot.lineWidth = 1.5
             peersLayer.addSublayer(dot)
             let label = CATextLayer()
             label.string = peer.name
             label.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
             label.fontSize = 11
-            label.foregroundColor = UIColor.white.cgColor
+            label.foregroundColor = PeerColor.words(on: color).cgColor
             label.backgroundColor = color.cgColor
             label.cornerRadius = 3
             label.alignmentMode = .center
@@ -1728,7 +1774,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The stroke count and handwriting. Read when VoiceOver next reaches
     /// the page; no notification.
     private func updateAccessibilityValue() {
-        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        // Settings › Accessibility › Read recognized handwriting aloud (flow 8, UI-20).
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText,
+                                                                  readsHandwriting: AppSettings.shared.readHandwriting)
     }
 
     /// The text boxes', images' and other objects' elements, made again only when the objects, the
@@ -2154,10 +2202,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             var t = CGAffineTransform(translationX: box.maxX - size - 2, y: box.minY + 2).scaledBy(x: size / 24, y: size / 24)
             guard let path = icon.copy(using: &t) else { continue }
             ctx.saveGState()
-            ctx.setFillColor(UIColor(white: 1, alpha: 0.85).cgColor)
+            ctx.setFillColor(UIColor(white: 1, alpha: 0.85).cgColor) // ink-content: the lock badge drawn on a locked item on the page
             ctx.fillEllipse(in: CGRect(x: box.maxX - size - 4, y: box.minY, width: size + 4, height: size + 4))
             ctx.addPath(path)
-            ctx.setStrokeColor(UIColor(white: 0.3, alpha: 1).cgColor)
+            ctx.setStrokeColor(UIColor(white: 0.3, alpha: 1).cgColor) // ink-content: the lock badge drawn on a locked item on the page
             ctx.setLineWidth(1.4)
             ctx.strokePath()
             ctx.restoreGState()
@@ -2224,7 +2272,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             text.string = event.time.isEmpty ? event.title : "\(event.time)  \(event.title)"
             text.fontSize = min(9, max(6, event.rect.height - 3))
             text.font = UIFont.systemFont(ofSize: 9, weight: .medium)
-            text.foregroundColor = UIColor(white: 0.15, alpha: 1).cgColor
+            text.foregroundColor = UIColor(white: 0.15, alpha: 1).cgColor // ink-content: a calendar event printed on the planner page
             text.contentsScale = 4
             text.truncationMode = .end
             text.alignmentMode = AppSettings.shared.isRightToLeft ? .right : .left
@@ -2328,13 +2376,23 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         updateTouchRules()
         var stroke: UITouch?
+        // Two fingers: neither draws (they landed together, or the second took the first one's stroke back).
+        var twoFingers = touches.filter { $0.type == .direct }.count >= 2
         // The pen first, so a finger in the same event lands while it writes.
         // A secondary click (right button) draws nothing (#197).
         let secondary = event.map { !$0.buttonMask.isEmpty && $0.buttonMask != .primary } ?? false
         for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil })
         where !(touch.type == .indirectPointer && secondary) {
+            // A second finger just after a finger's stroke began: the two scroll or pinch, so the stroke goes, ink
+            // and all, before the pan takes the touches.
+            if let first = activeTouch, first !== touch,
+               Self.secondFingerCancelsStroke(strokeIsFinger: first.type == .direct, landingIsFinger: touch.type == .direct,
+                                              sinceStroke: touch.timestamp - startTime) {
+                cancelInput()
+                twoFingers = true
+            }
             let wasHeld = touchState.isHeld
-            if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil {
+            if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil, !(twoFingers && touch.type == .direct) {
                 stroke = touch
             }
             // A finger landing while the pen writes, or one resting when it lands.
@@ -2346,10 +2404,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if touch.type == .pencil {
             delegate.canvasDidSeePencil()
-            // The pen wins over a scroll that just started (PEN-04).
-            if let pan = canvas?.scrollView.panGestureRecognizer, pan.state == .began || pan.state == .changed {
-                pan.isEnabled = false
-                pan.isEnabled = true
+            // The fingers scroll: the pen leaves the scroll going and draws nothing (it was stopping the scroll and
+            // writing, PEN-04, which Ali met as "it touches the page" while scrolling).
+            if !Self.penWrites(scrolling: fingersScroll) {
+                super.touchesBegan(touches, with: event)
+                return
             }
         }
         activeTouch = touch
@@ -2437,9 +2496,48 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     /// A finger became the held finger: it landed while the pen writes, or
-    /// rested still when the pen landed.
+    /// rested still when the pen landed. Only a pen's stroke has a held finger:
+    /// next to a finger's own stroke (finger drawing on) a second finger is the
+    /// two-finger scroll, not "Straight line" (Ali, 2026-11-24; Android does the
+    /// same with !penIsFinger).
     private func noticeRestingFinger(wasHeld: Bool) {
+        guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown,
+                                    scrolling: fingersScroll) else { return }
         if !wasHeld, let at = touchState.model.heldFinger { fingerHeld(above: at) }
+    }
+
+    /// Whether a resting finger may give the stroke its second behavior: not while a finger draws the stroke itself,
+    /// and not while the fingers scroll the page. The touch model calls a finger resting until it has moved 10 pt, so
+    /// a pen that landed (or grazed the glass) just after a scroll began turned the scrolling finger into a held one:
+    /// "Straight line" showed and the stroke came out straight (Ali: "every time I want to scroll, it says straight
+    /// line and touches the page"; #182).
+    static func allowsHeldFinger(strokeIsFinger: Bool, externalPen: Bool, scrolling: Bool = false) -> Bool {
+        !scrolling && (externalPen || !strokeIsFinger)
+    }
+
+    /// Whether the scroll view's pan is under way (it has begun and not ended).
+    static func scrollUnderway(_ state: UIGestureRecognizer.State) -> Bool {
+        state == .began || state == .changed
+    }
+
+    /// A pen that lands while the fingers scroll leaves the scroll going and draws nothing until it lifts: the
+    /// hand holding the pen grazes the glass while it scrolls (Ali, #182). Before, the pen stopped the scroll and drew.
+    static func penWrites(scrolling: Bool) -> Bool {
+        !scrolling
+    }
+
+    /// With finger drawing on, a second finger that lands within this time of the first finger's stroke makes the two
+    /// a scroll or pinch: the first finger's ink is taken back, so no mark is left (as note apps do).
+    static let secondFingerWindow: TimeInterval = 0.25
+
+    /// Whether a finger landing now takes back the finger stroke that began `sinceStroke` seconds ago.
+    static func secondFingerCancelsStroke(strokeIsFinger: Bool, landingIsFinger: Bool, sinceStroke: TimeInterval) -> Bool {
+        strokeIsFinger && landingIsFinger && sinceStroke < secondFingerWindow
+    }
+
+    /// The scroll view's pan is under way.
+    private var fingersScroll: Bool {
+        canvas.map { Self.scrollUnderway($0.scrollView.panGestureRecognizer.state) } ?? false
     }
 
     /// A finger rests while the pen writes: it gives the pen its second
@@ -2451,7 +2549,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         )
         touchState.behavior = behavior
         guard behavior != .nothing else { return }
-        if let canvas {
+        // Settings › Held finger › Show what the pen does.
+        if let canvas, CanvasSettings.shared.fingerChip {
             canvas.showModifierChip(behavior, eraser: delegate.eraserMode, above: canvas.convert(point, from: nil))
         }
         if activeTouch != nil { applyModifierMidStroke(behavior) }
@@ -2474,6 +2573,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else if behavior == .straightLine, straightFrom == nil, fillStroke == nil {
                 straightFrom = max(0, samples.count - 1)
                 holdTimer?.invalidate()
+                holdTimer = nil
             }
         case .erase, .shapePanel:
             gestureBehavior = behavior
@@ -2756,6 +2856,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             gesture = .text
         case .laser:
             gesture = .laser
+            laserTouch += 1
             startLaser()
             addLaserPoint(startPoint)
         case .space:
@@ -3014,6 +3115,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Tape, hotspots, events and the editor's links and checkboxes.
     private func handleTap(at point: CGPoint) -> Bool {
         guard let delegate else { return false }
+        // Tape first: a strip lies over everything under it, live math answers included, so a tap on it reveals or
+        // covers it rather than opening what it hides (the owner's beta, #169).
+        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
+            toggleTape(tape)
+            return true
+        }
         if let answer = liveMathLayer.answer(at: point) {
             // Live math: the answer card or the error card (AUD-21).
             delegate.canvasLiveMathTapped(answer.line, rect: answer.rect)
@@ -3027,11 +3135,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if let event = events.first(where: { $0.rect.contains(point) }) {
             delegate.canvasEventTapped(event)
-            return true
-        }
-        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
-        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
-            toggleTape(tape)
             return true
         }
         return delegate.canvasTap(at: point, hit: hit)
@@ -3215,7 +3318,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func holdElapsed() {
-        guard gesture == .ink, heldShape == nil, let delegate else { return }
+        // Not while a held finger straightens the stroke (PEN-18 with PEN-31): the straight line keeps its 15° snap.
+        guard gesture == .ink, heldShape == nil, straightFrom == nil, let delegate else { return }
         if fillStroke == nil, straightFrom == nil, let picked = delegate.canvasCircleToLasso(style: penStyle, points: samples) {
             circleSelected(picked)
             return
@@ -3436,7 +3540,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The laser's color, a lighter tint on a dark page (Laser T7).
     private var laserColor: CGColor {
-        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
+        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor) // ink-content: the laser's default red when the setting is unreadable
         return LaserLook.tint(color, darkPage: appearance.page.isDarkColor)
     }
 
@@ -3459,7 +3563,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func addLaserPoint(_ point: CGPoint) {
-        laserPoints.append((point, CACurrentMediaTime()))
+        laserPoints.append((point, CACurrentMediaTime(), laserTouch))
     }
 
     @objc private func laserTick() {
@@ -3477,7 +3581,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         let width = 4 / max(zoom, 0.1)
         let showDot = down || now - (laserPoints.last?.time ?? 0) < fade
-        let paths = LaserLook.paths(points: laserPoints.map(\.point), trail: settings.laserTrail, dot: showDot, width: width)
+        let paths = LaserLook.paths(points: laserPoints.map(\.point), touches: laserPoints.map(\.touch),
+                                    trail: settings.laserTrail, dot: showDot, width: width)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         laserLayer.lineWidth = width
@@ -3747,7 +3852,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         label.string = text
         label.fontSize = bold ? 11 : 9
         label.font = UIFont.monospacedDigitSystemFont(ofSize: 9, weight: bold ? .semibold : .regular)
-        label.foregroundColor = UIColor(white: 0.2, alpha: 1).cgColor
+        label.foregroundColor = UIColor(white: 0.2, alpha: 1).cgColor // ink-content: the numbers printed on the ruler, as its ticks
         label.alignmentMode = .center
         label.contentsScale = 4
         label.bounds = CGRect(x: 0, y: 0, width: 60, height: 14)
@@ -4063,6 +4168,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: configuration.sourcePoint)
         let locked = selectionIsLocked
         var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
+        // One object on its own: the menu for its kind.
+        if !locked, selection.strokes.isEmpty, selection.objects.count == 1,
+           let kind = selection.objects.first.flatMap({ objects[$0]?.kind }), let own = CanvasMenuAction.forObject(kind) {
+            actions = own
+        }
         if selection.isEmpty {
             // An empty spot: paste when there is something, or insert there.
             let pasteboard = UIPasteboard.general
@@ -4135,6 +4245,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 /// The canvas scroll view. Finger scrolling and zooming wait whenever the touch
 /// model says so (the pen is down or just lifted, a palm rests or a finger is
 /// held; PEN-04). A finger on the ruler moves the ruler instead.
+extension InkPageView {
+    /// The selection's box in window points, moved, scaled and turned as it is shown; nil without a selection or
+    /// while the page is off a window. For a popover that points at the selection (flow 14, A14-1).
+    var selectionFrameInWindow: CGRect? {
+        guard !selection.isEmpty, !selectionBounds.isNull, window != nil else { return nil }
+        let box = selectionBounds.applying(selectionTransform)
+        return convert(contentLayer.convert(box, to: layer), to: nil)
+    }
+}
+
 final class InkScrollView: UIScrollView {
     weak var pageView: InkPageView?
 
@@ -4360,9 +4480,19 @@ enum LaserLook {
     /// The trail through `points` (empty when the trail is off or too short)
     /// and the dot at the last point, `width` thick.
     static func paths(points: [CGPoint], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
+        paths(points: points, touches: Array(repeating: 0, count: points.count), trail: trail, dot: dot, width: width)
+    }
+
+    /// The same, with each point's touch: one line per touch, so a second touch within the fade starts its own
+    /// trail instead of a line jumping from where the first one ended (#170).
+    static func paths(points: [CGPoint], touches: [Int], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
         let line = CGMutablePath()
         if trail, points.count > 1 {
-            line.addLines(between: points)
+            var start = 0
+            for index in 1...points.count where index == points.count || touches[index] != touches[start] {
+                if index - start > 1 { line.addLines(between: Array(points[start..<index])) }
+                start = index
+            }
         }
         guard dot, let last = points.last else { return (line, nil) }
         let r = width * 1.5

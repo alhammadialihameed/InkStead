@@ -2,6 +2,7 @@
 
 package org.inkstead.app.history
 
+import org.inkstead.inkdesign.InkFilterChip
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,8 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +78,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /** Version history of a note. */
 @Composable
@@ -138,9 +140,7 @@ fun VersionHistoryDialog(
                         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s2),
                     ) {
                         if (!wide && current != null) {
-                            IconButton(onClick = { selected = null }, modifier = Modifier.testTag("historyBack")) {
-                                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = ink.onSurface)
-                            }
+                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), { selected = null }, modifier = Modifier.testTag("historyBack"), tint = ink.onSurface)
                         }
                         Text(
                             stringResource(R.string.history_title),
@@ -148,9 +148,7 @@ fun VersionHistoryDialog(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).padding(horizontal = Spacing.s3),
                         )
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("historyClose")) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("historyClose"), tint = ink.onSurface)
                     }
                     HorizontalDivider(color = ink.outline)
                     when {
@@ -199,7 +197,7 @@ fun VersionHistoryDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.history_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { InkButton(stringResource(android.R.string.ok), { failure = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -378,17 +376,9 @@ private fun Preview(
                     color = ink.onSurfaceMuted,
                 )
             }
-            FilterChip(
-                selected = showsChanges,
-                onClick = { showsChanges = !showsChanges },
-                label = { Text(stringResource(R.string.history_show_changes)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ink.accentContainer, selectedLabelColor = ink.onAccentContainer),
-                modifier = Modifier.testTag("historyShowChanges"),
-            )
+            InkFilterChip(stringResource(R.string.history_show_changes), showsChanges, { showsChanges = it }, modifier = Modifier.testTag("historyShowChanges"))
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("historyMore")) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.testTag("historyMore"), tint = ink.onSurface)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.history_name_version)) },
@@ -400,12 +390,7 @@ private fun Preview(
                     )
                 }
             }
-            Button(
-                onClick = { confirm = true },
-                enabled = !isNewest || version.reason == VersionReason.BEFORE_CHANGE,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("historyRestore"),
-            ) { Text(stringResource(R.string.history_restore_version)) }
+            InkButton(stringResource(R.string.history_restore_version), { confirm = true }, enabled = !isNewest || version.reason == VersionReason.BEFORE_CHANGE, modifier = Modifier.testTag("historyRestore"))
         }
         HorizontalDivider(color = ink.outline)
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -460,12 +445,12 @@ private fun Preview(
                 Text(stringResource(message))
             },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.history_restore), {
                     confirm = false
                     onRestore()
-                }, modifier = Modifier.testTag("confirm")) { Text(stringResource(R.string.history_restore)) }
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = false }, style = InkButtonStyle.Quiet) },
         )
     }
     naming?.let { current ->
@@ -476,22 +461,16 @@ private fun Preview(
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     val hint = if (version.part == VersionPart.Note) R.string.history_name_hint else R.string.history_name_hint_item
                     Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = current,
-                        onValueChange = { naming = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.history_name)) },
-                        modifier = Modifier.testTag("historyNameField"),
-                    )
+                    InkTextField(current, { naming = it }, stringResource(R.string.history_name), modifier = Modifier.testTag("historyNameField"))
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.history_save), {
                     naming = null
                     onName(current)
-                }) { Text(stringResource(R.string.history_save)) }
+                }, style = InkButtonStyle.Quiet)
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { naming = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }

@@ -14,6 +14,8 @@ struct InksteadApp: App {
         MainActor.assumeIsolated { StartupGate.shared.openAfterFirstFrame() }
         // M9: crash reports and safe mode first, before the library opens (PLT-14).
         CrashCenter.shared.start()
+        // ADR 0002: the device's sync keys in the Keychain, registered before any library opens.
+        DeviceKeychain.register()
         Perf.startHangWatch()
         // `-perf.frames`: count hitches and the ink latency (docs/perf/measuring.md).
         MainActor.assumeIsolated { FrameClock.shared.startIfMeasuring() }
@@ -27,10 +29,33 @@ struct InksteadApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
-                // notes, transcripts, cards...); UIKit text views follow it themselves.
-                .aiWritingTools()
+            #if DEBUG
+            // `-design.gallery`: every element of InkDesign in every state, for the snapshot and UI
+            // tests per device class (Phase 3).
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-design.gallery") {
+                // `-design.gallery panels`: the Side panel and the Sidebar on a page of their own.
+                let page = ProcessInfo.processInfo.arguments.dropFirst(index + 1).first
+                if page == "panels" {
+                    InkPanelsGallery()
+                } else if let page, !page.hasPrefix("-") {
+                    // `-design.gallery "Slider|Stepper"`: only those sections, for one UI test.
+                    InkGallery(only: Set(page.split(separator: "|").map(String.init)))
+                } else {
+                    InkGallery()
+                }
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        RootView()
+            // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
+            // notes, transcripts, cards...); UIKit text views follow it themselves.
+            .aiWritingTools()
     }
 }

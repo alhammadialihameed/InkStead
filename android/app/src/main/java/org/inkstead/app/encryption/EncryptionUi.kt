@@ -74,6 +74,10 @@ import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.LockScreen
 import java.util.WeakHashMap
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
+import org.inkstead.inkdesign.InkSwitch
 
 /** One model per repository for the whole process, shared by the screens and auto-lock. */
 object EncryptionModels {
@@ -126,6 +130,7 @@ val LocalEncryption = staticCompositionLocalOf<EncryptionActions?> { null }
 @Composable
 fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val model = actions.model
     LaunchedEffect(model, repository.encryptionRevision, repository.ready, repository.revision) { model.refresh() }
     LaunchedEffect(model.message) {
@@ -136,7 +141,7 @@ fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, sna
             EncryptionMessage.NotebookLocked -> R.string.applock_toast_locked
             EncryptionMessage.LockRemoved -> R.string.applock_toast_removed
         }
-        snackbar.showSnackbar(context.getString(text))
+        snackbar.showSnackbar(uiResources.getString(text))
     }
 }
 
@@ -243,21 +248,27 @@ fun SecureField(
     last: Boolean = false,
     password: Boolean = true,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        enabled = enabled,
-        isError = isError,
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (password) KeyboardType.Password else KeyboardType.Ascii,
+    if (password) {
+        InkPasswordField(
+            value,
+            onValueChange,
+            label,
+            stringResource(R.string.password_show), stringResource(R.string.password_hide),
+            enabled = enabled,
+            isError = isError,
             imeAction = if (last) ImeAction.Done else ImeAction.Next,
-            autoCorrectEnabled = false,
-        ),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
+            fieldModifier = Modifier.testTag(tag),
+        )
+    } else {
+        org.inkstead.inkdesign.InkTextField(
+            value,
+            onValueChange,
+            label,
+            modifier = Modifier.fillMaxWidth().testTag(tag),
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = if (last) ImeAction.Done else ImeAction.Next, autoCorrectEnabled = false),
+        )
+    }
 }
 
 /** The strength bar under a new password, with its label. */
@@ -378,14 +389,9 @@ private fun SheetButtons(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s6),
     ) {
         if (busy) CircularProgressIndicator(Modifier.padding(end = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
-        TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel), color = ink.accent) }
+        InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Quiet, enabled = !busy)
         Spacer(Modifier.size(Spacing.s2))
-        Button(
-            onClick = onPrimary,
-            enabled = enabled && !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag(tag),
-        ) { Text(if (busy) busyLabel else primary) }
+        InkButton(if (busy) busyLabel else primary, onPrimary, enabled = enabled && !busy, modifier = Modifier.testTag(tag))
     }
 }
 
@@ -420,10 +426,9 @@ private fun SetUpSheet(actions: EncryptionActions, fromMenu: Boolean) {
                 .testTag("makeRecoveryCode"),
         ) {
             Text(stringResource(R.string.enc_make_recovery), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Switch(
+            InkSwitch(
                 checked = recovery,
                 onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
         Text(stringResource(R.string.enc_make_recovery_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
@@ -452,6 +457,7 @@ private fun SetUpSheet(actions: EncryptionActions, fromMenu: Boolean) {
 private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var copied by remember { mutableStateOf(false) }
     // Only Done leaves: tapping outside must not lose a code that is never shown again.
     InkDialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
@@ -474,24 +480,27 @@ private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
                 }
                 Spacer(Modifier.height(Spacing.s4))
                 Text(stringResource(R.string.enc_code_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                org.inkstead.app.encryption.HideFromRecentsWhileShown()
                 Row(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s6),
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            DeviceAuth.copy(context, context.getString(R.string.enc_recovery_code), code, sensitive = true)
+                    InkButton(stringResource(if (copied) R.string.ai_copied else R.string.enc_copy), {
+                            DeviceAuth.copy(context, uiResources.getString(R.string.enc_recovery_code), code, sensitive = true)
                             copied = true
-                        },
-                        modifier = Modifier.testTag("recoveryCodeCopy"),
-                    ) { Text(stringResource(if (copied) R.string.ai_copied else R.string.enc_copy)) }
+                        }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("recoveryCodeCopy"))
                     Spacer(Modifier.size(Spacing.s2))
-                    Button(
-                        onClick = onDone,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.testTag("recoveryCodeDone"),
-                    ) { Text(stringResource(R.string.enc_done)) }
+                    InkButton(stringResource(R.string.enc_done), onDone, modifier = Modifier.testTag("recoveryCodeDone"))
+                }
+                if (copied) {
+                    // Y1: Android 13 and later say "Copied" themselves; below that the whole line.
+                    Text(
+                        stringResource(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) R.string.recovery_clipboard_clears else R.string.recovery_copied_clears),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(top = Spacing.s2).testTag("recoveryClipboardNote"),
+                    )
                 }
             }
         }
@@ -549,15 +558,7 @@ private fun UnlockSheet(actions: EncryptionActions) {
                 onUnlock = { actions.launch { if (unlock(password)) password = "" } },
             ) {
                 if (vault != null && BiometricText.offer(model.biometric)) {
-                    OutlinedButton(
-                        onClick = { actions.launch { unlockWithBiometrics(vault) } },
-                        enabled = !model.busy,
-                        modifier = Modifier.padding(top = Spacing.s3).testTag("lockBiometric"),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(Spacing.s2))
-                        Text(stringResource(R.string.enc_biometric_use))
-                    }
+                    InkButton(stringResource(R.string.enc_biometric_use), { actions.launch { unlockWithBiometrics(vault) } }, style = InkButtonStyle.Secondary, enabled = !model.busy, icon = painterResource(R.drawable.ic_fingerprint), modifier = Modifier.padding(top = Spacing.s3).testTag("lockBiometric"))
                 }
                 if (model.biometricInvalidated) {
                     Text(
@@ -573,18 +574,12 @@ private fun UnlockSheet(actions: EncryptionActions) {
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3),
                 ) {
                     if (model.status.hasRecoveryCode) {
-                        TextButton(
-                            onClick = {
+                        InkButton(stringResource(R.string.enc_forgot), {
                                 model.clearProblem()
                                 recovering = true
-                            },
-                            enabled = !model.busy,
-                            modifier = Modifier.testTag("forgotPassword"),
-                        ) { Text(stringResource(R.string.enc_forgot), color = ink.accent) }
+                            }, style = InkButtonStyle.Quiet, enabled = !model.busy, modifier = Modifier.testTag("forgotPassword"))
                     }
-                    TextButton(onClick = model::dismiss, enabled = !model.busy, modifier = Modifier.testTag("lockCancel")) {
-                        Text(stringResource(R.string.cancel), color = ink.accent)
-                    }
+                    InkButton(stringResource(R.string.cancel), model::dismiss, style = InkButtonStyle.Quiet, enabled = !model.busy, modifier = Modifier.testTag("lockCancel"))
                 }
             }
         } else {

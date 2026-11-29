@@ -2,6 +2,8 @@
 
 package org.inkstead.app.a11y
 
+import org.inkstead.app.ui.openSidebar
+import org.inkstead.app.ui.TestWindow
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -51,14 +53,20 @@ class AccessibilityAuditTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    /** A window narrower than a tablet: the app shows the bottom bar there, never the sidebar (#277). */
-    private val phoneWidth get() =
-        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp < 600
 
-    /** The sidebar layout, which the app uses from 840 dp; on a phone emulator these tests have nothing to check. */
+    /**
+     * The sidebar layout, which the app uses from 840 dp: on a phone, or an unfolded foldable (which has the
+     * bottom bar), these tests have nothing to check.
+     */
     private fun tablet() {
-        org.junit.Assume.assumeTrue("the sidebar layout needs a tablet-width window", !phoneWidth)
+        org.junit.Assume.assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
         compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    }
+
+    /** The app as this window shows it: the sidebar or the bottom bar. */
+    private fun frame() {
+        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+        waitForTag("newButton")
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
@@ -128,6 +136,8 @@ class AccessibilityAuditTest {
         tablet()
         waitForTag("library")
         val problems = audit("library").toMutableList()
+        compose.openSidebar()
+        problems += audit("sidebar")
         compose.onNodeWithTag("sidebarSettings").performClick()
         // Settings opens on General, then Accessibility with its TalkBack switches.
         waitForTag("settingsGroup-About")
@@ -140,7 +150,7 @@ class AccessibilityAuditTest {
 
     @Test
     fun notebookEditor() {
-        tablet()
+        frame()
         create("Notebook")
         waitForTag("notebookEditor")
         assertClean(audit("notebook editor"))
@@ -173,11 +183,11 @@ class AccessibilityAuditTest {
             val base = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 2f),
-            ) { InksteadTheme { AppFrame(if (phoneWidth) AppLayout.BottomBar else AppLayout.Sidebar) { version } } }
+            ) { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
         }
         val problems = mutableListOf<String>()
-        // A phone opens on the Notes home (#255); its All notes row shows the library.
-        if (phoneWidth) {
+        // The bottom bar opens on the Notes home (#255); its All notes row shows the library.
+        if (TestWindow.layout == AppLayout.BottomBar) {
             waitForTag("notesHome")
             problems += audit("Notes home at 200 %")
             compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()

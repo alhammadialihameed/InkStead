@@ -2,6 +2,8 @@
 
 package org.inkstead.app.canvas
 
+import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkSlider
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,9 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,9 @@ import org.inkstead.app.ink.LineStyle
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.StubCanvasGeometry
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** What the lasso bar's actions need from the screen besides the canvas. */
 class SelectionActions(
@@ -93,6 +97,15 @@ class SelectionActions(
     val onOcclusion: (() -> Unit)? = null,
     /** "Share as image" (flow 2, Lasso A2): the selected ink as a picture to the share sheet. */
     val onShareImage: (() -> Unit)? = null,
+    /** "Ask" about the selection (AUD-24, `f14_lasso_ask`); null while AI or "Ask about a selection" is off. */
+    val onAsk: (() -> Unit)? = null,
+    /** Ask's card is open: the action is drawn on. */
+    val askOn: Boolean = false,
+    /**
+     * Look up, Translate and Search the web on the selected handwriting (UI-28, f3-m12), read on the device first;
+     * null without strokes.
+     */
+    val onSelectionTool: ((org.inkstead.app.selection.SelectionTool) -> Unit)? = null,
 )
 
 /**
@@ -119,7 +132,16 @@ fun CanvasSelectionBar(
         (if (lockedSkipped > 0) ", " + stringResource(R.string.cv_locked_skipped, lockedSkipped) else "")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
-        if (more) MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
+        // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
+        val phoneMore = org.inkstead.app.ui.currentWidthClass().isCompact
+        if (more && phoneMore) {
+            SelectionMoreSheet(onDismiss = { more = false }) {
+                MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+            }
+        } else if (more) {
+            MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        }
         CvCard(
             modifier = Modifier
                 .testTag("selectionBar")
@@ -147,6 +169,11 @@ fun CanvasSelectionBar(
                         )
                 }
                 val actionButtons: @Composable () -> Unit = {
+                    // `f12_lasso`: Math leads the bar for handwriting; a formula or a graph is edited from the bar.
+                    // Ask leads the bar while AI is on (`f14_lasso_ask`; no "New" badge, S2).
+                    actions.onAsk?.let { LabeledAction(R.drawable.ic_ai, R.string.ai_ask, on = actions.askOn, tag = "selectionAsk", onClick = it) }
+                    actions.onMath?.let { LabeledAction(R.drawable.ic_sigma, R.string.math_math, tag = "selectionMath", onClick = it) }
+                    actions.editMath?.let { (label, edit) -> LabeledAction(R.drawable.ic_sigma, label, tag = "selectionEditMath", onClick = edit) }
                     LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
                     LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
                     LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
@@ -163,6 +190,8 @@ fun CanvasSelectionBar(
                         }
                     }
                     LabeledAction(R.drawable.ic_trash, R.string.delete, tint = ink.danger, tag = "deleteSelection", onClick = actions.onDelete)
+                }
+                val moreButton: @Composable () -> Unit = {
                     LabeledAction(R.drawable.ic_more, R.string.more, on = more, tag = "selectionMore") { more = !more }
                 }
                 if (twoRows) {
@@ -172,11 +201,17 @@ fun CanvasSelectionBar(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         mode()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        ) { actionButtons() }
+                        // On a phone the actions scroll, but More stays in view at the end, so the rest of the
+                        // selection's actions are always one tap away (a formula's "Edit formula" would push it off).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                            ) { actionButtons() }
+                            Spacer(Modifier.width(2.dp))
+                            moreButton()
+                        }
                     }
                 } else {
                     Row(
@@ -189,12 +224,17 @@ fun CanvasSelectionBar(
                         mode()
                         Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
                         actionButtons()
+                        moreButton()
                     }
                 }
             }
         }
     }
 }
+
+/** "14 strokes …" when the selection was strokes alone, "3 items …" when it held objects too. */
+fun selectionCount(context: Context, count: Int, strokes: Boolean, strokesRes: Int, itemsRes: Int): String =
+    context.resources.getQuantityString(if (strokes) strokesRes else itemsRes, count, count)
 
 /** An icon over its name, 58 dp wide at least, as in the prototype. */
 @Composable
@@ -208,17 +248,30 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
             .widthIn(min = 58.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (on) ink.accentContainer else Color.Transparent)
+            // Phase 5 (M3 sizes, 5.1): the fill alone is 1.2:1; the accent edge carries the state (6:1 and more).
+            .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.Button; selected = on }
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
 /** The rest of the selection's actions (flow 2, Lasso A2): two columns of rows 42 dp high. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionMoreSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    org.inkstead.app.design.InkBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("selectionMoreSheet"),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4), contentAlignment = Alignment.TopCenter) { content() }
+    }
+}
+
 @Composable
 private fun MoreActions(
     canvas: CanvasController,
@@ -231,7 +284,17 @@ private fun MoreActions(
     val ink = LocalInkColors.current
     var sub by remember { mutableStateOf<String?>(null) }
     val rows = buildList<Pair<Int, () -> Unit>> {
-        // The prototype's two columns first: Straighten lines, Insert space above, Convert to
+        // What only this selection offers comes first, so it never scrolls out of the menu: Back to handwriting for a
+        // formula read from ink (Formula T6), Edit text for a text box.
+        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
+        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        // UI-28: the handwriting looked up, translated or searched, after the selection's own (as HarmonyOS #890).
+        actions.onSelectionTool?.let { tool ->
+            add(R.string.reader_look_up to { tool(org.inkstead.app.selection.SelectionTool.LookUp) })
+            add(R.string.sel_translate to { tool(org.inkstead.app.selection.SelectionTool.Translate) })
+            add(R.string.sel_search_web to { tool(org.inkstead.app.selection.SelectionTool.SearchWeb) })
+        }
+        // The prototype's two columns next: Straighten lines, Insert space above, Convert to
         // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })
         add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
@@ -244,9 +307,6 @@ private fun MoreActions(
         actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
-        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
-        actions.editMath?.let { (label, edit) -> add(label to edit) }
-        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
             add(R.string.cv_rotate_90 to { canvas.rotateSelection(90f) })
@@ -256,7 +316,6 @@ private fun MoreActions(
         add(R.string.cv_group to { canvas.group() })
         add(R.string.cv_ungroup to { canvas.ungroup() })
         add(R.string.cv_lock to { canvas.setLocked(true) })
-        actions.onMath?.let { add(R.string.math_math to it) }
         add(R.string.cv_reflow to { canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) })
         add(R.string.cv_restyle to { canvas.startRestyle() })
         if (canvas.canRestoreOriginal) add(R.string.cv_restore_original to { canvas.restoreOriginal() })
@@ -326,9 +385,7 @@ private fun Item(label: Int, onClick: () -> Unit) {
 @Composable
 fun BarIcon(icon: Int, label: Int, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    IconButton(onClick = onClick) {
-        Icon(painterResource(icon), contentDescription = stringResource(label), tint = ink.onSurface)
-    }
+    InkIconButton(painterResource(icon), stringResource(label), onClick, tint = ink.onSurface)
 }
 
 /** Strings for the shape kinds of the panel (PEN-19). */
@@ -391,7 +448,7 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
         Column(Modifier.padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_shapes), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(52.dp), modifier = Modifier.heightIn(max = 320.dp)) {
                 items(listOf("auto", "connector")) { kind -> ShapeCell(canvas, state, kind, isNew = false, newLabel) }
@@ -412,7 +469,7 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
                 Text(stringResource(R.string.cv_fill), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 CvSwatch(null, state.shapeFill == null, stringResource(R.string.cv_no_fill)) { canvas.setShapeFill(null) }
                 for (c in FILL_COLORS) {
-                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, c) { canvas.setShapeFill(c) }
+                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setShapeFill(c) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -500,9 +557,7 @@ fun EraserFilterBar(canvas: CanvasController, state: CanvasState, onEraseAll: (E
             CvChip(stringResource(R.string.cv_erase_shapes), f.shapes, { canvas.setEraseFilter(f.copy(shapes = !f.shapes)) })
             CvChip(stringResource(R.string.cv_erase_tape), f.tape, { canvas.setEraseFilter(f.copy(tape = !f.tape)) })
             // With no filter it takes everything the eraser may: Clear page (PEN-10).
-            TextButton(onClick = { onEraseAll(f, canvas.countMatching(f)) }, modifier = Modifier.testTag("eraser.eraseAll")) {
-                Text(stringResource(if (f.isActive) R.string.cv_erase_all_kind else R.string.cv_clear_page))
-            }
+            InkButton(stringResource(if (f.isActive) R.string.cv_erase_all_kind else R.string.cv_clear_page), { onEraseAll(f, canvas.countMatching(f)) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("eraser.eraseAll"))
         }
     }
 }
@@ -513,11 +568,15 @@ fun RestyleBar(canvas: CanvasController, amount: Float) {
     val ink = LocalInkColors.current
     CvCard(modifier = Modifier.widthIn(max = 480.dp).testTag("restyleBar")) {
         Column(Modifier.padding(Spacing.s3)) {
-            Text(stringResource(R.string.cv_restyle_title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-            Slider(value = amount, onValueChange = { canvas.previewRestyle(it) }, valueRange = 0f..1f, modifier = Modifier.fillMaxWidth())
+            InkSlider(
+                label = stringResource(R.string.cv_restyle_title),
+                value = amount,
+                onValue = { canvas.previewRestyle(it) },
+                valueText = "${(amount * 100).roundToInt()} %",
+            )
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = { canvas.cancelRestyle() }) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { canvas.applyRestyle() }) { Text(stringResource(R.string.cv_apply)) }
+                InkButton(stringResource(R.string.cancel), { canvas.cancelRestyle() }, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.cv_apply), { canvas.applyRestyle() }, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -530,15 +589,14 @@ fun TapeBar(canvas: CanvasController, state: CanvasState) {
     CvCard(modifier = Modifier.testTag("tapeBar")) {
         Column(Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, c) { canvas.setPrefs(p.copy(tapeColor = c)) }
+                // TalkBack hears the color's name, not its code.
+                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setPrefs(p.copy(tapeColor = c)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 for (pattern in PenDefaults.tapePatterns) {
                     CvChip(stringResource(tapePatternLabel(pattern)), pattern == p.tapePattern, { canvas.setPrefs(p.copy(tapePattern = pattern)) })
                 }
-                TextButton(onClick = { if (state.openTape.isEmpty()) canvas.openAllTape() else canvas.closeAllTape() }) {
-                    Text(stringResource(if (state.openTape.isEmpty()) R.string.cv_tape_open_all else R.string.cv_tape_close_all))
-                }
+                InkButton(stringResource(if (state.openTape.isEmpty()) R.string.cv_tape_open_all else R.string.cv_tape_close_all), { if (state.openTape.isEmpty()) canvas.openAllTape() else canvas.closeAllTape() }, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -555,19 +613,26 @@ fun tapePatternLabel(pattern: String): Int = when (pattern) {
 
 /** Read mode (PAG-20): a single way back, out of the way of the page. */
 @Composable
-fun ReadModePill(onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ReadModeBar(onEdit: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    // `e2_read` (Ali 2026-11-26, A5): what read mode means, and Edit to write again. The tag stays for the tests.
     CvCard(modifier = modifier.testTag("readModePill"), radius = 999.dp) {
-        TextButton(onClick = onExit) {
-            Icon(painterResource(R.drawable.ic_cv_read), contentDescription = null, tint = ink.onSurface)
-            Text(stringResource(R.string.cv_exit_read_mode), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s1, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_cv_read), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.read_mode_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f, fill = false))
+            InkButton(stringResource(R.string.read_mode_edit), onEdit, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readModeEdit"))
         }
     }
 }
 
 /** The text for a canvas notice, or null when it needs none. */
-fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = when (notice) {
-    CanvasNotice.Copied -> context.getString(R.string.cv_notice_copied)
+fun noticeText(context: Context, notice: CanvasNotice, count: Int, strokes: Boolean = false): String = when (notice) {
+    // Flow 2: what was copied, cut or duplicated, counted (`e2_lasso_*`).
+    CanvasNotice.Copied -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_copied, R.plurals.cv_n_items_copied) else context.getString(R.string.cv_notice_copied)
     CanvasNotice.Pasted -> context.getString(R.string.cv_notice_pasted)
     CanvasNotice.Erased -> context.resources.getQuantityString(R.plurals.cv_notice_erased, count, count)
     CanvasNotice.NothingToErase -> context.getString(R.string.cv_notice_nothing_to_erase)
@@ -584,8 +649,8 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.Scribbled -> context.getString(R.string.cv_notice_scribbled)
     CanvasNotice.ShapesConverted -> context.resources.getQuantityString(R.plurals.cv_notice_shapes_converted, count, count)
     CanvasNotice.NoShape -> context.getString(R.string.cv_notice_no_shape)
-    CanvasNotice.Cut -> context.getString(R.string.cv_notice_cut)
-    CanvasNotice.Duplicated -> context.getString(R.string.cv_notice_duplicated)
+    CanvasNotice.Cut -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_cut, R.plurals.cv_n_items_cut) else context.getString(R.string.cv_notice_cut)
+    CanvasNotice.Duplicated -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_duplicated, R.plurals.cv_n_items_duplicated) else context.getString(R.string.cv_notice_duplicated)
     CanvasNotice.Straightened -> context.getString(R.string.cv_notice_straightened)
     CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)

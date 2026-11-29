@@ -18,17 +18,21 @@ struct SpeechSettingsView: View {
 
     private var library: SpeechLibraryBackend? { store?.backend as? SpeechLibraryBackend }
     private var ramMb: UInt64 { SpeechSettings.deviceRamMb }
+    @Bindable private var audioSettings = AudioSettings.shared
 
     var body: some View {
         List {
             Section {
-                Picker(selection: $settings.recordMode) {
+                InkPicker(selection: $settings.recordMode) {
                     ForEach(VoiceRecordMode.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
                     Text(speech: "Record by")
                 }
-                Toggle(isOn: $settings.liveTranscript) { Text(speech: "Live transcript while recording") }
-                    .accessibilityIdentifier("speech.live")
+                InkToggle(isOn: $settings.liveTranscript) {
+                    SettingLabel(Text(speech: "Live transcript while recording"),
+                                 detail: Text(speech: "Uses more battery; pauses when the battery is low"))
+                }
+                .accessibilityIdentifier("speech.live")
             } header: {
                 Text(speech: "Voice notes")
             } footer: {
@@ -36,18 +40,28 @@ struct SpeechSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.when) {
-                    ForEach(TranscribeWhen.allCases) { Text(verbatim: $0.title).tag($0) }
-                } label: {
-                    Text(speech: "Transcribe")
+                // After a recording: Ask (the default), Always or Never (AUD-01, flow 5 R2); While charging is a
+                // choice of Always.
+                SegmentedSettingRow(title: Text(speech: "After a recording"), identifier: "speech.afterRecording", stacked: true) {
+                    InkSegmentedControl(
+                        Text(speech: "After a recording"),
+                        selection: Binding(get: { audioSettings.afterStop }, set: { SpeechAfterRecording.choose($0) }),
+                        segments: AfterStopChoice.allCases.map { InkSegment($0, Text(verbatim: $0.shortTitle)) }
+                    )
                 }
-                Picker(selection: $settings.language) {
+                if audioSettings.afterStop == .always {
+                    InkToggle(isOn: Binding(get: { settings.when == .charging }, set: { settings.when = $0 ? .charging : .now })) {
+                        Text(speech: "While charging")
+                    }
+                    .accessibilityIdentifier("speech.whileCharging")
+                }
+                InkPicker(selection: $settings.language) {
                     ForEach(SpeechSettings.languages, id: \.self) { Text(verbatim: SpeechSettings.languageName($0)).tag($0) }
                 } label: {
                     Text(speech: "Language")
                 }
-                Toggle(isOn: $settings.translate) { Text(speech: "Translate to English") }
-                Toggle(isOn: $settings.vocabulary) { Text(speech: "Use words from the note") }
+                InkToggle(isOn: $settings.translate) { Text(speech: "Translate to English") }
+                InkToggle(isOn: $settings.vocabulary) { Text(speech: "Use words from the note") }
             } header: {
                 Text(speech: "Transcription")
             } footer: {
@@ -55,8 +69,8 @@ struct SpeechSettingsView: View {
             }
 
             Section {
-                Toggle(isOn: $settings.showsTimes) { Text(speech: "Show the time of every cue") }
-                Picker(selection: $settings.pauseSeconds) {
+                InkToggle(isOn: $settings.showsTimes) { Text(speech: "Show the time of every cue") }
+                InkPicker(selection: $settings.pauseSeconds) {
                     ForEach(SpeechSettings.pauses, id: \.self) { Text(verbatim: SpeechL10n.format("%lld s", $0)).tag($0) }
                 } label: {
                     Text(speech: "New paragraph after a pause of")
@@ -71,7 +85,7 @@ struct SpeechSettingsView: View {
             mathSection
 
             Section {
-                Toggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
+                InkToggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
             } footer: {
                 Text(verbatim: SpeechL10n.format("This device has %@ of memory.", ByteCountFormatter.string(fromByteCount: Int64(ramMb) * 1_048_576, countStyle: .memory)))
             }
@@ -85,33 +99,38 @@ struct SpeechSettingsView: View {
                 poll()
             }
         }
-        .confirmationDialog(
+        .inkAlert(
             Text(speech: "Delete this model?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(SpeechL10n.tr("Delete"), role: .destructive) {
-                if let deleting { delete(deleting) }
-                deleting = nil
-            }
-        } message: {
-            Text(speech: "Recordings stay; you can download the model again.")
-        }
-        .alert(Text(speech: "Speech models"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button(L10n.tr("OK"), role: .cancel) {}
-        } message: {
-            Text(verbatim: message ?? "")
-        }
+            message: Text(speech: "Recordings stay; you can download the model again."),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel) { deleting = nil },
+                // The alert clears `deleting` as it closes, before the action runs: the model is taken here.
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) { [target = deleting] in
+                    if let target { delete(target) }
+                    deleting = nil
+                },
+            ]
+        )
+        .inkAlert(
+            Text(speech: "Speech models"),
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+            message: Text(verbatim: message ?? ""),
+            actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+        )
     }
 
     // MARK: Models
 
     private var modelSection: some View {
         Section {
-            modelRow(
-                id: "system", title: SpeechL10n.tr("Apple on-device recognizer"),
-                detail: SpeechL10n.tr("No download. Fewer languages and no word confidence."), installed: true, model: nil
-            )
+            // A5-3: the system recognizer is a real engine on Apple; Own API key waits for the core (SpeechEngine).
+            if SpeechEngine.shown.contains(.system) {
+                modelRow(
+                    id: "system", title: SpeechL10n.tr("Apple on-device recognizer"),
+                    detail: SpeechL10n.tr("No download. Fewer languages and no word confidence."), installed: true, model: nil
+                )
+            }
             ForEach(models) { model in
                 modelRow(id: model.id, title: tierTitle(model), detail: detail(model), installed: model.installed, model: model)
             }
@@ -126,7 +145,7 @@ struct SpeechSettingsView: View {
 
     private var speakerSection: some View {
         Section {
-            Toggle(isOn: $settings.speakers) { Text(speech: "Identify speakers") }
+            InkToggle(isOn: $settings.speakers) { Text(speech: "Identify speakers") }
                 .disabled(!speakerModels.contains { $0.installed })
                 .accessibilityIdentifier("speech.speakers")
             ForEach(speakerModels) { model in
@@ -177,17 +196,11 @@ struct SpeechSettingsView: View {
             }
             Spacer(minLength: 0)
             if downloads[model.id] != nil {
-                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
             } else if model.installed {
-                Button(role: .destructive) { deleteMath(model) } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(speech: "Delete model"))
+                InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteMath(model) }
             } else {
-                Button(SpeechL10n.tr("Download")) { downloadMath(model) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Download"), variant: .quiet) { downloadMath(model) }
                     .disabled(!model.available)
                     .accessibilityIdentifier("speech.mathDownload")
             }
@@ -234,17 +247,11 @@ struct SpeechSettingsView: View {
             }
             Spacer(minLength: 0)
             if downloads[model.id] != nil {
-                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
             } else if model.installed {
-                Button(role: .destructive) { deleteSpeaker(model) } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(speech: "Delete model"))
+                InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteSpeaker(model) }
             } else {
-                Button(SpeechL10n.tr("Download")) { downloadSpeaker(model) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Download"), variant: .quiet) { downloadSpeaker(model) }
                     .disabled(!model.available)
                     .accessibilityIdentifier("speech.speakerDownload")
             }
@@ -295,7 +302,7 @@ struct SpeechSettingsView: View {
     private func modelRow(id: String, title: String, detail: String, installed: Bool, model: InkSpeechModel?) -> some View {
         let chosen = effectiveModel == id
         return HStack(spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 choose(id, model: model)
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -323,22 +330,15 @@ struct SpeechSettingsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(chosen ? .isSelected : [])
             Spacer(minLength: 0)
             if let model {
                 if downloads[id] != nil {
-                    Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: id) }
-                        .buttonStyle(.borderless)
+                    InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: id) }
                 } else if model.installed {
-                    Button(role: .destructive) { deleting = model } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(speech: "Delete model"))
+                    InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleting = model }
                 } else {
-                    Button(SpeechL10n.tr("Download")) { download(model) }
-                        .buttonStyle(.borderless)
+                    InkButton(SpeechL10n.tr("Download"), variant: .quiet) { download(model) }
                         .disabled(!model.fits)
                         .accessibilityIdentifier("speech.download")
                 }
@@ -481,5 +481,28 @@ struct SpeechSettingsView: View {
             }
             monitor.start(queue: DispatchQueue(label: "org.inkstead.speech.network"))
         }
+    }
+}
+
+/// The speech engines Settings › Speech offers (flow 5 `speech-settings`, R7, A5-3): the downloaded Whisper models
+/// and Apple's on-device recognizer, which run today. "Own API key" (audio sent to a provider after you agree) stays
+/// hidden until the core can transcribe through a connection; then `ownKeySupported` turns it on.
+enum SpeechEngine: String, CaseIterable {
+    case model, system, ownKey
+
+    static let ownKeySupported = false
+
+    static var shown: [SpeechEngine] {
+        allCases.filter { $0 != .ownKey || ownKeySupported }
+    }
+}
+
+/// "After a recording" (R2): Ask, Always or Never for the notebook's recordings. Only Always waits for the charger
+/// when While charging is on; Ask and Never leave the queue to run at once, so a Transcribe the user asks for and
+/// voice notes start right away.
+enum SpeechAfterRecording {
+    static func choose(_ choice: AfterStopChoice, audio: AudioSettings = .shared, speech: SpeechSettings = .shared) {
+        audio.afterStop = choice
+        if choice != .always || speech.when == .manual { speech.when = .now }
     }
 }
