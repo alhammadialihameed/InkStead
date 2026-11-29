@@ -2,6 +2,7 @@
 
 // The flow 8 owner-kept rows on HarmonyOS (docs/release/owner-kept-rows.md), each opened in Settings, used once, and
 // checked: PDF and ePub (text size for new books, page turn, the page strip, the scan question, the two-finger tap),
+// Markdown (Write dates as: Plain date),
 // Accessibility (Increase contrast, Colors for color blindness, Read recognized handwriting aloud), Appearance (Sunset
 // to sunrise), Privacy (What leaves this device) and Backup (Export the whole library). Each test sets back what it
 // changed. A device test: tools/gate/run-harmony.sh, under "Before release".
@@ -93,6 +94,21 @@ export default function ownerRowsSettingsTest() {
       await flip(driver, 'settingsColorBlind');
       await flip(driver, 'settingsReadHandwriting');
       await flip(driver, 'settingsReadHandwriting');
+    });
+
+    it('datesCanBeWrittenAsPlainDates', 0, async () => {
+      await openGroup(driver, 'markdown');
+      // Write dates as: the choice now, Plain date, then the choice again.
+      let was = 'emoji';
+      for (const v of ['emoji', 'dataview', 'plain']) {
+        if (await (await row(driver, `knSetting-tasks.syntax-${v}`)).isSelected()) {
+          was = v;
+        }
+      }
+      await (await row(driver, 'knSetting-tasks.syntax-plain')).click();
+      await driver.delayMs(300);
+      expect(await (await row(driver, 'knSetting-tasks.syntax-plain')).isSelected()).assertTrue();
+      await (await row(driver, `knSetting-tasks.syntax-${was}`)).click();
     });
 
     it('eyeComfortCanFollowTheSun', 0, async () => {

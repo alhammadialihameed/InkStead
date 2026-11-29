@@ -139,6 +139,10 @@
     {
       "name": "okr_page_turn_pages",
       "value": "صفحة بصفحة"
+    },
+    {
+      "name": "okr_dates_plain",
+      "value": "تاريخ عادي"
     }
   ]
 }

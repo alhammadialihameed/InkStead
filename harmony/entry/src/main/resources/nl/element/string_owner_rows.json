@@ -139,6 +139,10 @@
     {
       "name": "okr_page_turn_pages",
       "value": "Pagina voor pagina"
+    },
+    {
+      "name": "okr_dates_plain",
+      "value": "Gewone datum"
     }
   ]
 }

@@ -117,11 +117,13 @@ import foldTest from './Fold.test';
 import documentPrefsTest from './DocumentPrefs.test';
 import contrastTest from './Contrast.test';
 import sunTimesTest from './SunTimes.test';
+import plainDateTest from './PlainDate.test';
 
 export default function testsuite() {
   documentPrefsTest();
   contrastTest();
   sunTimesTest();
+  plainDateTest();
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();

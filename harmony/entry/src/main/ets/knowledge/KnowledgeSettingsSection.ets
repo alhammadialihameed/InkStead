@@ -19,6 +19,8 @@ import {
 } from './KnowledgeSettings';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkSelection, InkSwitch, InkTextField } from 'inkdesign';
+import { PLAIN_DATES } from '../tasks/PlainDate';
+import { LengthMetrics } from '@kit.ArkUI';
 
 /** One row of the section: a switch, a text field, a number field or a two-way choice. */
 class SettingRow {
@@ -28,8 +30,11 @@ class SettingRow {
   fallback: string;
   choiceA: string = '';
   choiceB: string = '';
+  /** A third choice, '' for a two-way one. */
+  choiceC: string = '';
   labelA: Resource;
   labelB: Resource;
+  labelC: Resource;
 
   constructor(key: string, label: Resource, kind: string, fallback: string) {
     this.key = key;
@@ -38,6 +43,12 @@ class SettingRow {
     this.fallback = fallback;
     this.labelA = label;
     this.labelB = label;
+    this.labelC = label;
+  }
+
+  /** The words of the choice `value`. */
+  labelOf(value: string): Resource {
+    return value === this.choiceA ? this.labelA : value === this.choiceB ? this.labelB : this.labelC;
   }
 
   static choice(key: string, label: Resource, a: string, labelA: Resource, b: string, labelB: Resource): SettingRow {
@@ -47,6 +58,13 @@ class SettingRow {
     row.labelA = labelA;
     row.labelB = labelB;
     return row;
+  }
+
+  /** A choice with a third value (Write dates as: Tasks plugin, Dataview, Plain date). */
+  withThird(c: string, labelC: Resource): SettingRow {
+    this.choiceC = c;
+    this.labelC = labelC;
+    return this;
   }
 }
 
@@ -81,7 +99,9 @@ function groups(): SettingGroup[] {
     ]),
     new SettingGroup($r('app.string.kn_set_tasks'), [
       SettingRow.choice(KnowledgeKeys.TASKS_SYNTAX, $r('app.string.kn_set_task_syntax'),
-        'emoji', $r('app.string.kn_set_syntax_emoji'), 'dataview', $r('app.string.kn_set_syntax_dataview')),
+        'emoji', $r('app.string.kn_set_syntax_emoji'), 'dataview', $r('app.string.kn_set_syntax_dataview'))
+        // Flow 8 (8:pick-dates): a typed date written as plain text.
+        .withThird(PLAIN_DATES, $r('app.string.okr_dates_plain')),
       new SettingRow(KnowledgeKeys.TASKS_REMINDER_TIME, $r('app.string.kn_set_reminder_time'), 'text',
         KnowledgeDefaults.REMINDER_TIME),
       new SettingRow(KnowledgeKeys.TASKS_NATURAL, $r('app.string.kn_set_natural_dates'), 'toggle', 'true'),
@@ -202,6 +222,22 @@ export struct KnowledgeSettingsSection {
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
       .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+    } else if (row.kind === 'choice' && row.choiceC.length > 0) {
+      // Three choices: the name above, the chips under it, wrapping on a narrow screen.
+      Column({ space: Spacing.s2 }) {
+        Text(row.label)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+          this.chip(row, row.choiceA, epoch)
+          this.chip(row, row.choiceB, epoch)
+          this.chip(row, row.choiceC, epoch)
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
     } else if (row.kind === 'choice') {
       Row({ space: Spacing.s2 }) {
         Text(row.label)
@@ -239,7 +275,7 @@ export struct KnowledgeSettingsSection {
 
   @Builder
   chip(row: SettingRow, value: string, epoch: number) {
-    Text(value === row.choiceA ? row.labelA : row.labelB)
+    Text(row.labelOf(value))
       .fontSize(TypeSize.subhead)
       .fontColor(this.textOf(row, epoch) === value ? this.c().onAccentContainer : this.c().onSurface)
       .backgroundColor(this.textOf(row, epoch) === value ? this.c().accentContainer : this.c().surfaceSunken)
@@ -252,6 +288,7 @@ export struct KnowledgeSettingsSection {
         this.setText(row, value);
         this.epoch++;
       })
+      .id(`knSetting-${row.key}-${value}`)
   }
 
   private ability(): common.UIAbilityContext {
