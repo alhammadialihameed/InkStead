@@ -302,10 +302,11 @@ private fun ViewBody(markdown: String, state: NoteViewsState, onOpenSource: (Vie
     val lines = remember(markdown) { viewLines(markdown) }
     val sources = state.sources
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     lines.forEach { line ->
         // The numbers this line cites (flow 14), at its end; a tap opens the page or the moment.
         val refs = sources.lines[line.at].orEmpty().mapNotNull { n ->
-            sources.ref(n)?.let { r -> InkSource(n.toString(), context.getString(R.string.ai_source_n, n) + ", " + r.title) { onOpenSource(r) } }
+            sources.ref(n)?.let { r -> InkSource(n.toString(), uiResources.getString(R.string.ai_source_n, n) + ", " + r.title) { onOpenSource(r) } }
         }
         val drawn = @Composable { m: Modifier ->
             when (line) {

@@ -50,7 +50,8 @@ object PlayerReaders {
         val flow: Flow<AudioPlayer.State?> = remember(stepMs) {
             if (!throttle) AudioPlayer.state else AudioPlayer.state.map { s -> s?.let { cut(it, stepMs) } }.distinctUntilChanged()
         }
-        return flow.collectAsState(AudioPlayer.state.value?.let { if (throttle) cut(it, stepMs) else it })
+        val initial = remember(stepMs) { AudioPlayer.state.value?.let { if (throttle) cut(it, stepMs) else it } }
+        return flow.collectAsState(initial)
     }
 
     internal fun cut(s: AudioPlayer.State, stepMs: Long): AudioPlayer.State =
@@ -110,6 +111,7 @@ object AudioPlayer {
      * Loads a recording and seeks to [startMs] (the saved position when null); plays when
      * [play]. A recording already loaded only seeks.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun load(
         context: Context,
         lib: AudioLibrary,
@@ -186,6 +188,7 @@ object AudioPlayer {
      * Skip silence (flow 5): the player finds the silent stretches in the sound it decodes and
      * leaves them out, so a lecture's pauses go by quickly. Positions stay those of the file.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun setSkipSilence(on: Boolean) {
         skipSilence = on
         player?.skipSilenceEnabled = on

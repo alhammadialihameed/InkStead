@@ -389,7 +389,7 @@ private fun DaySeparator(day: LocalDate) {
     val text = when (day) {
         today -> stringResource(R.string.voice_today)
         today.minusDays(1) -> stringResource(R.string.voice_yesterday)
-        else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.getDefault()))
+        else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
     }
     // A rule either side of the day, as in the prototype.
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -415,6 +415,7 @@ private fun MessageRow(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -494,7 +495,7 @@ private fun MessageRow(
                                 val ok = withContext(Dispatchers.IO) {
                                     runCatching { KnowledgeBridge.library(state.repository.library).todoAdd("todo.txt", SpeechLogic.taskText(message)) }.isSuccess
                                 }
-                                show(context.getString(if (ok) R.string.voice_task_added else R.string.toast_action_failed))
+                                show(uiResources.getString(if (ok) R.string.voice_task_added else R.string.toast_action_failed))
                             }
                         },
                     )
@@ -700,7 +701,7 @@ private fun LiveCard(live: LiveTranscript?) {
         }
     }
     val elapsed = recording?.let { (now - it.startedAt).coerceAtLeast(0) } ?: 0L
-    val clock = org.inkstead.app.audio.AudioTime.format(elapsed, org.inkstead.app.audio.AudioTime.wantsArabicDigits(java.util.Locale.getDefault()))
+    val clock = org.inkstead.app.audio.AudioTime.format(elapsed, org.inkstead.app.audio.AudioTime.wantsArabicDigits(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
     val shape = RoundedCornerShape(18.dp)
     val label = stringResource(R.string.voice_live_label)
     Column(
@@ -770,6 +771,7 @@ fun TranscriptWords(cues: List<TranscriptCue>, positionMs: Long?, onSeek: (Long)
 private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val live by VoiceNoteRecorder.live.collectAsState()
     val level by VoiceNoteRecorder.level.collectAsState()
@@ -802,7 +804,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
             startWhenAllowed = false
             if (VoiceNoteRecorder.live.value == null) {
                 VoiceNoteRecorder.start(context, state.lib, state.current, true)?.let {
-                    show(context.getString(if (org.inkstead.app.audio.AudioRecorder.isRecording) R.string.voice_notebook_recording else R.string.toast_action_failed))
+                    show(uiResources.getString(if (org.inkstead.app.audio.AudioRecorder.isRecording) R.string.voice_notebook_recording else R.string.toast_action_failed))
                 }
             }
         } else if (!granted) {
@@ -817,7 +819,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         }
         val failure = VoiceNoteRecorder.start(context, state.lib, state.current, locked)
         if (failure != null) {
-            show(context.getString(if (org.inkstead.app.audio.AudioRecorder.isRecording) R.string.voice_notebook_recording else R.string.toast_action_failed))
+            show(uiResources.getString(if (org.inkstead.app.audio.AudioRecorder.isRecording) R.string.voice_notebook_recording else R.string.toast_action_failed))
             return false
         }
         return true
@@ -832,8 +834,8 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     if (audio != null && s.whenToRun != TranscribeWhen.Manual) SpeechQueue.queue(audio, s.jobOptions(), user = false)
                     scope.launch { state.load() }
                 }
-                VoiceNoteRecorder.Result.TooShort -> show(context.getString(R.string.voice_too_short))
-                is VoiceNoteRecorder.Result.Failed -> show(result.error.message ?: context.getString(R.string.toast_action_failed))
+                VoiceNoteRecorder.Result.TooShort -> show(uiResources.getString(R.string.voice_too_short))
+                is VoiceNoteRecorder.Result.Failed -> show(result.error.message ?: uiResources.getString(R.string.toast_action_failed))
             }
         }
     }
@@ -879,7 +881,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
             ) {
                 Box(Modifier.weight(1f)) {
                     if (recordingHere) {
-                        RecordingBar(live!!, level, onCancel = { VoiceNoteRecorder.cancel(); show(context.getString(R.string.voice_discarded)) })
+                        RecordingBar(live!!, level, onCancel = { VoiceNoteRecorder.cancel(); show(uiResources.getString(R.string.voice_discarded)) })
                     } else {
                         OutlinedTextField(
                             value = text,
@@ -916,15 +918,15 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     mode = settings.recordMode,
                     onStart = ::start,
                     onFinish = ::finish,
-                    onCancel = { VoiceNoteRecorder.cancel(); show(context.getString(R.string.voice_discarded)) },
-                    onLock = { VoiceNoteRecorder.lock(); show(context.getString(R.string.voice_locked_toast)) },
+                    onCancel = { VoiceNoteRecorder.cancel(); show(uiResources.getString(R.string.voice_discarded)) },
+                    onLock = { VoiceNoteRecorder.lock(); show(uiResources.getString(R.string.voice_locked_toast)) },
                 )
             }
         }
         // While held: the Lock pill above the microphone; a tap there locks too.
         if (recordingHere && !locked) {
             Surface(
-                onClick = { VoiceNoteRecorder.lock(); show(context.getString(R.string.voice_locked_toast)) },
+                onClick = { VoiceNoteRecorder.lock(); show(uiResources.getString(R.string.voice_locked_toast)) },
                 shape = RoundedCornerShape(29.dp),
                 color = ink.surfaceRaised,
                 border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
@@ -1144,6 +1146,7 @@ private fun TextDialog(title: String, hint: String?, initial: String, confirm: S
 private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss: () -> Unit, show: (String) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf(message.heading) }
     var notes by remember { mutableStateOf<List<org.inkstead.app.library.LibraryItem>>(emptyList()) }
@@ -1158,7 +1161,7 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
         if (VoicePlayer.state.value?.messageId == message.id) VoicePlayer.stop()
         scope.launch {
             val note = state.io { moveVoiceMessage(state.current, message.id, path, title) }
-            if (note != null) show(context.getString(R.string.voice_moved, note.substringAfterLast('/').removeSuffix(".md")))
+            if (note != null) show(uiResources.getString(R.string.voice_moved, note.substringAfterLast('/').removeSuffix(".md")))
             state.load()
         }
     }

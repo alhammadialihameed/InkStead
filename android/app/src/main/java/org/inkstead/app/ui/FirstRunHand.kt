@@ -529,7 +529,7 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
     val title = when {
         finger -> stringResource(R.string.hand_finger)
         kind == PenKind.None -> stringResource(R.string.hand_pen_waiting)
-        found.name != null -> "⁨${found.name}⁩"
+        found.name != null -> "\u2068${found.name}\u2069"
         else -> stringResource(R.string.hand_pen)
     }
     val detail = when {

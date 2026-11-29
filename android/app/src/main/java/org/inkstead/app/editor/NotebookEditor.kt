@@ -153,6 +153,7 @@ fun NotebookEditorScreen(
     onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
     // An autosave only bumps savedVersions. They live apart from [state], so a save does not
@@ -268,7 +269,7 @@ fun NotebookEditorScreen(
         audio.makeCard = cards?.let { c ->
             {
                 cardScope.launch {
-                    if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
+                    if (!c.startFlashcard()) show(uiResources.getString(R.string.study_nothing_selected))
                 }
             }
         }
@@ -293,15 +294,15 @@ fun NotebookEditorScreen(
     fun viewCopied(done: org.inkstead.app.ai.CopiedView) {
         val copy = done.copy
         if (copy == null) {
-            show(context.getString(R.string.ai_views_copied_note, done.viewName))
+            show(uiResources.getString(R.string.ai_views_copied_note, done.viewName))
             return
         }
         controller.reloadPages(copy.pageId)
         if (controller.state.currentPage.id == copy.pageId) controller.reloadPage()
         val number = controller.state.pages.indexOfFirst { it.id == copy.pageId } + 1
         show(
-            context.getString(R.string.ai_views_copied_page, done.viewName, number),
-            context.getString(R.string.undo) to {
+            uiResources.getString(R.string.ai_views_copied_page, done.viewName, number),
+            uiResources.getString(R.string.undo) to {
                 runCatching {
                     if (copy.newPage) {
                         controller.deletePages(listOf(copy.pageId))
@@ -309,7 +310,7 @@ fun NotebookEditorScreen(
                         controller.goToPageId(copy.pageId)
                         controller.undo()
                     }
-                }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                }.onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
                 Unit
             },
         )
@@ -377,8 +378,8 @@ fun NotebookEditorScreen(
                 // "Turn on live math? Answers appear after = as you write." with Turn on (this page); once per device.
                 if (liveMathTips?.once(org.inkstead.app.ui.TipId.LiveMathOff) == true) {
                     show(
-                        context.getString(R.string.live_math_off_tip),
-                        context.getString(R.string.live_math_turn_on) to {
+                        uiResources.getString(R.string.live_math_off_tip),
+                        uiResources.getString(R.string.live_math_turn_on) to {
                             controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
                         },
                     )
@@ -388,19 +389,19 @@ fun NotebookEditorScreen(
             show(
                 // Flow 2 (`e2_toast`): "Page 48 deleted".
                 if (deleted != null && controller.lastDeletedPageNumber > 0) {
-                    context.getString(R.string.toast_page_n_deleted, controller.lastDeletedPageNumber)
+                    uiResources.getString(R.string.toast_page_n_deleted, controller.lastDeletedPageNumber)
                 } else {
                     messages.getValue(message)
                 },
                 deleted?.let { id ->
-                    context.getString(R.string.undo) to {
+                    uiResources.getString(R.string.undo) to {
                         runCatching { controller.restorePage(id) }
-                            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                            .onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
                         Unit
                     }
                 } ?: if (message == EditorMessage.Undone) {
                     // `e2_undo_toast`: Undone, with Redo.
-                    context.getString(R.string.redo) to { controller.redo(); Unit }
+                    uiResources.getString(R.string.redo) to { controller.redo(); Unit }
                 } else {
                     null
                 },
@@ -487,11 +488,14 @@ fun NotebookEditorScreen(
     }
 
     // "Serif" text boxes draw in Inkstead Text, "handwriting" ones in Caveat (PAG-15).
-    remember {
+    // Loaded once, before the first page draws; the value only says it was done.
+    @Suppress("UNUSED_VARIABLE")
+    val typefacesLoaded = remember {
         if (CanvasPainter.serifTypeface == null) {
             CanvasPainter.serifTypeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inkstead_text_regular) }.getOrNull()
             CanvasPainter.handwritingTypeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.caveat) }.getOrNull()
         }
+        true
     }
 
     // Links on the page (PAG-12): web addresses open in the browser, a missing target says so,
@@ -503,9 +507,9 @@ fun NotebookEditorScreen(
                 "web" -> target.url?.let { url ->
                     runCatching {
                         context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                    }.onFailure { show(context.getString(R.string.toast_cannot_open)) }
+                    }.onFailure { show(uiResources.getString(R.string.toast_cannot_open)) }
                 }
-                "missing" -> show(context.getString(R.string.cv_link_missing))
+                "missing" -> show(uiResources.getString(R.string.cv_link_missing))
                 else -> onOpenLink(target)
             }
         }
@@ -519,7 +523,7 @@ fun NotebookEditorScreen(
         val undoable = n == org.inkstead.app.canvas.CanvasNotice.Cut || n == org.inkstead.app.canvas.CanvasNotice.Duplicated
         show(
             noticeText(context, n, st.noticeCount, st.noticeStrokes),
-            if (undoable) context.getString(R.string.undo) to { controller.undo(); Unit } else null,
+            if (undoable) uiResources.getString(R.string.undo) to { controller.undo(); Unit } else null,
         )
         // The circle to lasso tip counts per device (PEN-35 T15).
         if (n == org.inkstead.app.canvas.CanvasNotice.CircleSelectTip) org.inkstead.app.canvas.CanvasPrefsStore(context).save(st.prefs)
@@ -644,14 +648,14 @@ fun NotebookEditorScreen(
         runCatching { controller.movePages(ids, to) }
             .onSuccess { copies ->
                 show(
-                    context.getString(R.string.ov_moved_to, title),
-                    context.getString(R.string.undo) to {
-                        runCatching { controller.undoMovePages(ids, to, copies) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                    uiResources.getString(R.string.ov_moved_to, title),
+                    uiResources.getString(R.string.undo) to {
+                        runCatching { controller.undoMovePages(ids, to, copies) }.onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
                         Unit
                     },
                 )
             }
-            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+            .onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
     }
 
     // Rotate left and Rotate right (PAG-28): the pages turn, and the snackbar's Undo turns them back.
@@ -660,26 +664,26 @@ fun NotebookEditorScreen(
             .onSuccess { turned ->
                 if (turned.isEmpty()) return@onSuccess
                 val text = if (turned.size == 1) {
-                    context.getString(R.string.m12_page_turned, controller.state.pages.indexOfFirst { it.id == turned[0] } + 1)
+                    uiResources.getString(R.string.m12_page_turned, controller.state.pages.indexOfFirst { it.id == turned[0] } + 1)
                 } else {
-                    context.getString(R.string.m12_pages_turned, turned.size)
+                    uiResources.getString(R.string.m12_pages_turned, turned.size)
                 }
                 show(
                     text,
-                    context.getString(R.string.undo) to {
-                        runCatching { controller.rotatePages(turned, -quarters) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                    uiResources.getString(R.string.undo) to {
+                        runCatching { controller.rotatePages(turned, -quarters) }.onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
                         Unit
                     },
                 )
             }
-            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+            .onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
     }
 
     fun guarded(action: () -> Unit) {
         try {
             action()
         } catch (e: Exception) {
-            show(context.getString(R.string.toast_edit_failed))
+            show(uiResources.getString(R.string.toast_edit_failed))
         }
     }
 
@@ -693,8 +697,8 @@ fun NotebookEditorScreen(
             // Flow 2 (`e2_pen_seen`): the first pen turns finger drawing off, with a way back.
             fingerDraws = false
             show(
-                context.getString(if (compactWindow(context)) R.string.toast_pen_found_phone else R.string.toast_pen_found_tablet),
-                context.getString(R.string.toast_turn_back_on) to {
+                uiResources.getString(if (compactWindow(context)) R.string.toast_pen_found_phone else R.string.toast_pen_found_tablet),
+                uiResources.getString(R.string.toast_turn_back_on) to {
                     val on = org.inkstead.app.ui.FingerDrawing.Always
                     appSettings?.updateFingerDrawing(on)
                         ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, on.stored).apply()
@@ -712,8 +716,8 @@ fun NotebookEditorScreen(
         // Flow 2 (`e2_finger`): turning finger drawing on says how to scroll now, with Turn off.
         if (fingerDraws) {
             show(
-                context.getString(if (compactWindow(context)) R.string.toast_finger_on_phone else R.string.toast_finger_on_tablet),
-                context.getString(R.string.toast_turn_off) to {
+                uiResources.getString(if (compactWindow(context)) R.string.toast_finger_on_phone else R.string.toast_finger_on_tablet),
+                uiResources.getString(R.string.toast_turn_off) to {
                     val off = org.inkstead.app.ui.FingerDrawing.Never
                     appSettings?.updateFingerDrawing(off)
                         ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, off.stored).apply()
@@ -882,7 +886,7 @@ fun NotebookEditorScreen(
                 onShare = cv?.let { screen ->
                     {
                         controller.saveAll()
-                        if (!shareNotebookPdf(context, screen.canvas, screen.state.layers)) show(context.getString(R.string.toast_edit_failed))
+                        if (!shareNotebookPdf(context, screen.canvas, screen.state.layers)) show(uiResources.getString(R.string.toast_edit_failed))
                     }
                 },
                 onFind = if (org.inkstead.app.math.SearchMathBridge.search != null && repository != null) {
@@ -917,7 +921,7 @@ fun NotebookEditorScreen(
                 onOpenSideBySide = LocalOpenBeside.current?.let { open -> { open(controller.notebookPath) } },
                 onReplay = {
                     val strokes = controller.scene.strokes()
-                    if (strokes.isEmpty()) show(context.getString(R.string.replay_nothing))
+                    if (strokes.isEmpty()) show(uiResources.getString(R.string.replay_nothing))
                     else {
                         penBoxOpen = false
                         strokeReplay = StrokeReplayState(StrokeReplayTimeline(strokes))
@@ -1131,7 +1135,7 @@ fun NotebookEditorScreen(
                                         screen.canvas, screen.state,
                                         onAddHere = {
                                             val (_, y) = screen.viewCentre()
-                                            guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, controller.state.currentIndex + 1), y) }
+                                            guarded { screen.canvas.addOutline(uiResources.getString(R.string.cv_outline_new_heading, controller.state.currentIndex + 1), y) }
                                         },
                                         found = state.headings,
                                         currentPageId = open.summary.id,
@@ -1168,7 +1172,7 @@ fun NotebookEditorScreen(
                 // On a phone the panel and the info sheet cover the page; read and focus mode hide them, so the page shows.
                 if (!(compact && !bare && !reading && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
-                    Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
+                    Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(uiResources.getString(R.string.ws_drop_failed)) }) {
                         val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
                         AndroidView(
                             factory = { ctx ->
@@ -1295,7 +1299,7 @@ fun NotebookEditorScreen(
                         } }
                         if (cv != null && !reading) {
                             // The long press menu at the finger (#194), over the page.
-                            val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
+                            val longPressPickers = rememberCanvasPickers(cv) { show(uiResources.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
                             PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
                             val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
@@ -1308,7 +1312,7 @@ fun NotebookEditorScreen(
                                         guarded { controller.deleteSelection() }
                                         show(
                                             context.resources.getQuantityString(R.plurals.cv_n_items_deleted, 1, 1),
-                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                            uiResources.getString(R.string.undo) to { controller.undo(); Unit },
                                         )
                                     },
                                     onEditLink = { cv.dialog = CanvasDialog.Link },
@@ -1370,7 +1374,7 @@ fun NotebookEditorScreen(
                         // The tools a narrow window's tray had no room for; More tools lists them (M3 sizes).
                         var trayOverflow by remember { mutableStateOf<List<EditorTool>>(emptyList()) }
                         val onTrayOverflow: (List<EditorTool>) -> Unit = { if (it != trayOverflow) trayOverflow = it }
-                        val morePickers = cv?.let { rememberCanvasPickers(it) { show(context.getString(R.string.toast_edit_failed)) } }
+                        val morePickers = cv?.let { rememberCanvasPickers(it) { show(uiResources.getString(R.string.toast_edit_failed)) } }
                         val moreTools: (@Composable () -> Unit)? = if (cv != null && morePickers != null) {
                             {
                                 Box {
@@ -1445,10 +1449,10 @@ fun NotebookEditorScreen(
                                 cv.state.restyle?.let { RestyleBar(cv.canvas, it) }
                                 cv.state.editing?.let { target -> TextBoxEditor(cv.canvas, target, onClose = { cv.canvas.stopEditing() }) }
                                 if (cv.dialog == CanvasDialog.Stickers) {
-                                    val pickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
+                                    val pickers = rememberCanvasPickers(cv) { show(uiResources.getString(R.string.toast_edit_failed)) }
                                     StickersSheet(
                                         cv.canvas,
-                                        lang = context.resources.configuration.locales[0].language,
+                                        lang = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language,
                                         onPick = { pack, sticker ->
                                             cv.dialog = CanvasDialog.None
                                             val (x, y) = cv.viewCentre()
@@ -1491,7 +1495,7 @@ fun NotebookEditorScreen(
                                                         // `e2_lasso_deleted`: "14 strokes deleted", with Undo.
                                                         show(
                                                             org.inkstead.app.canvas.selectionCount(context, sel.size, sel.objects.isEmpty(), R.plurals.cv_n_strokes_deleted, R.plurals.cv_n_items_deleted),
-                                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                                            uiResources.getString(R.string.undo) to { controller.undo(); Unit },
                                                         )
                                                     },
                                                     // Ask leads the bar while AI and "Ask about a selection" are on (S2, S6).
@@ -1512,7 +1516,7 @@ fun NotebookEditorScreen(
                                                     },
                                                     askOn = selectionAsk != null,
                                                     onShareImage = {
-                                                        if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
+                                                        if (!shareSelectionImage(context, controller)) show(uiResources.getString(R.string.toast_edit_failed))
                                                     },
                                                     onDone = { controller.clearSelection() },
                                                     onCopy = { guarded { clip(cv.canvas.copy()) } },
@@ -1526,8 +1530,8 @@ fun NotebookEditorScreen(
                                                             val packs = lib?.stickerPacks().orEmpty()
                                                             val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
                                                             if (lib != null && mine != null) {
-                                                                lib.stickerFromSelection(controller.notebookId, controller.state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
-                                                                show(context.getString(R.string.cv_notice_sticker_made))
+                                                                lib.stickerFromSelection(controller.notebookId, controller.state.currentPage.id, sel.canvas, uiResources.getString(R.string.cv_sticker_default_name), mine)
+                                                                show(uiResources.getString(R.string.cv_notice_sticker_made))
                                                             }
                                                         }
                                                     },
@@ -1540,14 +1544,14 @@ fun NotebookEditorScreen(
                                                     onFlashcard = cards?.let { c ->
                                                         {
                                                             cardScope.launch {
-                                                                if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
+                                                                if (!c.startFlashcard()) show(uiResources.getString(R.string.study_nothing_selected))
                                                             }
                                                         }
                                                     },
                                                     onOcclusion = cards?.let { c ->
                                                         {
                                                             cardScope.launch {
-                                                                if (!c.startOcclusion()) show(context.getString(R.string.study_nothing_selected))
+                                                                if (!c.startOcclusion()) show(uiResources.getString(R.string.study_nothing_selected))
                                                             }
                                                         }
                                                     },
@@ -1570,7 +1574,7 @@ fun NotebookEditorScreen(
                                     actions = PenBoxActions(
                                         onPreset = { controller.applyPreset(it) },
                                         onSavePreset = { name ->
-                                            if (controller.saveCurrentAsPreset(name) != null) show(context.getString(R.string.toast_preset_saved))
+                                            if (controller.saveCurrentAsPreset(name) != null) show(uiResources.getString(R.string.toast_preset_saved))
                                         },
                                         onDeletePreset = { controller.deletePreset(it) },
                                         onPenType = { controller.setPenType(it) },
@@ -1694,7 +1698,7 @@ fun NotebookEditorScreen(
                                 onGotIt = { tips.dismiss() },
                                 onTurnOff = {
                                     tips.turnOff()
-                                    show(context.getString(R.string.toast_tips_off_bubble))
+                                    show(uiResources.getString(R.string.toast_tips_off_bubble))
                                 },
                                 modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 18.dp + 86.dp + Spacing.s3),
                             )
@@ -1816,14 +1820,14 @@ fun NotebookEditorScreen(
                     onBookmark = { ids, on -> guarded { controller.setBookmarks(ids, on) } },
                     onExport = cv?.let { screen ->
                         { ids: List<String> ->
-                            if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, ids)) show(context.getString(R.string.toast_edit_failed))
+                            if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, ids)) show(uiResources.getString(R.string.toast_edit_failed))
                         }
                     },
                     notebooks = { controller.otherNotebooks() },
                     onMoveTo = { ids, to, title -> moveTo(ids, to, title) },
                     onMoveToNew = { ids, name ->
                         guarded {
-                            val made = controller.library.createNotebook(name.trim().ifEmpty { context.getString(R.string.untitled_notebook) })
+                            val made = controller.library.createNotebook(name.trim().ifEmpty { uiResources.getString(R.string.untitled_notebook) })
                             moveTo(ids, made.id, made.title)
                         }
                     },
@@ -1831,9 +1835,9 @@ fun NotebookEditorScreen(
                         guarded {
                             controller.deletePages(ids)
                             show(
-                                if (ids.size == 1) context.getString(R.string.toast_page_deleted) else context.getString(R.string.ov_pages_deleted, ids.size),
-                                context.getString(R.string.undo) to {
-                                    runCatching { controller.restorePages(ids) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                                if (ids.size == 1) uiResources.getString(R.string.toast_page_deleted) else uiResources.getString(R.string.ov_pages_deleted, ids.size),
+                                uiResources.getString(R.string.undo) to {
+                                    runCatching { controller.restorePages(ids) }.onFailure { show(uiResources.getString(R.string.toast_edit_failed)) }
                                     Unit
                                 },
                             )
@@ -1896,11 +1900,11 @@ fun NotebookEditorScreen(
                     selectionAsk = null
                     if (note != null) {
                         show(
-                            context.getString(if (askOnPhone) R.string.ai_answer_on_page_phone else R.string.ai_answer_on_page_tablet),
-                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                            uiResources.getString(if (askOnPhone) R.string.ai_answer_on_page_phone else R.string.ai_answer_on_page_tablet),
+                            uiResources.getString(R.string.undo) to { controller.undo(); Unit },
                         )
                     } else {
-                        show(context.getString(R.string.toast_edit_failed))
+                        show(uiResources.getString(R.string.toast_edit_failed))
                     }
                 },
                 onContinue = {

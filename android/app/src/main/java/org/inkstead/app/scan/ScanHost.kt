@@ -78,6 +78,7 @@ fun ScanHost(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     // The scan lives as long as the app: turning the tablet or a font change keeps its pages.
     var flow by ActiveScan.flow
@@ -129,7 +130,7 @@ fun ScanHost(
         if (flow !== f) return
         val first = f.system
         f.system = false
-        if (first) show(context.getString(R.string.scan_scanner_fallback))
+        if (first) show(uiResources.getString(R.string.scan_scanner_fallback))
         openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
     }
 
@@ -145,7 +146,7 @@ fun ScanHost(
                     val retaken = f.retake
                     f.add(pages)
                     f.screen = ScanScreen.Review
-                    if (retaken >= 0 && pages.isNotEmpty()) show(context.getString(R.string.scan_page_retaken, retaken + 1))
+                    if (retaken >= 0 && pages.isNotEmpty()) show(uiResources.getString(R.string.scan_page_retaken, retaken + 1))
                 }
                 ScannerFallback.Next.Cancelled -> {
                     f.retake = -1
@@ -264,14 +265,14 @@ fun ScanHost(
             is ScanSaved.Pdf -> {
                 ScanResults.put(
                     result.item.path,
-                    context.getString(R.string.scan_saved_pdf, isolate(folderLabel(context, result.folder)), isolate(LibraryPaths.fileName(result.item.path))),
+                    uiResources.getString(R.string.scan_saved_pdf, isolate(folderLabel(context, result.folder)), isolate(LibraryPaths.fileName(result.item.path))),
                     result.recognize,
                 )
                 openDocument(result.item.path)
             }
             is ScanSaved.NewNotebook -> {
                 openItem(result.item)
-                val created = context.getString(R.string.scan_notebook_created, isolate(result.item.name), isolate(folderLabel(context, result.folder)))
+                val created = uiResources.getString(R.string.scan_notebook_created, isolate(result.item.name), isolate(folderLabel(context, result.folder)))
                 toEditor(result.item.path, withReading(created, result.recognize, result.count))
             }
             is ScanSaved.Pages -> {
@@ -281,7 +282,7 @@ fun ScanHost(
             }
             is ScanSaved.Attached -> {
                 openNote(result.notePath)
-                message(context.getString(R.string.scan_attached, isolate(LibraryPaths.stem(result.notePath))))
+                message(uiResources.getString(R.string.scan_attached, isolate(LibraryPaths.stem(result.notePath))))
                 if (result.recognize) {
                     ScanOcr.start(repository.library, result.pdf.path, 0, OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()))
                 }

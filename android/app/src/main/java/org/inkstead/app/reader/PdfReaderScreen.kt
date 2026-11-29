@@ -250,6 +250,7 @@ private enum class Sheet { Export, GoTo, NotePicker, NoteBeside, HideMarginInk, 
 @Composable
 private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val controller = session.controller
     val state = session.editorState
@@ -373,7 +374,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         ) { path ->
             session.repository.changed()
             collectionRevision++
-            show(context.getString(R.string.doc_excerpt_saved, LibraryPaths.stem(path)))
+            show(uiResources.getString(R.string.doc_excerpt_saved, LibraryPaths.stem(path)))
         }
     }
 
@@ -383,7 +384,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             session.tool = ReaderTool.Ink
         } else {
             session.tool = ReaderTool.Excerpt
-            if (excerptShape == ExcerptShape.Loop) show(context.getString(R.string.reader_excerpt_pen_hint))
+            if (excerptShape == ExcerptShape.Loop) show(uiResources.getString(R.string.reader_excerpt_pen_hint))
         }
     }
 
@@ -393,14 +394,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         when (outcome) {
             is MarginPull.Outcome.Add -> {
                 session.setMargin(all, outcome.fraction) { view?.fitToWidth() }
-                show(context.getString(R.string.reader_margin_added))
+                show(uiResources.getString(R.string.reader_margin_added))
             }
             MarginPull.Outcome.Remove -> if (marginHasInk(session, session.currentPage)) {
                 pendingMargin = 0f to true
                 sheet = Sheet.HideMarginInk
             } else {
                 session.setMargin(all, 0f) { view?.fitToWidth() }
-                show(context.getString(R.string.reader_margin_removed))
+                show(uiResources.getString(R.string.reader_margin_removed))
             }
             MarginPull.Outcome.Nothing -> Unit
         }
@@ -408,7 +409,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
 
     val pageNumber = session.currentPage
     val penSettings = remember(context) {
-        val base = PenPrefs(context) { show(context.getString(R.string.toast_pen_only)) }
+        val base = PenPrefs(context) { show(uiResources.getString(R.string.toast_pen_only)) }
         // While reading (P1) a finger never draws; the stylus writes as always.
         object : org.inkstead.app.editor.InkSurfaceView.InputSettings by base {
             override val fingerWrites: Boolean get() = base.fingerWrites && !session.reading
@@ -456,7 +457,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     /** The page menu of the page grid (Nav A2). */
     fun pageAction(page: Int, action: PageAction) {
         when (action) {
-            PageAction.Bookmark -> session.toggleBookmark(page, session.sectionOf(page)?.title ?: context.getString(R.string.doc_page_heading, page + 1))
+            PageAction.Bookmark -> session.toggleBookmark(page, session.sectionOf(page)?.title ?: uiResources.getString(R.string.doc_page_heading, page + 1))
             PageAction.InsertAfter -> insertPage(session, page, context, ::show)
             PageAction.CopyImage, PageAction.Export -> session.run(
                 { PageImages.write(context, session, item, page) },
@@ -464,7 +465,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             ) { file ->
                 if (action == PageAction.CopyImage) {
                     PageImages.copy(context, file)
-                    show(context.getString(R.string.doc_copied))
+                    show(uiResources.getString(R.string.doc_copied))
                 } else {
                     runCatching { PageImages.share(context, file) }.onFailure { show(failedText) }
                 }
@@ -496,15 +497,15 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         }
         // P3: Share hands a flattened copy to the share sheet in one tap; More › Export as PDF… has the options.
         val shareCopy = {
-            show(context.getString(R.string.doc_exporting))
+            show(uiResources.getString(R.string.doc_exporting))
             val choice = ExportChoice(ExportType.Flattened, saveNext = false, share = true)
-            session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (_, file) ->
+            session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (_, file) ->
                 runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }
         }
         val openSearch = { searchOpen = !searchOpen; marginOpen = false }
         val pageTitle = session.doc.title()
-        val toggleBookmark = { session.toggleBookmark(pageNumber, session.sectionOf(pageNumber)?.title ?: context.getString(R.string.doc_page_heading, pageNumber + 1)) }
+        val toggleBookmark = { session.toggleBookmark(pageNumber, session.sectionOf(pageNumber)?.title ?: uiResources.getString(R.string.doc_page_heading, pageNumber + 1)) }
         val bookmarked = session.isBookmarked(pageNumber)
         val besideOk = split != null && !compact
         val sideBySide = {
@@ -716,14 +717,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 onCollection = { area -> excerptTo(area, "") },
                                 shape = excerptShape,
                                 onShape = { excerptShape = it },
-                                source = context.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
+                                source = uiResources.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
                                 onCopy = { area ->
                                     val text = Excerpts.text(session.pageText, area)
                                     if (text.isEmpty()) {
-                                        show(context.getString(R.string.doc_no_text))
+                                        show(uiResources.getString(R.string.doc_no_text))
                                     } else {
                                         copyText(context, text)
-                                        show(context.getString(R.string.doc_copied))
+                                        show(uiResources.getString(R.string.doc_copied))
                                     }
                                 },
                             )
@@ -786,7 +787,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                         actions = PenBoxActions(
                                             onPreset = { controller.applyPreset(it) },
                                             onSavePreset = { name ->
-                                                if (controller.saveCurrentAsPreset(name) != null) show(context.getString(R.string.toast_preset_saved))
+                                                if (controller.saveCurrentAsPreset(name) != null) show(uiResources.getString(R.string.toast_preset_saved))
                                             },
                                             onDeletePreset = { controller.deletePreset(it) },
                                             onPenType = { controller.setPenType(it) },
@@ -924,7 +925,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             },
             onCopy = {
                 copyText(context, h.quote)
-                show(context.getString(R.string.doc_copied))
+                show(uiResources.getString(R.string.doc_copied))
             },
             // Mark A2: a mark switches between highlight, underline and strikethrough.
             onKind = { kind -> session.setKind(h, kind) { editing = it } },
@@ -940,13 +941,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     flashcard?.let { (quote, page) ->
         FlashcardDialog(
             back = quote,
-            source = context.getString(R.string.reader_source_page, session.doc.title(), page + 1),
+            source = uiResources.getString(R.string.reader_source_page, session.doc.title(), page + 1),
             onDismiss = { flashcard = null },
         ) { front, back ->
             flashcard = null
             session.run({ addSelectionFlashcard(session.repository.library, item.path, front, back, page) }, failed = { show(failedText) }) { path ->
                 session.repository.changed()
-                show(context.getString(R.string.reader_card_added, LibraryPaths.stem(path)))
+                show(uiResources.getString(R.string.reader_card_added, LibraryPaths.stem(path)))
             }
         }
     }
@@ -954,11 +955,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     when (sheet) {
         Sheet.Export -> ExportSheet(LibraryPaths.fileName(item.path), onDismiss = { sheet = null }) { choice ->
             sheet = null
-            show(context.getString(R.string.doc_exporting))
-            session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (saved, file) ->
+            show(uiResources.getString(R.string.doc_exporting))
+            session.run({ runExport(context, session, item, choice) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->
                 if (saved != null) {
                     session.repository.changed()
-                    show(context.getString(R.string.doc_exported, saved.name))
+                    show(uiResources.getString(R.string.doc_exported, saved.name))
                 }
                 if (choice.share) runCatching { shareFile(context, file) }.onFailure { show(failedText) }
             }

@@ -686,6 +686,7 @@ internal fun Step(number: Int, title: String, detail: String?) {
 fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var copied by remember { mutableStateOf(false) }
     // Y3: "Save as PDF" through the system's file picker; null until tried, then whether it was written.
     var savedPdf by remember { mutableStateOf<Boolean?>(null) }
@@ -713,14 +714,14 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                 Spacer(Modifier.height(Spacing.s4))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
                     InkButton(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy), {
-                            DeviceAuth.copy(context, context.getString(R.string.recovery_title), code, sensitive = true)
+                            DeviceAuth.copy(context, uiResources.getString(R.string.recovery_title), code, sensitive = true)
                             copied = true
                         }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.weight(1f))
                     InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
                 }
                 InkButton(
                     stringResource(R.string.recovery_save_pdf),
-                    { pdfPicker.launch(context.getString(R.string.recovery_pdf_name) + ".pdf") },
+                    { pdfPicker.launch(uiResources.getString(R.string.recovery_pdf_name) + ".pdf") },
                     style = InkButtonStyle.Quiet,
                     modifier = Modifier.padding(top = Spacing.s2).testTag("recoverySavePdf"),
                 )
@@ -754,6 +755,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
 fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val status = repository.syncStatus
     val now = rememberNow(1000)
@@ -789,7 +791,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                     }
                 }, style = InkButtonStyle.Secondary, enabled = !testing && status.isOn, modifier = Modifier.weight(1f).testTag("diagTest"))
             InkButton(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy), {
-                    DeviceAuth.copy(context, context.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
+                    DeviceAuth.copy(context, uiResources.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
                     copied = true
                 }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f))
         }
@@ -797,9 +799,9 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
         InkButton(stringResource(R.string.diag_share), {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND)
                     .setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.diag_title))
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, uiResources.getString(R.string.diag_title))
                     .putExtra(android.content.Intent.EXTRA_TEXT, diagnosticsText(status, coreVersion, now))
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.diag_share))) }
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, uiResources.getString(R.string.diag_share))) }
             }, style = InkButtonStyle.Quiet, modifier = Modifier.padding(top = Spacing.s2).testTag("diagShare"))
         Text(
             stringResource(R.string.diag_copy_detail),

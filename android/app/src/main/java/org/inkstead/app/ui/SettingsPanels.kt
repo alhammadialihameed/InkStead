@@ -535,7 +535,7 @@ internal fun ShortcutsBody() {
                     Text(stringResource(s.action), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
                     // Keys read left to right in every language.
                     Text(
-                        "⁦${s.keys}⁩",
+                        "\u2066${s.keys}\u2069",
                         style = MaterialTheme.typography.labelLarge,
                         color = ink.onSurface,
                         modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -617,8 +617,8 @@ private fun LicenseRow(p: ThirdParty, divider: Boolean) {
     val ink = LocalInkColors.current
     if (divider) HorizontalDivider(color = ink.outline)
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).semantics(mergeDescendants = true) {}) {
-        Text("⁨${p.name}⁩", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        Text("⁦${p.license}⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Text("\u2068${p.name}\u2069", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        Text("\u2066${p.license}\u2069", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }
 

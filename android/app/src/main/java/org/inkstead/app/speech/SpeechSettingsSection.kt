@@ -53,9 +53,11 @@ import org.inkstead.app.design.LocalInkColors
 
 /** "Nederlands", "English" in the UI language; "Detect automatically" for `auto`. */
 @Composable
-fun languageName(code: String): String =
-    if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
-    else java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+fun languageName(code: String): String {
+    val ui = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    return     if (code == "auto" || code.isEmpty()) stringResource(R.string.speech_language_auto)
+    else java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
+}
 
 /** This device's memory in MB, for the model list. */
 fun deviceRamMb(context: Context): Long {
@@ -79,6 +81,7 @@ internal fun onMeteredNetwork(context: Context): Boolean {
 @Composable
 fun SpeechSettingsSection(lib: SpeechLibrary?) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) { SpeechPrefs(context) }
@@ -144,13 +147,13 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         if (!SpeechErrors.isMissingList(e.message)) return SpeechErrors.clean(e.message)
         val again = withContext(Dispatchers.IO) { runCatching { lib.refreshSpeechManifest(null) } }
         return when (SpeechErrors.modelList(again.exceptionOrNull()?.message)) {
-            SpeechErrors.ModelList.NotOnline -> context.getString(R.string.speech_list_not_online)
-            SpeechErrors.ModelList.Unreachable -> context.getString(R.string.speech_list_unreachable)
+            SpeechErrors.ModelList.NotOnline -> uiResources.getString(R.string.speech_list_not_online)
+            SpeechErrors.ModelList.Unreachable -> uiResources.getString(R.string.speech_list_unreachable)
         }
     }
     fun download(m: SpeechModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.sizeMb * 1_000_000L, ModelDownloadState.Downloading, ""))
@@ -212,7 +215,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     LaunchedEffect(lib, models) { reloadSpeakers() }
     fun downloadSpeaker(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
@@ -267,7 +270,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
     LaunchedEffect(lib, models) { reloadMath() }
     fun downloadMath(m: SpeakerModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
-            message = context.getString(R.string.speech_wifi_needed)
+            message = uiResources.getString(R.string.speech_wifi_needed)
             return
         }
         downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))

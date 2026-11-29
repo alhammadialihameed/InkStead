@@ -115,6 +115,7 @@ internal fun InsertedPageView(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val after = ReaderPages.after(session.readingOrder, id) ?: session.currentPage
     val label = session.pageEntries.firstOrNull { it.inserted == id }?.label ?: "${after + 1} +1"
     var confirm by remember(id) { mutableStateOf(false) }
@@ -202,7 +203,7 @@ internal fun InsertedPageView(
             confirmButton = {
                 InkButton(stringResource(R.string.reader_delete_page), {
                     confirm = false
-                    session.deleteInsertedPage(id) { onMessage(context.getString(R.string.reader_inserted_deleted)) }
+                    session.deleteInsertedPage(id) { onMessage(uiResources.getString(R.string.reader_inserted_deleted)) }
                 }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("insertedDeleteConfirm"))
             },
             dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = false }, style = InkButtonStyle.Quiet) },
@@ -216,6 +217,7 @@ internal fun InsertedPageView(
 internal fun InsertedPageTile(session: PdfSession, entry: ReaderPages.Entry, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val id = entry.inserted ?: return
     val on = session.insertedShown == id
     var menu by remember { mutableStateOf(false) }
@@ -256,7 +258,7 @@ internal fun InsertedPageTile(session: PdfSession, entry: ReaderPages.Entry, onM
                 leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null) },
                 onClick = {
                     menu = false
-                    session.deleteInsertedPage(id) { onMessage(context.getString(R.string.reader_inserted_deleted)) }
+                    session.deleteInsertedPage(id) { onMessage(uiResources.getString(R.string.reader_inserted_deleted)) }
                 },
             )
         }
@@ -408,19 +410,20 @@ internal fun OwnOutlineSection(
 @Composable
 internal fun PdfOwnOutline(session: PdfSession, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     OwnOutlineSection(
         entries = session.ownOutline,
         addLabel = stringResource(R.string.reader_outline_add_page),
         suggestedTitle = {
             val page = session.insertedShown?.let { ReaderPages.after(session.readingOrder, it) } ?: session.currentPage
-            session.sectionOf(page)?.title ?: context.getString(R.string.doc_page_heading, page + 1)
+            session.sectionOf(page)?.title ?: uiResources.getString(R.string.doc_page_heading, page + 1)
         },
         placeLabel = { e -> e.page?.let { (it + 1).toString() } },
         onAdd = { title ->
-            session.addOwnOutline(title) { ok -> onMessage(context.getString(if (ok) R.string.reader_outline_added else R.string.toast_action_failed)) }
+            session.addOwnOutline(title) { ok -> onMessage(uiResources.getString(if (ok) R.string.reader_outline_added else R.string.toast_action_failed)) }
         },
         onUpdate = { e, title, level -> session.updateOwnOutline(e, title, level) },
-        onRemove = { e -> session.removeOwnOutline(e) { onMessage(context.getString(R.string.reader_outline_removed)) } },
+        onRemove = { e -> session.removeOwnOutline(e) { onMessage(uiResources.getString(R.string.reader_outline_removed)) } },
         onShow = { e -> e.page?.takeIf { it in 0 until session.pageCount }?.let(session::jumpTo) },
     )
 }

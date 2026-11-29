@@ -129,6 +129,7 @@ fun SyncSettingsScreen(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var page by rememberSaveable { mutableStateOf(startPage) }
@@ -145,8 +146,8 @@ fun SyncSettingsScreen(
     fun failed(e: Throwable) {
         scope.launch {
             snackbar.showSnackbar(
-                org.inkstead.app.library.SyncErrors.clean(e.message)?.let { context.getString(R.string.sync_failed, it) }
-                    ?: context.getString(R.string.sync_failed_unknown),
+                org.inkstead.app.library.SyncErrors.clean(e.message)?.let { uiResources.getString(R.string.sync_failed, it) }
+                    ?: uiResources.getString(R.string.sync_failed_unknown),
             )
         }
     }
@@ -197,14 +198,14 @@ fun SyncSettingsScreen(
                             onAddDevice = { addDevice = true },
                             // SYN-08: showing the recovery code asks for the fingerprint, face or screen lock first.
                             onRecovery = {
-                                DeviceAuth.confirm(context, context.getString(R.string.sync_recovery_auth)) {
+                                DeviceAuth.confirm(context, uiResources.getString(R.string.sync_recovery_auth)) {
                                     scope.launch {
                                         runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
                                     }
                                 }
                             },
                             onDiagnostics = { diagnostics = true },
-                            onRevoked = { name -> scope.launch { snackbar.showSnackbar(context.getString(R.string.sync_revoked, isolate(name))) } },
+                            onRevoked = { name -> scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.sync_revoked, isolate(name))) } },
                             onFailed = ::failed,
                             onShareLibrary = onShareLibrary,
                         )
@@ -230,7 +231,7 @@ fun SyncSettingsScreen(
                         repository = repository,
                         onRecovered = {
                             page = SyncPage.Main
-                            scope.launch { snackbar.showSnackbar(context.getString(R.string.recover_after)) }
+                            scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.recover_after)) }
                             onLibraryChanged()
                         },
                         onFailed = ::failed,
@@ -346,6 +347,7 @@ private fun SyncOn(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val status = repository.syncStatus
     val now = rememberNow()
@@ -478,7 +480,7 @@ private fun SyncOn(
             onDismiss = { revoke = null },
             onConfirm = {
                 revoke = null
-                DeviceAuth.confirm(context, context.getString(R.string.sync_revoke_auth)) {
+                DeviceAuth.confirm(context, uiResources.getString(R.string.sync_revoke_auth)) {
                     scope.launch {
                         runCatching { repository.io { revokeDevice(device.id) } }
                             .onSuccess {

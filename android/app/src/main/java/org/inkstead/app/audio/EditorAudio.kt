@@ -176,6 +176,7 @@ fun BoxScope.AudioOverlays(
     bottomInset: androidx.compose.ui.unit.Dp = Spacing.s4,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val prefs = remember { AudioPrefs(context) }
     val live by AudioRecorder.live.collectAsState()
@@ -190,7 +191,7 @@ fun BoxScope.AudioOverlays(
         if (audio.startRecording()) {
             val first = !prefs.noticeShown
             prefs.noticeShown = true
-            audio.show(context.getString(if (first) R.string.audio_started_first else R.string.audio_started_toast))
+            audio.show(uiResources.getString(if (first) R.string.audio_started_first else R.string.audio_started_toast))
         }
     }
 
@@ -274,7 +275,7 @@ fun BoxScope.AudioOverlays(
         PhoneRecordingBar(
             live = here,
             time = audio::time,
-            onMark = { AudioRecorder.mark()?.let { at -> audio.show(context.getString(R.string.audio_marked, audio.time(at))) } },
+            onMark = { AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) } },
             onNameMark = {
                 val at = AudioRecorder.mark()
                 if (at != null) dialog = AudioDialog.NameMark(at)
@@ -382,7 +383,7 @@ fun BoxScope.AudioOverlays(
                 route = AudioRecorder.route,
                 time = audio::time,
                 onMark = {
-                    AudioRecorder.mark()?.let { at -> audio.show(context.getString(R.string.audio_marked, audio.time(at))) }
+                    AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) }
                 },
                 onNameMark = {
                     val at = AudioRecorder.mark()

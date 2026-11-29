@@ -238,6 +238,7 @@ private fun SheetFrame(tag: String, onClose: () -> Unit, content: @Composable Co
 private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: MathRequest, show: (String) -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var settings by remember { mutableStateOf(MathPrefs.settings) }
     var formula by remember(request) {
         mutableStateOf(
@@ -355,7 +356,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             InkButton(stringResource(R.string.math_copy_latex), {
                 latex?.let {
                     copyToClipboard(context, it, "latex")
-                    show(context.getString(R.string.math_latex_copied))
+                    show(uiResources.getString(R.string.math_latex_copied))
                 }
             }, style = InkButtonStyle.Secondary, enabled = latex != null)
         }

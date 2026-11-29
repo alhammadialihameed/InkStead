@@ -318,7 +318,7 @@ internal fun TipsSeenCard(tips: Tips) {
                         SeenDay.Today -> stringResource(R.string.tips_seen_today)
                         SeenDay.Yesterday -> stringResource(R.string.tips_seen_yesterday)
                         SeenDay.Earlier -> java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
-                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(context.resources.configuration.locales[0]))
+                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
                     }
                 }
                 Row(
