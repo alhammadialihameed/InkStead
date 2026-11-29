@@ -53,6 +53,15 @@ class CardsFromNoteTest {
     }
 
     @Test
+    fun cardsFromThisNoteTakeTheDeckNamedLikeItsFolder() {
+        val decks = listOf("Flashcards/Biology.md" to "Biology", "Flashcards/Physics.md" to "Physics")
+        assertEquals("Flashcards/Physics.md", CardDraftText.deckForNote("School/Physics/Pendulum.ink", decks))
+        assertEquals("Flashcards/Physics.md", CardDraftText.deckForNote("physics/Waves.md", decks))
+        assertEquals("the first deck otherwise", "Flashcards/Biology.md", CardDraftText.deckForNote("Pendulum.ink", decks))
+        assertEquals(null, CardDraftText.deckForNote("Physics/Waves.md", emptyList()))
+    }
+
+    @Test
     fun recentNotesComeFirstOnce() {
         val a = item("A.md", ItemKind.Note)
         val b = item("B", ItemKind.Notebook)

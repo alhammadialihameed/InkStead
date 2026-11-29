@@ -307,11 +307,19 @@ class ListenModel(
 /** The Listen panel (f5-m12): a dialog on tablets, a bottom sheet on phones. */
 @Composable
 fun ListenPanel(model: ListenModel, onClose: () -> Unit) {
+    ReaderSheetOrDialog(onDismiss = onClose, tag = "listenPanel") {
+        ListenContent(model, onClose)
+    }
+}
+
+/** Listen itself, in a sheet ([ListenPanel]) or beside the page (NoteSidePanel, f5-m12 "Listen to a note"). */
+@Composable
+fun ListenContent(model: ListenModel, onClose: () -> Unit) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     DisposableEffect(model) { onDispose { model.close() } }
-    ReaderSheetOrDialog(onDismiss = onClose, tag = "listenPanel") {
+    run {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6).verticalScroll(rememberScrollState()),

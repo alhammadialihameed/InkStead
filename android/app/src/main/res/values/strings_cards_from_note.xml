@@ -13,6 +13,7 @@
     <string name="cfn_keep_all">Keep all</string>
     <string name="cfn_keep_anyway">Keep in this deck anyway</string>
     <string name="cfn_keep_anyway_title">Keep in this deck anyway?</string>
+    <string name="cfn_from_this_note">Make cards from this note</string>
     <string name="cfn_from_note">Make cards from a note</string>
     <string name="cfn_making">Making cards on this device…</string>
     <string name="cfn_kind_markdown">Markdown</string>

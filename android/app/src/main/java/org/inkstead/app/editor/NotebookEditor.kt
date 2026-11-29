@@ -2050,12 +2050,15 @@ fun NotebookEditorScreen(
         }
         org.inkstead.app.selection.SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { show(it) })
         listen?.let { model -> org.inkstead.app.listen.ListenPanel(model) { listen = null } }
+<<<<<<< HEAD
         askRecording?.let { ask ->
             org.inkstead.app.ai.AskRecordingPanel(ask, onClose = { askRecording = null }, onPlay = { ms ->
                 askRecording = null
                 audio?.play(org.inkstead.app.audio.AudioHit("", ask.recordingId, ms, ms))
             })
         }
+=======
+>>>>>>> origin/android/side-panel-entries
         // #873: on a phone (or while reading) the side panel is a sheet.
         noteSide?.takeIf { org.inkstead.app.ui.currentWidthClass().isCompact || reading }?.let { side ->
             org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })

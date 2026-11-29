@@ -97,6 +97,12 @@ object CardDraftText {
         ItemKind.Folder -> false
     }
 
+    /** From a note (#873): the deck named like the note's folder, else the first deck. */
+    fun deckForNote(notePath: String, decks: List<Pair<String, String>>): String? {
+        val folder = notePath.substringBeforeLast('/', "").substringAfterLast('/')
+        return decks.firstOrNull { folder.isNotEmpty() && it.second.equals(folder, ignoreCase = true) }?.first ?: decks.firstOrNull()?.first
+    }
+
     /** Recents first, then the search's other notes, without repeats, at most [limit]. */
     fun recentsFirst(recent: List<LibraryItem>, found: List<LibraryItem>, limit: Int): List<LibraryItem> =
         (recent + found).filter(::canMakeCards).distinctBy { it.path }.take(limit)
@@ -141,11 +147,13 @@ class CardsFromNoteModel(
     val decks: List<Pair<String, String>>,
     private val key: String?,
     note: LibraryItem? = null,
+    /** "Make cards from this note" (#873): the note is chosen and the drafts are made at once. */
+    val startAtOnce: Boolean = false,
 ) {
     var step by mutableStateOf<CardsStep>(CardsStep.Pick)
     var query by mutableStateOf("")
     var note by mutableStateOf(note)
-    var deckFile by mutableStateOf(decks.firstOrNull()?.first ?: NewCardModel.FIRST_DECK)
+    var deckFile by mutableStateOf(note?.let { CardDraftText.deckForNote(it.path, decks) } ?: decks.firstOrNull()?.first ?: NewCardModel.FIRST_DECK)
     val drafts = mutableStateListOf<CardDraft>()
     var dropped by mutableIntStateOf(0)
     var failure by mutableStateOf<String?>(null)
@@ -279,20 +287,40 @@ class CardsFromNoteModel(
  */
 @Composable
 fun CardsFromNoteSheet(model: CardsFromNoteModel, onStudy: (String) -> Unit, onClose: () -> Unit) {
-    val ink = LocalInkColors.current
-    val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf<Int?>(null) }
     ReaderSheetOrDialog(onDismiss = {
         model.stop()
         onClose()
     }, tag = "cardsFromNote") {
+        CardsFromNoteContent(model, onStudy, onClose)
+    }
+}
+
+/**
+ * The flow itself, in a sheet ([CardsFromNoteSheet]) or beside the page (NoteSidePanel, f6-m12 "Cards from this
+ * note"). Made at once when the model was given its note ([CardsFromNoteModel.startAtOnce]).
+ */
+@Composable
+fun CardsFromNoteContent(model: CardsFromNoteModel, onStudy: (String) -> Unit, onClose: () -> Unit, showClose: Boolean = false) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(model) { if (model.startAtOnce) model.make() }
+    run {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6)) {
-            Text(
-                stringResource(if (model.step == CardsStep.Pick) R.string.cfn_from_note else R.string.cfn_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = ink.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (model.step == CardsStep.Pick && !model.startAtOnce) R.string.cfn_from_note else R.string.cfn_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                if (showClose) {
+                    InkButton(stringResource(R.string.cfn_close), {
+                        model.stop()
+                        onClose()
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("cardsPanelClose"))
+                }
+            }
             when (val step = model.step) {
                 CardsStep.Pick -> Picker(model) {
                     model.stop()
