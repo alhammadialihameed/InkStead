@@ -579,6 +579,8 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 if step != .captureLocked {
                     store.open(entry, from: KL.tr("Quick note"))
+                    // Flow 13: where it was saved, with Move to… to file it right away.
+                    QuickCaptureFiling.offer(entry, store: store)
                 } else if lock.isLocked {
                     lock.capture = entry
                 } else {

@@ -58,6 +58,13 @@ struct InksteadShortcuts: AppShortcutsProvider {
 /// The app delegate: an external display gets the presentation scene; every
 /// other scene is SwiftUI's own.
 final class InksteadAppDelegate: NSObject, UIApplicationDelegate {
+    /// Flow 13: the icon's quick actions, New handwritten note and New voice note.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        MainActor.assumeIsolated { HomeScreenActions.install() }
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if session.role == .windowExternalDisplayNonInteractive {
@@ -67,7 +74,13 @@ final class InksteadAppDelegate: NSObject, UIApplicationDelegate {
         }
         // M9: a window opened from "Open in New Window" or by dragging a tab out.
         InksteadWindows.connecting(session, options: options)
-        return UISceneConfiguration(name: nil, sessionRole: session.role)
+        // Flow 13: launched from an icon quick action; while running, the scene delegate takes them.
+        if let item = options.shortcutItem {
+            MainActor.assumeIsolated { _ = HomeScreenActions.perform(item) }
+        }
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = QuickActionSceneDelegate.self
+        return configuration
     }
 
     /// M9: the person closed windows; their tabs are forgotten.

@@ -58,7 +58,13 @@ private struct StoreErrorAlert: ViewModifier {
                 Text("Something went wrong"),
                 isPresented: Binding(get: { shows }, set: { if !$0 { store.errorMessage = nil } }),
                 message: Text(verbatim: store.errorMessage ?? ""),
-                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+                actions: [
+                    // Flow 13: the error with the app's version and the time, for a message to support.
+                    InkAlertAction(Text(exportKept: "Copy details")) { [message = store.errorMessage ?? ""] in
+                        ErrorDetails.copy(message)
+                    },
+                    InkAlertAction(Text("OK"), role: .cancel),
+                ]
             )
     }
 }
