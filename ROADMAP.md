@@ -400,8 +400,8 @@ the rest with the flows in Phase 4.
 - [x] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
 - [x] More shapes (PEN-33) and a watercolor brush (PEN-34): built on all three apps with the core's shape groups,
   handles and watercolor (unit tests on each; on Android also an instrumented watercolor render test)
-- [x] Circle to lasso (PEN-35): built on all three apps, with the "Circle to select" switch under Pen and handwriting
-  (Android #894)
+- [ ] Circle to lasso (PEN-35): built on all three apps, with the "Circle to select" switch under Pen and handwriting
+  (Android: #925 (search entry))
 - [ ] More fonts from Inkstead's own catalog (UI-27); look up, translate and search the web from a selection (UI-28)
   (Apple: #865 for UI-27, #878 chain for UI-28)
 
@@ -417,7 +417,7 @@ means merged; a number is an open pull request.
 | AUD-26 Listen | #868; side panel #873 | #912; side panel #915 | Main (#883) |
 | LRN-16 Cards from a note | #867; side panel #873 | #911; side panel #915 | Main (#884, #887) |
 | DOC-16 Web page as a note | #866; share extension #872 | #910 | Main (#885, #906) |
-| PEN-35 Circle to lasso | Main (#408) | Main (#408, #894) | Main (#408) |
+| PEN-35 Circle to lasso | Main (#408) | Main (#408, #894); the Settings search entry #925 | Main (#408) |
 | UI-27 More fonts | #865 | Main (#902, #899) | Main (#891) |
 | UI-28 Selection tools | #864 | #909 | Main (#890) |
 
