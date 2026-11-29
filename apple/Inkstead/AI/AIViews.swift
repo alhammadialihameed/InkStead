@@ -446,7 +446,7 @@ struct AISummarySheet: View {
         .task {
             AIRefs.show = model.service.settings.showSourceRefs
             AIBackgroundWatcher.watch(model.service)
-            if model.engineConfig.engine != .off, model.stage == .idle { await model.start() }
+            if model.engineConfig.engine != .off || SNTestState.forcesAI, model.stage == .idle { await model.start() }
         }
     }
 
@@ -779,7 +779,7 @@ struct AISheetHost: View {
 extension AIService {
     /// Whether any AI feature has an engine ("Off" hides them all).
     var isOn: Bool {
-        engineConfig(.summarize).engine != .off || engineConfig(.ask).engine != .off
+        engineConfig(.summarize).engine != .off || engineConfig(.ask).engine != .off || SNTestState.forcesAI
     }
 }
 

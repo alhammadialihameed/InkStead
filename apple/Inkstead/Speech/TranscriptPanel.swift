@@ -868,6 +868,12 @@ struct TranscriptPanel: View {
         }.value
         transcript = loaded
         job = current
+        // StatesNotesUITests: the transcriber found no speech in this recording.
+        if SNTestState.isOn(.transcriptNoSpeech) {
+            transcript = nil
+            job = InkSpeechJob(id: "test", audioPath: audioPath, state: .noSpeech, doneMs: 0, durationMs: 0, message: "",
+                               user: true, options: InkSpeechJobOptions())
+        }
         models = list
         search()
     }

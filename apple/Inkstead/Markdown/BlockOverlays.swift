@@ -542,6 +542,7 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
         layer.borderWidth = 1
         isAccessibilityElement = true
         accessibilityTraits = .image
+        accessibilityIdentifier = "markdown.diagram"
 
         let double = UITapGestureRecognizer(target: self, action: #selector(openFullScreen))
         double.numberOfTapsRequired = 2
@@ -583,12 +584,16 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
                 self.imageView.alpha = 1
                 if let image { self.imageView.image = image }
                 self.errorLabel.isHidden = true
+                self.accessibilityValue = nil
             } else {
                 // Mermaid's error under the last valid diagram, grayed out.
                 self.hasError = true
                 self.imageView.alpha = 0.35
                 self.errorLabel.text = output.error
                 self.errorLabel.isHidden = false
+                // The overlay is one element for VoiceOver: the error is read after the diagram's name
+                // (flow 3 `md-diagram-error`).
+                self.accessibilityValue = output.error
             }
             self.spinner.stopAnimating()
             self.scroll.zoomScale = 1

@@ -519,7 +519,8 @@ private struct BaseContent: View {
                 } description: {
                     Text(verbatim: notice)
                 }
-            } else if model.result.rows.isEmpty, !model.isLoading, model.currentView?.kind != "kanban" {
+            } else if model.rows.isEmpty, !model.isLoading, model.currentView?.kind != "kanban" {
+                // `rows`: what the search lets through too (flow 3 `base-empty`).
                 ContentUnavailableView {
                     Label { Text(k: "No notes match") } icon: { Image(systemName: "tablecells") }
                 }

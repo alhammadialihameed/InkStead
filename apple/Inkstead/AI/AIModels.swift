@@ -138,6 +138,18 @@ final class AISummaryModel {
         partsDone = 0
         partsTotal = 0
         failedExternally = false
+        // StatesNotesUITests: the summary at its second part, or an engine that can't be reached.
+        if SNTestState.isOn(.aiWorking) {
+            partsTotal = 3
+            partsDone = 1
+            stage = .running
+            return
+        }
+        if SNTestState.isOn(.aiUnreachable) {
+            failedExternally = true
+            stage = .failed(AIL10n.format("Can't reach the engine: %@", "192.168.1.20:11434"))
+            return
+        }
         let service = service, path = path, selection = selection, pages = pages, format = format
         let key = AIWork.key(service, .summarize)
         do {

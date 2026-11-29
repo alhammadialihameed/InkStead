@@ -67,6 +67,7 @@ final class RecordingController {
     static var permission: AVAudioApplication.recordPermission { AVAudioApplication.shared.recordPermission }
 
     static func requestPermission() async -> Bool {
+        if SNTestState.isOn(.micOff) { return false }
         switch AVAudioApplication.shared.recordPermission {
         case .granted: return true
         case .denied: return false
@@ -127,6 +128,13 @@ final class RecordingController {
         observe()
         startTimer()
         UIApplication.shared.isIdleTimerDisabled = true
+        // StatesNotesUITests: a call takes the microphone once the recording runs.
+        if SNTestState.isOn(.recordingInterrupted) {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.interruptedBySystem(reason: "test")
+            }
+        }
         return nil
     }
 

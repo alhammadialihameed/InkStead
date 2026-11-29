@@ -172,7 +172,7 @@ struct PDFReaderScreen: View {
     // MARK: Opening the file
 
     private func open() async {
-        guard model == nil, failure == nil, locked == nil else { return }
+        guard model == nil, failure == nil, locked == nil, !SNTestState.isOn(.pdfOpening) else { return }
         let library = library
         let path = path
         let result: Result<(DocumentBackend, PDFDocument), Error> = await Task.detached(priority: .userInitiated) {

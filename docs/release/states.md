@@ -50,44 +50,44 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
-| New empty note | `md-simple-empty` | not found | — |
-| Changed on disk by another app | `md-conflict` | not found | — |
-| Typing a link, no match | `md-link-none` | "Create note “%@”" | — |
-| Links, none yet | `md-links-empty` | "No notes link here yet" | — |
-| Graph, no links | `md-graph-empty` | `graph.empty` | — |
-| Diagram can't be drawn | `md-diagram-error` | not found | — |
-| Base, filters match nothing | `base-empty` | "No notes match" | — |
+| New empty note | `md-simple-empty` | "Start writing, or type / for blocks." | `StatesNotesUITests.testANewNoteSaysHowToStart` |
+| Changed on disk by another app | `md-conflict` | not built: needs the core to say a file changed on disk while the note has unsaved edits (plan in the PR) | — |
+| Typing a link, no match | `md-link-none` | `linkPicker.create`; "Create note “%@”" | `StatesNotesUITests.testALinkWithNoMatchOffersToMakeTheNote` |
+| Links, none yet | `md-links-empty` | "No notes link here yet" | `StatesNotesUITests.testNoteInfoOfANewNoteSaysNothingLinksHereYet` |
+| Graph, no links | `md-graph-empty` | `graph.empty` | `StatesNotesUITests.testNoteInfoOfANewNoteSaysNothingLinksHereYet` |
+| Diagram can't be drawn | `md-diagram-error` | `markdown.diagram`: the last diagram grayed, Mermaid's reason under it and as its value | `StatesNotesUITests.testADiagramWithAMistakeSaysWhatIsWrong` |
+| Base, filters match nothing | `base-empty` | "No notes match" (also when its search matches nothing) | `StatesNotesUITests.testABaseThatMatchesNothingSaysSo` |
 
 ## Flow 4: PDF and ePub
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
-| Loading a long PDF | `pdf-loading` | not found | — |
-| Protected PDF | `pdf-password` | not found | — |
-| Damaged PDF | `pdf-error` | `pdf.damaged`; "This file is damaged" | — |
+| Loading a long PDF | `pdf-loading` | `pdf.opening`; "Opening %@" on the page's shape. The page count while it reads needs the core (plan in the PR) | `StatesNotesUITests.testAPDFThatTakesAWhileSaysItIsOpening` |
+| Protected PDF | `pdf-password` | `pdf.password` | `PDFReaderUITests.testAWrongPasswordClearsTheFieldAndSaysWhatToCheck` |
+| Damaged PDF | `pdf-error` | `pdf.damaged`; "%@ can't be opened" | `PDFReaderUITests.testADamagedFileOffersTryAgain` |
 | Search, no results | `pdf-search-none` | `pdf.search.none` | `PDFPanelsUITests` |
-| No contents | `pdf-contents-none` | `pdf.contents.none`; "This PDF has no contents" | — |
-| No bookmarks | (PDF sidebar) | `pdf.bookmarks.none` | — |
-| No notes yet | `pdf-notes-empty` | `pdf.notes.none`; "No notes on this PDF yet" | `PDFPanelsUITests`, `CoreGapsUITests` |
+| No contents | `pdf-contents-none` | `pdf.contents.none`; "This PDF has no contents" | `StatesNotesUITests.testAPDFWithoutContentsBookmarksOrNotesSaysSo` |
+| No bookmarks | (PDF sidebar) | `pdf.bookmarks.none` | `StatesNotesUITests.testAPDFWithoutContentsBookmarksOrNotesSaysSo` |
+| No notes yet | `pdf-notes-empty` | `pdf.notes.none`; "No notes on this PDF yet" | `StatesNotesUITests.testAPDFWithoutContentsBookmarksOrNotesSaysSo`, `PDFPanelsUITests`, `CoreGapsUITests` |
 | Excerpt collection empty | `pdf-collection-empty` | `pdf.collection.empty` | `PDFPanelsUITests` |
-| Look up offline | `pdf-lookup` | "No connection. Try again when you're online." | — |
-| Export in progress | `pdf-export-progress` | not found | — |
-| ePub can't be opened (DRM, damaged) | `epub-error` | not found | — |
-| ePub without contents | (ePub contents) | "No contents" | — |
+| Look up offline | `pdf-lookup` | the Look up card: the dictionary works offline, the web row waits for a connection | `InkGalleryUITests.testTheLookUpCardOffersItsWaysOn` |
+| Export in progress | `pdf-export-progress` | not built: needs the core's export to report pages and take a cancel (plan in the PR) | — |
+| ePub can't be opened (DRM, damaged) | `epub-error` | `epub.drm`, `epub.damaged`; "“%@” can't be opened" | `StatesNotesUITests.testABookWithDRMSaysWhyItCantBeOpened` |
+| ePub without contents | (ePub contents) | "No contents" | `StatesNotesUITests.testABookWithoutContentsSaysSo` |
 
 ## Flow 5: Recording and search
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
-| Microphone access off | `rec-mic-off` | "Microphone access is off" | — |
-| Recording interrupted | `rec-interrupted` | "A call took the microphone. Everything up to %@ is saved." | — |
-| No recordings | `recordings-empty` | "No recordings yet" | — |
-| Transcript can't be made | `transcript-error` | "It may be silent or too quiet. Try again with another language or a more accurate model." | — |
-| Voice, no notes yet (iPad, iPhone) | `voice-empty`, `voice-phone-empty` | not found | — |
+| Microphone access off | `rec-mic-off` | "Microphone access is off" | `StatesNotesUITests.testRecordingWithTheMicrophoneOffSaysHowToTurnItOn` |
+| Recording interrupted | `rec-interrupted` | "A call took the microphone. Everything up to %@ is saved." | `StatesNotesUITests.testACallThatTakesTheMicrophoneSaysWhatIsSaved` |
+| No recordings | `recordings-empty` | "No recordings yet" | `StatesNotesUITests.testATranscriptWithoutRecordingsSaysHowToGetOne` |
+| Transcript can't be made | `transcript-error` | "No speech found in this recording"; "It may be silent or too quiet. Try again with another language or a more accurate model." | `StatesNotesUITests.testARecordingWithoutSpeechSaysWhatToTry` |
+| Voice, no notes yet (iPad, iPhone) | `voice-empty`, `voice-phone-empty` | "Say it, and it is written down" | `StatesNotesUITests.testVoiceNotesBeforeTheFirstSayHowToStart` |
 | Search, nothing found | `search-none`, `search-none-ipad` | "Nothing found for ‘%@’." | `StatesUITests.testASearchThatFindsNothingSaysSo` |
-| Quick switcher, no match | `quick-switcher-none` | not found | — |
-| Summarize working | `summarize-loading` | not found | — |
-| Ask or Summarize can't reach the engine | `ask-error` | "No connection" | — |
+| Quick switcher, no match | `quick-switcher-none` | `switcher.create`; "Create note “%@”" first (Search everywhere under it: #998) | `StatesNotesUITests.testTheQuickSwitcherWithoutAMatchOffersANewNote` |
+| Summarize working | `summarize-loading` | "Gathering the text", "Part %lld of %lld", "Writing the summary"; Stop (`ai.stop`) | `StatesNotesUITests.testASummaryShowsItsStepsAndStop` |
+| Ask or Summarize can't reach the engine | `ask-error` | "Can't reach the engine: %@" and Try again | `StatesNotesUITests.testAnEngineThatCantBeReachedSaysSo` |
 
 ## Flow 6: Flashcards and study
 

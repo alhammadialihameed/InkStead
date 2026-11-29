@@ -225,8 +225,13 @@ final class EpubReaderModel: EpubNavigatorEvents {
     // MARK: EpubNavigatorEvents
 
     func publicationOpened(title: String, toc: [DocOutlineItem], positionCount: Int, rightToLeft: Bool) {
+        // StatesNotesUITests: the store's DRM, found once the book is read.
+        if SNTestState.isOn(.epubDRM) {
+            publicationFailed(.drm)
+            return
+        }
         if !title.isEmpty { self.title = title }
-        self.toc = toc.isEmpty ? ((try? backend.epubTOC()) ?? []) : toc
+        self.toc = SNTestState.isOn(.epubNoContents) ? [] : (toc.isEmpty ? ((try? backend.epubTOC()) ?? []) : toc)
         self.positionCount = positionCount
         isRightToLeft = rightToLeft
         reloadOwnOutline()
