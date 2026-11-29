@@ -47,20 +47,6 @@
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4
     },
-    "apple/Inkstead/Scan/DocumentScanner.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Scan/ScanOCR.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Scan/ScanSaveSheet.swift": {
-      "raw-control": 12,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Scan/ScanViews.swift": {
-      "fixed-color": 3,
-      "raw-control": 11
-    },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
       "raw-control": 1
     },
