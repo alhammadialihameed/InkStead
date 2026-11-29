@@ -59,6 +59,18 @@
     {
       "name": "okr_read_handwriting_detail",
       "value": "يقول قارئ الشاشة ما تعنيه الكتابة اليدوية في الصفحة، بعد رقم الصفحة."
+    },
+    {
+      "name": "okr_schedule_times",
+      "value": "أوقات محددة"
+    },
+    {
+      "name": "okr_schedule_sunset",
+      "value": "من الغروب إلى الشروق"
+    },
+    {
+      "name": "okr_sunset_line",
+      "value": "اليوم من %1$s إلى %2$s، بتقدير من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
     }
   ]
 }

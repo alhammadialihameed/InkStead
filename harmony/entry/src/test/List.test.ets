@@ -116,10 +116,12 @@ import waitingIntentsTest from './WaitingIntents.test';
 import foldTest from './Fold.test';
 import documentPrefsTest from './DocumentPrefs.test';
 import contrastTest from './Contrast.test';
+import sunTimesTest from './SunTimes.test';
 
 export default function testsuite() {
   documentPrefsTest();
   contrastTest();
+  sunTimesTest();
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();

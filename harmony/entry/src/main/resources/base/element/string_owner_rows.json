@@ -59,6 +59,18 @@
     {
       "name": "okr_read_handwriting_detail",
       "value": "The screen reader says what a page's handwriting reads as, after its page number."
+    },
+    {
+      "name": "okr_schedule_times",
+      "value": "Set times"
+    },
+    {
+      "name": "okr_schedule_sunset",
+      "value": "Sunset to sunrise"
+    },
+    {
+      "name": "okr_sunset_line",
+      "value": "Today %1$s to %2$s, estimated from your time zone. Inkstead doesn't ask where you are."
     }
   ]
 }
