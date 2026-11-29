@@ -81,7 +81,8 @@ pub fn decrypt_export(src: &Path, passphrase: &str, dest: &Path) -> Result<()> {
     let wrong = |e: &dyn std::fmt::Display| Error::InvalidArgument(format!("age: {e}"));
     let file = fs::File::open(src).at(src)?;
     let decryptor = age::Decryptor::new(io::BufReader::new(file)).map_err(|e| wrong(&e))?;
-    let identity = age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_owned()));
+    let identity =
+        age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_owned()));
     let mut reader = decryptor
         .decrypt(std::iter::once(&identity as &dyn age::Identity))
         .map_err(|e| wrong(&e))?;
@@ -417,7 +418,11 @@ impl Library {
             top.clone()
         };
         let passphrase = options.passphrase.as_deref().filter(|p| !p.is_empty());
-        let ext = if passphrase.is_some() { ".zip.age" } else { ".zip" };
+        let ext = if passphrase.is_some() {
+            ".zip.age"
+        } else {
+            ".zip"
+        };
         let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ext)?);
         let tmp = dest.with_extension("inkstead-tmp");
         let marker = serde_json::json!({
@@ -434,7 +439,13 @@ impl Library {
                 zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
                 zip.bytes(EXPORT_README, README.as_bytes())?;
                 zip.dir(&format!("{top}/"))?;
-                self.zip_tree(&mut zip, &source, &top, rel.is_empty(), options.with_history)?;
+                self.zip_tree(
+                    &mut zip,
+                    &source,
+                    &top,
+                    rel.is_empty(),
+                    options.with_history,
+                )?;
                 zip.finish()
             })(),
             Some(passphrase) => (|| {
@@ -442,7 +453,13 @@ impl Library {
                 zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
                 zip.bytes(EXPORT_README, README.as_bytes())?;
                 zip.dir(&format!("{top}/"))?;
-                self.zip_tree(&mut zip, &source, &top, rel.is_empty(), options.with_history)?;
+                self.zip_tree(
+                    &mut zip,
+                    &source,
+                    &top,
+                    rel.is_empty(),
+                    options.with_history,
+                )?;
                 zip.finish_encrypted()
             })(),
         };

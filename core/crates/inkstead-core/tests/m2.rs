@@ -254,7 +254,9 @@ fn a_rename_can_leave_the_links_to_it_as_they_were() {
     write(root, "Plants/Leaf.md", "# Leaf\n");
     write(root, "Index.md", "[[Cells]] and [[Plants/Leaf]]\n");
     let lib = Library::open(root).unwrap();
-    let renamed = lib.rename_item_with("Cells.md", "Cell biology", false).unwrap();
+    let renamed = lib
+        .rename_item_with("Cells.md", "Cell biology", false)
+        .unwrap();
     assert_eq!(renamed.path, "Cell biology.md");
     // Don't update: the other note still says Cells.
     assert_eq!(read(root, "Index.md"), "[[Cells]] and [[Plants/Leaf]]\n");
@@ -264,7 +266,8 @@ fn a_rename_can_leave_the_links_to_it_as_they_were() {
         "# Cells\nSee [leaf](Plants/Leaf.md).\n"
     );
     // Update links (the default, and rename_item): the other note follows.
-    lib.rename_item_with("Plants/Leaf.md", "Leaves", true).unwrap();
+    lib.rename_item_with("Plants/Leaf.md", "Leaves", true)
+        .unwrap();
     assert_eq!(read(root, "Index.md"), "[[Cells]] and [[Plants/Leaves]]\n");
     assert_eq!(
         read(root, "Cell biology.md"),

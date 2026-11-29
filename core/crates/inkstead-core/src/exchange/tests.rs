@@ -366,7 +366,9 @@ fn a_library_zip_with_a_passphrase_is_written_encrypted() {
         passphrase: Some("correct horse battery".into()),
         ..Default::default()
     };
-    let files = lib.export_item("", ExportFormat::Zip, out.path(), &options).unwrap();
+    let files = lib
+        .export_item("", ExportFormat::Zip, out.path(), &options)
+        .unwrap();
     assert_eq!(files.len(), 1);
     let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
     assert!(name.ends_with(".zip.age"), "{name}");
