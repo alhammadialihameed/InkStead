@@ -365,6 +365,8 @@ export struct MarkdownEditor {
   private cardsDecks: string[] = [];
   private cardsNames: Map<string, string> = new Map<string, string>();
   private cardsDeck: string = '';
+  /** What the cards are made from: this note, or one of its views (LRN-16 from a note view). */
+  private cardsSource: string = '';
   /** Copy to notes put a view at the end of the note: "Key points copied to the note." with Undo; '' when gone. */
   @State copyUndoText: string = '';
   private copyUndoTimer: number = -1;
@@ -3256,9 +3258,13 @@ export struct MarkdownEditor {
     this.cardsSheet = s.sheet === SIDE_CARDS;
   }
 
-  /** Make cards from this note: the decks as Study lists them, the one named like the note's folder first. */
-  private openCardsFromNote(): void {
+  /**
+   * Make cards from this note, or from one of its views (`source`, the view's file): the decks as Study lists them,
+   * the one named like the note's folder first.
+   */
+  private openCardsFromNote(source: string = ''): void {
     this.session.saveNow();
+    this.cardsSource = source.length > 0 ? source : this.session.path;
     const names = new Map<string, string>();
     this.cardsDecks = deckFilesOf(getContext(this), names);
     this.cardsNames = names;
@@ -3276,7 +3282,7 @@ export struct MarkdownEditor {
           decks: this.cardsDecks,
           deckNames: this.cardsNames,
           firstDeck: this.cardsDeck,
-          fixedNote: this.session.path,
+          fixedNote: this.cardsSource,
           onStudy: (deckFile: string, deckName: string) => {
             this.setSide(closeSide(this.side(), SIDE_CARDS));
             const study = this.onOpenStudy;
@@ -3368,6 +3374,8 @@ export struct MarkdownEditor {
           }
         },
         ownsCopyNotice: true,
+        onMakeCards: this.onOpenStudy !== undefined ? (viewPath: string) => this.openCardsFromNote(viewPath) :
+          undefined,
         onCopied: (copy: AiViewCopy | null, viewName: string) => {
           // The core put the view at the end of this note (one undo step): the editor takes it in.
           if (copy === null) {

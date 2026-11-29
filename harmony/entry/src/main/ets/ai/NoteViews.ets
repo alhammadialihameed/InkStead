@@ -19,7 +19,7 @@ import { IconPaths } from '../design/IconPaths';
 import { inkDialog, inkToast } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { aiOf } from './AiDevice';
+import { aiOf, cardsFromNoteShows } from './AiDevice';
 import { failureOf } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
 import { hostOf, viewBody, ViewLine, viewLines } from './NoteViewText';
@@ -57,6 +57,11 @@ export struct NoteViewsPanel {
   /** Copy to notes went on a page (null for a Markdown note): the editor redraws and goes there. */
   onCopied: (copy: AiViewCopy | null, viewName: string) => void = () => {
   };
+  /**
+   * LRN-16 from a note view (spec: "a note view (AUD-23)"): the editor opens Make cards on the view's file, so its
+   * text is the source and the cards come as drafts first. Unset where the editor can't (no Study to go to).
+   */
+  onMakeCards?: (viewPath: string) => void = undefined;
   /** The editor shows its own notice after Copy to notes (a Markdown note's Undo bar); the panel's toast stays off. */
   ownsCopyNotice: boolean = false;
   /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
@@ -354,6 +359,12 @@ export struct NoteViewsPanel {
     Menu() {
       MenuItem({ content: $r('app.string.ai_sources') })
         .onClick(() => this.openSources())
+      if (this.onMakeCards !== undefined && this.current() !== undefined && this.making.length === 0 &&
+        cardsFromNoteShows(this.ai)) {
+        MenuItem({ content: $r('app.string.study_cards_from_this_view') })
+          .onClick(() => this.makeCards())
+          .id('viewsMakeCards')
+      }
     }
   }
 
@@ -668,6 +679,15 @@ export struct NoteViewsPanel {
         'ai_views_pages_changed', this.changes.length);
     }
     return ctx.resourceManager.getStringByNameSync('ai_views_stale');
+  }
+
+  /** Make cards from the view shown (its file, as Make cards from this note does with a note). */
+  private makeCards(): void {
+    const v = this.current();
+    const make = this.onMakeCards;
+    if (v !== undefined && make !== undefined) {
+      make(v.path);
+    }
   }
 
   /** Copy to notes: the view on the page in view (a new page when there's no room); one undo step. */

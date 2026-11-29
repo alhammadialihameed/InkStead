@@ -460,6 +460,8 @@ export struct NotebookEditor {
   private cardsNoteDecks: string[] = [];
   private cardsNoteNames: Map<string, string> = new Map<string, string>();
   private cardsNoteDeck: string = '';
+  /** What the cards are made from: this notebook, or one of its views (LRN-16 from a note view). */
+  @State cardsNoteSource: string = '';
   /** AUD-26 Listen (f5-m12): beside the page from md up, a sheet on a phone; one flag, as the audio panel. */
   @State listenOpen: boolean = false;
   /** A note view's Markdown and name for Listen from the Views panel; empty for the notebook. */
@@ -2754,6 +2756,10 @@ export struct NotebookEditor {
         onListen: (markdown: string, viewName: string) => {
           this.viewsOpen = false;
           this.openListen(markdown, viewName);
+        },
+        onMakeCards: (viewPath: string) => {
+          this.viewsOpen = false;
+          this.openCardsFromNote(viewPath);
         }
       })
     }
@@ -5197,9 +5203,13 @@ export struct NotebookEditor {
     }
   }
 
-  /** Make cards from this note: the decks as Study lists them, the one named like the notebook's folder first. */
-  private openCardsFromNote(): void {
+  /**
+   * Make cards from this note, or from one of its views (`source`, the view's file): the decks as Study lists them,
+   * the one named like the notebook's folder first.
+   */
+  private openCardsFromNote(source: string = ''): void {
     this.controller?.saveNow();
+    this.cardsNoteSource = source.length > 0 ? source : this.notebookPath;
     const names = new Map<string, string>();
     this.cardsNoteDecks = deckFilesOf(getContext(this), names);
     this.cardsNoteNames = names;
@@ -5213,20 +5223,23 @@ export struct NotebookEditor {
   cardsNoteBody() {
     if (this.cardsNoteOpen) {
       Column() {
-        CardsFromNoteSheet({
-          phone: this.bp() === Breakpoints.SM,
-          decks: this.cardsNoteDecks,
-          deckNames: this.cardsNoteNames,
-          firstDeck: this.cardsNoteDeck,
-          fixedNote: this.notebookPath,
-          onStudy: (deckFile: string, deckName: string) => {
-            this.cardsNoteOpen = false;
-            this.onOpenStudy();
-          },
-          onClose: () => {
-            this.cardsNoteOpen = false;
-          }
-        })
+        // A new source (the notebook, or one of its views) makes a new sheet: it reads its note when it appears.
+        ForEach([this.cardsNoteSource], (source: string) => {
+          CardsFromNoteSheet({
+            phone: this.bp() === Breakpoints.SM,
+            decks: this.cardsNoteDecks,
+            deckNames: this.cardsNoteNames,
+            firstDeck: this.cardsNoteDeck,
+            fixedNote: source,
+            onStudy: (deckFile: string, deckName: string) => {
+              this.cardsNoteOpen = false;
+              this.onOpenStudy();
+            },
+            onClose: () => {
+              this.cardsNoteOpen = false;
+            }
+          })
+        }, (source: string) => source)
       }
       .id('cardsFromThisNote')
     }

@@ -4,6 +4,8 @@ import { describe, expect, it } from '@ohos/hypium';
 import { AiUtterance, AiVoice } from 'libinkstead_ohos.so';
 import { ListenUtterance, runOfRequest } from '../main/ets/listen/NoteSpeaker';
 import {
+  canReadAloud,
+  mainLanguage,
   baseLanguage,
   conversationVoice,
   fallbackConversationVoices,
@@ -148,6 +150,29 @@ export default function listenTextTest() {
       expect(runOfRequest('u-4-2-1700000000000')).assertEqual(4);
       expect(runOfRequest('w-1700000000000')).assertEqual(-1);
       expect(runOfRequest('u-x-1-2')).assertEqual(-1);
+    });
+
+    // HarmonyOS reads Chinese and English only (Core Speech Kit): Listen says so before it starts.
+    it('saysSoBeforeReadingALanguageItCannot', 0, () => {
+      const piece = (text: string, lang: string): ListenUtterance => {
+        const u: ListenUtterance = { text: text, lang: lang, speaker: 0, heading: false };
+        return u;
+      };
+      // A Dutch note (its pieces in the note's language): not read.
+      const dutch = [piece('De slinger zwaait heen en weer', ''), piece('Meer over de periode', '')];
+      expect(mainLanguage(dutch, 'nl')).assertEqual('nl');
+      expect(canReadAloud(dutch, 'nl')).assertFalse();
+      // Arabic, tagged per piece.
+      expect(canReadAloud([piece('البندول يتأرجح', 'ar')], 'en')).assertFalse();
+      // English and Chinese are read, with region tags too.
+      expect(canReadAloud([piece('The pendulum swings', 'en-GB')], 'nl')).assertTrue();
+      expect(canReadAloud([piece('单摆的周期', 'zh-CN')], 'en')).assertTrue();
+      // An English note with one Dutch quote: the main language decides.
+      const mixed = [piece('The period depends on the length of the string', 'en'), piece('slinger', 'nl')];
+      expect(mainLanguage(mixed, 'en')).assertEqual('en');
+      expect(canReadAloud(mixed, 'en')).assertTrue();
+      // Nothing to read: no language to refuse.
+      expect(canReadAloud([], 'nl')).assertTrue();
     });
   });
 }
