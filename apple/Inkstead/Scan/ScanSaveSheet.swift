@@ -12,6 +12,9 @@ struct ScanSaveSheet: View {
 
     @State private var folders: [String] = []
     @State private var pickingNote = false
+    /// Saving failed › Pick another folder (flow 10 `save-error`), and the folder picked, saved in once it closes.
+    @State private var pickingFolder = false
+    @State private var pickedFolder: String?
     @FocusState private var nameFocused: Bool
 
     @Environment(\.inkColors) private var colors
@@ -34,10 +37,19 @@ struct ScanSaveSheet: View {
                     // Notebook pages too: the scans they carry are read for search.
                     recognizeCard
                     if let error = session.saveError {
-                        Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
-                            .font(.footnote)
-                            .foregroundStyle(colors.danger)
-                            .accessibilityIdentifier("scan.save.error")
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
+                                .font(.footnote)
+                                .foregroundStyle(colors.danger)
+                                .accessibilityIdentifier("scan.save.error")
+                            if session.saveFailedInFolder {
+                                InkButton(variant: .secondary) { pickingFolder = true } label: {
+                                    Label { Text(scanRow: "Pick another folder") } icon: { Image(systemName: "folder") }
+                                }
+                                .disabled(session.isSaving)
+                                .accessibilityIdentifier("scan.save.pickFolder")
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, Tokens.Spacing.s6)
@@ -62,6 +74,21 @@ struct ScanSaveSheet: View {
                 }
             }
             .inkThemed()
+        }
+        .sheet(isPresented: $pickingFolder, onDismiss: saveInPickedFolder) {
+            ScanFolderPicker(folders: folders, current: session.folder) { folder in
+                pickedFolder = folder
+                pickingFolder = false
+            }
+        }
+    }
+
+    /// Once the folder picker has closed: the scan saved in the folder picked there.
+    private func saveInPickedFolder() {
+        guard let folder = pickedFolder else { return }
+        pickedFolder = nil
+        Task {
+            if let saved = await session.save(in: folder) { onSaved(saved) }
         }
     }
 
@@ -272,26 +299,9 @@ struct ScanSaveSheet: View {
                     Text(scan: "Languages")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    InkMenuButton {
-                        InkPicker(selection: $session.languages, kind: .inline) {
-                            ForEach(ScanLanguages.allCases) { Text(verbatim: $0.title).tag($0) }
-                        } label: {
-                            Text(scan: "Languages")
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "character.bubble").accessibilityHidden(true)
-                            Text(verbatim: session.languages.title)
-                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
-                        }
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(colors.onSurface)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 32)
-                        .background(Capsule().fill(colors.surfaceSunken))
-                    }
-                    .accessibilityLabel(Text(verbatim: ScanL10n.tr("Languages") + ", " + session.languages.title))
-                    .accessibilityIdentifier("scan.save.languages")
+                    // Flow 10 `save-languages`: Automatic or any of the recognizer's languages, several at once.
+                    ScanLanguagesButton(selection: $session.languages, fill: colors.surfaceSunken)
+                        .accessibilityIdentifier("scan.save.languages")
                     Spacer()
                     Text(verbatim: ScanL10n.format("About %lld s", ScanRules.seconds(pages: session.pages.count)))
                         .font(.footnote)

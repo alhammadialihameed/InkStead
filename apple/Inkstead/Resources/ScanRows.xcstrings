@@ -1,0 +1,246 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld of %lld pages ready. It goes on when this device charges or Low Power Mode is off." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld من %2$lld صفحات جاهزة. يُكمل حين يُشحَن هذا الجهاز أو يُطفأ وضع الطاقة المنخفضة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld pages ready. It goes on when this device charges or Low Power Mode is off."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van %2$lld pagina's klaar. Het gaat verder als dit apparaat oplaadt of de energiebesparingsmodus uit is."
+          }
+        }
+      }
+    },
+    "Done" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gereed"
+          }
+        }
+      }
+    },
+    "Only these languages" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه اللغات فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only these languages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen deze talen"
+          }
+        }
+      }
+    },
+    "Pick another folder" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر مجلدًا آخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick another folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een andere map"
+          }
+        }
+      }
+    },
+    "Pick more than one when a page mixes languages. Each one makes recognition a little slower." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر أكثر من لغة إذا جمعت الصفحة بين لغات. كل لغة تجعل التعرّف أبطأ قليلًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick more than one when a page mixes languages. Each one makes recognition a little slower."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies er meer dan een als een pagina talen mengt. Elke taal maakt herkennen iets trager."
+          }
+        }
+      }
+    },
+    "Recognition paused to save battery" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقّف التعرّف مؤقتًا لتوفير البطارية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognition paused to save battery"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herkennen gepauzeerd om de batterij te sparen"
+          }
+        }
+      }
+    },
+    "Resume now" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استئناف الآن"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu hervatten"
+          }
+        }
+      }
+    },
+    "The scan is saved again in the folder you pick." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحفَظ المسح من جديد في المجلد الذي تختاره."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scan is saved again in the folder you pick."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De scan wordt opnieuw bewaard in de map die je kiest."
+          }
+        }
+      }
+    },
+    "This folder can't be written to. Pick another folder or try again." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن الكتابة في هذا المجلد. اختر مجلدًا آخر أو حاول مجددًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder can't be written to. Pick another folder or try again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deze map kan niet worden geschreven. Kies een andere map of probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Your recognition languages in Settings: %@" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لغات التعرّف في الإعدادات: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recognition languages in Settings: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je herkenningstalen in Instellingen: %@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

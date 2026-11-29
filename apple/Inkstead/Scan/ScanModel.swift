@@ -159,30 +159,97 @@ enum ScanDestination: String, CaseIterable, Identifiable {
     }
 }
 
-/// The languages text recognition reads (Save A1's Languages).
-enum ScanLanguages: String, CaseIterable, Identifiable {
-    case automatic, english, englishArabic
+/// The languages text recognition reads for one scan (Save A1's Languages; flow 10 `save-languages`, the owner's kept
+/// rows): Automatic, which reads in Settings › PDF and ePub › Recognition languages (flow 8), or any of the languages the
+/// on-device recognizer knows, several at once.
+struct ScanLanguages: Hashable, Identifiable {
+    /// The recognizer's tags chosen for this scan, in the order picked; empty is Automatic.
+    var codes: [String]
+
+    init(codes: [String] = []) {
+        var seen = Set<String>()
+        self.codes = codes.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    static let automatic = ScanLanguages()
+    /// The two fixed choices the sheet had before, kept so their stored ids still read.
+    static let english = ScanLanguages(codes: ["en-US"])
+    static let englishArabic = ScanLanguages(codes: ["en-US", "ar-SA"])
+
+    var isAutomatic: Bool { codes.isEmpty }
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .automatic: ScanL10n.tr("Automatic")
-        case .english: ScanL10n.tr("English")
-        case .englishArabic: ScanL10n.tr("English, Arabic")
+    /// The stored form: "automatic", "english" and "englishArabic" as before, otherwise the tags with commas.
+    var rawValue: String {
+        if isAutomatic { return "automatic" }
+        if self == .english { return "english" }
+        if self == .englishArabic { return "englishArabic" }
+        return codes.joined(separator: ",")
+    }
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "automatic": self = .automatic
+        case "english": self = .english
+        case "englishArabic": self = .englishArabic
+        default:
+            let codes = rawValue.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard !codes.isEmpty else { return nil }
+            self.init(codes: codes)
         }
+    }
+
+    /// "Automatic", or the chosen languages: "English and Arabic".
+    var title: String {
+        guard !isAutomatic else { return ScanL10n.tr("Automatic") }
+        let formatter = ListFormatter()
+        formatter.locale = AppSettings.shared.locale
+        let names = codes.map(Self.name)
+        return formatter.string(from: names) ?? names.joined(separator: ", ")
     }
 
     /// BCP 47 tags for the recognizer.
     var tags: [String] {
-        switch self {
-        case .automatic:
-            // Settings › PDF and ePub › Recognition languages: by default the app's language first, then English, as
-            // handwriting search does.
-            RecognitionLanguages.tags()
-        case .english: ["en-US"]
-        case .englishArabic: ["en-US", "ar-SA"]
-        }
+        // Settings › PDF and ePub › Recognition languages: by default the app's language first, then English, as
+        // handwriting search does.
+        isAutomatic ? RecognitionLanguages.tags() : codes
+    }
+
+    /// One language picked or unpicked; none left is Automatic.
+    func toggling(_ code: String) -> ScanLanguages {
+        codes.contains(code) ? ScanLanguages(codes: codes.filter { $0 != code }) : ScanLanguages(codes: codes + [code])
+    }
+
+    /// The languages the on-device text recognizer reads (Vision, accurate), as it lists them; flow 8's languages
+    /// when it can't say.
+    static let available: [String] = {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        let tags = (try? request.supportedRecognitionLanguages()) ?? []
+        return tags.isEmpty ? RecognitionLanguages.offered.map(\.tag) : tags
+    }()
+
+    /// The list the sheet shows: flow 8's languages first, in its order, then the others by name; a stored tag the
+    /// recognizer no longer lists stays, so it can be unpicked.
+    static func listed(keeping chosen: [String] = []) -> [String] {
+        let first = RecognitionLanguages.offered.map(\.tag).filter(available.contains)
+        let rest = available.filter { !first.contains($0) }
+            .sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+        let missing = chosen.filter { !available.contains($0) }
+        return first + rest + missing
+    }
+
+    /// "Arabic", in the app's language; with its region or script when the recognizer lists more than one of it
+    /// ("Chinese (Simplified)").
+    static func name(_ tag: String) -> String {
+        let locale = AppSettings.shared.locale
+        let language = Locale(identifier: tag).language.languageCode?.identifier ?? tag
+        let siblings = available.filter { (Locale(identifier: $0).language.languageCode?.identifier ?? $0) == language }
+        let name = siblings.count > 1
+            ? locale.localizedString(forIdentifier: tag)
+            : locale.localizedString(forLanguageCode: language)
+        return (name ?? tag).capitalized(with: locale)
     }
 
     static var stored: ScanLanguages {

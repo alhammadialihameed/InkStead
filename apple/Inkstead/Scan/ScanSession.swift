@@ -48,6 +48,8 @@ final class ScanSession {
     var languages = ScanLanguages.stored
     var isSaving = false
     var saveError: String?
+    /// The last save could not write in its folder: the error offers Pick another folder (flow 10 `save-error`).
+    private(set) var saveFailedInFolder = false
     /// "4 pages, 2.4 MB", once worked out.
     private(set) var sizeLine: String?
 
@@ -306,8 +308,14 @@ final class ScanSession {
 
     /// Saves and returns what was made, or nil after an error.
     func save() async -> ScanSaved? {
+        saveFailedInFolder = false
         if let problem = plan.problem {
             saveError = problem
+            return nil
+        }
+        if ScanRowTestHooks.takeFailedSave() {
+            saveError = ScanRowsL10n.tr("This folder can't be written to. Pick another folder or try again.")
+            saveFailedInFolder = savesInFolder
             return nil
         }
         isSaving = true
@@ -326,8 +334,26 @@ final class ScanSession {
             return saved
         } catch {
             saveError = error.userMessage
+            saveFailedInFolder = savesInFolder
             return nil
         }
+    }
+
+    /// Whether the scan goes in the Folder field's folder: a new PDF or a new notebook (an attachment goes next to its
+    /// note, pages into their notebook).
+    var savesInFolder: Bool {
+        switch destination {
+        case .pdf: true
+        case .notebook: targetNotebook == nil
+        case .attachment: false
+        }
+    }
+
+    /// Saving failed › Pick another folder: the same scan, saved in `folder`.
+    func save(in folder: String) async -> ScanSaved? {
+        self.folder = folder
+        saveError = nil
+        return await save()
     }
 
     /// The notebook a save put pages in, by its library path.
