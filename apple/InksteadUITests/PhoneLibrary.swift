@@ -227,7 +227,12 @@ enum SidebarList {
         // The rows on screen, to tell when a drag moved nothing: the list is at that end, so the row is the other way.
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.' AND elementType IN %@", rowTypes))
-        func onScreen() -> [String] { rows.allElementsBoundByIndex.filter { $0.isHittable }.map(\.identifier) }
+        // With where each one is: the folder rows share one id, and a drag that moved the list by less than a row's
+        // height can leave the same ids on screen (b12 iPad, largest text: Study never reached, the list back at its
+        // top after sixteen drags).
+        func onScreen() -> [String] {
+            rows.allElementsBoundByIndex.filter { $0.isHittable }.map { "\($0.identifier)@\(Int($0.frame.minY.rounded()))" }
+        }
         // nil: not known yet; true: up the list (back), false: down.
         var goingUp: Bool? = nil
         // Drags in a row that moved nothing: one can be a drag that didn't take (b11c iPad, largest text: one still drag
@@ -262,9 +267,14 @@ enum SidebarList {
             let (start, end): (CGFloat, CGFloat) = back ? (low ? 0.4 : 0.3, low ? 0.85 : 0.75)
                 : (low ? 0.85 : 0.75, low ? 0.4 : 0.3)
             let before = onScreen()
-            let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
-            let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
-            from.press(forDuration: 0.1, thenDragTo: to)
+            if misses >= 2, misses % 2 == 0 {
+                // Two drags that moved nothing: the list's own slow swipe, at its hit point, instead of a press there.
+                if back { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            } else {
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
+                let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
+                from.press(forDuration: 0.1, thenDragTo: to)
+            }
             _ = row.waitForExistence(timeout: 1)
             if !row.exists, onScreen() == before { misses += 1 }
             if !atFoot, !row.exists, onScreen() == before {

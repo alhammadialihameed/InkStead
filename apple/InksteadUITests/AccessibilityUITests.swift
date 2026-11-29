@@ -223,6 +223,14 @@ final class AccessibilityUITests: XCTestCase {
                     print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
                     return true
                 }
+                // Text behind the on-screen keyboard is not on screen: its contrast is the keyboard's glass over it (b12
+                // iPad, Arabic: Save this web page opens with the address focused, and the PDF choice, Remember my
+                // choice and the cookies note under the keyboard read as low contrast; the tokens are 7:1 or more).
+                if issue.auditType == .contrast, let frame = element?.frame, keyboard.exists, keyboard.frame.height > 0,
+                   keyboard.frame.intersects(frame) {
+                    print("[\(screen)] contrast skipped, under the keyboard: '\(element?.label ?? "")' \(frame)")
+                    return true
+                }
                 // Without an element, the long description is all there is to go on.
                 let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)' \($0.frame)" } ?? issue.detailedDescription
                 found.append("[\(screen)] \(issue.auditType): \(issue.compactDescription) — \(what)")
@@ -230,6 +238,13 @@ final class AccessibilityUITests: XCTestCase {
             }
         } catch {
             found.append("[\(screen)] audit failed: \(error)")
+        }
+        // What the audit saw, for the issues it found: contrast and clipping are read off the screen.
+        if !found.isEmpty {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "audit \(screen)"
+            shot.lifetime = .keepAlways
+            add(shot)
         }
         issues += found
     }
@@ -359,7 +374,8 @@ extension AccessibilityUITests {
         m12AllNotes(app)
         LibraryTestSteps.newItem(app, "new.webPage").tap()
         if app.buttons["web.save"].firstMatch.waitForExistence(timeout: 5) {
-            check("Save this web page")
+            // Until the sheet has stopped, and lifted over the keyboard where the address takes focus.
+            check("Save this web page", settling: app.descendants(matching: .any)["web.address"].firstMatch)
             m12Close(app, ["Cancel", "إلغاء", "Annuleren"])
         }
 
@@ -491,7 +507,9 @@ extension AccessibilityUITests {
     private func m12OpenStudy(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
             LibraryTestSteps.showSidebar(app)
-            SidebarList.row(app, "sidebar.study").tap()
+            let study = SidebarList.row(app, "sidebar.study")
+            XCTAssertTrue(study.exists, "Study not reached in the sidebar")
+            study.tap()
         } else {
             PhoneTabs.tab(app, 2).tap()
         }
