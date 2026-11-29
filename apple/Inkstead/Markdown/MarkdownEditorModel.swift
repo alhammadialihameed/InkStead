@@ -507,6 +507,15 @@ final class MarkdownEditorModel {
         guard NSMaxRange(suggestion.lineRange) <= ns.length else { return }
         let line = ns.substring(with: suggestion.lineRange) as NSString
         let phrase = NSIntersectionRange(suggestion.match.range, NSRange(location: 0, length: line.length))
+        // Write dates as: Plain date (flow 8): the phrase becomes the date itself, plain text where it was typed.
+        if KnowledgeSettings.shared.taskSyntax == "plain" {
+            let date = suggestion.match.date + (suggestion.match.time.map { " " + $0 } ?? "")
+            let written = line.replacingCharacters(in: phrase, with: date)
+            let caret = suggestion.lineRange.location + phrase.location + (date as NSString).length
+            apply(MarkdownFormatting.Edit(range: suggestion.lineRange, replacement: written,
+                                          selection: NSRange(location: caret, length: 0)))
+            return
+        }
         let without = line.replacingCharacters(in: phrase, with: "").replacingOccurrences(of: "  ", with: " ")
         guard var task = TaskLine(without) else { return }
         task.text = task.text.trimmingCharacters(in: .whitespaces)

@@ -177,8 +177,9 @@ enum ScanLanguages: String, CaseIterable, Identifiable {
     var tags: [String] {
         switch self {
         case .automatic:
-            // The app's language first, then English, as handwriting search does.
-            [AppSettings.shared.locale.identifier(.bcp47)] + (AppSettings.shared.languageCode == "en" ? [] : ["en-US"])
+            // Settings › PDF and ePub › Recognition languages: by default the app's language first, then English, as
+            // handwriting search does.
+            RecognitionLanguages.tags()
         case .english: ["en-US"]
         case .englishArabic: ["en-US", "ar-SA"]
         }

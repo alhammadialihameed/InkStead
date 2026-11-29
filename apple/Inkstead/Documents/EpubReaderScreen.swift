@@ -83,7 +83,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
         title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
         initialPosition = backend.epubPosition()
         let book = Self.settingsKey(backend.path)
-        let scale = defaults.object(forKey: book + ".font") as? Double ?? defaults.object(forKey: "epub.font") as? Double ?? 1
+        // A book opened for the first time starts at Settings › PDF and ePub › Text size for new books.
+        let scale = defaults.object(forKey: book + ".font") as? Double ?? DocumentSettings.newBookTextSize(defaults)
         fontScale = min(max(scale, 0.5), 3)
         // DOC-08: the theme follows the app's until the reader picks one.
         theme = Self.storedTheme(book: book, defaults: defaults)

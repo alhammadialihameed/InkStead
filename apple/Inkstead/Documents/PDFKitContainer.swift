@@ -90,9 +90,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             pdfView.topAnchor.constraint(equalTo: topAnchor),
             pdfView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        // DOC-01: continuous vertical by default; zoom 25 % to 800 %.
-        pdfView.displayMode = .singlePageContinuous
-        pdfView.displayDirection = .vertical
+        // DOC-01: continuous vertical by default; zoom 25 % to 800 %. Settings › PDF and ePub › Page turn: Page by
+        // page turns one page at a time, sideways, as a book does.
+        if DocumentSettings.pageTurn() == .pages {
+            pdfView.displayMode = .singlePage
+            pdfView.displayDirection = .horizontal
+            pdfView.usePageViewController(true, withViewOptions: nil)
+        } else {
+            pdfView.displayMode = .singlePageContinuous
+            pdfView.displayDirection = .vertical
+        }
         pdfView.displaysPageBreaks = true
         pdfView.pageBreakMargins = UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
         pdfView.autoScales = true
@@ -113,6 +120,12 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         press.cancelsTouchesInView = false
         press.delaysTouchesEnded = false
         pdfView.addGestureRecognizer(press)
+        // Settings › PDF and ePub › Two-finger tap in a PDF: nothing, undo, or the page strip on and off.
+        let twoFingers = UITapGestureRecognizer(target: self, action: #selector(twoFingerTapped(_:)))
+        twoFingers.numberOfTouchesRequired = 2
+        twoFingers.cancelsTouchesInView = false
+        twoFingers.delaysTouchesEnded = false
+        pdfView.addGestureRecognizer(twoFingers)
         // A tap away lets go of a recognized line (flow 10).
         let tap = UITapGestureRecognizer(target: self, action: #selector(tappedAway(_:)))
         tap.cancelsTouchesInView = false
@@ -512,6 +525,18 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             frame = frame.union(convert(pdfView.convert(space.toPage(rect), from: page), from: pdfView))
         }
         return frame.isNull ? nil : frame
+    }
+
+    @objc private func twoFingerTapped(_ tap: UITapGestureRecognizer) {
+        guard tap.state == .ended else { return }
+        switch DocumentSettings.twoFingerTap() {
+        case .nothing:
+            break
+        case .undo:
+            if model.canUndo { model.undo() }
+        case .strip:
+            model.stripShown.toggle()
+        }
     }
 
     @objc private func tappedAway(_ recognizer: UITapGestureRecognizer) {

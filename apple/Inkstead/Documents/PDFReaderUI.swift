@@ -75,7 +75,7 @@ struct PDFReaderView: View {
     /// The sidebar opens on request; the page strip stands in for it (Read A1).
     private var sidebarVisible: Bool { showsSidebar ?? false }
 
-    private var showsStrip: Bool { !isNarrow && !sidebarVisible && splitNote == nil && !barsHidden }
+    private var showsStrip: Bool { model.stripShown && !isNarrow && !sidebarVisible && splitNote == nil && !barsHidden }
 
     /// A left hand gets the sidebar and the page strip on the other side (flow 11).
     @State private var hand = WritingHandSetting.shared

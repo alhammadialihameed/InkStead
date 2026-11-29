@@ -358,6 +358,11 @@ private struct GroupSections: View {
     @AppStorage("study.showIntervals") private var showIntervals = true
     @AppStorage("epub.scroll") private var epubScroll = false
     @AppStorage("epub.themeChoice") private var epubTheme = EpubTheme.auto.rawValue
+    @AppStorage(DocumentSettings.newBookTextSizeKey) private var newBookTextSize = 1.0
+    @AppStorage(DocumentSettings.pageTurnKey) private var pdfPageTurn = DocumentSettings.PageTurn.scroll.rawValue
+    @AppStorage(DocumentSettings.showsStripKey) private var pdfShowsStrip = true
+    @AppStorage(DocumentSettings.offersRecognizeKey) private var offersRecognize = true
+    @AppStorage(DocumentSettings.twoFingerTapKey) private var pdfTwoFingerTap = DocumentSettings.TwoFingerTap.nothing.rawValue
     @State private var lock = AppLockController.shared
     @State private var tips = Tips.shared
     @State private var previewsLock = false
@@ -799,10 +804,64 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.epubScroll")
             .settingsRow("settings.epubScroll")
+            // Flow 8 `pick-booktext`: the size a book starts at; each book keeps its own afterwards.
+            InkPicker(selection: $newBookTextSize) {
+                ForEach(DocumentSettings.newBookTextSizes, id: \.self) { size in
+                    Text(verbatim: DocumentUnits.percentLabel(size)).tag(size)
+                }
+            } label: {
+                SettingLabel("Text size for new books", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.epubTextSize")
+            .settingsRow("settings.epubTextSize")
         } header: {
             SettingsSectionHeader("ePub")
         } footer: {
             Text("For books you open for the first time. Each book keeps the theme and page turn you chose in it.")
+        }
+        // Flow 8 `set-documents`: how the PDF reader opens and what a two-finger tap does in it.
+        Section {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                SettingLabel("Page turn", scope: .thisDevice)
+                InkSegmentedControl(Text("Page turn"), selection: $pdfPageTurn, segments: DocumentSettings.PageTurn.allCases.map {
+                    InkSegment($0.rawValue, Text(verbatim: $0.title))
+                })
+            }
+            .padding(.vertical, Tokens.Spacing.s1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("settings.pdfPageTurn")
+            .settingsRow("settings.pdfPageTurn")
+            InkToggle(isOn: $pdfShowsStrip) {
+                SettingLabel("Show the page strip", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.pdfStrip")
+            .settingsRow("settings.pdfStrip")
+            InkToggle(isOn: $offersRecognize) {
+                SettingLabel("Offer to recognize text in scans", detail: "“This looks like a scan. Recognize text?”", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.offerRecognize")
+            .settingsRow("settings.offerRecognize")
+            NavigationLink {
+                RecognitionLanguagesView().settingsDone()
+            } label: {
+                HStack {
+                    SettingLabel("Recognition languages", detail: "For text in scans and photos", scope: .thisDevice)
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Text(verbatim: RecognitionLanguages.summary())
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+            .accessibilityIdentifier("settings.ocrLanguages")
+            .settingsRow("settings.ocrLanguages")
+            InkPicker(selection: $pdfTwoFingerTap) {
+                ForEach(DocumentSettings.TwoFingerTap.allCases) { Text(verbatim: $0.title).tag($0.rawValue) }
+            } label: {
+                SettingLabel("Two-finger tap in a PDF", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.pdfTwoFingerTap")
+            .settingsRow("settings.pdfTwoFingerTap")
+        } header: {
+            SettingsSectionHeader("PDF")
         }
     }
 

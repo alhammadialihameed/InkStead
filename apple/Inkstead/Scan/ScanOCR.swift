@@ -132,7 +132,9 @@ final class DocumentOCR {
         if let languages = request?.recognize {
             self.languages = languages
             start()
-        } else if ScanRules.looksScanned(pageTexts: texts), !isRecognized, !Self.wasDeclined(model.path) {
+        } else if ScanRules.looksScanned(pageTexts: texts), !isRecognized, !Self.wasDeclined(model.path),
+                  DocumentSettings.offersRecognize() {
+            // Settings › PDF and ePub › Offer to recognize text in scans; More › Recognize text stays either way.
             phase = .asking
         } else if isRecognized {
             phase = .done

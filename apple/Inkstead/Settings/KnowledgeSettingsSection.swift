@@ -131,6 +131,8 @@ private struct TaskSettings: View {
                 InkPicker(selection: s.binding("tasks.syntax", "emoji")) {
                     Text(k: "Tasks plugin (📅 2026-10-30)").tag("emoji")
                     Text(k: "Dataview ([due:: 2026-10-30])").tag("dataview")
+                    // Flow 8 `pick-dates`: a typed date stays plain text where it was typed.
+                    Text(k: "Plain date (2026-10-30)").tag("plain")
                 } label: { Text(k: "Write dates as") }
             } header: {
                 Text(k: "Tasks")

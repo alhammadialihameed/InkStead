@@ -215,6 +215,9 @@ final class PDFReaderModel {
     private var redoHistory: [Int] = []
     private(set) var canUndo = false
     private(set) var canRedo = false
+    /// The page strip beside the pages: Settings › PDF and ePub › Show the page strip when the PDF opens, then a
+    /// two-finger tap set to "Show or hide the page strip" turns it on and off.
+    var stripShown = DocumentSettings.showsStrip()
     /// Pages with ink this session, for the dots in the page grid.
     private(set) var inkedPages: Set<Int> = []
 

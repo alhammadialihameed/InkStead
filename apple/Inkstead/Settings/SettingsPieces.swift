@@ -77,6 +77,7 @@ enum SettingsRestore {
         case .documents:
             defaults.removeObject(forKey: "epub.themeChoice")
             defaults.removeObject(forKey: "epub.scroll")
+            DocumentSettings.restoreDefaults(defaults)
         case .study:
             defaults.removeObject(forKey: "study.showScratch")
             defaults.removeObject(forKey: "study.showIntervals")
