@@ -92,6 +92,14 @@ struct SyncDevice: Identifiable, Hashable {
     var platform: String
     var lastSeenMs: Int64
     var isThisDevice: Bool
+    // Device details (flow 7, the owner's kept rows): filled when the core tells them; nil shows no row.
+    /// Short letters from the device's key, the same on every device ("F3JY X2PD 9RTV H4WN").
+    var fingerprint: String? = nil
+    var joinedMs: Int64? = nil
+    /// Changes waiting to reach this device.
+    var waitingChanges: Int? = nil
+    /// How it syncs ("Same Wi-Fi, Google Drive").
+    var syncsThrough: String? = nil
 
     var lastSeen: Date? {
         lastSeenMs > 0 ? Date(timeIntervalSince1970: Double(lastSeenMs) / 1000) : nil

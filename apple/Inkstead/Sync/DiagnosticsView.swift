@@ -12,6 +12,8 @@ struct DiagnosticsView: View {
 
     @State private var test: TestState = .idle
     @State private var logURL: URL?
+    @State private var notices: [SyncNotice] = []
+    @State private var shownNotice: SyncNotice?
 
     enum TestState: Equatable {
         case idle, running
@@ -70,6 +72,33 @@ struct DiagnosticsView: View {
                 Text("This device")
             }
 
+            // Flow 7 `diagnostics`, the owner's kept rows: the notices of the last 30 days.
+            Section {
+                if notices.isEmpty {
+                    Text(keptSync: "No notices in the last 30 days.")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityIdentifier("diagnostics.notices.none")
+                }
+                ForEach(notices) { notice in
+                    InkTapArea(inList: true) { shownNotice = notice } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: notice.title)
+                                .foregroundStyle(colors.onSurface)
+                            Text(verbatim: noticeLine(notice))
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("diagnostics.notice")
+                }
+            } header: {
+                Text(keptSync: "Recent notices")
+            } footer: {
+                Text(keptSync: "The last 30 days. Tap a notice to see it as it was shown.")
+            }
+
             Section {
                 if let logURL {
                     ShareLink(item: logURL) {
@@ -80,9 +109,22 @@ struct DiagnosticsView: View {
                 Text("The log holds times, states, counts and error messages. No note names, text, device names or keys.")
             }
         }
+        .inkAlert(
+            Text(verbatim: shownNotice?.title ?? ""),
+            isPresented: Binding(get: { shownNotice != nil }, set: { if !$0 { shownNotice = nil } }),
+            message: Text(verbatim: shownNotice?.detail ?? ""),
+            actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+        )
+        .onAppear { notices = SyncNoticeLog.recent() }
         .navigationTitle(Text("Diagnostics"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: info) { logURL = DiagnosticLog.write(info) }
+    }
+
+    /// "Today 10:41 · Physics lab on Sam's iPad": when, then what it was about.
+    private func noticeLine(_ notice: SyncNotice) -> String {
+        let when = SyncTime.relative(Date(timeIntervalSince1970: Double(notice.atMs) / 1000))
+        return notice.detail.isEmpty ? when : when + " · " + notice.detail
     }
 
     /// Asks the core to sync now and waits up to 10 s for an answer.

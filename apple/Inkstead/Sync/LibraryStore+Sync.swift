@@ -283,11 +283,18 @@ extension LibraryStore {
         if self.backend === backend {
             let info = presentedStatus(info)
             let turnedOn = info.isEnabled && !syncInfo.isEnabled
+            // Diagnostics › Recent notices: sync stopping with a reason (flow 7, kept rows).
+            if info.phase == .error, syncInfo.phase != .error {
+                SyncNoticeLog.record("stopped", title: KeptSyncL10n.tr("Sync stopped"), detail: info.message ?? "")
+            }
             if info != syncInfo { syncInfo = info }
             // The position read before the status was known was dropped.
             if turnedOn { refreshHandoff() }
             // UI tests: a demo device asks while sync is on (DemoJoinRequest).
             let request = info.isEnabled ? (DemoJoinRequest.request ?? request) : request
+            if let request, request != pairingRequest {
+                SyncNoticeLog.record("join", title: KeptSyncL10n.format("%@ asked to join", request.deviceName), detail: request.platform)
+            }
             if request != pairingRequest { pairingRequest = request }
             if !info.isEnabled, handoff != nil { handoff = nil }
         }
@@ -397,6 +404,10 @@ extension LibraryStore {
         let fresh = now.timeIntervalSince(next.at) < Self.handoffWindow
         let alreadyOpen = presented != nil && presentedPath == next.path
         handoff = fresh && next.atMs > dismissed && !alreadyOpen ? next : nil
+        if let shown = handoff {
+            SyncNoticeLog.record("handoff", title: KeptSyncL10n.tr("Continue where you left off"),
+                                 detail: KeptSyncL10n.format("%@ on %@", LibraryPath.stem(shown.path), shown.deviceName), now: now)
+        }
     }
 
     func dismissHandoff() {

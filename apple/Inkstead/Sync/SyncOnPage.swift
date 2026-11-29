@@ -98,9 +98,11 @@ struct SyncOnPage: View {
             }
             ForEach(devices) { device in
                 if device.isThisDevice {
-                    SyncDeviceLine(device: device)
+                    NavigationLink { SyncDeviceDetail(device: device, onRevoke: nil) } label: { SyncDeviceLine(device: device) }
+                        .accessibilityIdentifier("sync.device.this")
                 } else {
-                    SyncDeviceLine(device: device)
+                    NavigationLink { SyncDeviceDetail(device: device, onRevoke: { onRevoke(device) }) } label: { SyncDeviceLine(device: device) }
+                        .accessibilityIdentifier("sync.device")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             InkBarButton(role: .destructive) { onRevoke(device) } label: {
                                 Label("Revoke", systemImage: "xmark.shield")
