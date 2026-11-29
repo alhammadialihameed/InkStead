@@ -23,6 +23,18 @@
     {
       "name": "okr3_no_templates_how",
       "value": "Nog geen eigen sjablonen. Open een notitie en kies Meer › Opslaan als sjabloon."
+    },
+    {
+      "name": "okr3_graph_daily",
+      "value": "Dagnotities tonen"
+    },
+    {
+      "name": "okr3_graph_handwriting",
+      "value": "Handschriftpagina's tonen"
+    },
+    {
+      "name": "okr3_graph_files",
+      "value": "Pdf's en bestanden tonen"
     }
   ]
 }

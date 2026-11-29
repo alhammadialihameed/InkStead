@@ -354,3 +354,58 @@ export function stubLocalGraph(lib: InkLibrary, path: string, options: GraphOpti
     hidden: 0
   };
 }
+
+/** Graph › Filter's three switches (flow 3, owner-kept row): which kinds of note the graph shows. */
+export class GraphKinds {
+  daily: boolean = true;
+  handwriting: boolean = true;
+  files: boolean = true;
+}
+
+/** A daily note: in the daily notes folder, or named as a date (2026-11-30). */
+export function isDailyNote(path: string, dailyFolder: string): boolean {
+  const folder = dailyFolder.replace(/\/+$/, '');
+  const name = path.substring(path.lastIndexOf('/') + 1).replace(/\.md$/, '');
+  return (folder.length > 0 && path.startsWith(`${folder}/`)) || /^\d{4}-\d{2}-\d{2}$/.test(name);
+}
+
+/**
+ * The graph without the kinds switched off: notebooks (handwriting pages), files (PDFs and others) and daily notes.
+ * The note itself always stays; links between the nodes left keep their numbers in the new list.
+ */
+export function filterGraphKinds(g: LocalGraph, kinds: GraphKinds, dailyFolder: string): LocalGraph {
+  if (kinds.daily && kinds.handwriting && kinds.files) {
+    return g;
+  }
+  const keep: boolean[] = g.nodes.map((n: GraphNode, i: number) => {
+    if (i === 0 || n.depth === 0) {
+      return true;
+    }
+    if (n.kind === 'notebook') {
+      return kinds.handwriting;
+    }
+    if (n.kind === 'file') {
+      return kinds.files;
+    }
+    if (n.kind === 'note' && isDailyNote(n.path, dailyFolder)) {
+      return kinds.daily;
+    }
+    return true;
+  });
+  const index: number[] = [];
+  let next = 0;
+  for (const k of keep) {
+    index.push(k ? next++ : -1);
+  }
+  const out: LocalGraph = {
+    nodes: g.nodes.filter((_n: GraphNode, i: number) => keep[i]),
+    edges: g.edges
+      .filter((e: GraphEdge) => keep[e.from] && keep[e.to])
+      .map((e: GraphEdge): GraphEdge => ({ from: index[e.from], to: index[e.to], both: e.both })),
+    tags: g.tags,
+    folders: g.folders,
+    truncated: g.truncated,
+    hidden: g.hidden
+  };
+  return out;
+}

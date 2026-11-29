@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The flow 3 owner-kept rows on HarmonyOS (docs/release/owner-kept-rows.md), each used once in a new note: Insert ›
-// Embed a note or file, Callout › Foldable, and More › Save as a template (and the gallery's Start blank). The note goes to the Trash at the end. A device test:
+// Embed a note or file, Callout › Foldable, More › Save as a template (and the gallery's Start blank), and the graph's
+// three kind filters. The note goes to the Trash at the end. A device test:
 // tools/gate/run-harmony.sh, under "Before release".
 
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
@@ -67,6 +68,28 @@ export default function ownerRowsMarkdownTest() {
       // The note itself, opened again from the library, goes to the Trash in afterEach.
       await (await find(driver, 'item-Untitled.md')).click();
       await find(driver, 'noteEditor');
+    });
+
+    it('theGraphFilterHasTheThreeKinds', 0, async () => {
+      await newAdvancedNote(driver);
+      await (await find(driver, 'noteInfoButton')).click();
+      await (await find(driver, 'infoTab-graph')).click();
+      await (await find(driver, 'graphFilter')).click();
+      for (const id of ['graphDaily', 'graphHandwriting', 'graphFiles']) {
+        expect(await (await find(driver, id)).isSelected()).assertTrue();
+      }
+      // Files off: the filter is on; then on again.
+      await (await find(driver, 'graphFiles')).click();
+      await driver.delayMs(400);
+      if (!await shows(driver, 'graphFiles')) {
+        await (await find(driver, 'graphFilter')).click();
+      }
+      expect(await (await find(driver, 'graphFiles')).isSelected()).assertFalse();
+      await (await find(driver, 'graphFiles')).click();
+      await driver.pressBack();
+      if (await shows(driver, 'infoClose')) {
+        await (await find(driver, 'infoClose')).click();
+      }
     });
 
     it('aFoldableCalloutStartsFolded', 0, async () => {

@@ -23,6 +23,18 @@
     {
       "name": "okr3_no_templates_how",
       "value": "لا توجد قوالب خاصة بك بعد. افتح ملاحظة واختر المزيد › حفظ كقالب."
+    },
+    {
+      "name": "okr3_graph_daily",
+      "value": "إظهار الملاحظات اليومية"
+    },
+    {
+      "name": "okr3_graph_handwriting",
+      "value": "إظهار صفحات الكتابة اليدوية"
+    },
+    {
+      "name": "okr3_graph_files",
+      "value": "إظهار ملفات PDF والملفات"
     }
   ]
 }

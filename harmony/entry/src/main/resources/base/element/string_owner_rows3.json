@@ -23,6 +23,18 @@
     {
       "name": "okr3_no_templates_how",
       "value": "No templates of your own yet. Open a note and choose More › Save as a template."
+    },
+    {
+      "name": "okr3_graph_daily",
+      "value": "Show daily notes"
+    },
+    {
+      "name": "okr3_graph_handwriting",
+      "value": "Show handwriting pages"
+    },
+    {
+      "name": "okr3_graph_files",
+      "value": "Show PDFs and files"
     }
   ]
 }

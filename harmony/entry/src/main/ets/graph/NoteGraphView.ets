@@ -3,12 +3,13 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { GraphEdge, GraphNode, GraphOptions, LocalGraph } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
-import { errorText } from '../core/CoreBridge';
+import { appLibrary, errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { defaultGraphOptions, emptyGraph, GraphView, nodeRadius } from './GraphLogic';
+import { defaultGraphOptions, emptyGraph, filterGraphKinds, GraphKinds, GraphView, nodeRadius } from './GraphLogic';
+import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/KnowledgeSettings';
 import { lockedNotebookText } from '../encryption/AppLockView';
 import { inkContextMenu } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
@@ -30,6 +31,8 @@ export struct NoteGraphView {
   @Prop expanded: boolean = false;
   @State graph: LocalGraph | null = null;
   @State options: GraphOptions = defaultGraphOptions();
+  /** Filter › daily notes, handwriting pages, PDFs and files: for this look only, not synced. */
+  @State kinds: GraphKinds = new GraphKinds();
   @State view: GraphView = new GraphView([], 0, 0);
   onOpen: (node: GraphNode) => void = () => {
   };
@@ -50,6 +53,7 @@ export struct NoteGraphView {
     let next: LocalGraph = emptyGraph();
     try {
       next = LibraryApi.of(getContext(this)).localGraph(this.notePath, this.options);
+      next = filterGraphKinds(next, this.kinds, this.dailyFolder());
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'localGraph failed: %{public}s', errorText(e));
     }
@@ -236,7 +240,26 @@ export struct NoteGraphView {
   }
 
   private filtering(): boolean {
-    return this.options.tags.length > 0 || this.options.folders.length > 0 || !this.options.showMissing;
+    return this.options.tags.length > 0 || this.options.folders.length > 0 || !this.options.showMissing ||
+      !this.kinds.daily || !this.kinds.handwriting || !this.kinds.files;
+  }
+
+  private dailyFolder(): string {
+    try {
+      return settingString(appLibrary(getContext(this)), KnowledgeKeys.DAILY_FOLDER, KnowledgeDefaults.DAILY_FOLDER);
+    } catch (e) {
+      return KnowledgeDefaults.DAILY_FOLDER;
+    }
+  }
+
+  /** One of the three kind switches turned over. */
+  private toggleKind(which: string): void {
+    const next = new GraphKinds();
+    next.daily = which === 'daily' ? !this.kinds.daily : this.kinds.daily;
+    next.handwriting = which === 'handwriting' ? !this.kinds.handwriting : this.kinds.handwriting;
+    next.files = which === 'files' ? !this.kinds.files : this.kinds.files;
+    this.kinds = next;
+    this.load();
   }
 
   @Builder
@@ -251,6 +274,22 @@ export struct NoteGraphView {
           this.setOptions(next, true);
         })
         .id('graphMissing')
+      // Flow 3 (owner-kept row): three kinds of node, each on or off.
+      MenuItem({ content: $r('app.string.okr3_graph_daily') })
+        .selected(this.kinds.daily)
+        .selectIcon(true)
+        .onClick(() => this.toggleKind('daily'))
+        .id('graphDaily')
+      MenuItem({ content: $r('app.string.okr3_graph_handwriting') })
+        .selected(this.kinds.handwriting)
+        .selectIcon(true)
+        .onClick(() => this.toggleKind('handwriting'))
+        .id('graphHandwriting')
+      MenuItem({ content: $r('app.string.okr3_graph_files') })
+        .selected(this.kinds.files)
+        .selectIcon(true)
+        .onClick(() => this.toggleKind('files'))
+        .id('graphFiles')
       if (this.graph !== null && this.graph.tags.length > 0) {
         MenuItemGroup({ header: $r('app.string.tags') }) {
           ForEach(this.graph.tags, (tag: string) => {
