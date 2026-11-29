@@ -172,6 +172,9 @@ final class InkGalleryUITests: XCTestCase {
                 // Known from the batch, not asked of the app: a query over the whole tree after every theme faulted in
                 // every element each time, and the app crashed (SIGSEGV) in such a hierarchy snapshot on iPad.
                 let hasMonth = batch.contains("Calendar")
+                let hasSteps = batch.contains("Numbered steps")
+                // The colour cover is in the notebook tiles and the cover picker.
+                let hasTiles = batch.contains("Notebook tile") || batch.contains("Cover picker")
                 try app.performAccessibilityAudit { issue in
                     // The segmented theme picker is the gallery's own tool, not an element under test.
                     if issue.element?.elementType == .segmentedControl { return true }
@@ -186,6 +189,19 @@ final class InkGalleryUITests: XCTestCase {
                     // Only in the batch that shows it; no other unnamed text there is a bare day number.
                     if hasMonth, issue.auditType == .dynamicType, let element = issue.element, element.identifier.isEmpty,
                        let day = Int(element.label), (1...31).contains(day) {
+                        return true
+                    }
+                    // Only what VoiceOver users meet (#822). The audit also reads text that VoiceOver never reaches:
+                    // the title printed on a colour cover (part of the picture, accessibilityHidden, capped at .large;
+                    // the tile's own title grows and is what VoiceOver reads), and a step's number in its ring (the
+                    // step's row is one element that reads "3. …"). Matched by what the issue carries, no app query:
+                    // a nameless text with exactly that label, only in the batch that shows it.
+                    if hasTiles, issue.auditType == .dynamicType, let element = issue.element, element.identifier.isEmpty,
+                       element.label == "Organic chemistry", element.elementType == .staticText {
+                        return true
+                    }
+                    if hasSteps, issue.auditType == .contrast, let element = issue.element, element.identifier.isEmpty,
+                       let step = Int(element.label), (1...5).contains(step) {
                         return true
                     }
                     // A progress bar is a 6 pt line, not text: its fill is accent at 5.5:1 or more on the track and on
