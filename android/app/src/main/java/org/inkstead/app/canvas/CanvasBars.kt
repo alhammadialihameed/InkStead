@@ -180,7 +180,7 @@ fun CanvasSelectionBar(
                     Box {
                         LabeledAction(R.drawable.ic_palette, R.string.cv_color, tag = "selectionColor") { menu = "color" }
                         InkDropdownMenu(expanded = menu == "color", onDismissRequest = { menu = null }) {
-                            org.inkstead.app.ink.PenDefaults.palette.take(8).forEach { c ->
+                            (if (org.inkstead.app.ink.PenDefaults.colorBlind) org.inkstead.app.ink.PenDefaults.colorBlindPalette else org.inkstead.app.ink.PenDefaults.palette).take(8).forEach { c ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(org.inkstead.app.a11y.ColorNames.of(c))) },
                                     leadingIcon = { Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(InkColor.toArgb(c)))) },

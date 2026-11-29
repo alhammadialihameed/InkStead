@@ -21,4 +21,10 @@
     <string name="docs_ocr_languages_detail">The languages text is recognized in, in scans and photos.</string>
     <string name="docs_ocr_automatic">Automatic</string>
     <string name="docs_ocr_none_ticked">With none ticked, Inkstead uses the app’s and the device’s languages.</string>
+    <string name="a11y_color_blind">Colors for color blindness</string>
+    <string name="a11y_color_blind_detail">Pens and highlighters in colors that stay apart with any kind of color blindness. What you wrote keeps its colors.</string>
+    <string name="a11y_color_vermilion">Vermilion</string>
+    <string name="a11y_color_bluish_green">Bluish green</string>
+    <string name="a11y_color_sky_blue">Sky blue</string>
+    <string name="a11y_color_reddish_purple">Reddish purple</string>
 </resources>

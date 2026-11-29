@@ -471,6 +471,19 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /**
+     * Settings › Accessibility › Colors for color blindness (owner-kept rows, flow 8; spec 09 UI-22,
+     * `a11y.colorblindPalette`): the pen box offers pens and highlighters told apart by more than hue. Off by default.
+     * This device only.
+     */
+    var colorBlindPalette: Boolean by mutableStateOf(read(KEY_COLOR_BLIND) == "true")
+        private set
+
+    fun updateColorBlindPalette(on: Boolean) {
+        colorBlindPalette = on
+        write(KEY_COLOR_BLIND, on.toString())
+    }
+
+    /**
      * Settings › Accessibility › TalkBack › Read recognized handwriting aloud (owner-kept rows, flow 8; spec 09 UI-20):
      * TalkBack reads a page's recognized handwriting with the page. On unless turned off. This device only.
      */
@@ -582,6 +595,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Accessibility -> {
                 updateContrastChoice(0)
                 updateReadHandwritingAloud(true)
+                updateColorBlindPalette(false)
                 updateMotion(0)
                 updateAnnounceToolChanges(true)
                 updateAnnounceRemoteChanges(true)
@@ -670,6 +684,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_PDF_TWO_TAP = "documents.pdfTwoFingerTap"
         private const val KEY_OCR_LANGUAGES = "documents.ocrLanguages"
         private const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
+        private const val KEY_COLOR_BLIND = "a11y.colorblindPalette"
         private const val KEY_TEXT_SCALE = "ui.textScale"
         const val KEY_TAP_TIMEOUT = "gestures.tapTimeout"
         private const val KEY_REDUCE_MOTION = "a11y.reduceMotion"

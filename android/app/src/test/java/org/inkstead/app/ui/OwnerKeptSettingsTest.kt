@@ -3,6 +3,8 @@
 package org.inkstead.app.ui
 
 import org.inkstead.app.document.ReaderSettings
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.knowledge.NaturalDate
 import org.inkstead.app.library.TextEdit
 import org.inkstead.app.tasks.applyNaturalDate
@@ -94,5 +96,24 @@ class OwnerKeptSettingsTest {
         assertEquals(listOf("en", "ar"), settings.ocrLanguages)
         settings.restoreDefaults(SettingsGroup.Documents)
         assertTrue(settings.ocrLanguages.isEmpty())
+    }
+
+    @Test
+    fun colorsForColorBlindnessSwapThePensOffered() {
+        val settings = AppSettings.inMemory()
+        assertFalse(settings.colorBlindPalette)
+        settings.updateColorBlindPalette(true)
+        assertTrue(settings.colorBlindPalette)
+        try {
+            PenDefaults.colorBlind = true
+            assertEquals(PenDefaults.colorBlindPalette, PenDefaults.paletteFor(PenTool.Ballpoint).take(8))
+            assertEquals(PenDefaults.colorBlindHighlighters, PenDefaults.paletteFor(PenTool.Highlighter).take(4))
+            assertEquals(PenDefaults.colorBlindPalette.take(3), PenDefaults.trayColors(PenTool.Fountain))
+        } finally {
+            PenDefaults.colorBlind = false
+        }
+        assertEquals(PenDefaults.palette.take(8), PenDefaults.paletteFor(PenTool.Ballpoint).take(8))
+        settings.restoreDefaults(SettingsGroup.Accessibility)
+        assertFalse(settings.colorBlindPalette)
     }
 }

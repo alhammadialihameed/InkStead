@@ -18,17 +18,36 @@ object PenDefaults {
     /** Highlighter colors, the `hl-*` tokens. */
     val highlighterPalette: List<String> = listOf("#FFE14DFF", "#9BE67AFF", "#FF9CCBFF", "#8CCBFFFF")
 
+    /**
+     * Settings › Accessibility › Colors for color blindness (owner-kept rows, flow 8; spec 09 UI-22 item 4,
+     * `a11y.colorblindPalette`): the pen box and the tray offer [colorBlindPalette] instead, set from the app's settings.
+     * Strokes keep the colors they were written in.
+     */
+    @Volatile
+    var colorBlind = false
+
+    /** Pens for color blindness, from the Okabe-Ito palette: told apart under deuteranopia, protanopia and tritanopia. */
+    val colorBlindPalette: List<String> = listOf(
+        "#1A1A1AFF", "#0072B2FF", "#D55E00FF", "#009E73FF", "#E69F00FF", "#56B4E9FF", "#CC79A7FF", "#6B6B6BFF",
+    )
+
+    /** Highlighters for color blindness, Okabe-Ito's light colors. */
+    val colorBlindHighlighters: List<String> = listOf("#F0E442FF", "#56B4E9FF", "#E69F00FF", "#CC79A7FF")
+
+    private val pens get() = if (colorBlind) colorBlindPalette else palette
+    private val highlighters get() = if (colorBlind) colorBlindHighlighters else highlighterPalette
+
     /** The three colors shown in the tray for a pen; the pen box shows the full palette. */
     fun trayColors(tool: PenTool): List<String> = when (tool) {
-        PenTool.Highlighter -> highlighterPalette.take(3)
+        PenTool.Highlighter -> highlighters.take(3)
         PenTool.Tape -> tapePalette.take(3)
-        else -> listOf("#1A1A1AFF", "#1F5FBFFF", "#D62828FF")
+        else -> if (colorBlind) colorBlindPalette.take(3) else listOf("#1A1A1AFF", "#1F5FBFFF", "#D62828FF")
     }
 
     fun paletteFor(tool: PenTool): List<String> = when (tool) {
-        PenTool.Highlighter -> highlighterPalette + palette.take(4)
+        PenTool.Highlighter -> highlighters + pens.take(4)
         PenTool.Tape -> tapePalette
-        else -> palette.take(8) + highlighterPalette.take(2)
+        else -> pens.take(8) + highlighters.take(2)
     }
 
     /** Twelve tape colors (PEN-22), soft yellow first. */

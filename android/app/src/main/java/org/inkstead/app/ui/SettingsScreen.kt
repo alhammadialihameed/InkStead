@@ -665,6 +665,16 @@ private fun GroupContent(
                 HorizontalDivider(color = ink.outline)
                 Column(mark(SettingsTarget.ReduceMotion)) { ReduceMotionRow(settings) }
                 HorizontalDivider(color = ink.outline)
+                // Flow 8 (owner-kept): pens and highlighters told apart by more than hue (Okabe-Ito).
+                SettingSwitchRow(
+                    stringResource(R.string.a11y_color_blind),
+                    settings.colorBlindPalette,
+                    settings::updateColorBlindPalette,
+                    "settingsColorBlind",
+                    detail = stringResource(R.string.a11y_color_blind_detail),
+                    scope = SettingScope.ThisDevice,
+                )
+                HorizontalDivider(color = ink.outline)
                 TapTimeoutRow(settings, "settingsA11yTapTimeout")
             }
             Hint(stringResource(R.string.a11y_footer))

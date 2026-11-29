@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
                 org.inkstead.app.display.EinkMotion.always = settings.reduceMotionOff
                 org.inkstead.app.a11y.PageDescription.readHandwriting = settings.readHandwritingAloud
                 org.inkstead.app.scan.OcrBridge.chosen = settings.ocrLanguages
+                org.inkstead.app.ink.PenDefaults.colorBlind = settings.colorBlindPalette
             }
             // Flow 8: Text size, the app's percent on top of the system's font size.
             val density = LocalDensity.current

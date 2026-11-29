@@ -21,4 +21,10 @@
     <string name="docs_ocr_languages_detail">اللغات التي يُتعرَّف بها على النص في المستندات الممسوحة والصور.</string>
     <string name="docs_ocr_automatic">تلقائي</string>
     <string name="docs_ocr_none_ticked">إذا لم تُحدَّد أي لغة، يستخدم Inkstead لغات التطبيق والجهاز.</string>
+    <string name="a11y_color_blind">ألوان لعمى الألوان</string>
+    <string name="a11y_color_blind_detail">أقلام وأقلام تمييز بألوان تبقى مميَّزة مع أي نوع من عمى الألوان. ما كتبته يحتفظ بألوانه.</string>
+    <string name="a11y_color_vermilion">قرمزي</string>
+    <string name="a11y_color_bluish_green">أخضر مزرق</string>
+    <string name="a11y_color_sky_blue">أزرق سماوي</string>
+    <string name="a11y_color_reddish_purple">أرجواني محمر</string>
 </resources>

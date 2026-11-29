@@ -21,4 +21,10 @@
     <string name="docs_ocr_languages_detail">De talen waarin tekst in scans en foto’s wordt herkend.</string>
     <string name="docs_ocr_automatic">Automatisch</string>
     <string name="docs_ocr_none_ticked">Als er niets is aangevinkt, gebruikt Inkstead de talen van de app en het apparaat.</string>
+    <string name="a11y_color_blind">Kleuren voor kleurenblindheid</string>
+    <string name="a11y_color_blind_detail">Pennen en markeerstiften in kleuren die bij elke vorm van kleurenblindheid uit elkaar blijven. Wat je schreef houdt zijn kleuren.</string>
+    <string name="a11y_color_vermilion">Vermiljoen</string>
+    <string name="a11y_color_bluish_green">Blauwgroen</string>
+    <string name="a11y_color_sky_blue">Hemelsblauw</string>
+    <string name="a11y_color_reddish_purple">Roodpaars</string>
 </resources>

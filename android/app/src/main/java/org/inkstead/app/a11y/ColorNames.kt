@@ -27,6 +27,14 @@ object ColorNames {
         0x9BE67A to R.string.a11y_color_light_green,
         0xFF9CCB to R.string.a11y_color_light_pink,
         0x8CCBFF to R.string.a11y_color_light_blue,
+        // Colors for color blindness (Okabe-Ito, flow 8).
+        0x0072B2 to R.string.a11y_color_blue,
+        0xD55E00 to R.string.a11y_color_vermilion,
+        0x009E73 to R.string.a11y_color_bluish_green,
+        0xE69F00 to R.string.a11y_color_orange,
+        0x56B4E9 to R.string.a11y_color_sky_blue,
+        0xCC79A7 to R.string.a11y_color_reddish_purple,
+        0xF0E442 to R.string.a11y_color_yellow,
     )
 
     /** The name of `#RRGGBB` or `#RRGGBBAA`; the closest named color for any other. */
