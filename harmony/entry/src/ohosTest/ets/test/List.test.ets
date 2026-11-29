@@ -8,6 +8,7 @@ import designGalleryTest from './DesignGallery.test';
 import libraryFlowTest from './LibraryFlow.test';
 import liveMathTest from './LiveMath.test';
 import pageChangeBuildsTest from './PageChangeBuilds.test';
+import ownerRowsSettingsTest from './OwnerRowsSettings.test';
 import pageMenuTest from './PageMenu.test';
 import penWritingTest from './PenWriting.test';
 import pinchTest from './Pinch.test';
@@ -29,4 +30,5 @@ export default function testsuite() {
   designGalleryTest();
   windowLayoutTest();
   libraryFlowTest();
+  ownerRowsSettingsTest();
 }
