@@ -44,14 +44,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,7 +94,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -883,22 +879,16 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     if (recordingHere) {
                         RecordingBar(live!!, level, onCancel = { VoiceNoteRecorder.cancel(); show(uiResources.getString(R.string.voice_discarded)) })
                     } else {
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            placeholder = { Text(stringResource(R.string.voice_type_hint)) },
+                        org.inkstead.inkdesign.InkComposer(
+                            text = text,
+                            onTextChange = { text = it },
+                            placeholder = stringResource(R.string.voice_type_hint),
+                            sendLabel = stringResource(R.string.voice_send),
+                            onSend = { sendText() },
                             maxLines = 4,
-                            shape = RoundedCornerShape(24.dp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { sendText() }),
-                            trailingIcon = {
+                            accessory = {
                                 InkIconButton(painterResource(R.drawable.ic_image), stringResource(R.string.voice_add_photo), { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tint = ink.onSurface)
                             },
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = ink.surfaceRaised,
-                                focusedContainerColor = ink.surfaceRaised,
-                                unfocusedBorderColor = ink.outline,
-                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // A hardware Enter adds the note, as the hint says; Shift+Enter starts a

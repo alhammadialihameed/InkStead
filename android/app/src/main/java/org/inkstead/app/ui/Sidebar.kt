@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
@@ -357,15 +356,14 @@ private fun FolderNode(
         if (hasChildren) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             // Phase 5 (M3 sizes, 4.3): the 48 dp target of IconButton, not 32 dp.
-            IconButton(onClick = { expanded = !expanded }) {
-                Icon(
-                    painterResource(R.drawable.ic_chevron_down),
-                    contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
-                    tint = ink.onSurfaceMuted,
-                    // Closed arrows point toward the text: right in LTR, left in RTL.
-                    modifier = Modifier.size(18.dp).rotate(if (expanded) 0f else if (rtl) 90f else -90f),
-                )
-            }
+            InkIconButton(
+                painterResource(R.drawable.ic_chevron_down),
+                stringResource(if (expanded) R.string.collapse else R.string.expand),
+                { expanded = !expanded },
+                tint = ink.onSurfaceMuted,
+                // Closed arrows point toward the text: right in LTR, left in RTL.
+                iconModifier = Modifier.size(18.dp).rotate(if (expanded) 0f else if (rtl) 90f else -90f),
+            )
         } else {
             Spacer(Modifier.width(32.dp))
         }

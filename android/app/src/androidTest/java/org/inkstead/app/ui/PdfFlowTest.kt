@@ -8,16 +8,16 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.editor.SurfaceTouches
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -35,7 +35,9 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class PdfFlowTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val touches by lazy { SurfaceTouches(compose) }
 
     private lateinit var library: FlowLibrary
 
@@ -76,7 +78,7 @@ class PdfFlowTest {
         compose.waitForIdle()
     }
 
-    /** Where the text is: the middle of the window, a third of the way down (the page fills the width). */
+    /** Where the text is: the middle of the page view, a third of the way down (the page fills the width). */
     private val text = Offset(0.5f, 0.35f)
 
     @Test
@@ -85,7 +87,8 @@ class PdfFlowTest {
         openMechanics()
 
         // A finger's long press on a line selects its word (P1, the reader opens to Annotate); the menu offers the five colors.
-        compose.onRoot().performTouchInput { longClick(Offset(width * text.x, height * text.y)) }
+        // The page counts the hold on the clock, so the finger really rests there.
+        touches.press(touches.at(text.x, text.y), 900)
         compose.waitForTag("selectionMenu")
         compose.onNodeWithTag("highlight-Yellow").performClick()
         compose.waitForNoTag("selectionMenu")
@@ -93,7 +96,7 @@ class PdfFlowTest {
         // Closed and opened again: the mark is kept, and a tap opens it as a highlight.
         compose.onNodeWithTag("pdfBack").performClick()
         openMechanics()
-        compose.onRoot().performTouchInput { click(Offset(width * text.x, height * text.y)) }
+        compose.onNodeWithTag("inkSurface").performTouchInput { click(Offset(width * text.x, height * text.y)) }
         compose.waitForTag("highlightDialog")
         compose.onNodeWithTag("highlightColors").assertExists()
         compose.onNodeWithText(text(R.string.done)).performClick()

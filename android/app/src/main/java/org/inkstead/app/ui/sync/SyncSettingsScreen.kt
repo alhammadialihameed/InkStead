@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -734,12 +733,11 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                                         for (row in 0 until 3) {
                                             val index = column * 3 + row
-                                            OutlinedTextField(
+                                            InkTextField(
                                                 value = words[index],
                                                 onValueChange = { typed -> words = SyncText.typeWord(words, index, typed) },
-                                                label = { Text(stringResource(R.string.join_word_label, index + 1)) },
-                                                isError = words[index].isNotBlank() && !valid[index],
-                                                singleLine = true,
+                                                label = stringResource(R.string.join_word_label, index + 1),
+                                                invalid = words[index].isNotBlank() && !valid[index],
                                                 keyboardOptions = KeyboardOptions(
                                                     capitalization = KeyboardCapitalization.None,
                                                     autoCorrectEnabled = false,

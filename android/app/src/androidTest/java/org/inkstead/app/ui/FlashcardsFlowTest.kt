@@ -69,10 +69,16 @@ class FlashcardsFlowTest {
         compose.onNodeWithTag("studyStart").performClick()
         compose.waitForTag("studySession")
         compose.waitForText("What sets a pendulum's period?")
-        compose.onNodeWithTag("studyFlip").performClick()
-        compose.waitForText("Its length")
-        compose.waitForTag("studyRate3")
-        compose.onNodeWithTag("studyRate3").performClick()
+        // Good; a new card comes back for its learning steps until it is learned, then the summary follows.
+        repeat(4) {
+            if (exists("studySummary")) return@repeat
+            compose.waitForTag("studyFlip")
+            compose.onNodeWithTag("studyFlip").performClick()
+            compose.waitForText("Its length")
+            compose.waitForTag("studyRate3")
+            compose.onNodeWithTag("studyRate3").performClick()
+            compose.waitUntil(10_000) { exists("studySummary") || exists("studyFlip") }
+        }
 
         // The last card: the summary, then Done back to Study, where nothing waits.
         compose.waitForTag("studySummary")

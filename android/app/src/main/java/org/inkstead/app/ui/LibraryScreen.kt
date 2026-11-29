@@ -57,7 +57,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -877,7 +876,7 @@ private fun ListHeader(folder: String, count: Int, view: FolderView, compact: Bo
             }
         }
         Box {
-            TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = sortDescription }.testTag("sortButton")) {
+            org.inkstead.inkdesign.InkButton(onClick = { menu = true }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = sortDescription }.testTag("sortButton")) {
                 Text(sortLabel, color = ink.accent, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.accent, modifier = Modifier.padding(start = Spacing.s1).size(14.dp))
             }
@@ -971,7 +970,7 @@ private fun Breadcrumb(folder: String, onFolder: (String) -> Unit, modifier: Mod
                     modifier = Modifier.padding(horizontal = 2.dp),
                 )
             }
-            TextButton(onClick = { onFolder(path) }, enabled = !last) {
+            org.inkstead.inkdesign.InkButton(onClick = { onFolder(path) }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, enabled = !last) {
                 Text(
                     folderLabel(context, path),
                     style = if (last) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
