@@ -172,8 +172,8 @@ impl Document { pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExp
 
 - **Core:** `find_same_file(source_path) -> Vec<LibraryItem>`.
   1. Candidates are items of the same size (the index has every file's size).
-  2. Then it streams a BLAKE3 hash of the source and of each candidate. `blake3` is MIT/Apache-2.0; `sha2` is already
-     in the lock file if a new crate isn't wanted.
+  2. Then it streams a BLAKE3 hash of the source and of each candidate. `blake3` is already in the lock file
+     (MIT/Apache-2.0).
   3. The hash is kept in the index by path and mtime, so the next lookup is quick.
   4. The library is searched with the same name first, so the common case (the same download again) is one hash.
 - **App:** before `importFile`, "“Mechanics.pdf” is already here" with Open it and Import a copy (flow 1's import
