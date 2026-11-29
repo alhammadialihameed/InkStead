@@ -261,7 +261,9 @@ struct SearchScreen: View {
             .font(.subheadline.weight(.medium))
             .foregroundStyle(kind == .all ? colors.onSurface : colors.onAccentContainer)
             .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(height: 32)
+            // It grows with the text instead of cutting the word off (UI-21).
+            .padding(.vertical, Tokens.Spacing.s1)
+            .frame(minHeight: 32)
             .background(Capsule().fill(kind == .all ? colors.surfaceRaised : colors.accentContainer))
             .overlay(Capsule().strokeBorder(kind == .all ? colors.outline : Color.clear, lineWidth: 1))
         }

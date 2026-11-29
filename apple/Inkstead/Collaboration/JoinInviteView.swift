@@ -14,6 +14,8 @@ struct JoinInviteView: View {
     @State private var pending: PendingInviteJoin?
     @State private var errorText: String?
     @State private var waiting: Task<Void, Never>?
+    /// The code grows with the text size and shrinks back to fit one line (UI-21).
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 44
 
     init(link: String?) {
         _link = State(initialValue: link ?? "")
@@ -31,7 +33,10 @@ struct JoinInviteView: View {
                             Text(CLB.tr("Waiting to be let in to \(pending.libraryName)"))
                                 .font(.headline)
                             Text(verbatim: pending.confirmCode)
-                                .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
+                                .font(.system(size: codeSize, weight: .semibold, design: .rounded).monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.4)
+                                .environment(\.layoutDirection, .leftToRight)
                                 .accessibilityIdentifier("collab.joinCode")
                             Text(CLB.tr("Tell the person who invited you this code. They see it too and let you in when it matches."))
                                 .foregroundStyle(.inkMuted)

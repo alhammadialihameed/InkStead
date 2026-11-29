@@ -366,6 +366,14 @@ private struct GroupSections: View {
     private var settings: AppSettings { AppSettings.shared }
     private var display: DisplaySettings { DisplaySettings.shared }
 
+    /// A label with its button at the end; at the accessibility sizes the
+    /// button goes under the label, so the label keeps the row's width (UI-21 item 2).
+    private var buttonRow: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+    }
+
     var body: some View {
         Group {
             switch group {
@@ -401,6 +409,16 @@ private struct GroupSections: View {
 
     // MARK: General
 
+    /// The in-app language reads in the other direction than the one UIKit
+    /// set up at launch (English to Arabic or back): the screens follow at
+    /// once, the system's bars and menus only after the app opens again.
+    private var languageNeedsReopen: Bool {
+        let code = settings.language.resolvedCode
+        let wantsRightToLeft = Locale.Language(identifier: code).characterDirection == .rightToLeft
+        let opensRightToLeft = UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft
+        return wantsRightToLeft != opensRightToLeft
+    }
+
     @ViewBuilder private var general: some View {
         Section {
             InkPicker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
@@ -413,6 +431,14 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.language")
             .settingsRow("settings.language")
+            if languageNeedsReopen {
+                // UIKit's bars and system menus keep the direction the app opened with (Ali's A3).
+                Text(verbatim: L10n.tr("Works fully after you reopen the app."))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.language.reopen")
+            }
             InkPicker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) })) {
                 ForEach(StartupChoice.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
@@ -455,7 +481,7 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.tips")
             .settingsRow("settings.tips")
-            HStack {
+            buttonRow {
                 SettingLabel(Text(verbatim: AO.tr("Show tips again")), detail: Text(verbatim: tips.seenLine))
                 Spacer(minLength: Tokens.Spacing.s3)
                 InkButton(variant: .secondary) {

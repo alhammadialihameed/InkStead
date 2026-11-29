@@ -259,7 +259,7 @@ struct TemplateGallerySheet: View {
             Text(verbatim: folderLine)
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Spacer(minLength: 0)
             InkTapArea { dismiss() } label: {
                 Image(systemName: "xmark")
@@ -370,7 +370,7 @@ struct TemplateGallerySheet: View {
                 .frame(minHeight: 28)
                 .inkSelected(on, in: RoundedRectangle(cornerRadius: 7, style: .continuous), unselectedFill: colors.surfaceRaised)
                 .overlay {
-                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
+                    if !on { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1) }
                 }
         }
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -398,19 +398,19 @@ struct TemplateGallerySheet: View {
                 .frame(height: 144)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2.5 : 1)
+                        .strokeBorder(on ? colors.accent : colors.outlineStrong, lineWidth: on ? 2.5 : 1)
                 }
                 .shadow(color: .black.opacity(on ? 0.08 : 0), radius: 8, y: 6)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(wrappingAtLargeSizes: 2)
                     if !line.isEmpty {
                         Text(verbatim: line)
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .lineLimit(2)
+                            .lineLimit(wrappingAtLargeSizes: 2)
                     }
                 }
                 .multilineTextAlignment(.leading)

@@ -169,7 +169,8 @@ struct TaskDatePicker: View {
                 Text(verbatim: title + " · " + summary)
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(2)
+                    // Two lines, more at the accessibility sizes (Phase 5, AX5).
+                    .lineLimit(wrappingAtLargeSizes: 2)
                 // One column everywhere (f9_date_picker): the month above the choices.
                 let wide = false
                 let layout = wide
@@ -220,15 +221,15 @@ struct TaskDatePicker: View {
             month = String(day.prefix(7))
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(1)
+                Text(verbatim: label).font(.subheadline.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
+                Text(verbatim: sub).font(.caption).foregroundStyle(on ? colors.onAccentContainer : colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1)
             }
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
             .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
-            .overlay { if !on { chipShape.strokeBorder(colors.outline, lineWidth: 1) } }
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
@@ -290,14 +291,14 @@ struct TaskDatePicker: View {
         InkTapArea(action: action) {
             HStack(spacing: 4) {
                 if let icon { Image(systemName: icon).font(.caption) }
-                Text(verbatim: label).lineLimit(1)
+                Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 36)
             .inkSelected(on, in: chipShape, unselectedFill: colors.surfaceRaised)
-            .overlay { if !on { chipShape.strokeBorder(colors.outline, lineWidth: 1) } }
+            .overlay { if !on { chipShape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(chipShape)
         }
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -310,7 +311,7 @@ struct TaskDatePicker: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 36, height: 36)
                 .background(chipShape.fill(colors.surfaceRaised))
-                .overlay(chipShape.strokeBorder(colors.outline))
+                .overlay(chipShape.strokeBorder(colors.outlineStrong))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }

@@ -90,6 +90,7 @@ struct FirstRunView: View {
                     }
                     .foregroundStyle(colors.onSurface)
                     .accessibilityLabel(Text("Back"))
+                    .largeToolbarLabel(Text("Back"))
                     .accessibilityIdentifier("onboarding.back")
                 }
                 Text(verbatim: stepLabel)
@@ -109,6 +110,7 @@ struct FirstRunView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.accent)
                     .accessibilityHint(Text("Sync stays off. Settings › Sync and devices turns it on later."))
+                    .largeToolbarLabel(Text("Not now"))
                     .accessibilityIdentifier("onboarding.notNow")
                 }
                 if step == .hand {
@@ -122,10 +124,13 @@ struct FirstRunView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.accent)
                     .accessibilityHint(Text("Right hand is used."))
+                    .largeToolbarLabel(Text("Skip"))
                     .accessibilityIdentifier("onboarding.skip")
                 }
             }
-            .frame(height: Tokens.Size.toolbarHeight)
+            // A bar: it stops growing at xxxLarge and gets taller rather than cutting its words (UI-21 item 3).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(minHeight: Tokens.Size.toolbarHeight)
             .padding(.horizontal, Tokens.Spacing.s2)
 
             ScrollView {

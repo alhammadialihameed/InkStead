@@ -157,7 +157,7 @@ private struct TrashRow: View {
                     if item.originalParent.isEmpty {
                         Text("From All notes")
                     } else {
-                        Text("From \(LibraryPath.lastComponent(item.originalParent))")
+                        Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
                     }
                     Text(verbatim: "·")
                     Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
