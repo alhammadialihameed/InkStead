@@ -18,7 +18,7 @@ interface AiListenService {
 
     /** The script of a Markdown text (a note view read aloud, AUD-26 in the Views panel). */
     fun listenScriptOf(markdown: String, noteLang: String): List<ListenUtterance> =
-        markdown.split(Regex("\n\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }.map { block ->
+        markdown.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }.map { block ->
             val heading = block.startsWith("#")
             ListenUtterance(block.trimStart('#', ' ', '-', '*').replace(Regex("[*_`]"), ""), noteLang, 0, heading)
         }
