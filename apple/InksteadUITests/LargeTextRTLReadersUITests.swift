@@ -31,8 +31,23 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         app.launchArguments += seed + UITestLaunch.fresh(language: language) + arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 20), "app did not start")
+        // Settings is on the sidebar's foot on an iPad: hidden with the sidebar in portrait and scrolled out of the
+        // list at the largest sizes (batch 11: "app did not start"). New is in the library's bar on both shells.
+        let started = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["settings.open", "library.new"])).firstMatch
+        XCTAssertTrue(started.waitForExistence(timeout: 20), "app did not start")
         return app
+    }
+
+    /// Opens Settings: on an iPad from the sidebar's foot, shown and scrolled to first.
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) {
+        let settings = app.buttons["settings.open"].firstMatch
+        if PhoneLibrary.usesTabletShell(app), !(settings.waitForExistence(timeout: 3) && settings.isHittable) {
+            LibraryTestSteps.showSidebar(app)
+            _ = SidebarList.row(app, "settings.open")
+        }
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings")
+        settings.tap()
     }
 
     private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -65,7 +80,9 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     private func openPDF(_ arguments: [String] = [], language: String = "en") -> XCUIApplication? {
         let app = launch(arguments, language: language, seed: ["-demo.coreGaps"])
-        showAllNotes(app)
+        // On an iPad in landscape: in portrait the sidebar shown for All notes lies over the grid and the file can't be
+        // tapped (batch 11 iPad: "the PDF is not in the library").
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         // The file, from All notes on either shell; a note can carry the same word (LibraryTestSteps.openFile).
         guard LibraryTestSteps.openFile(app, named: "Mechanics") else {
             XCTFail("the PDF is not in the library")
@@ -80,16 +97,10 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     private func openNote(_ arguments: [String] = [], language: String = "en") -> XCUIApplication {
         let app = launch(arguments, language: language, seed: ["-demo.seed"])
-        if !PhoneLibrary.usesTabletShell(app) {
-            PhoneLibrary.showNotes(app)
-            let allNotes = app.buttons["notes.allNotes"].firstMatch
-            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
-            for _ in 0..<3 where !anyFolder.exists {
-                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
-                _ = anyFolder.waitForExistence(timeout: 10)
-            }
-        }
-        for name in ["School", "Lab notes"] {
+        // All notes lists notes only (flow 1, 26 Nov): School is in the iPad's sidebar or on the iPhone's Notes home
+        // (batch 11: "School not shown"); Lab notes is inside it.
+        LibraryTestSteps.openFolder(app, startingWith: "School")
+        for name in ["Lab notes"] {
             let folder = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             reveal(folder, in: app)
             XCTAssertTrue(folder.exists, "\(name) not shown")
@@ -108,8 +119,10 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     private func openSession(_ arguments: [String] = [], language: String = "en") -> XCUIApplication {
         let app = launch(arguments, language: language, seed: ["-demo.seed"])
         if PhoneLibrary.usesTabletShell(app) {
-            let study = app.buttons["sidebar.study"].firstMatch
-            reveal(study, in: app)
+            // The sidebar's own list scrolls (and is hidden in portrait): app.swipeUp() moved the page beside it.
+            LibraryTestSteps.showSidebar(app)
+            let study = SidebarList.row(app, "sidebar.study")
+            XCTAssertTrue(study.waitForExistence(timeout: 10), "Study not in the sidebar")
             study.tap()
         } else {
             // Tabs by position, so this works in every language.
@@ -142,8 +155,12 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         PhoneLibrary.openNotebook(app)
-        if !isPad { element(app, "editor.more").tap() }
-        app.buttons["editor.record"].firstMatch.tap()
+        // Record is in More on the iPhone, and on an iPad when the bar has no room for it (portrait, largest sizes:
+        // batch 11, "recording did not start").
+        let record = app.buttons["editor.record"].firstMatch
+        if !record.waitForExistence(timeout: 3) { element(app, "editor.more").tap() }
+        XCTAssertTrue(record.waitForExistence(timeout: 5), "no Record in the notebook")
+        record.tap()
         let capsule = app.buttons["audio.capsule"].firstMatch
         if !capsule.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start")
@@ -275,14 +292,19 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         let bar = element(app, "study.topBar")
         XCTAssertTrue(bar.exists, "no session bar")
         assertInside(bar.buttons.allElementsBoundByIndex, window(app), "session bar")
+        // The card scrolls; at this size the ratings start below the screen. Scrolled to, they fit it.
         let ratings = (1...4).map { app.buttons["study.rate.\($0)"].firstMatch }
+        for _ in 0..<6 where !ratings.allSatisfy({ $0.exists && $0.isHittable && window(app).contains($0.frame) }) {
+            app.swipeUp(velocity: .slow)
+        }
         assertInside(ratings, window(app), "rating buttons")
     }
 
     @MainActor
     func testAStudySessionInArabic() {
         let app = openSession(language: "ar")
-        assertMirrored(app, "study.focus", "study.more", "session bar")
+        // Close starts the bar, More ends it (Focus is not in the iPhone's bar, F3).
+        assertMirrored(app, "study.close", "study.more", "session bar")
         // Again on the right, Easy on the left: the row mirrors.
         assertMirrored(app, "study.rate.1", "study.rate.4", "rating buttons")
     }
@@ -324,7 +346,7 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     private func openAsk(_ arguments: [String] = [], language: String = "en") throws -> XCUIApplication {
         let app = launch(arguments, language: language)
-        app.buttons["settings.open"].firstMatch.tap()
+        openSettings(app)
         let group = app.buttons["settings.group.audio"].firstMatch
         reveal(group, in: app)
         guard group.exists else { throw XCTSkip("no Audio and AI in Settings") }

@@ -287,6 +287,7 @@ struct ReviewSessionView: View {
         HStack(spacing: Tokens.Spacing.s4) {
             InkIconButton(Text(s: "Close"), systemImage: "xmark") { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("study.close")
             VStack(alignment: .leading, spacing: 0) {
                 Text(s: "Study").font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
                 Text(request.title).font(.headline).foregroundStyle(colors.onSurface).lineLimit(1)
@@ -355,7 +356,10 @@ struct ReviewSessionView: View {
                 InkToggle(isOn: $showScratch, kind: .menuItem) { Text(s: "Show scratch area") }
                 InkToggle(isOn: $showIntervals, kind: .menuItem) { Text(s: "Show next interval on buttons") }
             } label: {
+                // A whole hit target, not the dots' own 7 pt height (batch 11, iPhone: 25 x 7.7 pt).
                 Image(systemName: "ellipsis")
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(s: "More"))
             .accessibilityIdentifier("study.more")
