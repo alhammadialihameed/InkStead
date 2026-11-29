@@ -57,7 +57,7 @@ struct ScanSaveSheet: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { pickingNote = false } label: { Text(scan: "Cancel") }
+                        InkBarButton { pickingNote = false } label: { Text(scan: "Cancel") }
                     }
                 }
             }
@@ -80,14 +80,13 @@ struct ScanSaveSheet: View {
                     .accessibilityIdentifier("scan.save.size")
             }
             Spacer()
-            Button { dismiss() } label: {
+            InkTapArea { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(scan: "Close"))
             .accessibilityIdentifier("scan.save.close")
         }
@@ -102,7 +101,7 @@ struct ScanSaveSheet: View {
         return layout {
             ForEach(ScanDestination.allCases) { destination in
                 let on = session.destination == destination
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.select) { session.destination = destination; session.saveError = nil }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -123,11 +122,13 @@ struct ScanSaveSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? colors.accentContainer.opacity(0.45) : colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2 : 1))
+                    // The one selected look (fill and accent edge); not chosen, the outline.
+                    .inkSelected(on, in: RoundedRectangle(cornerRadius: 14, style: .continuous), unselectedFill: colors.surfaceRaised)
+                    .overlay {
+                        if !on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
+                    }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("scan.save.\(destination.rawValue)")
             }
@@ -137,21 +138,11 @@ struct ScanSaveSheet: View {
     }
 
     private var nameField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(scan: session.destination == .attachment ? "File name" : "Name")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-            TextField(text: $session.name) { Text(scan: "Name") }
-                .focused($nameFocused)
-                .textInputAutocapitalization(.sentences)
-                .padding(.horizontal, 12)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(nameFocused ? colors.accent : colors.outline, lineWidth: nameFocused ? 2 : 1))
-                .accessibilityLabel(Text(scan: "Name"))
-                .accessibilityIdentifier("scan.save.name")
-        }
+        // The Text field element: its label above, the box and focus edge from its tokens.
+        InkTextField(Text(scan: session.destination == .attachment ? "File name" : "Name"), text: $session.name,
+                     prompt: Text(scan: "Name"), focus: $nameFocused)
+            .textInputAutocapitalization(.sentences)
+            .accessibilityIdentifier("scan.save.name")
     }
 
     private var folderField: some View {
@@ -159,9 +150,9 @@ struct ScanSaveSheet: View {
             Text(scan: "Folder")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-            Menu {
+            InkMenuButton {
                 ForEach(folders, id: \.self) { folder in
-                    Button {
+                    InkMenuItemButton {
                         session.folder = folder
                     } label: {
                         let title = folder.isEmpty ? ScanRules.folderName(folder) : folder
@@ -228,7 +219,7 @@ struct ScanSaveSheet: View {
                 Text(scan: "Note")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                Button { pickingNote = true } label: {
+                InkTapArea { pickingNote = true } label: {
                     HStack {
                         Image(systemName: "doc.text").accessibilityHidden(true)
                         Text(verbatim: session.notePath.map(LibraryPath.stem) ?? ScanL10n.tr("Pick a note"))
@@ -243,7 +234,6 @@ struct ScanSaveSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("scan.save.note")
                 Text(scan: "The PDF goes next to the note and is linked at its end.")
                     .font(.footnote)
@@ -256,12 +246,12 @@ struct ScanSaveSheet: View {
 
     private var recognizeCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: $session.recognize) {
+            InkToggle(isOn: $session.recognize) {
                 HStack(spacing: 10) {
                     Image(systemName: "text.viewfinder")
                         .foregroundStyle(colors.accent)
                         .frame(width: 32, height: 32)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.accentContainer.opacity(0.6)))
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.accentContainer))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(scan: "Recognize text")
@@ -276,15 +266,14 @@ struct ScanSaveSheet: View {
                     }
                 }
             }
-            .tint(colors.accent)
             .accessibilityIdentifier("scan.save.recognize")
             if session.recognize {
                 HStack {
                     Text(scan: "Languages")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    Menu {
-                        Picker(selection: $session.languages) {
+                    InkMenuButton {
+                        InkPicker(selection: $session.languages, kind: .inline) {
                             ForEach(ScanLanguages.allCases) { Text(verbatim: $0.title).tag($0) }
                         } label: {
                             Text(scan: "Languages")
@@ -318,7 +307,7 @@ struct ScanSaveSheet: View {
 
     private var footer: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Button { dismiss() } label: {
+            InkTapArea { dismiss() } label: {
                 Text(scan: "Cancel")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -326,9 +315,8 @@ struct ScanSaveSheet: View {
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("scan.save.cancel")
-            Button {
+            InkTapArea {
                 Task {
                     if let saved = await session.save() { onSaved(saved) }
                 }
@@ -345,7 +333,6 @@ struct ScanSaveSheet: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(session.isSaving)
             .accessibilityIdentifier("scan.save.go")
         }
