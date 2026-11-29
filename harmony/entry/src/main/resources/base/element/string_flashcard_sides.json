@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "study_face_text",
+      "value": "Text"
+    },
+    {
+      "name": "study_face_handwriting",
+      "value": "Handwriting"
+    },
+    {
+      "name": "study_write_hint",
+      "value": "Write with the pen or a finger"
+    },
+    {
+      "name": "study_front_ink",
+      "value": "Front, handwriting"
+    },
+    {
+      "name": "study_back_ink",
+      "value": "Back, handwriting"
+    }
+  ]
+}

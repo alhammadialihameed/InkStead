@@ -20,8 +20,8 @@ export class ScratchModel {
 }
 
 /**
- * A lined area to write the answer before turning the card (flow 6 "Review" A1). Plain strokes
- * with a finger or the pen; nothing is saved.
+ * A lined area to write the answer before turning the card (flow 6 "Review" A1), or a card side in the New flashcard
+ * sheet (F9). Plain strokes with a finger or the pen; the owner decides what is kept.
  */
 @Component
 export struct ScratchPad {
@@ -29,12 +29,22 @@ export struct ScratchPad {
   @ObjectLink @Watch('redraw') model: ScratchModel;
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  /** A stroke ended. */
+  onWritten: () => void = () => {
+  };
+  /** A finger or the pen is down (true) or up (false): a scroll around the pad holds still meanwhile. */
+  onDrawing: (down: boolean) => void = () => {
+  };
+  padHeight: number = 190;
+  padId: string = 'studyScratch';
+  /** What a screen reader calls the area; '' for none. */
+  spokenName: ResourceStr = '';
   private current: number[] = [];
 
   build() {
     Canvas(this.ctx)
       .width('100%')
-      .height(190)
+      .height(this.padHeight)
       .onReady(() => this.redraw())
       .onTouch((e: TouchEvent) => {
         const t = e.touches[0];
@@ -44,6 +54,7 @@ export struct ScratchPad {
         if (e.type === TouchType.Down) {
           this.current = [t.x, t.y];
           this.model.strokes.push(this.current);
+          this.onDrawing(true);
         } else if (e.type === TouchType.Move) {
           const n = this.current.length;
           this.current.push(t.x, t.y);
@@ -53,9 +64,14 @@ export struct ScratchPad {
           this.ctx.stroke();
         } else if (e.type === TouchType.Up) {
           this.model.revision++;
+          this.onDrawing(false);
+          this.onWritten();
+        } else if (e.type === TouchType.Cancel) {
+          this.onDrawing(false);
         }
       })
-      .id('studyScratch')
+      .accessibilityText(this.spokenName)
+      .id(this.padId)
   }
 
   redraw(): void {

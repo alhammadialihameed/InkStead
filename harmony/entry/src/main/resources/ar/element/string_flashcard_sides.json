@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "study_face_text",
+      "value": "نص"
+    },
+    {
+      "name": "study_face_handwriting",
+      "value": "خط اليد"
+    },
+    {
+      "name": "study_write_hint",
+      "value": "اكتب بالقلم أو بإصبعك"
+    },
+    {
+      "name": "study_front_ink",
+      "value": "الوجه الأمامي، خط اليد"
+    },
+    {
+      "name": "study_back_ink",
+      "value": "الوجه الخلفي، خط اليد"
+    }
+  ]
+}

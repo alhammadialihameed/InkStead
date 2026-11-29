@@ -2,12 +2,14 @@
 
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
-import { MadeCard, NewInkCard } from 'libinkstead_ohos.so';
+import { InkSide, MadeCard, NewInkCard } from 'libinkstead_ohos.so';
+import { writtenInk } from './NotebookCards';
+import { ScratchModel } from './ScratchPad';
 import { Study } from './StudyCore';
 
 // The New flashcard sheet of flow 6 (#185, owner decision 11A): Simple is a front and a back in
-// seconds, Advanced picks the card type first. Each side is text for now. The model holds what
-// the sheet needs and is tested without a screen.
+// seconds, Advanced picks the card type first. Each side is typed words or handwriting (F9, a picture comes later).
+// The model holds what the sheet needs and is tested without a screen.
 
 export const MODE_SIMPLE: string = 'simple';
 export const MODE_ADVANCED: string = 'advanced';
@@ -28,6 +30,10 @@ export function typeIsBuilt(type: string): boolean {
 
 export const FIELD_FRONT: string = 'front';
 export const FIELD_BACK: string = 'back';
+
+/** F9: what a side is made of. */
+export const FACE_TEXT: string = 'text';
+export const FACE_INK: string = 'handwriting';
 
 /** The deck a library without one gets. */
 export const FIRST_DECK: string = 'Flashcards/Cards.md';
@@ -138,6 +144,15 @@ export class NewCardModel {
   type: string = TYPE_QA;
   front: string = '';
   back: string = '';
+  /** F9: each side typed (FACE_TEXT) or written (FACE_INK). */
+  frontFace: string = FACE_TEXT;
+  backFace: string = FACE_TEXT;
+  /** The handwriting of each side, kept while its face is text too, so switching back loses nothing. */
+  frontInk: ScratchModel = new ScratchModel();
+  backInk: ScratchModel = new ScratchModel();
+  /** Bumped when either side's handwriting changes, so the sheet works out Add card again. */
+  inkRevision: number = 0;
+  /** The field the keyboard is in; '' while neither side is typed into. */
   focus: string = FIELD_FRONT;
   /** Deck files to choose from, the chosen one among them. */
   decks: string[] = [];
@@ -175,15 +190,74 @@ export class NewCardModel {
     return this.names.get(file) ?? deckFileName(file);
   }
 
-  /** Both sides have words, and the type can be made here. */
+  face(field: string): string {
+    return field === FIELD_BACK ? this.backFace : this.frontFace;
+  }
+
+  /** Text or handwriting for a side; the keyboard goes to a side that is typed into. */
+  setFace(face: string, field: string): void {
+    const f = face === FACE_INK ? FACE_INK : FACE_TEXT;
+    if (field === FIELD_BACK) {
+      this.backFace = f;
+    } else {
+      this.frontFace = f;
+    }
+    this.focus = f === FACE_TEXT ? field : '';
+  }
+
+  ink(field: string): ScratchModel {
+    return field === FIELD_BACK ? this.backInk : this.frontInk;
+  }
+
+  /** A side's handwriting changed (a stroke ended, or Clear). */
+  wrote(): void {
+    this.inkRevision++;
+  }
+
+  /** Clear on a written side. */
+  clearInk(field: string): void {
+    this.ink(field).clear();
+    this.wrote();
+  }
+
+  /** A side as the core takes it, or undefined while it is empty. */
+  side(field: string): InkSide | undefined {
+    if (this.face(field) === FACE_INK) {
+      const written = writtenInk(this.ink(field).strokes);
+      return written.length === 0 ? undefined : { kind: 'written', selection: null, text: null, strokes: written };
+    }
+    const words = (field === FIELD_BACK ? this.back : this.front).trim();
+    return words.length === 0 ? undefined : { kind: 'text', selection: null, text: words, strokes: null };
+  }
+
+  /** Both sides hold something, and the type can be made here. */
   canAdd(): boolean {
-    return this.front.trim().length > 0 && this.back.trim().length > 0 &&
+    return this.side(FIELD_FRONT) !== undefined && this.side(FIELD_BACK) !== undefined &&
       (this.mode === MODE_SIMPLE || typeIsBuilt(this.type));
   }
 
-  /** Something typed that closing would lose. */
+  /** Something typed or written that closing would lose. */
   hasDraft(): boolean {
-    return this.front.trim().length > 0 || this.back.trim().length > 0;
+    return this.front.trim().length > 0 || this.back.trim().length > 0 || !this.frontInk.isEmpty() ||
+      !this.backInk.isEmpty();
+  }
+
+  /**
+   * F11: a card swiped away half made comes back as it was: both sides (words, handwriting and which of the two)
+   * and its deck when that deck is still here.
+   */
+  takeDraft(kept: NewCardModel): void {
+    this.front = kept.front;
+    this.back = kept.back;
+    this.frontFace = kept.frontFace;
+    this.backFace = kept.backFace;
+    this.frontInk = kept.frontInk;
+    this.backInk = kept.backInk;
+    this.focus = this.frontFace === FACE_TEXT ? FIELD_FRONT : (this.backFace === FACE_TEXT ? FIELD_BACK : '');
+    if (this.decks.indexOf(kept.deckFile) >= 0) {
+      this.selectDeck(kept.deckFile);
+    }
+    this.wrote();
   }
 
   selectMode(mode: string): void {
@@ -210,23 +284,25 @@ export class NewCardModel {
     this.deckCards = known !== undefined ? known : this.maker.count(file);
   }
 
-  /** Return in Front moves to Back. */
+  /** Return in Front moves to Back (or ends typing when Back is handwriting). */
   submitFront(): void {
-    this.focus = FIELD_BACK;
+    this.focus = this.backFace === FACE_TEXT ? FIELD_BACK : '';
   }
 
   /**
    * Adds the card to the deck. The sides clear and the focus goes back to Front, so the next card
-   * can be typed at once. Undefined while a side is empty or when the core said no.
+   * can be made at once; the faces stay as they were. Undefined while a side is empty or when the core said no.
    */
   add(): MadeCard | undefined {
-    if (!this.canAdd()) {
+    const question = this.side(FIELD_FRONT);
+    const answer = this.side(FIELD_BACK);
+    if (!this.canAdd() || question === undefined || answer === undefined) {
       return undefined;
     }
     const bothWays = this.mode === MODE_ADVANCED && this.type === TYPE_BOTH;
     const card: NewInkCard = {
-      question: { kind: 'text', selection: null, text: this.front.trim(), strokes: null },
-      answer: { kind: 'text', selection: null, text: this.back.trim(), strokes: null },
+      question: question,
+      answer: answer,
       deckFile: this.deckFile,
       bothWays: bothWays,
       includeBackground: false
@@ -245,12 +321,15 @@ export class NewCardModel {
     this.lastMadeCount = n;
     this.front = '';
     this.back = '';
-    this.focus = FIELD_FRONT;
+    this.frontInk.clear();
+    this.backInk.clear();
+    this.wrote();
+    this.focus = this.frontFace === FACE_TEXT ? FIELD_FRONT : '';
     this.errorMessage = '';
     return made;
   }
 
-  /** Return in Back adds the card (when both sides have words). */
+  /** Return in Back adds the card (when both sides hold something). */
   submitBack(): MadeCard | undefined {
     return this.add();
   }
