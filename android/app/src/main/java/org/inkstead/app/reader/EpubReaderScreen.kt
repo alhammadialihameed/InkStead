@@ -351,6 +351,37 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
         }
     }
 
+    // Look up (owner-kept rows, flow 4): Define and Search the web, as the PDF reader has them.
+    var lookUpWords by remember { mutableStateOf<String?>(null) }
+    var webAsk by remember { mutableStateOf<String?>(null) }
+    lookUpWords?.let { words ->
+        val definer = remember { canDefine(context) }
+        val failedText = stringResource(R.string.toast_action_failed)
+        LookUpSheet(
+            words = words,
+            notes = null,
+            canDefine = definer,
+            onDismiss = { lookUpWords = null },
+            onBook = null,
+            onNotes = null,
+            onDefine = {
+                lookUpWords = null
+                if (!define(context, words)) android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onWeb = {
+                lookUpWords = null
+                webAsk = words
+            },
+        )
+    }
+    webAsk?.let { words ->
+        val failedText = stringResource(R.string.toast_action_failed)
+        WebSearchConfirm(words, onDismiss = { webAsk = null }) {
+            webAsk = null
+            if (!webSearch(context, words)) android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     suspend fun highlightSelection(color: HighlightColor) {
         val nav = navigator ?: return
         val selection = nav.currentSelection() ?: return
@@ -445,6 +476,17 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         items = listOf(
                             OverflowItem(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {
                                 scope.launch { highlightSelection(HighlightColor.Default) }
+                            },
+                            // Look up (owner-kept rows, flow 4): the selected words, as in the PDF reader.
+                            OverflowItem(R.drawable.ic_search, R.string.reader_look_up, tag = "epubLookUp") {
+                                scope.launch {
+                                    val words = navigator?.currentSelection()?.locator?.text?.highlight?.trim()
+                                    if (words.isNullOrEmpty()) {
+                                        android.widget.Toast.makeText(context, uiResources.getString(R.string.doc_select_words_first), android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        lookUpWords = words
+                                    }
+                                }
                             },
                         ),
                     )

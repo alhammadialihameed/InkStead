@@ -6,4 +6,5 @@
     <string name="doc_collection_make_note">Make a note</string>
     <string name="doc_collection_pick_pen">Pick the excerpt pen</string>
     <string name="web_also_note">Also save as a Markdown note</string>
+    <string name="doc_select_words_first">Select some words first.</string>
 </resources>

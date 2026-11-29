@@ -6,4 +6,5 @@
     <string name="doc_collection_make_note">Notitie maken</string>
     <string name="doc_collection_pick_pen">Uittrekselpen kiezen</string>
     <string name="web_also_note">Ook opslaan als Markdown-notitie</string>
+    <string name="doc_select_words_first">Selecteer eerst een paar woorden.</string>
 </resources>
