@@ -1,60 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * What a Markdown note shows beside its text (AUD-23, as Apple #871 and Android #914): Note info or Note views share
- * the one place beside the text on a wide pane, and opening one closes the other; on a narrow pane (a phone, a side
- * of a split view, the floating window) each is a sheet. The editor keeps the four flags; these rules move them.
+ * What a Markdown note shows beside its text (as Apple #871/#873 and Android #914/#915): Note info, Note views and
+ * Listen share the one place beside the text on a wide pane, so opening one closes the others; on a narrow pane (a
+ * phone, a side of a split view, the floating window) each is a sheet, one at a time. The editor keeps a flag per
+ * panel and per sheet; these rules move them.
  */
-export class NoteSide {
-  infoOpen: boolean = false;
-  infoSheet: boolean = false;
-  viewsOpen: boolean = false;
-  viewsSheet: boolean = false;
+export const SIDE_INFO: string = 'info';
+export const SIDE_VIEWS: string = 'views';
+export const SIDE_LISTEN: string = 'listen';
 
-  static of(infoOpen: boolean, infoSheet: boolean, viewsOpen: boolean, viewsSheet: boolean): NoteSide {
+export class NoteSide {
+  /** What sits beside the text ('' for nothing). */
+  panel: string = '';
+  /** The sheet that is up ('' for none). */
+  sheet: string = '';
+
+  static of(panel: string, sheet: string): NoteSide {
     const s = new NoteSide();
-    s.infoOpen = infoOpen;
-    s.infoSheet = infoSheet;
-    s.viewsOpen = viewsOpen;
-    s.viewsSheet = viewsSheet;
+    s.panel = panel;
+    s.sheet = sheet;
     return s;
   }
 }
 
-export const SIDE_INFO: string = 'info';
-export const SIDE_VIEWS: string = 'views';
-
-/** The Note info or Views button: beside the text on a wide pane (closing the other), a sheet otherwise. */
+/** A title-bar toggle (Note info, Views): beside the text on a wide pane, closing what was there; a sheet otherwise. */
 export function toggleSide(s: NoteSide, what: string, wide: boolean): NoteSide {
   if (!wide) {
-    return NoteSide.of(s.infoOpen, s.infoSheet || what === SIDE_INFO, s.viewsOpen, s.viewsSheet || what === SIDE_VIEWS);
+    return NoteSide.of(s.panel, what);
   }
-  if (what === SIDE_VIEWS) {
-    const open = !s.viewsOpen;
-    return NoteSide.of(open ? false : s.infoOpen, s.infoSheet, open, s.viewsSheet);
-  }
-  const open = !s.infoOpen;
-  return NoteSide.of(open, s.infoSheet, open ? false : s.viewsOpen, s.viewsSheet);
+  return NoteSide.of(s.panel === what ? '' : what, s.sheet);
+}
+
+/** Opens `what` (Listen from More or from the Views panel), never closing it when it is already open. */
+export function openSide(s: NoteSide, what: string, wide: boolean): NoteSide {
+  return wide ? NoteSide.of(what, s.sheet) : NoteSide.of(s.panel, what);
+}
+
+/** Its own Close. */
+export function closeSide(s: NoteSide, what: string): NoteSide {
+  return NoteSide.of(s.panel === what ? '' : s.panel, s.sheet === what ? '' : s.sheet);
 }
 
 /**
- * HDS sizes: a fold, rotation or split divider that crosses the bound keeps what was open, in the other form. Two
- * sheets can't sit beside the text together; Views wins, as the one opened from the bar most recently is not known.
+ * HDS sizes: a fold, rotation or split divider that crosses the bound keeps what was open, in the other form. A sheet
+ * over a panel (Listen from the Views panel) stays a sheet; when the pane narrows, it is the one kept.
  */
 export function keepSide(s: NoteSide, wide: boolean): NoteSide {
   if (wide) {
-    const views = s.viewsOpen || s.viewsSheet;
-    return NoteSide.of(!views && (s.infoOpen || s.infoSheet), false, views, false);
+    return s.sheet.length > 0 && s.panel.length === 0 ? NoteSide.of(s.sheet, '') : s;
   }
-  return NoteSide.of(false, s.infoSheet || s.infoOpen, false, s.viewsSheet || s.viewsOpen);
-}
-
-/** A sheet went (swiped away, or replaced by the panel when the pane grew). */
-export function sheetGone(s: NoteSide, what: string, wide: boolean): NoteSide {
-  // Growing past the bound turns the sheet into the panel (keepSide); only a narrow pane's swipe closes it.
-  if (wide) {
+  if (s.panel.length === 0) {
     return s;
   }
-  return NoteSide.of(s.infoOpen, what === SIDE_INFO ? false : s.infoSheet, s.viewsOpen,
-    what === SIDE_VIEWS ? false : s.viewsSheet);
+  return NoteSide.of('', s.sheet.length > 0 ? s.sheet : s.panel);
+}
+
+/** Listen from the Views panel: a sheet over it on every pane, as on Apple and Android. */
+export function sheetOver(s: NoteSide, what: string): NoteSide {
+  return NoteSide.of(s.panel, what);
+}
+
+/** A sheet went: a swipe on a narrow pane closes it; when the pane grew, keepSide already moved it beside the text. */
+export function sheetGone(s: NoteSide, what: string, wide: boolean): NoteSide {
+  return !wide && s.sheet === what ? NoteSide.of(s.panel, '') : s;
 }
