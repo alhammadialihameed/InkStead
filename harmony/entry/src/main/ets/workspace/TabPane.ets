@@ -83,6 +83,7 @@ export struct TabPane {
           onClose: () => this.onClose(),
           onOpenNote: (path: string, line: number) => this.onOpenPath(path, '', line),
           onOpenTag: (tag: string) => this.onOpenTag(tag),
+          onOpenStudy: () => this.onOpenStudy(),
           onRenamed: (path: string) => this.onRenamed(path)
         })
       } else if (isDocPath(this.path)) {

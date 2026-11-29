@@ -29,6 +29,9 @@ M2 adds the library and Markdown notes:
 - Listen in a Markdown note (AUD-26, as Apple #873 and Android #915): More › Listen reads the note beside the text at
   lg (sharing the place with Note info and Views) or in a sheet; Listen in the Views panel reads the view in a sheet
   over it. Save as recording keeps the spoken version next to the note (`ListenPanel` with no notebook id).
+- Make cards from this note in a Markdown note (LRN-16, as Apple #873 and Android #915): More, behind AI and its card
+  switch; in the same place beside the text or a sheet. Copy to notes there shows "… copied to the note." with Undo
+  (the note's own undo) until the next edit (Apple #871, Android #914).
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.
