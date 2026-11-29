@@ -1208,7 +1208,8 @@ export struct PageCanvas {
         this.recognized = undefined;
       }
     }
-    return pageState(getContext(this), c.strokes.length, this.recognized);
+    // Settings › Accessibility › Read recognized handwriting aloud: off, the page says only how much ink it has.
+    return pageState(getContext(this), c.strokes.length, AppSettings.readHandwriting() ? this.recognized : undefined);
   }
   private pageObjects(): PageObjectElement[] {
     const c = this.controller;
@@ -1284,7 +1285,7 @@ export struct PageCanvas {
   private showsRecognize(): boolean {
     const c = this.controller;
     return !this.recognizing && c !== undefined && c.page !== undefined && c.strokes.length > 0 &&
-      this.recognized === undefined && Announcer.readerOn();
+      this.recognized === undefined && Announcer.readerOn() && AppSettings.readHandwriting();
   }
 
   private recognizeThisPage(): void {

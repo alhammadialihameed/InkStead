@@ -229,6 +229,7 @@ export struct SettingsView {
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
   @State motion: string = AppSettings.motionChoice();
   @State contrast: string = AppSettings.contrast();
+  @State readHandwriting: boolean = AppSettings.readHandwriting();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -1615,6 +1616,18 @@ export struct SettingsView {
       .width('100%')
       .backgroundColor(this.groupBackground('announceRemote'))
       .id('announceRemote')
+      Divider().color(this.c().outline)
+      // UI-20: a page's recognized handwriting with the page, this device only.
+      Column() {
+        this.switchRow($r('app.string.okr_read_handwriting'), $r('app.string.okr_read_handwriting_detail'), 'device',
+          this.readHandwriting, 'settingsReadHandwriting', (on: boolean) => {
+            this.readHandwriting = on;
+            AppSettings.setReadHandwriting(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('readHandwriting'))
+      .id('readHandwriting')
     }
     .width('100%')
     .borderRadius(Radius.l)

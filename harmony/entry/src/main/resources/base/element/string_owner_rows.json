@@ -51,6 +51,14 @@
     {
       "name": "okr_contrast_detail",
       "value": "On draws darker text and stronger lines. The system's own high-contrast text applies either way."
+    },
+    {
+      "name": "okr_read_handwriting",
+      "value": "Read recognized handwriting aloud"
+    },
+    {
+      "name": "okr_read_handwriting_detail",
+      "value": "The screen reader says what a page's handwriting reads as, after its page number."
     }
   ]
 }

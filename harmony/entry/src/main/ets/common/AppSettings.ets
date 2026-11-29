@@ -132,6 +132,8 @@ export class AppSettings {
   private static motionOffOn: boolean = false;
   /** 'system', 'on' or 'off': Settings › Accessibility › Increase contrast, this device only. */
   private static contrastChoice: string = 'system';
+  /** Settings › Accessibility › Read recognized handwriting aloud (UI-20), this device only. */
+  private static readHandwritingOn: boolean = true;
   private static showStreakOn: boolean = true;
   private static announceToolOn: boolean = true;
   private static announceRemoteOn: boolean = true;
@@ -166,6 +168,7 @@ export class AppSettings {
       AppSettings.reduceMotionOn = store.getSync('a11y.reduceMotion', false) as boolean;
       AppSettings.motionOffOn = store.getSync('a11y.reduceMotionOff', false) as boolean;
       AppSettings.contrastChoice = store.getSync('a11y.increaseContrast', 'system') as string;
+      AppSettings.readHandwritingOn = store.getSync('a11y.readHandwriting', true) as boolean;
       AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
       AppSettings.announceToolOn = store.getSync(SyncedKeys.ANNOUNCE_TOOL, true) as boolean;
       AppSettings.announceRemoteOn = store.getSync(SyncedKeys.ANNOUNCE_REMOTE, true) as boolean;
@@ -257,6 +260,16 @@ export class AppSettings {
     AppSettings.contrastChoice = choice === 'on' || choice === 'off' ? choice : 'system';
     AppSettings.write('a11y.increaseContrast', AppSettings.contrastChoice);
     AppSettings.applyTheme();
+  }
+
+  /** Whether the screen reader hears a page's recognized handwriting with the page (UI-20). */
+  static readHandwriting(): boolean {
+    return AppSettings.readHandwritingOn;
+  }
+
+  static setReadHandwriting(on: boolean): void {
+    AppSettings.readHandwritingOn = on;
+    AppSettings.write('a11y.readHandwriting', on);
   }
 
   static increaseContrast(): boolean {

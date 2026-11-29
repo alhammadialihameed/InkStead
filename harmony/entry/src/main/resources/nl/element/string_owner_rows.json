@@ -51,6 +51,14 @@
     {
       "name": "okr_contrast_detail",
       "value": "Aan tekent donkerdere tekst en sterkere lijnen. De hoogcontrasttekst van het systeem geldt hoe dan ook."
+    },
+    {
+      "name": "okr_read_handwriting",
+      "value": "Herkend handschrift voorlezen"
+    },
+    {
+      "name": "okr_read_handwriting_detail",
+      "value": "De schermlezer zegt wat het handschrift van een pagina betekent, na het paginanummer."
     }
   ]
 }
