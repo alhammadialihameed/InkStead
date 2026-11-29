@@ -219,6 +219,11 @@ fun NoteViewsPanel(
     show: (String, Pair<String, () -> Unit>?) -> Unit = { _, _ -> },
     /** AUD-26: the view shown, read aloud ("Key points · Pendulum lab"): its Markdown and its name. */
     onListen: ((String, String) -> Unit)? = null,
+    /**
+     * LRN-16 from a note view (HarmonyOS #930): the editor opens Make cards on the view shown (its file and name), so the
+     * view's text is the source and the cards come as drafts first. Null where the editor can't make cards.
+     */
+    onMakeCards: ((SavedView) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(state) { state.load() }
@@ -254,6 +259,11 @@ fun NoteViewsPanel(
                     val shown = view?.takeIf { state.making == null }
                     val text = state.text
                     if (shown != null && text != null) InkMenuItem.Action(stringResource(R.string.listen_title), { listen(text, shown.name) }) else null
+                },
+                // LRN-16: Make cards from this view, while a view is shown and not being made.
+                onMakeCards?.let { make ->
+                    val shown = view?.takeIf { state.making == null }
+                    if (shown != null) InkMenuItem.Action(stringResource(R.string.cfn_from_this_view), { make(shown) }) else null
                 },
             ),
             modifier = m.testTag("noteViews"),
