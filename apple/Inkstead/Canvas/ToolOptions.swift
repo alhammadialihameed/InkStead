@@ -114,7 +114,7 @@ struct TapeOptions: View {
                         .fill(InkColor(hex: hex)?.color ?? .yellow)
                         .frame(width: 30, height: 16)
                         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(
-                            InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? colors.accent : colors.outline,
+                            InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? colors.accent : colors.outlineStrong,
                             lineWidth: InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? 2 : 1
                         ))
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -185,7 +185,7 @@ struct NibOptions: View {
                 .font(.footnote.monospacedDigit().weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                .background(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
                 .contentShape(Circle())
         }
         .accessibilityLabel(CanvasL10n.tr("Nib angle"))

@@ -102,6 +102,15 @@ export interface WebRefresh {
   unplacedHighlights: number;
   /** "N paragraphs differ": changed + added + removed. */
   paragraphsDiffer: number;
+  /** What changed per paragraph, in the note's order ("− old / + new"); at most 100, the counts are complete. */
+  changes: ParagraphChange[];
+}
+
+/** One paragraph of "The page changed": `old` for changed and removed, `new` for changed and added. */
+export interface ParagraphChange {
+  kind: 'changed' | 'added' | 'removed';
+  old?: string | null;
+  new?: string | null;
 }
 
 /** DOC-16: what "Save as note" made. */

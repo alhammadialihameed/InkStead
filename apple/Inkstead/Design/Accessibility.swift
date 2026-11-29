@@ -23,11 +23,12 @@ enum PageDescription {
         count > 1 ? AL.tr("Page \(number) of \(count)") : AL.tr("Page \(number)")
     }
 
-    /// "12 strokes" and, when the core recognized the handwriting, what it
-    /// says. The stroke count comes first: UI tests read it.
-    static func value(strokes: Int, recognized: String?) -> String {
+    /// "12 strokes" and, when the core recognized the handwriting and
+    /// `readsHandwriting` is on (Settings › Accessibility), what it says.
+    /// The stroke count comes first: UI tests read it.
+    static func value(strokes: Int, recognized: String?, readsHandwriting: Bool = true) -> String {
         let count = strokes == 0 ? AL.tr("Empty page") : CanvasL10n.format("%lld strokes", strokes)
-        let text = recognized.map { spoken($0) } ?? ""
+        let text = readsHandwriting ? recognized.map { spoken($0) } ?? "" : ""
         guard strokes > 0, !text.isEmpty else { return count }
         return AL.tr("\(count). Handwriting: \(text)")
     }

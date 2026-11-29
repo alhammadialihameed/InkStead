@@ -437,7 +437,7 @@ struct NotebookFindBar: View {
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outlineStrong))
                 .contentShape(Rectangle())
         }
         .fixedSize()
@@ -483,7 +483,7 @@ struct SpokenMatchesStrip: View {
         .frame(height: 52)
         .frame(maxWidth: 680)
         .background(Capsule().fill(colors.surfaceRaised))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outline)) // outline-ok: the find bar's container; its field and buttons have their own
         .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)

@@ -23,4 +23,7 @@
     <string name="join_webdav_button">المتابعة عبر WebDAV أو Nextcloud</string>
     <string name="join_webdav_body">سجّل الدخول إلى الخادم نفسه الذي يزامن عبره جهازك الآخر. تنتقل المكتبة بعد موافقة ذلك الجهاز.</string>
     <string name="join_webdav_confirm">الانضمام عبر هذا الخادم</string>
+    <!-- #877: plain http:// only on the person's own network; "Edit address" puts the address back to fix. -->
+    <string name="wd_use_https">استخدم عنوانًا يبدأ بـ ⁦https://⁩. يعمل ⁦http://⁩ العادي فقط مع خادم على شبكتك الخاصة.</string>
+    <string name="wd_edit_address">تعديل العنوان</string>
 </resources>

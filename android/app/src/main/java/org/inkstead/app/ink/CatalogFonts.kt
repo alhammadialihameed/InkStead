@@ -2,8 +2,33 @@
 
 package org.inkstead.app.ink
 
-/** A family the library keeps from the font catalog (UI-27, "Fonts in this library"). */
-data class KeptFont(val id: String, val name: String, val size: Long, val files: List<KeptFontFile>, val used: Boolean)
+/**
+ * A family the library keeps from the font catalog (UI-27, "Fonts in this library"): [notes] is how
+ * many notes use it ("Used in 3 notes"; a notebook counts once).
+ */
+data class KeptFont(
+    val id: String,
+    val name: String,
+    val size: Long,
+    val files: List<KeptFontFile>,
+    val used: Boolean,
+    val notes: Int = if (used) 1 else 0,
+)
+
+/**
+ * A family in the signed catalog of open fonts (UI-27, "More fonts"). [id] is also the `font` style
+ * value of text that uses it; [group] is `serif`, `sans`, `handwriting`, `display`, `mono`,
+ * `arabic` or `cjk`; [kept]: in this library, so it can be picked offline.
+ */
+data class CatalogFont(
+    val id: String,
+    val name: String,
+    val group: String,
+    val license: String,
+    val scripts: List<String>,
+    val size: Long,
+    val kept: Boolean,
+)
 
 /** One file of a kept family: its style (`regular`, `bold`, `italic`, `bold-italic`) and path. */
 data class KeptFontFile(val style: String, val path: String)
@@ -24,6 +49,9 @@ object CatalogFonts {
     }
 
     fun isKept(id: String): Boolean = kept.containsKey(id)
+
+    /** The family name of a kept font (the font button shows it), or null. */
+    fun nameOf(id: String): String? = kept[id]?.name
 
     /** The file for [id] in [bold] or regular; bold falls back to the regular file. Null when not kept. */
     fun fileFor(id: String, bold: Boolean = false): String? {
