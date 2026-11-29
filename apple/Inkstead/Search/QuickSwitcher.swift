@@ -15,6 +15,11 @@ struct QuickSwitcher: View {
     @State private var query = ""
     @State private var items: [LibraryEntry] = []
     @FocusState private var focused: Bool
+    /// The item in front and what can be done with it (flow 5 `quick-switcher-commands`), read when the switcher opens.
+    @State private var front: SwitcherFrontItem?
+    @State private var contextCommands: [SwitcherContextCommand] = []
+    /// A context command chosen: the open editor gets it once the switcher has gone, so its own sheet can show.
+    @State private var pendingContext: (command: SwitcherContextCommand, path: String)?
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -47,6 +52,7 @@ struct QuickSwitcher: View {
 
                 List {
                     if let commandQuery {
+                        contextSection(commandQuery)
                         Section {
                             ForEach(SwitcherCommand.matching(commandQuery)) { command in
                                 InkTapArea(inList: true) { run(command) } label: {
@@ -120,8 +126,60 @@ struct QuickSwitcher: View {
             }
         }
         .presentationDetents([.large])
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            readFront()
+        }
+        .onDisappear {
+            guard let pending = pendingContext else { return }
+            pendingContext = nil
+            EditorCommandRequest.post(pending.command, path: pending.path)
+        }
         .task(id: query) { await load() }
+    }
+
+    /// "This notebook" or "This note": the commands for the item in front, above the app-wide ones.
+    @ViewBuilder
+    private func contextSection(_ query: String) -> some View {
+        if let front {
+            let shown = SwitcherContextCommand.matching(query, in: contextCommands, notebook: front.isNotebook)
+            if !shown.isEmpty {
+                Section {
+                    ForEach(shown) { command in
+                        InkTapArea(inList: true) { runContext(command) } label: {
+                            Label {
+                                Text(verbatim: command.title(notebook: front.isNotebook))
+                            } icon: {
+                                Image(systemName: command.systemImage)
+                            }
+                            .foregroundStyle(colors.onSurface)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                        }
+                        .listRowBackground(colors.surface)
+                        .accessibilityIdentifier("switcher.context.\(command.rawValue)")
+                    }
+                } header: {
+                    Text(keptSearch: front.isNotebook ? "This notebook" : "This note")
+                        .accessibilityIdentifier("switcher.context")
+                }
+            }
+        }
+    }
+
+    /// What is in front, and which of its commands apply now.
+    private func readFront() {
+        guard let item = SwitcherFrontItem.current(store) else { return }
+        front = item
+        let service = libraryAI(store.backend)
+        let summarizes = service.map { $0.isOn && $0.aiState.shows(.summaries) } ?? false
+        let canRecord = item.isNotebook && store.backend is AudioLibraryBackend && !RecordingController.shared.isRecording
+        contextCommands = SwitcherContextCommand.available(notebook: item.isNotebook, summarizes: summarizes, canRecord: canRecord)
+    }
+
+    private func runContext(_ command: SwitcherContextCommand) {
+        guard let front else { return }
+        pendingContext = (command, front.path)
+        dismiss()
     }
 
     private func load() async {

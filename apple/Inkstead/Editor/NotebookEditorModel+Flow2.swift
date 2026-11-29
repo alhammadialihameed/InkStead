@@ -230,25 +230,86 @@ extension NotebookEditorModel {
 // MARK: - Lasso
 
 extension NotebookEditorModel {
+    /// Where Convert to text puts what it read (flow 5 `to-text`, the owner's kept rows).
+    enum TextDestination {
+        /// The ink becomes a text box in the same place (flow 2, Lasso A2).
+        case textBox
+        /// The text goes to the end of the notebook's note; the ink stays.
+        case note
+    }
+
     /// "Convert to text": the handwriting read on the device replaces the ink
-    /// as a text box in the same place (flow 2, Lasso A2). On the main actor:
+    /// as a text box in the same place (flow 2, Lasso A2), or goes into a
+    /// Markdown note (flow 5, Insert into note). On the main actor:
     /// after reading, it changes the page, which lays out views.
     @MainActor
-    func convertSelectionToText() async {
+    func convertSelectionToText(_ destination: TextDestination = .textBox) async {
         guard let box = selectionBounds, !canvasSelection.strokes.isEmpty else { return }
-        guard !selectionIsLocked else {
+        guard destination == .note || !selectionIsLocked else {
             toast = EditorToast(message: CanvasL10n.tr("Unlock it first"))
             return
         }
         guard let image = Self.snapshot(selectedStrokes) else { return }
-        let text = await Self.readText(image).trimmingCharacters(in: .whitespacesAndNewlines)
+        let read = await Self.readText(image).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = Self.testReading ?? read
         guard !text.isEmpty else {
             toast = EditorToast(message: CanvasL10n.tr("No handwriting to read here"))
             return
         }
-        deleteSelection()
-        addTextBox(at: box.origin, width: max(120, box.width), text: text, edit: false)
-        toast = EditorToast(message: Self.convertedLine(text))
+        switch destination {
+        case .textBox:
+            deleteSelection()
+            addTextBox(at: box.origin, width: max(120, box.width), text: text, edit: false)
+            toast = EditorToast(message: Self.convertedLine(text))
+        case .note:
+            insertIntoNote(text)
+        }
+    }
+
+    /// UI tests draw straight lines, which hold no words: in Debug, `-handwriting.readsAs <words>` stands in for Vision.
+    static var testReading: String? {
+        #if DEBUG
+        let words = UserDefaults.standard.string(forKey: "handwriting.readsAs") ?? ""
+        return words.isEmpty ? nil : words
+        #else
+        return nil
+        #endif
+    }
+
+    /// Insert into note: `text` at the end of the notebook's linked note (the first note that links to it), else of
+    /// the note named after it next to it, made when missing. The ink stays; the toast opens the note.
+    @MainActor
+    private func insertIntoNote(_ text: String) {
+        do {
+            let path = try noteForText()
+            let note = try library.openNote(path)
+            let old = note.text()
+            let gap = old.isEmpty ? "" : (old.hasSuffix("\n\n") ? "" : (old.hasSuffix("\n") ? "\n" : "\n\n"))
+            try note.setText(old + gap + text + "\n")
+            try note.save()
+            let name = LibraryPath.stem(path)
+            toast = EditorToast(message: KeptSearchL10n.format("Added to “%@”", name),
+                                actionTitle: KeptSearchL10n.tr("Open note")) { [weak self] in
+                self?.openRequest = CanvasOpenRequest(path: path, pageID: nil)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// The note Insert into note writes to; see `insertIntoNote`.
+    @MainActor
+    private func noteForText() throws -> String {
+        if !notebookPath.isEmpty,
+           let linked = (try? library.backlinks(notebookPath))?.first(where: { $0.sourcePath.lowercased().hasSuffix(".md") }) {
+            return linked.sourcePath
+        }
+        let parent = LibraryPath.parent(notebookPath)
+        let named = LibraryPath.join(parent, title + ".md")
+        if let entry = try? library.item(named), entry.kind == .note {
+            return entry.path
+        }
+        return try library.createNote(in: parent, title: title).path
     }
 
     /// "Converted to text: “pendulum, L, θ”", lines joined and long text cut.

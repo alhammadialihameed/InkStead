@@ -271,6 +271,18 @@ struct MarkdownEditorView: View {
         .onChange(of: store.lastMove) { _, change in
             if let change, change.from == model.path { model.followMove(to: change.to) }
         }
+        // Flow 5 (kept rows): the quick switcher's "This note" commands, as the More menu runs them.
+        .onSwitcherCommand(for: model.path) { command in
+            switch command {
+            case .exportPDF:
+                model.saveNow()
+                exchange.export(model.path, as: .pdf, store: store)
+            case .summarize:
+                if let service = aiService, service.isOn, service.aiState.shows(.summaries) { openAI(ask: false) }
+            case .startRecording:
+                break
+            }
+        }
         .sheet(item: Binding(get: { tagSheet.map(TagSheetItem.init) }, set: { tagSheet = $0?.tag })) { item in
             NavigationStack {
                 TagItemsScreen(tag: item.tag)

@@ -456,6 +456,8 @@ struct NotebookEditorView: View {
         }
         // A scan saved into this notebook was read for search (flow 10).
         .onReceive(NotificationCenter.default.publisher(for: ScanPictureOCR.finished)) { model.scanRead($0) }
+        // Flow 5 (kept rows): the quick switcher's commands for this notebook.
+        .onSwitcherCommand(for: pane?.path ?? store?.presentedPath, perform: runSwitcherCommand)
         .onChange(of: model.openRequest) { _, request in
             guard let request else { return }
             model.openRequest = nil
@@ -482,6 +484,22 @@ struct NotebookEditorView: View {
         }
         showsPanel = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showsOverview = true }
+    }
+
+    /// The quick switcher's "This notebook" commands, as the editor's own Export, Record and Summarize run them.
+    private func runSwitcherCommand(_ command: SwitcherContextCommand) {
+        switch command {
+        case .exportPDF:
+            guard model.hasCanvas else { return }
+            model.flushSaves()
+            model.canvasSheet = .export
+        case .startRecording:
+            guard model.hasAudio, !RecordingController.shared.isRecording(in: model.notebookID) else { return }
+            Task { await model.startRecording() }
+        case .summarize:
+            guard let service = aiService, service.isOn, service.aiState.shows(.summaries) else { return }
+            openAI(ask: false)
+        }
     }
 
     private func shareNotebook() {

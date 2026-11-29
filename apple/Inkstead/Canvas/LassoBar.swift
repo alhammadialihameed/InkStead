@@ -332,8 +332,16 @@ private struct LassoMoreMenu: View {
         // above; Save as sticker, Add link; Move to layer, Share as image.
         if hasStrokes {
             row(CanvasL10n.tr("Straighten lines"), "line.diagonal") { model.straightenSelection() }
-            row(CanvasL10n.tr("Convert to text"), "character.textbox", id: "selection.toText") {
-                Task { await model.convertSelectionToText() }
+            // Flow 5 `to-text`: where the text goes, the note (the ink stays) or a text box in the ink's place.
+            menuRow(CanvasL10n.tr("Convert to text"), "character.textbox", id: "selection.toText") {
+                InkMenuItemButton(KeptSearchL10n.tr("Insert into note"), systemImage: "doc.text") {
+                    act { Task { await model.convertSelectionToText(.note) } }
+                }
+                .accessibilityIdentifier("selection.toText.note")
+                InkMenuItemButton(KeptSearchL10n.tr("Replace with text box"), systemImage: "character.textbox") {
+                    act { Task { await model.convertSelectionToText(.textBox) } }
+                }
+                .accessibilityIdentifier("selection.toText.textBox")
             }
             row(CanvasL10n.tr("Convert to shapes"), "square.on.circle") { model.convertSelectionToShapes() }
         }
@@ -472,11 +480,19 @@ private struct LassoMoreMenu: View {
         .accessibilityIdentifier(id ?? "selection.more.\(symbol)")
     }
 
-    private func menuRow<Content: View>(_ title: String, _ symbol: String, @ViewBuilder content: () -> Content) -> some View {
-        InkMenuButton {
+    @ViewBuilder
+    private func menuRow<Content: View>(
+        _ title: String, _ symbol: String, id: String? = nil, @ViewBuilder content: () -> Content
+    ) -> some View {
+        let menu = InkMenuButton {
             content()
         } label: {
             rowLabel(title, symbol)
+        }
+        if let id {
+            menu.accessibilityIdentifier(id)
+        } else {
+            menu
         }
     }
 }

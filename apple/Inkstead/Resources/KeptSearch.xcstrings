@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Added to “%@”" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added to “%@”"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toegevoegd aan “%@”"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيف إلى “%@”"
+          }
+        }
+      }
+    },
     "All folders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -185,6 +209,30 @@
         }
       }
     },
+    "Export as PDF" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteren als pdf"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير بصيغة PDF"
+          }
+        }
+      }
+    },
     "Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +298,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أخلِ مساحة، أو استخدم %@ الموجود بالفعل."
+          }
+        }
+      }
+    },
+    "Insert into note" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert into note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoegen in notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدراج في ملاحظة"
           }
         }
       }
@@ -346,6 +418,30 @@
         }
       }
     },
+    "Open note" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح الملاحظة"
+          }
+        }
+      }
+    },
     "Open the Trash" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,6 +484,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "فُتح خلال آخر 7 أيام"
+          }
+        }
+      }
+    },
+    "Replace with text box" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace with text box"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vervangen door tekstvak"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استبدال بمربع نص"
           }
         }
       }
@@ -438,6 +558,78 @@
         }
       }
     },
+    "Start recording" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start recording"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start opname"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ التسجيل"
+          }
+        }
+      }
+    },
+    "Summarize this note" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarize this note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze notitie samenvatten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لخّص هذه الملاحظة"
+          }
+        }
+      }
+    },
+    "Summarize this notebook" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarize this notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit notitieboek samenvatten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لخّص هذا الدفتر"
+          }
+        }
+      }
+    },
     "Tag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -457,6 +649,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الوسم"
+          }
+        }
+      }
+    },
+    "This note" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الملاحظة"
+          }
+        }
+      }
+    },
+    "This notebook" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit notitieboek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الدفتر"
           }
         }
       }
