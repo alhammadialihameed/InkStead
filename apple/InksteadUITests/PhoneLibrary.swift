@@ -203,8 +203,19 @@ enum SidebarList {
         // Clear of the sync card pinned at the sidebar's foot too: a row scrolled under it counts as hittable, but a
         // tap there opens Sync and devices (run 6: Study and Tasks never opened, Settings did).
         let card = app.buttons["sidebar.sync"].firstMatch
+        // Below the sidebar's own top bar too: a row half under it counts as hittable, but its activation point is not
+        // (b11f iPad, Arabic, largest text: "sidebar.allNotes" from y -49 to 144 under the bar, "Activation point
+        // invalid").
+        let bar = app.buttons["ToggleSidebar"].firstMatch
+        let window = app.windows.firstMatch
+        func barFoot() -> CGFloat { bar.exists && bar.frame.height > 0 ? bar.frame.maxY : 0 }
+        func whole(_ element: XCUIElement) -> Bool {
+            guard element.exists, element.isHittable else { return false }
+            let foot = window.exists && window.frame.height > 0 ? window.frame.maxY : .greatestFiniteMagnitude
+            return element.frame.minY >= barFoot() - 1 && element.frame.maxY <= foot + 1
+        }
         func clear() -> Bool {
-            guard row.exists, row.isHittable else { return false }
+            guard whole(row) else { return false }
             // Settings is on the card itself, beside Sync (M12f iPad, largest size: never clear of it, so the list
             // was dragged away from it).
             guard id != "settings.open", card.exists, card.frame.height > 0 else { return true }
@@ -222,6 +233,12 @@ enum SidebarList {
         // Drags in a row that moved nothing: one can be a drag that didn't take (b11c iPad, largest text: one still drag
         // turned the search up the list for good, and Study, farther down, was never reached), so the way turns at two.
         var still = 0
+        // The list's first row whole on screen: the list is at its top, so a row not in the tree is down the list,
+        // whatever the drags so far said (b11f iPad, largest text: the scroll bar stayed at 0 % for sixteen drags).
+        let first = app.descendants(matching: .any)["sidebar.libraries"].firstMatch
+        // Drags that moved nothing so far, to press somewhere else in the list next time: a drag that doesn't take at
+        // one spot keeps not taking there.
+        var misses = 0
         for _ in 0..<(atFoot ? 14 : 16) where !clear() {
             guard list.exists else { app.swipeUp(); continue }
             // A press, then a slow drag, inside the part of the list on screen: a swipe on the list's middle didn't
@@ -229,18 +246,27 @@ enum SidebarList {
             // landscape, so its middle is near the edge).
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
-            let dx = (visibleMinX + min(frame.maxX - visibleMinX, 200) / 2 - frame.minX) / max(frame.width, 1)
+            let visibleMaxX = window.exists && window.frame.width > 0 ? min(frame.maxX, window.frame.maxX) : frame.maxX
+            let visibleWidth = max(visibleMaxX - visibleMinX, 1)
+            let inset = min([100, 200, 150][misses % 3], visibleWidth - 20)
+            let dx = (visibleMinX + max(inset, 10) - frame.minX) / max(frame.width, 1)
+            if !row.exists, whole(first) { goingUp = false; still = 0 }
             // Back up when the row is above the screen, or when a drag down moved nothing (the list is at its foot):
             // a list left scrolled to its foot hides the rows at its top (M12e iPad: "Study not in the sidebar";
             // M12h iPad, Arabic, largest text: four drags up after four down did not reach Study).
             let above = row.exists && row.frame.height > 0 && row.frame.maxY <= frame.minY + frame.height / 2
-            let back = !atFoot && (above || goingUp == true)
-            let (start, end): (CGFloat, CGFloat) = back ? (0.3, 0.75) : (0.75, 0.3)
+            // And down when it is in the lower half, cut off by the window's foot, whatever the way so far.
+            let below = row.exists && row.frame.height > 0 && row.frame.minY >= frame.minY + frame.height / 2
+            let back = !atFoot && (above || (goingUp == true && !below))
+            let low = misses % 2 == 1
+            let (start, end): (CGFloat, CGFloat) = back ? (low ? 0.4 : 0.3, low ? 0.85 : 0.75)
+                : (low ? 0.85 : 0.75, low ? 0.4 : 0.3)
             let before = onScreen()
             let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: start))
             let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: end))
             from.press(forDuration: 0.1, thenDragTo: to)
             _ = row.waitForExistence(timeout: 1)
+            if !row.exists, onScreen() == before { misses += 1 }
             if !atFoot, !row.exists, onScreen() == before {
                 still += 1
                 if still >= 2 { goingUp = !back; still = 0 }

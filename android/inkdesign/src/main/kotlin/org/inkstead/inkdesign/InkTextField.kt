@@ -79,6 +79,8 @@ fun InkTextField(
     minLines: Int = 1,
     /** At most this many lines before it scrolls; unlimited when [lines] is more than 1 and this is null. */
     maxLines: Int? = null,
+    /** Marks the field wrong without a message, where a check runs as the user types (a pairing word). */
+    invalid: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
@@ -90,7 +92,7 @@ fun InkTextField(
         label = if (showLabel) ({ Text(label) }) else null,
         placeholder = shownPlaceholder?.let { { Text(it) } },
         supportingText = supporting(hint, error),
-        isError = error != null,
+        isError = error != null || invalid,
         enabled = enabled,
         singleLine = lines == 1 && maxLines == null,
         minLines = minLines,

@@ -49,6 +49,13 @@ fun InkComposer(
     micLabel: String? = null,
     onMic: (() -> Unit)? = null,
     enabled: Boolean = true,
+    /** At most this many lines before it scrolls inside. */
+    maxLines: Int = 6,
+    /**
+     * Drawn instead of the microphone and Send where the screen has its own (Voice notes: Add photo in the field, the
+     * hold-to-talk microphone beside it; the keyboard's Send still sends).
+     */
+    accessory: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val canSend = text.isNotBlank()
@@ -58,11 +65,11 @@ fun InkComposer(
         placeholder = { Text(placeholder) },
         enabled = enabled,
         minLines = 1,
-        maxLines = 6,
+        maxLines = maxLines,
         shape = RoundedCornerShape(24.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
-        trailingIcon = {
+        trailingIcon = accessory ?: {
             when {
                 canSend || onMic == null -> FilledIconButton(
                     onClick = onSend,
