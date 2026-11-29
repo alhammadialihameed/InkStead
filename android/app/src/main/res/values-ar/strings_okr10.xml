@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 10: Scanning (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="scan_save_failed_pick">تعذّر الحفظ في ذلك المجلد. اختر مجلدًا آخر.</string>
+</resources>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -163,7 +164,18 @@ internal fun ScanSaveSheet(
                     }
                     else -> {
                         NameField(R.string.scan_name, form.name) { onForm(form.copy(name = it)) }
-                        FolderPicker(repository, form.folder) { onForm(form.copy(folder = it)) }
+                        if (flow.saveFailed) {
+                            Text(
+                                stringResource(R.string.scan_save_failed_pick),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.danger,
+                                modifier = Modifier.testTag("scanSaveFailed"),
+                            )
+                        }
+                        FolderPicker(repository, form.folder) {
+                            flow.saveFailed = false
+                            onForm(form.copy(folder = it))
+                        }
                         Text(
                             if (form.destination == ScanDestination.NotebookPages) stringResource(R.string.scan_new_notebook_hint) else ScanSave.pathLine(form),
                             style = MaterialTheme.typography.bodySmall,
@@ -299,8 +311,19 @@ private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> 
     val ink = LocalInkColors.current
     // C5 (Ali 2026-11-27): "Automatic" with the languages this recognizer reads (Latin script today; Arabic waits for
     // an Arabic recognizer).
-    val names = remember { ocrLanguageNames() }
-    val langs = stringResource(R.string.scan_lang_automatic, names)
+    // Recognition languages for the scan (owner-kept rows, flow 10): the ones picked in Settings, changed from here too.
+    val settings = org.inkstead.app.ui.LocalAppSettings.current
+    val chosen = settings?.ocrLanguages.orEmpty()
+    val names = remember(chosen) {
+        if (chosen.isEmpty()) {
+            ocrLanguageNames()
+        } else {
+            chosen.joinToString(", ") { tag -> Locale.forLanguageTag(tag).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) } }
+        }
+    }
+    val langs = if (chosen.isEmpty()) stringResource(R.string.scan_lang_automatic, names) else names
+    var picking by remember { mutableStateOf(false) }
+    if (picking && settings != null) org.inkstead.app.ui.OcrLanguagesDialog(settings) { picking = false }
     Column(
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, ink.outline, RoundedCornerShape(16.dp)).padding(Spacing.s4),
@@ -319,7 +342,13 @@ private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> 
             )
         }
         if (form.recognize) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, enabled = settings != null && OcrBridge.available) { picking = true }
+                    .testTag("scanLanguages"),
+            ) {
                 Text(stringResource(R.string.scan_languages) + "  ", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 Text(langs, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface, modifier = Modifier.weight(1f))
                 Text(stringResource(R.string.scan_about_seconds, ScanSave.ocrSeconds(count)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

@@ -276,11 +276,17 @@ private fun OcrLanguagesRow(settings: AppSettings) {
         detail = stringResource(R.string.docs_ocr_languages_detail),
         value = if (names.isEmpty()) stringResource(R.string.docs_ocr_automatic) else names.joinToString(", "),
     )
-    if (!picking) return
+    if (picking) OcrLanguagesDialog(settings) { picking = false }
+}
+
+/** The languages to tick for recognition (flow 8 and flow 10's scan): those the reader knows; none ticked is automatic. */
+@Composable
+internal fun OcrLanguagesDialog(settings: AppSettings, onClose: () -> Unit) {
+    val chosen = settings.ocrLanguages
     val known = remember { org.inkstead.app.scan.OcrBridge.known() }
     var ticked by remember { mutableStateOf(chosen.toSet()) }
     org.inkstead.app.design.InkAlertDialog(
-        onDismissRequest = { picking = false },
+        onDismissRequest = onClose,
         modifier = Modifier.testTag("ocrLanguages"),
         title = { Text(stringResource(R.string.docs_ocr_languages)) },
         text = {
@@ -299,11 +305,11 @@ private fun OcrLanguagesRow(settings: AppSettings) {
         confirmButton = {
             org.inkstead.inkdesign.InkButton(stringResource(R.string.done), {
                 settings.updateOcrLanguages(known.filter { it in ticked })
-                picking = false
+                onClose()
             }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("ocrLanguagesDone"))
         },
         dismissButton = {
-            org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), { picking = false }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet)
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), onClose, style = org.inkstead.inkdesign.InkButtonStyle.Quiet)
         },
     )
 }

@@ -56,6 +56,9 @@ class ScanFlow(
     var discardOpen by mutableStateOf(false)
     var saving by mutableStateOf(false)
 
+    /** Saving failed (owner-kept rows, flow 10): the sheet stays open and asks for another folder. */
+    var saveFailed by mutableStateOf(false)
+
     /** Inkstead's camera: the flash (one toggle, C6: off means no flash), the filter for new pages and the framing grid. */
     var flash by mutableStateOf(Flash.Off)
     var cameraFilter by mutableStateOf(ScanFilter.Original)
