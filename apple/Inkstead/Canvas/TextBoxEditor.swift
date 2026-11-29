@@ -13,6 +13,8 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
     /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol;
     /// nextCell and previousCell from Tab and Shift-Tab.
     var onTableAction: ((String) -> Void)?
+    /// The font menu from the bar (UI-27): the editor shows it and calls `applyFont` with the pick.
+    var onFont: (@MainActor () -> Void)?
 
     private var lastText: String
     private let isCell: Bool
@@ -66,6 +68,12 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
             onEdit?(range, replacement)
         }
         grow()
+    }
+
+    /// Shows the box in the font just picked (UI-27); the page's style was changed by the editor.
+    func applyFont(_ name: String) {
+        let size = font?.pointSize ?? (isCell ? 13 : 14)
+        font = TextBoxLayout.font(name: name, size: size)
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {
@@ -136,6 +144,7 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
             ]
         } else {
             actions = [
+                ("textformat", L10n.tr("Font"), { [weak self] in self?.onFont?() }),
                 ("textformat.size", CanvasL10n.tr("Heading"), { [weak self] in self?.format(.heading) }),
                 ("bold", CanvasL10n.tr("Bold"), { [weak self] in self?.format(.bold) }),
                 ("italic", CanvasL10n.tr("Italic"), { [weak self] in self?.format(.italic) }),

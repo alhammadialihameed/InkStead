@@ -140,11 +140,13 @@ struct MarkdownTextView: UIViewRepresentable {
     }
 
     private var theme: MarkdownTheme {
-        MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
+        var theme = MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
+        theme.bodyFamily = model.noteFont
+        return theme
     }
 
     private var themeKey: String {
-        "\(UIColor(colors.onSurface).description)|\(scale)|\(colorScheme == .dark)"
+        "\(UIColor(colors.onSurface).description)|\(scale)|\(colorScheme == .dark)|\(model.noteFont ?? "")"
     }
 
     @MainActor

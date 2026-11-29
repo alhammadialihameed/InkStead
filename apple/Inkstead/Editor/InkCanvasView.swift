@@ -88,6 +88,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasTableAction(_ op: String, id: String, cell: String)
     /// "Search the web" from a text box's menu (UI-28); the editor asks first.
     func canvasSearchWeb(_ text: String)
+    /// The font menu for the text box being typed (UI-27); `apply` shows the pick in the open box.
+    func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void)
     func canvasEventTapped(_ event: PlannerEventChip)
 
     // M5 (AUD-02). While the audio panel is open, a finger taps stamped ink
@@ -140,6 +142,7 @@ protocol InkCanvasDelegate: AnyObject {
 
 extension InkCanvasDelegate {
     func canvasSearchWeb(_ text: String) {}
+    func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void) {}
     func canvasDoubleTap(at point: CGPoint) -> Bool { false }
     func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
     var canvasFlowPages: [InkPageInfo] { [] }
@@ -4225,6 +4228,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         editor.onSearchWeb = { [weak self] text in
             self?.delegate?.canvasSearchWeb(text)
+        }
+        if cell == nil {
+            let id = object.id
+            let current = FontNames.current((object.fields["style"] as? [String: Any])?["font"] as? String ?? "system")
+            editor.onFont = { [weak self, weak editor] in
+                self?.delegate?.canvasPickFont(id, current: current) { name in editor?.applyFont(name) }
+            }
         }
         addSubview(editor)
         textEditor = editor

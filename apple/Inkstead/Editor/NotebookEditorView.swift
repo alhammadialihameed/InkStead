@@ -233,6 +233,12 @@ struct NotebookEditorView: View {
         }
         // UI-28: Look up, Translate and Search the web from the lasso or a text box.
         .selectionTools($model.selectionToolCall)
+        // UI-27: the font menu of the text box being typed.
+        .sheet(item: $model.fontPicking) { picking in
+            FontMenuSheet(library: model.library, current: picking.current, preview: model.fontPreview(picking)) { font in
+                model.setTextFont(font, picking: picking)
+            }
+        }
         .sheet(isPresented: $showsNotebookSettings) {
             NotebookSettingsSheet(model: model)
                 .inkThemed()
