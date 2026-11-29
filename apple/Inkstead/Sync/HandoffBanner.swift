@@ -14,6 +14,8 @@ struct HandoffBanner: View {
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: "arrow.turn.down.right")
+                // It points to where the note opens, so it turns with the reading direction (UI-08).
+                .flipsForRightToLeftLayoutDirection(true)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccentContainer)
                 .frame(width: 32, height: 32)
@@ -26,7 +28,8 @@ struct HandoffBanner: View {
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: HandoffBanner.detail(handoff, now: context.date))
+                        // The note's and the device's names isolated, so either script keeps its punctuation (UI-08).
+                        Text(verbatim: HandoffBanner.detail(handoff, now: context.date, name: PlacesBidi.name))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .lineLimit(wrappingAtLargeSizes: 1)
@@ -68,8 +71,9 @@ struct HandoffBanner: View {
 
 extension HandoffBanner {
     /// "Physics lab, on Sam's iPad, 2 min ago" (flow 7, handoff).
-    static func detail(_ handoff: HandoffInfo, now: Date = .now) -> String {
-        L10n.tr("\(LibraryPath.stem(handoff.path)), on \(handoff.deviceName), \(SyncTime.relative(handoff.at, now: now).localizedLowercase)")
+    /// `name` wraps the note's and the device's names: the banner isolates them (PlacesBidi.name).
+    static func detail(_ handoff: HandoffInfo, now: Date = .now, name: (String) -> String = { $0 }) -> String {
+        L10n.tr("\(name(LibraryPath.stem(handoff.path))), on \(name(handoff.deviceName)), \(SyncTime.relative(handoff.at, now: now).localizedLowercase)")
     }
 }
 

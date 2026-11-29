@@ -139,7 +139,8 @@ struct AudioPlayerBar: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
-                Text(verbatim: "\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
+                // Elapsed / length keeps its order in Arabic: the value is isolated left to right (UI-08).
+                Text(verbatim: "\u{2066}\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))\u{2069}")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -202,7 +203,7 @@ struct AudioPlayerBar: View {
             Image(systemName: "ellipsis.circle")
                 .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(showsOptions ? colors.accentContainer : .clear))
+                .inkSelected(showsOptions, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -238,8 +239,8 @@ struct AudioPlayerBar: View {
     }
 }
 
-/// Bars, marks and the playhead; tap or drag to move. Runs right to left in
-/// right-to-left layouts (AUD-05).
+/// Bars, marks and the playhead; tap or drag to move. Left to right in every
+/// language, as media timelines are (UI-08).
 struct AudioTimeline: View {
     let recording: InkRecording?
     let player: AudioPlayer
@@ -746,7 +747,7 @@ struct RecordingsList: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 2)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer : .clear))
+        .inkSelected(current, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.recording")
     }

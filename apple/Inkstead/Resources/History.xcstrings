@@ -617,7 +617,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De tekst van de notitie wordt deze versie. De huidige tekst blijft bewaard als versie, en met Ongedaan maken draai je het terugzetten terug."
+            "value" : "De tekst van de notitie wordt deze versie. De huidige tekst blijft bewaard als versie, en met Herstel draai je het terugzetten terug."
           }
         }
       }
@@ -663,7 +663,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug."
+            "value" : "De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Herstel draait het terugzetten terug."
           }
         }
       }

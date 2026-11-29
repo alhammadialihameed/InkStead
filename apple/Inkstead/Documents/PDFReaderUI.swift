@@ -86,7 +86,8 @@ struct PDFReaderView: View {
     private var sidePanel: some View {
         if sidebarVisible {
             DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                .frame(width: 340)
+                // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
+                .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
             PDFPageStrip(model: model)
@@ -504,7 +505,13 @@ struct PDFReaderView: View {
         var y = frame.minY - Tokens.Spacing.s3 - height / 2
         if y - height / 2 < Tokens.Spacing.s2 { y = frame.maxY + Tokens.Spacing.s6 + height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
+    }
+
+    /// The selection's and the loop's frames are the page's, left to right; `position` mirrors in Arabic, so the
+    /// point is mirrored back and the menu opens at the text (as the editor's tool fan does).
+    private func screenX(_ x: CGFloat, width: CGFloat) -> CGFloat {
+        direction == .rightToLeft ? width - x : x
     }
 
     /// Under the loop when there is room, else over it, kept on screen.
@@ -518,7 +525,7 @@ struct PDFReaderView: View {
         var y = frame.maxY + Tokens.Spacing.s3 + height / 2
         if y + height / 2 > size.height - Tokens.Spacing.s2 { y = frame.minY - Tokens.Spacing.s3 - height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
     }
 
     // MARK: Excerpts (Margin A3, A4)
@@ -792,8 +799,9 @@ struct PDFReaderView: View {
             pageEntry = ""
             askingPage = true
         } label: {
-            (Text(verbatim: model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
-                + Text(verbatim: " / " + L10n.number(model.pageCount)).foregroundStyle(colors.onSurfaceMuted))
+            // "112 / 486" keeps its order in Arabic: only the value is isolated left to right (UI-08).
+            (Text(verbatim: "\u{2066}" + model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
+                + Text(verbatim: " / " + L10n.number(model.pageCount) + "\u{2069}").foregroundStyle(colors.onSurfaceMuted))
                 .font(.subheadline)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -803,6 +811,7 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityHint(Text("Go to page"))
+        .largeToolbarLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityIdentifier("pdf.pageNumber")
     }
 
@@ -838,7 +847,7 @@ struct PDFReaderView: View {
                 }
             }
             InkMenuItemButton { pageEntry = ""; askingPage = true } label: {
-                Label("Go to page…", systemImage: "arrow.right.doc.on.clipboard")
+                Label("Go to page…", systemImage: ReaderIcons.goToPage)
             }
             .accessibilityIdentifier("pdf.more.goToPage")
             if !isNarrow {
@@ -1173,7 +1182,15 @@ struct DocBarButton<Label: View>: View {
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
+}
+
+/// Symbols the readers share where Arabic needs a choice (Ali, A7, 27 Nov).
+enum ReaderIcons {
+    /// Go to page, Send to and Move to: no left or right arrow, so the same symbol reads in both directions.
+    static let goToPage = "doc.text.magnifyingglass"
+    static let moveTo = "square.and.arrow.down.on.square"
 }

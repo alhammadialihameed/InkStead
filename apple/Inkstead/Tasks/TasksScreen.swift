@@ -491,8 +491,8 @@ private struct NewTaskPopover: View {
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
-                .background(shape.fill(on ? colors.accentContainer : colors.surfaceRaised))
-                .overlay(shape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+                .inkSelected(on, in: shape, unselectedFill: colors.surfaceRaised)
+                .overlay { if !on { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
         }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -534,7 +534,7 @@ private struct FilterBar: View {
             Text(k: "\(model.openCount) of \(model.openAll.count)")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
                 .accessibilityIdentifier("tasks.filterCount")
         } else {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -542,7 +542,7 @@ private struct FilterBar: View {
                 Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 InkTapArea {
                     model.byPriority.toggle()
                 } label: {
@@ -551,7 +551,7 @@ private struct FilterBar: View {
                         .foregroundStyle(colors.onSurface)
                         .frame(width: 36, height: 36)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
                         .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
@@ -647,7 +647,7 @@ private struct FilterBar: View {
             InkTapArea { open = open == which ? nil : which } label: {
                 HStack(spacing: 6) {
                     Image(systemName: icon).font(.footnote)
-                    Text(verbatim: label).lineLimit(1)
+                    Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
                     if !active && !compact {
                         Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
                     }
@@ -676,8 +676,8 @@ private struct FilterBar: View {
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
-        .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
-        .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
+        .inkSelected(active, in: shape, unselectedFill: colors.surfaceRaised)
+        .overlay { if !active { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
     }
 }
 
@@ -733,7 +733,7 @@ private struct FilterMenu: View {
                             Text(verbatim: option.label)
                                 .font(.subheadline.weight(option.isOn ? .semibold : .regular))
                                 .foregroundStyle(colors.onSurface)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                             Spacer(minLength: Tokens.Spacing.s4)
                             Text(option.count, format: .number.locale(AppSettings.shared.locale))
                                 .font(.footnote)
@@ -741,8 +741,7 @@ private struct FilterMenu: View {
                         }
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .frame(minHeight: Tokens.Size.hitTarget)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .fill(option.isOn ? colors.accentContainer : Color.clear))
+                        .inkSelected(option.isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .accessibilityElement(children: .combine)
@@ -828,7 +827,8 @@ enum TaskWhere {
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
         // Files keep their extension ("Inbox.md, line 4", f9_tasks); a notebook is named without one.
-        let stem = task.source == .notebook ? LibraryPath.stem(task.path) : LibraryPath.lastComponent(task.path)
+        // The name is isolated, so a Latin name keeps its comma in an Arabic line (UI-08).
+        let stem = PlacesBidi.name(task.source == .notebook ? LibraryPath.stem(task.path) : LibraryPath.lastComponent(task.path))
         let place: String
         switch task.source {
         case .notebook: place = page.map { KL.tr("\(stem), p. \($0)") } ?? stem
@@ -927,8 +927,7 @@ struct TaskRow: View {
         .padding(.leading, Tokens.Spacing.s1)
         .padding(.trailing, Tokens.Spacing.s3)
         .frame(minHeight: 60)
-        .background(shape.fill(isSelected ? colors.accentContainer : colors.surfaceRaised))
-        .overlay { if isSelected { shape.strokeBorder(colors.accent, lineWidth: 1.5) } }
+        .inkSelected(isSelected, in: shape, unselectedFill: colors.surfaceRaised)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tasks.row")
     }
@@ -1004,7 +1003,7 @@ struct TaskRow: View {
                 Color.clear.frame(width: 18, height: 1)
             }
         }
-        .lineLimit(1)
+        .lineLimit(wrappingAtLargeSizes: 1)
     }
 }
 

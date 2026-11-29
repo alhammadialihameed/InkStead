@@ -127,6 +127,48 @@ final class MarkdownEditorModel {
         MarkdownEditorModeStore().moveOverride(from: oldPath, to: newPath)
     }
 
+    /// The remembered views and editor choices (#184) of a note, or of every note in a folder,
+    /// taken off its path: a new note made later with the same name opens as a new note
+    /// (batch 11: a new "Untitled.md" opened in Advanced, the choice of one trashed before).
+    /// Give them to `putStoredModes` to bring them back with the note (Undo).
+    static func takeStoredModes(under path: String) -> StoredModes {
+        let defaults = UserDefaults.standard
+        var taken = StoredModes(path: path, values: [])
+        for key in defaults.dictionaryRepresentation().keys {
+            for prefix in storedModePrefixes where key.hasPrefix(prefix) {
+                let notePath = String(key.dropFirst(prefix.count))
+                guard notePath == path || notePath.hasPrefix(path + "/"),
+                      let value = defaults.string(forKey: key) else { continue }
+                taken.values.append((prefix, String(notePath.dropFirst(path.count)), value))
+                defaults.removeObject(forKey: key)
+            }
+        }
+        return taken
+    }
+
+    /// Puts views and editor choices taken with `takeStoredModes` back, at the note's path now.
+    static func putStoredModes(_ taken: StoredModes, at path: String) {
+        for (prefix, rest, value) in taken.values {
+            UserDefaults.standard.set(value, forKey: prefix + path + rest)
+        }
+    }
+
+    /// Forgets every note's remembered view and editor choice; the device default stays.
+    static func forgetAllStoredModes() {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where storedModePrefixes.contains(where: key.hasPrefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    /// The views and editor choices of the notes at and under one path.
+    struct StoredModes {
+        var path: String
+        var values: [(prefix: String, rest: String, value: String)]
+    }
+
+    private static var storedModePrefixes: [String] { [modeKey(""), MarkdownEditorModeStore.overrideKey("")] }
+
     /// The choice from the mode sheet (#184): for this note, or with `forEveryNote` the
     /// device default. Advanced comes back in the view last used for this note.
     func setEditorMode(_ newMode: MarkdownEditorMode, forEveryNote: Bool) {

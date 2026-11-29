@@ -67,9 +67,21 @@ struct NoteSidePanelContent: View {
 extension View {
     /// The note's side panel: an inspector beside the page on iPad, a sheet on iPhone.
     func noteSidePanel(_ item: Binding<NoteSidePanelItem?>, isCompact: Bool) -> some View {
-        inspector(isPresented: Binding(get: { item.wrappedValue != nil && !isCompact },
-                                       set: { if !$0 { item.wrappedValue = nil } })) {
-            if let current = item.wrappedValue {
+        noteSidePanel(item, isCompact: isCompact, other: false, onCloseOther: {}) { EmptyView() }
+    }
+
+    /// The same, sharing its inspector with another panel (the notebook's views) that shows while `other` is true:
+    /// one inspector beside the page. Two inspectors at two levels of the editor raced in Arabic, the views' column
+    /// laid out off screen at x −360 when it opened as the side panel's closed (M12h iPad).
+    func noteSidePanel<Other: View>(_ item: Binding<NoteSidePanelItem?>, isCompact: Bool, other: Bool,
+                                    onCloseOther: @escaping () -> Void,
+                                    @ViewBuilder otherPanel: @escaping () -> Other) -> some View {
+        inspector(isPresented: Binding(get: { (item.wrappedValue != nil || other) && !isCompact },
+                                       set: { if !$0 { item.wrappedValue = nil; onCloseOther() } })) {
+            if other {
+                otherPanel()
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
+            } else if let current = item.wrappedValue {
                 NoteSidePanelContent(item: current) { item.wrappedValue = nil }
                     .inspectorColumnWidth(min: 320, ideal: 380, max: 460)
             }

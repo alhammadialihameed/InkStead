@@ -131,7 +131,7 @@ struct KnowledgeSidebarBlock: View {
         return InkTapArea { onSelect(.knowledge(place)) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: icon).frame(width: iconWidth)
-                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isSelected ? colors.accent : colors.onSurface)

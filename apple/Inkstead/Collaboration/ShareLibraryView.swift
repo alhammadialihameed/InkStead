@@ -151,7 +151,7 @@ struct ShareLibraryView: View {
                     Text(verbatim: created.link)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
-                        .lineLimit(3)
+                        .lineLimit(wrappingAtLargeSizes: 3)
                         .accessibilityIdentifier("collab.inviteLink")
                     HStack {
                         ShareLink(item: created.link) {
