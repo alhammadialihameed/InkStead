@@ -237,6 +237,7 @@ private fun NoteEditor(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -718,8 +719,8 @@ private fun NoteEditor(
         copyUndoOpen = true
         scope.launch {
             val r = snackbar.showSnackbar(
-                context.getString(R.string.ai_views_copied_note, done.viewName),
-                actionLabel = context.getString(R.string.undo),
+                uiResources.getString(R.string.ai_views_copied_note, done.viewName),
+                actionLabel = uiResources.getString(R.string.undo),
                 duration = androidx.compose.material3.SnackbarDuration.Long,
             )
             // The toast's Undo is the note's own: it goes at the next edit, so it only ever takes back the copy.
