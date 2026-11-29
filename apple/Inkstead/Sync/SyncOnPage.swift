@@ -364,10 +364,9 @@ struct DevicesDiagram: View {
                 .font(.body)
                 .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
                 .frame(width: 40, height: 40)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
-                )
+                // This device in the selected look, fill and accent edge (DS-1); "This iPad" says it in words too.
+                .inkSelected(device.isThisDevice, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                             unselectedFill: colors.surfaceSunken)
                 .padding(.vertical, 4)
             Text(verbatim: device.platformName)
                 .font(.caption2)

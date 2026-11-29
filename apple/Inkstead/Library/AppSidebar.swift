@@ -271,10 +271,9 @@ private struct SidebarFolderRow: View {
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(isTargeted ? colors.accentContainer : (isSelected ? colors.surfaceRaised : Color.clear))
-            )
+            // A drop target shows the selected look: fill and accent edge (DS-1).
+            .inkSelected(isTargeted, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                         unselectedFill: isSelected ? colors.surfaceRaised : Color.clear)
             // Dropping items on a sidebar folder moves them (UI-01).
             .dropDestination(for: String.self) { paths, _ in
                 var moved = false

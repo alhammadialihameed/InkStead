@@ -371,8 +371,8 @@ struct FirstRunView: View {
             }
             .padding(Tokens.Spacing.s4)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                .fill(selected ? colors.accentContainer : colors.surfaceRaised))
+            .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous),
+                         unselectedFill: colors.surfaceRaised)
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
         }
         .buttonStyle(.plain)

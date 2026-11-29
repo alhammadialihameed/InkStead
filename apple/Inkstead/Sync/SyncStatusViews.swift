@@ -544,10 +544,9 @@ struct DeviceRow: View {
                 .font(.subheadline)
                 .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
                 .frame(width: box, height: box)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
-                )
+                // This device in the selected look, fill and accent edge (DS-1); "This iPad" says it in words too.
+                .inkSelected(device.isThisDevice, in: RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous),
+                             unselectedFill: colors.surfaceSunken)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: device.name)

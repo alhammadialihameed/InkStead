@@ -202,7 +202,7 @@ struct AudioPlayerBar: View {
             Image(systemName: "ellipsis.circle")
                 .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(showsOptions ? colors.accentContainer : .clear))
+                .inkSelected(showsOptions, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -744,7 +744,7 @@ struct RecordingsList: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 2)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer : .clear))
+        .inkSelected(current, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("audio.recording")
     }
