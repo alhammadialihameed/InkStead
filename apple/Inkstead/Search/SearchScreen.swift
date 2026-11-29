@@ -340,7 +340,8 @@ struct SearchScreen: View {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.vertical, Tokens.Spacing.s1)
         .frame(minHeight: 32)
-        .background(Capsule().fill(active ? colors.accentContainer : colors.surfaceRaised))
+        // DS-1: chosen is the fill and the accent edge; not chosen, the raised fill and the outline.
+        .inkSelected(active, in: Capsule(), unselectedFill: colors.surfaceRaised)
         .overlay(Capsule().strokeBorder(active ? Color.clear : colors.outline, lineWidth: 1))
     }
 
