@@ -293,10 +293,14 @@ export struct WorkspaceView {
 
   @Builder
   paneSlot(index: number, slot: PaneSlot) {
-    // A new key makes a new editor: another tab, or the same tab asked to go to another place.
-    ForEach(this.paneKeys(index), (key: string) => {
-      this.pane(index, slot)
-    }, (key: string) => key)
+    // A side of a split view waits for the workspace's width, so its editor starts in its own layout rather than
+    // the window's for one frame.
+    if (slot === 'single' || slot === 'pip' || this.areaW > 0) {
+      // A new key makes a new editor: another tab, or the same tab asked to go to another place.
+      ForEach(this.paneKeys(index), (key: string) => {
+        this.pane(index, slot)
+      }, (key: string) => key)
+    }
   }
 
   @Builder
@@ -304,8 +308,9 @@ export struct WorkspaceView {
     TabPane({
       path: this.pathAt(index),
       // HDS sizes: the editor lays itself out by its pane (each side of a split, the floating window as a phone).
-      paneBreakpoint: paneBreakpoint(slot, this.areaW,
-        this.dragRatio >= 0 ? this.dragRatio : Number(this.workspace.splitRatio), DIVIDER_W),
+      // By the saved ratio, not the one being dragged: the layout changes once, when the divider is let go, and
+      // an open panel doesn't turn into a sheet under the finger.
+      paneBreakpoint: paneBreakpoint(slot, this.areaW, Number(this.workspace.splitRatio), DIVIDER_W),
       page: this.hint.path === this.pathAt(index) ? this.hint.page : '',
       line: this.hint.path === this.pathAt(index) ? this.hint.line : -1,
       onClose: () => this.closePath(this.pathAt(index)),

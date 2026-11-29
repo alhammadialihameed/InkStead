@@ -768,7 +768,7 @@ them the way the core does (`normalizeWorkspace`).
   from the corner, kept inside the workspace) with bring to front and close. Below it: one pane,
   no split and no window, but the tabs work the same.
 - Each pane's editor lays itself out by the pane (HDS component-level breakpoints): in split view each
-  side by its own width (`paneBreakpoint` in WorkspaceModel, followed live while the divider moves),
+  side by its own width (`paneBreakpoint` in WorkspaceModel, by the saved ratio: it changes when the divider is let go),
   so an 840 vp window gives two phone-form editors and a 1280 vp one two md editors; the floating
   window is always sm (phone tray and title bar). Alone, an editor follows its window. The notebook,
   Markdown, PDF and EPUB editors (and Views and the task date picker inside them) read it through `bp()`.

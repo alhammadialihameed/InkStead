@@ -25,7 +25,8 @@ export type PaneSlot = 'single' | 'leading' | 'trailing' | 'pip';
 /**
  * The breakpoint the workspace passes the editor in a pane (HDS component-level breakpoints): '' for the only pane,
  * so the editor follows its window; each side of a split view by its own width (`areaW` less the divider, shared by
- * `ratio`); and always sm in the floating window (320 x 420 vp), so it gets the phone tray and title bar.
+ * `ratio`, the saved one: the layout changes when the divider is let go); and always sm in the floating window
+ * (320 x 420 vp, and when resized), so it gets the phone tray and title bar.
  */
 export function paneBreakpoint(slot: PaneSlot, areaW: number, ratio: number, dividerW: number): string {
   if (slot === 'pip') {
