@@ -500,6 +500,10 @@ fun QuickSwitcher(
     onDismiss: () -> Unit,
     onOpen: (LibraryItem) -> Unit,
     onCreate: (String) -> Unit,
+    /** Search everywhere for "…" (owner-kept rows, flow 5): the full search with the words typed. */
+    onSearchEverywhere: ((String) -> Unit)? = null,
+    /** Commands the switcher can run (owner-kept rows, flow 5), matched by their names. */
+    commands: List<SwitcherCommand> = emptyList(),
 ) {
     val ink = LocalInkColors.current
     var field by remember { mutableStateOf(TextFieldValue("", TextRange.Zero)) }
@@ -516,9 +520,25 @@ fun QuickSwitcher(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     // Rows: the matches, then "Create note" when no note has exactly that name.
-    val rows = SwitcherRows.rows(query, results)
-    val rowCount = rows.size
+    val rows = if (query.startsWith(">")) emptyList() else SwitcherRows.rows(query, results)
+    // After them: Search everywhere for the words, and the commands whose names match (all of them after ">").
+    val extras = buildList {
+        if (onSearchEverywhere != null && query.isNotEmpty() && !query.startsWith(">")) add(SwitcherExtra.Everywhere(query))
+        SwitcherCommand.matching(commands, query).forEach { add(SwitcherExtra.Run(it)) }
+    }
+    val rowCount = rows.size + extras.size
     fun activate(index: Int) {
+        if (index >= rows.size) {
+            when (val extra = extras.getOrNull(index - rows.size)) {
+                is SwitcherExtra.Everywhere -> onSearchEverywhere?.invoke(extra.query)
+                is SwitcherExtra.Run -> {
+                    onDismiss()
+                    extra.command.run()
+                }
+                null -> Unit
+            }
+            return
+        }
         when (val row = rows.getOrNull(index)) {
             is SwitcherRows.Row.Open -> onOpen(row.item)
             is SwitcherRows.Row.Create -> onCreate(row.name)
@@ -580,6 +600,25 @@ fun QuickSwitcher(
                             )
                         }
                     }
+                    items(extras.size) { i ->
+                        val index = rows.size + i
+                        when (val extra = extras[i]) {
+                            is SwitcherExtra.Everywhere -> SwitcherRow(
+                                icon = R.drawable.ic_search,
+                                title = stringResource(R.string.switcher_search_everywhere, isolate(extra.query)),
+                                detail = null,
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
+                            )
+                            is SwitcherExtra.Run -> SwitcherRow(
+                                icon = extra.command.icon,
+                                title = extra.command.label,
+                                detail = stringResource(R.string.switcher_command),
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
+                            )
+                        }
+                    }
                 }
                 if (query.isNotEmpty() && rowCount == 0) {
                     Text(
@@ -619,4 +658,24 @@ private fun SwitcherRow(icon: Int, title: String, detail: String?, highlighted: 
             }
         }
     }
+}
+
+/** A command the quick switcher runs (owner-kept rows, flow 5, `5:quick-switcher-commands`). */
+class SwitcherCommand(val label: String, val icon: Int, val run: () -> Unit) {
+    companion object {
+        /** The commands whose names have every word of [query]; after ">" all of them; none for an empty query. */
+        fun matching(commands: List<SwitcherCommand>, query: String): List<SwitcherCommand> {
+            val q = query.trim()
+            if (q.isEmpty()) return emptyList()
+            val words = q.removePrefix(">").trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (q.startsWith(">") && words.isEmpty()) return commands
+            if (words.isEmpty()) return emptyList()
+            return commands.filter { c -> words.all { it in c.label.lowercase() } }
+        }
+    }
+}
+
+private sealed interface SwitcherExtra {
+    data class Everywhere(val query: String) : SwitcherExtra
+    data class Run(val command: SwitcherCommand) : SwitcherExtra
 }

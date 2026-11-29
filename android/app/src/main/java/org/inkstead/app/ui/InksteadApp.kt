@@ -857,6 +857,19 @@ private fun AppFrameBody(
                             .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
                     }
                 },
+                // Owner-kept rows (flow 5): Search everywhere for the words, and commands.
+                onSearchEverywhere = { words ->
+                    showSwitcher = false
+                    besideFrom = null
+                    search.query = words
+                    go(Place.Search)
+                },
+                commands = listOf(
+                    SwitcherCommand(
+                        uiResources.getString(if (dark) R.string.switcher_light_theme else R.string.switcher_dark_theme),
+                        R.drawable.ic_palette,
+                    ) { settings.updateTheme(if (dark) ThemeChoice.Light else ThemeChoice.Dark) },
+                ),
             )
         }
     }

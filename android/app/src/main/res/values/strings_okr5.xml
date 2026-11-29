@@ -14,4 +14,8 @@
     <string name="search_filter_match">Match</string>
     <string name="search_match_anywhere">Anywhere</string>
     <string name="search_match_titles">Titles only</string>
+    <string name="switcher_search_everywhere">Search everywhere for %1$s</string>
+    <string name="switcher_command">Command</string>
+    <string name="switcher_dark_theme">Dark theme</string>
+    <string name="switcher_light_theme">Light theme</string>
 </resources>

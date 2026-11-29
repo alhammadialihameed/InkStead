@@ -14,4 +14,8 @@
     <string name="search_filter_match">Zoeken in</string>
     <string name="search_match_anywhere">Overal</string>
     <string name="search_match_titles">Alleen titels</string>
+    <string name="switcher_search_everywhere">Overal zoeken naar %1$s</string>
+    <string name="switcher_command">Opdracht</string>
+    <string name="switcher_dark_theme">Donker thema</string>
+    <string name="switcher_light_theme">Licht thema</string>
 </resources>
