@@ -34,6 +34,29 @@ extension CardsFromNoteModel {
         return model
     }
 
+    /// "Make cards from this view" (LRN-16 step 1, a note view, AUD-23): the view's file, `<Note>.views/<name>.md`, is
+    /// a Markdown note to the core, so its text is the source and the cards are drafts first, as from the note. The
+    /// deck is still the one named like the note's folder, not the views folder (HarmonyOS #930, Android #939).
+    @MainActor
+    static func forView(_ view: AISavedView, of note: LibraryEntry, service: AIService, library: LibraryBackend) async -> CardsFromNoteModel {
+        let model = await forNote(note, service: service, library: library)
+        model.note = viewEntry(view, of: note)
+        return model
+    }
+
+    /// The view's file as a note of the library: a Markdown note in the views folder, as private as its note.
+    static func viewEntry(_ view: AISavedView, of note: LibraryEntry) -> LibraryEntry {
+        var entry = note
+        entry.path = view.path
+        entry.name = view.name
+        entry.kind = .note
+        entry.parent = LibraryPath.parent(view.path)
+        entry.notebookID = nil
+        entry.cover = nil
+        entry.pinned = false
+        return entry
+    }
+
     /// The deck named like the note's folder ("Physics" for Physics/Pendulum lab); nil keeps the first.
     static func deck(for entry: LibraryEntry, in decks: [(file: String, name: String)]) -> String? {
         let folder = entry.parent.components(separatedBy: "/").last ?? ""
