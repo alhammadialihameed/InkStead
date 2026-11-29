@@ -201,12 +201,15 @@ and pairing every device again.
   3. Write a signed member-log entry "moved to <url>" on the old server.
   4. Every other device reads that entry on its next sync and follows it on its own: same key, new address. It is
      verified like any member-log entry, so a server can't send devices elsewhere.
-  5. Each device that has moved acknowledges on the new server. When all have, or after 30 days, the old server's
-     copy is deleted.
-- **App:** Sync › Move to another server: the address, Move, the progress, then "3 of 4 devices have moved" until
-  done. A device that was offline the whole time can still be paired again.
+  5. Each device that has moved acknowledges on the new server. The old server's copy is deleted only when every
+     device has acknowledged, never on a timer: a device that was offline for a month still finds its way through it.
+     Until then the old copy stays, and the app can remove it by hand (`remove_old_server_copy()`, which the user
+     confirms, knowing the devices not moved yet will have to pair again).
+- **App:** Sync › Move to another server: the address, Move, the progress, then "1 device hasn't moved yet" (with
+  its name and when it was last seen) for as long as one hasn't. Beside it, "Remove the old copy", which asks first.
 - **Tests:**
   - with two stub servers, the move;
   - a second device following the signed entry;
   - an unsigned or wrongly signed "moved" entry ignored;
-  - the old copy kept until the last acknowledgment.
+  - the old copy kept until the last acknowledgment, however long that takes;
+  - `remove_old_server_copy` deleting it before then.
