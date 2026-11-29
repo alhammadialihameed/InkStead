@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { display, window } from '@kit.ArkUI';
 
 /**
  * Width breakpoints, the same bounds as Android's window size classes. The ability writes
@@ -17,6 +18,19 @@ export class Breakpoints {
       return Breakpoints.MD;
     }
     return Breakpoints.SM;
+  }
+
+  /**
+   * HDS component-level breakpoint: an editor in a split or floating pane lays itself out by the pane's width, not
+   * the window's. '' while the pane isn't measured yet, so the window's breakpoint holds until it is.
+   */
+  static ofPane(widthVp: number): string {
+    return Number.isFinite(widthVp) && widthVp > 0 ? Breakpoints.fromWidth(widthVp) : '';
+  }
+
+  /** An editor's breakpoint: its pane's when the workspace gave one, otherwise its window's. */
+  static effective(pane: string, window: string): string {
+    return pane.length > 0 ? pane : window;
   }
 
   /** The permanent sidebar needs the full tablet width; narrower windows get tabs. */
@@ -101,3 +115,16 @@ export class AppKeys {
 export function bumpLibrary(): void {
   AppStorage.setOrCreate<number>(AppKeys.LIBRARY_VERSION, (AppStorage.get<number>(AppKeys.LIBRARY_VERSION) ?? 0) + 1);
 }
+
+/**
+ * HDS sizes: the density of the display the window is on (an external monitor can differ from the
+ * built-in one), for px to vp; the default display's when the window's can't be read.
+ */
+export function windowDensity(win: window.Window): number {
+  try {
+    return display.getDisplayByIdSync(win.getWindowProperties().displayId).densityPixels;
+  } catch (e) {
+    return display.getDefaultDisplaySync().densityPixels;
+  }
+}
+

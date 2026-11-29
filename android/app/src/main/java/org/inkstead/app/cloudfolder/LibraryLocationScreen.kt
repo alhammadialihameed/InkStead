@@ -253,9 +253,9 @@ private fun Place(location: LibraryLocation?) {
                 Text(stringResource(R.string.location_on_device), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             } else {
                 // Isolated, so a Latin folder name keeps its order in Arabic.
-                Text("⁨${location.name}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                Text("\u2068${location.name}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 location.provider?.let {
-                    Text("⁨$it⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    Text("\u2068$it\u2069", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
             }
         }
@@ -308,7 +308,7 @@ private fun statusText(state: FolderState, provider: String?): String = when (st
     FolderState.UpToDate -> stringResource(R.string.location_up_to_date)
     is FolderState.Waiting -> {
         val files = pluralStringResource(R.plurals.location_files, state.count, state.count)
-        if (provider != null) stringResource(R.string.location_waiting_from, files, "⁨$provider⁩") else stringResource(R.string.location_waiting, files)
+        if (provider != null) stringResource(R.string.location_waiting_from, files, "\u2068$provider\u2069") else stringResource(R.string.location_waiting, files)
     }
     is FolderState.Checking -> pluralStringResource(R.plurals.location_checking, state.count, state.count)
     FolderState.Unreachable -> stringResource(R.string.location_unreachable)

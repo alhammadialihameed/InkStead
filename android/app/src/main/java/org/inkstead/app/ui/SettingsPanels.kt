@@ -151,6 +151,11 @@ internal fun SettingSegmentedRow(
 
 @Composable
 internal fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, tag: String) {
+    // #741: three or more become a menu at the accessibility sizes, as InkSegmented does.
+    if (options.size in 3..4 && org.inkstead.inkdesign.segmentedAsMenu(options.size, icons = false, fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
+        org.inkstead.inkdesign.InkSegmented(options, selected, onSelect, tags = options.indices.map { "$tag-$it" })
+        return
+    }
     val ink = LocalInkColors.current
     Row(
         modifier = Modifier
@@ -530,7 +535,7 @@ internal fun ShortcutsBody() {
                     Text(stringResource(s.action), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
                     // Keys read left to right in every language.
                     Text(
-                        "⁦${s.keys}⁩",
+                        "\u2066${s.keys}\u2069",
                         style = MaterialTheme.typography.labelLarge,
                         color = ink.onSurface,
                         modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -612,8 +617,8 @@ private fun LicenseRow(p: ThirdParty, divider: Boolean) {
     val ink = LocalInkColors.current
     if (divider) HorizontalDivider(color = ink.outline)
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).semantics(mergeDescendants = true) {}) {
-        Text("⁨${p.name}⁩", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        Text("⁦${p.license}⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Text("\u2068${p.name}\u2069", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        Text("\u2066${p.license}\u2069", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }
 

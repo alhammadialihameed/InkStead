@@ -3,8 +3,10 @@
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DeviceInfo } from 'libinkstead_ohos.so';
-import { edges } from '../common/Format';
+import { DeviceInfo, PairingRequest } from 'libinkstead_ohos.so';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { onlyThisDevice, onlyThisKey } from './AddDeviceWay';
+import { edges, isolate } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { CloudAuth } from '../core/CloudAuth';
 import { errorText } from '../core/CoreBridge';
@@ -24,8 +26,8 @@ import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, status
 import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
-import { inkDialog, inkSheet } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
+import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
+import { InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /**
  * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
@@ -52,6 +54,10 @@ export struct SyncSettingsView {
   @State recoveryCode: string = '';
   @State recoveryOpen: boolean = false;
   @State pairOpen: boolean = false;
+  /** The pairing sheet only answers the device that waits ("Waiting for you"). */
+  @State pairAnswer: boolean = false;
+  /** A device that asked to join and waits for Add (through the own cloud folder, SYN-29). */
+  @State waiting: PairingRequest | undefined = undefined;
   @State diagOpen: boolean = false;
   @State stopAlert: boolean = DeviceSettings.syncStopAlert();
   onBack: () => void = () => {
@@ -76,6 +82,7 @@ export struct SyncSettingsView {
   reload(): void {
     this.view = SyncCenter.status();
     this.devices = SyncCenter.devices();
+    this.waiting = SyncCenter.pairingRequest();
   }
 
   build() {
@@ -126,6 +133,8 @@ export struct SyncSettingsView {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurfaceMuted)
               .padding(Spacing.s4)
+          } else if (this.view.secretsMissing) {
+            this.keysMissingContent()
           } else if (this.view.isOn()) {
             this.onContent()
           } else {
@@ -157,6 +166,34 @@ export struct SyncSettingsView {
         this.diagOpen = false;
       }
     }))
+  }
+
+  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here; the recovery code
+  // brings the device back into the library. New keys are never made.
+
+  @Builder
+  keysMissingContent() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.sync_keys_missing_title'),
+        message: $r('app.string.sync_keys_missing_body'),
+        closable: false,
+        controlId: 'syncKeysMissing'
+      })
+    }
+    .width('100%')
+    .padding({ top: Spacing.s4, bottom: Spacing.s4 })
+
+    Column() {
+      this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
+        'syncKeysMissingRecover', () => {
+          this.page = 'recover';
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
   }
 
   // Sync off (design/sync.md): "Sync is off", the ways to sync for a first device, then joining or
@@ -331,6 +368,36 @@ export struct SyncSettingsView {
 
     this.groupTitle($r('app.string.sync_your_devices'))
     Column() {
+      // Ali's beta: a device that asked to join and still waits shows first; it opens the same question.
+      if (this.waiting !== undefined) {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.device, color: this.c().accent })
+          Column({ space: 2 }) {
+            Text($r('app.string.sync_waiting_for_you'))
+              .fontSize(TypeSize.footnote)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().accent)
+            Text($r('app.string.sync_wants_to_join', isolate((this.waiting as PairingRequest).deviceName)))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16, directional: true })
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .accessibilityGroup(true)
+        .onClick(() => {
+          this.pairAnswer = true;
+          this.pairOpen = true;
+        })
+        .id('syncWaitingDevice')
+        Divider().color(this.c().outline)
+      }
       ForEach(orderedDevices(this.devices), (d: DeviceInfo, i: number) => {
         if (i > 0) {
           Divider().color(this.c().outline)
@@ -352,6 +419,7 @@ export struct SyncSettingsView {
       .constraintSize({ minHeight: Size.hitTarget })
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .onClick(() => {
+        this.pairAnswer = false;
         this.pairOpen = true;
       })
       .id('syncAddDevice')
@@ -359,6 +427,15 @@ export struct SyncSettingsView {
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+    // While this device is the only one: say so, and what Add a device is for.
+    if (onlyThisDevice(this.devices) && this.waiting === undefined) {
+      Text(getContext(this).resourceManager.getStringByNameSync(onlyThisKey(deviceInfo.deviceType)))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, 0))
+        .id('syncOnlyThisDevice')
+    }
 
     this.groupTitle($r('app.string.collab_group'))
     Column() {
@@ -536,8 +613,11 @@ export struct SyncSettingsView {
     Column() {
       if (this.pairOpen) {
         PairingPanel({
+          answersOnly: this.pairAnswer,
           onDone: () => {
             this.pairOpen = false;
+            this.pairAnswer = false;
+            this.reload();
           }
         })
       }
@@ -689,7 +769,7 @@ export struct SyncSettingsView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      inkToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

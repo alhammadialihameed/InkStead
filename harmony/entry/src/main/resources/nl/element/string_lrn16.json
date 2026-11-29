@@ -1,0 +1,136 @@
+{
+  "string": [
+    {
+      "name": "study_cards_from_note",
+      "value": "Kaarten maken van een notitie"
+    },
+    {
+      "name": "study_cards_from_this_note",
+      "value": "Kaarten maken van deze notitie"
+    },
+    {
+      "name": "study_cards_drafts_first",
+      "value": "Concepten die je eerst doorloopt"
+    },
+    {
+      "name": "study_cards_search_notes",
+      "value": "Notities zoeken"
+    },
+    {
+      "name": "study_cards_cards",
+      "value": "Kaarten"
+    },
+    {
+      "name": "study_cards_amount",
+      "value": "Ongeveer %d per 1.000 woorden · %s"
+    },
+    {
+      "name": "study_cards_kinds_both",
+      "value": "vragen en invulzinnen"
+    },
+    {
+      "name": "study_cards_kinds_questions",
+      "value": "vragen"
+    },
+    {
+      "name": "study_cards_kinds_cloze",
+      "value": "invulzinnen"
+    },
+    {
+      "name": "study_cards_kind_notebook",
+      "value": "notitieboek"
+    },
+    {
+      "name": "study_cards_kind_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "study_cards_kind_pdf",
+      "value": "pdf"
+    },
+    {
+      "name": "study_cards_reading",
+      "value": "Handschrift lezen…"
+    },
+    {
+      "name": "study_cards_reading_page",
+      "value": "Handschrift lezen, pagina %d van %d…"
+    },
+    {
+      "name": "study_cards_making_here",
+      "value": "Kaarten maken op dit apparaat…"
+    },
+    {
+      "name": "study_cards_making",
+      "value": "Kaarten maken…"
+    },
+    {
+      "name": "study_cards_this_note",
+      "value": "Kaarten uit deze notitie"
+    },
+    {
+      "name": "study_cards_count",
+      "value": "%s · %d gehouden"
+    },
+    {
+      "name": "study_cards_keep_all",
+      "value": "Alles houden"
+    },
+    {
+      "name": "study_cards_already_in",
+      "value": "Al in %s"
+    },
+    {
+      "name": "study_cards_cloze",
+      "value": "Invulzin"
+    },
+    {
+      "name": "study_cards_drop_rest",
+      "value": "De rest laten vallen"
+    },
+    {
+      "name": "study_cards_keep_in",
+      "value": "%d in %s houden"
+    },
+    {
+      "name": "study_cards_left_out",
+      "value": "%s weggelaten: het antwoord staat niet in de notitie."
+    },
+    {
+      "name": "study_cards_anyway_title",
+      "value": "Toch in dit pakket bewaren?"
+    },
+    {
+      "name": "study_cards_anyway_body",
+      "value": "Sommige kaarten komen uit een versleutelde notitie. Het pakket is niet versleuteld."
+    },
+    {
+      "name": "study_cards_anyway",
+      "value": "Toch in dit pakket bewaren"
+    },
+    {
+      "name": "study_cards_added",
+      "value": "%s toegevoegd aan %s. Eerste herhaling vandaag."
+    },
+    {
+      "name": "study_cards_study_now",
+      "value": "Nu leren"
+    },
+    {
+      "name": "study_cards_question",
+      "value": "Vraag"
+    },
+    {
+      "name": "study_cards_sentence",
+      "value": "Zin"
+    },
+    {
+      "name": "study_cards_edit_hint",
+      "value": "De kaart bewerken"
+    },
+    {
+      "name": "study_cards_from_this_view",
+      "value": "Kaarten maken van deze weergave"
+    }
+  ]
+}

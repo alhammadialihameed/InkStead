@@ -88,7 +88,7 @@ data class ExportChoice(val type: ExportType, val saveNext: Boolean, val share: 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderSheetOrDialog(onDismiss: () -> Unit, tag: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val compact = org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     if (compact) {
         InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag(tag), content = content)
     } else {
@@ -462,13 +462,15 @@ internal fun HideMarginInkDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 @Composable
 internal fun LookUpSheet(
     words: String,
-    notes: Int,
+    notes: Int?,
     canDefine: Boolean,
     onDismiss: () -> Unit,
-    onBook: () -> Unit,
-    onNotes: () -> Unit,
+    /** This book and My notes: a note's Look up (UI-28) has neither. */
+    onBook: (() -> Unit)?,
+    onNotes: (() -> Unit)?,
     onDefine: () -> Unit,
     onWeb: () -> Unit,
+    text: String = stringResource(R.string.reader_lookup_text),
 ) {
     val ink = LocalInkColors.current
     ReaderSheetOrDialog(onDismiss, "lookUpSheet") {
@@ -476,13 +478,13 @@ internal fun LookUpSheet(
             org.inkstead.inkdesign.InkLookUpCard(
                 word = words.take(80),
                 meta = stringResource(R.string.reader_look_up),
-                text = stringResource(R.string.reader_lookup_text),
+                text = text,
                 actions = emptyList(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Column(Modifier.padding(top = Spacing.s2)) {
-                LookUpChoice(stringResource(R.string.reader_lookup_book), "lookUpBook", onClick = onBook)
-                LookUpChoice(stringResource(R.string.reader_lookup_notes), "lookUpNotes", trailing = notes.toString(), onClick = onNotes)
+                onBook?.let { LookUpChoice(stringResource(R.string.reader_lookup_book), "lookUpBook", onClick = it) }
+                onNotes?.let { LookUpChoice(stringResource(R.string.reader_lookup_notes), "lookUpNotes", trailing = notes?.toString(), onClick = it) }
                 if (canDefine) LookUpChoice(stringResource(R.string.reader_lookup_define), "lookUpDefine", onClick = onDefine)
                 LookUpChoice(stringResource(R.string.reader_lookup_web), "lookUpWeb", onClick = onWeb)
             }

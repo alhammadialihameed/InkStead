@@ -274,6 +274,7 @@ fun NewFromTemplateFlow(
     onCreated: (LibraryItem) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(template) }
     var title by remember { mutableStateOf(noteTitle) }
@@ -295,7 +296,7 @@ fun NewFromTemplateFlow(
             initial = if (t == BLANK) "" else LibraryPaths.stem(t),
             confirm = stringResource(R.string.create),
             onDismiss = onDismiss,
-            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: if (t == BLANK) context.getString(R.string.new_note_name) else LibraryPaths.stem(t) },
+            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: if (t == BLANK) uiResources.getString(R.string.new_note_name) else LibraryPaths.stem(t) },
         )
         t == BLANK -> {
             val name = title!!

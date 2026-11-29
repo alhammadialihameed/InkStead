@@ -32,6 +32,11 @@ struct SyncInfo: Equatable {
     var lastChangeDevice: String? = nil
     /// When that change arrived, Unix milliseconds; 0 for never.
     var lastChangeMs: Int64 = 0
+    /// Set up to sync, but this device's keys are gone from the Keychain (it was reset): Sync settings offers the
+    /// recovery code (ADR 0002). From the core's `sync_secrets_missing()`.
+    var secretsMissing = false
+    /// Set up to sync, but the keys cannot be read until the device is unlocked: sync starts when the app comes back.
+    var secretsUnavailable = false
 
     static let off = SyncInfo(phase: .off, server: nil, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: nil)
 
@@ -55,7 +60,7 @@ struct SyncInfo: Equatable {
     /// While the first connection after launch is tried, "Offline" is not
     /// news yet: it shows as Connecting (item C4). Other states stay.
     func duringFirstConnect(_ active: Bool) -> SyncInfo {
-        guard active, phase == .offline else { return self }
+        guard active, phase == .offline, !secretsUnavailable else { return self }
         var info = self
         info.phase = .connecting
         info.message = nil

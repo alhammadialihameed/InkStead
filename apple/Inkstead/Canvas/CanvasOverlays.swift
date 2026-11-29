@@ -43,9 +43,11 @@ struct MinimapView: View {
                     .frame(width: max(6, view.width), height: max(6, view.height))
                     .offset(x: view.minX, y: view.minY)
             }
+            // The board, as it is: the minimap never mirrors in Arabic (its offsets are the board's own x).
+            .environment(\.layoutDirection, .leftToRight)
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the minimap's frame, a picture
             .contentShape(Rectangle())
             // Tap to go somewhere, or drag the outlined view along (#187).
             .gesture(DragGesture(minimumDistance: 0)
@@ -69,7 +71,7 @@ struct MinimapView: View {
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .frame(minHeight: 32)
                     .background(Capsule().fill(colors.surfaceRaised))
-                    .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
             }
             .accessibilityIdentifier("canvas.fitContent")
         }
@@ -154,7 +156,7 @@ struct SqueezePalette: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
         )
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the squeeze palette's container
         .accessibilityIdentifier("canvas.squeezePalette")
     }
 
@@ -165,8 +167,8 @@ struct SqueezePalette: View {
         } label: {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(model.tool == value ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(model.tool == value ? colors.accentContainer : Color.clear))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .inkSelected(model.tool == value, in: Circle())
         }
         .accessibilityLabel(label)
     }
@@ -200,7 +202,7 @@ struct ReadModeBar: View {
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 14, y: 6))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the read-mode bar's container
     }
 }
 
@@ -217,7 +219,7 @@ struct PlannerTodayButton: View {
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: 36)
                 .background(Capsule().fill(colors.surfaceRaised))
-                .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+                .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
         }
         .accessibilityIdentifier("planner.today")
     }

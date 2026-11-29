@@ -24,6 +24,8 @@ struct PDFReaderView: View {
     @State private var showsExport = false
     @State private var showsHistory = false
     @State private var showsSearch = false
+    /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
+    @State private var notePanel: NoteSidePanelItem?
     @State private var showsInfo = false
     /// More › Recognize text… asks before it starts.
     @State private var askingRecognize = false
@@ -84,7 +86,8 @@ struct PDFReaderView: View {
     private var sidePanel: some View {
         if sidebarVisible {
             DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                .frame(width: 340)
+                // Wider at the accessibility sizes, so its rows wrap less (UI-21: the sidebar widens).
+                .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
             PDFPageStrip(model: model)
@@ -102,6 +105,7 @@ struct PDFReaderView: View {
                 .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
                 .modifier(ReaderBarFill(color: colors.surface))
                 .statusBarHidden(barsHidden)
+                .noteSidePanel($notePanel, isCompact: isNarrow)
                 // The side-panel element: from the trailing edge on iPad, a sheet on iPhone by itself.
                 .inspector(isPresented: $showsSearch) {
                     DocumentSearchPanel(model: model) {
@@ -501,7 +505,13 @@ struct PDFReaderView: View {
         var y = frame.minY - Tokens.Spacing.s3 - height / 2
         if y - height / 2 < Tokens.Spacing.s2 { y = frame.maxY + Tokens.Spacing.s6 + height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
+    }
+
+    /// The selection's and the loop's frames are the page's, left to right; `position` mirrors in Arabic, so the
+    /// point is mirrored back and the menu opens at the text (as the editor's tool fan does).
+    private func screenX(_ x: CGFloat, width: CGFloat) -> CGFloat {
+        direction == .rightToLeft ? width - x : x
     }
 
     /// Under the loop when there is room, else over it, kept on screen.
@@ -515,7 +525,7 @@ struct PDFReaderView: View {
         var y = frame.maxY + Tokens.Spacing.s3 + height / 2
         if y + height / 2 > size.height - Tokens.Spacing.s2 { y = frame.minY - Tokens.Spacing.s3 - height / 2 }
         y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
-        return CGPoint(x: x, y: y)
+        return CGPoint(x: screenX(x, width: size.width), y: y)
     }
 
     // MARK: Excerpts (Margin A3, A4)
@@ -789,8 +799,9 @@ struct PDFReaderView: View {
             pageEntry = ""
             askingPage = true
         } label: {
-            (Text(verbatim: model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
-                + Text(verbatim: " / " + L10n.number(model.pageCount)).foregroundStyle(colors.onSurfaceMuted))
+            // "112 / 486" keeps its order in Arabic: only the value is isolated left to right (UI-08).
+            (Text(verbatim: "\u{2066}" + model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
+                + Text(verbatim: " / " + L10n.number(model.pageCount) + "\u{2069}").foregroundStyle(colors.onSurfaceMuted))
                 .font(.subheadline)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -800,6 +811,7 @@ struct PDFReaderView: View {
         }
         .accessibilityLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityHint(Text("Go to page"))
+        .largeToolbarLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityIdentifier("pdf.pageNumber")
     }
 
@@ -835,7 +847,7 @@ struct PDFReaderView: View {
                 }
             }
             InkMenuItemButton { pageEntry = ""; askingPage = true } label: {
-                Label("Go to page…", systemImage: "arrow.right.doc.on.clipboard")
+                Label("Go to page…", systemImage: ReaderIcons.goToPage)
             }
             .accessibilityIdentifier("pdf.more.goToPage")
             if !isNarrow {
@@ -885,6 +897,31 @@ struct PDFReaderView: View {
                     Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
                 }
                 .accessibilityIdentifier("reader.history")
+            }
+            // AUD-26: the PDF read aloud; LRN-16: cards from it while AI's card switch is on.
+            if let service = libraryAI(model.library) {
+                InkMenuItemButton {
+                    model.flushSaves()
+                    showsSearch = false
+                    let title = ((model.path as NSString).lastPathComponent as NSString).deletingPathExtension
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: title, notebookID: nil))
+                } label: {
+                    Label { Text(audio: "Listen") } icon: { Image(systemName: "speaker.wave.2") }
+                }
+                .accessibilityIdentifier("pdf.more.listen")
+                if service.aiState.enabled, service.aiState.features[.generateCards] ?? true {
+                    InkMenuItemButton {
+                        model.flushSaves()
+                        showsSearch = false
+                        guard let entry = try? model.library.item(model.path) else { return }
+                        Task { @MainActor in
+                            notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                        }
+                    } label: {
+                        Label { Text(s: "Make cards from this note") } icon: { Image(systemName: "rectangle.on.rectangle.angled") }
+                    }
+                    .accessibilityIdentifier("pdf.more.cardsFromNote")
+                }
             }
             InkMenuItemButton { showsInfo = true } label: {
                 Label("Document info", systemImage: "info.circle")
@@ -1005,7 +1042,7 @@ private struct ReaderGlass<S: Shape>: ViewModifier {
     private func solid(_ content: Content) -> some View {
         content
             .background(shape.fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 8, y: 2))
-            .overlay(shape.stroke(colors.outline, lineWidth: contrast == .increased ? 2 : 1))
+            .overlay(shape.stroke(colors.outlineStrong, lineWidth: contrast == .increased ? 2 : 1))
     }
 }
 
@@ -1140,10 +1177,20 @@ struct DocBarButton<Label: View>: View {
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                // On is also an accent edge: the fill alone is about 1.2:1 against the bar (selected = accent edge).
+                .overlay(Circle().strokeBorder(isOn ? colors.accent : Color.clear, lineWidth: 1.5))
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
+}
+
+/// Symbols the readers share where Arabic needs a choice (Ali, A7, 27 Nov).
+enum ReaderIcons {
+    /// Go to page, Send to and Move to: no left or right arrow, so the same symbol reads in both directions.
+    static let goToPage = "doc.text.magnifyingglass"
+    static let moveTo = "square.and.arrow.down.on.square"
 }

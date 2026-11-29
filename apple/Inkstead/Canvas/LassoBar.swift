@@ -165,7 +165,7 @@ struct LassoBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the lasso bar's container
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: countText))
@@ -245,10 +245,7 @@ struct LassoBar: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 8)
         .frame(minWidth: 58, minHeight: Tokens.Size.hitTarget)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isOn ? colors.accentContainer : Color.clear)
-        )
+        .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
     }
 
@@ -311,7 +308,8 @@ private struct LassoMoreMenu: View {
             .padding(6)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(width: typeSize.isAccessibilitySize ? 380 : 440)
+        // Never wider than the screen: 440 ran 30 pt off each side of an iPhone SE.
+        .frame(maxWidth: typeSize.isAccessibilitySize ? 380 : 440)
         .frame(maxHeight: 360)
         .fixedSize(horizontal: false, vertical: true)
         .background(
@@ -321,7 +319,7 @@ private struct LassoMoreMenu: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: 1) // outline-ok: the More menu's container
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("selection.moreMenu")
@@ -371,7 +369,8 @@ private struct LassoMoreMenu: View {
             row(SL.tr("Make flashcard"), "rectangle.on.rectangle", id: "selection.flashcard") { model.startFlashcard() }
             row(SL.tr("Occlusion card"), "rectangle.dashed", id: "selection.occlusion") { model.startOcclusion() }
         }
-        row(CanvasL10n.tr("Move to page…"), "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
+        // Neutral: no arrow that reads wrong in Arabic (A7).
+        row(CanvasL10n.tr("Move to page…"), "doc.on.clipboard") { model.canvasSheet = .moveToPage }
         menuRow(CanvasL10n.tr("Arrange"), "square.3.layers.3d") {
             InkMenuItemButton(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { act { model.reorderSelection("front") } }
             InkMenuItemButton(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { act { model.reorderSelection("forward") } }
@@ -469,7 +468,7 @@ private struct LassoMoreMenu: View {
         }
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
         .contentShape(Rectangle())
     }
 

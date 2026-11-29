@@ -59,6 +59,7 @@ enum SettingsRestore {
             settings.setTheme(.system)
             settings.setDarkPages(false)
             settings.setEyeComfort(EyeComfortValue())
+            DisplaySettings.shared.setEyeComfortSunset(false)
             settings.setTextScale(TextScale.default)
             DisplaySettings.shared.setEink(false)
         case .pen:
@@ -83,12 +84,15 @@ enum SettingsRestore {
             settings.setStudyReminder(nil)
             Task { await StudyReminder.apply(nil) }
         case .privacy:
-            let lock = AppLockController.shared
             // One change, checked once if it weakens the lock (quick capture back on).
+            let lock = AppLockController.shared
             Task { await lock.change(AppLockValue(on: lock.value.on, afterMinutes: AppLockAfter.immediately.rawValue, quickCapture: true)) }
         case .accessibility:
-            DisplaySettings.shared.setIncreaseContrast(false)
-            settings.setFlag(SyncedSetting.reduceMotion, false)
+            DisplaySettings.shared.setContrast(.system)
+            DisplaySettings.shared.setTransparency(.system)
+            settings.setMotionChoice(.system)
+            settings.setFlag(SyncedSetting.colorBlindMarks, false)
+            settings.setFlag(SyncedSetting.readHandwriting, true)
             settings.setFlag(SyncedSetting.announceToolChanges, true)
             settings.setFlag(SyncedSetting.announceRemoteChanges, true)
             settings.setTextScale(TextScale.default)
@@ -170,7 +174,7 @@ struct ThemeCards: View {
                     Text(theme.title)
                         .font(.subheadline.weight(on ? .semibold : .regular))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
-                        .lineLimit(2)
+                        .lineLimit(wrappingAtLargeSizes: 2)
                     Spacer(minLength: 0)
                     if on {
                         Image(systemName: "checkmark.circle.fill")
@@ -244,6 +248,8 @@ private struct ThemePreview: View {
                     .offset(x: w * 0.14, y: h * 0.84)
             }
         }
+        // A page preview: its squiggle and lines don't mirror (UI-08 item 4).
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 }
@@ -293,7 +299,10 @@ struct PenTestView: View {
                 }
                 .padding(.vertical, 6)
             } footer: {
-                Text(verbatim: L10n.tr("A finger draws without pressure or tilt. Pressure and tilt need Apple Pencil."))
+                // No Apple Pencil on an iPhone: only the speed shows there (flow 8, check-pen-phone).
+                Text(verbatim: DeviceName.isPad
+                    ? L10n.tr("A finger draws without pressure or tilt. Pressure and tilt need Apple Pencil.")
+                    : L10n.tr("No pen on iPhone: write with a finger. Only speed shows."))
             }
             Section {
                 InkButton(variant: .quietDanger, role: .destructive) {
@@ -305,7 +314,7 @@ struct PenTestView: View {
                 .accessibilityIdentifier("penTest.clear")
             }
         }
-        .navigationTitle(Text(verbatim: L10n.tr("Test page")))
+        .navigationTitle(Text(verbatim: L10n.tr("Check your pen")))
         // The system back button stays; only the back swipe is off, as a
         // stroke across the pad would otherwise swipe the page away.
         .background(BackSwipeOff().frame(width: 0, height: 0).accessibilityHidden(true))
@@ -478,55 +487,130 @@ private final class DrawRecognizer: UIGestureRecognizer {
 
 // MARK: - Lock screen preview
 
-/// "Preview lock screen" (flow 8): what the lock screen and the app switcher
-/// show, until a tap takes it away.
+/// "Preview lock screen" (flow 8, preview-lock): the blank screen with the
+/// mark that the app switcher and a locked Inkstead show, and Done.
 struct LockScreenPreview: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
-    /// The lock's circle, growing with the text.
-    @ScaledMetric(relativeTo: .title2) private var badge: CGFloat = 72
 
     var body: some View {
-        ZStack {
-            colors.surface.ignoresSafeArea()
-            VStack(spacing: Tokens.Spacing.s4) {
-                Image(systemName: "lock.fill")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(colors.accent)
-                    .frame(width: badge, height: badge)
-                    .background(Circle().fill(colors.accentContainer))
-                    .accessibilityHidden(true)
-                Text(verbatim: EL.tr("Inkstead is locked"))
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: EL.tr("Unlock with \(BiometricKey.kind == nil ? EL.tr("your passcode") : BiometricKey.name) to see your notes."))
+        NavigationStack {
+            VStack(spacing: Tokens.Spacing.s6) {
+                AppLockShield()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(verbatim: L10n.tr("Anyone looking at the app switcher or a locked Inkstead sees only this. No titles, no pages."))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
+                    .frame(maxWidth: 400)
+                    .padding(.horizontal, Tokens.Spacing.s6)
+                    .padding(.bottom, Tokens.Spacing.s8)
             }
-            .padding(Tokens.Spacing.s8)
-            .frame(maxWidth: 400)
-            VStack {
-                Spacer()
-                InkTapArea {
-                    dismiss()
-                } label: {
-                    Text(verbatim: L10n.tr("Preview · tap to go back"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .padding(.horizontal, Tokens.Spacing.s4)
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                        .background(colors.surfaceSunken, in: Capsule())
+            .background(colors.surface.ignoresSafeArea())
+            .navigationTitle(Text(verbatim: L10n.tr("Preview lock screen")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    InkBarButton(action: { dismiss() }) {
+                        Text("Done")
+                            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("lockPreview.back")
                 }
-                .accessibilityIdentifier("lockPreview.back")
-                .padding(.bottom, Tokens.Spacing.s8)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture { dismiss() }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lockPreview")
+    }
+}
+
+// MARK: - What leaves this device
+
+/// Settings › Privacy › What leaves this device (flow 8, set-privacy-data;
+/// spec 10 PLT-13): per feature, what can leave the device and when, each
+/// opening its own settings.
+enum PrivacyData {
+    enum Target: Equatable {
+        case group(SettingsGroup)
+        case page(SettingsPage)
+        case crashReports
+        /// Nothing leaves: no page to open.
+        case info
+    }
+
+    struct Row: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+        let target: Target
+    }
+
+    static var rows: [Row] {
+        [
+            Row(id: "sync", title: L10n.tr("Sync"), detail: L10n.tr("Encrypted pieces, only to the way you chose"), target: .group(.sync)),
+            Row(id: "ai", title: AIL10n.tr("AI"), detail: L10n.tr("With your own key: only the text you ask about"), target: .page(.ai)),
+            Row(id: "crash", title: CL.tr("Crash reports"), detail: L10n.tr("Only when you send one"), target: .crashReports),
+            Row(id: "speech", title: SpeechL10n.tr("Speech"), detail: L10n.tr("Never: transcripts are made on this device"), target: .info),
+        ]
+    }
+}
+
+struct PrivacyDataView: View {
+    @Environment(\.inkColors) private var colors
+    @Environment(\.selectSettingsGroup) private var select
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(PrivacyData.rows) { row in
+                    item(row)
+                        .accessibilityIdentifier("privacyData.\(row.id)")
+                }
+            } header: {
+                Text(verbatim: L10n.tr("Inkstead has no analytics and no tracking. This is everything that can leave this device, and when."))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .textCase(nil)
+                    .padding(.bottom, Tokens.Spacing.s2)
+            }
+        }
+        .navigationTitle(Text(verbatim: L10n.tr("What leaves this device")))
+    }
+
+    @ViewBuilder private func item(_ row: PrivacyData.Row) -> some View {
+        let label = SettingLabel(Text(verbatim: row.title), detail: Text(verbatim: row.detail))
+        switch row.target {
+        case .group(let group):
+            InkTapArea(inList: true) {
+                select(group)
+            } label: {
+                HStack {
+                    label
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+        case .page(let page):
+            NavigationLink(value: SettingsRoute.page(page)) { label }
+        case .crashReports:
+            NavigationLink {
+                CrashReportsSettingsView().settingsDone()
+            } label: {
+                HStack {
+                    label
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Text(verbatim: CrashCenter.shared.setting.title)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+        case .info:
+            label
+                .accessibilityElement(children: .combine)
+        }
     }
 }
 

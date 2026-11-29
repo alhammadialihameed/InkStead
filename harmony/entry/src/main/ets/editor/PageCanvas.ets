@@ -55,7 +55,7 @@ import {
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { holdEntries, holdEntryIsDanger, holdKindOf } from '../canvas/HoldMenu';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
-import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf } from '../canvas/CanvasObjects';
+import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf, tapeStart } from '../canvas/CanvasObjects';
 import {
   drawItems,
   drawTemplateArt,
@@ -72,7 +72,14 @@ import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
-import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
+import {
+  asksLongPressAgain,
+  defaultTouchRules,
+  LONG_PRESS_POLL_MS,
+  newPageTouchModel,
+  palmRadiusFor,
+  secondFingerCancelsStroke
+} from '../canvas/PageTouch';
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
@@ -117,6 +124,7 @@ import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '.
 import { AppSettings } from '../common/AppSettings';
 import { jStr, jStrs, parseJson } from '../canvas/CanvasObjects';
 import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
+import { lassoTools, SelectionTool } from '../selection/SelectionText';
 import {
   AnswerBox,
   answerAt,
@@ -1078,6 +1086,17 @@ export struct PageCanvas {
         MenuItem({ content: $r('app.string.math_math') })
           .onClick(() => this.onSelectionAction('math'))
       }
+      // UI-28 (f3-m12 "Text selection: translate"): the handwriting read on the device, looked up, translated or
+      // searched on the web (which asks first).
+      if (this.lassoToolList().length > 0) {
+        MenuItemGroup() {
+          ForEach(this.lassoToolList(), (tool: SelectionTool) => {
+            MenuItem({ content: this.selectionToolLabel(tool) })
+              .onClick(() => this.onSelectionAction(tool))
+              .id(`selection-${tool}`)
+          }, (tool: SelectionTool) => tool)
+        }
+      }
       MenuItem({ content: $r('app.string.canvas_arrange'), builder: (): void => this.arrangeMenu() })
       MenuItem({ content: $r('app.string.canvas_align'), builder: (): void => this.alignMenu() })
       MenuItemGroup() {
@@ -1109,6 +1128,18 @@ export struct PageCanvas {
         }
       }
     }
+  }
+
+  /** Look up, Translate and Search the web while strokes are selected (UI-28). */
+  private lassoToolList(): SelectionTool[] {
+    return lassoTools(this.input?.selection.strokes.length ?? 0);
+  }
+
+  private selectionToolLabel(tool: SelectionTool): Resource {
+    if (tool === 'lookUp') {
+      return $r('app.string.reader_look_up');
+    }
+    return tool === 'translate' ? $r('app.string.selection_translate') : $r('app.string.selection_search_web');
   }
 
   @Builder
@@ -1992,11 +2023,17 @@ export struct PageCanvas {
       drawTemplateArt(ctx, art, env, env.fontFamily);
     }
     const strokes = c.strokes.map((s: StrokeView) => s as StrokeViewM4);
-    drawItems(ctx, drawOrder(strokes, c.canvas.objects, c.canvas.layers), env);
+    const items = drawOrder(strokes, c.canvas.objects, c.canvas.layers);
+    const tapeFrom = tapeStart(items);
+    drawItems(ctx, items.slice(0, tapeFrom), env);
     // The words a search hit found on this page (AUD-14).
     drawSearchMarks(ctx, c.currentPage?.id ?? '', hair);
-    // Live math answers and highlights (AUD-21): drawn, never written into the page.
+    // Live math answers and highlights (AUD-21): drawn, never written into the page, and under the
+    // tape, so a closed strip covers an answer too (Ali's beta notes 2026-11-27).
     this.drawLiveMath(ctx);
+    if (tapeFrom < items.length) {
+      drawItems(ctx, items.slice(tapeFrom), env);
+    }
     ctx.restore();
     this.dropStalePaths(strokes);
   }
@@ -3134,8 +3171,8 @@ export struct PageCanvas {
       }
       return;
     }
-    if (this.liveMathTap(touch.x, touch.y)) {
-      // A live math answer: its card opens or closes (AUD-21, card A1).
+    if (!this.tapeUnder(touch.x, touch.y) && this.liveMathTap(touch.x, touch.y)) {
+      // A live math answer: its card opens or closes (AUD-21, card A1). Tape over it takes the tap.
       return;
     }
     if (meaning === 'drawingStroke') {
@@ -3588,6 +3625,16 @@ export struct PageCanvas {
   }
 
   /** A tap on an answer opens or closes its card; a tap elsewhere closes it. True when used. */
+  /** Tape under screen point (sx, sy): a tap there opens or closes the tape, not an answer under it. */
+  private tapeUnder(sx: number, sy: number): boolean {
+    const input = this.input;
+    if (input === undefined) {
+      return false;
+    }
+    const p = this.toPage(sx, sy);
+    return input.tapeAt(p.x, p.y) !== '';
+  }
+
   private liveMathTap(sx: number, sy: number): boolean {
     const p = this.toPage(sx, sy);
     const hit = answerAt(this.liveMath, this.liveHidden, p.x, p.y);
@@ -3799,7 +3846,12 @@ export struct PageCanvas {
     const drawingFinger = this.drawId;
     if (drawingFinger >= 0 && !this.penDown) {
       // A second finger joins a finger stroke: it was the start of a two-finger scroll after all.
-      this.cancelPointer();
+      // Soon after the stroke began, the stroke is taken back so the scroll leaves no mark.
+      if (secondFingerCancelsStroke(true, true, (event.timestamp - this.drawStartNs) / 1e6)) {
+        this.discardPointer();
+      } else {
+        this.cancelPointer();
+      }
       this.redrawAll();
       for (const t of event.touches) {
         if (t.id === drawingFinger) {
@@ -4614,6 +4666,19 @@ export struct PageCanvas {
     const pad = (HANDLE_VP * 2 + ROTATE_GAP_VP) / this.viewScale;
     return p.x >= box.x - pad && p.x <= box.x + box.width + pad && p.y >= box.y - pad &&
       p.y <= box.y + box.height + pad;
+  }
+
+  /** Like cancelPointer, but the stroke in progress is dropped, not written. */
+  private discardPointer(): void {
+    if (this.drawId >= 0) {
+      this.shareStrokeEnd();
+    }
+    const input = this.input;
+    if (input !== undefined && input.mode !== 'none') {
+      input.discard();
+    }
+    this.drawId = -1;
+    this.penDown = false;
   }
 
   private cancelPointer(): void {

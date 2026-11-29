@@ -13,13 +13,16 @@ public struct InkSegment<Value: Hashable>: Identifiable {
     public let value: Value
     let title: Text
     let systemImage: String?
+    /// What the screen reader says when the title is a sign it can't read: "1.25 times speed" for `1.25×`.
+    let spokenTitle: Text?
 
     public var id: Value { value }
 
-    public init(_ value: Value, _ title: Text, systemImage: String? = nil) {
+    public init(_ value: Value, _ title: Text, systemImage: String? = nil, spokenTitle: Text? = nil) {
         self.value = value
         self.title = title
         self.systemImage = systemImage
+        self.spokenTitle = spokenTitle
     }
 
     public init(_ value: Value, _ titleKey: LocalizedStringKey, systemImage: String? = nil) {
@@ -58,8 +61,9 @@ public struct InkSegmentedControl<Value: Hashable>: View {
     }
 
     public var body: some View {
-        // At the largest text sizes four segments no longer fit: the choice becomes a menu.
-        if dynamicTypeSize.isAccessibilitySize && segments.count > 3 {
+        // At the accessibility text sizes three segments (or more) no longer fit with their words whole: the choice
+        // becomes a menu (eraser modes, Where, Orientation, Line, Connectors truncated at AX5).
+        if dynamicTypeSize.isAccessibilitySize && segments.count > 2 {
             Picker(selection: $selection) {
                 ForEach(segments) { segment in segment.title.tag(segment.value) }
             } label: {
@@ -98,6 +102,7 @@ public struct InkSegmentedControl<Value: Hashable>: View {
         }
         .buttonStyle(InkSegmentButton(chosen: chosen, thumb: motion.moves ? thumb : nil, motion: motion))
         .focusEffectDisabled()
+        .accessibilityLabel(segment.spokenTitle ?? segment.title)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityValue(Text("\(index + 1) of \(segments.count)"))
     }

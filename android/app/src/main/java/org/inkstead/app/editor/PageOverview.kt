@@ -112,7 +112,7 @@ internal fun PageOverview(
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     val chosen = state.pages.map { it.id }.filter { it in selected }
-    val phone = LocalConfiguration.current.screenWidthDp < 600
+    val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(color = ink.surfaceSunken, modifier = Modifier.fillMaxSize().testTag("overview")) {
             Box {
@@ -373,7 +373,7 @@ private fun SelectionBar(
     var moveMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     // A phone (Ali 2026-11-26, A4): one Rotate on the bar, Paper, Bookmark and Export under More.
-    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(28.dp),

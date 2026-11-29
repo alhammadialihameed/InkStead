@@ -46,15 +46,19 @@ final class Flow5E2EUITests: XCTestCase {
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start (microphone permission?)")
 
         EditorPage.point(app, canvas, 0.3, 0.3).press(forDuration: 0.1, thenDragTo: EditorPage.point(app, canvas, 0.6, 0.32))
-        // A recording of a moment, not of nothing: the elapsed time passes one second.
-        let elapsed = app.descendants(matching: .any)["audio.elapsed"].firstMatch
-        let passed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "0:01", "0:01"), object: elapsed)
-        _ = XCTWaiter().wait(for: [passed], timeout: 3)
+        // A recording of a moment, not of nothing: the time passes 0:00. The capsule says its time as its value (one
+        // button for VoiceOver, so no element of its own inside); the card's time has its own id, audio.elapsed.
+        let running = NSPredicate(format: "value MATCHES %@", ".*[1-9].*")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: running, object: capsule)], timeout: 5),
+                       .completed, "the capsule's time did not pass 0:00: \(String(describing: capsule.value))")
 
         capsule.tap()
         let stop = app.buttons["audio.stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5), "recording card not shown")
+        let elapsed = app.staticTexts["audio.elapsed"].firstMatch
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 3), "no time on the recording card")
+        XCTAssertTrue(elapsed.label.range(of: "[1-9]", options: .regularExpression) != nil,
+                      "the card's time did not pass 0:00: \(elapsed.label)")
         stop.tap()
         let show = app.buttons["audio.showPlayer"].firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 10), "no player after stopping")

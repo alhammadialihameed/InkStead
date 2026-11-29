@@ -1,0 +1,56 @@
+{
+  "plural": [
+    {
+      "name": "web_notes_saved",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d webpagina bewaard als notitie."
+        },
+        {
+          "quantity": "other",
+          "value": "%d webpagina's bewaard als notities."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed_on",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%1$d alinea verschilt van wat je op %2$s bewaarde."
+        },
+        {
+          "quantity": "other",
+          "value": "%1$d alinea's verschillen van wat je op %2$s bewaarde."
+        }
+      ]
+    },
+    {
+      "name": "web_note_changed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d alinea verschilt van wat je bewaarde."
+        },
+        {
+          "quantity": "other",
+          "value": "%d alinea's verschillen van wat je bewaarde."
+        }
+      ]
+    },
+    {
+      "name": "web_note_more",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "en nog %d"
+        },
+        {
+          "quantity": "other",
+          "value": "en nog %d"
+        }
+      ]
+    }
+  ]
+}

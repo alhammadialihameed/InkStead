@@ -232,19 +232,23 @@ struct StrokeReplayBar: View {
                           label: replay.playing ? Text("Pause") : Text("Play"), id: "replay.play") {
                     model.toggleStrokeReplayPlaying()
                 }
-                // Both times on the phone too (e2-phone-replay, QA-2-32).
-                Text(verbatim: clock(replay.time))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(colors.onSurfaceMuted)
-                // The times stand beside it, so the slider's own label and value stay hidden (VoiceOver still reads them).
-                InkSlider(Text("Timeline"), value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }),
-                          in: 0...max(replay.timeline.total, 0.01),
-                          valueText: Text(verbatim: "\(clock(replay.time)) / \(clock(replay.timeline.total))"), labelHidden: true)
-                    .accessibilityIdentifier("replay.timeline")
-                    .frame(minWidth: 120)
-                Text(verbatim: clock(replay.timeline.total))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(colors.onSurfaceMuted)
+                // The timeline and its times run left to right in every language (UI-08; Ali, A2, 27 Nov); both times on
+                // the phone too (e2-phone-replay, QA-2-32).
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Text(verbatim: clock(replay.time))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    // The times stand beside it, so the slider's own label and value stay hidden (VoiceOver still reads them).
+                    InkSlider(Text("Timeline"), value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }),
+                              in: 0...max(replay.timeline.total, 0.01),
+                              valueText: Text(verbatim: "\(clock(replay.time)) / \(clock(replay.timeline.total))"), labelHidden: true)
+                        .accessibilityIdentifier("replay.timeline")
+                        .frame(minWidth: 120)
+                    Text(verbatim: clock(replay.timeline.total))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .environment(\.layoutDirection, .leftToRight)
                 if compact {
                     speedButton(replay)
                 } else {
@@ -259,7 +263,7 @@ struct StrokeReplayBar: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(maxWidth: compact ? .infinity : 640)
             .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the replay bar's container
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("replay.bar")
         }

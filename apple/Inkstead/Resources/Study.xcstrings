@@ -314,6 +314,89 @@
         }
       }
     },
+    "%lld cards added to %@. First review today.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card added to %@. First review today."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards added to %@. First review today."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld kaart toegevoegd aan %@. Eerste herhaling vandaag."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld kaarten toegevoegd aan %@. Eerste herhaling vandaag."
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم تُضف أي بطاقة إلى %@."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُضيفت بطاقة واحدة إلى %@. أول مراجعة اليوم."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُضيفت بطاقتان إلى %@. أول مراجعة اليوم."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُضيفت %lld بطاقات إلى %@. أول مراجعة اليوم."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُضيفت %lld بطاقة إلى %@. أول مراجعة اليوم."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أُضيفت %lld بطاقة إلى %@. أول مراجعة اليوم."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld cards are waiting, about %lld minutes.": {
       "extractionState": "manual",
       "localizations": {
@@ -700,6 +783,89 @@
         }
       }
     },
+    "%lld cards left out: their answer is not in the note.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card left out: its answer is not in the note."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards left out: their answer is not in the note."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld kaart weggelaten: het antwoord staat niet in de notitie."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld kaarten weggelaten: hun antwoord staat niet in de notitie."
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم تُستبعد أي بطاقة."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "استُبعدت بطاقة واحدة: جوابها ليس في الملاحظة."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "استُبعدت بطاقتان: جوابهما ليس في الملاحظة."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "استُبعدت %lld بطاقات: أجوبتها ليست في الملاحظة."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "استُبعدت %lld بطاقة: أجوبتها ليست في الملاحظة."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "استُبعدت %lld بطاقة: أجوبتها ليست في الملاحظة."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld cards made": {
       "extractionState": "manual",
       "localizations": {
@@ -779,6 +945,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld cards · %lld kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cards · %lld kept"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld kaarten · %lld gehouden"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld بطاقات · %lld محفوظة"
           }
         }
       }
@@ -1543,6 +1732,29 @@
         }
       }
     },
+    "About %lld per 1,000 words · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %lld per 1,000 words · %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongeveer %lld per 1.000 woorden · %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نحو %lld لكل 1000 كلمة · %@"
+          }
+        }
+      }
+    },
     "Add card": {
       "extractionState": "manual",
       "localizations": {
@@ -1601,13 +1813,13 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uitgebreid"
+            "value": "Geavanceerd"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "متقدّم"
+            "value": "متقدم"
           }
         }
       }
@@ -1723,6 +1935,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "قريب من الصحيح: هل تحتسبه؟"
+          }
+        }
+      }
+    },
+    "Already in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al in %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موجودة في %@"
           }
         }
       }
@@ -2261,6 +2496,29 @@
         }
       }
     },
+    "Cards from this note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards from this note"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaarten uit deze notitie"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطاقات من هذه الملاحظة"
+          }
+        }
+      }
+    },
     "Check": {
       "extractionState": "manual",
       "localizations": {
@@ -2675,6 +2933,29 @@
         }
       }
     },
+    "Drafts you go through first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drafts you go through first"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concepten die je eerst doorloopt"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسودات تراجعها أولًا"
+          }
+        }
+      }
+    },
     "Drag over the parts to hide. Each shape is a card.": {
       "extractionState": "manual",
       "localizations": {
@@ -2694,6 +2975,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "اسحب فوق الأجزاء التي تريد إخفاءها. كل شكل بطاقة."
+          }
+        }
+      }
+    },
+    "Drop the rest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop the rest"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De rest laten vallen"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التخلي عن الباقي"
           }
         }
       }
@@ -2780,6 +3084,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kaart bewerken"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل البطاقة"
+          }
+        }
+      }
+    },
+    "Edit the card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit the card"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De kaart bewerken"
           }
         },
         "ar": {
@@ -3296,6 +3623,98 @@
         }
       }
     },
+    "Keep %lld in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep %lld in %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in %@ houden"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بـ %lld في %@"
+          }
+        }
+      }
+    },
+    "Keep all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep all"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles houden"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بالكل"
+          }
+        }
+      }
+    },
+    "Keep in this deck anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep in this deck anyway"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toch in dit pakket bewaren"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بها في هذه المجموعة رغم ذلك"
+          }
+        }
+      }
+    },
+    "Keep in this deck anyway?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep in this deck anyway?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toch in dit pakket bewaren?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بها في هذه المجموعة رغم ذلك؟"
+          }
+        }
+      }
+    },
     "Label (the answer)": {
       "extractionState": "manual",
       "localizations": {
@@ -3738,6 +4157,29 @@
         }
       }
     },
+    "Make a deck first: a note tagged #flashcards.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a deck first: a note tagged #flashcards."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maak eerst een pakket: een notitie met #flashcards."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنشئ مجموعة أولًا: ملاحظة موسومة بـ ‎#flashcards."
+          }
+        }
+      }
+    },
     "Make cards": {
       "extractionState": "manual",
       "localizations": {
@@ -3761,6 +4203,52 @@
         }
       }
     },
+    "Make cards from a note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make cards from a note"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaarten maken van een notitie"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء بطاقات من ملاحظة"
+          }
+        }
+      }
+    },
+    "Make cards from this note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make cards from this note"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaarten maken van deze notitie"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء بطاقات من هذه الملاحظة"
+          }
+        }
+      }
+    },
     "Make flashcard": {
       "extractionState": "manual",
       "localizations": {
@@ -3780,6 +4268,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "إنشاء بطاقة"
+          }
+        }
+      }
+    },
+    "Making cards on this device…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making cards on this device…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaarten maken op dit apparaat…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إنشاء البطاقات على هذا الجهاز…"
+          }
+        }
+      }
+    },
+    "Markdown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown"
           }
         }
       }
@@ -4359,6 +4893,29 @@
         }
       }
     },
+    "PDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pdf"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
     "Pause": {
       "extractionState": "manual",
       "localizations": {
@@ -4539,6 +5096,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "أعِد الكل"
+          }
+        }
+      }
+    },
+    "Question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vraag"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السؤال"
           }
         }
       }
@@ -4746,6 +5326,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "قُرئت كالتالي: %@"
+          }
+        }
+      }
+    },
+    "Reading handwriting, page %lld of %lld…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading handwriting, page %lld of %lld…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handschrift lezen, pagina %lld van %lld…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة خط اليد، الصفحة %lld من %lld…"
+          }
+        }
+      }
+    },
+    "Reading handwriting…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading handwriting…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handschrift lezen…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قراءة خط اليد…"
           }
         }
       }
@@ -5192,6 +5818,29 @@
         }
       }
     },
+    "Search notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notities zoeken"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في الملاحظات"
+          }
+        }
+      }
+    },
     "Seen %lld times · last %@": {
       "extractionState": "manual",
       "localizations": {
@@ -5234,6 +5883,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحديد في الصفحة"
+          }
+        }
+      }
+    },
+    "Sentence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sentence"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zin"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجملة"
           }
         }
       }
@@ -5468,6 +6140,29 @@
         }
       }
     },
+    "Some of these cards come from an encrypted note. The deck is not encrypted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of these cards come from an encrypted note. The deck is not encrypted."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommige kaarten komen uit een versleutelde notitie. Het pakket is niet versleuteld."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعض هذه البطاقات من ملاحظة مشفّرة. المجموعة غير مشفّرة."
+          }
+        }
+      }
+    },
     "Source": {
       "extractionState": "manual",
       "localizations": {
@@ -5602,6 +6297,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإحصاءات"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppen"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف"
           }
         }
       }
@@ -5892,6 +6610,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "أيام الدراسة"
+          }
+        }
+      }
+    },
+    "Study now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study now"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu leren"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادرس الآن"
           }
         }
       }
@@ -6575,7 +7316,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ongedaan maken"
+            "value": "Herstel"
           }
         },
         "ar": {
@@ -6839,6 +7580,29 @@
         }
       }
     },
+    "cloze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cloze"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cloze"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملء الفراغ"
+          }
+        }
+      }
+    },
     "edit": {
       "extractionState": "manual",
       "localizations": {
@@ -6858,6 +7622,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "تعديل"
+          }
+        }
+      }
+    },
+    "notebook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notebook"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notitieboek"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دفتر"
+          }
+        }
+      }
+    },
+    "questions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "questions"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vragen"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسئلة"
+          }
+        }
+      }
+    },
+    "questions and cloze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "questions and cloze"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vragen en cloze"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسئلة وملء الفراغ"
           }
         }
       }
@@ -6989,7 +7822,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "ongedaan maken"
+            "value": "herstel"
           }
         },
         "ar": {

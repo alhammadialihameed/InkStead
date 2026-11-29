@@ -75,6 +75,66 @@ final class LibraryUITypesTests: XCTestCase {
         XCTAssertEqual(reloaded.layoutDirectionOverride, .leftToRight)
     }
 
+    /// L10n asks for the language's code, strings bundle and locale on every string: they are made once per language,
+    /// and again after a change of the language or of the system locale.
+    func testTheLanguageEntryIsMadeOncePerLanguage() {
+        let cache = LanguageCache()
+        var made: [AppLanguage] = []
+        let make = { (language: AppLanguage) -> LanguageCache.Entry in
+            made.append(language)
+            return AppSettings.makeLanguageEntry(language)
+        }
+        let first = cache.entry(for: .nl, make: make)
+        XCTAssertTrue(cache.entry(for: .nl, make: make).bundle === first.bundle, "a new bundle for the same language")
+        XCTAssertEqual(made, [.nl])
+        XCTAssertEqual(first.code, "nl")
+        XCTAssertEqual(first.locale.language.languageCode?.identifier, "nl")
+        _ = cache.entry(for: .ar, make: make)
+        _ = cache.entry(for: .ar, make: make)
+        XCTAssertEqual(made, [.nl, .ar], "made again only after the language changed")
+        cache.invalidate()
+        _ = cache.entry(for: .ar, make: make)
+        XCTAssertEqual(made, [.nl, .ar, .ar], "made again after the system locale changed")
+    }
+
+    func testAppSettingsKeepTheLanguageEntryUntilAChange() {
+        let settings = AppSettings(defaults: defaults)
+        settings.setLanguage(.nl)
+        let dutch = settings.stringsBundle
+        XCTAssertTrue(settings.stringsBundle === dutch)
+        XCTAssertTrue(dutch.bundlePath.hasSuffix("nl.lproj"), dutch.bundlePath)
+        XCTAssertEqual(settings.languageCode, "nl")
+        XCTAssertEqual(settings.locale.language.languageCode?.identifier, "nl")
+        XCTAssertEqual(settings.languageCache.cachedLanguage, .nl)
+
+        settings.setLanguage(.ar)
+        XCTAssertNil(settings.languageCache.cachedLanguage, "setLanguage keeps the old entry")
+        XCTAssertTrue(settings.stringsBundle.bundlePath.hasSuffix("ar.lproj"), "the old language's bundle after a change")
+        XCTAssertTrue(settings.isRightToLeft)
+        XCTAssertEqual(settings.localeOverride?.language.languageCode?.identifier, "ar")
+
+        // System follows the device: a locale change there drops the entry.
+        settings.setLanguage(.system)
+        XCTAssertNil(settings.localeOverride)
+        _ = settings.languageCode
+        XCTAssertEqual(settings.languageCache.cachedLanguage, .system)
+        NotificationCenter.default.post(name: NSLocale.currentLocaleDidChangeNotification, object: nil)
+        XCTAssertNil(settings.languageCache.cachedLanguage, "kept across a system locale change")
+        XCTAssertEqual(settings.languageCode, AppLanguage.system.resolvedCode)
+    }
+
+    /// Strings are read from any thread: many readers at once each get their language's entry.
+    func testTheLanguageCacheIsSafeAcrossThreads() {
+        let cache = LanguageCache()
+        DispatchQueue.concurrentPerform(iterations: 200) { i in
+            let language: AppLanguage = i % 2 == 0 ? .en : .nl
+            let entry = cache.entry(for: language, make: AppSettings.makeLanguageEntry)
+            XCTAssertEqual(entry.code, language.rawValue)
+            XCTAssertTrue(entry.bundle.bundlePath.hasSuffix("\(language.rawValue).lproj"), entry.bundle.bundlePath)
+            if i % 50 == 0 { cache.invalidate() }
+        }
+    }
+
     func testRecentSearches() {
         var list: [String] = []
         for query in ["cells", "plants", "cells", "  "] {

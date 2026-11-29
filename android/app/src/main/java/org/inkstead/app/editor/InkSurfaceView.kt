@@ -578,7 +578,8 @@ class InkSurfaceView(
             multiBufferedLayerSurfaceControl: SurfaceControlCompat,
             transaction: SurfaceControlCompat.Transaction,
         ) {
-            val listening = runCatching {
+            // Android 12 and later; before it the next dry frame waits for the next animation frame.
+            val listening = android.os.Build.VERSION.SDK_INT >= 31 && runCatching {
                 transaction.addTransactionCommittedListener(
                     context.mainExecutor,
                     object : SurfaceControlCompat.TransactionCommittedListener {

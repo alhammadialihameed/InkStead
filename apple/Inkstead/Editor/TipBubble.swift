@@ -64,7 +64,7 @@ private struct TipLayer: View {
                     .offset(x: x - size.width / 2)
                     .transition(.inkFade)
                     .task(id: message) {
-                        try? await Task.sleep(for: .seconds(2.2))
+                        try? await Task.sleep(for: .seconds(3))
                         if tips.confirmation == message {
                             withInkExit(Tokens.Motion.toast) { tips.confirmation = nil }
                         }
@@ -164,7 +164,7 @@ struct TipBubble: View {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .opacity(0.7)
-                        .frame(width: 32, height: 32)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Close"))
@@ -243,7 +243,7 @@ struct FirstOpenHint: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s2)
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.08), radius: 6, y: 2))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .overlay(Capsule().strokeBorder(colors.outlineStrong))
         .allowsHitTesting(false)
         .accessibilityIdentifier("editor.firstHint")
     }

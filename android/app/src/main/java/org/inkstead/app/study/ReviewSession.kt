@@ -406,6 +406,7 @@ fun ReviewSession(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
     // "Review the cards you missed" starts a practice round over them in the same window.
@@ -417,7 +418,7 @@ fun ReviewSession(
     val speech = rememberCardSpeech()
     // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
     var sourceOpen by remember { mutableStateOf(false) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val wide = (org.inkstead.app.ui.currentWidthClass() == org.inkstead.app.ui.WidthClass.Expanded)
 
     LaunchedEffect(model) {
         model.start()
@@ -465,7 +466,7 @@ fun ReviewSession(
             onSource = if (wide && CardSource.parse(model.card?.source) != null) ({ sourceOpen = !sourceOpen }) else null,
             showScratch = showScratch,
             showIntervals = showIntervals,
-            compact = LocalConfiguration.current.screenWidthDp < 600,
+            compact = org.inkstead.app.ui.currentWidthClass().isCompact,
             onClose = onClose,
             onOpen = ::open,
             onScratch = {
@@ -506,7 +507,7 @@ fun ReviewSession(
                         onStar = {
                             scope.launch {
                                 val on = model.toggleStar() ?: return@launch
-                                org.inkstead.app.a11y.Announcer.say(view, context.getString(if (on) R.string.study_star_on else R.string.study_star_off))
+                                org.inkstead.app.a11y.Announcer.say(view, uiResources.getString(if (on) R.string.study_star_on else R.string.study_star_off))
                             }
                         },
                     ) {

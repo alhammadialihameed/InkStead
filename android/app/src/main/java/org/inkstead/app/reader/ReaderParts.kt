@@ -76,7 +76,7 @@ internal fun BarRule() {
 @Composable
 internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifier = Modifier, onContextClick: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
-    val compact = org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
+    val compact = org.inkstead.app.ui.currentWidthClass().isCompact
     val place = context?.takeIf { it.isNotEmpty() }
     Column(modifier) {
         Text(

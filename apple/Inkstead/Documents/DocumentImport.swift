@@ -385,91 +385,211 @@ extension LibraryStore {
 
 // MARK: - Web page sheet
 
-/// "New → Web page": paste an address, choose reader view or full page.
+/// "Save this web page" (DOC-16, design f4-m12 "Save a web page"): the address, then Save as note (clean, searchable
+/// text with its pictures) or Save as PDF (keeps how the page looks, DOC-12), and Remember my choice. From the library's
+/// New › Web page the address is typed or pasted here; with `address` given it shows as the design's subtitle.
 struct WebPageImportSheet: View {
+    var address: String? = nil
     var onSaved: (LibraryEntry) -> Void
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var address = ""
-    @State private var readerView = true
-    @State private var paper = PaperSize.forLocale
+    @State private var typed = ""
+    @State private var choice: WebSaveChoice = WebSaveChoice.remembered() ?? .note
+    @State private var remember = WebSaveChoice.remembered() != nil
     @State private var saving = false
     @State private var failure: String?
     @FocusState private var focused: Bool
 
+    private var target: String { address ?? typed }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    InkTextField(Text("Web address"), text: $address, prompt: Text(verbatim: "https://"), leftToRight: true, focus: $focused)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .onSubmit(save)
-                        .accessibilityIdentifier("web.address")
-                }
-                Section {
-                    InkSegmentedControl(Text("Layout"), selection: $readerView, segments: [
-                        InkSegment(true, Text("Reader view")), InkSegment(false, Text("Full page")),
-                    ])
-                    if !readerView {
-                        InkPicker("Paper", selection: $paper) {
-                            ForEach(PaperSize.allCases) { size in
-                                Text(size.title).tag(size)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // At the accessibility sizes a plain scrolling column: in the Form's rows the field, the choices'
+                    // titles and lines were cut off at the largest size (M12h iPhone, en and ar). Same parts, same ids.
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                            addressField
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                                choiceCards
+                                rememberRow
+                                cookiesNote
+                                    .font(.footnote)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
+                            if let failure { failureText(failure) }
                         }
+                        .padding(Tokens.Spacing.s4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                } footer: {
-                    Text("Saved as a PDF in the Web folder. The page opens without your browser's cookies or logins.")
-                }
-                if let failure {
-                    Section {
-                        Text(verbatim: failure)
-                            .foregroundStyle(.red)
+                } else {
+                    // The rows and the footer in the theme's colors: the system's row fill and footer gray under the
+                    // theme's text failed contrast (b11 iPhone, Arabic: "Remember my choice" and the cookies note).
+                    Form {
+                        Section { addressField }
+                            .listRowBackground(colors.surfaceRaised)
+                        Section {
+                            choiceCards
+                            rememberRow
+                        } footer: {
+                            cookiesNote
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .listRowBackground(colors.surfaceRaised)
+                        if let failure {
+                            Section { failureText(failure) }
+                                .listRowBackground(colors.surfaceRaised)
+                        }
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(colors.surface)
             .disabled(saving)
-            .navigationTitle("Web page")
+            .navigationTitle(Text("Save this web page"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton("Cancel") { dismiss() }
+                        .largeToolbarLabel(Text("Cancel"))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView()
                     } else {
                         InkBarButton("Save", action: save)
-                            .disabled(DocumentImporter.normalizedURL(address) == nil)
+                            .disabled(DocumentImporter.normalizedURL(target) == nil)
                             .accessibilityIdentifier("web.save")
+                            .largeToolbarLabel(Text("Save"))
                     }
                 }
             }
-            .onAppear { focused = true }
+            // Not at the accessibility sizes: the keyboard would cover most of the sheet, the choices and Remember my
+            // choice with it; the field is one tap away.
+            .onAppear { if address == nil, !typeSize.isAccessibilitySize { focused = true } }
         }
-        .presentationDetents([.medium, .large])
+        // At the accessibility sizes half a screen, with the keyboard up, holds only the address: the whole height,
+        // so the choices and Remember my choice are in reach (M12f, largest text).
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // An iPad's form sheet ignores the detents: at the accessibility sizes it held the address and one choice, and
+        // Remember my choice stayed out of reach (M12g iPad, Arabic). The page size there.
+        .modifier(WebPageSheetSize(large: typeSize.isAccessibilitySize))
     }
 
+    @ViewBuilder
+    private var addressField: some View {
+        if let address {
+            Text(verbatim: WebNoteText.shown(address))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityIdentifier("web.address")
+        } else {
+            InkTextField(Text("Web address"), text: $typed, prompt: Text(verbatim: "https://"), leftToRight: true, focus: $focused)
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit(save)
+                .accessibilityIdentifier("web.address")
+        }
+    }
+
+    private var choiceCards: some View {
+        InkChoiceCards(selection: $choice, choices: [
+            InkChoice(WebSaveChoice.note, Text("Save as note"), line: Text("Clean, searchable text with its pictures")),
+            InkChoice(WebSaveChoice.pdf, Text("Save as PDF"), line: Text("Keeps how the page looks")),
+        ])
+        .accessibilityIdentifier("web.choice")
+    }
+
+    /// The checkbox draws no label of its own: the words beside it toggle it too.
+    private var rememberRow: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            InkCheckbox(isOn: $remember, label: Text("Remember my choice"))
+                .accessibilityIdentifier("web.remember")
+            InkTapArea { remember.toggle() } label: {
+                Text("Remember my choice")
+                    .foregroundStyle(colors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var cookiesNote: Text {
+        Text("The page opens without your browser's cookies or logins.")
+    }
+
+    private func failureText(_ failure: String) -> some View {
+        Text(verbatim: failure)
+            .foregroundStyle(colors.danger)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("web.failure")
+    }
+
+    /// The person's own Save: the only time the page is fetched.
     private func save() {
-        guard !saving, let backend = store.backend else { return }
+        guard !saving, let backend = store.backend, DocumentImporter.normalizedURL(target) != nil else { return }
         saving = true
         failure = nil
+        WebSaveChoice.remember(remember ? choice : nil)
+        let address = target
         Task { @MainActor in
             do {
-                let entry = try await DocumentImporter.saveWebPage(address, paper: paper, readerView: readerView, backend: backend)
+                let entry: LibraryEntry
+                switch choice {
+                case .note:
+                    entry = try await WebNoteSaver.save(address, backend: backend)
+                case .pdf:
+                    // "Keeps how the page looks": the full page, on the paper size of the device's region.
+                    entry = try await DocumentImporter.saveWebPage(address, paper: PaperSize.forLocale, readerView: false, backend: backend)
+                }
                 saving = false
                 store.changed()
                 onSaved(entry)
                 dismiss()
             } catch {
                 saving = false
-                failure = error.localizedDescription
+                switch WebNoteText.failure("\(error) \(error.userMessage)") {
+                case .noReadablePart where choice == .note:
+                    // Mostly script or pictures: the PDF keeps it.
+                    choice = .pdf
+                    failure = L10n.tr("This page has no text to keep as a note. Save it as a PDF instead.")
+                case .offline where choice == .note:
+                    try? await WebNoteSaver.keepForLater(address, backend: backend)
+                    store.show(L10n.tr("No connection. The page is saved as a note once you're online."))
+                    dismiss()
+                default:
+                    failure = error.userMessage
+                }
             }
+        }
+    }
+}
+
+/// The web page sheet's size on an iPad: a form sheet, a page sheet at the accessibility text sizes. Only on an iPad:
+/// on an iPhone a sheet is the screen's width anyway, and with the sizing the choices were clipped at the largest text
+/// size (M12h iPhone: "Save as note" and its line cut off; none in M12f, before the sizing came in).
+struct WebPageSheetSize: ViewModifier {
+    let large: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if large, UIDevice.current.userInterfaceIdiom == .pad {
+            content.presentationSizing(.page)
+        } else {
+            content
         }
     }
 }

@@ -535,6 +535,15 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
             assistant.conversationScript(p.plan, noteLang).map { org.inkstead.app.listen.ListenUtterance(it.text, it.lang, it.speaker.toInt(), it.heading) }
         }.orEmpty()
 
+    override fun listenScriptOf(markdown: String, noteLang: String): List<org.inkstead.app.listen.ListenUtterance> =
+        org.inkstead.core.aiListenScriptOf(markdown, noteLang).map { org.inkstead.app.listen.ListenUtterance(it.text, it.lang, it.speaker.toInt(), it.heading) }
+
+    override fun pickVoice(lang: String, voices: List<org.inkstead.app.listen.ListenVoice>, chosen: String?, region: String): String? =
+        org.inkstead.core.aiPickVoice(lang, voices.map { org.inkstead.core.AiVoice(it.id, it.lang, it.quality.toUInt()) }, chosen, region)
+
+    override fun conversationVoices(lang: String, voices: List<org.inkstead.app.listen.ListenVoice>, region: String): List<String> =
+        org.inkstead.core.aiConversationVoices(lang, voices.map { org.inkstead.core.AiVoice(it.id, it.lang, it.quality.toUInt()) }, region)
+
     // AUD-24 and AUD-25.
     override fun prepareAskSelection(chat: AiChat, path: String, text: String, picture: ByteArray?, question: String, key: String?): AiPlan = ai {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")

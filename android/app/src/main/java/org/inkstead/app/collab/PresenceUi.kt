@@ -479,7 +479,7 @@ fun MountRows(repository: InkRepository, folder: String, onOpenItem: (org.inkste
     var mounts by remember { mutableStateOf(emptyList<Mount>()) }
     var here by remember { mutableStateOf(emptyMap<String, String>()) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val elsewhere = androidx.compose.ui.platform.LocalContext.current
+    val elsewhere = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(service, folder, repository.revision, repository.librarySwitches) {
         mounts = service?.let { svc -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { svc.mountsIn(folder) }.getOrDefault(emptyList()) } }.orEmpty()
         val dir = repository.sharedLibrariesDir

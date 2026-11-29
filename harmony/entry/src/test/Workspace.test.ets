@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
+import { Breakpoints } from '../main/ets/common/Breakpoints';
 import { Workspace, WorkspaceTab } from 'libinkstead_ohos.so';
 import {
   activateTab,
@@ -17,6 +18,7 @@ import {
   normalizeWorkspace,
   openBeside,
   openTab,
+  paneBreakpoint,
   pipIndex,
   PipFrame,
   pipToFront,
@@ -259,6 +261,45 @@ export default function workspaceTest() {
       expect(tabName('Physics/Waves.md')).assertEqual('Waves');
       expect(tabName('Lab book.ink')).assertEqual('Lab book');
       expect(tabName('.hidden')).assertEqual('.hidden');
+    });
+  });
+
+  // HDS sizes: the editor in a pane lays itself out by the pane, not the window (12 vp divider, as WorkspaceView).
+  describe('WorkspacePaneBreakpoint', () => {
+    it('splitsAn840WindowIntoTwoPhonePanes', 0, () => {
+      expect(Breakpoints.fromWidth(840)).assertEqual(Breakpoints.LG);
+      expect(paneBreakpoint('leading', 840, 0.5, 12)).assertEqual(Breakpoints.SM);
+      expect(paneBreakpoint('trailing', 840, 0.5, 12)).assertEqual(Breakpoints.SM);
+      expect(paneBreakpoint('pip', 840, 0.5, 12)).assertEqual(Breakpoints.SM);
+      // Alone, the editor follows the window.
+      expect(paneBreakpoint('single', 840, 0.5, 12)).assertEqual('');
+      expect(Breakpoints.effective(paneBreakpoint('single', 840, 0.5, 12), Breakpoints.LG)).assertEqual(Breakpoints.LG);
+    });
+
+    it('splitsA1280WindowByEachPanesWidth', 0, () => {
+      // 1268 vp to share: 634 a side at the middle.
+      expect(paneBreakpoint('leading', 1280, 0.5, 12)).assertEqual(Breakpoints.MD);
+      expect(paneBreakpoint('trailing', 1280, 0.5, 12)).assertEqual(Breakpoints.MD);
+      // Divider dragged to 70 %: 887.6 and 380.4 vp.
+      expect(paneBreakpoint('leading', 1280, 0.7, 12)).assertEqual(Breakpoints.LG);
+      expect(paneBreakpoint('trailing', 1280, 0.7, 12)).assertEqual(Breakpoints.SM);
+      // Past the bound the ratio stops at 80 %.
+      expect(paneBreakpoint('leading', 1280, 0.95, 12)).assertEqual(Breakpoints.LG);
+      expect(paneBreakpoint('trailing', 1280, 0.95, 12)).assertEqual(Breakpoints.SM);
+      expect(paneBreakpoint('single', 1280, 0.5, 12)).assertEqual('');
+    });
+
+    it('keepsTheFloatingWindowAPhone', 0, () => {
+      expect(paneBreakpoint('pip', 1280, 0.5, 12)).assertEqual(Breakpoints.SM);
+      expect(paneBreakpoint('pip', 0, 0.5, 12)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.effective(paneBreakpoint('pip', 1280, 0.5, 12), Breakpoints.LG)).assertEqual(Breakpoints.SM);
+    });
+
+    it('followsTheWindowUntilMeasured', 0, () => {
+      expect(paneBreakpoint('leading', 0, 0.5, 12)).assertEqual('');
+      expect(paneBreakpoint('trailing', Number.NaN, 0.5, 12)).assertEqual('');
+      // A ratio that isn't a number shares the width in half.
+      expect(paneBreakpoint('leading', 1280, Number.NaN, 12)).assertEqual(Breakpoints.MD);
     });
   });
 

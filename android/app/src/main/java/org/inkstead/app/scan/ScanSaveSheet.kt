@@ -83,6 +83,7 @@ internal fun ScanSaveSheet(
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val count = flow.pages.size
     val origin = flow.origin
@@ -110,7 +111,7 @@ internal fun ScanSaveSheet(
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = context.getString(R.string.scan_save_as) },
+                    modifier = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = uiResources.getString(R.string.scan_save_as) },
                 ) {
                     Destination(ScanDestination.Pdf, form.destination, R.drawable.ic_pdf, R.string.scan_dest_pdf, R.string.scan_dest_pdf_sub, Modifier.weight(1f)) { onForm(form.copy(destination = it)) }
                     Destination(ScanDestination.NotebookPages, form.destination, R.drawable.ic_notebook, R.string.scan_dest_notebook, R.string.scan_dest_notebook_sub, Modifier.weight(1f)) { onForm(form.copy(destination = it)) }

@@ -170,6 +170,15 @@ fun StudyScreen(
             newCard = true
         }
     }
+    // LRN-16 (f6-m12): "Make cards from a note" beside From handwriting while AI and its card switch are on.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+    var fromNote by remember { mutableStateOf<CardsFromNoteModel?>(null) }
+    fun makeCardsFromNote() {
+        val service = aiSheets.service ?: return
+        scope.launch {
+            fromNote = CardsFromNoteModel(service, repository, cardDecks(repository), aiSheets.keyFor(org.inkstead.app.ai.AiFeature.Quiz))
+        }
+    }
     val allDecks = stringResource(R.string.study_all_decks)
     val practiceTitle = stringResource(R.string.study_practice)
 
@@ -215,11 +224,11 @@ fun StudyScreen(
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -255,6 +264,22 @@ fun StudyScreen(
         }
     }
 
+    fromNote?.let { model ->
+        CardsFromNoteSheet(
+            model = model,
+            onStudy = { deckName ->
+                fromNote = null
+                // The deck the cards went into, when the shelf has it; all decks otherwise.
+                val deck = home?.overview?.decks?.firstOrNull { it.name == deckName }?.deck.orEmpty()
+                session = StudySessionRequest(deck, if (deck.isEmpty()) allDecks else deckName)
+                reload++
+            },
+            onClose = {
+                fromNote = null
+                reload++
+            },
+        )
+    }
     session?.let { request ->
         ReviewSessionDialog(
             repository = repository,
@@ -386,6 +411,8 @@ private fun Today(
     onQuiz: () -> Unit,
     onNewDeck: () -> Unit,
     onMakeCards: () -> Unit,
+    /** "Make cards from a note" (LRN-16); null while AI or its card switch is off. */
+    onFromNote: (() -> Unit)?,
     allDecks: String,
     practiceTitle: String,
 ) {
@@ -431,7 +458,38 @@ private fun Today(
                 }
             }
             StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
-            StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
+            if (onFromNote == null) {
+                StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
+            } else {
+                // LRN-16: a two-item menu, from a note (drafts first) or from handwriting (the lasso).
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards") { menu = true }
+                    org.inkstead.app.design.InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.cfn_from_note))
+                                    Text(stringResource(R.string.cfn_from_note_line), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                }
+                            },
+                            onClick = {
+                                menu = false
+                                onFromNote()
+                            },
+                            modifier = Modifier.testTag("studyCardsFromNote"),
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.cfn_from_handwriting)) },
+                            onClick = {
+                                menu = false
+                                onMakeCards()
+                            },
+                            modifier = Modifier.testTag("studyCardsFromHandwriting"),
+                        )
+                    }
+                }
+            }
             if (o.waiting == 0) {
                 StudyAction(stringResource(R.string.study_practice_more), null, "studyPractice") {
                     onStudy(StudySessionRequest("", practiceTitle, practice = true))

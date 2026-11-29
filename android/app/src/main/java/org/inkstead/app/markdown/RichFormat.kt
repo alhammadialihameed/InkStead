@@ -212,7 +212,7 @@ fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, 
 @Composable
 fun NaturalDateChip(date: org.inkstead.app.knowledge.NaturalDate, onApply: () -> Unit) {
     val ink = LocalInkColors.current
-    val locale = java.util.Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val day = runCatching {
         java.time.LocalDate.parse(date.date).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale))
     }.getOrDefault(date.date)

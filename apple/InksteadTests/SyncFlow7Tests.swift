@@ -8,6 +8,12 @@ import XCTest
 /// stops".
 @MainActor
 final class SyncFlow7Tests: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        // These compare English strings, whatever language the simulator or the library was left in.
+        TestLanguage.pinEnglish(for: self)
+    }
+
     // MARK: Choose how to sync
 
     func testWithoutAProviderTheChoiceStartsOnTheSameWiFi() {
@@ -126,5 +132,60 @@ final class SyncFlow7Tests: XCTestCase {
         waiting.lastSyncedMs = Int64((now.timeIntervalSince1970 - 3 * 86400) * 1000)
         let late = SyncStopAlert.fireDate(for: waiting, enabled: true, now: now)!
         XCTAssertEqual(late.timeIntervalSince(now), 60, accuracy: 1, "a day already gone: a minute from now")
+    }
+
+    // MARK: Recovery code: type two parts back (recovery-confirm)
+
+    func testTheCheckAsksForTwoDifferentPartsInOrder() throws {
+        let code = "K7QM-X2PD-9RTV-H4WN-C8LZ-F3JY-M6BS-Q1GE-T5NA-W9KR-P2HU-D7XC"
+        let check = try XCTUnwrap(RecoveryCheck(code: code, pick: { _ in [8, 3] }))
+        XCTAssertEqual(check.count, 12)
+        XCTAssertEqual(check.positions, [3, 8], "asked in the order they appear")
+        XCTAssertFalse(check.isWords, "groups of four are not words")
+        XCTAssertTrue(check.matches(["h4wn", " T5NA "]), "case and spaces around don't matter")
+        XCTAssertFalse(check.matches(["H4WN", "T5NB"]))
+        XCTAssertFalse(check.matches(["H4WN"]))
+    }
+
+    func testWordsAreRecognisedAndAShortCodeIsNotChecked() throws {
+        let words = "harbor violet seven canvas drift lantern meadow copper timber orchid quarry falcon"
+        let check = try XCTUnwrap(RecoveryCheck(code: words, pick: { _ in [0, 11] }))
+        XCTAssertTrue(check.isWords)
+        XCTAssertTrue(check.matches(["Harbor", "falcon"]))
+        XCTAssertNil(RecoveryCheck(code: "ONLY"), "one part: nothing to ask")
+        XCTAssertNil(RecoveryCheck(code: words, pick: { _ in [2, 2] }), "the same part twice is not a check")
+        let random = try XCTUnwrap(RecoveryCheck(code: words))
+        XCTAssertEqual(Set(random.positions).count, 2)
+        XCTAssertEqual(RecoveryCheck.clipboardSeconds, 60, "the copy says the clipboard clears in 1 minute")
+    }
+
+    func testSaveAsFileWritesAOnePagePDF() throws {
+        let url = try XCTUnwrap(RecoveryCodeFile.write("K7QM-X2PD-9RTV-H4WN"))
+        defer { try? FileManager.default.removeItem(at: url) }
+        let data = try Data(contentsOf: url)
+        XCTAssertEqual(data.prefix(5), Data("%PDF-".utf8))
+        XCTAssertEqual(url.pathExtension, "pdf")
+    }
+
+    // MARK: Revoke, turn off, diagnostics, handoff (words as drawn)
+
+    func testRevokeSaysWhatTheDeviceKeepsAndThatFaceIDFollows() {
+        let message = SyncRevokeWords.message("Mac")
+        XCTAssertTrue(message.hasPrefix("Mac keeps the notes it has"))
+        XCTAssertTrue(message.hasSuffix("Revoke asks for Face ID or your passcode first."))
+        XCTAssertTrue(SyncRevokeWords.turnOffMessage.contains("Your other devices keep syncing with each other."))
+    }
+
+    func testDiagnosticsSayWhatWaitsInWords() {
+        XCTAssertEqual(DiagnosticFacts.waiting(0), "Nothing")
+        XCTAssertEqual(DiagnosticFacts.waiting(3), "3 changes")
+        XCTAssertTrue(DiagnosticFacts.noAnswer.hasSuffix("out of reach from this network."))
+    }
+
+    func testTheHandoffLineNamesTheNoteTheDeviceAndWhen() {
+        let now = Date()
+        let handoff = HandoffInfo(path: "Physics/Physics lab.inkj", pageID: nil, deviceName: "Sam's iPad",
+                                  atMs: Int64(now.timeIntervalSince1970 * 1000))
+        XCTAssertEqual(HandoffBanner.detail(handoff, now: now), "Physics lab, on Sam's iPad, just now")
     }
 }

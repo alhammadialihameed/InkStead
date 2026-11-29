@@ -95,7 +95,9 @@ final class ModifierChipView: UIView {
         icon.tintColor = .tintColor
         icon.contentMode = .scaleAspectFit
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-        label.font = .systemFont(ofSize: 15, weight: .semibold)
+        // A fixed-size font ignores adjustsFontForContentSizeCategory: scaled from 15 pt, up to 22 so the chip still
+        // fits its 36 pt height over the finger (DS-4).
+        label.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold), maximumPointSize: 22)
         label.textColor = .label
         label.adjustsFontForContentSizeCategory = true
         let stack = UIStackView(arrangedSubviews: [icon, label])
@@ -463,11 +465,11 @@ struct LiveMathCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(.headline)
-                        Text(explanation).font(.subheadline).foregroundStyle(.secondary)
+                        Text(explanation).font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
                             .fixedSize(horizontal: false, vertical: true)
                         if line.status == "missing", let name = line.missing.first {
                             Text(MathL10n.format("Missing %@ · each page keeps its own names", name))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -499,17 +501,17 @@ struct LiveMathCard: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .environment(\.layoutDirection, .leftToRight)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
                     Text(line.latex).font(.system(.footnote, design: .monospaced))
                         .environment(\.layoutDirection, .leftToRight)
                         .textSelection(.enabled)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10))
                 if !line.uses.isEmpty {
                     Text(MathL10n.format("Uses %@", ListFormatter.localizedString(byJoining: line.uses)))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                 }
                 HStack(spacing: 8) {
                     InkButton(variant: .primary, action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }

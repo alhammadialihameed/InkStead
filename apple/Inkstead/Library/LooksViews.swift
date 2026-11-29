@@ -328,10 +328,8 @@ struct FolderLookSheet: View {
                                         .font(.system(size: 18, weight: .medium))
                                         .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
                                         .frame(width: 44, height: 44)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                                                .fill(selected ? colors.accentContainer : colors.surfaceSunken)
-                                        )
+                                        .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                                                     unselectedFill: colors.surfaceSunken)
                                 }
                                 .accessibilityLabel(Text(verbatim: symbol.title))
                                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -364,7 +362,7 @@ struct FolderLookSheet: View {
                 .font(.system(size: 22))
                 .foregroundStyle(colors.onSurfaceMuted)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(selected ? colors.accentContainer : Color.clear))
+                .inkSelected(selected, in: Circle())
         }
         .accessibilityLabel(Text(verbatim: LK.tr("None")))
         .accessibilityAddTraits(selected ? .isSelected : [])

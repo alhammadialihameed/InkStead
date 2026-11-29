@@ -160,12 +160,13 @@ private fun PickerCard(
     modifier: Modifier,
 ) {
     val ink = LocalInkColors.current
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val today = LocalDate.now()
     var model by remember { mutableStateOf(TaskPickerModel.of(kind, initial)) }
     var month by remember { mutableStateOf(YearMonth.from(model.due ?: today)) }
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val shape = RoundedCornerShape(InkTokens.Radius.l)
     val summary = (model.due?.let { TaskDisplay.due(context, it, today) } ?: stringResource(R.string.kb_no_date)) +
         (model.time?.let { ", " + TaskDates.clock(it) } ?: "")
@@ -175,7 +176,7 @@ private fun PickerCard(
             .shadow(12.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
-            .semantics { paneTitle = context.getString(R.string.kb_task_date) }
+            .semantics { paneTitle = uiResources.getString(R.string.kb_task_date) }
             .testTag("taskPicker"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s1, top = Spacing.s1)) {
@@ -410,7 +411,7 @@ fun priorityColorOf(priority: Int): Color? {
 @Composable
 private fun SmallCaps(text: String) {
     Text(
-        text.uppercase(LocalConfiguration.current.locales[0] ?: Locale.getDefault()),
+        text.uppercase(LocalConfiguration.current.locales[0]),
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.semantics { heading() },

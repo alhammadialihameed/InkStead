@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "study_face_text",
+      "value": "Tekst"
+    },
+    {
+      "name": "study_face_handwriting",
+      "value": "Handschrift"
+    },
+    {
+      "name": "study_write_hint",
+      "value": "Schrijf met de pen of een vinger"
+    },
+    {
+      "name": "study_front_ink",
+      "value": "Voorkant, handschrift"
+    },
+    {
+      "name": "study_back_ink",
+      "value": "Achterkant, handschrift"
+    }
+  ]
+}

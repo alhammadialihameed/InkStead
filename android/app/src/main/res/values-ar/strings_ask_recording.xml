@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- AUD-25: ask during a recording (f5-m12), as Apple #870 and HarmonyOS #886. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="askrec_field">اسأل عمّا قيل</string>
+    <string name="askrec_title">اسأل أثناء التسجيل</string>
+    <string name="askrec_footer_device">من النص المكتوب حتى الآن · على هذا الجهاز</string>
+    <string name="askrec_footer_sent">من النص المكتوب حتى الآن · أُرسل إلى %1$s</string>
+    <string name="askrec_not_found">ليس فيما قيل حتى الآن.</string>
+    <string name="askrec_live_on">النص المباشر مُشغَّل. اسأل مجددًا بعد بضع ثوانٍ.</string>
+    <string name="askrec_turn_on_live">تشغيل النص المباشر</string>
+    <string name="askrec_at">عند %1$s</string>
+    <string name="askrec_ask">اسأل</string>
+    <string name="askrec_close">إغلاق</string>
+    <string name="askrec_send">إرسال</string>
+</resources>

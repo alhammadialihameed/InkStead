@@ -440,7 +440,7 @@ struct BaseValueChip: View {
         Text(verbatim: text)
             .font(.footnote.weight(.medium))
             .foregroundStyle(tone.text)
-            .lineLimit(1)
+            .lineLimit(wrappingAtLargeSizes: 1)
             .padding(.horizontal, 9)
             .frame(minHeight: 24)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tone.fill))
@@ -633,11 +633,11 @@ private struct BaseContent: View {
                 Text(verbatim: folderLine)
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 Text(verbatim: baseName)
                     .font(.reading(.headline, weight: .semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.leading, onClose == nil ? Tokens.Spacing.s2 : 0)
@@ -718,7 +718,7 @@ private struct BaseContent: View {
                 } label: {
                     Label { Text(verbatim: view.name) } icon: { Image(systemName: Self.icon(view.kind)) }
                         .font(.footnote.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                         .foregroundStyle(selected ? colors.accent : colors.onSurface)
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .frame(minHeight: 32)
@@ -797,7 +797,7 @@ private struct BaseContent: View {
         .padding(.horizontal, 9)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityIdentifier("base.groupedBy")
         if model.canEditView {
             InkMenuButton {
@@ -946,7 +946,7 @@ private struct BaseContent: View {
                     Text(verbatim: LibraryPath.lastComponent(model.source))
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 }
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .frame(minHeight: 40)
@@ -984,12 +984,12 @@ private struct BaseContent: View {
             .accessibilityIdentifier("base.filter.remove")
         }
         .font(.footnote)
-        .lineLimit(1)
+        .lineLimit(wrappingAtLargeSizes: 1)
         .padding(.leading, 9)
         .padding(.trailing, 2)
         .frame(minHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: parts.0 + " " + parts.1))
         .accessibilityIdentifier("base.filter.chip")
@@ -1263,7 +1263,7 @@ private struct BaseContent: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: model.noteTitle(row)).font(.reading(.body)).foregroundStyle(colors.onSurface)
                     let rest = row.cells.dropFirst().filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !rest.isEmpty { Text(verbatim: rest).font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(1) }
+                    if !rest.isEmpty { Text(verbatim: rest).font(.caption).foregroundStyle(colors.onSurfaceMuted).lineLimit(wrappingAtLargeSizes: 1) }
                 }
             }
         }
@@ -1346,7 +1346,7 @@ struct BaseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
     }
 }
 

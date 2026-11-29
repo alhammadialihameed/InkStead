@@ -14,7 +14,8 @@ extension Error {
         if let error = self as? InksteadError {
             switch error {
             case .Io(let detail), .Format(let detail), .NewerVersion(let detail),
-                 .NotFound(let detail), .InvalidArgument(let detail):
+                 .NotFound(let detail), .InvalidArgument(let detail), .SecretsMissing(let detail),
+                 .SecretsUnavailable(let detail), .InsecureTransport(let detail):
                 return detail
             case .Locked, .WrongPassword, .WeakPassword:
                 return EncryptionFailure(error).message
@@ -25,5 +26,15 @@ extension Error {
         }
         #endif
         return localizedDescription
+    }
+
+    /// The core refused a plain http:// address outside the person's own
+    /// network (#877). Decided on the error kind, never on its text.
+    var needsHttps: Bool {
+        #if canImport(InksteadCore)
+        if let error = self as? InksteadError, case .InsecureTransport = error { return true }
+        #endif
+        if let error = self as? StubError, case .insecureTransport = error { return true }
+        return false
     }
 }

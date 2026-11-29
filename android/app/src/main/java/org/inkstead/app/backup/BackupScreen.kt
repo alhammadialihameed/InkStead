@@ -170,6 +170,7 @@ private fun NotSetUp(model: BackupModel) {
                 busy = model.connecting,
                 problem = model.connectProblem?.let { problemText(it) },
                 tagPrefix = "backup",
+                needsHttps = model.connectProblem == BackupProblem.NeedsHttps,
             ) { c -> scope.launch { model.connect(c.url, c.user, c.password) } }
         }
     }
@@ -238,7 +239,7 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
                     Text(settings.folderLabel.ifBlank { stringResource(R.string.backup_folder_title) }, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 } else {
                     // Isolated, so an address reads left to right in Arabic too.
-                    Text("⁦${BackupText.serverLine(settings)}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text("\u2066${BackupText.serverLine(settings)}\u2069", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                 }
                 Text(
                     if (settings.lastBackupMs > 0) {
@@ -479,7 +480,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
                     Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
                         Text(dates.format(Date(entry.createdMs)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                         Text(
-                            "⁨${entry.library}⁩ · ${Formatter.formatShortFileSize(context, entry.size)}",
+                            "\u2068${entry.library}\u2069 · ${Formatter.formatShortFileSize(context, entry.size)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
                         )
@@ -590,6 +591,7 @@ private fun problemText(problem: BackupProblem): String = when (problem) {
     is BackupProblem.Message -> problem.text
     BackupProblem.NoPassword -> stringResource(R.string.backup_no_password)
     BackupProblem.WrongPassword -> stringResource(R.string.enc_wrong_password)
+    BackupProblem.NeedsHttps -> stringResource(R.string.wd_use_https)
     BackupProblem.Unknown -> stringResource(R.string.sync_failed_unknown)
 }
 

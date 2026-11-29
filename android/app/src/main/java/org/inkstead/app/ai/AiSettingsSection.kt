@@ -237,6 +237,7 @@ private fun ConnectionGroup(
     save: (EngineConfig) -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val keyId = remember(config.baseUrl, config.name) { runCatching { service.keyId(config) }.getOrDefault("") }
@@ -293,7 +294,7 @@ private fun ConnectionGroup(
                         result = withContext(Dispatchers.IO) {
                             runCatching { service.testConnection(config, k) }
                         }.fold(
-                            { true to context.getString(R.string.ai_engine_answered, it) },
+                            { true to uiResources.getString(R.string.ai_engine_answered, it) },
                             { false to aiFailureText(context, it) },
                         )
                         testing = false

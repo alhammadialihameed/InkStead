@@ -108,6 +108,11 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.WebNoteChangesSheet
+import org.inkstead.app.document.WebNoteRefreshBar
+import org.inkstead.app.document.WebNoteSaver
+import org.inkstead.app.document.WebNoteText
+import org.inkstead.app.document.WebRefreshResult
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.graph.GraphDialog
 import org.inkstead.app.graph.GraphFollow
@@ -139,6 +144,12 @@ import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
+import org.inkstead.app.selection.DeviceTranslator
+import org.inkstead.app.selection.SelectionText
+import org.inkstead.app.selection.SelectionToolCall
+import org.inkstead.app.selection.SelectionToolsHost
+import org.inkstead.app.selection.rememberSelectionMenuLabels
+import org.inkstead.app.selection.selectionTools
 import org.inkstead.app.slides.SlidesPdf
 import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
@@ -183,11 +194,12 @@ fun MarkdownEditorScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val opened = remember(path) {
         runCatching {
-            repository.openNote(path) { scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_note_save_failed)) } }
+            repository.openNote(path) { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } }
         }.getOrNull()
     }
     if (opened == null) {
@@ -205,7 +217,7 @@ fun MarkdownEditorScreen(
             // Closing the note saves a version when it changed (ORG-12).
             HistoryBridge.checkpointLater(repository.library, session.path)
             // "Untitled" becomes the first heading once the note has one.
-            repository.nameFromHeading(session.path, context.getString(R.string.new_note_name))
+            repository.nameFromHeading(session.path, uiResources.getString(R.string.new_note_name))
         }
     }
     LaunchedEffect(session) {
@@ -237,6 +249,8 @@ private fun NoteEditor(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -270,6 +284,9 @@ private fun NoteEditor(
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
     var outlineOpen by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
+    // AUD-23: the note's views, and whether the Copy to notes toast's Undo still applies (until the next edit).
+    var viewsOpen by remember { mutableStateOf(false) }
+    var copyUndoOpen by remember { mutableStateOf(false) }
     // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
     var infoTab by remember { mutableStateOf(InfoTab.Info) }
     var graphFullScreen by remember { mutableStateOf(false) }
@@ -457,6 +474,11 @@ private fun NoteEditor(
 
     fun onValueChange(new: TextFieldValue) {
         var next = new
+        if (new.text != value.text && copyUndoOpen) {
+            // AUD-23: the copy's Undo goes at the next edit.
+            copyUndoOpen = false
+            snackbar.currentSnackbarData?.dismiss()
+        }
         if (new.text != value.text) {
             val change = MarkdownEditing.diff(value.text, new.text)
             // M9 (Ali 2026-11-26): "/" at the start of a line opens Insert, in the Advanced editor; the "/" isn't kept.
@@ -479,6 +501,46 @@ private fun NoteEditor(
         value = next
     }
 
+    // UI-28: Look up, Translate and Search the web in the text's menu; a translation may replace the selection, which
+    // is the person's own text. Search the web asks first.
+    var selectionTool by remember { mutableStateOf<SelectionToolCall?>(null) }
+    val toolLabels = rememberSelectionMenuLabels()
+    val toolsMenu = Modifier.selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
+        val at = value
+        selectionTool = SelectionToolCall(kind, text) { translated -> onValueChange(SelectionText.replaced(at, translated)) }
+    }
+
+    // DOC-16 (f4-m12 "Web page as a note"): "Refresh from the web" on a note saved from a web page; the page is
+    // fetched again only on that tap and compared before anything changes.
+    var refreshingWeb by remember { mutableStateOf(false) }
+    var webRefresh by remember { mutableStateOf<WebRefreshResult?>(null) }
+    fun refreshFromWeb() {
+        if (refreshingWeb) return
+        refreshingWeb = true
+        val saved = value.text
+        scope.launch {
+            val result = runCatching { WebNoteSaver.merged(repository, path) }
+            refreshingWeb = false
+            result.onSuccess { merged ->
+                if (merged.paragraphsDiffer == 0 || merged.text == saved) {
+                    snackbar.showSnackbar(uiResources.getString(R.string.web_not_changed))
+                } else {
+                    webRefresh = merged
+                }
+            }.onFailure { e ->
+                val offline = WebNoteText.failure(e.message.orEmpty()) == WebNoteText.Failure.Offline
+                snackbar.showSnackbar(uiResources.getString(if (offline) R.string.web_offline_refresh else R.string.toast_action_failed))
+            }
+        }
+    }
+
+    /** "Update the note": the core's merge, part by part, one undo step; the old text stays as a version. */
+    fun applyWebUpdate(merged: String) {
+        if (!session.setTextInParts(merged)) return
+        val t = session.text
+        value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
+    }
+
     /**
      * Rename (Ali 2026-11-26, M11): the links to the note follow its name; the toast says how many, from the note's
      * backlinks, with Undo, which puts the old name back (and the links with it). The question before it waits for
@@ -494,11 +556,11 @@ private fun NoteEditor(
                     repository.changed()
                     val notes = refs.map { it.sourcePath }.distinct().size
                     val text = if (refs.isEmpty()) {
-                        context.getString(R.string.md_renamed)
+                        uiResources.getString(R.string.md_renamed)
                     } else {
                         context.resources.getQuantityString(R.plurals.md_renamed_links, refs.size, refs.size, notes)
                     }
-                    NoteNotices.post(Notice(item.path, text, context.getString(R.string.undo)) {
+                    NoteNotices.post(Notice(item.path, text, uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { renameItem(item.path, oldName) } }.onSuccess { back ->
                             repository.changed()
                             navigation.onOpenPath(back.path, null)
@@ -506,7 +568,7 @@ private fun NoteEditor(
                     })
                     navigation.onOpenPath(item.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -518,8 +580,8 @@ private fun NoteEditor(
             runCatching { repository.io { moveItem(path, target) } }
                 .onSuccess { item ->
                     repository.changed()
-                    val place = if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
-                    NoteNotices.post(Notice(item.path, context.getString(R.string.toast_moved_to, isolate(title), isolate(place)), context.getString(R.string.undo)) {
+                    val place = if (target.isEmpty()) uiResources.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
+                    NoteNotices.post(Notice(item.path, uiResources.getString(R.string.toast_moved_to, isolate(title), isolate(place)), uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { moveItem(item.path, from) } }.onSuccess { back ->
                             repository.changed()
                             navigation.onOpenPath(back.path, null)
@@ -527,7 +589,7 @@ private fun NoteEditor(
                     })
                     navigation.onOpenPath(item.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -538,13 +600,13 @@ private fun NoteEditor(
             runCatching { repository.io { trashItem(path) } }
                 .onSuccess { entry ->
                     repository.changed()
-                    AppNotices.post(Notice(path, context.getString(R.string.toast_moved_to_trash, isolate(title)), context.getString(R.string.undo)) {
+                    AppNotices.post(Notice(path, uiResources.getString(R.string.toast_moved_to_trash, isolate(title)), uiResources.getString(R.string.undo)) {
                         runCatching { repository.io { restoreTrash(entry.id) } }
                         repository.changed()
                     })
                     navigation.onBack()
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -606,7 +668,7 @@ private fun NoteEditor(
                     repository.changed()
                     navigation.onOpenPath(it.path, null)
                 }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -654,13 +716,18 @@ private fun NoteEditor(
                         other.save()
                     }
                 }
-            }.onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+            }.onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
             repository.changed()
         }
     }
 
+    // #873: the note's side panel (Listen, Make cards from this note): beside the text on a tablet (sharing the place
+    // with Note info), a sheet on a phone.
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
     BackHandler {
         when {
+            viewsOpen -> viewsOpen = false
+            noteSide != null -> noteSide = null
             infoOpen -> infoOpen = false
             outlineOpen -> outlineOpen = false
             else -> navigation.onBack()
@@ -696,6 +763,77 @@ private fun NoteEditor(
 
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+    // AUD-23 (provisional, not on a board: as the notebook has them): the note's views beside the text on a tablet,
+    // a sheet on a phone. Note info and the views share the place beside the text: opening one closes the other.
+    val noteViews = remember(aiSheets, path) { aiSheets.service?.let { org.inkstead.app.ai.NoteViewsState(it, repository.library, path) } }
+
+    /** Copy to notes appended the view as a callout, one undo step in the note: the editor takes the text. */
+    fun viewCopied(done: org.inkstead.app.ai.CopiedView) {
+        if (session.takeCoreEdit()) {
+            val t = session.text
+            value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
+        }
+        copyUndoOpen = true
+        scope.launch {
+            val r = snackbar.showSnackbar(
+                uiResources.getString(R.string.ai_views_copied_note, done.viewName),
+                actionLabel = uiResources.getString(R.string.undo),
+                duration = androidx.compose.material3.SnackbarDuration.Long,
+            )
+            // The toast's Undo is the note's own: it goes at the next edit, so it only ever takes back the copy.
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed && copyUndoOpen) undo()
+            copyUndoOpen = false
+        }
+    }
+
+    /** A source in another note opens it; one in this note is here already. */
+    fun openViewSource(sourcePath: String) {
+        if (sourcePath.isEmpty() || sourcePath == path) return
+        session.saveNow()
+        viewsOpen = false
+        navigation.onOpenPath(sourcePath, null)
+    }
+    fun openSide(side: org.inkstead.app.study.NoteSide) {
+        infoOpen = false
+        viewsOpen = false
+        noteSide = side
+    }
+
+    /** Listen to this note (AUD-26); a recording of it is kept next to the note. */
+    fun listenToNote() {
+        val service = aiSheets.service ?: return
+        session.saveNow()
+        openSide(
+            org.inkstead.app.study.NoteSide.Listen(
+                org.inkstead.app.listen.ListenModel(
+                    context = context,
+                    service = service,
+                    audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(repository.library) }.getOrNull(),
+                    path = path,
+                    title = title,
+                    notebookId = null,
+                    conversationOn = runCatching {
+                        service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
+                            service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+                    }.getOrDefault(false),
+                    key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize))) }.getOrNull() },
+                ),
+            ),
+        )
+    }
+
+    /** "Make cards from this note" (LRN-16): the deck named like its folder, the drafts made at once. */
+    fun makeCardsFromThisNote(view: org.inkstead.app.ai.SavedView? = null) {
+        val service = aiSheets.service ?: return
+        session.saveNow()
+        scope.launch {
+            // From a note view (LRN-16): the view's file is the source; the deck still follows the note's folder.
+            val item = view?.let { org.inkstead.app.study.CardDraftText.viewItem(it.path, it.name) }
+                ?: runCatching { repository.io { item(path) } }.getOrNull() ?: return@launch
+            val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
+            openSide(org.inkstead.app.study.NoteSide.Cards(org.inkstead.app.study.CardsFromNoteModel(service, repository, org.inkstead.app.study.cardDecks(repository), key, note = item, startAtOnce = true)))
+        }
+    }
 
     val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
@@ -733,7 +871,7 @@ private fun NoteEditor(
                 }.getOrNull()
             }
             if (embed == null) {
-                snackbar.showSnackbar(context.getString(R.string.toast_action_failed))
+                snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed))
             } else {
                 repository.changed()
                 val c = current()
@@ -755,7 +893,7 @@ private fun NoteEditor(
     fun cycleStatus(current: String) {
         val next = BaseLook.nextStatus(current)
         setProperty("status", next)
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_toast, next)) }
+        scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.f3_status_toast, next)) }
     }
 
     /** "Edit as YAML": the source view, at the front matter. */
@@ -791,7 +929,11 @@ private fun NoteEditor(
                 infoOpen = infoOpen,
                 onBack = navigation.onBack,
                 onOutline = { outlineOpen = !outlineOpen },
-                onInfo = { infoOpen = !infoOpen },
+                onInfo = {
+                    infoOpen = !infoOpen
+                    if (infoOpen) viewsOpen = false
+                    if (infoOpen) noteSide = null
+                },
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
@@ -817,11 +959,41 @@ private fun NoteEditor(
                     }
                 },
                 extra = {
+                    // AUD-23: Views, as in the notebook's title bar, while AI and its Note views switch are on.
+                    if (noteViews != null && aiSheets.showsNoteViews) {
+                        org.inkstead.app.ai.ViewsBarButton(viewsOpen, phoneBar) {
+                            viewsOpen = !viewsOpen
+                            if (viewsOpen) {
+                                session.saveNow()
+                                infoOpen = false
+                                noteSide = null
+                            }
+                        }
+                    }
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
                         // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
-                        aiItems = { close -> org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close) },
+                        aiItems = { close ->
+                            org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close)
+                            // #873: Listen (not an AI feature) and Make cards from this note (AI and its card switch on).
+                            if (aiSheets.service != null) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.listen_title)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null) },
+                                    onClick = { close(); listenToNote() },
+                                    modifier = Modifier.testTag("noteListen"),
+                                )
+                            }
+                            if (aiSheets.makesCards) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cfn_from_this_note)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lasso), contentDescription = null) },
+                                    onClick = { close(); makeCardsFromThisNote() },
+                                    modifier = Modifier.testTag("noteCardsFromNote"),
+                                )
+                            }
+                        },
                         onHistory = {
                             session.saveNow()
                             showsHistory = true
@@ -929,7 +1101,7 @@ private fun NoteEditor(
                                     val start = minOf(value.selection.start, value.selection.end)
                                     val end = maxOf(value.selection.start, value.selection.end)
                                     apply(TextEdit(t.substring(0, start) + insert + t.substring(end), start + insert.length, start + insert.length))
-                                }) { scope.launch { snackbar.showSnackbar(context.getString(R.string.ws_drop_failed)) } }
+                                }) { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.ws_drop_failed)) } }
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
@@ -959,7 +1131,8 @@ private fun NoteEditor(
                                         modifier = Modifier
                                             .widthIn(max = 720.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                            .then(toolsMenu),
                                     )
                                 }
                             } else {
@@ -1000,7 +1173,19 @@ private fun NoteEditor(
                                     .fillMaxWidth()
                                     .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
                                     .focusRequester(focus)
+                                    .then(toolsMenu)
                                     .testTag("noteText"),
+                                )
+                            }
+                            // DOC-16: under a note saved from the web, Refresh from the web and how it was kept.
+                            if (WebNoteText.isWebNote(value.text)) {
+                                WebNoteRefreshBar(
+                                    refreshing = refreshingWeb,
+                                    onRefresh = ::refreshFromWeb,
+                                    modifier = Modifier
+                                        .widthIn(max = 720.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
                                 )
                             }
                         }
@@ -1094,6 +1279,23 @@ private fun NoteEditor(
                         )
                     }
                 }
+                if (wide && viewsOpen && noteViews != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.ai.NoteViewsPanel(
+                        noteViews,
+                        sheet = false,
+                        onClose = { viewsOpen = false },
+                        modifier = Modifier.width(380.dp).fillMaxHeight(),
+                        onCopied = ::viewCopied,
+                        onOpenSource = { ref -> openViewSource(ref.path) },
+                        show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+                        onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
+                    )
+                }
+                noteSide?.takeIf { wide }?.let { side ->
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight()) {
@@ -1121,6 +1323,19 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+        SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
+        webRefresh?.let { refresh ->
+            WebNoteChangesSheet(
+                savedOn = WebNoteText.saved(value.text),
+                refresh = refresh,
+                onKeep = { webRefresh = null },
+                onUpdate = {
+                    // Merged by the core; the old text stays in version history.
+                    applyWebUpdate(refresh.text)
+                    webRefresh = null
+                },
+            )
+        }
 
         if (showsHistory) {
             VersionHistoryDialog(
@@ -1132,11 +1347,11 @@ private fun NoteEditor(
                     val text = session.reload()
                     value = TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length)))
                     refreshHistory()
-                    val moment = versionMoment(version.timeMs, context.resources.configuration.locales[0])
+                    val moment = versionMoment(version.timeMs, uiLocale)
                     scope.launch {
                         val result = snackbar.showSnackbar(
-                            context.getString(R.string.history_restored_toast, moment),
-                            actionLabel = context.getString(R.string.undo),
+                            uiResources.getString(R.string.history_restored_toast, moment),
+                            actionLabel = uiResources.getString(R.string.undo),
                         )
                         if (result == SnackbarResult.ActionPerformed) undo()
                     }
@@ -1205,6 +1420,20 @@ private fun NoteEditor(
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
                 OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
+        }
+        if (!wide && viewsOpen && noteViews != null) {
+            org.inkstead.app.ai.NoteViewsPanel(
+                noteViews,
+                sheet = true,
+                onClose = { viewsOpen = false },
+                onCopied = ::viewCopied,
+                onOpenSource = { ref -> openViewSource(ref.path) },
+                show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+                onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
+            )
+        }
+        noteSide?.takeIf { !wide }?.let { side ->
+            org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
         }
         if (!wide && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).

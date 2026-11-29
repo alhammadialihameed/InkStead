@@ -260,6 +260,16 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                     modifier = Modifier.testTag("new-Scan"),
                 )
             }
+            // DOC-16 (f4-m12 "Save a web page"): New › Web page asks how to keep it.
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.web_new_page)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_globe), contentDescription = null) },
+                onClick = {
+                    menu = false
+                    org.inkstead.app.document.WebPageAsk.open()
+                },
+                modifier = Modifier.testTag("new-WebPage"),
+            )
             org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { menu = false }
             org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
                 menu = false

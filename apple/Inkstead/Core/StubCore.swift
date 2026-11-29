@@ -20,11 +20,15 @@ func locked<T>(_ body: () throws -> T) rethrows -> T {
 enum StubError: LocalizedError {
     case notFound(String)
     case invalid(String)
+    /// As the core's InsecureTransport: plain http:// to a server outside
+    /// the person's own network (#877).
+    case insecureTransport
 
     var errorDescription: String? {
         switch self {
         case .notFound(let what): "Not found: \(what)"
         case .invalid(let what): "Invalid: \(what)"
+        case .insecureTransport: "Use an https:// address. Plain http:// works only for a server on your own network."
         }
     }
 }

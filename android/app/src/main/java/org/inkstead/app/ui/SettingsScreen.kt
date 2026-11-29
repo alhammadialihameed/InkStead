@@ -262,6 +262,7 @@ private fun GroupPage(
             // copy of the settings (the canvas settings) read them anew.
             var restored by remember { mutableStateOf(0) }
             val context = LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             key(restored) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalSettingsPages provides { p: SettingsPage -> page = p }) {
                 GroupContent(group, settings, coreVersion, links, ::mark) {
@@ -269,7 +270,7 @@ private fun GroupPage(
                         restored++
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.settings_restored, context.getString(group.title)),
+                            uiResources.getString(R.string.settings_restored, uiResources.getString(group.title)),
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -369,7 +370,7 @@ private fun GroupContent(
                         stringResource(R.string.location_title),
                         links.location,
                         "settingsLocation",
-                        detail = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                        detail = location?.name?.let { "\u2068$it\u2069" } ?: stringResource(R.string.location_on_device),
                         scope = SettingScope.ThisDevice,
                     )
                 }
@@ -445,6 +446,14 @@ private fun GroupContent(
                     "darkPages",
                     detail = stringResource(R.string.settings_ink_colors_hint),
                     scope = SettingScope.ThisDevice,
+                )
+            }
+            // UI-27 (f8-m12): the fonts this library keeps, the catalog and "Download over mobile data".
+            org.inkstead.app.editor.LocalInkRepository.current?.takeIf { it.core.isNative }?.let { repo ->
+                org.inkstead.app.fonts.FontsInLibrarySection(
+                    repo.library,
+                    header = { SettingsSectionHeader(it) },
+                    card = { content -> Card { content() } },
                 )
             }
             // M9: eye comfort and e-ink mode; flow 8: Text size, on top of the system's font size.
@@ -912,6 +921,7 @@ private tailrec fun android.content.Context.findFragmentActivity(): androidx.fra
 private fun WelcomeNotebookRow() {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val repository = org.inkstead.app.editor.LocalInkRepository.current
     val scope = rememberCoroutineScope()
     val enabled = repository?.core?.isNative == true
@@ -938,7 +948,7 @@ private fun WelcomeNotebookRow() {
                     busy = false
                     added.onSuccess { item ->
                         repo.changed()
-                        android.widget.Toast.makeText(context, context.getString(R.string.settings_welcome_notebook_added, item.name), android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, uiResources.getString(R.string.settings_welcome_notebook_added, item.name), android.widget.Toast.LENGTH_SHORT).show()
                     }.onFailure {
                         toast(context, R.string.settings_welcome_notebook_failed)
                     }

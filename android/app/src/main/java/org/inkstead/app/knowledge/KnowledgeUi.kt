@@ -171,4 +171,4 @@ fun KbNotice(text: String, modifier: Modifier = Modifier, warning: Boolean = fal
 }
 
 /** Wraps text in a first-strong isolate so names in another script do not flip the line. */
-fun isolate(s: String): String = "⁨$s⁩"
+fun isolate(s: String): String = "\u2068$s\u2069"

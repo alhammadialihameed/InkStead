@@ -2,6 +2,9 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -100,6 +103,8 @@ fun ToolTray(
     fingerDrawing: Pair<Boolean, () -> Unit>? = null,
     /** More tools at the end of the tools (flow 2 `e2-moretools`): the ⋯ button and its panel. */
     moreTools: (@Composable () -> Unit)? = null,
+    /** Told which tools of the row did not fit and are in More tools instead (a narrow window; [TrayNarrowMode]). */
+    onOverflow: (List<EditorTool>) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -149,24 +154,23 @@ fun ToolTray(
             }
             return@Surface
         }
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
-            modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
-        ) {
-            trayTools(tools, state.tool).forEach { tool ->
-                val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-                ToolButton(
-                    tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                    modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
-                )
-            }
+        val rowTools = trayTools(tools, state.tool)
+        val toolButton: @Composable (EditorTool) -> Unit = { tool ->
+            val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
+            ToolButton(
+                tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
+            )
+        }
+        // Everything after the tools: the extra objects, More tools on a phone, the colors and Draw with finger.
+        val tail: @Composable () -> Unit = {
             extra?.invoke()
             // A phone's floating tray has no room for More tools after the colors; it keeps its place after the tools.
             if (compact) moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // 48 dp swatches carry their own gap (M3 sizes, 4.1).
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .height(86.dp)
                     .padding(start = 4.dp),
@@ -186,6 +190,78 @@ fun ToolTray(
                     Box(Modifier.size(width = 1.dp, height = 28.dp).background(ink.outline))
                     BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
                 }
+            }
+        }
+        val ends = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp)
+        if (TrayNarrowMode.current == TrayNarrowMode.More && moreTools != null) {
+            // Phase 5 (M3 sizes): every control keeps 48 dp; the last tools that don't fit move into More tools.
+            TrayFitRow(rowTools, onOverflow, ends, toolButton, tail)
+        } else {
+            LaunchedEffect(Unit) { onOverflow(emptyList()) }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                // `scroll`: the row scrolls sideways when it doesn't fit.
+                modifier = ends.horizontalScroll(rememberScrollState()),
+            ) {
+                rowTools.forEach { toolButton(it) }
+                tail()
+            }
+        }
+    }
+}
+
+/**
+ * How the tray's row fits a window too narrow for it (Ali's open question, 28 Nov, as on Apple). `More`: the last tools
+ * move into More tools until the row fits (HIG and Material toolbars). `Scroll`: the row scrolls sideways. Debug and
+ * performance builds pick one with the launch extra `tray.narrowMode` (more or scroll); every other build uses More.
+ */
+enum class TrayNarrowMode {
+    More,
+    Scroll,
+    ;
+
+    companion object {
+        @Volatile
+        var current: TrayNarrowMode = More
+    }
+}
+
+/**
+ * The tray's row with every control at its full size: [tail] (colors, More tools, Draw with finger) is measured first,
+ * then as many of [tools] as fit before it, each in its 48 dp slot. The rest go to [onOverflow], for More tools.
+ */
+@Composable
+private fun TrayFitRow(
+    tools: List<EditorTool>,
+    onOverflow: (List<EditorTool>) -> Unit,
+    modifier: Modifier,
+    button: @Composable (EditorTool) -> Unit,
+    tail: @Composable () -> Unit,
+) {
+    val report by rememberUpdatedState(onOverflow)
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
+        val free = androidx.compose.ui.unit.Constraints(maxHeight = constraints.maxHeight)
+        val tailParts = subcompose("tail") { tail() }.map { it.measure(free) }
+        val tailWidth = tailParts.sumOf { it.width }
+        val slot = InkTokens.Size.hitTarget.roundToPx()
+        var shown = tools.size
+        while (shown > 0 && shown * slot + tailWidth > constraints.maxWidth) shown--
+        report(tools.drop(shown))
+        val toolParts = subcompose("tools-$shown") { tools.take(shown).forEach { button(it) } }.map { it.measure(free) }
+        val height = maxOf(toolParts.maxOfOrNull { it.height } ?: 0, tailParts.maxOfOrNull { it.height } ?: 0)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        val width = (toolParts.sumOf { it.width } + tailWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(width, height) {
+            var x = 0
+            for (p in toolParts) {
+                p.placeRelative(x, height - p.height)
+                x += p.width
+            }
+            // Bottom-aligned, as the row was; the colors' own row is the tray's full height.
+            for (p in tailParts) {
+                p.placeRelative(x, height - p.height)
+                x += p.width
             }
         }
     }
@@ -305,19 +381,16 @@ private fun ToolButton(
                 }
             }
         } else {
-            Box(
-                modifier = modifier
-                    .width(34.dp)
-                    .height(78.dp)
-                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    .then(touch),
-            ) {
-                Canvas(
-                    Modifier
-                        .offset(y = rise)
-                        .size(width = 34.dp, height = 100.dp),
-                ) {
-                    scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
+            // Phase 5 (M3 sizes, 4.2): a 48 dp wide slot takes the tap; the pen stays 34 dp wide inside it.
+            Box(contentAlignment = Alignment.BottomCenter, modifier = modifier.width(InkTokens.Size.hitTarget).height(78.dp).then(touch)) {
+                Box(Modifier.width(34.dp).height(78.dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))) {
+                    Canvas(
+                        Modifier
+                            .offset(y = rise)
+                            .size(width = 34.dp, height = 100.dp),
+                    ) {
+                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
+                    }
                 }
             }
         }
@@ -373,7 +446,8 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(size + 8.dp)
+            // Phase 5 (M3 sizes, 4.1): a 48 dp touch box; the dot keeps its size.
+            .size(maxOf(size + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
@@ -400,7 +474,7 @@ internal fun MoreColorsButton(onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(InkTokens.Size.swatch + 8.dp)
+            .size(maxOf(InkTokens.Size.swatch + 8.dp, InkTokens.Size.hitTarget))
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {

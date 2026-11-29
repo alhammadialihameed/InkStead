@@ -31,10 +31,10 @@ class StretchFrame(context: Context, val ink: InkSurfaceView) : FrameLayout(cont
     private fun pull(dx: Float, dy: Float, x: Float, y: Float) {
         if (width == 0 || height == 0) return
         // Pulling down at the top: the page would move down, past its first edge.
-        if (dy > 0) top.onPullDistance(dy / height, x / width)
-        if (dy < 0) bottom.onPullDistance(-dy / height, 1f - x / width)
-        if (dx > 0) left.onPullDistance(dx / width, 1f - y / height)
-        if (dx < 0) right.onPullDistance(-dx / width, y / height)
+        if (dy > 0) top.pullBy(dy / height, x / width)
+        if (dy < 0) bottom.pullBy(-dy / height, 1f - x / width)
+        if (dx > 0) left.pullBy(dx / width, 1f - y / height)
+        if (dx < 0) right.pullBy(-dx / width, y / height)
         postInvalidateOnAnimation()
     }
 
@@ -94,5 +94,10 @@ class StretchFrame(context: Context, val ink: InkSurfaceView) : FrameLayout(cont
         bottom.setSize(w, h)
         left.setSize(h, w)
         right.setSize(h, w)
+    }
+
+    /** onPullDistance from Android 12; onPull, its older form, on Android 10 and 11. */
+    private fun android.widget.EdgeEffect.pullBy(delta: Float, displacement: Float) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) onPullDistance(delta, displacement) else onPull(delta, displacement)
     }
 }

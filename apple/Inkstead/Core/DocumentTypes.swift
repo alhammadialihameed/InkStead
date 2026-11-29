@@ -168,6 +168,17 @@ struct WebNoteResult: Equatable {
     var missingPictures: UInt32
 }
 
+/// "Update the note" (DOC-16): the note's text with the page's changes
+/// merged in, to apply with `NoteBackend.setTextInParts`.
+struct WebNoteMerge: Equatable {
+    var text: String
+    /// "N paragraphs differ": paragraphs the page changed, added or dropped.
+    var paragraphsDiffer: Int
+    /// The paragraphs that differ, in the note's order, as "− old / + new" rows; at most 100 (the core's limit),
+    /// so `paragraphsDiffer` can be larger.
+    var changes: [WebNoteText.Change] = []
+}
+
 // MARK: - Backends
 
 /// The library side of documents. The core library and the stub conform to it
@@ -181,8 +192,10 @@ protocol DocumentLibrary: AnyObject {
     /// Blocking. Fails with `no-readable-part` (offer "Save as PDF") or
     /// `network:` (keep the link with `queueWebPage`).
     func saveWebNote(url: String, into parent: String) throws -> WebNoteResult
-    /// "Refresh from the web": the note's new text, compared before replacing.
-    func refreshWebNote(_ path: String) throws -> String
+    /// "Update the note": fetches the page again and merges only the
+    /// paragraphs it changed into the note's text, keeping highlights and the
+    /// person's own writing. Blocking. The note is not changed here.
+    func mergeWebNote(_ path: String) throws -> WebNoteMerge
     /// No network: keeps the link to save later (device data).
     func queueWebPage(url: String, into parent: String) throws
     /// Back online: saves the waiting links.

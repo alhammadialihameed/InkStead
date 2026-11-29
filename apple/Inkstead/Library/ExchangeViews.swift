@@ -50,7 +50,9 @@ final class ExchangeController {
         picking = kind
     }
 
-    func export(_ path: String, as format: ExportFormat, store: LibraryStore) {
+    /// `withHistory`: each note's history goes along (Settings › Backup and
+    /// export › Export the whole library, flow 8).
+    func export(_ path: String, as format: ExportFormat, withHistory: Bool = false, store: LibraryStore) {
         guard let backend = store.backend as? ExchangeBackend, busy == nil else { return }
         busy = "Exporting…"
         let token = UUID()
@@ -61,7 +63,7 @@ final class ExchangeController {
                     let dir = FileManager.default.temporaryDirectory
                         .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let files = try backend.export(path, as: format, to: dir.path(percentEncoded: false), dpi: 300, withHistory: false)
+                    let files = try backend.export(path, as: format, to: dir.path(percentEncoded: false), dpi: 300, withHistory: withHistory)
                     return .success(files.map { URL(fileURLWithPath: $0) })
                 } catch {
                     return .failure(error)

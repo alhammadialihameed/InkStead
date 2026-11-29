@@ -85,6 +85,7 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
     val arrival = ArrivedReminder.current ?: return
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var state by remember(arrival) { mutableStateOf<String?>(null) }
     var laterOpen by remember { mutableStateOf(false) }
@@ -128,7 +129,7 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
             BarAction(doneText, R.drawable.ic_check, filled = true, tag = "arrivedDone") {
                 scope.launch {
                     val ok = Reminders.done(context, arrival.task)
-                    state = context.getString(if (ok) R.string.kb_checked_off else R.string.kb_action_failed)
+                    state = uiResources.getString(if (ok) R.string.kb_checked_off else R.string.kb_action_failed)
                 }
             }
             Box {
@@ -140,7 +141,7 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
                             laterOpen = false
                             scope.launch {
                                 Reminders.snooze(context, arrival.task, later)
-                                state = context.getString(R.string.kb_reminder_moved, TaskDisplay.laterLabel(context, later))
+                                state = uiResources.getString(R.string.kb_reminder_moved, TaskDisplay.laterLabel(context, later))
                             }
                         })
                     }
@@ -161,7 +162,7 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
                 scope.launch {
                     val at = day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     Reminders.snoozeAt(context, arrival.task, at)
-                    state = context.getString(
+                    state = uiResources.getString(
                         R.string.kb_reminder_moved,
                         java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
                             .format(day.atTime(9, 0)),
@@ -224,7 +225,7 @@ private fun BarAction(text: String, icon: Int, filled: Boolean, tag: String, onC
 private fun PickDateDialog(onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     val ink = LocalInkColors.current
     val today = remember { LocalDate.now() }
-    val locale = java.util.Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     var month by remember { mutableStateOf(java.time.YearMonth.from(today)) }
     var picked by remember { mutableStateOf<LocalDate?>(null) }
     org.inkstead.app.design.InkAlertDialog(

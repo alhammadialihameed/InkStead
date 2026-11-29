@@ -216,6 +216,7 @@ private fun SectionTitle(text: String) {
 fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var shared by remember { mutableStateOf<List<SharedLibrary>?>(null) }
@@ -235,7 +236,7 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
                 if (path == repository.ownLibraryPath) repository.openOwnLibrary() else repository.openExisting(path)
             }
                 .onSuccess { onLibraryChanged() }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.collab_switch_failed)) }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.collab_switch_failed)) }
             opening = null
         }
     }
@@ -281,7 +282,7 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
                                     val done = runCatching { withContext(Dispatchers.IO) { service?.addLibraryMount("", lib.id, lib.name) } }
                                     repository.changed()
                                     snackbar.showSnackbar(
-                                        done.fold({ context.getString(R.string.collab_mount_added, lib.name) }, { collabError(context, it) }),
+                                        done.fold({ uiResources.getString(R.string.collab_mount_added, lib.name) }, { collabError(context, it) }),
                                     )
                                 }
                             },
@@ -342,6 +343,7 @@ private sealed interface JoinStep {
 fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: String, onBack: () -> Unit, onJoined: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val service = rememberCollabService(repository)
@@ -380,7 +382,7 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
     fun start() {
         val l = link.trim()
         if (runCatching { actions.support.parseInviteLink(l) }.getOrNull() == null) {
-            error = context.getString(R.string.collab_not_invite)
+            error = uiResources.getString(R.string.collab_not_invite)
             return
         }
         error = null
@@ -410,7 +412,7 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                 .getOrElse { e ->
                     step = JoinStep.Form
                     withContext(Dispatchers.IO) { dropIfEmpty(w.dir) }
-                    error = context.getString(R.string.collab_join_failed, SyncErrors.clean(e.message) ?: "")
+                    error = uiResources.getString(R.string.collab_join_failed, SyncErrors.clean(e.message) ?: "")
                     return@LaunchedEffect
                 }
             if (lib != null) {

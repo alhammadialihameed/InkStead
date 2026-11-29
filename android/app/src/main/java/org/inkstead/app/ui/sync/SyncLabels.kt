@@ -60,9 +60,13 @@ fun syncDetail(status: SyncStatus, nowMs: Long): String = when (SyncText.line(st
     SyncText.Line.UpToDate -> stringResource(R.string.sync_line_up_to_date_detail, relativeTime(status.lastSyncedMs, nowMs))
     SyncText.Line.Syncing -> pluralStringResource(R.plurals.sync_changes_sending, status.pending, status.pending)
     SyncText.Line.Connecting -> stringResource(R.string.sync_line_connecting_detail, connectingTarget(status))
-    SyncText.Line.Offline -> stringResource(R.string.sync_line_offline_detail)
+    SyncText.Line.Offline -> stringResource(if (status.secretsUnavailable) R.string.sync_keys_locked else R.string.sync_line_offline_detail)
     SyncText.Line.OfflineWaiting -> pluralStringResource(R.plurals.sync_changes_waiting, status.pending, status.pending)
-    SyncText.Line.Attention -> status.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sync_line_attention_detail)
+    SyncText.Line.Attention -> if (status.secretsMissing) {
+        stringResource(R.string.sync_keys_missing_title)
+    } else {
+        status.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sync_line_attention_detail)
+    }
 }
 
 @Composable

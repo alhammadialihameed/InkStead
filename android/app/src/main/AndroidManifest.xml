@@ -45,6 +45,8 @@
     <application
         android:name=".InksteadApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
@@ -100,6 +102,28 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!--
+          ORG-20 on Android 16 and later: App Functions for Gemini and other system agents. KSP generates
+          NotesAppFunctionService from assistant/BaseNotesAppFunctionService and its schema in assets.
+        -->
+        <service
+            android:name=".assistant.NotesAppFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            android:exported="true"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="notes_app_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+        <property
+            android:name="android.app.appfunctions.app_metadata"
+            android:resource="@xml/app_functions_metadata" />
         <!-- M6: inkstead:// links from notifications, the widget and shortcuts (MD-12, MD-22). -->
         <activity
             android:name=".knowledge.KnowledgeLinkActivity"

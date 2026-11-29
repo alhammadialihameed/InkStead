@@ -32,6 +32,10 @@ final class SpeechQueue {
     /// Starts working through the queue of `library`.
     func attach(_ library: SpeechLibraryBackend) {
         self.library = library
+        // AUD-25: questions whose transcript was made while the app was away.
+        if let backend = library as? LibraryBackend {
+            PendingRecordingQuestions.flush(service: libraryAI(backend), library: backend)
+        }
         if observers.isEmpty { observe() }
         kick()
     }
@@ -105,6 +109,10 @@ final class SpeechQueue {
                 self.revision += 1
                 switch result {
                 case .success(let finished):
+                    // AUD-25: questions asked during the recording go into its new transcript.
+                    if finished.state == .done {
+                        PendingRecordingQuestions.transcriptMade(audioPath: finished.audioPath, service: libraryAI(library))
+                    }
                     if finished.state == .failed, !finished.message.isEmpty, finished.user {
                         self.notice = SpeechL10n.failed(finished.message)
                     }

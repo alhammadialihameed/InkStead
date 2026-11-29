@@ -80,6 +80,9 @@ final class LibraryStore {
     private(set) var lastMove: PathChange?
     var toast: LibraryToast?
     var errorMessage: String?
+    /// The latest WebDAV sync setup was refused for a plain http:// address
+    /// outside the person's own network (#877): the form offers "Edit address".
+    var webDavSetupNeedsHttps = false
     /// What came of a Goodnotes or Notability import, shown once.
     var notebookImportSummary: String?
     var showsQuickSwitcher = false
@@ -267,6 +270,9 @@ final class LibraryStore {
                 if ProcessInfo.processInfo.arguments.contains("-library.reset"), !sharedOpen, LibraryPlace.folder == nil {
                     let items = (try? FileManager.default.contentsOfDirectory(at: LibraryPlace.deviceURL, includingPropertiesForKeys: nil)) ?? []
                     items.forEach { try? FileManager.default.removeItem(at: $0) }
+                    // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
+                    // "Untitled.md" opened in Advanced).
+                    MarkdownEditorModel.forgetAllStoredModes()
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
@@ -429,7 +435,7 @@ final class LibraryStore {
                 if !hinted, ContinuousClock.now - started >= IndexingHint.delay, self.isIndexing {
                     hinted = true
                     if IndexingHint.claim() {
-                        self.toast = LibraryToast(message: L10n.tr("Indexing runs here. You can use the library now."))
+                        self.toast = LibraryToast(message: L10n.tr("Indexing. You can use the library now; search fills in as it goes."))
                     }
                 }
             }
@@ -676,8 +682,11 @@ final class LibraryStore {
 
     func trash(_ entry: LibraryEntry) {
         guard let item = perform({ try $0.trash(entry.path) }) else { return }
+        // A new note with the same name later is a new note: it doesn't keep this one's editor.
+        let modes = MarkdownEditorModel.takeStoredModes(under: entry.path)
         show(L10n.tr("Moved to trash")) { [weak self] in
-            self?.perform { try $0.restoreTrash(id: item.id) }
+            guard let restored = self?.perform({ try $0.restoreTrash(id: item.id) }) else { return }
+            MarkdownEditorModel.putStoredModes(modes, at: restored.path)
         }
     }
 

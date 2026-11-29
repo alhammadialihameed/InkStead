@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "listen_title",
+      "value": "Luisteren"
+    },
+    {
+      "name": "listen_speed",
+      "value": "Snelheid"
+    },
+    {
+      "name": "listen_conversation",
+      "value": "Als gesprek"
+    },
+    {
+      "name": "listen_conversation_hint",
+      "value": "Twee stemmen bespreken de notitie"
+    },
+    {
+      "name": "listen_voice",
+      "value": "Stem"
+    },
+    {
+      "name": "listen_voice_system",
+      "value": "Systeem, %s"
+    },
+    {
+      "name": "listen_speaker",
+      "value": "Stem %d"
+    },
+    {
+      "name": "listen_playing",
+      "value": "Speelt · %1$s van %2$s"
+    },
+    {
+      "name": "listen_of",
+      "value": "%1$s van %2$s"
+    },
+    {
+      "name": "listen_footnote",
+      "value": "Op dit apparaat uit je notities geschreven en voorgelezen met twee systeemstemmen."
+    },
+    {
+      "name": "listen_save",
+      "value": "Als opname bewaren"
+    },
+    {
+      "name": "listen_saved",
+      "value": "Als opname bewaard."
+    },
+    {
+      "name": "listen_writing",
+      "value": "Het gesprek wordt geschreven…"
+    },
+    {
+      "name": "listen_nothing",
+      "value": "Er is nog niets voor te lezen in deze notitie."
+    },
+    {
+      "name": "listen_no_voice",
+      "value": "Dit apparaat leest alleen Chinees en Engels voor."
+    }
+  ]
+}

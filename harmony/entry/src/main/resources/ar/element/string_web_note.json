@@ -1,0 +1,96 @@
+{
+  "string": [
+    {
+      "name": "web_note_new_hint",
+      "value": "كملاحظة أو بصيغة PDF"
+    },
+    {
+      "name": "web_note_title",
+      "value": "حفظ صفحة الويب هذه"
+    },
+    {
+      "name": "web_note_address",
+      "value": "عنوان الويب"
+    },
+    {
+      "name": "web_note_as_note",
+      "value": "حفظ كملاحظة"
+    },
+    {
+      "name": "web_note_as_note_line",
+      "value": "نص واضح قابل للبحث مع صوره"
+    },
+    {
+      "name": "web_note_as_pdf",
+      "value": "حفظ بصيغة PDF"
+    },
+    {
+      "name": "web_note_as_pdf_line",
+      "value": "يحتفظ بشكل الصفحة كما هو"
+    },
+    {
+      "name": "web_note_remember",
+      "value": "تذكُّر اختياري"
+    },
+    {
+      "name": "web_note_private",
+      "value": "تُفتح الصفحة دون ملفات تعريف الارتباط أو تسجيلات الدخول في متصفحك."
+    },
+    {
+      "name": "web_note_no_text",
+      "value": "لا تحتوي هذه الصفحة على نص يمكن حفظه كملاحظة. احفظها بصيغة PDF بدلًا من ذلك."
+    },
+    {
+      "name": "web_note_offline",
+      "value": "لا يوجد اتصال. ستُحفظ الصفحة كملاحظة عند اتصالك بالإنترنت."
+    },
+    {
+      "name": "doc_web_page_failed",
+      "value": "تعذر حفظ صفحة الويب."
+    },
+    {
+      "name": "web_note_saved_note",
+      "value": "حُفظت صفحة الويب كملاحظة."
+    },
+    {
+      "name": "web_note_refresh",
+      "value": "تحديث من الويب"
+    },
+    {
+      "name": "web_note_kept_as",
+      "value": "حُفظت كنص من الصفحة، دون القوائم والإعلانات."
+    },
+    {
+      "name": "web_note_changed_title",
+      "value": "تغيّرت الصفحة"
+    },
+    {
+      "name": "web_note_changed_note",
+      "value": "تبقى تظليلاتك وكتابتك اليدوية في مكانها. ويبقى النص القديم في سجل النسخ."
+    },
+    {
+      "name": "web_note_keep_mine",
+      "value": "الإبقاء على نسختي"
+    },
+    {
+      "name": "web_note_update",
+      "value": "تحديث الملاحظة"
+    },
+    {
+      "name": "web_note_unchanged",
+      "value": "لم تتغيّر الصفحة منذ أن حفظتها."
+    },
+    {
+      "name": "web_note_refresh_offline",
+      "value": "لا يوجد اتصال. حاول مرة أخرى عند اتصالك بالإنترنت."
+    },
+    {
+      "name": "web_note_was",
+      "value": "المحفوظ: %s"
+    },
+    {
+      "name": "web_note_now",
+      "value": "الآن: %s"
+    }
+  ]
+}

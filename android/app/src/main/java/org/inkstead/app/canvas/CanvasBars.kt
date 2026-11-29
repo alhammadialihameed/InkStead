@@ -101,6 +101,11 @@ class SelectionActions(
     val onAsk: (() -> Unit)? = null,
     /** Ask's card is open: the action is drawn on. */
     val askOn: Boolean = false,
+    /**
+     * Look up, Translate and Search the web on the selected handwriting (UI-28, f3-m12), read on the device first;
+     * null without strokes.
+     */
+    val onSelectionTool: ((org.inkstead.app.selection.SelectionTool) -> Unit)? = null,
 )
 
 /**
@@ -129,7 +134,7 @@ fun CanvasSelectionBar(
         // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
         // On a phone More is a bottom sheet (flow 2, the phone's "Selection" sheet): above the bar a phone has no room,
         // and the grid there got no rows at all (FormulaToolTest's Back to handwriting).
-        val phoneMore = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        val phoneMore = org.inkstead.app.ui.currentWidthClass().isCompact
         if (more && phoneMore) {
             SelectionMoreSheet(onDismiss = { more = false }) {
                 MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
@@ -243,6 +248,8 @@ private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolea
             .widthIn(min = 58.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (on) ink.accentContainer else Color.Transparent)
+            // Phase 5 (M3 sizes, 5.1): the fill alone is 1.2:1; the accent edge carries the state (6:1 and more).
+            .then(if (on) Modifier.border(1.5.dp, org.inkstead.inkdesign.FormatBarTokens.onEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.Button; selected = on }
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
@@ -281,6 +288,12 @@ private fun MoreActions(
         // formula read from ink (Formula T6), Edit text for a text box.
         actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        // UI-28: the handwriting looked up, translated or searched, after the selection's own (as HarmonyOS #890).
+        actions.onSelectionTool?.let { tool ->
+            add(R.string.reader_look_up to { tool(org.inkstead.app.selection.SelectionTool.LookUp) })
+            add(R.string.sel_translate to { tool(org.inkstead.app.selection.SelectionTool.Translate) })
+            add(R.string.sel_search_web to { tool(org.inkstead.app.selection.SelectionTool.SearchWeb) })
+        }
         // The prototype's two columns next: Straighten lines, Insert space above, Convert to
         // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })

@@ -21,7 +21,7 @@ import {
   VersionDay,
   VersionSource
 } from './HistoryLogic';
-import { inkDialog } from '../design/SheetStyle';
+import { inkDialog, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -487,7 +487,7 @@ export struct HistoryPanel {
         this.onRestored(v);
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'restoreVersion failed: %{public}s', errorText(e));
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
+        inkToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       }
     }).catch(() => {
       // Dismissed.

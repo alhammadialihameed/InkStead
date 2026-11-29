@@ -270,7 +270,7 @@ fun InfoPanel(
                 } else {
                     info.properties.forEach { p ->
                         // "Course", not "course"; dates as dates ("3 Nov 2026") (`f3_md_info`).
-                        val name = p.key.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+                        val name = p.key.replaceFirstChar { it.titlecase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) }
                         if (org.inkstead.app.knowledge.BaseLook.isStatusKey(p.key) && p.value.isNotBlank()) {
                             InfoRow(name, propertyText(p.value)) { org.inkstead.app.knowledge.StatusChip(p.value.trim()) }
                         } else {
