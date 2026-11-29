@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import BuildProfile from 'BuildProfile';
 import { StudyReminder } from '../study/StudyReminder';
 import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
@@ -9,6 +8,7 @@ import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings, LanguageChoice } from '../common/AppSettings';
 import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
+import { debugParam } from '../common/LaunchParams';
 import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
@@ -39,14 +39,14 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // M9: crash reports and safe mode first, before the library opens (PLT-14).
     CrashCenter.start(this.context);
-    // Performance runs (docs/perf/measuring.md): `aa start ... --pb demo.perf true`.
-    PerfTrace.seedRequested = want.parameters?.['demo.perf'] === true;
-    if (want.parameters?.['touch.record'] === true) {
+    // Performance runs (docs/perf/measuring.md): `aa start ... --pb demo.perf true`. Debug builds only (debugParam).
+    PerfTrace.seedRequested = debugParam(want, 'demo.perf') === true;
+    if (debugParam(want, 'touch.record') === true) {
       PerfTrace.recordTo = `${this.context.filesDir}/Touch recordings`;
     }
     // #182: the core's wet-ink path on or off for a measurement (`--pb coreWetInk true|false`); it has no
-    // control in the app. Kept, like the setting it stands for, until set again.
-    const coreWetInk = want.parameters?.['coreWetInk'];
+    // control in the app. Kept until set again; a release build neither takes it nor reads what was kept.
+    const coreWetInk = debugParam(want, 'coreWetInk');
     if (typeof coreWetInk === 'boolean') {
       CanvasPrefs.load(this.context);
       CanvasPrefs.set('coreWetInk', coreWetInk);
@@ -95,10 +95,7 @@ export default class EntryAbility extends UIAbility {
    * and the choice is saved and synced, so in a release build another app could change it.
    */
   private testLanguage(want: Want): void {
-    if (!BuildProfile.DEBUG) {
-      return;
-    }
-    const lang = want.parameters?.['ui.language'];
+    const lang = debugParam(want, 'ui.language');
     if (lang !== 'system' && lang !== 'en' && lang !== 'nl' && lang !== 'ar') {
       return;
     }
@@ -113,7 +110,7 @@ export default class EntryAbility extends UIAbility {
    * builds only): the scan view opens on them, as New › Scan would.
    */
   private testScan(want: Want): void {
-    const folder = want.parameters?.['scan.samples'];
+    const folder = debugParam(want, 'scan.samples');
     if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {
       return;
     }

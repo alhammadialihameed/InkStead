@@ -156,4 +156,5 @@ The window still draws each tick, because the player's timeline moves on purpose
 | The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
 All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from
-Xcode.
+Xcode. On HarmonyOS they go through `debugParam` (`common/LaunchParams.ets`), and a `coreWetInk` kept from a debug run
+is ignored in release; `tools/design/check_harmony_launch_params.py` fails on a test parameter read another way.

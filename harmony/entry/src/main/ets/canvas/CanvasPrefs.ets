@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import BuildProfile from 'BuildProfile';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { ToolSettings } from './ToolSettings';
@@ -97,7 +98,10 @@ export class CanvasPrefs {
     s.inches = CanvasPrefs.bool('inches', s.inches);
     s.easternDigits = CanvasPrefs.bool('easternDigits', s.easternDigits);
     s.tapeFreehand = CanvasPrefs.bool('tapeFreehand', s.tapeFreehand);
-    s.coreWetInk = CanvasPrefs.bool('coreWetInk', s.coreWetInk);
+    // Only a debug launch sets it (#182); a release build keeps the default, also when one was saved before.
+    if (BuildProfile.DEBUG) {
+      s.coreWetInk = CanvasPrefs.bool('coreWetInk', s.coreWetInk);
+    }
     s.laserTrail = CanvasPrefs.bool('laserTrail', s.laserTrail);
     s.magnify = CanvasPrefs.num('magnify', s.magnify);
     s.autoAdvance = CanvasPrefs.bool('autoAdvance', s.autoAdvance);

@@ -44,3 +44,7 @@ jobs:
       # Every platform: Android's and HarmonyOS's settings-search words are their own since 29 November.
       - name: Every string uses its own platform's words (ready-for-1.0, section 3)
         run: python tools/design/check_words.py --platform apple --platform android --platform harmony
+
+      # EntryAbility is exported: any app can start it with any parameter.
+      - name: Test launch parameters are for debug builds only (HarmonyOS)
+        run: python tools/design/check_harmony_launch_params.py
