@@ -111,7 +111,7 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 | Own cloud sign-in failed | `own-cloud-error` | `sync.cloud.cancelled`; "Sign-in didn't finish. Nothing changed." and Try again | `StatesStudySyncUITests.testACancelledCloudSignInSaysNothingChanged` |
 | Add a device, code expired | `add-device-expired` | `sync.codeExpired`; "This code is no longer valid. Show a new code." (`sync.newCode`) | `StatesStudySyncUITests.testAnExpiredPairingCodeOffersANewOne` |
 | Same page changed on two devices | `sync-conflict` | not built: needs the core's list of pages it kept twice (plan in the PR) | — |
-| Share library offline | `share-library-offline` | the share sheet's "Something went wrong" alert with the reason; no screen of its own (plan in the PR) | — |
+| Share library offline | `share-library-offline` | the share sheet says inviting waits for a connection (#1004, flow 13 `share-menu-offline`) | `StatesTasksToolsUITests.testSharingOfflineSaysInvitingWaits` (#1004) |
 
 ## Flow 8: Settings and app lock
 
@@ -120,7 +120,7 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 | Settings search, no results | `set-search-none` | `settings.search.none` | `StatesUITests.testASettingsSearchThatFindsNothingSaysSo` |
 | Backup not set up | (backup) | `backup.none` | `StatesStudySyncUITests.testBackupBeforeItIsSetUpSaysSo` |
 | Backup failed | `set-backup-error` | `backup.failed`: "The last backup didn't work", why, "Your notes on this device are fine.", Try again (`backup.tryAgain`) | `StatesStudySyncUITests.testAFailedBackupSaysWhyAndOffersTryAgain` |
-| Library folder can't be opened | `library-location` | `location.denied`; "Inkstead can’t open “%@” yet", the three steps, `location.pickAgain` | `StatesStudySyncUITests.testALibraryFolderThatCantBeOpenedSaysHowToChooseItAgain` |
+| Library folder can't be opened | `library-location` | `location.denied`; "Inkstead can’t open “%@” yet", the three steps, `location.pickAgain` | `StatesTasksToolsUITests.testAFolderThatCantBeOpenedSaysHowToGiveAccess` (#1004, flow 11) |
 | No crash reports | `crash-reports-empty` | "No crash reports on this iPad." | `StatesStudySyncUITests.testCrashReportsWithoutReportsSaySo` |
 | App lock failed | `app-locked-failed` | `applock.failed`; "Didn't unlock. Try again, or use your passcode.", the lock in the danger colors | `StatesStudySyncUITests.testAnAppLockThatDidNotUnlockSaysWhatToDo` |
 | Encrypted notes, wrong password | `enc-unlock-wrong` | `lock.error`; "Wrong password. Try again." | — (needs a DEBUG seed of encrypted notes, as flow 2's Locked; plan in the PR) |

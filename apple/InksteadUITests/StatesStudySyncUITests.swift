@@ -164,15 +164,6 @@ final class StatesStudySyncUITests: XCTestCase {
         XCTAssertTrue(element(app, "backup.tryAgain").exists, "no Try again")
     }
 
-    /// `library-location`: a folder Inkstead may not open says how to choose it again.
-    @MainActor
-    func testALibraryFolderThatCantBeOpenedSaysHowToChooseItAgain() throws {
-        let app = launch(["-test.state", "folderDenied"])
-        openSetting(app, "Library location", group: nil)
-        XCTAssertTrue(element(app, "location.denied").waitForExistence(timeout: 5), "no card about the folder")
-        XCTAssertTrue(element(app, "location.pickAgain").exists, "no Choose the folder again")
-    }
-
     /// `crash-reports-empty`: no saved crash reports.
     @MainActor
     func testCrashReportsWithoutReportsSaySo() throws {

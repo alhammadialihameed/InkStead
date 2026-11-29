@@ -33,8 +33,6 @@ enum SSSTestState: String {
     case pairingExpired
     /// A backup folder whose last backup failed (flow 8 `set-backup-error`).
     case backupFailed
-    /// A library folder Inkstead may not open (flow 8 `library-location`).
-    case folderDenied
     /// Face ID or the passcode did not unlock the app (flow 8 `app-locked-failed`).
     case appLockFails
     /// Notifications are off for Inkstead (flow 8, the study reminder).

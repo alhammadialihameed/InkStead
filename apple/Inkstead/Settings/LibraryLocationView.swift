@@ -36,9 +36,8 @@ struct LibraryLocationView: View {
         Form {
             Section {
                 place
-                // StatesStudySyncUITests: a folder Inkstead may not open.
-                if store.folderUnreachable || SSSTestState.isOn(.folderDenied) {
-                    deniedCard(LibraryPlace.folder?.name ?? (SSSTestState.isOn(.folderDenied) ? "Notes" : ""))
+                if store.folderUnreachable {
+                    deniedCard(LibraryPlace.folder?.name ?? "")
                 }
                 if let info = store.cloudFolderInfo {
                     HStack {
