@@ -417,6 +417,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         scrollView.addSubview(flowView)
         scrollView.contentSize = pageSize
         setUpFlowPageNumber()
+        #if DEBUG
+        // UI tests: pen paths played as the pen (TestPenPath, `-test.penPaths`).
+        installTestPenPath()
+        #endif
 
         // Settings › Gestures and keyboard › Tap timeout (flow 8).
         let undoTap = TimedTapGestureRecognizer(target: self, action: #selector(twoFingerTap(_:)))
@@ -1511,6 +1515,21 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func pagePoint(fromView point: CGPoint) -> CGPoint {
         CGPoint(x: point.x + origin.x, y: point.y + origin.y)
     }
+
+    #if DEBUG
+    /// For the UI tests' pen paths (TestPenPath): "<n> strokes; shapes: <types>; selected: <n>; boxes: <x,y,w,h …>",
+    /// the shapes' types and boxes sorted, in whole page points.
+    var testSummary: String {
+        let shapes = strokes.values.compactMap { stroke in TestPenPath.shapeType(stroke.shape).map { (stroke, $0) } }
+        let types = shapes.map { $0.1 }.sorted().joined(separator: ",")
+        let boxes = shapes.map { entry -> String in
+            let box = entry.0.bbox
+            return [box.minX, box.minY, box.width, box.height].map { String(Int($0.rounded())) }.joined(separator: ",")
+        }.sorted().joined(separator: " ")
+        let selected = selection.strokes.count + selection.objects.count
+        return "\(strokes.count) strokes; shapes: \(types); selected: \(selected); boxes: \(boxes)"
+    }
+    #endif
 
     // MARK: Content
 
