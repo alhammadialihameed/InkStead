@@ -172,6 +172,19 @@ final class InkGalleryUITests: XCTestCase {
                 // Known from the batch, not asked of the app: a query over the whole tree after every theme faulted in
                 // every element each time, and the app crashed (SIGSEGV) in such a hierarchy snapshot on iPad.
                 let hasMonth = batch.contains("Calendar")
+                let hasSteps = batch.contains("Numbered steps")
+                // The colour cover is in the notebook tiles and the cover picker.
+                let hasTiles = batch.contains("Notebook tile") || batch.contains("Cover picker")
+                // The part of the gallery on screen: the scroll view in the window, below the theme picker, above the
+                // home indicator. Read once per theme, before the audit.
+                let window = app.windows.firstMatch.frame
+                let scroll = app.scrollViews.firstMatch
+                var shown = scroll.exists ? scroll.frame.intersection(window) : window
+                if picker.exists, picker.frame.maxY > shown.minY {
+                    shown = CGRect(x: shown.minX, y: picker.frame.maxY, width: shown.width, height: max(0, shown.maxY - picker.frame.maxY))
+                }
+                shown.size.height = max(0, shown.height - 20)
+                let before = found.count
                 try app.performAccessibilityAudit { issue in
                     // The segmented theme picker is the gallery's own tool, not an element under test.
                     if issue.element?.elementType == .segmentedControl { return true }
@@ -188,6 +201,19 @@ final class InkGalleryUITests: XCTestCase {
                        let day = Int(element.label), (1...31).contains(day) {
                         return true
                     }
+                    // Only what VoiceOver users meet (#822). The audit also reads text that VoiceOver never reaches:
+                    // the title printed on a colour cover (part of the picture, accessibilityHidden, capped at .large;
+                    // the tile's own title grows and is what VoiceOver reads), and a step's number in its ring (the
+                    // step's row is one element that reads "3. …"). Matched by what the issue carries, no app query:
+                    // a nameless text with exactly that label, only in the batch that shows it.
+                    if hasTiles, issue.auditType == .dynamicType, let element = issue.element, element.identifier.isEmpty,
+                       element.label == "Organic chemistry", element.elementType == .staticText {
+                        return true
+                    }
+                    if hasSteps, issue.auditType == .contrast, let element = issue.element, element.identifier.isEmpty,
+                       let step = Int(element.label), (1...5).contains(step) {
+                        return true
+                    }
                     // A progress bar is a 6 pt line, not text: its fill is accent at 5.5:1 or more on the track and on
                     // the surface in every theme (progress.json asks 3:1, WCAG 1.4.11), but the audit reads the bar's
                     // pixels against text contrast. (Moving VoiceOver's progress element onto the label crashed the
@@ -200,9 +226,27 @@ final class InkGalleryUITests: XCTestCase {
                        ["T = 1.79 s, so the period is", "and the period of a pendulum"].contains(element.label) {
                         return true
                     }
-                    let element = issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' '\($0.label)'" } ?? "no element"
-                    found.append("\(theme), \(batch.first ?? "")…: \(issue.compactDescription) on \(element)")
+                    // Read the element once: a second read can come back empty.
+                    let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
+                    // Contrast is read off the screen: text cut off at the screen's foot reads as low contrast (b13 iPhone
+                    // video: 'Sort' below the fold in dark, paper and hc-dark, the audit's own text size pass moving it to
+                    // the edge; iPad: the tag chips at the foot; the tokens pass at 10.4:1 or more in every theme), as
+                    // AccessibilityUITests leaves out text not fully in view. Only when its frame is outside what shows.
+                    if issue.auditType == .contrast, let frame = element?.frame, frame.height > 0,
+                       !shown.insetBy(dx: -1, dy: -1).contains(frame) {
+                        print("[\(theme)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame) in \(shown)")
+                        return true
+                    }
+                    let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)' \($0.frame)" } ?? "no element"
+                    found.append("\(theme), \(batch.first ?? "")…: \(issue.compactDescription) on \(what)")
                     return true
+                }
+                // What the audit saw, for the issues it found in this theme: contrast and clipping are read off the screen.
+                if found.count > before {
+                    let shot = XCTAttachment(screenshot: app.screenshot())
+                    shot.name = "audit \(theme) \(batch.first ?? "")"
+                    shot.lifetime = .keepAlways
+                    add(shot)
                 }
             }
         }
