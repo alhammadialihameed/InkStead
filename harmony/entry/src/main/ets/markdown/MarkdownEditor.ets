@@ -19,6 +19,7 @@ import {
   TaskFields,
   TemplateResult,
   AiPassage,
+  AiViewCopy,
   LinkRef,
   ParagraphChange,
   WebRefresh
@@ -94,7 +95,9 @@ import { applyTextStyle, currentTextStyle, MdEditorMode, SimpleTextStyle } from 
 import { EditorModeSheet, SimpleBar } from './SimpleEditor';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
-import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { aiIsOn, aiOf, noteViewsShow } from '../ai/AiDevice';
+import { NoteViewsPanel } from '../ai/NoteViews';
+import { keepSide, NoteSide, sheetGone, SIDE_INFO, SIDE_VIEWS, toggleSide } from './NoteSide';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
@@ -152,6 +155,8 @@ const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
 const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
+/** AUD-23: Note views beside the text, as Android's 380 dp. */
+const VIEWS_WIDTH = 380;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
@@ -328,6 +333,11 @@ export struct MarkdownEditor {
   @State canRedo: boolean = false;
   @State infoOpen: boolean = false;
   @State infoSheet: boolean = false;
+  /** AUD-23: Note views beside the text (wide) or in a sheet; they share the place beside the text with Note info. */
+  @State viewsOpen: boolean = false;
+  @State viewsSheet: boolean = false;
+  /** AI and its Note views switch are on, with an engine to make views. */
+  @State viewsShown: boolean = false;
   @State props: NoteProperty[] = [];
   /** Flow 3: the properties as chips under the title. */
   @State chipItems: PropChip[] = [];
@@ -493,6 +503,7 @@ export struct MarkdownEditor {
   private load(): void {
     const lib = appLibrary(getContext(this));
     this.loaded = this.session.open(lib, this.notePath);
+    this.viewsShown = noteViewsShow(aiOf(lib));
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
     try {
@@ -593,6 +604,15 @@ export struct MarkdownEditor {
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
+          if (this.usesSidePanel() && this.viewsOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.viewsPanel()
+            }
+            .width(VIEWS_WIDTH)
+            .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
         }
         .width('100%')
         .layoutWeight(1)
@@ -604,6 +624,13 @@ export struct MarkdownEditor {
         height: SheetSize.LARGE,
         onDisappear: () => {
           this.infoSheet = false;
+        }
+      }))
+      .bindSheet(this.viewsSheet, this.viewsPanel(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          this.setSide(sheetGone(this.side(), SIDE_VIEWS, this.usesSidePanel()));
         }
       }))
       .bindSheet($$this.templateSheet, this.templateSheetContent(), inkSheet({
@@ -794,6 +821,17 @@ export struct MarkdownEditor {
         })
       }
 
+      // AUD-23 (as Apple #871 and Android #914): Views while AI and its Note views switch are on; on a phone, in More.
+      if (this.viewsShown && !this.onPhone()) {
+        InkToolbarButton({
+          icon: IconPaths.sparkle,
+          label: $r('app.string.ai_views'),
+          on: this.viewsOpen,
+          controlId: 'noteViewsButton',
+          onTap: () => this.toggleViews()
+        })
+      }
+
       // Note info opens beside the note: a toggle that says on or off.
       InkToolbarButton({
         icon: IconPaths.info,
@@ -939,6 +977,11 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
+      if (this.viewsShown && this.onPhone()) {
+        MenuItem({ content: $r('app.string.ai_views') })
+          .onClick(() => this.toggleViews())
+          .id('moreViews')
+      }
       // Flow 3 M12: one AI item, "Summarize and ask", opening flow 5's sheet (it asks about the note too).
       if (aiIsOn(aiOf(appLibrary(getContext(this))))) {
         MenuItem({ content: $r('app.string.f3_ai_summarize_ask') })
@@ -3086,11 +3129,59 @@ export struct MarkdownEditor {
   }
 
   private toggleInfo(): void {
-    if (this.usesSidePanel()) {
-      this.infoOpen = !this.infoOpen;
-    } else {
-      this.infoSheet = true;
+    this.setSide(toggleSide(this.side(), SIDE_INFO, this.usesSidePanel()));
+  }
+
+  /** AUD-23: the note's views; the note is saved first, so a view is made from what is on screen. */
+  private toggleViews(): void {
+    if (!this.viewsOpen) {
+      this.session.saveNow();
     }
+    this.setSide(toggleSide(this.side(), SIDE_VIEWS, this.usesSidePanel()));
+  }
+
+  private side(): NoteSide {
+    return NoteSide.of(this.infoOpen, this.infoSheet, this.viewsOpen, this.viewsSheet);
+  }
+
+  private setSide(s: NoteSide): void {
+    this.infoOpen = s.infoOpen;
+    this.infoSheet = s.infoSheet;
+    this.viewsOpen = s.viewsOpen;
+    this.viewsSheet = s.viewsSheet;
+  }
+
+  private closeViews(): void {
+    this.viewsOpen = false;
+    this.viewsSheet = false;
+  }
+
+  /** Note views (AUD-23, flow 14 S5 and S6): the note's views as tabs, beside the text or in a sheet. */
+  @Builder
+  viewsPanel() {
+    Column() {
+      NoteViewsPanel({
+        paneBreakpoint: this.paneBreakpoint,
+        path: this.session.path,
+        listens: false,
+        onClose: () => this.closeViews(),
+        onOpenSource: (path: string, pageId: string) => {
+          // A source in this note stays here; another note or notebook opens.
+          if (path !== this.session.path) {
+            this.closeViews();
+            this.openPath(path);
+          }
+        },
+        onCopied: (copy: AiViewCopy | null) => {
+          // The core put the view at the end of this note (one undo step): the editor takes it in.
+          if (copy === null) {
+            this.onRemoteChange(this.session.path);
+          }
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   private jumpTo(offset: number): void {
@@ -3173,15 +3264,9 @@ export struct MarkdownEditor {
     return this.bp() === Breakpoints.LG;
   }
 
-  /** HDS sizes: note info stays open across a fold or rotation, as a side panel or as a sheet. */
+  /** HDS sizes: note info and the views stay open across a fold, rotation or divider, as a side panel or a sheet. */
   private keepInfo(): void {
-    if (this.infoOpen && !this.usesSidePanel()) {
-      this.infoOpen = false;
-      this.infoSheet = true;
-    } else if (this.infoSheet && this.usesSidePanel()) {
-      this.infoSheet = false;
-      this.infoOpen = true;
-    }
+    this.setSide(keepSide(this.side(), this.usesSidePanel()));
   }
 
   /** The wide title bar (the views on a track); while a fold splits the editor, the compact one with a menu. */

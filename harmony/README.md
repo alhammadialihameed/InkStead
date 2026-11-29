@@ -22,6 +22,10 @@ M2 adds the library and Markdown notes:
   Formatting bar, `[[` link picker, undo and redo, Ctrl+E to switch views. Front matter shows
   as a properties block. Wikilinks and embeds open on tap and create the note when it is missing.
 - Info panel: properties, outline, backlinks, unlinked mentions with a Link button, file path.
+- Note views in a Markdown note (AUD-23, as Apple #871 and Android #914): Views in the title bar (under More on a
+  phone) while AI and its Note views switch are on. Beside the text at lg, sharing the place with the info panel
+  (opening one closes the other), a sheet when the pane is narrower (`NoteSide`). Copy to notes puts the view at the
+  end of the note, one undo step, and the editor takes it in; a source in another note opens it.
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.
