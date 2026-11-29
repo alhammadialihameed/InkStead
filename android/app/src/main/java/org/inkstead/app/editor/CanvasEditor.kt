@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.border
 import android.Manifest
 import android.app.Activity
@@ -814,6 +815,8 @@ fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = f
         androidx.compose.foundation.layout.Box(
             contentAlignment = androidx.compose.ui.Alignment.Center,
             modifier = androidx.compose.ui.Modifier
+                // Phase 5 audit: a 48 dp touch target around the 38 dp button (M3 minimum interactive size).
+                .minimumInteractiveComponentSize()
                 .size(38.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                 .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)

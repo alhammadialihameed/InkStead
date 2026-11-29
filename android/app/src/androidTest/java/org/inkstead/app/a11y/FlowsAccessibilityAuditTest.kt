@@ -159,10 +159,21 @@ class FlowsAccessibilityAuditTest {
             ScanSamples.pending = listOf(sample(File(samples, "1.jpg")), sample(File(samples, "2.jpg")))
         }
         compose.waitForTag("scanReview", 20_000)
-        val problems = audit("Scan review").toMutableList()
-        compose.onNodeWithTag("scanSaveOpen").performClick()
-        compose.waitForTag("scanSaveSheet")
-        problems += audit("Scan save")
+        val problems = mutableListOf<String>()
+        try {
+            problems += audit("Scan review")
+            compose.onNodeWithTag("scanSaveOpen").performClick()
+            compose.waitForTag("scanSaveSheet")
+            problems += audit("Scan save")
+        } finally {
+            // The scan under way outlives the test (it is kept across activity restarts): throw it away.
+            if (steps.exists("scanSaveSheet")) steps.pressBack()
+            compose.waitForNoTag("scanSaveSheet")
+            compose.onNodeWithTag("scanClose").performClick()
+            compose.waitForTag("scanDiscardConfirm")
+            compose.onNodeWithTag("scanDiscardConfirm").performClick()
+            compose.waitForNoTag("scanReview")
+        }
         assertClean(problems)
     }
 
@@ -241,6 +252,9 @@ class FlowsAccessibilityAuditTest {
          * Problems that stay on purpose: the start of the problem's line (the control's tag or name), and why. Filled
          * from the first run on the phone and the tablet; every other problem is fixed in the screen.
          */
-        val ALLOWED: Map<String, String> = emptyMap()
+        val ALLOWED: Map<String, String> = mapOf(
+            "notebookTitle" to "the notebook's title bar keeps its title to one line and ellipsizes it (M3 top app bar); the full title is its label",
+            "pageContext" to "\"Page 1 of 1\" under the title is one line in the title bar and ellipsizes at 200 %, like the title",
+        )
     }
 }
