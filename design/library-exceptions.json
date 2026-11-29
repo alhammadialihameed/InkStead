@@ -1,13 +1,6 @@
 {
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
-    "apple/Inkstead/App/FirstRunView.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/App/HandStep.swift": {
-      "raw-control": 7,
-      "token-opacity": 2
-    },
     "apple/Inkstead/App/WritingHand.swift": {
       "raw-control": 1,
       "token-opacity": 1
