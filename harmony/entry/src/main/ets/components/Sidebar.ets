@@ -19,7 +19,6 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion } from '../design/Motion';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
-import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { libraryHasLooks } from '../looks/LooksBridge';
 import { withoutDocSiblings } from '../document/DocModel';
@@ -28,6 +27,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
 import {
+  InkLineIconButton,
   InkSectionHeader,
   InkSectionHeaderKind,
   InkSelection,
@@ -384,21 +384,16 @@ export struct Sidebar {
     }) {
       Row({ space: Spacing.s2 }) {
         if (row.item.childCount > 0) {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({
-              path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
-              color: this.c().onSurfaceMuted,
-              iconSize: 16,
-              directional: !this.isOpen(row.item.path)
-            })
-          }
-          .width(28)
-          .height(28)
-          // A 48 vp touch target around the smaller visual (design/accessibility.md).
-          .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
-          .backgroundColor(Color.Transparent)
-          .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
-          .onClick(() => this.toggle(row.item.path))
+          InkLineIconButton({
+            path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
+            color: this.c().onSurfaceMuted,
+            iconSize: 16,
+            directional: !this.isOpen(row.item.path),
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            buttonSize: 28,
+            label: this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'),
+            onTap: () => this.toggle(row.item.path)
+          })
         } else {
           Blank().width(28)
         }

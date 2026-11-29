@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LengthMetrics } from '@kit.ArkUI';
-import { FontWeights, LineHeight, Radius, Spacing, TypeSize } from '../Tokens';
+import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
-import { inkNumber, inkString } from '../InkText';
+import { INK_PLAIN_MENU, inkNumber, inkString } from '../InkText';
 import { InkCheckedButton, InkSelectedButton, InkSelectedStack } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { InkRect } from '../tools/InkCanvasHelpers';
@@ -755,6 +755,51 @@ export struct InkQuizScore {
 
   private look(): InkQuizLook {
     return InkQuizLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+  }
+}
+
+/**
+ * Quiz (group 7, element 7), the typed answer: a sunken field in the reading face at title size. The
+ * screen gives the face, the text direction (the answer's first strong letter, else the app's
+ * language) and its edit menu; Done checks the answer (`onDone`).
+ */
+@Component
+export struct InkQuizAnswerField {
+  @Prop value: string = '';
+  @Prop placeholder: ResourceStr = '';
+  @Prop fontFamily: string = 'Inkstead Text';
+  @Prop rtl: boolean = false;
+  @Prop available: boolean = true;
+  @Prop focusFirst: boolean = false;
+  @Prop theme: string = '';
+  /** The id of the field inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  editMenu: EditMenuOptions = INK_PLAIN_MENU;
+  onValue: (value: string) => void = () => {};
+  onDone: () => void = () => {};
+
+  build() {
+    TextInput({ text: this.value, placeholder: this.placeholder })
+      .editMenuOptions(this.editMenu)
+      .width('100%')
+      .height(56)
+      .fontSize(TypeSize.title)
+      .fontFamily(this.fontFamily)
+      .fontColor(this.colors().onSurface)
+      .backgroundColor(this.colors().surfaceSunken)
+      .borderRadius(Radius.m)
+      .direction(this.rtl ? Direction.Rtl : Direction.Ltr)
+      .enabled(this.available)
+      .enterKeyType(EnterKeyType.Done)
+      .onChange((v: string) => this.onValue(v))
+      .onSubmit(() => this.onDone())
+      .defaultFocus(this.focusFirst)
+      .id(this.controlId)
+  }
+
+  private colors(): ThemeColors {
+    return InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode));
   }
 }
 
