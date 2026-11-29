@@ -106,6 +106,7 @@ struct SyncSettingsView: View {
                 Label {
                     Text("Sync is off")
                         .font(.headline)
+                        .accessibilityIdentifier("sync.off")
                 } icon: {
                     SyncHealthIcon(health: .off)
                 }
