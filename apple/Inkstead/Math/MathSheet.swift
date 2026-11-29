@@ -29,6 +29,8 @@ struct MathSheet: View {
     @State private var preview: UIImage?
     @State private var handwriting: UIImage?
     @State private var settings = InkMathSettings.current
+    /// Answer color (flow 12, A1): false is ink blue, true the pen's color.
+    @State private var answerPenColor = InkMathSettings.answerPenColor
     /// "LaTeX copied" shows in the sheet, not under it (f12-recognize-copied).
     @State private var copied = false
     @FocusState private var fieldFocused: Bool
@@ -351,6 +353,22 @@ struct MathSheet: View {
                 Text(math: "Degrees").tag(true)
             } label: {
                 Text(verbatim: MathL10n.tr("Angles"))
+            }
+            // The color live math writes its answers in on the page (flow 12, f12-math-settings), as on Android.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(liveMath: "Answer color")
+                    .accessibilityHidden(true)
+                InkPicker(selection: Binding(get: { answerPenColor }, set: { on in
+                    answerPenColor = on
+                    InkMathSettings.setAnswerPenColor(on)
+                    model.redrawLiveMath()
+                }), kind: .segmented) {
+                    Text(liveMath: "Ink blue").tag(false)
+                    Text(liveMath: "Pen color").tag(true)
+                } label: {
+                    Text(liveMath: "Answer color")
+                }
+                .accessibilityIdentifier("math.answerColor")
             }
         } header: {
             Text(math: "Settings")

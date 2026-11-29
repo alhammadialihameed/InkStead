@@ -42,6 +42,18 @@ struct InkMathSettings: Equatable, Hashable {
     static func setDegrees(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: degreesKey)
     }
+
+    private static let answerPenColorKey = "math.answerPenColor"
+
+    /// Math settings › Answer color (flow 12, A1): live math answers in the pen's color instead of ink blue. On this
+    /// device, as the other math settings; the core does not need it.
+    static var answerPenColor: Bool {
+        UserDefaults.standard.bool(forKey: answerPenColorKey)
+    }
+
+    static func setAnswerPenColor(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: answerPenColorKey)
+    }
 }
 
 /// Why the core could not evaluate, solve or read a formula. `code` is the

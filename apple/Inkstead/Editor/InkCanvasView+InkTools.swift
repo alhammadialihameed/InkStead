@@ -243,6 +243,10 @@ final class LiveMathLayer: CALayer {
     static var warning: UIColor { highContrast ? UIColor(hexValue: 0x553300) : UIColor(hexValue: 0x7D4F00) }
     static let warmPlate = UIColor(hexValue: 0xFBEFD6)
     // ink-content-end
+    /// Math settings › Answer color › Pen color (flow 12, A1): the pen's color, set by the editor before it draws;
+    /// nil writes the answers in ink blue.
+    nonisolated(unsafe) static var penAnswerColor: UIColor?
+    static var answerColor: UIColor { penAnswerColor ?? answerBlue }
 
     override init() {
         super.init()
@@ -304,7 +308,7 @@ final class LiveMathLayer: CALayer {
             let height = max(line.bbox.height, 14)
             let font = Self.font(size: height * 0.78)
             let text = line.shown
-            let color = line.isError ? Self.warning : Self.answerBlue
+            let color = line.isError ? Self.warning : Self.answerColor
             let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
             let size = attributed.size()
             let origin = line.showsAnswer ? CGPoint(x: line.answerAt.x + 6, y: line.bbox.minY)
@@ -452,6 +456,8 @@ struct LiveMathCard: View {
     var position: (index: Int, count: Int)? = nil
     /// Moves the card to the previous (-1) or next (+1) answer on the page.
     var step: (Int) -> Void = { _ in }
+    /// Correct the reading (f12-correct): opens the correction of a number line this answer uses.
+    var correctReading: ((LiveMathLine) -> Void)? = nil
 
     @Environment(\.inkColors) private var colors
 
@@ -513,6 +519,7 @@ struct LiveMathCard: View {
                     Text(MathL10n.format("Uses %@", ListFormatter.localizedString(byJoining: line.uses)))
                         .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                 }
+                if correctReading != nil { correctButtons }
                 HStack(spacing: 8) {
                     InkButton(variant: .primary, action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.keep")
@@ -531,6 +538,27 @@ struct LiveMathCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(math: line.isError ? "Problem" : "Answer"))
         .accessibilityIdentifier("livemath.card")
+    }
+
+    /// "Correct t" for each number this answer uses (f12-correct).
+    @ViewBuilder private var correctButtons: some View {
+        let numbers = LiveMathCorrection.correctable(for: line, in: lines)
+        if !numbers.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { correctButtonRow(numbers) }
+                VStack(alignment: .leading, spacing: 4) { correctButtonRow(numbers) }
+            }
+        }
+    }
+
+    private func correctButtonRow(_ numbers: [LiveMathLine]) -> some View {
+        ForEach(numbers) { number in
+            let name = number.name ?? ""
+            InkButton(variant: .quiet, action: { correctReading?(number) }) {
+                Label { Text(verbatim: LML.tr("Correct \(name)")) } icon: { Image(systemName: "pencil") }
+            }
+            .accessibilityIdentifier("livemath.correct.\(name)")
+        }
     }
 
     /// Previous and next answer on this page, with "1 / 8" between (card A1).

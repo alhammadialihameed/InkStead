@@ -76,6 +76,7 @@ extension NotebookEditorModel {
             hiddenAnswers = []
             liveMath = LiveMathReading()
             canvas?.closeCard()
+            syncAnswerColor()
             canvas?.pageView.liveMathLayer.show(liveMath, hidden: [], flash: false)
         }
         guard liveMathMode != .off else { return }
@@ -116,7 +117,8 @@ extension NotebookEditorModel {
         }
     }
 
-    private func readLiveMath(after delay: Double, announce: Bool, fromSwitch: Bool = false) {
+    /// `undo`: what the What changed toast's Undo does instead of the page's Undo (Correct the reading).
+    private func readLiveMath(after delay: Double, announce: Bool, fromSwitch: Bool = false, undo: (() -> Void)? = nil) {
         liveMathTask?.cancel()
         guard let page, let tools = inkToolsPage else { return }
         let box = UncheckedSendable((page, tools))
@@ -148,13 +150,14 @@ extension NotebookEditorModel {
                 UIAccessibility.post(notification: .announcement, argument: notice)
             }
             guard let reading else { return }
-            self.showLiveMath(reading, announce: announce)
+            self.showLiveMath(reading, announce: announce, undo: undo)
         }
     }
 
-    private func showLiveMath(_ reading: LiveMathReading, announce: Bool) {
+    private func showLiveMath(_ reading: LiveMathReading, announce: Bool, undo: (() -> Void)? = nil) {
         let flash = announce && !reading.changed.isEmpty
         liveMath = reading
+        syncAnswerColor()
         canvas?.pageView.liveMathLayer.show(reading, hidden: hiddenAnswers, flash: flash)
         if announce, !flash {
             // A new answer is read out when it appears (HIG Accessibility).
@@ -166,7 +169,7 @@ extension NotebookEditorModel {
         let message = count > 0
             ? MathL10n.format("%1$@ changed · %2$@", name, MathL10n.format("%lld answers updated", count))
             : MathL10n.format("%@ changed", name)
-        toast = EditorToast(message: message, actionTitle: MathL10n.tr("Undo"), perform: { [weak self] in self?.undo() })
+        toast = EditorToast(message: message, actionTitle: MathL10n.tr("Undo"), perform: undo ?? { [weak self] in self?.undo() })
         UIAccessibility.post(notification: .announcement, argument: message)
     }
 
@@ -196,6 +199,9 @@ extension NotebookEditorModel {
                 self?.canvasSheet = .math(.typed)
             }
         )
+        if !canvasReadOnly, page is RecognizedWordsBackend {
+            card.correctReading = { [weak self] number in self?.openLiveMathCorrection(number) }
+        }
         // Answers on this page, in reading order: the card steps through them (card A1, "1 / 8").
         let answers = canvas.pageView.liveMathLayer.answerRects.filter { !$0.line.isError }
         if !line.isError, answers.count > 1, let index = answers.firstIndex(where: { $0.line.line == line.line }) {
@@ -218,7 +224,74 @@ extension NotebookEditorModel {
     func closeLiveMathCard() {
         canvas?.closeCard()
         canvas?.pageView.liveMathLayer.ring(nil)
+        redrawLiveMath()
+    }
+
+    /// Draws the last reading again, in the answer color of Math settings (flow 12, A1).
+    func redrawLiveMath() {
+        syncAnswerColor()
         canvas?.pageView.liveMathLayer.show(liveMath, hidden: hiddenAnswers, flash: false)
+    }
+
+    /// Answer color › Pen color: the last pen's color, opaque, so a highlighter's answers stay readable; nil is ink blue.
+    private var penAnswerInk: InkColor? {
+        guard InkMathSettings.answerPenColor, var ink = InkColor(hex: styles[lastPen]?.color ?? "") else { return nil }
+        ink.alpha = 1
+        return ink
+    }
+
+    private func syncAnswerColor() {
+        LiveMathLayer.penAnswerColor = penAnswerInk.map { UIColor(cgColor: $0.cgColor) }
+    }
+
+    // MARK: Correct the reading (flow 12, f12-correct)
+
+    /// The answer card's "Correct t": a card on t's own line with its value to type.
+    func openLiveMathCorrection(_ number: LiveMathLine) {
+        guard let canvas, let name = number.name else { return }
+        canvas.pageView.liveMathLayer.ring(number.bbox)
+        let view = LiveMathCorrectView(
+            definition: number, users: LiveMathCorrection.users(of: name, in: liveMath.lines),
+            cancel: { [weak self] in self?.closeLiveMathCard() },
+            save: { [weak self] value in self?.correctLiveMathValue(number, to: value) }
+        )
+        canvas.showCard(view, under: number.bbox)
+    }
+
+    /// Stores `value` as the reading of the number's word, then reads the page again: every answer that uses the name
+    /// recalculates, and the What changed toast's Undo puts the old reading back.
+    func correctLiveMathValue(_ number: LiveMathLine, to value: String) {
+        closeLiveMathCard()
+        guard let words = page as? RecognizedWordsBackend else { return }
+        let box = UncheckedSendable(words)
+        let line = number.bbox
+        Task { @MainActor [weak self] in
+            let edit = await Task.detached(priority: .userInitiated) { () -> LiveMathValueEdit? in
+                guard let edit = LiveMathCorrection.edit(words: box.value.recognizedWords(), line: line, value: value),
+                      (try? box.value.correctRecognizedWord(strokes: edit.strokes, text: edit.text)) == true else { return nil }
+                return edit
+            }.value
+            guard let self, self.page === box.value as AnyObject else { return }
+            guard let edit else {
+                self.mathToast(LML.tr("This value can't be corrected here. Write it again on the page."))
+                return
+            }
+            self.readLiveMath(after: 0, announce: true, undo: { [weak self] in self?.undoLiveMathCorrection(edit) })
+        }
+    }
+
+    /// Puts the word's reading from before the correction back.
+    private func undoLiveMathCorrection(_ edit: LiveMathValueEdit) {
+        guard let words = page as? RecognizedWordsBackend else { return }
+        let box = UncheckedSendable(words)
+        Task { @MainActor [weak self] in
+            let done = await Task.detached(priority: .userInitiated) {
+                (try? box.value.correctRecognizedWord(strokes: edit.strokes, text: edit.old)) == true
+            }.value
+            guard let self, done, self.page === box.value as AnyObject else { return }
+            self.readLiveMath(after: 0, announce: false)
+            UIAccessibility.post(notification: .announcement, argument: LML.tr("Reading put back"))
+        }
     }
 
     /// Keep as ink: the answer becomes normal strokes in the answer color,
@@ -228,8 +301,9 @@ extension NotebookEditorModel {
         guard let board, ensureWritableLayer() else { return }
         let width: Float = 0.9
         let strokes = LiveMathInk.strokes(line.answer, at: .zero, height: rect.height, step: CGFloat(width))
-        // The ink blue of the answers (#1F5FBF), so the kept ink looks like the answer it replaces.
-        guard let fragment = Self.fragment(strokes, color: "#1F5FBFFF", width: width) else { return }
+        // The answers' color (ink blue #1F5FBF, or the pen's with Answer color › Pen color), so the kept ink looks like
+        // the answer it replaces.
+        guard let fragment = Self.fragment(strokes, color: penAnswerInk?.hex ?? "#1F5FBFFF", width: width) else { return }
         do {
             let change = try board.paste(fragment, x: Float(rect.minX), y: Float(rect.minY))
             hiddenAnswers.insert(line.line)
