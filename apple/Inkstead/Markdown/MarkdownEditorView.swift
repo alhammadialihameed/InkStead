@@ -159,6 +159,8 @@ struct MarkdownEditorView: View {
     @State private var viewsModel: NoteViewsModel?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    /// UI-27: the note's font menu.
+    @State private var showsFont = false
     /// DOC-16: "Refresh from the web" on a note saved from a web page, and what changed there.
     @State private var refreshingWeb = false
     @State private var webRefresh: WebRefresh?
@@ -205,6 +207,7 @@ struct MarkdownEditorView: View {
                 onAsk: { openAI(ask: true) },
                 exchange: exchange,
                 onEditorMode: { showsEditorMode = true },
+                onFont: { showsFont = true },
                 onListen: openListen,
                 onCardsFromNote: openCardsFromNote,
                 viewsOpen: showsViews,
@@ -377,6 +380,11 @@ struct MarkdownEditorView: View {
             if phase == .active { fileGone = model.fileIsGone }
         }
         .onChange(of: store.revision) { _, _ in fileGone = model.fileIsGone }
+        .sheet(isPresented: $showsFont) {
+            FontMenuSheet(library: model.library, current: model.noteFont ?? "system", preview: model.title) { font in
+                model.setProperty("font", yamlValue: NoteProperties.yaml(font))
+            }
+        }
         .sheet(isPresented: $showsHistory) {
             VersionHistorySheet(library: model.library, path: model.path) { version in
                 model.takeRestoredText()
@@ -914,6 +922,8 @@ private struct MarkdownTitleBar: View {
     let exchange: ExchangeController
     /// More › Editor: Simple or Advanced (#184).
     let onEditorMode: () -> Void
+    /// More › Font (UI-27; provisional: the design has it in "Text and display").
+    var onFont: () -> Void = {}
     /// AUD-26 and LRN-16: the side panel.
     let onListen: () -> Void
     let onCardsFromNote: () -> Void
@@ -1042,6 +1052,8 @@ private struct MarkdownTitleBar: View {
                     .accessibilityIdentifier("markdown.history")
                 InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
+                InkMenuItemButton("Font", systemImage: "textformat") { onFont() }
+                    .accessibilityIdentifier("markdown.font")
                 // AUD-26: the note read aloud (not an AI feature); LRN-16: cards from it, while AI's card switch is on.
                 if aiService != nil {
                     InkMenuItemButton(Text(audio: "Listen"), systemImage: "speaker.wave.2") { onListen() }

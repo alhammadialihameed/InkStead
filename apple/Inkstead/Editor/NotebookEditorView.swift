@@ -231,6 +231,12 @@ struct NotebookEditorView: View {
         .sheet(item: $sharedFile) { file in
             ShareSheet(items: file.items)
         }
+        // UI-27: the font menu of the text box being typed.
+        .sheet(item: $model.fontPicking) { picking in
+            FontMenuSheet(library: model.library, current: picking.current, preview: model.fontPreview(picking)) { font in
+                model.setTextFont(font, picking: picking)
+            }
+        }
         .sheet(isPresented: $showsNotebookSettings) {
             NotebookSettingsSheet(model: model)
                 .inkThemed()
