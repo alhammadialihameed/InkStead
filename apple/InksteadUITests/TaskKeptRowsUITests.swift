@@ -53,9 +53,9 @@ final class TaskKeptRowsUITests: XCTestCase {
 
         let field = app.textFields["Add task"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no Add task field")
-        field.tap()
+        focus(field)
         field.typeText("Buy safety goggles +lab\n")
-        field.tap()
+        focus(field)
         field.typeText("Renew student card\n")
         let goggles = app.staticTexts["Buy safety goggles +lab"].firstMatch
         XCTAssertTrue(goggles.waitForExistence(timeout: 5), "the added task is not listed")
@@ -82,6 +82,19 @@ final class TaskKeptRowsUITests: XCTestCase {
         app.buttons["All tasks"].firstMatch.tap()
         more.tap()
         app.buttons["None"].firstMatch.tap()
+    }
+
+    /// Until `field` has the keyboard: the field's frame holds its label too, so a tap at its middle can miss the
+    /// text input (b15 iPad: "Neither element nor any descendant has keyboard focus" on the 832 x 60 Add task).
+    @MainActor
+    private func focus(_ field: XCUIElement) {
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for offset in [CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.3, dy: 0.75), CGVector(dx: 0.3, dy: 0.3)] {
+            field.coordinate(withNormalizedOffset: offset).tap()
+            let wait = XCTNSPredicateExpectation(predicate: focused, object: field)
+            if XCTWaiter().wait(for: [wait], timeout: 2) == .completed { return }
+        }
+        XCTFail("the Add task field never got the keyboard")
     }
 
     /// calendar.txt: More › Go to a date… opens the date sheet; Go shows that week.
