@@ -958,7 +958,7 @@ mod tests {
     /// Feeds the audio in one-second blocks as 48 kHz and prints the text.
     #[cfg(feature = "whisper")]
     #[test]
-    #[ignore]
+    #[ignore = "needs INKSTEAD_TEST_WHISPER_MODEL and INKSTEAD_TEST_SPEECH_WAV"]
     fn real_whisper_live() {
         let model = std::path::PathBuf::from(std::env::var("INKSTEAD_TEST_WHISPER_MODEL").unwrap());
         let wav = std::fs::read(std::env::var("INKSTEAD_TEST_SPEECH_WAV").unwrap()).unwrap();

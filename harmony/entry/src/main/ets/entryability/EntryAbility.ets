@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import BuildProfile from 'BuildProfile';
 import { StudyReminder } from '../study/StudyReminder';
 import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { AppSettings } from '../common/AppSettings';
+import { AppSettings, LanguageChoice } from '../common/AppSettings';
 import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
 import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -27,6 +28,7 @@ import { InkMotion } from '../design/Motion';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PerfTrace } from '../perf/PerfTrace';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { ScanSamples } from '../scan/ScanSamples';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -56,6 +58,7 @@ export default class EntryAbility extends UIAbility {
     // M9: before the theme, which e-ink mode overrides.
     DisplaySettings.init(this.context);
     AppSettings.init(this.context);
+    this.testLanguage(want);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
     this.route(want.uri);
@@ -79,9 +82,44 @@ export default class EntryAbility extends UIAbility {
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.testLanguage(want);
+    this.testScan(want);
     this.route(want.uri);
     IntentRouter.handle(want);
     receiveSharedWebPage(want);
+  }
+
+  /**
+   * The device tests walk each flow in English and in Arabic (`--pb ui.language ar`, ohosTest GateSupport.ets): the
+   * same as choosing it in Settings › Language, and kept until set again. Debug builds only: this ability is exported,
+   * and the choice is saved and synced, so in a release build another app could change it.
+   */
+  private testLanguage(want: Want): void {
+    if (!BuildProfile.DEBUG) {
+      return;
+    }
+    const lang = want.parameters?.['ui.language'];
+    if (lang !== 'system' && lang !== 'en' && lang !== 'nl' && lang !== 'ar') {
+      return;
+    }
+    const choice: LanguageChoice = lang === 'ar' ? 'ar' : lang === 'nl' ? 'nl' : lang === 'en' ? 'en' : 'system';
+    if (AppSettings.language() !== choice) {
+      AppSettings.setLanguage(choice);
+    }
+  }
+
+  /**
+   * Flow 10's device test scans pictures from a folder instead of the camera (`--pb scan.samples <folder>`, debug
+   * builds only): the scan view opens on them, as New › Scan would.
+   */
+  private testScan(want: Want): void {
+    const folder = want.parameters?.['scan.samples'];
+    if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {
+      return;
+    }
+    ScanSamples.set(folder);
+    AppStorage.setOrCreate<string>('inkstead.scanFolder', '');
+    AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
   }
 
   /** A OneNote sign-in goes to the import sheet (ORG-19), the others to sync (SYN-29). */

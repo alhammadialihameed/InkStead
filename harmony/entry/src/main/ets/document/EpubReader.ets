@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -14,7 +14,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
@@ -46,6 +46,7 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { DocumentPrefs } from './DocumentPrefs';
 import {
   InkButton,
   InkButtonVariant,
@@ -57,6 +58,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { COLOR_BLIND_KEY, highlightShape } from './HighlightShapes';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -218,6 +220,7 @@ export struct EpubReader {
   @State popupY: number = 0;
   @State noteText: string = '';
   @State editColor: string = HIGHLIGHT_COLORS[0];
+  @StorageProp(COLOR_BLIND_KEY) colorBlind: boolean = false;
   @State barsVisible: boolean = true;
   /** ePub A2: "Tap the middle of the page for controls", for a moment after the bars hide. */
   @State controlsHint: boolean = false;
@@ -251,7 +254,7 @@ export struct EpubReader {
       this.highlights = s.highlights;
       this.bookmarks = s.bookmarks();
       this.ownOutline = s.ownOutline();
-      this.settings = s.loadSettings();
+      this.settings = s.loadSettings(DocumentPrefs.load(getContext(this)).bookText / 100);
       this.loaded = s.pkg.spine.length > 0;
       if (!this.loaded) {
         this.failed = 'empty';
@@ -798,6 +801,8 @@ export struct EpubReader {
             .fill(arkColor(color))
             .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
             .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
+            // Colors for color blindness: a shape on the swatch too.
+            .overlay(highlightShape(i, this.colorBlind))
             .accessibilityText($r('app.string.doc_highlight_color', i + 1))
             .onClick(() => {
               if (this.popup === Popup.Selection) {
@@ -1063,7 +1068,7 @@ export struct EpubReader {
   /** The page theme shown: the reader's pick, or the app theme and "Pages in dark theme". */
   private pageTheme(): string {
     return resolveReaderTheme(this.settings.theme,
-      this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+      isDarkMode(this.colorMode), this.tintedPages);
   }
 
   /** The app theme or the dark-pages choice changed: pages that follow the app follow it now. */

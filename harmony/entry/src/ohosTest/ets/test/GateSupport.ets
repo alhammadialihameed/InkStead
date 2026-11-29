@@ -4,7 +4,7 @@
 // run in any language), a new notebook with pages, and gestures on the page. Run with
 // tools/gate/run-harmony.sh on a HarmonyOS device (docs/perf/harmony-device-day.md).
 
-import { abilityDelegatorRegistry, Component, Driver, MouseButton, ON, PointerMatrix } from '@kit.TestKit';
+import { abilityDelegatorRegistry, Component, Driver, MatchPattern, MouseButton, ON, PointerMatrix } from '@kit.TestKit';
 import { application, common, Want } from '@kit.AbilityKit';
 import { Rect } from '@ohos.UiTest';
 
@@ -23,11 +23,52 @@ export async function appString(name: string): Promise<string> {
   return ctx.resourceManager.getStringByNameSync(name);
 }
 
-/** Starts the app's main window and waits for the library. */
-export async function startApp(driver: Driver): Promise<void> {
+/** The languages each flow walk runs in (checklist 47 and 49): English, and Arabic from right to left. */
+export const FLOW_LANGUAGES: string[] = ['en', 'ar'];
+
+/**
+ * Starts the app's main window and waits for the library. With `language` ('en', 'ar', or 'system' for the device's
+ * own) the app shows that language, as Settings › Language would set it (EntryAbility `ui.language`).
+ */
+export async function startApp(driver: Driver, language: string = ''): Promise<void> {
   const want: Want = { bundleName: BUNDLE, abilityName: 'EntryAbility' };
+  if (language.length > 0) {
+    want.parameters = { 'ui.language': language };
+  }
   await delegator().startAbility(want);
+  // A new language builds the app's tree again before the library shows.
+  await driver.delayMs(language.length > 0 ? 600 : 0);
   await driver.waitForComponent(ON.id('newButton'), SHOWS_WITHIN);
+}
+
+/** The app's own string named `name` in `language`, the app's choice (which may not be the device's). */
+export async function appStringIn(name: string, language: string): Promise<string> {
+  const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
+  const config = ctx.resourceManager.getOverrideConfiguration();
+  config.locale = language;
+  return ctx.resourceManager.getOverrideResourceManager(config).getStringByNameSync(name);
+}
+
+/** A name no earlier run left behind. */
+export function uniqueName(stem: string): string {
+  return `${stem} ${Date.now() % 1000000}`;
+}
+
+/** Waits until no component with `id` is on screen; fails the test with a clear message when it stays. */
+export async function gone(driver: Driver, id: string, within: number = SHOWS_WITHIN): Promise<void> {
+  for (let waited = 0; waited <= within; waited += 200) {
+    if (!await shows(driver, id)) {
+      return;
+    }
+    await driver.delayMs(200);
+  }
+  throw new Error(`${id} was still on screen after ${within} ms`);
+}
+
+/** Whether `text` shows anywhere on screen within `within` ms (a toast, a title). */
+export async function showsText(driver: Driver, text: string, within: number = SHOWS_WITHIN): Promise<boolean> {
+  const c = await driver.waitForComponent(ON.text(text, MatchPattern.CONTAINS), within);
+  return c !== null && c !== undefined;
 }
 
 /** The component with `id`, waiting for it; fails the test with a clear message when it never shows. */
@@ -121,4 +162,175 @@ export async function mouseClick(driver: Driver, c: Component): Promise<void> {
   const r: Rect = await c.getBounds();
   await driver.mouseClick({ x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2) },
     MouseButton.MOUSE_BUTTON_LEFT);
+}
+
+/**
+ * Back to the library from wherever the app is: whatever is open closes, then Back goes up a folder at a time. On a
+ * phone that ends on the Notes home.
+ */
+export async function toLibraryRoot(driver: Driver): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    if (await shows(driver, 'notesHome')) {
+      return;
+    }
+    if (!await shows(driver, 'newButton')) {
+      await driver.pressBack();
+    } else if (await shows(driver, 'placeBack')) {
+      await (await find(driver, 'placeBack')).click();
+    } else {
+      return;
+    }
+    await driver.delayMs(300);
+  }
+}
+
+/**
+ * One of the app's places by its id (common/Destinations.ets: 'allNotes', 'study', 'tasks' …): the side bar's row
+ * beside the side bar, a tab of the phone's tab bar otherwise.
+ */
+export async function openPlace(driver: Driver, place: string): Promise<void> {
+  if (await shows(driver, `nav-${place}`)) {
+    await (await find(driver, `nav-${place}`)).click();
+  } else if (await shows(driver, `tab-${place}`)) {
+    await (await find(driver, `tab-${place}`)).click();
+  } else {
+    throw new Error(`neither nav-${place} nor tab-${place} is on screen`);
+  }
+  await driver.delayMs(400);
+}
+
+/** All notes: the side bar's row, or on a phone the Notes tab's home and its All notes row. */
+export async function openAllNotes(driver: Driver): Promise<void> {
+  // From another place first (Study has no library to go back in), then out of whatever is open in the library.
+  await leavePlace(driver);
+  await toLibraryRoot(driver);
+  await leavePlace(driver);
+  if (await shows(driver, 'notesHome')) {
+    await (await find(driver, 'home-allNotes')).click();
+  }
+  await find(driver, 'newButton');
+  await driver.delayMs(300);
+}
+
+async function leavePlace(driver: Driver): Promise<void> {
+  for (const id of ['nav-allNotes', 'tab-notes']) {
+    if (await shows(driver, id)) {
+      await (await find(driver, id)).click();
+      await driver.delayMs(300);
+      return;
+    }
+  }
+}
+
+/** A new folder in the open folder through New › Folder; Create opens it (flow 1). */
+export async function newFolder(driver: Driver, name: string): Promise<void> {
+  await (await find(driver, 'newButton')).click();
+  await (await find(driver, 'new-folder')).click();
+  const input = await find(driver, 'namePromptInput');
+  await input.clearText();
+  await input.inputText(name);
+  await (await find(driver, 'namePromptDone')).click();
+  await driver.delayMs(500);
+}
+
+/** Moves the root item `path` to the Trash through its item menu, when it is there. */
+export async function trashItem(driver: Driver, path: string): Promise<void> {
+  await openAllNotes(driver);
+  if (!await shows(driver, `more-${path}`)) {
+    return;
+  }
+  await (await find(driver, `more-${path}`)).click();
+  await driver.delayMs(300);
+  await (await find(driver, 'trashItem')).click();
+  await driver.delayMs(400);
+}
+
+/** The first number in a text ("Page 2 of 3", "٢ / ٣"), Eastern Arabic digits read too; 0 without one. */
+export function firstNumber(text: string): number {
+  let western = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    western += c >= 0x0660 && c <= 0x0669 ? String.fromCharCode(48 + c - 0x0660) : text.charAt(i);
+  }
+  const m = western.match(/\d+/);
+  return m === null ? 0 : Number(m[0]);
+}
+
+/** Where the entry module keeps the library on this device (core/CoreBridge.ets `deviceLibraryDirs`). */
+export async function libraryFolder(): Promise<string> {
+  const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
+  return `${ctx.filesDir}/library`;
+}
+
+/** The system's permission prompt, when it shows within `within` ms: Allow (by its words, in the device's language). */
+export async function allowSystemPrompt(driver: Driver, within: number = 3000): Promise<boolean> {
+  for (let waited = 0; waited <= within; waited += 300) {
+    for (const words of ['Allow', 'Allow while using the app', '允许', 'السماح']) {
+      const b = await driver.findComponent(ON.text(words, MatchPattern.EQUALS));
+      if (b !== null && b !== undefined) {
+        await b.click();
+        await driver.delayMs(500);
+        return true;
+      }
+    }
+    await driver.delayMs(300);
+  }
+  return false;
+}
+
+/**
+ * Taps the button that says the app's string `name` in `language` when it shows within `within` ms (a dialog's
+ * button, which has no id; a row with the same words is not a button).
+ */
+export async function tapAppText(driver: Driver, name: string, language: string, within: number = 2000): Promise<boolean> {
+  const words = await appStringIn(name, language);
+  const c = await driver.waitForComponent(ON.text(words, MatchPattern.EQUALS).type('Button'), within);
+  if (c === null || c === undefined) {
+    return false;
+  }
+  await c.click();
+  await driver.delayMs(400);
+  return true;
+}
+
+/** Settings › `group` ('privacy', 'sync', 'audio', 'general'): its page, and the scroller to search it with. */
+export async function openSettings(driver: Driver, group: string): Promise<Component> {
+  await (await find(driver, 'openSettings')).click();
+  await (await find(driver, `settingsGroup-${group}`)).click();
+  await find(driver, `settingsPage-${group}`);
+  return await find(driver, 'settingsScroll');
+}
+
+/** The row `id` on the open Settings page, scrolled to; fails the test when the page has none. */
+export async function settingsRow(driver: Driver, id: string): Promise<Component> {
+  const row = await (await find(driver, 'settingsScroll')).scrollSearch(ON.id(id));
+  if (row === null || row === undefined) {
+    throw new Error(`Settings has no ${id}`);
+  }
+  return row;
+}
+
+/** Out of Settings: its close button beside the list, Back from a group's page and the list on a phone. */
+export async function closeSettings(driver: Driver): Promise<void> {
+  for (let i = 0; i < 4 && !await shows(driver, 'newButton'); i++) {
+    if (await shows(driver, 'settingsClose')) {
+      await (await find(driver, 'settingsClose')).click();
+    } else {
+      await driver.pressBack();
+    }
+    await driver.delayMs(400);
+  }
+}
+
+/** The entry module's cache folder, which the app reads too (test files the app takes in, e.g. scan pictures). */
+export async function appCacheFolder(): Promise<string> {
+  const ctx: common.Context = await application.createModuleContext(delegator().getAppContext(), ENTRY_MODULE);
+  return ctx.cacheDir;
+}
+
+/** Starts the app again with want parameters of a test's own (`scan.samples`). */
+export async function sendToApp(driver: Driver, parameters: Record<string, Object>): Promise<void> {
+  const want: Want = { bundleName: BUNDLE, abilityName: 'EntryAbility', parameters: parameters };
+  await delegator().startAbility(want);
+  await driver.delayMs(600);
 }
