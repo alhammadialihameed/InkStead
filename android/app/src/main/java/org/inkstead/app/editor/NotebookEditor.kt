@@ -153,6 +153,7 @@ fun NotebookEditorScreen(
     onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
     // An autosave only bumps savedVersions. They live apart from [state], so a save does not
@@ -1525,7 +1526,7 @@ fun NotebookEditorScreen(
                                                                     runCatching { handle.readStrokes(sel.ids) }.getOrNull()
                                                                 }.orEmpty().trim()
                                                                 if (text.isEmpty()) {
-                                                                    show(context.getString(R.string.sel_no_handwriting))
+                                                                    show(uiResources.getString(R.string.sel_no_handwriting))
                                                                 } else {
                                                                     selectionTool = org.inkstead.app.selection.SelectionToolCall(tool, text)
                                                                 }

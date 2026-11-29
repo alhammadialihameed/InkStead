@@ -47,6 +47,7 @@ import org.inkstead.inkdesign.InkLookUpCard
 @Composable
 fun SelectionToolsHost(call: SelectionToolCall?, onDone: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val failed = stringResource(R.string.sel_failed)
     // Look up's "Search the web…" turns the call into the question.
     var asking by remember(call) { mutableStateOf(call?.tool == SelectionTool.SearchWeb) }
@@ -85,7 +86,7 @@ fun SelectionToolsHost(call: SelectionToolCall?, onDone: () -> Unit, onMessage: 
                 LaunchedEffect(call) {
                     val intent = Intent.createChooser(SelectionActions.processText(call.text, readOnly = call.replace == null), null)
                     if (runCatching { handOff.launch(intent) }.isFailure) {
-                        onMessage(context.getString(R.string.sel_no_translator))
+                        onMessage(uiResources.getString(R.string.sel_no_translator))
                         onDone()
                     }
                 }
