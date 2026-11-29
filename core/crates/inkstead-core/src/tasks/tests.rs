@@ -530,3 +530,45 @@ fn a_notebook_checkbox_takes_a_date_reminder_repeat_and_priority() {
         (None, None, None, 0)
     );
 }
+
+#[test]
+fn fields_follow_the_task_syntax_the_apps_choose() {
+    // The apps write "tasks.syntax"; a Dataview choice there writes Dataview fields.
+    let due = |lib: &Library, path: &str| {
+        let t = lib
+            .tasks(&TaskFilter::default())
+            .unwrap()
+            .into_iter()
+            .find(|t| t.path == path)
+            .unwrap();
+        let fields = TaskFields {
+            due: Some("2026-11-30".into()),
+            ..TaskFields::default()
+        };
+        lib.set_task_fields(&t.id, &fields).unwrap();
+        lib.open_note(path).unwrap().text()
+    };
+    let (_dir, _data, lib) = self::lib();
+    let path = write(&lib, "", "Errands", "- [ ] Buy graph paper\n");
+    lib.set_setting("tasks.syntax", "\"dataview\"").unwrap();
+    assert!(due(&lib, &path).contains("[due:: 2026-11-30]"));
+
+    // Nothing chosen: the Tasks plugin's date.
+    let (_dir2, _data2, lib2) = self::lib();
+    let path2 = write(&lib2, "", "Errands", "- [ ] Buy graph paper\n");
+    let text = due(&lib2, &path2);
+    assert!(text.contains("📅 2026-11-30"), "{text}");
+    assert!(!text.contains("[due::"));
+
+    // A library from before still reads "tasks.format".
+    let (_dir3, _data3, lib3) = self::lib();
+    let path3 = write(&lib3, "", "Errands", "- [ ] Buy graph paper\n");
+    lib3.set_setting("tasks.format", "\"dataview\"").unwrap();
+    assert!(due(&lib3, &path3).contains("[due:: 2026-11-30]"));
+
+    // A plain date is the editor's own; the task's fields keep the Tasks plugin's form.
+    let (_dir4, _data4, lib4) = self::lib();
+    let path4 = write(&lib4, "", "Errands", "- [ ] Buy graph paper\n");
+    lib4.set_setting("tasks.syntax", "\"plain\"").unwrap();
+    assert!(due(&lib4, &path4).contains("📅 2026-11-30"));
+}

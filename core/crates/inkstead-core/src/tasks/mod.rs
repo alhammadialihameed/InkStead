@@ -681,7 +681,7 @@ impl Library {
     pub fn set_task_fields(&self, id: &str, f: &TaskFields) -> Result<()> {
         let task = self.find_task(id)?;
         let line_no = task.line as usize;
-        let dataview = setting_str(self, "tasks.format").as_deref() == Some("dataview");
+        let dataview = task_syntax(self).as_deref() == Some("dataview");
         match task.source.as_str() {
             "markdown" => {
                 self.edit_text(&task.path, |text| {
@@ -1286,3 +1286,9 @@ pub fn date_after(days: i64) -> String {
 
 #[cfg(test)]
 mod tests;
+
+/// The task syntax the apps write as "tasks.syntax" (Settings › Markdown › Write dates as: "emoji", "dataview" or
+/// "plain"); libraries from before read "tasks.format".
+fn task_syntax(lib: &Library) -> Option<String> {
+    setting_str(lib, "tasks.syntax").or_else(|| setting_str(lib, "tasks.format"))
+}
