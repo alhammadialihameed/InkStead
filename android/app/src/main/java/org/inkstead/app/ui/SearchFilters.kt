@@ -56,7 +56,8 @@ private class SearchFilter(
 }
 
 /**
- * The search filters of flow 5 (Ali 2026-11-27, R8/R9): Source, Kind, Folder and Tag. Date and Color wait for the core.
+ * The search filters of flow 5 (Ali 2026-11-27, R8/R9): Source, Kind, Folder, Tag and, from the owner-kept rows, Titles
+ * (`in:title`). Date and Color wait for the core.
  * On a wide screen each is an [InkFilterMenuChip] with its menu; on a phone one "Filters" chip opens a sheet with all of
  * them, Clear all and "Show N results". Kind, Folder and Tag write query syntax (`type:`, `path:`, `tag:#`), Source is
  * the tab of [SearchTab]; so chips and typed text are two views of the same query.
@@ -123,6 +124,16 @@ fun SearchFilters(
                 ) { i -> onQuery(SearchSyntax.withFolder(query, keys[i])) },
             )
         }
+        // Titles (owner-kept rows, flow 5, `5:search-filters-*`): the words in titles only.
+        val titles = SearchSyntax.titlesOnly(query)
+        add(
+            SearchFilter(
+                "titles",
+                stringResource(R.string.search_filter_match),
+                listOf(stringResource(R.string.search_match_anywhere) to null, stringResource(R.string.search_match_titles) to null),
+                if (titles) 1 else 0,
+            ) { i -> onQuery(SearchSyntax.withTitles(query, i == 1)) },
+        )
         val tag = SearchSyntax.tagOf(query)
         val tagList = tags.let { t -> if (tag != null && t.none { it.tag.equals(tag, ignoreCase = true) }) t + TagCount(tag, 0) else t }
         if (tagList.isNotEmpty()) {

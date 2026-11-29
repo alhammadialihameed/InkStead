@@ -11,4 +11,7 @@
     <string name="voice_search_placeholder">Search what was said</string>
     <string name="rec_export_with_transcript">Export with transcript</string>
     <string name="rec_no_transcript_yet">This recording has no transcript yet, so the audio goes alone.</string>
+    <string name="search_filter_match">Match</string>
+    <string name="search_match_anywhere">Anywhere</string>
+    <string name="search_match_titles">Titles only</string>
 </resources>

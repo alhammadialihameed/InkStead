@@ -11,4 +11,7 @@
     <string name="voice_search_placeholder">Zoek wat er gezegd is</string>
     <string name="rec_export_with_transcript">Exporteren met transcript</string>
     <string name="rec_no_transcript_yet">Deze opname heeft nog geen transcript, dus de audio gaat alleen.</string>
+    <string name="search_filter_match">Zoeken in</string>
+    <string name="search_match_anywhere">Overal</string>
+    <string name="search_match_titles">Alleen titels</string>
 </resources>

@@ -78,9 +78,14 @@ object SearchSyntax {
 
     fun withTag(query: String, tag: String?): String = withValue(query, "tag", tag?.let { "#" + it.removePrefix("#") })
 
+    /** Titles only (owner-kept rows, flow 5): the core's `in:title`, hits in titles alone. */
+    fun titlesOnly(query: String): Boolean = valueOf(query, "in").equals("title", ignoreCase = true)
+
+    fun withTitles(query: String, on: Boolean): String = withValue(query, "in", if (on) "title" else null)
+
     /** [query] with the kind, folder and tag filters taken out (the words stay). */
     fun withoutFilters(query: String): String =
-        withTag(withFolder(kindOf(query)?.let { toggleKind(query, it) } ?: query, null), null)
+        withTitles(withTag(withFolder(kindOf(query)?.let { toggleKind(query, it) } ?: query, null), null), false)
 }
 
 /**

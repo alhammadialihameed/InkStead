@@ -11,4 +11,7 @@
     <string name="voice_search_placeholder">ابحث فيما قيل</string>
     <string name="rec_export_with_transcript">تصدير مع النص المكتوب</string>
     <string name="rec_no_transcript_yet">لا يوجد نص مكتوب لهذا التسجيل بعد، لذا يُرسل الصوت وحده.</string>
+    <string name="search_filter_match">المطابقة</string>
+    <string name="search_match_anywhere">في أي مكان</string>
+    <string name="search_match_titles">العناوين فقط</string>
 </resources>
