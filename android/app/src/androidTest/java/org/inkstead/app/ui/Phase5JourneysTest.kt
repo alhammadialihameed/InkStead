@@ -230,12 +230,19 @@ open class Phase5JourneysTest {
         checkpoint("rail-Study")
         compose.waitForTag("studyMakeCards")
         compose.onNodeWithTag("studyMakeCards").performClick()
-        compose.waitForTag("studyCardsFromNote")
-        compose.onNodeWithTag("studyCardsFromNote").performClick()
-        compose.waitForTag("cardsNote")
-        compose.onAllNodesWithTag("cardsNote")[0].performClick()
-        compose.onNodeWithTag("cardsClose").performClick()
-        compose.waitForNoTag("cardsNote")
+        // From a note is offered where the build has an AI engine; without one Make cards goes to handwriting's prompt.
+        runCatching { compose.waitUntil(5_000) { exists("studyCardsFromNote") } }
+        if (exists("studyCardsFromNote")) {
+            compose.onNodeWithTag("studyCardsFromNote").performClick()
+            compose.waitForTag("cardsNote")
+            compose.onAllNodesWithTag("cardsNote")[0].performClick()
+            compose.onNodeWithTag("cardsClose").performClick()
+            compose.waitForNoTag("cardsNote")
+        } else {
+            compose.waitForTag("promptField")
+            pressBack()
+            compose.waitForNoTag("promptField")
+        }
 
         compose.waitForTag("studyStart")
         compose.onNodeWithTag("studyStart").performClick()
