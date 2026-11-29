@@ -90,8 +90,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -743,22 +741,15 @@ private fun StarButton(starred: Boolean, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val label = stringResource(R.string.study_star)
     val stateText = if (starred) stringResource(R.string.study_starred) else ""
-    IconToggleButton(
+    org.inkstead.inkdesign.InkIconToggleButton(
+        painter = painterResource(if (starred) R.drawable.ic_star_filled else R.drawable.ic_star),
+        label = label,
         checked = starred,
         onCheckedChange = { onClick() },
-        modifier = Modifier
-            .semantics {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .testTag("studyStar"),
-    ) {
-        Icon(
-            painterResource(if (starred) R.drawable.ic_star_filled else R.drawable.ic_star),
-            contentDescription = null,
-            tint = if (starred) ink.warning else ink.onSurfaceMuted,
-        )
-    }
+        onText = stateText,
+        tint = if (starred) ink.warning else ink.onSurfaceMuted,
+        modifier = Modifier.testTag("studyStar"),
+    )
 }
 
 @Composable

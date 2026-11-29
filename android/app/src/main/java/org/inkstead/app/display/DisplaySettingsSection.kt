@@ -298,7 +298,7 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
                     picking = false
                 }, style = InkButtonStyle.Quiet)
             },
-            text = { TimePicker(state) },
+            text = { TimePicker(state) }, // ink-native: date-quick-picks.json names Material 3 TimePicker for Remind me
         )
     }
 }
