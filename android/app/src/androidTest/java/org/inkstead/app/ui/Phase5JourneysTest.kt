@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -302,13 +303,17 @@ open class Phase5JourneysTest {
 
         // Trash, then Undo puts it back.
         openNoteMore("noteTrash")
-        compose.onNodeWithTag("noteTrash").performClick()
+        // The menu's last item: its click action, wherever the menu scrolled to.
+        compose.onNodeWithTag("noteTrash").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForNoTag("markdownEditor")
         val undo = str(R.string.undo)
         compose.waitForText(undo)
         compose.onNode(hasText(undo)).performClick()
         toNotes()
         compose.openAllNotes()
+        // A grid composes only what is in view: at large text on a phone the note is further down.
+        runCatching { compose.waitUntil(5_000) { exists("libraryGrid") } }
+        runCatching { compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTagStarting("item-$JOURNEY_NOTE")) }
         compose.waitOrSay("item-$JOURNEY_NOTE back") {
             compose.onAllNodes(hasTagStarting("item-$JOURNEY_NOTE")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -416,10 +421,14 @@ open class Phase5JourneysTest {
         compose.onNodeWithTag("settingsGroup-Audio").performScrollTo().performClick()
         compose.waitForTag("aiFeaturesSwitch")
         val on = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On)
-        if (compose.onAllNodes(hasTestTag("aiFeaturesSwitch") and on).fetchSemanticsNodes().isEmpty()) {
-            compose.onNodeWithTag("aiFeaturesSwitch").performScrollTo().performClick()
+        val isOn = { compose.onAllNodes(hasTestTag("aiFeaturesSwitch") and on).fetchSemanticsNodes().isNotEmpty() }
+        // The switch's own click action, once more if the first lands while the group still settles (a phone run).
+        repeat(2) {
+            if (isOn()) return@repeat
+            compose.onNodeWithTag("aiFeaturesSwitch").performSemanticsAction(SemanticsActions.OnClick)
+            runCatching { compose.waitUntil(3_000) { isOn() } }
         }
-        compose.waitOrSay("AI features on") { compose.onAllNodes(hasTestTag("aiFeaturesSwitch") and on).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitOrSay("AI features on") { isOn() }
         // Close beside the list on a tablet; Back from the group, then from Settings, on a phone.
         repeat(4) {
             if (!existsStarting("settingsGroup-") && !exists("aiFeaturesSwitch")) return@repeat
