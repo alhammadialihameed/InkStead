@@ -9,4 +9,6 @@
     <string name="rec_free_up_space">Ruimte vrijmaken</string>
     <string name="voice_search">Spraaknotities doorzoeken</string>
     <string name="voice_search_placeholder">Zoek wat er gezegd is</string>
+    <string name="rec_export_with_transcript">Exporteren met transcript</string>
+    <string name="rec_no_transcript_yet">Deze opname heeft nog geen transcript, dus de audio gaat alleen.</string>
 </resources>

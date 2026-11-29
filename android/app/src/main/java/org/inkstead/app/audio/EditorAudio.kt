@@ -339,6 +339,7 @@ fun BoxScope.AudioOverlays(
                     onImport = { audio.onImport() },
                     onRename = { r -> dialog = AudioDialog.Rename(r) },
                     onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
+                    onExportWithTranscript = if (audio.speech != null) ({ r -> audio.exportWithTranscript(r) }) else null,
                     onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
                     onDelete = { r -> dialog = AudioDialog.Delete(r) },
                     onClose = { audio.listOpen = false },

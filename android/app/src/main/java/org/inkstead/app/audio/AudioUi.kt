@@ -964,6 +964,8 @@ fun RecordingsPanel(
     onImport: () -> Unit,
     onRename: (Recording) -> Unit,
     onExport: (Recording) -> Unit,
+    /** Export with transcript (owner-kept rows, flow 5); null leaves it out. */
+    onExportWithTranscript: ((Recording) -> Unit)? = null,
     onWriteAlong: (Recording) -> Unit,
     onDelete: (Recording) -> Unit,
     onClose: () -> Unit,
@@ -996,6 +998,7 @@ fun RecordingsPanel(
                         onPick = { onPick(rec) },
                         onRename = { onRename(rec) },
                         onExport = { onExport(rec) },
+                        onExportWithTranscript = onExportWithTranscript?.let { f -> { f(rec) } },
                         onWriteAlong = { onWriteAlong(rec) },
                         onDelete = { onDelete(rec) },
                     )
@@ -1015,6 +1018,7 @@ private fun RecordingRow(
     onPick: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onExportWithTranscript: (() -> Unit)? = null,
     onWriteAlong: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -1056,6 +1060,13 @@ private fun RecordingRow(
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_rename)) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_export)) }, onClick = { menu = false; onExport() })
+                    onExportWithTranscript?.let { f ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.rec_export_with_transcript)) },
+                            onClick = { menu = false; f() },
+                            modifier = Modifier.testTag("recordingExportTranscript-${rec.id}"),
+                        )
+                    }
                     if (rec.isImported) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (writingAlong) R.string.audio_write_along_stop else R.string.audio_write_along)) },

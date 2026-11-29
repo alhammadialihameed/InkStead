@@ -9,4 +9,6 @@
     <string name="rec_free_up_space">إفراغ مساحة</string>
     <string name="voice_search">البحث في الملاحظات الصوتية</string>
     <string name="voice_search_placeholder">ابحث فيما قيل</string>
+    <string name="rec_export_with_transcript">تصدير مع النص المكتوب</string>
+    <string name="rec_no_transcript_yet">لا يوجد نص مكتوب لهذا التسجيل بعد، لذا يُرسل الصوت وحده.</string>
 </resources>

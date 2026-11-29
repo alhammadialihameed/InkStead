@@ -9,4 +9,6 @@
     <string name="rec_free_up_space">Free up space</string>
     <string name="voice_search">Search voice notes</string>
     <string name="voice_search_placeholder">Search what was said</string>
+    <string name="rec_export_with_transcript">Export with transcript</string>
+    <string name="rec_no_transcript_yet">This recording has no transcript yet, so the audio goes alone.</string>
 </resources>

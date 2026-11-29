@@ -466,6 +466,42 @@ class NotebookAudio(
         }
     }
 
+    /**
+     * Export with transcript (owner-kept rows, flow 5, `5:transcript-export`): the recording and its transcript as
+     * Markdown, shared together. Without a transcript the audio goes alone, and the message says so.
+     */
+    fun exportWithTranscript(rec: Recording) {
+        val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
+        background({
+            val dir = java.io.File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
+            val name = rec.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "Recording" }
+            val audioFile = java.io.File(path).copyTo(java.io.File(dir, "$name.${rec.ext}"), overwrite = true)
+            val transcript = speech?.let { lib ->
+                runCatching {
+                    val pause = org.inkstead.app.speech.SpeechPrefs(context).load().pauseMs
+                    val text = lib.exportTranscript(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), org.inkstead.app.speech.TranscriptFormat.Markdown, pause)
+                    text.takeIf { it.isNotBlank() }?.let { java.io.File(dir, "$name.md").apply { writeText(it) } }
+                }.getOrNull()
+            }
+            listOfNotNull(audioFile, transcript)
+        }) { result ->
+            val files = result.getOrNull()
+            if (files.isNullOrEmpty()) {
+                show(context.getString(R.string.audio_not_on_device))
+                return@background
+            }
+            if (files.size == 1) show(context.getString(R.string.rec_no_transcript_yet))
+            val uris = ArrayList(files.map { androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", it) })
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE)
+                .setType("*/*")
+                .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            runCatching {
+                context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
     fun nameMark(atMs: Long, label: String) {
         AudioRecorder.nameMark(atMs, label.trim())
     }
