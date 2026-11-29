@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 8: Settings (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="a11y_read_handwriting">قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ</string>
+    <string name="a11y_read_handwriting_detail">يقرأ TalkBack ما تقوله الكتابة اليدوية في الصفحة.</string>
+    <string name="kb_syntax_plain">تاريخ عادي (2026-10-27)</string>
+</resources>

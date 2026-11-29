@@ -200,6 +200,23 @@ internal fun ReduceMotionRow(settings: AppSettings) {
     )
 }
 
+/**
+ * Settings › Accessibility › Increase contrast as System / On / Off (owner-kept rows, flow 8; spec 09 UI-22), as Reduce
+ * motion: it follows the system's contrast by default. This device only.
+ */
+@Composable
+internal fun ContrastRow(settings: AppSettings) {
+    SettingMenuRow(
+        stringResource(R.string.a11y_contrast),
+        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on), stringResource(R.string.reduce_motion_off)),
+        settings.contrastChoice,
+        { settings.updateContrastChoice(it) },
+        "settingsContrast",
+        detail = stringResource(R.string.a11y_contrast_detail),
+        scope = SettingScope.ThisDevice,
+    )
+}
+
 /** Settings › Study › Daily study (flow 8): the daily reminder and Show streak. */
 @Composable
 internal fun StudyDailyCard(settings: AppSettings) {

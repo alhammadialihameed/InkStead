@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 8: Settings (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="a11y_read_handwriting">Herkend handschrift voorlezen</string>
+    <string name="a11y_read_handwriting_detail">TalkBack leest voor wat het handschrift op een pagina zegt.</string>
+    <string name="kb_syntax_plain">Gewone datum (2026-10-27)</string>
+</resources>

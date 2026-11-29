@@ -331,6 +331,29 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /**
+     * Increase contrast "Off" (owner-kept rows, flow 8; spec 09 UI-22): the app keeps its own contrast even when the
+     * system asks for more. With [contrast] this makes Increase contrast System / On / Off. This device only.
+     */
+    var contrastOff: Boolean by mutableStateOf(read(KEY_CONTRAST_OFF) == "true")
+        private set
+
+    /** 0 System, 1 On, 2 Off. */
+    val contrastChoice: Int get() = when {
+        contrast -> 1
+        contrastOff -> 2
+        else -> 0
+    }
+
+    fun updateContrastChoice(choice: Int) {
+        updateContrast(choice == 1)
+        contrastOff = choice == 2
+        write(KEY_CONTRAST_OFF, contrastOff.toString())
+    }
+
+    /** Whether the app draws with more contrast: On, or System while the system asks for more ([system]). */
+    fun contrastWith(system: Boolean): Boolean = contrast || (!contrastOff && system)
+
+    /**
      * Settings › Appearance › Text size (flow 8): interface and Markdown text, in percent on top of
      * the system's font size. Follows you (`md.fontScale`).
      */
@@ -398,6 +421,18 @@ class AppSettings(private val prefs: SharedPreferences?) {
     private fun applyReduceMotion(on: Boolean) {
         reduceMotion = on
         write(KEY_REDUCE_MOTION, on.toString())
+    }
+
+    /**
+     * Settings › Accessibility › TalkBack › Read recognized handwriting aloud (owner-kept rows, flow 8; spec 09 UI-20):
+     * TalkBack reads a page's recognized handwriting with the page. On unless turned off. This device only.
+     */
+    var readHandwritingAloud: Boolean by mutableStateOf(read(KEY_READ_HANDWRITING) != "false")
+        private set
+
+    fun updateReadHandwritingAloud(on: Boolean) {
+        readHandwritingAloud = on
+        write(KEY_READ_HANDWRITING, on.toString())
     }
 
     /** Settings › Accessibility › TalkBack: say the tool when it changes (UI-20 item 11). Follows you. */
@@ -491,7 +526,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
             }
             SettingsGroup.Sync -> updateSyncStopAlert(true)
             SettingsGroup.Accessibility -> {
-                updateContrast(false)
+                updateContrastChoice(0)
+                updateReadHandwritingAloud(true)
                 updateMotion(0)
                 updateAnnounceToolChanges(true)
                 updateAnnounceRemoteChanges(true)
@@ -573,6 +609,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_TWO_TAP = "gestures.twoFingerTap"
         const val KEY_THREE_TAP = "gestures.threeFingerTap"
         private const val KEY_CONTRAST = "a11y.increaseContrast"
+        private const val KEY_CONTRAST_OFF = "a11y.increaseContrastOff"
+        private const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
         private const val KEY_TEXT_SCALE = "ui.textScale"
         const val KEY_TAP_TIMEOUT = "gestures.tapTimeout"
         private const val KEY_REDUCE_MOTION = "a11y.reduceMotion"

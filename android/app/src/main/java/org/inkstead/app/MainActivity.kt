@@ -83,10 +83,13 @@ class MainActivity : AppCompatActivity() {
                 else -> settings.theme == ThemeChoice.Dark
             }
             val tint = rememberComfortTint(display, resumed = resumed)
+            // Flow 8: Increase contrast follows the system's contrast unless it is On or Off here; read again on resume.
+            val systemContrast = remember(resumed) { org.inkstead.app.display.SystemContrast.high(this) }
             // Flow 8: Reduce motion on top of the system's "Remove animations".
             SideEffect {
                 org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion
                 org.inkstead.app.display.EinkMotion.always = settings.reduceMotionOff
+                org.inkstead.app.a11y.PageDescription.readHandwriting = settings.readHandwritingAloud
             }
             // Flow 8: Text size, the app's percent on top of the system's font size.
             val density = LocalDensity.current
@@ -99,7 +102,7 @@ class MainActivity : AppCompatActivity() {
                 LocalDensity provides scaled,
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
             ) {
-                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast, paper = settings.theme == ThemeChoice.Paper) {
+                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrastWith(systemContrast), paper = settings.theme == ThemeChoice.Paper) {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)

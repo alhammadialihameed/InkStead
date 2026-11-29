@@ -85,7 +85,7 @@ private val GROUPS = listOf(
         R.string.kb_settings_tasks,
         listOf(
             Row.Toggle(K.TASKS_NATURAL_LANGUAGE, R.string.kb_set_natural_language),
-            Row.Choice(K.TASKS_SYNTAX, R.string.kb_set_task_syntax, listOf("emoji" to R.string.kb_syntax_emoji, "dataview" to R.string.kb_syntax_dataview)),
+            Row.Choice(K.TASKS_SYNTAX, R.string.kb_set_task_syntax, listOf("emoji" to R.string.kb_syntax_emoji, "dataview" to R.string.kb_syntax_dataview, "plain" to R.string.kb_syntax_plain)),
             Row.Field(K.TASKS_REMINDER_TIME, R.string.kb_set_reminder_time, ltr = true),
             Row.Toggle(K.REMIND_HERE, R.string.kb_set_remind_here),
             Row.Toggle(K.CHECKLIST_MOVE_CHECKED, R.string.kb_set_move_checked),

@@ -300,6 +300,8 @@ private fun NoteEditor(
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
     val taskSyntaxDataview = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "dataview"
+    // Write dates as: Plain date (flow 8): a typed date stays plain text; the task sheet still writes Tasks fields.
+    val taskDatesPlain = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "plain"
     var taskSheet by remember { mutableStateOf(false) }
     val cursorLine = remember(value.text, value.selection.start) { currentLine(value.text, value.selection.start) }
     val taskLine = remember(cursorLine.second) { if (view == NoteView.Reading) null else TaskLine.parse(cursorLine.second) }
@@ -1263,7 +1265,7 @@ private fun NoteEditor(
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 // M9: an image embedded at the caret drags out as the image itself.
                                 org.inkstead.app.workspace.ImageDragHandle(imageFile, imageFile?.let { org.inkstead.app.ink.NoteImages.mimeType(it.name) })
-                                natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
+                                natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview, plain = taskDatesPlain)) } }
                                 RichFormatButtons(
                                     env = blockEnv,
                                     notePath = path,

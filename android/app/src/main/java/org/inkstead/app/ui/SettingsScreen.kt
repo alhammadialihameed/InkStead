@@ -649,16 +649,7 @@ private fun GroupContent(
                 }
                 HorizontalDivider(color = ink.outline)
                 // Flow 8: stronger lines and muted text through the theme's tokens.
-                Column(mark(SettingsTarget.Contrast)) {
-                    SettingSwitchRow(
-                        stringResource(R.string.a11y_contrast),
-                        settings.contrast,
-                        settings::updateContrast,
-                        "settingsContrast",
-                        detail = stringResource(R.string.a11y_contrast_detail),
-                        scope = SettingScope.ThisDevice,
-                    )
-                }
+                Column(mark(SettingsTarget.Contrast)) { ContrastRow(settings) }
                 HorizontalDivider(color = ink.outline)
                 Column(mark(SettingsTarget.ReduceMotion)) { ReduceMotionRow(settings) }
                 HorizontalDivider(color = ink.outline)
@@ -677,6 +668,16 @@ private fun GroupContent(
                         scope = SettingScope.FollowsYou,
                     )
                 }
+                HorizontalDivider(color = ink.outline)
+                // Flow 8 (owner-kept): TalkBack reads a page's recognized handwriting with the page.
+                SettingSwitchRow(
+                    stringResource(R.string.a11y_read_handwriting),
+                    settings.readHandwritingAloud,
+                    settings::updateReadHandwritingAloud,
+                    "settingsReadHandwriting",
+                    detail = stringResource(R.string.a11y_read_handwriting_detail),
+                    scope = SettingScope.ThisDevice,
+                )
                 HorizontalDivider(color = ink.outline)
                 Column(mark(SettingsTarget.AnnounceRemote)) {
                     SettingSwitchRow(

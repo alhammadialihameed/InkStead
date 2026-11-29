@@ -24,6 +24,10 @@ import org.inkstead.app.library.SyncText
 
 /** The spoken description of an ink page: where it is, and what is on it. */
 object PageDescription {
+    /** Settings › Accessibility › Read recognized handwriting aloud (flow 8), set from the app's settings. */
+    @Volatile
+    var readHandwriting = true
+
     /** "Page 2 of 5", or "Page 1" in a notebook of one page. */
     fun label(context: Context, number: Int, count: Int): String =
         if (count > 1) context.getString(R.string.a11y_page_of, number, count) else context.getString(R.string.a11y_page, number)

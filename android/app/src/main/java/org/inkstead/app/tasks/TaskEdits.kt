@@ -36,11 +36,16 @@ fun naturalDateIn(lineStart: Int, line: String, lang: String = Locale.getDefault
 
 /**
  * Turns the words of [date] into task fields: the phrase leaves the text and becomes a due
- * date, a reminder when it had a time, and a recurrence when it repeats.
+ * date, a reminder when it had a time, and a recurrence when it repeats. With [plain] (Write dates
+ * as: Plain date, flow 8) the phrase becomes the date itself, as plain text where it was typed.
  */
-fun applyNaturalDate(edit: TextEdit, date: NaturalDate, dataview: Boolean): TextEdit {
+fun applyNaturalDate(edit: TextEdit, date: NaturalDate, dataview: Boolean, plain: Boolean = false): TextEdit {
     val (lineStart, line) = currentLine(edit.text, edit.selStart)
     if (date.end > line.length) return edit
+    if (plain) {
+        val written = date.date + (date.time?.let { " $it" } ?: "")
+        return replaceLine(edit, lineStart, line.substring(0, date.start) + written + line.substring(date.end))
+    }
     val without = (line.substring(0, date.start).trimEnd() + " " + line.substring(date.end).trimStart()).trimEnd()
     val parsed = TaskLine.parse(without) ?: return edit
     val fields = parsed.fields.copy(
