@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -191,18 +189,14 @@ internal fun StrokeReplayBar(
             // Phase 5 (Ali 2026-11-27): the replay timeline, with its start and end times, runs left to right in every language.
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 if (!compact) Text(clock(state.time), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
-                Slider(
+                org.inkstead.inkdesign.InkSlider(
+                    label = timeline,
                     value = state.time.toFloat(),
-                    onValueChange = { onSeek(it.toDouble()) },
+                    onValue = { onSeek(it.toDouble()) },
+                    valueText = "${clock(state.time)} / ${clock(state.timeline.total)}",
                     valueRange = 0f..maxOf(state.timeline.total.toFloat(), 0.01f),
-                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent),
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics {
-                            contentDescription = timeline
-                            stateDescription = "${clock(state.time)} / ${clock(state.timeline.total)}"
-                        }
-                        .testTag("replayTimeline"),
+                    showLabel = false,
+                    modifier = Modifier.weight(1f).testTag("replayTimeline"),
                 )
                 if (!compact) Text(clock(state.timeline.total), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }

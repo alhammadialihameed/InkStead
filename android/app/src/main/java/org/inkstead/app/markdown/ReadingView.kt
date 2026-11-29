@@ -78,7 +78,7 @@ pre { padding: 12px; overflow-x: auto; direction: ltr; text-align: left; }
 pre code { padding: 0; background: none; }
 blockquote { margin-inline: 0; padding-inline-start: 12px; border-inline-start: 3px solid ${ink.outline.css()};
   color: ${ink.onSurfaceMuted.css()}; }
-mark { background: ${InkTokens.Ink.hlYellow.copy(alpha = if (dark) 0.35f else 0.6f).css()}; color: inherit; }
+mark { background: ${MarkdownColors.from(ink, dark).highlight.css()}; color: inherit; }
 img { max-width: 100%; height: auto; }
 table { border-collapse: collapse; display: block; overflow-x: auto; }
 td, th { border: 1px solid ${ink.outline.css()}; padding: 4px 8px; }

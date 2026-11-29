@@ -171,6 +171,11 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         LibraryTestSteps.openFolder(app, startingWith: "School")
         // The folder's own screen: its sort menu and its first item. At the largest size the heading row is below
         // the fold (batch 11d: library.sort at y 1496 of 875): drag the page, without a fling, until it shows.
+        // Its first item on screen while the page is at its top: the drag to Sort below takes a subfolder above the
+        // window (b11f iPhone: "the first item is off screen" when checked after it).
+        let item = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.folder"])).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(name) folder: no items")
+        XCTAssertTrue(window(app).insetBy(dx: -0.5, dy: -0.5).intersects(item.frame), "\(name) folder: the first item is off screen")
         let sort = element(app, "library.sort")
         XCTAssertTrue(sort.waitForExistence(timeout: 10), "\(name) folder: no Sort")
         // The grid's scroll view (its folders come first), or the list's in the list layout.
@@ -182,9 +187,6 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
                 .press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
         }
         assertInside(app, "library.sort", "\(name) folder", minimum: 44)
-        let item = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.folder"])).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(name) folder: no items")
-        XCTAssertTrue(window(app).insetBy(dx: -0.5, dy: -0.5).intersects(item.frame), "\(name) folder: the first item is off screen")
     }
 
     /// The library with folders (`-demo.seed`): a new one has none (batch 11: "No folders yet").
@@ -247,17 +249,19 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
             element(app, "sidebar.sync").tap()
             // With sync on the card shows its details; with it off, as in a test's new library, it opens Settings ›
             // Sync and devices (SyncStatusViews; batch 11: "sync.details.state not shown", waited for in vain).
-            let state = element(app, "sync.details.state"), join = element(app, "sync.join")
-            let opened = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["sync.details.state", "sync.join"])).firstMatch
+            // The Sync page by its first row, "Sync is off": Join is below the fold of a lazy list at the largest size,
+            // so not in the tree (b11f iPad: "opened neither its details nor Sync settings").
+            let state = element(app, "sync.details.state"), off = element(app, "sync.off")
+            let opened = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["sync.details.state", "sync.off"])).firstMatch
             // Once more when the first tap fell while the list still glided after its scroll.
             if !opened.waitForExistence(timeout: 5), element(app, "sidebar.sync").isHittable { element(app, "sidebar.sync").tap() }
             XCTAssertTrue(opened.waitForExistence(timeout: 10), "\(name): the card opened neither its details nor Sync settings")
             if state.exists {
                 assertInside(app, "sync.details.state", "\(name) details")
                 assertInside(app, "sync.details.addDevice", "\(name) details", minimum: 44)
-            } else if join.exists {
-                // The page scrolls: Join's row starts inside the window, its sides too.
-                assertInside(app, "sync.join", "\(name) Sync settings", scrolls: true)
+            } else if off.exists {
+                // The page scrolls: its first row starts inside the window, its sides too.
+                assertInside(app, "sync.off", "\(name) Sync settings", scrolls: true)
             }
         } else {
             PhoneLibrary.showNotes(app)
