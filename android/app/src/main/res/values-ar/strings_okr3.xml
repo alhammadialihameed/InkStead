@@ -23,4 +23,8 @@
     <string name="graph_show_daily">إظهار الملاحظات اليومية</string>
     <string name="graph_show_handwriting">إظهار صفحات الكتابة اليدوية</string>
     <string name="graph_show_files">إظهار ملفات PDF والملفات الأخرى</string>
+    <string name="md_present_split_title">كيف تصبح هذه الملاحظة شرائح؟</string>
+    <string name="md_present_split_h1">شريحة لكل عنوان رئيسي (#)</string>
+    <string name="md_present_split_h2">شريحة لكل عنوان (# و##)</string>
+    <string name="md_present_split_one">شريحة واحدة قابلة للتمرير</string>
 </resources>

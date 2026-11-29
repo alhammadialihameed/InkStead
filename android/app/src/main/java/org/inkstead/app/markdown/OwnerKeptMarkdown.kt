@@ -135,3 +135,55 @@ object BuiltInTemplates {
     fun all(context: android.content.Context): List<Pair<String, String>> =
         ids.map { (name, body) -> context.getString(name) to context.getString(body) }
 }
+
+/**
+ * Present (owner-kept rows, flow 3, `3:md-present`): a note without `---` slide breaks asks how to split it, at each
+ * `#` heading, at each `#` and `##` heading, or not at all (one slide that scrolls).
+ */
+enum class PresentSplit { H1, H2, One }
+
+object PresentSplits {
+    private val fence = Regex("^[ \\t]{0,3}(```|~~~)")
+
+    /** Whether [text] has slide breaks of its own (a `---` line between blank lines). */
+    fun hasBreaks(text: String): Boolean = org.inkstead.app.knowledge.StubSlides.ranges(text).size > 1
+
+    /** The headings at [level] or above outside code, after the front matter: whether a split question makes sense. */
+    fun headings(text: String, level: Int): Int = bodyLines(text).second.count { (line, code) -> !code && headingLevel(line) in 1..level }
+
+    /** [text] with a slide break before each heading [split] names; the first slide is not left empty. */
+    fun apply(text: String, split: PresentSplit): String {
+        val level = when (split) {
+            PresentSplit.H1 -> 1
+            PresentSplit.H2 -> 2
+            PresentSplit.One -> return text
+        }
+        val (front, lines) = bodyLines(text)
+        val out = StringBuilder(front)
+        var content = false
+        for ((line, code) in lines) {
+            if (!code && content && headingLevel(line) in 1..level) out.append("\n---\n\n")
+            if (line.isNotBlank()) content = true
+            out.append(line).append('\n')
+        }
+        return out.toString().removeSuffix("\n").let { if (text.endsWith("\n")) "$it\n" else it }
+    }
+
+    private fun headingLevel(line: String): Int {
+        val hashes = line.takeWhile { it == '#' }.length
+        return if (hashes in 1..6 && line.getOrNull(hashes) == ' ') hashes else 0
+    }
+
+    /** The front matter as it is, then each body line with whether it is inside a code fence. */
+    private fun bodyLines(text: String): Pair<String, List<Pair<String, Boolean>>> {
+        val fm = org.inkstead.app.library.StubMarkdown.frontMatterEnd(text)
+        val body = if (fm > 0 && fm < text.length && text[fm] == '\n') fm + 1 else fm
+        var code = false
+        val lines = text.substring(body).removeSuffix("\n").split('\n').map { l ->
+            val fenceLine = fence.containsMatchIn(l)
+            if (fenceLine) code = !code
+            l to (code || fenceLine)
+        }
+        return text.substring(0, body) to lines
+    }
+}

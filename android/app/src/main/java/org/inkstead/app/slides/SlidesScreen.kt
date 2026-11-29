@@ -29,12 +29,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -108,6 +110,44 @@ import org.inkstead.app.markdown.KATEX_CSS
 import org.inkstead.app.markdown.ReadingRender
 import kotlin.math.abs
 import org.inkstead.inkdesign.PresenterBarTokens
+
+/**
+ * "How should this note be split into slides?" (owner-kept rows, flow 3, `3:md-present`): at each `#` heading (offered
+ * when there are [h1] of them, more than one), at each `##` heading, or one slide that scrolls.
+ */
+@Composable
+private fun PresentSplitDialog(h1: Int, onCancel: () -> Unit, onPick: (org.inkstead.app.markdown.PresentSplit) -> Unit) {
+    val ink = LocalInkColors.current
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onCancel,
+        modifier = Modifier.testTag("presentSplit"),
+        title = { Text(stringResource(R.string.md_present_split_title)) },
+        text = {
+            Column {
+                val choices = buildList {
+                    if (h1 > 1) add(org.inkstead.app.markdown.PresentSplit.H1 to R.string.md_present_split_h1)
+                    add(org.inkstead.app.markdown.PresentSplit.H2 to R.string.md_present_split_h2)
+                    add(org.inkstead.app.markdown.PresentSplit.One to R.string.md_present_split_one)
+                }
+                choices.forEach { (choice, label) ->
+                    Text(
+                        stringResource(label),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                        color = ink.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(choice) }
+                            .padding(vertical = Spacing.s3)
+                            .testTag("presentSplit-${choice.name}"),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), onCancel, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+    )
+}
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(context: Context, repository: InkRepository, path: String, text: String?): SlideDeck? {
@@ -220,9 +260,29 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val fade = settings.int(KnowledgeSettings.SLIDES_INK_FADE).coerceAtLeast(1) * 1000L
 
-    LaunchedEffect(path) {
-        val d = loadDeck(context, repository, path, null)
+    // Owner-kept rows (flow 3): a note without slide breaks but with headings asks how to split it first.
+    var splitAsk by remember(path) { mutableStateOf<String?>(null) }
+    var split by remember(path) { mutableStateOf<org.inkstead.app.markdown.PresentSplit?>(null) }
+    LaunchedEffect(path, split) {
+        val text = runCatching { repository.io { openNote(path).text() } }.getOrNull()
+        val splits = org.inkstead.app.markdown.PresentSplits
+        val chosen = split
+        if (text != null && chosen == null && !splits.hasBreaks(text) && splits.headings(text, 2) > 1) {
+            splitAsk = text
+            return@LaunchedEffect
+        }
+        val body = if (text != null && chosen != null) splits.apply(text, chosen) else text
+        val d = loadDeck(context, repository, path, body)
         if (d == null || d.slides.isEmpty()) failed = true else deck = d
+    }
+    splitAsk?.let { text ->
+        PresentSplitDialog(
+            h1 = org.inkstead.app.markdown.PresentSplits.headings(text, 1),
+            onCancel = { splitAsk = null; onClose() },
+        ) { choice ->
+            splitAsk = null
+            split = choice
+        }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // The clock for the timer and the ink fade.

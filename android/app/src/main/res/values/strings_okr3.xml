@@ -23,4 +23,8 @@
     <string name="graph_show_daily">Show daily notes</string>
     <string name="graph_show_handwriting">Show handwriting pages</string>
     <string name="graph_show_files">Show PDFs and files</string>
+    <string name="md_present_split_title">How should this note become slides?</string>
+    <string name="md_present_split_h1">A slide for each main heading (#)</string>
+    <string name="md_present_split_h2">A slide for each heading (# and ##)</string>
+    <string name="md_present_split_one">One slide that scrolls</string>
 </resources>

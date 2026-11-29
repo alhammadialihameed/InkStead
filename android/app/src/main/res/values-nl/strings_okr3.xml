@@ -23,4 +23,8 @@
     <string name="graph_show_daily">Dagnotities tonen</string>
     <string name="graph_show_handwriting">Handschriftpagina’s tonen</string>
     <string name="graph_show_files">Pdf’s en bestanden tonen</string>
+    <string name="md_present_split_title">Hoe moet deze notitie dia’s worden?</string>
+    <string name="md_present_split_h1">Een dia per hoofdkop (#)</string>
+    <string name="md_present_split_h2">Een dia per kop (# en ##)</string>
+    <string name="md_present_split_one">Eén dia die scrolt</string>
 </resources>
