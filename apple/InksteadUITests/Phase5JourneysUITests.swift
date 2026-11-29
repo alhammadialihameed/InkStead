@@ -258,8 +258,9 @@ final class Phase5JourneysUITests: XCTestCase {
         linked.tap()
         XCTAssertTrue(waitUntil { (text.value as? String)?.contains("]]") == true }, "the link was not written")
         // The title button reads its place, then the title ("All notes, Untitled 3"): the title only (M12f iPad).
+        // Arabic joins the two with its own comma, "، " (batch 15 iPhone: the place was read as the name).
         let noteName = app.descendants(matching: .any)["markdown.title"].firstMatch.label
-            .components(separatedBy: ", ").last ?? ""
+            .components(separatedBy: ", ").last?.components(separatedBy: "، ").last ?? ""
 
         // Trash, then Undo puts it back.
         tap(app.buttons["markdown.more"], "no More in the note")
@@ -281,7 +282,12 @@ final class Phase5JourneysUITests: XCTestCase {
         let back = app.buttons.matching(NSPredicate(format: "identifier == %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
                                                     "library.note", noteName.isEmpty ? "Journey note" : String(noteName.prefix(12)),
                                                     "Journey note")).firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "Undo did not bring the note back")
+        // At the largest size All notes shows a tile or two: the note can be further down the grid.
+        let grid = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
+        for _ in 0..<6 where !back.waitForExistence(timeout: 2) {
+            if grid.exists { grid.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        }
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Undo did not bring the note back")
     }
 
     // MARK: Steps
@@ -422,9 +428,17 @@ final class Phase5JourneysUITests: XCTestCase {
     private func turnOnAI(_ app: XCUIApplication) {
         tap(app.buttons["settings.open"], "no Settings")
         let group = app.buttons["settings.group.audio"].firstMatch
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !(group.exists && group.isHittable) {
+            // A drag inside the list of groups, not a swipe on its first row: after one swipe that row sits under the
+            // bar and a swipe on it moves nothing (batch 15 iPhone, Arabic at the largest size: six swipes on
+            // Appearance, the list never reached Audio and AI).
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'settings.group.'")).firstMatch
+            if list.exists {
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
+                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)))
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()
