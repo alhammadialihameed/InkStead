@@ -127,6 +127,18 @@
     {
       "name": "okr_color_blind_detail",
       "value": "Highlight colors also get a shape, so they are told apart by more than hue"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "Page turn"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "Scroll"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "Page by page"
     }
   ]
 }

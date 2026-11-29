@@ -12,10 +12,14 @@ export class DocumentKeys {
   static readonly SHOW_PAGES: string = 'documents.showPages';
   static readonly TWO_FINGER_TAP: string = 'documents.twoFingerTap';
   static readonly OFFER_OCR: string = 'documents.offerOcr';
+  static readonly PAGE_TURN: string = 'documents.pageTurn';
 }
 
 /** The text sizes a new book can start at, in percent (8:pick-booktext). */
 export const BOOK_TEXT_SIZES: number[] = [90, 100, 115, 130];
+
+/** How a PDF moves on: a continuous scroll, or a page at a time (8:set-documents). */
+export type PdfPageTurn = 'scroll' | 'pages';
 
 /** What a two-finger tap does in a PDF (8:pick-pdftap). */
 export type PdfTwoFingerTap = 'nothing' | 'undo' | 'pages';
@@ -27,6 +31,7 @@ export class DocumentPrefs {
   showPages: boolean = false;
   twoFingerTap: PdfTwoFingerTap = 'undo';
   offerOcr: boolean = true;
+  pageTurn: PdfPageTurn = 'scroll';
 
   static load(context: common.Context): DocumentPrefs {
     const p = new DocumentPrefs();
@@ -34,6 +39,7 @@ export class DocumentPrefs {
     p.showPages = DeviceStore.get(context, DocumentKeys.SHOW_PAGES, 'false') === 'true';
     p.twoFingerTap = DocumentPrefs.tapOf(DeviceStore.get(context, DocumentKeys.TWO_FINGER_TAP, 'undo'));
     p.offerOcr = DeviceStore.get(context, DocumentKeys.OFFER_OCR, 'true') !== 'false';
+    p.pageTurn = DeviceStore.get(context, DocumentKeys.PAGE_TURN, 'scroll') === 'pages' ? 'pages' : 'scroll';
     return p;
   }
 

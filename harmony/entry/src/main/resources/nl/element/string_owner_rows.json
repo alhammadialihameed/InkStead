@@ -127,6 +127,18 @@
     {
       "name": "okr_color_blind_detail",
       "value": "Markeerkleuren krijgen ook een vorm, zodat je ze niet alleen aan de tint herkent"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "Pagina omslaan"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "Scrollen"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "Pagina voor pagina"
     }
   ]
 }

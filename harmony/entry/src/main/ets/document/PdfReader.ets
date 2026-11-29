@@ -366,6 +366,7 @@ export struct PdfReader {
               version: this.version,
               showFields: this.showFields,
               twoFingerTap: this.docPrefs.twoFingerTap,
+              pageTurn: this.docPrefs.pageTurn,
               onTogglePages: () => this.toggleSidebar(),
               onPageChanged: (p: number) => this.pageChanged(p),
               onSelection: (sel: TextSelection | undefined, p: number, x: number, y: number) =>

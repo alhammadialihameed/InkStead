@@ -71,6 +71,8 @@ export struct PdfCanvas {
   @Prop eraserRadius: number = 8;
   /** Settings › PDF and ePub › Two-finger tap: 'undo', 'pages' (show or hide the pages) or 'nothing'. */
   @Prop twoFingerTap: string = 'undo';
+  /** Settings › PDF and ePub › Page turn: 'scroll', or 'pages' (a drag settles on the next or previous page). */
+  @Prop pageTurn: string = 'scroll';
   /** Bumped by the screen when highlights, hits or margins change. */
   @Prop @Watch('redrawAll') version: number = 0;
   @Prop @Watch('updateFields') showFields: boolean = true;
@@ -141,6 +143,8 @@ export struct PdfCanvas {
   private velocity: number[] = [0, 0];
   private lastMoveMs: number = 0;
   private flingTimer: number = -1;
+  /** The page in view when the finger went down (page by page). */
+  private downPage: number = 0;
   private renderTimer: number = -1;
 
   aboutToAppear(): void {
@@ -1029,6 +1033,7 @@ export struct PdfCanvas {
     if (this.fingers.size === 0) {
       this.downAt = Date.now();
       this.downPoint = new Finger(touch.x, touch.y);
+      this.downPage = this.controller.layout.currentPage();
       this.moved = false;
       this.maxFingers = 0;
       this.velocity = [0, 0];
@@ -1117,6 +1122,10 @@ export struct PdfCanvas {
       this.tap(touch.x, touch.y);
       return;
     }
+    if (this.pageTurn === 'pages' && this.maxFingers === 1 && this.controller.layout.zoom <= 1.01) {
+      this.turnPage(touch.y);
+      return;
+    }
     if (Date.now() - this.lastMoveMs < 80 && Math.hypot(this.velocity[0], this.velocity[1]) > 2) {
       this.fling();
     } else {
@@ -1177,6 +1186,28 @@ export struct PdfCanvas {
       this.controller.layout.scrollBy(this.velocity[0], this.velocity[1]);
       this.redrawAll();
     }, 16);
+  }
+
+  /**
+   * Page by page: a drag of an eighth of the view, or a flick, turns to the next or the previous page; a shorter one
+   * puts the page back. The page's top comes to the top of the view.
+   */
+  private turnPage(upY: number): void {
+    this.stopFling();
+    const l = this.controller.layout;
+    const pulled = this.downPoint.y - upY;
+    const flick = Date.now() - this.lastMoveMs < 80 ? this.velocity[1] : 0;
+    let target = this.downPage;
+    if (pulled > l.viewH / 8 || flick > 2) {
+      target = this.downPage + 1;
+    } else if (pulled < -l.viewH / 8 || flick < -2) {
+      target = this.downPage - 1;
+    }
+    this.controller.goToPage(Math.max(0, Math.min(this.pageCountNow() - 1, target)), 0);
+  }
+
+  private pageCountNow(): number {
+    return this.session()?.pageCount ?? 1;
   }
 
   private stopFling(): void {

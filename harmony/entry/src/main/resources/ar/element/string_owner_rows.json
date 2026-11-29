@@ -127,6 +127,18 @@
     {
       "name": "okr_color_blind_detail",
       "value": "تحصل ألوان التمييز على شكل أيضًا، فتُميَّز بأكثر من اللون"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "تقليب الصفحات"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "تمرير"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "صفحة بصفحة"
     }
   ]
 }

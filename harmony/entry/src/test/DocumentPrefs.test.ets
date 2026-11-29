@@ -25,6 +25,8 @@ export default function documentPrefsTest() {
       expect(p.offerOcr).assertTrue();
       expect(p.showPages).assertFalse();
       expect(p.bookText).assertEqual(100);
+      // A PDF scrolls unless Page by page is chosen.
+      expect(p.pageTurn).assertEqual('scroll');
     });
   });
 }

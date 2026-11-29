@@ -6,7 +6,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { BOOK_TEXT_SIZES, DocumentKeys, DocumentPrefs, PdfTwoFingerTap } from '../document/DocumentPrefs';
-import { InkSelection, InkSwitch } from 'inkdesign';
+import { InkSegment, InkSegmentedControl, InkSelection, InkSwitch } from 'inkdesign';
 
 class TapChoice {
   id: PdfTwoFingerTap;
@@ -63,6 +63,22 @@ export struct DocumentSettingsSection {
                 .id(`bookText-${n}`)
             }, (n: number) => `${n}:${this.prefs.bookText}`)
           }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+        Divider().color(this.c().outline)
+        // Page turn: a continuous scroll, or a page at a time.
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.okr_page_turn')).fontSize(TypeSize.body).fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          InkSegmentedControl({
+            segments: [new InkSegment($r('app.string.okr_page_turn_scroll')),
+              new InkSegment($r('app.string.okr_page_turn_pages'))],
+            selected: this.prefs.pageTurn === 'pages' ? 1 : 0,
+            onSelect: (index: number) => this.set(DocumentKeys.PAGE_TURN, index === 1 ? 'pages' : 'scroll')
+          })
+            .id('docPageTurn')
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
