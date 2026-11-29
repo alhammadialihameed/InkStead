@@ -73,10 +73,10 @@ Every tool has HarmonyOS tests; each file's Tests section names them per behavio
 | Laser pointer | Canvas, CanvasInput | 5 | |
 | Masking tape | Canvas, CanvasInput | 5 | Tape |
 | Text box | Canvas, CanvasInput | 4 | |
-| Table | Canvas, CanvasInput, PageTouch | 4 | |
+| Table | Canvas, CanvasInput, PageTouch | 6 | |
 | Formula | SearchMath | 2 | |
 | Live math | InkTools | 1 | LiveMath |
-| Held finger | InkTools, PageTouch | 7 | |
+| Held finger | InkTools, PageTouch | 13 | |
 | The note's menu | PageMenu, Paper | 7 | PageMenu |
 | Width steps | WidthSteps | 6 | |
 | Rotating pages | PageRotate | 4 | |

@@ -46,3 +46,5 @@ Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape
 | Accessibility | | `TapeToolTests.testVoiceOverReadsATapeAsCoveredAndRevealsIt` | `CanvasControllerTest.tapeIsAButtonThatSaysCoveredOrRevealed` | VoiceOver and TalkBack on a device |
 
 HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `tapeOverATextBoxCoversItAndATapIsForTheTape`; T2 and T5 `CanvasInput.test` `tapeOpensWithATap` (a tap toggles it; straight tape keeps the start and the end); T3 `CanvasInput.test` `showAllOpensThreeHundredTapesAtOnceAndATapStillToggles`; T4 `Canvas.test` `opensTapeInMemoryOnly`; T6 `CanvasInput.test` `theEraserRemovesTape`. The screen reader on tape needs a device.
+
+Export without tape (T7) is the core's PDF export, the same on HarmonyOS.
