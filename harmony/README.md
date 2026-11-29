@@ -930,6 +930,10 @@ M7 block of `index.d.ts`); the stub library answers with a small sample deck fro
   one way or both. Quick mode saves a card for every two lassos and counts them. The core
   writes the card with SVG snapshots of the strokes and a link back to them
   (`NotebookCards.save`, `makeInkCard`).
+- New flashcard (+ on Study, F9): each side is Text or Handwriting, in Simple and in Advanced. A
+  written side is lined paper with Clear; its strokes go to the core as a `written` side, drawn into
+  the deck as an SVG. A card half made (typed or written) survives a swipe-away of the sheet (F11).
+  Tests: NewCard (a written front and a typed back, switching faces, a written card both ways).
 - Occlusion card (lasso menu, "Tape" A2/A3): the lassoed ink is the picture, and tape in the
   lasso gives the first shapes. In the editor over the whole window, drag over a part to add a
   shape, tap one to label or delete it, and choose Hide all, guess one or Hide one, guess one.
