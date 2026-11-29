@@ -87,6 +87,7 @@
     <string name="syn_finger">لمس، قلم، ستايلس</string>
     <string name="syn_palm">يد، تجاهل، استناد</string>
     <string name="syn_pen_test">ضغط، ميل، اختبار، معايرة</string>
+    <string name="syn_circle_select">لاسو، حلقة، تحديد، ضغط</string>
     <string name="syn_finger_tap">تراجع، إعادة، إيماءة</string>
     <string name="syn_shortcuts">مفاتيح، اختصار، ctrl</string>
     <string name="syn_lock_after">مهلة، دقائق، فورًا</string>
