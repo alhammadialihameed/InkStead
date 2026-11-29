@@ -176,6 +176,10 @@ final class AccessibilityUITests: XCTestCase {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
         let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
+        // The keyboard's suggestion bar (iPhone: three 134 x 44 cells, iPad: 166 x 42) is the system's, unlabeled
+        // while it has no suggestions (b11, Ask during the recording).
+        let keyboard = app.keyboards.firstMatch
+        let keyboardArea = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60) : nil
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
@@ -190,6 +194,11 @@ final class AccessibilityUITests: XCTestCase {
                     return true
                 }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
+                if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
+                   let keyboardArea, keyboardArea.intersects(element.frame) {
+                    print("[\(screen)] description skipped, the keyboard's bar: \(element.frame)")
+                    return true
+                }
                 // Contrast is measured on what is on screen: text cut off by
                 // the edge of a list, or under a bar's scroll edge effect,
                 // reads as low contrast. Scrolled into view it passes.
@@ -312,8 +321,18 @@ extension AccessibilityUITests {
         let types: XCUIAccessibilityAuditType = largest ? Self.defaultSize.union([.dynamicType, .textClipped]) : Self.defaultSize
         let size = (largest ? "largest text, " : "") + language
         var issues: [String] = []
-        func check(_ screen: String) {
+        func check(_ screen: String, settling sheet: XCUIElement? = nil) {
             Thread.sleep(forTimeInterval: 0.5)
+            // Until the sheet has stopped: mid-slide its text reads as clipped (b11 iPhone: Listen and Views at the
+            // largest text, though each text wraps whole), as Sources' row read as low contrast (M12f).
+            if let sheet {
+                var last = sheet.frame
+                for _ in 0..<10 {
+                    Thread.sleep(forTimeInterval: 0.2)
+                    if sheet.frame == last { break }
+                    last = sheet.frame
+                }
+            }
             audit(app, "\(screen) (\(size))", types: types, barsCapText: true, into: &issues)
         }
         m12TurnOnAI(app)
@@ -334,8 +353,9 @@ extension AccessibilityUITests {
         more.tap()
         if app.buttons["editor.listen"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["editor.listen"].firstMatch.tap()
-            if app.descendants(matching: .any)["listen.panel"].firstMatch.waitForExistence(timeout: 5) {
-                check("Listen")
+            let panel = app.descendants(matching: .any)["listen.panel"].firstMatch
+            if panel.waitForExistence(timeout: 5) {
+                check("Listen", settling: panel)
                 app.buttons["listen.close"].firstMatch.tap()
             }
         } else {
@@ -354,8 +374,9 @@ extension AccessibilityUITests {
         let views = app.buttons["editor.views"].firstMatch
         if views.waitForExistence(timeout: 5) {
             views.tap()
-            if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
-                check("Views")
+            let panel = app.descendants(matching: .any)["views.panel"].firstMatch
+            if panel.waitForExistence(timeout: 5) {
+                check("Views", settling: panel)
                 let sources = app.buttons["views.sourcesButton"].firstMatch
                 if sources.exists {
                     sources.tap()
@@ -411,8 +432,9 @@ extension AccessibilityUITests {
             let mdViews = app.buttons["markdown.views"].firstMatch
             if mdViews.waitForExistence(timeout: 10) {
                 mdViews.tap()
-                if app.descendants(matching: .any)["views.panel"].firstMatch.waitForExistence(timeout: 5) {
-                    check("Markdown views")
+                let panel = app.descendants(matching: .any)["views.panel"].firstMatch
+                if panel.waitForExistence(timeout: 5) {
+                    check("Markdown views", settling: panel)
                     app.buttons["views.close"].firstMatch.tap()
                 }
             }

@@ -429,16 +429,22 @@ struct WebPageImportSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 } else {
+                    // The rows and the footer in the theme's colors: the system's row fill and footer gray under the
+                    // theme's text failed contrast (b11 iPhone, Arabic: "Remember my choice" and the cookies note).
                     Form {
                         Section { addressField }
+                            .listRowBackground(colors.surfaceRaised)
                         Section {
                             choiceCards
                             rememberRow
                         } footer: {
                             cookiesNote
+                                .foregroundStyle(colors.onSurfaceMuted)
                         }
+                        .listRowBackground(colors.surfaceRaised)
                         if let failure {
                             Section { failureText(failure) }
+                                .listRowBackground(colors.surfaceRaised)
                         }
                     }
                 }
