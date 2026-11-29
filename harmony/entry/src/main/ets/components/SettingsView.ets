@@ -62,8 +62,8 @@ import { inkSheet, inkToast } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import {
 import { DocumentSettingsSection } from './DocumentSettingsSection';
+import {
   InkButton,
   InkButtonVariant,
   InkSearchField,
