@@ -28,6 +28,8 @@ export struct TabPane {
   @Prop page: string = '';
   /** The line of a note to start at (from search); -1 for the saved place. */
   @Prop line: number = -1;
+  /** The pane's own breakpoint (split view, floating window); '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   /** The editor's close or back button: its tab closes. */
   onClose: () => void = () => {
   };
@@ -68,6 +70,7 @@ export struct TabPane {
           notebookId: this.item.notebookId ?? '',
           notebookPath: this.path,
           initialPageId: this.page,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
           onOpenStudy: () => this.onOpenStudy(),
           onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
@@ -76,6 +79,7 @@ export struct TabPane {
         MarkdownEditor({
           notePath: this.path,
           initialLine: this.line,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
           onOpenNote: (path: string, line: number) => this.onOpenPath(path, '', line),
           onOpenTag: (tag: string) => this.onOpenTag(tag),
@@ -85,6 +89,7 @@ export struct TabPane {
         DocumentView({
           docPath: this.path,
           initialPage: this.page.length > 0 && Number.isFinite(Number(this.page)) ? Number(this.page) : -1,
+          paneBreakpoint: this.paneBreakpoint,
           onClose: () => this.onClose(),
           onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
         })

@@ -767,6 +767,11 @@ them the way the core does (`normalizeWorkspace`).
   close-split buttons in the strip; the floating window (320×420 vp, drag by its title bar, resize
   from the corner, kept inside the workspace) with bring to front and close. Below it: one pane,
   no split and no window, but the tabs work the same.
+- Each pane's editor lays itself out by the pane (HDS component-level breakpoints): in split view each
+  side by its own width (`paneBreakpoint` in WorkspaceModel, followed live while the divider moves),
+  so an 840 vp window gives two phone-form editors and a 1280 vp one two md editors; the floating
+  window is always sm (phone tray and title bar). Alone, an editor follows its window. The notebook,
+  Markdown, PDF and EPUB editors (and Views and the task date picker inside them) read it through `bp()`.
 - Drag and drop between the panes: the lasso bar has a grip (hold and drag) that carries the
   selection as `application/x-inkstead-inkj` (the `copy` fragment), its text boxes as plain text
   and its SVG picture as an image. On another page it is pasted at the drop point (`paste`); on a

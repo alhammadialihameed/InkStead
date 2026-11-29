@@ -70,6 +70,8 @@ export struct TaskDatePicker {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /** The workspace pane's breakpoint, passed on by the editor; '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   @Prop fields: TaskFields = { priority: 0 };
   /** The task's words, for the head. */
   @Prop title: string = '';
@@ -119,6 +121,10 @@ export struct TaskDatePicker {
     this.priority = this.fields.priority;
   }
 
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
+
   build() {
     Column({ space: Spacing.s3 }) {
       Row({ space: Spacing.s2 }) {
@@ -139,7 +145,7 @@ export struct TaskDatePicker {
       .width('100%')
 
       Scroll() {
-        Flex({ direction: this.breakpoint === Breakpoints.SM ? FlexDirection.Column : FlexDirection.Row }) {
+        Flex({ direction: this.bp() === Breakpoints.SM ? FlexDirection.Column : FlexDirection.Row }) {
           Column() {
             MonthCalendar({
               month: this.month,
@@ -156,7 +162,7 @@ export struct TaskDatePicker {
               }
             })
           }
-          .width(this.breakpoint === Breakpoints.SM ? '100%' : 280)
+          .width(this.bp() === Breakpoints.SM ? '100%' : 280)
           .margin({ right: Spacing.s4, bottom: Spacing.s3 })
 
           Column({ space: Spacing.s3 }) {
@@ -227,8 +233,8 @@ export struct TaskDatePicker {
               this.priority = priorityChoiceOf(this.priority) === pick ? this.priority : pick;
             })
           }
-          .layoutWeight(this.breakpoint === Breakpoints.SM ? 0 : 1)
-          .width(this.breakpoint === Breakpoints.SM ? '100%' : undefined)
+          .layoutWeight(this.bp() === Breakpoints.SM ? 0 : 1)
+          .width(this.bp() === Breakpoints.SM ? '100%' : undefined)
         }
         .width('100%')
       }

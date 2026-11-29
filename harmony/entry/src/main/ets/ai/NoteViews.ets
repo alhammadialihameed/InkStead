@@ -44,6 +44,8 @@ export struct NoteViewsPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /** The workspace pane's breakpoint, passed on by the editor; '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   path: string = '';
   /** The page in view, where Copy to notes puts a notebook's copy. */
   pageId: string = '';
@@ -91,6 +93,10 @@ export struct NoteViewsPanel {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
   }
 
   build() {
@@ -648,7 +654,7 @@ export struct NoteViewsPanel {
   /** "Page 2 changed since this view was made." (phone: "Page 2 changed."); several or none: the general line. */
   private staleText(): string {
     const ctx = getContext(this);
-    const short = this.breakpoint === Breakpoints.SM;
+    const short = this.bp() === Breakpoints.SM;
     if (this.changes.length === 1) {
       const ch = this.changes[0];
       const key = ch.kind === 'added' ? 'ai_views_page_added' : ch.kind === 'removed' ? 'ai_views_page_removed' :
