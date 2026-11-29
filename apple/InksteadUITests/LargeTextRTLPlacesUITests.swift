@@ -31,8 +31,18 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh(language: language) + arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 30), "app did not start")
+        // Settings is on the iPad sidebar's foot, scrolled out of its list at the largest sizes (batch 11: "app did
+        // not start"); New is in the library's bar on both shells.
+        let started = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["settings.open", "library.new"])).firstMatch
+        XCTAssertTrue(started.waitForExistence(timeout: 30), "app did not start")
         return app
+    }
+
+    /// The iPad sidebar's row `id`, the sidebar shown and its own list scrolled to the row.
+    @MainActor
+    private func sidebarRow(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        LibraryTestSteps.showSidebar(app)
+        return SidebarList.row(app, id)
     }
 
     private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -45,7 +55,7 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
     /// many points each way.
     @MainActor
     @discardableResult
-    private func assertInside(_ app: XCUIApplication, _ id: String, _ name: String, minimum: CGFloat = 0,
+    private func assertInside(_ app: XCUIApplication, _ id: String, _ name: String, minimum: CGFloat = 0, scrolls: Bool = false,
                               timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
         let item = element(app, id)
         guard item.waitForExistence(timeout: timeout) else {
@@ -55,7 +65,11 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         let frame = item.frame
         let bounds = window(app).insetBy(dx: -0.5, dy: -0.5)
         XCTAssertTrue(frame.width > 0 && frame.height > 0, "\(name): \(id) has no size: \(frame)", file: file, line: line)
-        XCTAssertTrue(bounds.contains(frame), "\(name): \(id) is cut off: \(frame) in \(bounds)", file: file, line: line)
+        // In a list that scrolls (`scrolls`) a tall item may run on below the screen: its top and its sides are inside.
+        let inside = scrolls
+            ? frame.minX >= bounds.minX && frame.maxX <= bounds.maxX && frame.minY >= bounds.minY && frame.minY < bounds.maxY
+            : bounds.contains(frame)
+        XCTAssertTrue(inside, "\(name): \(id) is cut off: \(frame) in \(bounds)", file: file, line: line)
         if minimum > 0 {
             XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), minimum - 0.5,
                                         "\(name): \(id) is \(frame.size) pt", file: file, line: line)
@@ -91,7 +105,12 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
 
     @MainActor
     private func openSettingsGeneral(_ app: XCUIApplication) {
-        app.buttons["settings.open"].firstMatch.tap()
+        let settings = app.buttons["settings.open"].firstMatch
+        if PhoneLibrary.usesTabletShell(app), !(settings.waitForExistence(timeout: 3) && settings.isHittable) {
+            _ = sidebarRow(app, "settings.open")
+        }
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings")
+        settings.tap()
         // On a phone Settings opens on its groups; on an iPad General shows beside them.
         let general = app.buttons["settings.group.general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 10), "no General group")
@@ -101,7 +120,7 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
     @MainActor
     private func openSearch(_ app: XCUIApplication, query: String) {
         if PhoneLibrary.usesTabletShell(app) {
-            app.buttons["sidebar.search"].firstMatch.tap()
+            sidebarRow(app, "sidebar.search").tap()
         } else {
             PhoneLibrary.showNotes(app)
             let search = app.buttons["notes.search"].firstMatch
@@ -117,8 +136,8 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
     @MainActor
     private func openTasks(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
-            let tasks = app.buttons["sidebar.tasks"].firstMatch
-            for _ in 0..<4 where !(tasks.exists && tasks.isHittable) { app.swipeUp() }
+            // The sidebar's own list scrolls; app.swipeUp() moved the page beside it (batch 11).
+            let tasks = sidebarRow(app, "sidebar.tasks")
             XCTAssertTrue(tasks.waitForExistence(timeout: 10), "Tasks not in the sidebar")
             tasks.tap()
         } else {
@@ -132,21 +151,24 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
     private func checkLibrary(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
         let tablet = PhoneLibrary.usesTabletShell(app)
         if tablet {
+            let allNotes = sidebarRow(app, "sidebar.allNotes")
             assertSidebarSide(app, rightToLeft: rightToLeft, name)
             assertInside(app, "sidebar.allNotes", name, minimum: 44)
-            element(app, "sidebar.allNotes").tap()
+            allNotes.tap()
         } else {
-            PhoneLibrary.showNotes(app)
-            app.buttons["notes.allNotes"].firstMatch.tap()
+            LibraryTestSteps.showAllNotes(app)
         }
-        let notebook = assertInside(app, "library.notebook", name, timeout: 30)
-        let folder = app.buttons.matching(identifier: "library.folder").firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: 10), "\(name): no folder in All notes")
+        // A tile of the grid: at the largest size one is taller than the screen, and the grid scrolls.
+        let tiles = ["library.notebook", "library.note", "library.file"]
+        let tile = app.buttons.matching(NSPredicate(format: "identifier IN %@", tiles)).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "\(name): All notes is empty")
+        let shelf = assertInside(app, tile.identifier, name, scrolls: true)
         let sidebar = element(app, "sidebar.allNotes")
         if tablet, sidebar.exists {
-            assertOrder(sidebar.frame, notebook, rightToLeft: rightToLeft, "\(name) sidebar and shelf")
+            assertOrder(sidebar.frame, shelf, rightToLeft: rightToLeft, "\(name) sidebar and shelf")
         }
-        folder.tap()
+        // All notes lists notes only (flow 1, 26 Nov): School is in the iPad's sidebar or on the iPhone's Notes home.
+        LibraryTestSteps.openFolder(app, startingWith: "School")
         // The folder's own screen: its sort menu and its first item.
         assertInside(app, "library.sort", "\(name) folder", minimum: 44)
         let item = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.folder"])).firstMatch
@@ -154,14 +176,15 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         XCTAssertTrue(window(app).insetBy(dx: -0.5, dy: -0.5).intersects(item.frame), "\(name) folder: the first item is off screen")
     }
 
+    /// The library with folders (`-demo.seed`): a new one has none (batch 11: "No folders yet").
     @MainActor
     func testLibraryHomeAndAFolderAtTheLargestTextSize() {
-        checkLibrary(launch(Self.largest), "AX5 library", rightToLeft: false)
+        checkLibrary(launch(["-demo.seed"] + Self.largest), "AX5 library", rightToLeft: false)
     }
 
     @MainActor
     func testLibraryHomeAndAFolderInArabicAreMirrored() {
-        checkLibrary(launch(language: "ar"), "Arabic library", rightToLeft: true)
+        checkLibrary(launch(["-demo.seed"], language: "ar"), "Arabic library", rightToLeft: true)
     }
 
     // MARK: Settings
@@ -182,7 +205,8 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         let appearance = app.buttons["settings.group.appearance"].firstMatch
         XCTAssertTrue(appearance.waitForExistence(timeout: 10), "\(name): no Appearance group")
         appearance.tap()
-        assertInside(app, "settings.theme", "\(name) Appearance")
+        // At the largest size the theme's choices run on down the page, which scrolls.
+        assertInside(app, "settings.theme", "\(name) Appearance", scrolls: true)
     }
 
     @MainActor
@@ -200,12 +224,17 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
     @MainActor
     private func checkSync(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
         if PhoneLibrary.usesTabletShell(app) {
+            // The card is at the sidebar's foot, with Settings: scrolled to (batch 11, largest size: not shown).
+            _ = sidebarRow(app, "settings.open")
             let card = assertInside(app, "sidebar.sync", name)
             let middle = window(app).midX
             if card != .zero {
                 XCTAssertTrue(rightToLeft ? card.midX > middle : card.midX < middle, "\(name): the status is not in the sidebar's side")
             }
             element(app, "sidebar.sync").tap()
+            // Once more when the first tap fell while the list still glided after its scroll.
+            let state = element(app, "sync.details.state")
+            if !state.waitForExistence(timeout: 5), element(app, "sidebar.sync").isHittable { element(app, "sidebar.sync").tap() }
             assertInside(app, "sync.details.state", "\(name) details")
             assertInside(app, "sync.details.addDevice", "\(name) details", minimum: 44)
         } else {
@@ -234,9 +263,17 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         guard open.waitForExistence(timeout: 10) else { throw XCTSkip("\(name): no Import button in this layout") }
         open.tap()
         let title = assertInside(app, "import.title", name)
-        let close = assertInside(app, "import.close", name, minimum: 44)
-        // Close is at the end of the bar: right in English, left in Arabic.
-        assertOrder(title, close, rightToLeft: rightToLeft, "\(name) bar")
+        // Close is the sheet's cancellation item, at the start of its bar: left of the title in English, right of it
+        // in Arabic (batch 11 had it that way in both). A bar item of the system's, sized by the bar, which can't grow
+        // (design/accessibility.md), so no 44 pt check here.
+        let close = assertInside(app, "import.close", name)
+        assertOrder(close, title, rightToLeft: rightToLeft, "\(name) bar")
+        // At the largest size the apps run on below the sheet's fold: scrolled to.
+        let onenote = element(app, "import.app.onenote")
+        for _ in 0..<6 where !(onenote.exists && onenote.isHittable && window(app).contains(onenote.frame)) {
+            let list = app.scrollViews.containing(.any, identifier: "import.app.onenote").firstMatch
+            (list.exists ? list : app).swipeUp(velocity: .slow)
+        }
         assertInside(app, "import.app.onenote", name, minimum: 44)
     }
 
@@ -275,7 +312,7 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
 
     @MainActor
     private func checkSearch(_ app: XCUIApplication, _ name: String, rightToLeft: Bool) {
-        // A word of the sample notebook, the same in every language.
+        // A word of the demo library's Pendulum note, the same in every language.
         openSearch(app, query: "pendulum")
         let result = assertInside(app, "search.result", name, timeout: 15)
         assertInside(app, "search.kind", name)
@@ -285,13 +322,14 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         }
     }
 
+    /// The Pendulum note of `-demo.seed`: a new library has only the sample, without the word (batch 11: no results).
     @MainActor
     func testSearchResultsAtTheLargestTextSize() {
-        checkSearch(launch(Self.largest), "AX5 search", rightToLeft: false)
+        checkSearch(launch(["-demo.seed"] + Self.largest), "AX5 search", rightToLeft: false)
     }
 
     @MainActor
     func testSearchResultsInArabicAreMirrored() {
-        checkSearch(launch(language: "ar"), "Arabic search", rightToLeft: true)
+        checkSearch(launch(["-demo.seed"], language: "ar"), "Arabic search", rightToLeft: true)
     }
 }
