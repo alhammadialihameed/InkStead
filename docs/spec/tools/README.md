@@ -55,6 +55,35 @@ the simulators and named where its test lives.
    - HarmonyOS: `harmony/entry/src/test`; the screens need a device (no phone or tablet emulator outside China), so
      HarmonyOS checks are listed but are not part of the Phase 2 gate.
 
+## HarmonyOS tests per tool
+
+Every tool has HarmonyOS tests; each file's Tests section names them per behaviour. The local ones run on the Mac
+(`harmony/entry/src/test`); the ohosTest ones need a device and stay under "Before release".
+
+| Tool | Local test files | Tests named | On a device (ohosTest) |
+|---|---|---|---|
+| Pen | CanvasInput, InkEditor, PageTouch | 9 | PenWriting |
+| Pencil | InkEditor, InkTools | 3 | |
+| Watercolor | Watercolor | 8 | |
+| Highlighter | Canvas, CanvasInput, DarkPages | 3 | |
+| Eraser | Canvas, CanvasInput, InkEditor | 8 | |
+| Lasso | Canvas, CanvasInput, CircleLasso, InkEditor, InkTools | 18 | |
+| Shapes | Canvas, CanvasInput, InkTools, MoreShapes, PageTouch | 19 | |
+| Ruler | Canvas, CanvasInput, InkTools | 7 | |
+| Laser pointer | Canvas, CanvasInput | 5 | |
+| Masking tape | Canvas, CanvasInput | 5 | Tape |
+| Text box | Canvas, CanvasInput | 4 | |
+| Table | Canvas, CanvasInput, PageTouch | 4 | |
+| Formula | SearchMath | 2 | |
+| Live math | InkTools | 1 | LiveMath |
+| Held finger | InkTools, PageTouch | 7 | |
+| The note's menu | PageMenu, Paper | 7 | PageMenu |
+| Width steps | WidthSteps | 6 | |
+| Rotating pages | PageRotate | 4 | |
+| Sticky notes | StickyNote | 4 | |
+| Videos | CanvasInput, PageVideo | 3 | |
+| More fonts | CatalogFonts | 1 | |
+
 ## Guideline sections used
 
 These are the pages the tool files point to. Each was read on the official site in November 2026 (Apple's
