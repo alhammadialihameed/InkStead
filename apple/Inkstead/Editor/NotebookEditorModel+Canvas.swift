@@ -19,6 +19,8 @@ enum CanvasSheet: Identifiable, Hashable {
     /// Photos, for Image in the long press menu: the picture goes where
     /// the finger rested (#194).
     case photosAt(x: Double, y: Double)
+    /// Flow 13, share menu: Export this page…, the export sheet with This page chosen.
+    case exportPage
 
     var id: String {
         switch self {

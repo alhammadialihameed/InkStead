@@ -363,6 +363,8 @@ struct NotebookEditorView: View {
             model.saveNow()
             model.checkpointVersions()
             model.audioEditorClosed()
+            // A video in Picture in Picture plays on after the notebook closes (flow 13); any other stops.
+            model.stopVideo()
         }
         // Free up space (A5-2): back to the library, on its Trash. The request waits until the open items have closed:
         // set while the cover was still going, it could be lost.
@@ -551,6 +553,14 @@ struct NotebookEditorView: View {
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+            // Flow 13: Picture in Picture for the video playing on this page.
+            if model.videoPlayback != nil, !focused {
+                VideoPictureInPictureButton(model: model)
+                    .padding(Tokens.Spacing.s4)
+                    .padding(.top, placement == .top ? 64 : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(.inkFade)
             }
             if model.showsTapeCard, !focused {
                 TapeCard(model: model)
@@ -1299,6 +1309,14 @@ private struct EditorTitleBar: View {
         if model.hasCanvas {
             notebook.append(MoreRow(id: "editor.exportPDF", title: Text("Export…"), symbol: "square.and.arrow.up",
                                     kind: .action { model.canvasSheet = .export }))
+            // Flow 13, share menu: the export sheet with This page chosen.
+            notebook.append(MoreRow(id: "editor.exportPage", title: Text(exportKept: "Export this page…"), symbol: "doc.badge.arrow.up",
+                                    kind: .action { model.canvasSheet = .exportPage }))
+        }
+        if !model.notebookPath.isEmpty {
+            // Flow 13, share menu: a link that opens this page from anywhere.
+            notebook.append(MoreRow(id: "editor.copyLink", title: Text(exportKept: "Copy link"), symbol: "link",
+                                    kind: .action { model.copyLink() }))
         }
         if let onLockNow {
             notebook.append(MoreRow(id: "editor.lockNow", title: Text("Lock now"), symbol: "lock.shield", kind: .action(onLockNow)))

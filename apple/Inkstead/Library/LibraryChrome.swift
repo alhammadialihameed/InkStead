@@ -319,6 +319,13 @@ private struct LibraryChrome: ViewModifier {
                     UserDefaults.standard.removeObject(forKey: "test.storeError")
                     store.errorMessage = text
                 }
+                // Flow 13, Errors: `-test.failedExport <name>` reports an export of that item that failed; its Try
+                // these again works.
+                if store.isLoaded, let name = UserDefaults.standard.string(forKey: "test.failedExport") {
+                    UserDefaults.standard.removeObject(forKey: "test.failedExport")
+                    FailedExports.report(FailedBatch(items: [FailedBatch.Item(name: name, reason: "Test reason") { nil }]),
+                                         store: store)
+                }
                 #endif
             }
             // A sheet that can fail shows the error itself, on top (StoreErrorHosts).

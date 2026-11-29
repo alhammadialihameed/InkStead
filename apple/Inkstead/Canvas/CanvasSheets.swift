@@ -381,7 +381,15 @@ struct ExportSheet: View {
     @State private var result: [URL] = []
     @State private var making = false
     @State private var failure: String?
+    /// Flow 13, Errors: what failed in the last Make, with View list.
+    @State private var failed: FailedBatch?
     @Environment(\.dismiss) private var dismiss
+
+    /// `pageChoice`: the pages chosen to begin with (Export this page… starts on This page).
+    init(model: NotebookEditorModel, pageChoice: PageChoice = .all) {
+        self.model = model
+        _pageChoice = State(initialValue: pageChoice)
+    }
 
     private var liveLayers: [InkLayer] { model.layers.filter { !$0.isDeleted } }
     private var hiddenLayerIDs: [String] { liveLayers.filter { !$0.visible }.map(\.id) }
@@ -457,6 +465,9 @@ struct ExportSheet: View {
                         Text(exportKept: "Include")
                     }
                 }
+                if let failed, !failed.items.isEmpty {
+                    failedSection(failed)
+                }
                 Section {
                     if !result.isEmpty {
                         shareButton
@@ -489,13 +500,33 @@ struct ExportSheet: View {
             chosenLayers = Set(liveLayers.filter(\.visible).map(\.id))
             chosenPages = Set([model.currentPage?.id].compactMap { $0 })
         }
-        .onChange(of: options) { _, _ in result = [] }
+        .onChange(of: options) { _, _ in
+            result = []
+            failed = nil
+        }
         .inkAlert(
             Text("Something went wrong"),
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
             message: Text(verbatim: failure ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
+    }
+
+    /// Flow 13, Errors: "1 item failed" with View list (its reason, Copy details, Try these again).
+    private func failedSection(_ batch: FailedBatch) -> some View {
+        Section {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Text(verbatim: batch.summary)
+                    .accessibilityIdentifier("export.failed")
+                Spacer(minLength: Tokens.Spacing.s2)
+                InkButton(variant: .quiet) {
+                    FailedExports.present(batch)
+                } label: {
+                    Text(exportKept: "View list")
+                }
+                .accessibilityIdentifier("export.failed.viewList")
+            }
+        }
     }
 
     /// Choose pages…: every page with a check box, the current one ticked to begin with.
@@ -551,6 +582,7 @@ struct ExportSheet: View {
     }
 
     private func make() {
+        failed = nil
         switch format {
         case .pdf:
             result = model.exportPDF(pageIDs: pageIDs, layerIDs: Array(chosenLayers), tape: tape).map { [$0] } ?? []
@@ -560,33 +592,50 @@ struct ExportSheet: View {
     }
 
     /// The library's PNG export renders every page of the saved notebook in page order (one file per page); the
-    /// files of the chosen pages are kept.
+    /// files of the chosen pages are kept. A failure goes to the failed list, whose Try these again makes them again.
     private func makeImages() {
-        guard let exchange = model.library as? ExchangeBackend else { return }
-        let path = model.notebookPath
-        let wanted = Set(pageIDs)
-        let indexes = Set(model.pages.filter { wanted.contains($0.id) }.map(\.index))
-        let backend = UncheckedSendable(exchange)
+        guard model.library is ExchangeBackend else { return }
+        let pages = pageIDs
         model.flushSaves()
         making = true
         Task {
-            let outcome: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
-                do {
-                    let dir = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
-                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let files = try backend.value.export(path, as: .png, to: dir.path(percentEncoded: false), dpi: 300, withHistory: false)
-                    return .success(files.enumerated().filter { indexes.contains($0.offset) }.map { URL(fileURLWithPath: $0.element) })
-                } catch {
-                    return .failure(error)
-                }
-            }.value
+            let outcome = await images(of: pages)
             making = false
             switch outcome {
-            case .success(let urls): result = urls
-            case .failure(let error): failure = error.userMessage
+            case .success(let urls):
+                result = urls
+            case .failure(let error):
+                failed = FailedBatch(items: [FailedBatch.Item(name: model.title, reason: error.userMessage) {
+                    model.flushSaves()
+                    switch await images(of: pages) {
+                    case .success(let urls):
+                        result = urls
+                        return nil
+                    case .failure(let again):
+                        return again.userMessage
+                    }
+                }])
             }
         }
+    }
+
+    private func images(of pages: [String]) async -> Result<[URL], Error> {
+        guard let exchange = model.library as? ExchangeBackend else { return .failure(CocoaError(.featureUnsupported)) }
+        let path = model.notebookPath
+        let wanted = Set(pages)
+        let indexes = Set(model.pages.filter { wanted.contains($0.id) }.map(\.index))
+        let backend = UncheckedSendable(exchange)
+        return await Task.detached(priority: .userInitiated) {
+            do {
+                let dir = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let files = try backend.value.export(path, as: .png, to: dir.path(percentEncoded: false), dpi: 300, withHistory: false)
+                return .success(files.enumerated().filter { indexes.contains($0.offset) }.map { URL(fileURLWithPath: $0.element) })
+            } catch {
+                return .failure(error)
+            }
+        }.value
     }
 }
 

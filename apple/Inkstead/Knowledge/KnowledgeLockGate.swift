@@ -17,7 +17,7 @@ enum KnowledgeLockGate {
     static func step(for request: KnowledgeActions.Request, lockedNow: Bool, capturesWhileLocked: Bool) -> Step {
         guard lockedNow else { return .run }
         switch request {
-        case .daily:
+        case .daily, .openItem:
             return .waitForUnlock
         case .capture:
             return capturesWhileLocked ? .captureLocked : .waitForUnlock

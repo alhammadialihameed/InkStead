@@ -5,7 +5,8 @@ import XCTest
 
 /// Flow 13's kept rows (owner-kept-rows.md, Export and Other) on an iPad and an iPhone: the notebook's export sheet
 /// (Choose pages…, Include: Hidden layers, Format: Images), Make a copy in a note's version history, Move to… after a
-/// quick capture, Copy details on an error and the icon's quick actions.
+/// quick capture, Copy details on an error and the icon's quick actions; Copy link, the inkstead://open link, Export
+/// this page…, the failed export list and Picture in Picture.
 final class ExportKeptRowsUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -166,7 +167,117 @@ final class ExportKeptRowsUITests: XCTestCase {
         XCTAssertTrue(voiceScreen.waitForExistence(timeout: 15), "New voice note did not open the voice notes")
     }
 
+    // MARK: Share menu, failed list, Picture in Picture
+
+    /// Notebook More › Copy link puts the page's link on the pasteboard and says "Link copied".
+    @MainActor
+    func testNotebookCopyLink() {
+        let app = launch()
+        PhoneLibrary.openNotebook(app)
+        tapMoreRow(app, "editor.copyLink")
+        XCTAssertTrue(app.staticTexts["Link copied"].firstMatch.waitForExistence(timeout: 5), "no Link copied toast")
+    }
+
+    /// A note's More › Copy link says "Link copied".
+    @MainActor
+    func testNoteCopyLink() {
+        let app = launch(["-markdown.editorMode", "advanced"])
+        LibraryTestSteps.showAllNotes(app)
+        LibraryTestSteps.newItem(app, "new.note").tap()
+        XCTAssertTrue(app.textViews["markdown.text"].firstMatch.waitForExistence(timeout: 10), "the note did not open")
+        app.buttons["markdown.more"].firstMatch.tap()
+        let copy = app.buttons["markdown.copyLink"].firstMatch
+        for _ in 0..<4 where !(copy.waitForExistence(timeout: 1) && copy.isHittable) {
+            let menu = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'markdown.'")).firstMatch
+            guard menu.exists else { break }
+            menu.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(copy.isHittable, "no Copy link in the note's More")
+        copy.tap()
+        XCTAssertTrue(app.staticTexts["Link copied"].firstMatch.waitForExistence(timeout: 5), "no Link copied toast")
+    }
+
+    /// `inkstead://open?path=` opens the item from outside the app.
+    @MainActor
+    func testOpenLinkOpensANote() {
+        let app = launch()
+        guard let url = URL(string: "inkstead://open?path=Flashcards/Oscillations.md") else { return XCTFail("bad link") }
+        app.open(url)
+        XCTAssertTrue(app.textViews["markdown.text"].firstMatch.waitForExistence(timeout: 15) ||
+                      app.descendants(matching: .any)["markdown.reading"].firstMatch.exists,
+                      "the link did not open the note")
+    }
+
+    /// A link to an item that has gone says so instead of opening something else.
+    @MainActor
+    func testOpenLinkToAMissingItem() {
+        let app = launch()
+        guard let url = URL(string: "inkstead://open?path=Gone%2FNot%20here.md") else { return XCTFail("bad link") }
+        app.open(url)
+        XCTAssertTrue(app.staticTexts["This item is no longer in the library"].firstMatch.waitForExistence(timeout: 10),
+                      "no message for a link to a missing item")
+    }
+
+    /// Notebook More › Export this page… opens the export sheet on This page.
+    @MainActor
+    func testExportThisPage() {
+        let app = launch()
+        PhoneLibrary.openNotebook(app)
+        tapMoreRow(app, "editor.exportPage")
+        XCTAssertTrue(app.buttons["export.make"].firstMatch.waitForExistence(timeout: 10), "the export sheet did not open")
+        let pages = app.descendants(matching: .any).matching(identifier: "export.pages").firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 5), "no Pages choice")
+        let shown = "\(pages.label) \(pages.value as? String ?? "")"
+        XCTAssertTrue(shown.contains("This page"), "the sheet did not start on This page: \(shown)")
+    }
+
+    /// A failed export: "1 item failed" with View list; the list has the item and Try these again clears it.
+    @MainActor
+    func testFailedExportViewListAndTryAgain() {
+        let app = launch(["-test.failedExport", "Kept rows notebook"])
+        let viewList = app.buttons["toast.action"].firstMatch
+        XCTAssertTrue(viewList.waitForExistence(timeout: 15), "no View list after a failed export")
+        XCTAssertEqual(viewList.label, "View list")
+        XCTAssertTrue(app.staticTexts["1 item failed"].firstMatch.exists, "the toast does not say 1 item failed")
+        viewList.tap()
+        let item = app.descendants(matching: .any).matching(identifier: "failedBatch.item").firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "the list shows no failed item")
+        XCTAssertTrue(item.label.contains("Kept rows notebook"), "the item has no name")
+        XCTAssertTrue(app.buttons["failedBatch.copyDetails"].firstMatch.exists, "no Copy details in the list")
+        app.buttons["failedBatch.retry"].firstMatch.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: item)
+        wait(for: [gone], timeout: 10)
+    }
+
+    /// Picture in Picture shows only while a video plays on the page: none on the sample notebook, which has no video.
+    /// Starting it needs a video playing on a device with Picture in Picture (checked by hand on an iPad).
+    @MainActor
+    func testPictureInPictureHiddenWithoutAVideo() {
+        let app = launch()
+        PhoneLibrary.openNotebook(app)
+        XCTAssertTrue(app.descendants(matching: .any)["editor.more"].firstMatch.waitForExistence(timeout: 10), "the notebook did not open")
+        XCTAssertFalse(app.buttons["video.pip"].firstMatch.exists, "Picture in Picture shows with no video playing")
+    }
+
     // MARK: Steps
+
+    /// The editor's More, then the row `id`.
+    @MainActor
+    private func tapMoreRow(_ app: XCUIApplication, _ id: String) {
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the editor")
+        more.tap()
+        let menu = app.descendants(matching: .any).matching(identifier: "editor.moreMenu").firstMatch
+        let row = app.buttons[id].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "More did not open")
+        var tries = 0
+        while !row.isHittable, tries < 8, menu.exists {
+            menu.swipeUp(velocity: .slow)
+            tries += 1
+        }
+        XCTAssertTrue(row.isHittable, "no \(id) in More")
+        row.tap()
+    }
 
     /// The editor's More › Export….
     @MainActor

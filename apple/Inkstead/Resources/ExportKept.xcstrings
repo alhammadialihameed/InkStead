@@ -25,6 +25,30 @@
         }
       }
     },
+    "%lld items failed" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت %lld من العناصر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld items failed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld onderdelen zijn mislukt"
+          }
+        }
+      }
+    },
     "%lld of %lld pages" : {
       "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
       "extractionState" : "manual",
@@ -45,6 +69,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld van %lld pagina's"
+          }
+        }
+      }
+    },
+    "1 item failed" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر عنصر واحد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 item failed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 onderdeel is mislukt"
+          }
+        }
+      }
+    },
+    "All items worked this time" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نجحت كل العناصر هذه المرة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All items worked this time"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze keer is alles gelukt"
           }
         }
       }
@@ -121,6 +193,30 @@
         }
       }
     },
+    "Copy link" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ الرابط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy link"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopiëren"
+          }
+        }
+      }
+    },
     "Copy made" : {
       "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
       "extractionState" : "manual",
@@ -141,6 +237,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopie gemaakt"
+          }
+        }
+      }
+    },
+    "Details copied" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم نسخ التفاصيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details copied"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details gekopieerd"
           }
         }
       }
@@ -169,6 +289,30 @@
         }
       }
     },
+    "Export" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteren"
+          }
+        }
+      }
+    },
     "Export as images" : {
       "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
       "extractionState" : "manual",
@@ -189,6 +333,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporteren als afbeeldingen"
+          }
+        }
+      }
+    },
+    "Export this page…" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير هذه الصفحة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export this page…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina exporteren…"
           }
         }
       }
@@ -285,6 +453,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meenemen"
+          }
+        }
+      }
+    },
+    "Link copied" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم نسخ الرابط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copied"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link gekopieerd"
           }
         }
       }
@@ -457,6 +649,54 @@
         }
       }
     },
+    "Picture in Picture" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة داخل صورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture in Picture"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beeld-in-beeld"
+          }
+        }
+      }
+    },
+    "Picture in Picture isn't available on this device" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ميزة صورة داخل صورة غير متاحة على هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture in Picture isn't available on this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beeld-in-beeld is niet beschikbaar op dit apparaat"
+          }
+        }
+      }
+    },
     "Saved in %@" : {
       "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
       "extractionState" : "manual",
@@ -501,6 +741,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afbeeldingen delen"
+          }
+        }
+      }
+    },
+    "The video is still loading. Try again in a moment." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يزال الفيديو قيد التحميل. حاول مرة أخرى بعد لحظة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video is still loading. Try again in a moment."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De video wordt nog geladen. Probeer het zo opnieuw."
+          }
+        }
+      }
+    },
+    "Try these again" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة محاولة هذه العناصر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try these again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze opnieuw proberen"
+          }
+        }
+      }
+    },
+    "Trying again…" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إعادة المحاولة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trying again…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw proberen…"
+          }
+        }
+      }
+    },
+    "View list" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 13).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض القائمة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View list"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lijst bekijken"
           }
         }
       }
