@@ -58,7 +58,7 @@
     },
     {
       "name": "listen_no_voice",
-      "value": "This device has no voice for this language. You can add one in the system's settings."
+      "value": "This device reads aloud in Chinese and English only."
     }
   ]
 }

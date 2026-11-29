@@ -24,6 +24,8 @@ struct PDFReaderView: View {
     @State private var showsExport = false
     @State private var showsHistory = false
     @State private var showsSearch = false
+    /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
+    @State private var notePanel: NoteSidePanelItem?
     @State private var showsInfo = false
     /// More › Recognize text… asks before it starts.
     @State private var askingRecognize = false
@@ -103,6 +105,7 @@ struct PDFReaderView: View {
                 .toolbar(barsHidden || !isNarrow ? .hidden : .visible, for: .bottomBar)
                 .modifier(ReaderBarFill(color: colors.surface))
                 .statusBarHidden(barsHidden)
+                .noteSidePanel($notePanel, isCompact: isNarrow)
                 // The side-panel element: from the trailing edge on iPad, a sheet on iPhone by itself.
                 .inspector(isPresented: $showsSearch) {
                     DocumentSearchPanel(model: model) {
@@ -894,6 +897,31 @@ struct PDFReaderView: View {
                     Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
                 }
                 .accessibilityIdentifier("reader.history")
+            }
+            // AUD-26: the PDF read aloud; LRN-16: cards from it while AI's card switch is on.
+            if let service = libraryAI(model.library) {
+                InkMenuItemButton {
+                    model.flushSaves()
+                    showsSearch = false
+                    let title = ((model.path as NSString).lastPathComponent as NSString).deletingPathExtension
+                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.path, title: title, notebookID: nil))
+                } label: {
+                    Label { Text(audio: "Listen") } icon: { Image(systemName: "speaker.wave.2") }
+                }
+                .accessibilityIdentifier("pdf.more.listen")
+                if service.aiState.enabled, service.aiState.features[.generateCards] ?? true {
+                    InkMenuItemButton {
+                        model.flushSaves()
+                        showsSearch = false
+                        guard let entry = try? model.library.item(model.path) else { return }
+                        Task { @MainActor in
+                            notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                        }
+                    } label: {
+                        Label { Text(s: "Make cards from this note") } icon: { Image(systemName: "rectangle.on.rectangle.angled") }
+                    }
+                    .accessibilityIdentifier("pdf.more.cardsFromNote")
+                }
             }
             InkMenuItemButton { showsInfo = true } label: {
                 Label("Document info", systemImage: "info.circle")

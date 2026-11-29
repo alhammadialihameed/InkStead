@@ -120,6 +120,10 @@ struct StudyScreen: View {
     @State private var session: StudySessionRequest?
     @State private var settingUpQuiz = false
     @State private var runningQuiz: RunningQuiz?
+    /// LRN-16: cards from a whole note, as drafts first.
+    @State private var cardsFromNote: CardsFromNoteModel?
+    /// "Study now" after keeping: the session starts once the sheet has gone.
+    @State private var studyAfterCards: StudySessionRequest?
     @State private var naming = false
     @State private var newName = ""
     @State private var statsModel: StudyStatsModel?
@@ -181,6 +185,20 @@ struct StudyScreen: View {
                 .inkThemed()
             }
         }
+        .sheet(item: $cardsFromNote, onDismiss: {
+            Task { await model?.load() }
+            if let request = studyAfterCards {
+                studyAfterCards = nil
+                session = request
+            }
+        }) { cards in
+            CardsFromNoteSheet(model: cards, onStudy: { file in
+                // The deck the cards went into, by the file that holds it; all decks when it has no card shown yet.
+                let deck = model?.samples.first { $0.value.path == file }?.key ?? ""
+                studyAfterCards = StudySessionRequest(deck: deck, title: cards.deckName)
+                cardsFromNote = nil
+            }, onClose: { cardsFromNote = nil })
+        }
         .sheet(isPresented: $showsTimer) {
             StudyTimerPanel()
                 .presentationDetents([.medium, .large])
@@ -229,6 +247,20 @@ struct StudyScreen: View {
                       InkAlertAction(Text(verbatim: SL.tr("Create")), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { createDeck() },
                   ],
                   field: AnyView(InkTextField(Text(verbatim: SL.tr("Name")), text: $newName)))
+    }
+
+    /// The AI service while cards from a note can be made: AI on and its card switch on.
+    private var cardsService: AIService? {
+        guard let service = libraryAI(store.backend) else { return nil }
+        let state = service.aiState
+        return state.enabled && (state.features[.generateCards] ?? true) ? service : nil
+    }
+
+    /// "Make cards from a note" (LRN-16): the decks as New flashcard lists them.
+    private func openCardsFromNote(_ service: AIService, _ model: StudyModel) {
+        let cards = model.newCardModel()
+        let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
+        cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
     }
 
     private func makeCards() {
@@ -405,12 +437,28 @@ struct StudyScreen: View {
             SLabel("Study timer", systemImage: "timer")
         }
         .accessibilityIdentifier("study.timer")
-        // "Make cards" opens the last notebook with the lasso picking
-        // cards, or a new deck when there is no notebook to lasso in.
-        InkButton(variant: .secondary) { makeCards() } label: {
-            SLabel("Make cards", systemImage: "lasso")
+        // "Make cards": from a whole note as drafts first (LRN-16, f6-m12) while AI's card switch is on, or with the
+        // lasso on the last notebook's page (a new deck when there is no notebook to lasso in).
+        if let service = cardsService {
+            InkMenuButton {
+                InkMenuItemButton { openCardsFromNote(service, model) } label: {
+                    Label { Text(s: "Make cards from a note"); Text(s: "Drafts you go through first") } icon: { Image(systemName: "sparkles.rectangle.stack") }
+                }
+                .accessibilityIdentifier("study.cardsFromNote")
+                InkMenuItemButton { makeCards() } label: {
+                    Label { Text(s: "From handwriting") } icon: { Image(systemName: "lasso") }
+                }
+                .accessibilityIdentifier("study.cardsLasso")
+            } label: {
+                SLabel("Make cards", systemImage: "rectangle.stack.badge.plus")
+            }
+            .accessibilityIdentifier("study.makeCards")
+        } else {
+            InkButton(variant: .secondary) { makeCards() } label: {
+                SLabel("Make cards", systemImage: "lasso")
+            }
+            .accessibilityIdentifier("study.makeCards")
         }
-        .accessibilityIdentifier("study.makeCards")
         if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
             InkButton(variant: .secondary) {
                 session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)

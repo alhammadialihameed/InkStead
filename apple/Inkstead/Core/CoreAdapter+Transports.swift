@@ -142,6 +142,10 @@ extension CoreLibraryBackend {
         library.webdavSyncAccount().map { ($0.url, $0.user) }
     }
 
+    func webDavNeedsHttps() -> Bool {
+        library.webdavNeedsHttps()
+    }
+
     func disableWebDavSync() throws {
         try library.disableCloudSync(provider: .webDav)
     }

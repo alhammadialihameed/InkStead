@@ -39,6 +39,8 @@ mod history;
 mod import;
 mod ink;
 mod inkblock;
+#[cfg(target_env = "ohos")]
+mod key_guard;
 mod knowledge;
 mod library;
 mod livemath;
@@ -51,6 +53,7 @@ mod paper;
 mod planner;
 mod recognize;
 mod search;
+mod secrets;
 mod selection;
 mod shapes;
 mod slides;

@@ -98,10 +98,10 @@ export struct StudyView {
   @State newCardShown: boolean = false;
   @State newCard: NewCardModel | undefined = undefined;
   /**
-   * Flow 6 F11 (Ali, 26 Nov 2026): a typed card survives a swipe-away of the sheet (front, back and deck) until Done,
-   * Cancel or Close; no confirm.
+   * Flow 6 F11 (Ali, 26 Nov 2026): a card half made survives a swipe-away of the sheet (both sides, typed or written,
+   * and the deck) until Done, Cancel or Close; no confirm.
    */
-  private cardDraft: string[] = [];
+  private keptCard: NewCardModel | undefined = undefined;
   private cardClosedOnPurpose: boolean = false;
   /** LRN-16: AI and its card switch are on, so Make cards also offers "Make cards from a note". */
   @State cardsFromNote: boolean = false;
@@ -205,8 +205,7 @@ export struct StudyView {
         onDisappear: () => {
           this.newCardShown = false;
           const m = this.newCard;
-          this.cardDraft = !this.cardClosedOnPurpose && m !== undefined &&
-            (m.front.trim().length > 0 || m.back.trim().length > 0) ? [m.front, m.back, m.deckFile] : [];
+          this.keptCard = !this.cardClosedOnPurpose && m !== undefined && m.hasDraft() ? m : undefined;
           this.newCard = undefined;
           bumpLibrary();
           this.reload();
@@ -387,15 +386,12 @@ export struct StudyView {
     const files = this.deckFiles(names);
     const model = new NewCardModel(new StudyCardMaker(Study.of(ctx)), files, new StoredNewCardPrefs(ctx));
     model.names = names;
-    // A card swiped away half typed comes back as it was (F11).
-    if (this.cardDraft.length === 3) {
-      model.front = this.cardDraft[0];
-      model.back = this.cardDraft[1];
-      if (this.cardDraft[2].length > 0 && files.indexOf(this.cardDraft[2]) >= 0) {
-        model.selectDeck(this.cardDraft[2]);
-      }
+    // A card swiped away half made comes back as it was (F11).
+    const kept = this.keptCard;
+    if (kept !== undefined) {
+      model.takeDraft(kept);
     }
-    this.cardDraft = [];
+    this.keptCard = undefined;
     this.cardClosedOnPurpose = false;
     this.newCard = model;
     this.newCardShown = true;
