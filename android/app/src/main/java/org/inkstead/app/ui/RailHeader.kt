@@ -127,7 +127,8 @@ fun RailHeader(
                     if (own) libraryPlace(repository.inCloudFolder) else stringResource(R.string.collab_shared_section),
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
-                    maxLines = 1,
+                    // Phase 5 audit: "On this tablet" in Arabic at 200 % takes a second line rather than an ellipsis.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

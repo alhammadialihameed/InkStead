@@ -159,11 +159,13 @@ class PlacesReadersLargeTextRtlTest {
         problems += audit("a note")
         problems += ScreenAudit.onTheRight(compose, "a note", "noteBack")
 
-        // Its views: the bar's View menu beside the page, More on a phone.
-        if (steps.exists("viewMode")) {
-            compose.onNode(hasClickAction() and hasAnyAncestor(hasTestTag("viewMode"))).performClick()
-        } else {
-            compose.onNodeWithTag("noteMore").performClick()
+        // Its views: in the bar beside the page (a tablet shows them as buttons), More on a phone.
+        if (!steps.existsStarting("view-")) {
+            if (steps.exists("viewMode")) {
+                compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("viewMode")))[0].performClick()
+            } else {
+                compose.onNodeWithTag("noteMore").performClick()
+            }
         }
         compose.waitOrSay("the note's views") { steps.existsStarting("view-") }
         problems += audit("a note's views")
