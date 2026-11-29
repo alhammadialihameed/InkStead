@@ -56,7 +56,7 @@ on a device only.
 - [ ] Three journeys walked end to end on real devices without a seam (inconsistent word, lost state, wrong Back,
   slow step): first launch to writing to studying to continuing on a second device; import a PDF, annotate it, search
   it; record a lecture, transcribe it, make flashcards from it.
-- [ ] Empty, error and offline states seen for every screen that has them.
+- [ ] Empty, error and offline states seen for every screen that has them ([states.md](states.md)).
 - [ ] VoiceOver and TalkBack walk of the three journeys; the HarmonyOS screen reader on a device.
 - [ ] The three journeys in Arabic (right to left), at the largest text size and with reduced motion.
 - [ ] The owner used the app daily for a week and has no open "feels wrong" item.
