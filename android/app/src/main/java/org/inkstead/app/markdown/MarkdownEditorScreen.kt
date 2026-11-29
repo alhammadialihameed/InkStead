@@ -242,6 +242,7 @@ private fun NoteEditor(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -497,13 +498,13 @@ private fun NoteEditor(
             refreshingWeb = false
             result.onSuccess { merged ->
                 if (merged.paragraphsDiffer == 0 || merged.text == saved) {
-                    snackbar.showSnackbar(context.getString(R.string.web_not_changed))
+                    snackbar.showSnackbar(uiResources.getString(R.string.web_not_changed))
                 } else {
                     webRefresh = merged
                 }
             }.onFailure { e ->
                 val offline = WebNoteText.failure(e.message.orEmpty()) == WebNoteText.Failure.Offline
-                snackbar.showSnackbar(context.getString(if (offline) R.string.web_offline_refresh else R.string.toast_action_failed))
+                snackbar.showSnackbar(uiResources.getString(if (offline) R.string.web_offline_refresh else R.string.toast_action_failed))
             }
         }
     }
