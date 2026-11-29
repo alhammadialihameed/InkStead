@@ -823,11 +823,13 @@ private fun NoteEditor(
     }
 
     /** "Make cards from this note" (LRN-16): the deck named like its folder, the drafts made at once. */
-    fun makeCardsFromThisNote() {
+    fun makeCardsFromThisNote(view: org.inkstead.app.ai.SavedView? = null) {
         val service = aiSheets.service ?: return
         session.saveNow()
         scope.launch {
-            val item = runCatching { repository.io { item(path) } }.getOrNull() ?: return@launch
+            // From a note view (LRN-16): the view's file is the source; the deck still follows the note's folder.
+            val item = view?.let { org.inkstead.app.study.CardDraftText.viewItem(it.path, it.name) }
+                ?: runCatching { repository.io { item(path) } }.getOrNull() ?: return@launch
             val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
             openSide(org.inkstead.app.study.NoteSide.Cards(org.inkstead.app.study.CardsFromNoteModel(service, repository, org.inkstead.app.study.cardDecks(repository), key, note = item, startAtOnce = true)))
         }
@@ -1287,6 +1289,7 @@ private fun NoteEditor(
                         onCopied = ::viewCopied,
                         onOpenSource = { ref -> openViewSource(ref.path) },
                         show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+                        onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
                     )
                 }
                 noteSide?.takeIf { wide }?.let { side ->
@@ -1426,6 +1429,7 @@ private fun NoteEditor(
                 onCopied = ::viewCopied,
                 onOpenSource = { ref -> openViewSource(ref.path) },
                 show = { t, _ -> scope.launch { snackbar.showSnackbar(t) } },
+                onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
             )
         }
         noteSide?.takeIf { !wide }?.let { side ->

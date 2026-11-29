@@ -360,12 +360,13 @@ fun NotebookEditorScreen(
     }
 
     /** "Make cards from this note" (LRN-16 from the note): the deck named like its folder, the drafts at once. */
-    fun makeCardsFromThisNote() {
+    fun makeCardsFromThisNote(view: org.inkstead.app.ai.SavedView? = null) {
         val service = aiSheets.service ?: return
         val repo = repository ?: return
         askScope.launch {
             runCatching { controller.saveAll() }
-            val item = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // From a note view (LRN-16): the view's file is the source; the deck still follows the notebook's folder.
+            val item = view?.let { org.inkstead.app.study.CardDraftText.viewItem(it.path, it.name) } ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { controller.libraryHandle.item(controller.notebookPath) }.getOrNull()
             } ?: return@launch
             val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
@@ -1207,6 +1208,7 @@ fun NotebookEditorScreen(
                         onCopied = ::viewCopied,
                         onOpenSource = ::openViewSource,
                         show = { t, a -> show(t, a) },
+                        onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
                         onListen = { md, name -> listen = listenModel(md, name) },
                     )
                 }
@@ -2014,6 +2016,7 @@ fun NotebookEditorScreen(
                 onCopied = ::viewCopied,
                 onOpenSource = ::openViewSource,
                 show = { t, a -> show(t, a) },
+                onMakeCards = if (aiSheets.makesCards) { v -> makeCardsFromThisNote(v) } else null,
                 onListen = { md, name ->
                     // On a phone one sheet at a time: the Views sheet closes for Listen.
                     viewsOpen = false

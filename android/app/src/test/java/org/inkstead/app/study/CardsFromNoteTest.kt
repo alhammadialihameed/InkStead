@@ -69,4 +69,19 @@ class CardsFromNoteTest {
         assertEquals(listOf("B", "A.md"), CardDraftText.recentsFirst(listOf(b, folder), listOf(a, b), 60).map { it.path })
         assertEquals(1, CardDraftText.recentsFirst(listOf(b), listOf(a), 1).size)
     }
+
+    @Test
+    fun aNoteViewMakesCardsFromItsFileIntoTheNotesDeck() {
+        // LRN-16 from a note view, as HarmonyOS #930: the view's file is a Markdown note, drafts first; the deck follows
+        // the note's own folder, not its views folder.
+        val view = CardDraftText.viewItem("Physics/Pendulum lab.views/Key points.md", "Key points")
+        assertEquals(ItemKind.Note, view.kind)
+        assertTrue(CardDraftText.canMakeCards(view))
+        assertEquals("Physics/Pendulum lab", CardDraftText.ownerOf(view.path))
+        assertEquals("Pendulum lab", CardDraftText.ownerOf("Pendulum lab.views/Key points.md"))
+        assertEquals("Physics/Waves.md", CardDraftText.ownerOf("Physics/Waves.md"))
+        assertEquals("Physics/.views/A.md", CardDraftText.ownerOf("Physics/.views/A.md"))
+        val decks = listOf("Flashcards/Cards.md" to "Cards", "Physics/Deck.md" to "Physics", "Pendulum lab.views/X.md" to "Pendulum lab.views")
+        assertEquals("Physics/Deck.md", CardDraftText.deckForNote(view.path, decks))
+    }
 }

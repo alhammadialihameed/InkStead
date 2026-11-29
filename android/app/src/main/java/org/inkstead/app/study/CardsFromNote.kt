@@ -99,9 +99,29 @@ object CardDraftText {
 
     /** From a note (#873): the deck named like the note's folder, else the first deck. */
     fun deckForNote(notePath: String, decks: List<Pair<String, String>>): String? {
-        val folder = notePath.substringBeforeLast('/', "").substringAfterLast('/')
+        val folder = ownerOf(notePath).substringBeforeLast('/', "").substringAfterLast('/')
         return decks.firstOrNull { folder.isNotEmpty() && it.second.equals(folder, ignoreCase = true) }?.first ?: decks.firstOrNull()?.first
     }
+
+    /**
+     * A note view's file (`Physics/Pendulum lab.views/Key points.md`, AUD-23) belongs to its note: the deck follows the
+     * note's own folder (`Physics`), not the views folder, as HarmonyOS #930. Any other path is its own owner.
+     */
+    fun ownerOf(path: String): String {
+        val folder = path.substringBeforeLast('/', "")
+        val views = folder.substringAfterLast('/')
+        if (!views.endsWith(VIEWS_SUFFIX) || views.length == VIEWS_SUFFIX.length) return path
+        return folder.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } + views.removeSuffix(VIEWS_SUFFIX)
+    }
+
+    /**
+     * "Make cards from this view" (LRN-16 from a note view): the view's file is a Markdown note to the core, so it makes
+     * cards as a note does, drafts first.
+     */
+    fun viewItem(viewPath: String, viewName: String): LibraryItem =
+        LibraryItem(viewPath, viewName, ItemKind.Note, viewPath.substringBeforeLast('/', ""), 0, 0, 0)
+
+    private const val VIEWS_SUFFIX = ".views"
 
     /** Recents first, then the search's other notes, without repeats, at most [limit]. */
     fun recentsFirst(recent: List<LibraryItem>, found: List<LibraryItem>, limit: Int): List<LibraryItem> =
