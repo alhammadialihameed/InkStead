@@ -87,6 +87,7 @@
     <string name="syn_finger">aanraking, stylus, potlood</string>
     <string name="syn_palm">hand, negeren, rusten</string>
     <string name="syn_pen_test">druk, hoek, test, kalibreren</string>
+    <string name="syn_circle_select">lasso, lus, selecteren, vasthouden</string>
     <string name="syn_finger_tap">ongedaan maken, opnieuw, gebaar</string>
     <string name="syn_shortcuts">toetsen, sneltoets, ctrl</string>
     <string name="syn_lock_after">time-out, minuten, meteen</string>

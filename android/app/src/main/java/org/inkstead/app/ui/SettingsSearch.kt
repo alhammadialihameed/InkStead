@@ -129,6 +129,8 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.settings_check_pen, SettingsTarget.PenTest, R.string.syn_pen_test),
     SettingsEntry(R.string.settings_group_pen, SettingsTarget.Pen, R.string.syn_pen),
     SettingsEntry(R.string.cv_set_hold_for_shape, SettingsTarget.Pen),
+    // PEN-35, as Apple's "Circle to select" entry.
+    SettingsEntry(R.string.cv_set_circle_select, SettingsTarget.Pen, R.string.syn_circle_select),
     SettingsEntry(R.string.cv_set_scribble, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_lasso_rect, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_ruler_unit, SettingsTarget.Pen),
