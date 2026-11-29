@@ -449,11 +449,16 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     val pageNumber = session.currentPage
-    val penSettings = remember(context) {
+    // Settings › PDF and ePub (flow 8): the page strip as the reader opens, and what a two-finger tap does.
+    val appSettings = org.inkstead.app.ui.LocalAppSettings.current
+    val twoFingerTap = appSettings?.pdfTwoFingerTap ?: org.inkstead.app.ui.PdfTwoFingerTap.Undo
+    var stripShown by remember(item.path) { mutableStateOf(appSettings?.pdfPageStrip ?: true) }
+    val penSettings = remember(context, twoFingerTap) {
         val base = PenPrefs(context) { show(uiResources.getString(R.string.toast_pen_only)) }
         // While reading (P1) a finger never draws; the stylus writes as always.
         object : org.inkstead.app.editor.InkSurfaceView.InputSettings by base {
             override val fingerWrites: Boolean get() = base.fingerWrites && !session.reading
+            override val twoFingerUndo: Boolean get() = base.twoFingerUndo && twoFingerTap == org.inkstead.app.ui.PdfTwoFingerTap.Undo
         }
     }
     val canvasColors = CanvasColors(
@@ -658,7 +663,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         }
                     }
                     // Read A1: the page strip on the sidebar's side while the sidebar is closed.
-                    if (!compact && !sidebar && session.pageCount > 1) {
+                    if (!compact && !sidebar && stripShown && session.pageCount > 1) {
                         if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         PageStrip(session, item, onMessage = ::show)
                         if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
@@ -684,6 +689,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     this.backdrop = backdrop
                                     onTransformChanged = { transform = it }
                                     onSwipePage = { step -> session.goToPage(session.currentPage + step) }
+                                    onTwoFingerTap = if (twoFingerTap == org.inkstead.app.ui.PdfTwoFingerTap.PageStrip) {
+                                        { stripShown = !stripShown }
+                                    } else {
+                                        null
+                                    }
                                     // P1: a finger long press on words selects them, in reading and in Annotate.
                                     onFingerLongPress = { x, y ->
                                         val t = session.pageText

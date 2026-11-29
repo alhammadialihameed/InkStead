@@ -97,13 +97,17 @@ data class ReaderSettings(
         const val MAX_TENTHS = 30
         val lineHeights = listOf(1.2f, 1.5f, 2.0f)
 
+        /** A book opened for the first time, at Settings › Text size for new books ([percent]). */
+        fun forNewBook(percent: Int): ReaderSettings = ReaderSettings(fontScale = percent.coerceIn(MIN_TENTHS * 10, MAX_TENTHS * 10) / 100f)
+
         fun decode(value: String?): ReaderSettings {
             val parts = value?.split(';') ?: return ReaderSettings()
             if (parts.size < 6 || parts[0] !in setOf("v1", "v2", "v3")) return ReaderSettings()
             val v3 = parts[0] == "v3" && parts.size >= 10
             val stored = ReaderTheme.entries.firstOrNull { it.name == parts[2] } ?: ReaderTheme.Auto
             return ReaderSettings(
-                fontScale = ((parts[1].toIntOrNull() ?: 100) / 10).coerceIn(MIN_TENTHS, MAX_TENTHS) / 10f,
+                // In percent, so 115 % for new books (flow 8) stays 115 %; older values are whole tenths.
+                fontScale = (parts[1].toIntOrNull() ?: 100).coerceIn(MIN_TENTHS * 10, MAX_TENTHS * 10) / 100f,
                 // Builds before v2 stored the default they derived from the app theme (Light or
                 // Dark) on every open, so those were never chosen: they follow the app again.
                 // Sepia was never a default, so it stays.

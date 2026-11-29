@@ -4,4 +4,14 @@
     <string name="a11y_read_handwriting">Read recognized handwriting aloud</string>
     <string name="a11y_read_handwriting_detail">TalkBack reads what the handwriting on a page says.</string>
     <string name="kb_syntax_plain">Plain date (2026-10-27)</string>
+    <string name="docs_new_book_text">Text size for new books</string>
+    <string name="docs_new_book_text_detail">The size a book opens with the first time. Each book keeps its own after that.</string>
+    <string name="docs_percent">%1$d %%</string>
+    <string name="docs_page_strip">Show the page strip</string>
+    <string name="docs_offer_scan_text">Offer to recognize text in scans</string>
+    <string name="docs_offer_scan_text_detail">A PDF that looks like a scan asks: Recognize text?</string>
+    <string name="docs_two_finger_tap">Two-finger tap in a PDF</string>
+    <string name="docs_tap_nothing">Nothing</string>
+    <string name="docs_tap_undo">Undo</string>
+    <string name="docs_tap_strip">Show or hide the page strip</string>
 </resources>

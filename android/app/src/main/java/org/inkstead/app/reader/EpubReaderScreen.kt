@@ -268,7 +268,11 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val dark = ink.surface.luminance() < 0.5f
     val darkPages = LocalAppSettings.current?.darkPages ?: DarkPages.Paper
     val prefs = remember { context.getSharedPreferences("inkstead-reader", Context.MODE_PRIVATE) }
-    var settings by remember(book.item.path) { mutableStateOf(ReaderSettings.decode(prefs.getString(book.item.path, null))) }
+    // A book opened for the first time starts at Settings › Text size for new books (flow 8); then it keeps its own.
+    val newBookPercent = LocalAppSettings.current?.newBookTextPercent ?: org.inkstead.app.ui.NewBookText.DEFAULT
+    var settings by remember(book.item.path) {
+        mutableStateOf(prefs.getString(book.item.path, null)?.let { ReaderSettings.decode(it) } ?: ReaderSettings.forNewBook(newBookPercent))
+    }
     // The page follows the app theme and "Pages in dark theme" live, unless a theme was picked.
     val page = EpubPage.resolve(settings.theme, dark, darkPages)
     val tinted = page == EpubPage.Tinted

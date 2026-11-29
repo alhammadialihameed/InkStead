@@ -165,3 +165,23 @@ data class StudyReminderTime(val hour: Int, val minute: Int) {
         fun encode(time: StudyReminderTime?): String = time?.toString() ?: "off"
     }
 }
+
+/** Settings › PDF and ePub › Two-finger tap in a PDF (owner-kept rows, flow 8). */
+enum class PdfTwoFingerTap(val stored: String) {
+    Nothing("none"),
+    Undo("undo"),
+    PageStrip("strip"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): PdfTwoFingerTap = entries.firstOrNull { it.stored == value } ?: Undo
+    }
+}
+
+/** Settings › PDF and ePub › Text size for new books (owner-kept rows, flow 8): the sizes offered, in percent. */
+object NewBookText {
+    const val DEFAULT = 100
+    val choices = listOf(90, 100, 115, 130)
+
+    fun clean(percent: Int?): Int = percent?.takeIf { it in choices } ?: DEFAULT
+}

@@ -99,6 +99,8 @@ internal object SettingsRestore {
         // Each book's reading settings (theme, font, size, margins, scrolling).
         SettingsGroup.Documents -> {
             context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            // And the group's own rows: new books' text size, the page strip, the scan offer, the two-finger tap.
+            settings.restoreDefaults(group)
             true
         }
         // Recording, playback and transcription; the speech model that is chosen stays chosen.
@@ -198,6 +200,56 @@ internal fun ReduceMotionRow(settings: AppSettings) {
         detail = stringResource(R.string.reduce_motion_detail),
         scope = SettingScope.FollowsYou,
     )
+}
+
+/**
+ * Settings › PDF and ePub (owner-kept rows, flow 8): the text size a new book opens with, whether the PDF reader shows
+ * its page strip, whether a scanned PDF offers to recognize its text, and what a two-finger tap does in a PDF.
+ */
+@Composable
+internal fun DocumentsCard(settings: AppSettings) {
+    val ink = LocalInkColors.current
+    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            val sizes = NewBookText.choices
+            SettingMenuRow(
+                stringResource(R.string.docs_new_book_text),
+                sizes.map { stringResource(R.string.docs_percent, it) },
+                sizes.indexOf(settings.newBookTextPercent),
+                { settings.updateNewBookTextPercent(sizes[it]) },
+                "settingsNewBookText",
+                detail = stringResource(R.string.docs_new_book_text_detail),
+                scope = SettingScope.ThisDevice,
+            )
+            HorizontalDivider(color = ink.outline)
+            SettingSwitchRow(
+                stringResource(R.string.docs_page_strip),
+                settings.pdfPageStrip,
+                settings::updatePdfPageStrip,
+                "settingsPdfPageStrip",
+                scope = SettingScope.ThisDevice,
+            )
+            HorizontalDivider(color = ink.outline)
+            SettingSwitchRow(
+                stringResource(R.string.docs_offer_scan_text),
+                settings.offerScanText,
+                settings::updateOfferScanText,
+                "settingsOfferScanText",
+                detail = stringResource(R.string.docs_offer_scan_text_detail),
+                scope = SettingScope.ThisDevice,
+            )
+            HorizontalDivider(color = ink.outline)
+            val taps = PdfTwoFingerTap.entries
+            SettingMenuRow(
+                stringResource(R.string.docs_two_finger_tap),
+                listOf(R.string.docs_tap_nothing, R.string.docs_tap_undo, R.string.docs_tap_strip).map { stringResource(it) },
+                taps.indexOf(settings.pdfTwoFingerTap),
+                { settings.updatePdfTwoFingerTap(taps[it]) },
+                "settingsPdfTwoFingerTap",
+                scope = SettingScope.ThisDevice,
+            )
+        }
+    }
 }
 
 /**

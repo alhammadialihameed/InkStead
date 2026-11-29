@@ -4,4 +4,14 @@
     <string name="a11y_read_handwriting">Herkend handschrift voorlezen</string>
     <string name="a11y_read_handwriting_detail">TalkBack leest voor wat het handschrift op een pagina zegt.</string>
     <string name="kb_syntax_plain">Gewone datum (2026-10-27)</string>
+    <string name="docs_new_book_text">Tekstgrootte voor nieuwe boeken</string>
+    <string name="docs_new_book_text_detail">De grootte waarmee een boek de eerste keer opent. Daarna houdt elk boek zijn eigen grootte.</string>
+    <string name="docs_percent">%1$d %%</string>
+    <string name="docs_page_strip">Paginastrook tonen</string>
+    <string name="docs_offer_scan_text">Aanbieden om tekst in scans te herkennen</string>
+    <string name="docs_offer_scan_text_detail">Een pdf die op een scan lijkt, vraagt: Tekst herkennen?</string>
+    <string name="docs_two_finger_tap">Tikken met twee vingers in een pdf</string>
+    <string name="docs_tap_nothing">Niets</string>
+    <string name="docs_tap_undo">Ongedaan maken</string>
+    <string name="docs_tap_strip">Paginastrook tonen of verbergen</string>
 </resources>

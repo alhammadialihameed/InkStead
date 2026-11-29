@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.document.ReaderSettings
 import org.inkstead.app.knowledge.NaturalDate
 import org.inkstead.app.library.TextEdit
 import org.inkstead.app.tasks.applyNaturalDate
@@ -50,5 +51,38 @@ class OwnerKeptSettingsTest {
         assertEquals("- [ ] Hand in the lab report 2026-12-04", applyNaturalDate(edit, date, dataview = false, plain = true).text)
         // Tasks plugin, as before: the phrase leaves the text and becomes the due date.
         assertEquals("- [ ] Hand in the lab report 📅 2026-12-04", applyNaturalDate(edit, date, dataview = false).text)
+    }
+
+    @Test
+    fun documentsRowsAndTheirDefaults() {
+        val settings = AppSettings.inMemory()
+        assertEquals(100, settings.newBookTextPercent)
+        assertTrue(settings.pdfPageStrip)
+        assertTrue(settings.offerScanText)
+        assertEquals(PdfTwoFingerTap.Undo, settings.pdfTwoFingerTap)
+        settings.updateNewBookTextPercent(115)
+        settings.updatePdfPageStrip(false)
+        settings.updateOfferScanText(false)
+        settings.updatePdfTwoFingerTap(PdfTwoFingerTap.PageStrip)
+        assertEquals(115, settings.newBookTextPercent)
+        // A size the row doesn't offer falls back to 100 %.
+        settings.updateNewBookTextPercent(117)
+        assertEquals(100, settings.newBookTextPercent)
+        assertEquals(PdfTwoFingerTap.PageStrip, PdfTwoFingerTap.fromStored("strip"))
+        assertEquals(PdfTwoFingerTap.Undo, PdfTwoFingerTap.fromStored(null))
+        assertTrue(settings.restoreDefaults(SettingsGroup.Documents))
+        assertTrue(settings.pdfPageStrip)
+        assertTrue(settings.offerScanText)
+        assertEquals(PdfTwoFingerTap.Undo, settings.pdfTwoFingerTap)
+    }
+
+    @Test
+    fun aNewBookOpensAtTheChosenSizeAndKeepsIt() {
+        val book = ReaderSettings.forNewBook(115)
+        assertEquals(115, book.fontPercent)
+        // Saved and opened again it stays 115 %, not rounded to 110.
+        assertEquals(115, ReaderSettings.decode(book.encode()).fontPercent)
+        // Sizes saved before stay as they were.
+        assertEquals(120, ReaderSettings.decode("v2;120;Sepia;Serif;;0").fontPercent)
     }
 }

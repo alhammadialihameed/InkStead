@@ -75,6 +75,8 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     val path = item.path
     val langs = remember { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()) }
     var offer by remember(path) { mutableStateOf(false) }
+    // Settings › PDF and ePub › Offer to recognize text in scans (flow 8); More › Recognize text still works.
+    val offerAllowed = org.inkstead.app.ui.LocalAppSettings.current?.offerScanText ?: true
     val state = ScanOcr.states[path]
     val showNow by rememberUpdatedState(show)
 
@@ -98,7 +100,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                 return@LaunchedEffect
             }
         }
-        if (ScanOcr.states[path]?.running == true || path in dismissed) return@LaunchedEffect
+        if (ScanOcr.states[path]?.running == true || path in dismissed || !offerAllowed) return@LaunchedEffect
         offer = withContext(Dispatchers.IO) {
             runCatching {
                 val sample = minOf(ScanBarRule.SAMPLE, session.pageCount)

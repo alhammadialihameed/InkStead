@@ -586,6 +586,8 @@ private fun GroupContent(
                     scope = SettingScope.ThisDevice,
                 )
             }
+            // Owner-kept rows (flow 8): what a new book and a PDF start with.
+            DocumentsCard(settings)
             RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Audio -> {

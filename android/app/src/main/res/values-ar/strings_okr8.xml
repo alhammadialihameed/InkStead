@@ -4,4 +4,14 @@
     <string name="a11y_read_handwriting">قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ</string>
     <string name="a11y_read_handwriting_detail">يقرأ TalkBack ما تقوله الكتابة اليدوية في الصفحة.</string>
     <string name="kb_syntax_plain">تاريخ عادي (2026-10-27)</string>
+    <string name="docs_new_book_text">حجم النص للكتب الجديدة</string>
+    <string name="docs_new_book_text_detail">الحجم الذي يُفتح به الكتاب أول مرة. بعد ذلك يحتفظ كل كتاب بحجمه.</string>
+    <string name="docs_percent">%1$d٪</string>
+    <string name="docs_page_strip">إظهار شريط الصفحات</string>
+    <string name="docs_offer_scan_text">عرض التعرّف على النص في المستندات الممسوحة</string>
+    <string name="docs_offer_scan_text_detail">يسأل ملف PDF يبدو كمستند ممسوح: التعرّف على النص؟</string>
+    <string name="docs_two_finger_tap">النقر بإصبعين في ملف PDF</string>
+    <string name="docs_tap_nothing">لا شيء</string>
+    <string name="docs_tap_undo">تراجع</string>
+    <string name="docs_tap_strip">إظهار شريط الصفحات أو إخفاؤه</string>
 </resources>

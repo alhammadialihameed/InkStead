@@ -321,6 +321,44 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_THREE_TAP, action.synced)
     }
 
+    // Settings › PDF and ePub (owner-kept rows, flow 8). This device only.
+
+    /** The text size an ePub opens with the first time, in percent (90, 100, 115, 130); each book keeps its own after. */
+    var newBookTextPercent: Int by mutableStateOf(NewBookText.clean(read(KEY_NEW_BOOK_TEXT)?.toIntOrNull()))
+        private set
+
+    fun updateNewBookTextPercent(percent: Int) {
+        newBookTextPercent = NewBookText.clean(percent)
+        write(KEY_NEW_BOOK_TEXT, newBookTextPercent.toString())
+    }
+
+    /** Whether the PDF reader shows its page strip beside the page when it opens. */
+    var pdfPageStrip: Boolean by mutableStateOf(read(KEY_PDF_STRIP) != "false")
+        private set
+
+    fun updatePdfPageStrip(on: Boolean) {
+        pdfPageStrip = on
+        write(KEY_PDF_STRIP, on.toString())
+    }
+
+    /** Whether a PDF that looks like a scan offers "Recognize text?". */
+    var offerScanText: Boolean by mutableStateOf(read(KEY_OFFER_SCAN_TEXT) != "false")
+        private set
+
+    fun updateOfferScanText(on: Boolean) {
+        offerScanText = on
+        write(KEY_OFFER_SCAN_TEXT, on.toString())
+    }
+
+    /** What a two-finger tap does in the PDF reader: nothing, Undo, or show or hide the page strip. */
+    var pdfTwoFingerTap: PdfTwoFingerTap by mutableStateOf(PdfTwoFingerTap.fromStored(read(KEY_PDF_TWO_TAP)))
+        private set
+
+    fun updatePdfTwoFingerTap(choice: PdfTwoFingerTap) {
+        pdfTwoFingerTap = choice
+        write(KEY_PDF_TWO_TAP, choice.stored)
+    }
+
     /** Settings › Accessibility › Increase contrast: stronger lines and muted text. This device only. */
     var contrast: Boolean by mutableStateOf(read(KEY_CONTRAST) == "true")
         private set
@@ -519,6 +557,12 @@ class AppSettings(private val prefs: SharedPreferences?) {
                 updateWritingHand(null)
             }
             SettingsGroup.Toolbar -> display.resetToolbar()
+            SettingsGroup.Documents -> {
+                updateNewBookTextPercent(NewBookText.DEFAULT)
+                updatePdfPageStrip(true)
+                updateOfferScanText(true)
+                updatePdfTwoFingerTap(PdfTwoFingerTap.Undo)
+            }
             SettingsGroup.Gestures -> {
                 updateTwoFingerTap(TapAction.Undo)
                 updateThreeFingerTap(TapAction.Redo)
@@ -610,6 +654,10 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_THREE_TAP = "gestures.threeFingerTap"
         private const val KEY_CONTRAST = "a11y.increaseContrast"
         private const val KEY_CONTRAST_OFF = "a11y.increaseContrastOff"
+        private const val KEY_NEW_BOOK_TEXT = "documents.newBookTextPercent"
+        private const val KEY_PDF_STRIP = "documents.pdfPageStrip"
+        private const val KEY_OFFER_SCAN_TEXT = "documents.offerScanText"
+        private const val KEY_PDF_TWO_TAP = "documents.pdfTwoFingerTap"
         private const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
         private const val KEY_TEXT_SCALE = "ui.textScale"
         const val KEY_TAP_TIMEOUT = "gestures.tapTimeout"

@@ -124,6 +124,12 @@ class InkSurfaceView(
      */
     var onSwipePage: ((Int) -> Unit)? = null
 
+    /**
+     * A two-finger tap the rules did not take as Undo (the PDF reader's "Show or hide the page strip", flow 8). Like
+     * Undo it waits for a possible second tap when it can be the first of a double tap.
+     */
+    var onTwoFingerTap: (() -> Unit)? = null
+
     /** Told when the page moves or zooms, for overlays that follow the page. */
     var onTransformChanged: ((ViewTransform) -> Unit)? = null
     private var reportedTransform: ViewTransform? = null
@@ -2528,7 +2534,17 @@ class InkSurfaceView(
                 c.undo()
             }
             PageTapAction.Redo -> c.redo()
-            else -> if (count == 1) {
+            else -> if (count == 2 && onTwoFingerTap != null) {
+                val act = onTwoFingerTap!!
+                if (count == touchModel.doubleTapFingers) {
+                    lastTap = LastTap(count, now, gestureStart, startCx, startCy)
+                    val run = Runnable { pendingUndo = null; act() }
+                    pendingUndo = run
+                    postDelayed(run, DOUBLE_TAP_MS)
+                } else {
+                    act()
+                }
+            } else if (count == 1) {
                 // A tap that acted on something (a link, a checkbox) is not the first of a double tap.
                 val acted = onTap?.invoke(pageX(startCx, startCy), pageY(startCx, startCy)) == true
                 if (!acted && count == touchModel.doubleTapFingers) lastTap = LastTap(count, now, gestureStart, startCx, startCy)
