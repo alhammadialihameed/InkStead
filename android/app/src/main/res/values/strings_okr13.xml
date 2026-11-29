@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 13: Export and Other (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="shortcut_voice_note">Voice note</string>
+    <string name="shortcut_voice_note_long">New voice note</string>
+    <string name="capture_move_to_folder">Move to a folder</string>
+    <string name="capture_moved_to">Moved to %1$s</string>
+</resources>

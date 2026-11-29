@@ -221,6 +221,7 @@ private fun QuickCaptureScreen(
     var repository by remember { mutableStateOf<InkRepository?>(null) }
     var current by remember { mutableStateOf<LibraryItem?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
 
     fun capture(repo: InkRepository, what: String) {
         scope.launch {
@@ -292,7 +293,31 @@ private fun QuickCaptureScreen(
                 }
             }
             if (item != null) {
+                // Move to a folder (owner-kept rows, flow 13, `13:quick-capture-phone`): file it right away. Not while
+                // the device is locked, which keeps captures where they are made.
+                if (!locked && repo != null) {
+                    KbIconButton(R.drawable.ic_folder, stringResource(R.string.capture_move_to_folder), tag = "captureMove") { moving = true }
+                }
                 KbIconButton(R.drawable.ic_kb_inbox, stringResource(R.string.kb_capture_open_in_app), tag = "captureOpen") { onOpenInApp(item) }
+            }
+        }
+        val movingItem = current
+        if (moving && movingItem != null && repo != null) {
+            org.inkstead.app.ui.MoveDialog(repo, movingItem, onDismiss = { moving = false }) { folder ->
+                moving = false
+                scope.launch {
+                    runCatching { repo.io { moveItem(movingItem.path, folder) } }
+                        .onSuccess { moved ->
+                            repo.changed()
+                            current = moved
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.capture_moved_to, folder.substringAfterLast('/').ifEmpty { context.getString(R.string.all_notes) }),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        .onFailure { android.widget.Toast.makeText(context, R.string.toast_action_failed, android.widget.Toast.LENGTH_SHORT).show() }
+                }
             }
         }
         if (locked) {

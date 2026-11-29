@@ -63,6 +63,19 @@
             android:targetClass="org.inkstead.app.capture.QuickCaptureActivity"
             android:data="inkstead://capture?kind=note&amp;via=shortcut" />
     </shortcut>
+    <!-- Owner-kept rows, flow 13 (13:icon-actions): New voice note, as the library's Record. -->
+    <shortcut
+        android:shortcutId="voice_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/shortcut_voice_note"
+        android:shortcutLongLabel="@string/shortcut_voice_note_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.inkstead.app"
+            android:targetClass="org.inkstead.app.knowledge.KnowledgeLinkActivity"
+            android:data="inkstead://assistant/record" />
+    </shortcut>
     <shortcut
         android:shortcutId="today"
         android:enabled="true"
