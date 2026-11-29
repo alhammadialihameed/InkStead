@@ -119,6 +119,8 @@ struct StudyScreen: View {
     @State private var tab = Tab.decks
     @State private var session: StudySessionRequest?
     @State private var settingUpQuiz = false
+    /// Flow 6 `deck-settings`, the owner's kept rows.
+    @State private var showsPresets = false
     @State private var runningQuiz: RunningQuiz?
     /// LRN-16: cards from a whole note, as drafts first.
     @State private var cardsFromNote: CardsFromNoteModel?
@@ -225,6 +227,12 @@ struct StudyScreen: View {
                 .inkThemed()
             }
         }
+        .sheet(isPresented: $showsPresets) {
+            if let backend = store.backend {
+                DeckPresetsSheet(library: backend)
+                    .inkThemed()
+            }
+        }
         .sheet(isPresented: $settingUpQuiz) {
             if let model {
                 QuizSetupSheet(library: model.library, decks: model.overview.decks) { quiz, counts in
@@ -329,6 +337,10 @@ struct StudyScreen: View {
             InkMenuItemButton { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
                 .disabled(model.overview.decks.isEmpty)
                 .accessibilityIdentifier("study.quiz")
+            InkMenuItemButton { showsPresets = true } label: {
+                Label { Text(keptStudy: "Deck presets") } icon: { Image(systemName: "slider.horizontal.3") }
+            }
+            .accessibilityIdentifier("study.presets")
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))

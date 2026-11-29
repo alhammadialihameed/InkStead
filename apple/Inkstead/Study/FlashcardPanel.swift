@@ -10,6 +10,8 @@ struct FlashcardPanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.inkColors) private var colors
     @State private var decks: [String] = []
+    /// The lassoed question has no text the recognizer could read.
+    @State private var questionUnread = false
     /// On the iPhone the inspector is a sheet: it drops to a peek while Select on page waits for a lasso (F10).
     @State private var detent = PresentationDetent.medium
     private let written = ScratchModel()
@@ -71,7 +73,24 @@ struct FlashcardPanel: View {
                                 }
                             }
                     }
+                    // Flow 6 `card-maker-unread`: handwriting that couldn't be read says so; type it, or keep it as ink.
+                    if draft.question != nil, questionUnread, !draft.convertQuestion {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            Text(keptStudy: "Inkstead couldn't read this handwriting. Keep the question as ink, or type it.")
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            InkButton(variant: .secondary) { model.cardDraft?.convertQuestion = true } label: {
+                                Text(keptStudy: "Question as text")
+                            }
+                            .fixedSize()
+                            .accessibilityIdentifier("card.questionAsText")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("card.unread")
+                    }
                     InkToggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
+                        .task(id: draft.question?.selection) { await checkQuestionReadable() }
                     if draft.convertQuestion {
                         InkTextField(Text(verbatim: SL.tr("Recognized text, check it before saving")), text: binding(\.questionText), kind: .multiline)
                             .task(id: draft.question?.selection) { await recognizeQuestion() }
@@ -220,6 +239,16 @@ struct FlashcardPanel: View {
         guard let image = model.cardDraft?.question?.image, model.cardDraft?.questionText.isEmpty == true else { return }
         let text = await NotebookEditorModel.readText(image)
         model.cardDraft?.questionText = text
+    }
+
+    /// Reads the lassoed question once it is there, to say when it can't be read.
+    private func checkQuestionReadable() async {
+        guard let image = model.cardDraft?.question?.image else {
+            questionUnread = false
+            return
+        }
+        let text = await NotebookEditorModel.readText(image)
+        questionUnread = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Deck files in `Flashcards/`, the notebook's own first.
@@ -417,8 +446,11 @@ struct TapeCard: View {
         InkButton(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle") { model.occlusionFromTape() }
         .fixedSize()
         .accessibilityIdentifier("tape.make")
-        InkButton(variant: .secondary) { model.peelAllTape() } label: {
-            Text(s: model.peeledTape >= model.tapeStrips && model.tapeStrips > 0 ? "Put all back" : "Peel all")
+        // Flow 6 `tape-peeled`: once a strip is peeled the button covers them all again.
+        InkButton(variant: .secondary) {
+            if model.peeledTape > 0 { model.canvas?.pageView.setAllTape(open: false) } else { model.peelAllTape() }
+        } label: {
+            if model.peeledTape > 0 { Text(keptStudy: "Cover all") } else { Text(s: "Peel all") }
         }
         .fixedSize()
         .accessibilityIdentifier("tape.peelAll")

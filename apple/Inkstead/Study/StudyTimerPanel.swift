@@ -79,6 +79,7 @@ struct StudyTimerPanel: View {
                         }
                     }
                     .padding(.top, Tokens.Spacing.s4)
+                    presets
                     controls
                 }
                 .padding(Tokens.Spacing.s6)
@@ -95,6 +96,25 @@ struct StudyTimerPanel: View {
             }
         }
         .accessibilityIdentifier("timer.panel")
+    }
+
+    /// Focus 25, Break 5, Long 15, Stopwatch: the phase running is chosen; another starts in its place.
+    private var presets: some View {
+        let s = timer.state
+        return HStack(spacing: Tokens.Spacing.s2) {
+            ForEach(TimerPreset.allCases) { preset in
+                InkChip(Text(verbatim: preset.title(timer.settings)), isOn: Binding(
+                    get: { s.running && s.phase == preset.rawValue },
+                    set: { on in
+                        guard on else { return }
+                        if s.running { timer.stop() }
+                        timer.start(preset.rawValue, subject: s.subject)
+                    }
+                ))
+                .accessibilityIdentifier("timer.preset.\(preset.rawValue)")
+            }
+        }
+        .frame(maxWidth: 420)
     }
 
     @ViewBuilder
