@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 4: PDF and ePub (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="doc_export_file_name">اسم الملف</string>
+    <string name="doc_export_file_name_hint">تُضاف ‎.pdf</string>
+    <string name="doc_collection_make_note">إنشاء ملاحظة</string>
+    <string name="doc_collection_pick_pen">اختيار قلم المقتطفات</string>
+    <string name="web_also_note">حفظه أيضًا كملاحظة Markdown</string>
+</resources>

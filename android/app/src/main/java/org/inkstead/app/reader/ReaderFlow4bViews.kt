@@ -289,6 +289,10 @@ internal fun ExcerptCollectionPane(
     onGo: (ExcerptEntry) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Make a note (owner-kept rows, flow 4): the collection opens as a Markdown note. */
+    onOpenNote: (() -> Unit)? = null,
+    /** Pick the excerpt pen (owner-kept rows, flow 4): from the empty collection, the pen in the hand. */
+    onPickPen: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     var entries by remember(notePath) { mutableStateOf<List<ExcerptEntry>?>(null) }
@@ -329,6 +333,15 @@ internal fun ExcerptCollectionPane(
             Spacer(Modifier.width(8.dp))
             CountChip(pluralStringResource(R.plurals.reader_sources, ExcerptCollection.sources(list), ExcerptCollection.sources(list)))
             Spacer(Modifier.weight(1f))
+            if (onOpenNote != null && list.isNotEmpty()) {
+                org.inkstead.inkdesign.InkButton(
+                    stringResource(R.string.doc_collection_make_note),
+                    onOpenNote,
+                    style = org.inkstead.inkdesign.InkButtonStyle.Secondary,
+                    icon = painterResource(R.drawable.ic_note),
+                    modifier = Modifier.padding(end = Spacing.s2).testTag("collectionNote"),
+                )
+            }
             org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.reader_grid), stringResource(R.string.reader_list)),
                 selected = if (grid) 0 else 1,
@@ -338,11 +351,21 @@ internal fun ExcerptCollectionPane(
         }
         when {
             entries == null -> Unit
-            list.isEmpty() -> Text(
-                stringResource(R.string.reader_collection_empty),
-                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
-                color = ink.onSurface,
-            )
+            list.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.testTag("collectionEmpty")) {
+                Text(
+                    stringResource(R.string.reader_collection_empty),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
+                    color = ink.onSurface,
+                )
+                if (onPickPen != null) {
+                    org.inkstead.inkdesign.InkButton(
+                        stringResource(R.string.doc_collection_pick_pen),
+                        onPickPen,
+                        icon = painterResource(R.drawable.ic_scissors),
+                        modifier = Modifier.testTag("collectionPickPen"),
+                    )
+                }
+            }
             else -> LazyVerticalGrid(
                 columns = if (grid) GridCells.Adaptive(180.dp) else GridCells.Fixed(1),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s3),

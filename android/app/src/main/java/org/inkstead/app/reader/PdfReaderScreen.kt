@@ -914,6 +914,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         onGo = { e -> session.jumpTo(e.page - 1) },
                         onClose = { collectionOpen = false },
                         modifier = Modifier.width(paneWidth).fillMaxHeight(),
+                        onOpenNote = { org.inkstead.app.knowledge.KnowledgeNav.openPath(DocFiles.collectionNotePath(item.path), null) },
+                        onPickPen = { if (session.tool != ReaderTool.Excerpt) toggleExcerpt() },
                     )
                 }
                 if (panelAtEnd) sidePanel()

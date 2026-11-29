@@ -225,6 +225,8 @@ fun WebPageSheet(
     var remember by remember { mutableStateOf(WebSaveChoice.remembered(context) != null) }
     var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    // Also save as a Markdown note (owner-kept rows, flow 4): with Save as PDF, the readable text as a note too.
+    var alsoNote by remember { mutableStateOf(false) }
     val target = if (given) address else typed
     val url = WebNoteText.normalized(target)
     val focus = remember { FocusRequester() }
@@ -244,7 +246,10 @@ fun WebPageSheet(
                 when (choice) {
                     WebSaveChoice.Note -> WebNoteSaver.saveAsNote(repository, page)
                     // "Keeps how the page looks": the full page, DOC-12's route.
-                    WebSaveChoice.Pdf -> WebClipper.save(context, repository, page)
+                    WebSaveChoice.Pdf -> WebClipper.save(context, repository, page).also {
+                        // The note is a second copy: the PDF is kept even when the page has no readable part.
+                        if (alsoNote) runCatching { WebNoteSaver.saveAsNote(repository, page) }
+                    }
                 }
             }
             saving = false
@@ -304,6 +309,9 @@ fun WebPageSheet(
                 onSelect = { choice = WebSaveChoice.entries[it] },
                 modifier = Modifier.testTag("webChoice"),
             )
+            if (choice == WebSaveChoice.Pdf) {
+                InkCheckboxRow(stringResource(R.string.web_also_note), alsoNote, { alsoNote = it }, modifier = Modifier.testTag("webAlsoNote"))
+            }
             InkCheckboxRow(stringResource(R.string.web_remember), remember, { remember = it }, modifier = Modifier.testTag("webRemember"))
             Text(stringResource(R.string.web_no_cookies), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             failure?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("webFailure")) }

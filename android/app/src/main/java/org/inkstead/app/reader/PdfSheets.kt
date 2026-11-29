@@ -79,7 +79,13 @@ import org.inkstead.inkdesign.InkTextField
 /** Export types (DOC-06). */
 enum class ExportType { Flattened, Layers, Original }
 
-data class ExportChoice(val type: ExportType, val saveNext: Boolean, val share: Boolean)
+data class ExportChoice(
+    val type: ExportType,
+    val saveNext: Boolean,
+    val share: Boolean,
+    /** The file's name without `.pdf` (owner-kept rows, flow 4: Export › File name); null keeps the default. */
+    val name: String? = null,
+)
 
 /**
  * A reader sheet as Android draws it (android-css `.ovl .sheet`): a 28 dp dialog on the raised surface on tablets,
@@ -113,6 +119,10 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
     var type by remember { mutableStateOf(ExportType.Flattened) }
     // Save is one choice: next to the original, or Share… (`f4_pdf_export`).
     var shareIt by remember { mutableStateOf(false) }
+    // File name (owner-kept rows, flow 4): the default follows the type until it is changed here.
+    fun defaultName(t: ExportType): String = (if (t == ExportType.Original) fileName else DocFiles.exportName(fileName)).substringBeforeLast('.')
+    var typedName by remember { mutableStateOf<String?>(null) }
+    val name = typedName ?: defaultName(type)
     ReaderSheetOrDialog(onDismiss, "exportSheet") {
         Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -134,6 +144,13 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
                     }
                 }
             }
+            InkTextField(
+                name,
+                { typedName = it },
+                stringResource(R.string.doc_export_file_name),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("exportName"),
+                hint = stringResource(R.string.doc_export_file_name_hint),
+            )
             Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
             org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
@@ -144,7 +161,7 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
                 InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("exportCancel"))
-                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt)) }, modifier = Modifier.testTag("exportButton"))
+                InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext = !shareIt, share = shareIt, name = typedName?.let { LibraryPaths.cleanName(it) })) }, modifier = Modifier.testTag("exportButton"))
             }
         }
     }
@@ -157,7 +174,8 @@ internal fun ExportSheet(fileName: String, onDismiss: () -> Unit, onExport: (Exp
  */
 internal fun runExport(context: Context, session: PdfSession, item: LibraryItem, choice: ExportChoice): Pair<LibraryItem?, File> {
     val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
-    val name = if (choice.type == ExportType.Original) LibraryPaths.fileName(item.path) else DocFiles.exportName(item.path)
+    val name = choice.name?.let { "$it.pdf" }
+        ?: if (choice.type == ExportType.Original) LibraryPaths.fileName(item.path) else DocFiles.exportName(item.path)
     val out = File(dir, name)
     when (choice.type) {
         ExportType.Original -> {
