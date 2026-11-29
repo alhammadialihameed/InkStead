@@ -322,8 +322,8 @@ struct DocumentOCRBar: View {
     }
 
     private var languagesMenu: some View {
-        Menu {
-            Picker(selection: $ocr.languages) {
+        InkMenuButton {
+            InkPicker(selection: $ocr.languages, kind: .inline) {
                 ForEach(ScanLanguages.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
                 Text(scan: "Languages")
@@ -346,7 +346,7 @@ struct DocumentOCRBar: View {
     }
 
     private var notNowButton: some View {
-        Button { withInkAnimation(Tokens.Motion.bar) { ocr.notNow() } } label: {
+        InkTapArea { withInkAnimation(Tokens.Motion.bar) { ocr.notNow() } } label: {
             Text(scan: "Not now")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
@@ -354,12 +354,11 @@ struct DocumentOCRBar: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("scan.ocr.notNow")
     }
 
     private var recognizeButton: some View {
-        Button { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
+        InkTapArea { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
             Text(scan: "Recognize")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccent)
@@ -369,7 +368,6 @@ struct DocumentOCRBar: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("scan.ocr.recognize")
     }
 
@@ -394,7 +392,7 @@ struct DocumentOCRBar: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             Spacer(minLength: Tokens.Spacing.s2)
-            Button {
+            InkTapArea {
                 paused ? ocr.resume() : ocr.pause()
             } label: {
                 Label { Text(scan: paused ? "Resume" : "Pause") } icon: { Image(systemName: paused ? "play.fill" : "pause.fill") }
@@ -407,7 +405,6 @@ struct DocumentOCRBar: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("scan.ocr.pause")
         }
         .padding(.horizontal, Tokens.Spacing.s4)

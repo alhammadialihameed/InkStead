@@ -2182,7 +2182,7 @@
     },
     {
       "name": "syn_pen",
-      "value": "potlood, stylus, Apple Pencil, vormen, lasso, gum, liniaal, handschrift"
+      "value": "potlood, stylus, M-Pencil, vormen, lasso, gum, liniaal, handschrift"
     },
     {
       "name": "syn_notes",
@@ -2198,7 +2198,7 @@
     },
     {
       "name": "syn_sync",
-      "value": "apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode"
+      "value": "apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, herstelcode"
     },
     {
       "name": "syn_location",
@@ -2214,7 +2214,7 @@
     },
     {
       "name": "syn_applock",
-      "value": "toegangscode, pincode, Face ID, vingerafdruk, wachtwoord, biometrie"
+      "value": "toegangscode, pincode, gezichtsherkenning, vingerafdruk, wachtwoord, biometrie"
     },
     {
       "name": "syn_crash",

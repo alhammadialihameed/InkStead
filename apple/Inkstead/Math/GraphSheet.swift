@@ -100,7 +100,7 @@ struct GraphSheet: View {
                     let x = min(max(p.x + 8, 4), canvasSize.width - labelSize.width - 4)
                     let y = p.y - labelSize.height - 8 < 4 ? p.y + 8 : p.y - labelSize.height - 8
                     let box = CGRect(x: x - 4, y: y - 2, width: labelSize.width + 8, height: labelSize.height + 4)
-                    context.fill(Path(roundedRect: box, cornerRadius: Tokens.Radius.s), with: .color(colors.surfaceRaised.opacity(0.92)))
+                    context.fill(Path(roundedRect: box, cornerRadius: Tokens.Radius.s), with: .color(colors.surfaceRaised))
                     context.draw(label, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
@@ -199,10 +199,12 @@ struct GraphSheet: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                     HStack(spacing: Tokens.Spacing.s2) {
                         Circle()
-                            .fill(Color(cgColor: CanvasRenderer.cgColor(series.color, fallback: UIColor.systemBlue.cgColor)))
+                            .fill(Color(cgColor: CanvasRenderer.cgColor(series.color, fallback: UIColor.systemBlue.cgColor))) // ink-content: the curve's own color, as on the page
                             .frame(width: 12, height: 12)
                             .accessibilityHidden(true)
-                        TextField(MathL10n.tr("y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)"), text: $series.expr)
+                        InkTextField(Text(verbatim: MathL10n.tr("y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)")), text: $series.expr,
+                                     prompt: Text(verbatim: MathL10n.tr("y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)")),
+                                     leftToRight: true, labelHidden: true)
                             .font(.body.monospaced())
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
