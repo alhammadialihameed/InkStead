@@ -643,6 +643,10 @@ struct DeckTile: View {
     let sample: FlashcardEntry?
     let library: LibraryBackend
     @Environment(\.inkColors) private var colors
+    /// The card stack's height grows with the text, so the sample card's three lines fit at the larger sizes
+    /// (UI-21); 110 at the default size, at most twice that.
+    @ScaledMetric(relativeTo: .footnote) private var scaledStack: CGFloat = 110
+    private var stackHeight: CGFloat { min(scaledStack, 220) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -651,19 +655,19 @@ struct DeckTile: View {
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
-                    .frame(height: 110)
+                    .frame(height: stackHeight)
                     .padding(.horizontal, 18)
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
-                    .frame(height: 110)
+                    .frame(height: stackHeight)
                     .padding(.horizontal, 9)
                     .padding(.top, 7)
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outlineStrong))
                     .shadow(color: .black.opacity(0.07), radius: 11, y: 8)
                     .overlay {
                         Group {
@@ -689,14 +693,15 @@ struct DeckTile: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .frame(minWidth: 12)
                         .padding(.horizontal, 7)
-                        .frame(height: 22)
+                        // At least 22 high: the count grows with the text (UI-21).
+                        .frame(minHeight: 22)
                         .background(StudyColors.of(colors).due, in: Capsule())
                         .foregroundStyle(.white)
                         .padding(.top, 26)
                         .padding(.trailing, 10)
                 }
             }
-            .frame(height: 128)
+            .frame(height: stackHeight + 18)
             .padding(.bottom, 2)
             Text(deck.name)
                 .font(.subheadline.weight(.semibold))

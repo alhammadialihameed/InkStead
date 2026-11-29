@@ -13,6 +13,7 @@ struct AIEngineBadge: View {
     let config: AIEngineConfig
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var external: Bool { engine?.external ?? config.engine.isExternal }
     private var name: String {
@@ -22,12 +23,20 @@ struct AIEngineBadge: View {
     }
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: external ? "cloud" : "iphone")
-                .foregroundStyle(external ? colors.accent : colors.onSurfaceMuted)
-            Text(verbatim: name)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
+        // One row, or the name over "Leaves this device" at the accessibility sizes, where the row cut the name off
+        // (UI-21). The capsule becomes a rounded rectangle then (a radius past half the height draws a capsule).
+        let large = typeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: large ? Tokens.Radius.m : 100, style: .continuous)
+        (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))) {
+            Label {
+                Text(verbatim: name)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(wrappingAtLargeSizes: 1)
+            } icon: {
+                Image(systemName: external ? "cloud" : "iphone")
+                    .foregroundStyle(external ? colors.accent : colors.onSurfaceMuted)
+            }
+            .labelStyle(.titleAndIcon)
             if external {
                 Text(ai: "Leaves this device")
                     .font(.caption)
@@ -35,9 +44,10 @@ struct AIEngineBadge: View {
             }
         }
         .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, large ? Tokens.Spacing.s2 : 0)
         .frame(minHeight: 28)
-        .background(Capsule().fill(colors.surfaceRaised))
-        .overlay(Capsule().strokeBorder(colors.outline))
+        .background(shape.fill(colors.surfaceRaised))
+        .overlay(shape.strokeBorder(colors.outline))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ai.engine")
     }
@@ -186,6 +196,8 @@ struct AISourceCard: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The number's circle grows with its text (UI-21); 24 at the default size.
+    @ScaledMetric(relativeTo: .caption) private var badge: CGFloat = 24
 
     var body: some View {
         InkTapArea(action: action) {
@@ -193,11 +205,11 @@ struct AISourceCard: View {
                 Text(verbatim: AIRefs.number(passage.n))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onAccentContainer)
-                    .frame(width: 24, height: 24)
+                    .frame(minWidth: badge, minHeight: badge)
                     .background(Circle().fill(colors.accentContainer))
                 VStack(alignment: .leading, spacing: 2) {
                     Label {
-                        Text(verbatim: passage.displayLabel).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(verbatim: passage.displayLabel).font(.subheadline.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
                     } icon: {
                         Image(systemName: passage.symbol)
                     }
