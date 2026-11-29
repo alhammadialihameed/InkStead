@@ -48,6 +48,10 @@ A handwriting block is an `.inkj` file beside its note (`inkblock/mod.rs`), not 
   a version (the history the library keeps for a file changed outside Inkstead), then opens it as a note.
 - **App:** the note screen shows "Can't open this note" with View as text (the decoded text, read-only) and
   Convert to UTF-8.
+- **What `open_note` reports (Apple #990):** `NoteOpen { encoding, truncated, replaced }` beside the note: the
+  encoding the bytes were read in (`utf-8` for every normal note), whether the file was cut short (a note over the
+  size the editor takes, today's limit, is opened read-only up to it) and how many bytes could not be decoded. The
+  apps show the banner from it, so "Can't open a note" and "Opened as Windows-1252" come from one call.
 - **Tests:** a UTF-16 file with a BOM, a Windows-1252 file with é and €, conversion keeps the old bytes, a UTF-8
   file still opens as before.
 
@@ -68,3 +72,47 @@ inserted in front of it". Nothing is reported, so there is never a conflict to c
 - **App:** a bar over the note while it has conflicts, opening a sheet with the three choices per conflict.
 - **Tests:** overlapping and non-overlapping changes; each choice; a resolved conflict is gone after reopening.
 - **Size:** two to three days for the core, a day per app.
+
+## 5. Open a vault: what it holds and what Inkstead can't read (M, Apple #990)
+
+A vault opened in place (a library location, or an Obsidian folder chosen as the library) has no import report
+today: the import path (`exchange/import.rs`, `ImportReport`) only runs for a copy.
+
+- **Core:** `vault_report(folder) -> VaultReport`, read-only, walking the folder as the tree does:
+  - counts: notes, notebooks, PDFs and ePubs, pictures, other files, folders;
+  - `unreadable: Vec<VaultIssue { path, kind }>`, where `kind` is one of:
+    - `canvas`: `.canvas` and `.excalidraw`, shown as files;
+    - `encrypted`: age or other encryption without the key;
+    - `not_utf8`: as plan 3;
+    - `too_large`;
+    - `unsafe_name`: names other devices can't store (`:`, `?`, `*`, `"`, `<`, `>`, `|`, trailing dots and spaces,
+      reserved names such as `CON`);
+    - `plugin_data`: `.obsidian/plugins/*`;
+  - `plugins` (the community plugins named, as `ImportReport.plugins` has them).
+  - At most 200 issues listed, with the total.
+- **Rename N files:** `rename_unsafe(paths) -> RenameReport`, each name made safe (the forbidden characters as `-`,
+  trailing dots dropped, a reserved name with ` (file)`), with the links updated through `rename_item`. A taken name
+  gets ` (2)`.
+- **View file:** the app opens an issue's path in the reader or the system's viewer; no core.
+- **Tests:** a fixture vault with one of each kind; the counts; the unsafe names renamed with a link that follows.
+
+## 6. Tags across the library: Rename tag…, Merge tags, Remove from this note (L, Apple #990, Android #976)
+
+Tags live in note text (`#tag`, nested `#tag/sub`) and in front matter (`tags:`; `markdown/props.rs` `tags`);
+the index lists them (`index/api.rs` `tags`).
+
+- **Core:**
+  - `rename_tag(from, to) -> TagReport { notes, occurrences }` rewrites `#from` and `#from/…` (nested tags move
+    along) in note bodies, outside code spans and code blocks, and in `tags:`, as a list item or inline.
+  - Each note is one undo step, saved through its note so open editors take the edit.
+  - Renaming onto a tag that exists is Merge tags: the same call, and the front matter drops the duplicate.
+  - `remove_tag(path, tag)` takes one tag out of one note: the `#tag` word, or the front-matter entry.
+  - Both refresh the index.
+- **Board view:** the app opens a base filtered by the tag (Bases exist on Apple and Android); no core.
+- **Tests:**
+  - body, nested and front-matter tags
+  - a tag inside code left alone
+  - merge without duplicates
+  - one undo per note
+  - the index count after the rename
+
