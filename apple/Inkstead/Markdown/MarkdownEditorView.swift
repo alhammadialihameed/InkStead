@@ -985,6 +985,11 @@ private struct MarkdownTitleBar: View {
                                   systemImage: "textformat") { onEditorMode() }
                     .accessibilityIdentifier("markdown.editorMode")
                 Divider()
+                // Flow 9, the checklist menu: a checklist note's items all at once.
+                if model.isChecklist {
+                    ChecklistMenuItems(model: model)
+                    Divider()
+                }
                 if isCompact {
                     InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
                     InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }

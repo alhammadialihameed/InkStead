@@ -107,6 +107,34 @@ final class PlannerCalendar {
         }
     }
 
+    /// One day's events from the system calendar, as agenda rows (flow 9, Today › Show events from Calendar): all-day
+    /// ones first, then by start. Empty without access. Calls back on the main thread.
+    func dayEvents(_ day: String, done: @escaping ([AgendaEntry]) -> Void) {
+        guard isAuthorized else {
+            done([])
+            return
+        }
+        queue.async { [store] in
+            let calendar = Calendar.current
+            guard let start = Self.localDay(day, calendar: calendar),
+                  let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+                DispatchQueue.main.async { done([]) }
+                return
+            }
+            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+            let entries = store.events(matching: predicate)
+                .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }
+                .map { event in
+                    AgendaEntry(
+                        date: day, start: event.isAllDay ? nil : Self.hhmm(event.startDate, calendar: calendar),
+                        end: event.isAllDay ? nil : Self.hhmm(event.endDate, calendar: calendar),
+                        title: event.title ?? "", source: "system", path: "", line: 0
+                    )
+                }
+            DispatchQueue.main.async { done(entries) }
+        }
+    }
+
     /// The library's agenda for these days, by `YYYY-MM-DD`.
     private static func agenda(_ knowledge: KnowledgeBackend?, dates: [String]) -> [String: [DayEvent]] {
         guard let knowledge, let from = dates.min(), let to = dates.max(),
