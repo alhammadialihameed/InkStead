@@ -471,6 +471,22 @@ impl InkLibrary {
         })
     }
 
+    /// A rename with flow 3's choice: `update_links` false leaves the links in
+    /// other notes as they were.
+    #[napi]
+    pub fn rename_item_with(
+        &self,
+        path: String,
+        new_name: String,
+        update_links: bool,
+    ) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.rename_item_with(&path, &new_name, update_links)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
     /// Renames a note that still has its "Untitled" name after its first
     /// heading; `None` when the name stays.
     #[napi]

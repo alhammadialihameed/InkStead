@@ -246,6 +246,38 @@ fn a_new_note_never_shows_an_old_one_at_the_same_path() {
 }
 
 #[test]
+fn a_rename_can_leave_the_links_to_it_as_they_were() {
+    // Flow 3, "After a rename: Update links / Don't update".
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "Cells.md", "# Cells\nSee [leaf](Plants/Leaf.md).\n");
+    write(root, "Plants/Leaf.md", "# Leaf\n");
+    write(root, "Index.md", "[[Cells]] and [[Plants/Leaf]]\n");
+    let lib = Library::open(root).unwrap();
+    let renamed = lib.rename_item_with("Cells.md", "Cell biology", false).unwrap();
+    assert_eq!(renamed.path, "Cell biology.md");
+    // Don't update: the other note still says Cells.
+    assert_eq!(read(root, "Index.md"), "[[Cells]] and [[Plants/Leaf]]\n");
+    // The renamed note's own links still work.
+    assert_eq!(
+        read(root, "Cell biology.md"),
+        "# Cells\nSee [leaf](Plants/Leaf.md).\n"
+    );
+    // Update links (the default, and rename_item): the other note follows.
+    lib.rename_item_with("Plants/Leaf.md", "Leaves", true).unwrap();
+    assert_eq!(read(root, "Index.md"), "[[Cells]] and [[Plants/Leaves]]\n");
+    assert_eq!(
+        read(root, "Cell biology.md"),
+        "# Cells\nSee [leaf](Plants/Leaves.md).\n"
+    );
+    // A folder renamed without updating: links into it from outside stay; inside, they keep working.
+    write(root, "Plants/Root.md", "[up](Leaves.md)\n");
+    lib.rename_item_with("Plants", "Flora", false).unwrap();
+    assert_eq!(read(root, "Index.md"), "[[Cells]] and [[Plants/Leaves]]\n");
+    assert_eq!(read(root, "Flora/Root.md"), "[up](Leaves.md)\n");
+}
+
+#[test]
 fn rename_and_move_update_links() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

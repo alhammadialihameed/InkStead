@@ -501,6 +501,17 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.rename_item(&path, &new_name)?.into()))
     }
 
+    /// Renames an item with flow 3's choice: `update_links` false leaves the
+    /// links in other notes as they were ("Don't update").
+    pub fn rename_item_with(
+        &self,
+        path: String,
+        new_name: String,
+        update_links: bool,
+    ) -> Result<LibraryItem, InksteadError> {
+        self.with(|lib| Ok(lib.rename_item_with(&path, &new_name, update_links)?.into()))
+    }
+
     /// Renames a note that still has its "Untitled" name (`untitled`, the
     /// name the app gives new notes, or `untitled (N)`) after its first
     /// heading. Call it when the user leaves the note. Returns the renamed

@@ -3552,6 +3552,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return item;
   }
 
+  /** The stub keeps no links, so both choices rename alike. */
+  renameItemWith(path: string, newName: string, updateLinks: boolean): LibraryItem {
+    return this.renameItem(path, newName);
+  }
+
   moveItem(path: string, newParent: string): LibraryItem {
     return this.tree.move(path, newParent);
   }

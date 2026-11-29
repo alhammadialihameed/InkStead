@@ -590,6 +590,20 @@ impl Library {
     /// and relative links in notes inside it, are updated. Refused when the
     /// name is taken in the folder.
     pub fn rename_item(&self, path: &str, new_name: &str) -> Result<LibraryItem> {
+        self.rename_item_with(path, new_name, true)
+    }
+
+    /// [`rename_item`](Self::rename_item) with the choice of flow 3's "After
+    /// a rename: Update links / Don't update": `update_links` false leaves the
+    /// links in other notes as they were (they point at the old name and no
+    /// longer resolve); the renamed item's own relative links are still kept
+    /// working.
+    pub fn rename_item_with(
+        &self,
+        path: &str,
+        new_name: &str,
+        update_links: bool,
+    ) -> Result<LibraryItem> {
         let _guard = self.lock_tree();
         let item = self.item(path)?;
         if item.path.is_empty() {
@@ -643,7 +657,7 @@ impl Library {
                     "{disk_name} already exists in this folder"
                 )));
             }
-            self.relocate(&item, &target, None)?;
+            self.relocate_with(&item, &target, None, update_links)?;
             if item.kind == ItemKind::Note {
                 self.follow_ink_blocks(&item.path, &target)?;
             }
@@ -739,6 +753,18 @@ impl Library {
         target: &str,
         parent: Option<Option<ItemId>>,
     ) -> Result<()> {
+        self.relocate_with(item, target, parent, true)
+    }
+
+    /// [`relocate`](Self::relocate); `incoming` false leaves the links in
+    /// other notes alone (a rename with "Don't update").
+    pub(crate) fn relocate_with(
+        &self,
+        item: &LibraryItem,
+        target: &str,
+        parent: Option<Option<ItemId>>,
+        incoming: bool,
+    ) -> Result<()> {
         let old = item.path.clone();
         let id = self
             .id_locked(&old)
@@ -766,7 +792,7 @@ impl Library {
         self.cache.move_items(&old, target)?;
         self.cache.move_files(&old, target)?;
         self.follow_move(&old, target);
-        crate::relink::update_links(self, &before, &moved)?;
+        crate::relink::update_links_from(self, &before, &moved, incoming)?;
         self.index_refresh(&[old.as_str(), target]);
         self.rename_recents(&old, target);
         Ok(())

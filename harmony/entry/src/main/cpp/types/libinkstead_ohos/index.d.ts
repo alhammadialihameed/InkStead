@@ -225,6 +225,8 @@ export interface InkLibrary {
   createNotebookIn(parent: string, title: string): LibraryItem;
   /** Updates [[links]] and relative links in other notes. */
   renameItem(path: string, newName: string): LibraryItem;
+  /** renameItem with flow 3's choice: updateLinks false leaves the links in other notes as they were. */
+  renameItemWith(path: string, newName: string, updateLinks: boolean): LibraryItem;
   /** Renames a note still named `untitled` (or `untitled (N)`) after its first heading; null when the name stays. */
   titleFromHeading(path: string, untitled: string): LibraryItem | null;
   /** Refuses moving a folder into itself; updates relative links. */
