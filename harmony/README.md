@@ -26,6 +26,9 @@ M2 adds the library and Markdown notes:
   phone) while AI and its Note views switch are on. Beside the text at lg, sharing the place with the info panel
   (opening one closes the other), a sheet when the pane is narrower (`NoteSide`). Copy to notes puts the view at the
   end of the note, one undo step, and the editor takes it in; a source in another note opens it.
+- Listen in a Markdown note (AUD-26, as Apple #873 and Android #915): More › Listen reads the note beside the text at
+  lg (sharing the place with Note info and Views) or in a sheet; Listen in the Views panel reads the view in a sheet
+  over it. Save as recording keeps the spoken version next to the note (`ListenPanel` with no notebook id).
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.

@@ -2,7 +2,9 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { Breakpoints } from '../main/ets/common/Breakpoints';
-import { keepSide, NoteSide, sheetGone, SIDE_INFO, SIDE_VIEWS, toggleSide } from '../main/ets/markdown/NoteSide';
+import {
+  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS, toggleSide
+} from '../main/ets/markdown/NoteSide';
 import { paneBreakpoint } from '../main/ets/workspace/WorkspaceModel';
 
 /** As MarkdownEditor.usesSidePanel: the place beside the text only at lg, by the pane's breakpoint. */
@@ -11,46 +13,66 @@ function wide(pane: string, window: string): boolean {
 }
 
 export default function noteSideTest() {
-  // AUD-23 in a Markdown note: Note info and Note views share the place beside the text; sheets when narrow.
+  // AUD-23 and AUD-26 in a Markdown note: Note info, Note views and Listen share the place beside the text.
   describe('NoteSide', () => {
     it('opensViewsBesideTheTextAndClosesInfo', 0, () => {
       let s = toggleSide(new NoteSide(), SIDE_INFO, true);
-      expect(s.infoOpen).assertTrue();
+      expect(s.panel).assertEqual(SIDE_INFO);
       s = toggleSide(s, SIDE_VIEWS, true);
-      expect(s.viewsOpen).assertTrue();
-      expect(s.infoOpen).assertFalse();
-      expect(s.viewsSheet || s.infoSheet).assertFalse();
-      // Info again: views go.
+      expect(s.panel).assertEqual(SIDE_VIEWS);
+      expect(s.sheet).assertEqual('');
       s = toggleSide(s, SIDE_INFO, true);
-      expect(s.infoOpen).assertTrue();
-      expect(s.viewsOpen).assertFalse();
+      expect(s.panel).assertEqual(SIDE_INFO);
       // The button again closes it.
       s = toggleSide(s, SIDE_INFO, true);
-      expect(s.infoOpen || s.viewsOpen).assertFalse();
+      expect(s.panel).assertEqual('');
     });
 
     it('opensASheetWhenNarrow', 0, () => {
       const s = toggleSide(new NoteSide(), SIDE_VIEWS, false);
-      expect(s.viewsSheet).assertTrue();
-      expect(s.viewsOpen).assertFalse();
-      expect(sheetGone(s, SIDE_VIEWS, false).viewsSheet).assertFalse();
+      expect(s.sheet).assertEqual(SIDE_VIEWS);
+      expect(s.panel).assertEqual('');
+      expect(sheetGone(s, SIDE_VIEWS, false).sheet).assertEqual('');
       // A sheet that goes because the pane grew is not closed: keepSide moved it beside the text.
       const grown = keepSide(s, true);
-      expect(grown.viewsOpen).assertTrue();
-      expect(sheetGone(grown, SIDE_VIEWS, true).viewsOpen).assertTrue();
+      expect(grown.panel).assertEqual(SIDE_VIEWS);
+      expect(sheetGone(grown, SIDE_VIEWS, true).panel).assertEqual(SIDE_VIEWS);
     });
 
     it('keepsWhatWasOpenAcrossTheBound', 0, () => {
-      const beside = toggleSide(new NoteSide(), SIDE_VIEWS, true);
-      const narrow = keepSide(beside, false);
-      expect(narrow.viewsSheet).assertTrue();
-      expect(narrow.viewsOpen).assertFalse();
+      const narrow = keepSide(toggleSide(new NoteSide(), SIDE_VIEWS, true), false);
+      expect(narrow.sheet).assertEqual(SIDE_VIEWS);
+      expect(narrow.panel).assertEqual('');
       const back = keepSide(narrow, true);
-      expect(back.viewsOpen).assertTrue();
-      expect(back.viewsSheet).assertFalse();
-      const info = keepSide(keepSide(toggleSide(new NoteSide(), SIDE_INFO, true), false), true);
-      expect(info.infoOpen).assertTrue();
-      expect(info.viewsOpen).assertFalse();
+      expect(back.panel).assertEqual(SIDE_VIEWS);
+      expect(back.sheet).assertEqual('');
+      // Nothing open: nothing moves.
+      expect(keepSide(new NoteSide(), false).sheet).assertEqual('');
+    });
+
+    it('listensBesideTheTextOrInASheet', 0, () => {
+      // More › Listen replaces Note info beside the text, and opening it again keeps it open.
+      let s = openSide(toggleSide(new NoteSide(), SIDE_INFO, true), SIDE_LISTEN, true);
+      expect(s.panel).assertEqual(SIDE_LISTEN);
+      expect(openSide(s, SIDE_LISTEN, true).panel).assertEqual(SIDE_LISTEN);
+      s = closeSide(s, SIDE_LISTEN);
+      expect(s.panel).assertEqual('');
+      expect(openSide(new NoteSide(), SIDE_LISTEN, false).sheet).assertEqual(SIDE_LISTEN);
+    });
+
+    it('readsAViewInASheetOverTheViews', 0, () => {
+      const views = toggleSide(new NoteSide(), SIDE_VIEWS, true);
+      const over = sheetOver(views, SIDE_LISTEN);
+      expect(over.panel).assertEqual(SIDE_VIEWS);
+      expect(over.sheet).assertEqual(SIDE_LISTEN);
+      // A move to another wide pane leaves both; narrowing keeps the sheet that is up.
+      expect(keepSide(over, true).sheet).assertEqual(SIDE_LISTEN);
+      expect(keepSide(over, true).panel).assertEqual(SIDE_VIEWS);
+      const narrow = keepSide(over, false);
+      expect(narrow.panel).assertEqual('');
+      expect(narrow.sheet).assertEqual(SIDE_LISTEN);
+      // On a phone the views sheet makes way for Listen's.
+      expect(sheetOver(toggleSide(new NoteSide(), SIDE_VIEWS, false), SIDE_LISTEN).sheet).assertEqual(SIDE_LISTEN);
     });
 
     it('followsThePaneAt840And1280', 0, () => {
@@ -62,8 +84,8 @@ export default function noteSideTest() {
       // The wide side of a 70 % split keeps the panel; the floating window never has one.
       expect(wide(paneBreakpoint('leading', 1280, 0.7, 12), Breakpoints.LG)).assertTrue();
       expect(wide(paneBreakpoint('pip', 1280, 0.5, 12), Breakpoints.LG)).assertFalse();
-      const s = toggleSide(new NoteSide(), SIDE_VIEWS, wide(paneBreakpoint('leading', 840, 0.5, 12), Breakpoints.LG));
-      expect(s.viewsSheet).assertTrue();
+      const s = openSide(new NoteSide(), SIDE_LISTEN, wide(paneBreakpoint('leading', 840, 0.5, 12), Breakpoints.LG));
+      expect(s.sheet).assertEqual(SIDE_LISTEN);
     });
   });
 }

@@ -97,7 +97,10 @@ import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf, noteViewsShow } from '../ai/AiDevice';
 import { NoteViewsPanel } from '../ai/NoteViews';
-import { keepSide, NoteSide, sheetGone, SIDE_INFO, SIDE_VIEWS, toggleSide } from './NoteSide';
+import {
+  closeSide, keepSide, NoteSide, openSide, sheetGone, sheetOver, SIDE_INFO, SIDE_LISTEN, SIDE_VIEWS, toggleSide
+} from './NoteSide';
+import { ListenPanel } from '../listen/ListenPanel';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
@@ -157,6 +160,8 @@ const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
 /** AUD-23: Note views beside the text, as Android's 380 dp. */
 const VIEWS_WIDTH = 380;
+/** AUD-26: Listen beside the text, as the notebook's. */
+const LISTEN_WIDTH = 360;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
@@ -336,6 +341,14 @@ export struct MarkdownEditor {
   /** AUD-23: Note views beside the text (wide) or in a sheet; they share the place beside the text with Note info. */
   @State viewsOpen: boolean = false;
   @State viewsSheet: boolean = false;
+  /** AUD-26 (f5-m12, as Apple #873 and Android #915): Listen beside the text or in a sheet, from More or a view. */
+  @State listenOpen: boolean = false;
+  @State listenSheet: boolean = false;
+  /** A view read aloud (from the Views panel), with its name; '' to read the note. */
+  @State listenMarkdown: string = '';
+  @State listenView: string = '';
+  /** Bumped on every Listen, so the panel starts again on what it is given. */
+  @State listenCount: number = 0;
   /** AI and its Note views switch are on, with an engine to make views. */
   @State viewsShown: boolean = false;
   @State props: NoteProperty[] = [];
@@ -613,6 +626,16 @@ export struct MarkdownEditor {
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
+          if (this.usesSidePanel() && this.listenOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              this.listenBody()
+            }
+            .width(LISTEN_WIDTH)
+            .height('100%')
+            .backgroundColor(this.c().surface)
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+          }
         }
         .width('100%')
         .layoutWeight(1)
@@ -631,6 +654,14 @@ export struct MarkdownEditor {
         dragBar: true,
         onDisappear: () => {
           this.setSide(sheetGone(this.side(), SIDE_VIEWS, this.usesSidePanel()));
+        }
+      }))
+      .bindSheet(this.listenSheet, this.listenBody(), inkSheet({
+        height: SheetSize.LARGE,
+        dragBar: true,
+        onDisappear: () => {
+          // Listen from the Views panel is a sheet on any pane: a swipe closes it whatever the width.
+          this.setSide(sheetGone(this.side(), SIDE_LISTEN, this.usesSidePanel() && !this.viewsOpen));
         }
       }))
       .bindSheet($$this.templateSheet, this.templateSheetContent(), inkSheet({
@@ -977,6 +1008,12 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
+      // AUD-26: the note read aloud with the device's voices (not an AI feature; the core writes the script).
+      if (this.listenShows()) {
+        MenuItem({ content: $r('app.string.listen_title') })
+          .onClick(() => this.openListen('', ''))
+          .id('moreListen')
+      }
       if (this.viewsShown && this.onPhone()) {
         MenuItem({ content: $r('app.string.ai_views') })
           .onClick(() => this.toggleViews())
@@ -3141,19 +3178,58 @@ export struct MarkdownEditor {
   }
 
   private side(): NoteSide {
-    return NoteSide.of(this.infoOpen, this.infoSheet, this.viewsOpen, this.viewsSheet);
+    const panel = this.infoOpen ? SIDE_INFO : this.viewsOpen ? SIDE_VIEWS : this.listenOpen ? SIDE_LISTEN : '';
+    const sheet = this.listenSheet ? SIDE_LISTEN : this.viewsSheet ? SIDE_VIEWS : this.infoSheet ? SIDE_INFO : '';
+    return NoteSide.of(panel, sheet);
   }
 
   private setSide(s: NoteSide): void {
-    this.infoOpen = s.infoOpen;
-    this.infoSheet = s.infoSheet;
-    this.viewsOpen = s.viewsOpen;
-    this.viewsSheet = s.viewsSheet;
+    this.infoOpen = s.panel === SIDE_INFO;
+    this.viewsOpen = s.panel === SIDE_VIEWS;
+    this.listenOpen = s.panel === SIDE_LISTEN;
+    this.infoSheet = s.sheet === SIDE_INFO;
+    this.viewsSheet = s.sheet === SIDE_VIEWS;
+    this.listenSheet = s.sheet === SIDE_LISTEN;
   }
 
   private closeViews(): void {
-    this.viewsOpen = false;
-    this.viewsSheet = false;
+    this.setSide(closeSide(this.side(), SIDE_VIEWS));
+  }
+
+  /** Listen reads aloud with the device's voices; it is not an AI feature, but the core's script needs its assistant. */
+  private listenShows(): boolean {
+    const ai = aiOf(appLibrary(getContext(this)));
+    return this.session.path.length > 0 && ai !== undefined && typeof ai.listenScript === 'function';
+  }
+
+  /**
+   * Listen to the note (More › Listen: beside the text, or a sheet) or to a view (`markdown` and its name, from the
+   * Views panel: a sheet over it, as on Apple and Android). The note is saved first, so it reads what is on screen.
+   */
+  private openListen(markdown: string, viewName: string): void {
+    this.session.saveNow();
+    this.listenMarkdown = markdown;
+    this.listenView = viewName;
+    this.listenCount++;
+    this.setSide(markdown.length > 0 ? sheetOver(this.side(), SIDE_LISTEN) :
+      openSide(this.side(), SIDE_LISTEN, this.usesSidePanel()));
+  }
+
+  /** AUD-26: Listen to the note, or to the view chosen in the Views panel; Save as recording keeps it next to it. */
+  @Builder
+  listenBody() {
+    ListenPanel({
+      path: this.session.path,
+      title: this.title,
+      notebookId: '',
+      markdown: this.listenMarkdown,
+      viewName: this.listenView,
+      openCount: this.listenCount,
+      onClose: () => {
+        this.setSide(closeSide(this.side(), SIDE_LISTEN));
+      },
+      onSaved: () => bumpLibrary()
+    })
   }
 
   /** Note views (AUD-23, flow 14 S5 and S6): the note's views as tabs, beside the text or in a sheet. */
@@ -3163,7 +3239,7 @@ export struct MarkdownEditor {
       NoteViewsPanel({
         paneBreakpoint: this.paneBreakpoint,
         path: this.session.path,
-        listens: false,
+        onListen: (markdown: string, viewName: string) => this.openListen(markdown, viewName),
         onClose: () => this.closeViews(),
         onOpenSource: (path: string, pageId: string) => {
           // A source in this note stays here; another note or notebook opens.
