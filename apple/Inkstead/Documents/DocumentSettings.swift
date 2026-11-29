@@ -21,8 +21,8 @@ enum DocumentSettings {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .scroll: L10n.tr("Scroll")
-            case .pages: L10n.tr("Page by page")
+            case .scroll: KeptL10n.tr("Scroll")
+            case .pages: KeptL10n.tr("Page by page")
             }
         }
     }
@@ -35,7 +35,7 @@ enum DocumentSettings {
             switch self {
             case .nothing: L10n.tr("Nothing")
             case .undo: L10n.tr("Undo")
-            case .strip: L10n.tr("Show or hide the page strip")
+            case .strip: KeptL10n.tr("Show or hide the page strip")
             }
         }
     }

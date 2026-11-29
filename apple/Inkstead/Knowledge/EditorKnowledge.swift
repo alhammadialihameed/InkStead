@@ -194,6 +194,7 @@ struct DateSuggestionChip: View {
                 .background(Capsule().fill(colors.accentContainer))
             }
             .accessibilityHint(Text(k: "Adds the date to the task"))
+            .accessibilityIdentifier("markdown.dateSuggestion")
             InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))

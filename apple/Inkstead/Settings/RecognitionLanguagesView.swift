@@ -65,12 +65,12 @@ struct RecognitionLanguagesView: View {
                     .accessibilityIdentifier("settings.ocrLanguage.\(language.code)")
                 }
             } header: {
-                Text("Text in scans and photos is recognized in these languages, on this device.")
+                Text(kept: "Text in scans and photos is recognized in these languages, on this device.")
             } footer: {
-                Text("More languages make recognition a little slower.")
+                Text(kept: "More languages make recognition a little slower.")
             }
         }
-        .navigationTitle(Text("Recognition languages"))
+        .navigationTitle(Text(kept: "Recognition languages"))
     }
 
     private func toggle(_ code: String) {

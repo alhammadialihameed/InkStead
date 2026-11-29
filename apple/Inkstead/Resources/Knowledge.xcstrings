@@ -6438,29 +6438,6 @@
         }
       }
     },
-    "Plain date (2026-10-30)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plain date (2026-10-30)"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gewone datum (2026-10-30)"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تاريخ عادي (2026-10-30)"
-          }
-        }
-      }
-    },
     "Present" : {
       "extractionState" : "manual",
       "localizations" : {

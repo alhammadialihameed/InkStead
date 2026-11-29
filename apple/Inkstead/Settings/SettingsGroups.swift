@@ -810,7 +810,7 @@ private struct GroupSections: View {
                     Text(verbatim: DocumentUnits.percentLabel(size)).tag(size)
                 }
             } label: {
-                SettingLabel("Text size for new books", scope: .thisDevice)
+                SettingLabel(Text(kept: "Text size for new books"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.epubTextSize")
             .settingsRow("settings.epubTextSize")
@@ -822,8 +822,8 @@ private struct GroupSections: View {
         // Flow 8 `set-documents`: how the PDF reader opens and what a two-finger tap does in it.
         Section {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                SettingLabel("Page turn", scope: .thisDevice)
-                InkSegmentedControl(Text("Page turn"), selection: $pdfPageTurn, segments: DocumentSettings.PageTurn.allCases.map {
+                SettingLabel(Text(kept: "Page turn"), scope: .thisDevice)
+                InkSegmentedControl(Text(kept: "Page turn"), selection: $pdfPageTurn, segments: DocumentSettings.PageTurn.allCases.map {
                     InkSegment($0.rawValue, Text(verbatim: $0.title))
                 })
             }
@@ -832,12 +832,13 @@ private struct GroupSections: View {
             .accessibilityIdentifier("settings.pdfPageTurn")
             .settingsRow("settings.pdfPageTurn")
             InkToggle(isOn: $pdfShowsStrip) {
-                SettingLabel("Show the page strip", scope: .thisDevice)
+                SettingLabel(Text(kept: "Show the page strip"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.pdfStrip")
             .settingsRow("settings.pdfStrip")
             InkToggle(isOn: $offersRecognize) {
-                SettingLabel("Offer to recognize text in scans", detail: "“This looks like a scan. Recognize text?”", scope: .thisDevice)
+                SettingLabel(Text(kept: "Offer to recognize text in scans"), detail: Text(kept: "“This looks like a scan. Recognize text?”"),
+                             scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.offerRecognize")
             .settingsRow("settings.offerRecognize")
@@ -845,7 +846,7 @@ private struct GroupSections: View {
                 RecognitionLanguagesView().settingsDone()
             } label: {
                 HStack {
-                    SettingLabel("Recognition languages", detail: "For text in scans and photos", scope: .thisDevice)
+                    SettingLabel(Text(kept: "Recognition languages"), detail: Text(kept: "For text in scans and photos"), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
                     Text(verbatim: RecognitionLanguages.summary())
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -856,7 +857,7 @@ private struct GroupSections: View {
             InkPicker(selection: $pdfTwoFingerTap) {
                 ForEach(DocumentSettings.TwoFingerTap.allCases) { Text(verbatim: $0.title).tag($0.rawValue) }
             } label: {
-                SettingLabel("Two-finger tap in a PDF", scope: .thisDevice)
+                SettingLabel(Text(kept: "Two-finger tap in a PDF"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.pdfTwoFingerTap")
             .settingsRow("settings.pdfTwoFingerTap")

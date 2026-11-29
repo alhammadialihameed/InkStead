@@ -370,16 +370,16 @@ Checked against origin/main (7ce00621f and later) on all three platforms, by sea
 | 7 | **Move to another server** | Apple, Android, HarmonyOS | L |
 | 7 | **Device details with the fingerprint** | Apple, Android, HarmonyOS | M |
 | 7 | **Diagnostics › Recent notices** | Apple, Android, HarmonyOS | M |
-| 8 | **Text size for new books** | Android, HarmonyOS | S |
-| 8 | **Page turn (Scroll / Page by page) for PDFs** | Android, HarmonyOS | M |
-| 8 | **Show the page strip** | Android, HarmonyOS | S |
-| 8 | **Offer to recognize text in scans** | Android, HarmonyOS | S |
-| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | Android, HarmonyOS | S |
-| 8 | **Recognition languages** | Android, HarmonyOS | M |
+| 8 | **Text size for new books** | Apple, Android, HarmonyOS | S |
+| 8 | **Page turn (Scroll / Page by page) for PDFs** | Apple, Android, HarmonyOS | M |
+| 8 | **Show the page strip** | Apple, Android, HarmonyOS | S |
+| 8 | **Offer to recognize text in scans** | Apple, Android, HarmonyOS | S |
+| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | Apple, Android, HarmonyOS | S |
+| 8 | **Recognition languages** | Apple (partly), Android, HarmonyOS | M |
 | 8 | **Increase contrast and Reduce motion as System / On / Off** | Android (partly), HarmonyOS (partly) | S |
 | 8 | **Colors for color blindness** | Android, HarmonyOS | M |
 | 8 | **Read recognized handwriting aloud** | Android (partly), HarmonyOS (partly) | S |
-| 8 | **Write dates as: Plain date** | Android, HarmonyOS | S |
+| 8 | **Write dates as: Plain date** | Apple, Android, HarmonyOS | S |
 | 8 | **Tools in the bar as drag rows in Settings** | Android (partly) | S |
 | 8 | **Eye comfort schedule: Sunset to sunrise** | Android, HarmonyOS | S |
 | 8 | **What leaves this device (a page)** | Android (partly), HarmonyOS | S |
@@ -486,17 +486,17 @@ Checked against origin/main (7ce00621f and later) on all three platforms, by sea
 | 7 | **Move to another server** | not built | not built | not built | L |
 | 7 | **Device details with the fingerprint** | not built (device rows only offer revoke) `apple/Inkstead/Sync/SyncOnPage.swift:99` | not built | not built | M |
 | 7 | **Diagnostics › Recent notices** | not built | not built (Diagnostics is a dialog with no notices) `android/app/src/main/java/org/inkstead/app/ui/sync/SyncDialogs.kt:755` | not built | M |
-| 8 | **Text size for new books** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:815`, a new book starts there `apple/Inkstead/Documents/EpubReaderScreen.swift:87` | not built (the Documents group is only a static title) `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:583` | not built `harmony/entry/src/main/ets/components/SettingsView.ets:738` | S |
-| 8 | **Page turn (Scroll / Page by page) for PDFs** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:832`, the reader `apple/Inkstead/Documents/PDFKitContainer.swift:95` | not built | not built | M |
-| 8 | **Show the page strip** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:837`, the reader `apple/Inkstead/Documents/PDFReaderUI.swift:78` | not built | not built | S |
-| 8 | **Offer to recognize text in scans** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:842`, the prompt `apple/Inkstead/Scan/ScanOCR.swift:136` | not built `android/app/src/main/java/org/inkstead/app/scan/ScanTextBar.kt:64` | not built `harmony/entry/src/main/ets/scan/ScanReaderBar.ets:223` | S |
-| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:861`, the reader `apple/Inkstead/Documents/PDFKitContainer.swift:530` | not built | not built (a two-finger tap always undoes) `harmony/entry/src/main/ets/document/PdfCanvas.ets:1095` | S |
-| 8 | **Recognition languages** | built (this PR): `apple/Inkstead/Settings/SettingsGroups.swift:854`, the page `apple/Inkstead/Settings/RecognitionLanguagesView.swift`; the scan sheet's Automatic reads them `apple/Inkstead/Scan/ScanModel.swift:179` | not built (automatic only) `android/app/src/main/java/org/inkstead/app/scan/ScanOcr.kt:75` | not built (automatic only) `harmony/entry/src/main/ets/scan/ScanOcr.ets:25` | M |
+| 8 | **Text size for new books** | not built (text size is per book in the reader only) `apple/Inkstead/Documents/EpubReaderScreen.swift:1652` | not built (the Documents group is only a static title) `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:583` | not built `harmony/entry/src/main/ets/components/SettingsView.ets:738` | S |
+| 8 | **Page turn (Scroll / Page by page) for PDFs** | not built (fixed `.singlePageContinuous`) `apple/Inkstead/Documents/PDFKitContainer.swift:94` | not built | not built | M |
+| 8 | **Show the page strip** | not built (the strip exists, no default setting) `apple/Inkstead/Documents/PDFReaderUI.swift:93` | not built | not built | S |
+| 8 | **Offer to recognize text in scans** | not built (the prompt exists but cannot be turned off) `apple/Inkstead/Scan/ScanOCR.swift:316` | not built `android/app/src/main/java/org/inkstead/app/scan/ScanTextBar.kt:64` | not built `harmony/entry/src/main/ets/scan/ScanReaderBar.ets:223` | S |
+| 8 | **Two-finger tap in a PDF (Nothing / Undo / Show or hide the page strip)** | not built | not built | not built (a two-finger tap always undoes) `harmony/entry/src/main/ets/document/PdfCanvas.ets:1095` | S |
+| 8 | **Recognition languages** | partly: a 3-way picker (Automatic / English / English, Arabic) in the scan sheet and bar; not a multi-select row in Settings `apple/Inkstead/Scan/ScanModel.swift:163` | not built (automatic only) `android/app/src/main/java/org/inkstead/app/scan/ScanOcr.kt:75` | not built (automatic only) `harmony/entry/src/main/ets/scan/ScanOcr.ets:25` | M |
 | 8 | **Increase contrast and Reduce motion as System / On / Off** | built `apple/Inkstead/Settings/SettingsGroups.swift:981` | partly: Reduce motion is 3-way, Increase contrast is still a switch `android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt:653` | partly: Reduce motion is 3-way, no Increase contrast row `harmony/entry/src/main/ets/components/SettingsView.ets:1553` | S |
 | 8 | **Colors for color blindness** | built `apple/Inkstead/Settings/SettingsGroups.swift:1005` | not built | not built | M |
 | 8 | **Read recognized handwriting aloud** | built `apple/Inkstead/Settings/SettingsGroups.swift:1034` | partly: TalkBack always reads recognized text; no Settings switch `android/app/src/main/java/org/inkstead/app/editor/InkSurfaceView.kt:707` | partly: the screen reader always gets it; no switch `harmony/entry/src/main/ets/editor/PageCanvas.ets:1206` | S |
 | 8 | **New notes open in (Simple / Advanced)** | built `apple/Inkstead/Settings/KnowledgeSettingsSection.swift:33` | built `android/app/src/main/java/org/inkstead/app/markdown/SimpleEditor.kt:239` | built `harmony/entry/src/main/ets/components/SettingsView.ets:1185` | - |
-| 8 | **Write dates as: Plain date** | built (this PR): `apple/Inkstead/Settings/KnowledgeSettingsSection.swift:135`, the date written `apple/Inkstead/Markdown/MarkdownEditorModel.swift:511` | not built `android/app/src/main/java/org/inkstead/app/knowledge/KnowledgeSettingsSection.kt:88` | not built `harmony/entry/src/main/ets/knowledge/KnowledgeSettingsSection.ets:83` | S |
+| 8 | **Write dates as: Plain date** | not built (only emoji/dataview) `apple/Inkstead/Settings/KnowledgeSettingsSection.swift:131` | not built `android/app/src/main/java/org/inkstead/app/knowledge/KnowledgeSettingsSection.kt:88` | not built `harmony/entry/src/main/ets/knowledge/KnowledgeSettingsSection.ets:83` | S |
 | 8 | **Tools in the bar as drag rows in Settings** | built (Settings › Toolbar reorder list with Move up / Move down) `apple/Inkstead/Settings/SettingsGroups.swift:332`, `apple/Inkstead/Settings/DisplaySettingsView.swift:59` | partly: the Settings row opens the ToolbarEditor dialog instead of rows in place `android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt:137` | built `harmony/entry/src/main/ets/components/DisplaySettingsSection.ets:217` | S |
 | 8 | **Double tap: Switch to the last tool** | built (as "Switch to previous tool") `apple/Inkstead/Canvas/CanvasSettings.swift:291` | n/a (Apple Pencil) | n/a (Apple Pencil) | - |
 | 8 | **Squeeze: Show tool palette** | built (as "Context palette") `apple/Inkstead/Canvas/CanvasSettings.swift:303` | n/a (Apple Pencil) | n/a (Apple Pencil) | - |
