@@ -270,6 +270,9 @@ final class LibraryStore {
                 if ProcessInfo.processInfo.arguments.contains("-library.reset"), !sharedOpen, LibraryPlace.folder == nil {
                     let items = (try? FileManager.default.contentsOfDirectory(at: LibraryPlace.deviceURL, includingPropertiesForKeys: nil)) ?? []
                     items.forEach { try? FileManager.default.removeItem(at: $0) }
+                    // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
+                    // "Untitled.md" opened in Advanced).
+                    MarkdownEditorModel.forgetAllStoredModes()
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
@@ -679,8 +682,11 @@ final class LibraryStore {
 
     func trash(_ entry: LibraryEntry) {
         guard let item = perform({ try $0.trash(entry.path) }) else { return }
+        // A new note with the same name later is a new note: it doesn't keep this one's editor.
+        let modes = MarkdownEditorModel.takeStoredModes(under: entry.path)
         show(L10n.tr("Moved to trash")) { [weak self] in
-            self?.perform { try $0.restoreTrash(id: item.id) }
+            guard let restored = self?.perform({ try $0.restoreTrash(id: item.id) }) else { return }
+            MarkdownEditorModel.putStoredModes(modes, at: restored.path)
         }
     }
 
