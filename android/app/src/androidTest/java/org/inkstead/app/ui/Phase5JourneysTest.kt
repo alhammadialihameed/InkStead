@@ -36,7 +36,6 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.SurfaceTouches
-import org.inkstead.app.editor.tapTool
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -99,15 +98,15 @@ open class Phase5JourneysTest {
 
         // First run: Welcome → Start → On this device → Continue → Right hand → Continue → sync: Not now.
         compose.waitForTag("onboardingStart", 15_000)
-        compose.onNodeWithTag("onboardingStart").performClick()
+        tap("onboardingStart")
         compose.waitForTag("onboarding-device")
-        compose.onNodeWithTag("onboarding-device").performClick()
-        compose.onNodeWithTag("onboardingNext").performClick()
+        tap("onboarding-device")
+        tap("onboardingNext")
         compose.waitForTag("hand-Right")
-        compose.onNodeWithTag("hand-Right").performClick()
-        compose.onNodeWithTag("handContinue").performClick()
+        tap("hand-Right")
+        tap("handContinue")
         compose.waitForTag("onboardingSync")
-        compose.onNodeWithTag("onboardingSkip").performClick()
+        tap("onboardingSkip")
         waitForLibrary()
         checkpoint("rail-AllNotes")
         turnOnAI()
@@ -145,18 +144,21 @@ open class Phase5JourneysTest {
         compose.onNodeWithTag("recStop").performClick()
         compose.waitOrSay("the recording stopped", 10_000) { !recording() }
 
-        // The notebook's views: Add a view, a built-in one; without a model it goes no further than the engine.
-        compose.waitForTag("viewsButton")
-        compose.onNodeWithTag("viewsButton").performClick()
-        compose.waitForTag("noteViews")
-        if (exists("viewsAddFirst")) {
-            compose.onNodeWithTag("viewsAddFirst").performClick()
-            compose.waitForTag("addView")
-            compose.onAllNodes(hasTagStarting("viewSpec-"))[0].performClick()
-            // Making runs, or stops at once at the engine; either way the panel stays usable.
-            compose.waitForIdle()
+        // The notebook's views: Add a view, a built-in one; without a model it goes no further than the engine. A build
+        // without an AI engine has no Views button at all; the journey goes on (as Apple's skips the step).
+        runCatching { compose.waitUntil(5_000) { exists("viewsButton") } }
+        if (exists("viewsButton")) {
+            compose.onNodeWithTag("viewsButton").performClick()
+            compose.waitForTag("noteViews")
+            if (exists("viewsAddFirst")) {
+                compose.onNodeWithTag("viewsAddFirst").performClick()
+                compose.waitForTag("addView")
+                compose.onAllNodes(hasTagStarting("viewSpec-"))[0].performClick()
+                // Making runs, or stops at once at the engine; either way the panel stays usable.
+                compose.waitForIdle()
+            }
+            closeViews()
         }
-        closeViews()
 
         // Back to the library; search finds the notebook by its name.
         compose.onNodeWithTag("notebookBack").performClick()
@@ -190,7 +192,7 @@ open class Phase5JourneysTest {
         compose.waitForNoTag("selectionMenu")
 
         // An excerpt of the page, sent to the note.
-        compose.tapTool("Excerpt")
+        pickExcerptPen()
         compose.waitForTag("excerptOverlay")
         compose.onNodeWithTag("excerptOverlay").performTouchInput {
             swipe(Offset(width * 0.38f, height * 0.3f), Offset(width * 0.62f, height * 0.5f), 400)
@@ -285,9 +287,8 @@ open class Phase5JourneysTest {
         compose.onAllNodes(suggestion)[0].performClick()
         compose.waitOrSay("the link written") { textOf("noteText").contains("[[$LINKED") && textOf("noteText").contains("]]") }
 
-        // Trash, then Undo puts it back.
-        compose.onNodeWithTag("noteMore").performClick()
-        compose.waitForTag("noteTrash")
+        // Trash, then Undo puts it back. More may need a second tap while the link's suggestions close.
+        openNoteMore("noteTrash")
         compose.onNodeWithTag("noteTrash").performClick()
         compose.waitForNoTag("markdownEditor")
         val undo = str(R.string.undo)
@@ -335,6 +336,36 @@ open class Phase5JourneysTest {
         val node = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull() ?: return ""
         node.config.getOrNull(SemanticsProperties.EditableText)?.let { return it.text }
         return node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+    }
+
+    /** A tap on [tag], scrolled into view first where it is in a list (the first run at the largest text). */
+    private fun tap(tag: String) {
+        compose.waitForTag(tag)
+        runCatching { compose.onNodeWithTag(tag).performScrollTo() }
+        compose.onNodeWithTag(tag).performClick()
+    }
+
+    /** The note's More, open until [item] shows. */
+    private fun openNoteMore(item: String) {
+        repeat(3) {
+            if (exists(item)) return
+            compose.onNodeWithTag("noteMore").performClick()
+            runCatching { compose.waitUntil(3_000) { exists(item) } }
+        }
+        compose.waitForTag(item)
+    }
+
+    /** The excerpt pen: the reader opens to reading, so Annotate first (in the bar, or More on a phone). */
+    private fun pickExcerptPen() {
+        if (!exists("tool-Excerpt")) {
+            if (!exists("toolAnnotate")) {
+                compose.onNodeWithTag("pdfMoreButton").performClick()
+                compose.waitForTag("toolAnnotate")
+            }
+            compose.onNodeWithTag("toolAnnotate").performClick()
+            compose.waitForTag("tool-Excerpt")
+        }
+        compose.onNodeWithTag("tool-Excerpt").performClick()
     }
 
     /** The system Back, to the window in front. */
