@@ -27,7 +27,7 @@ import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
+import { InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /**
  * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
@@ -133,6 +133,8 @@ export struct SyncSettingsView {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurfaceMuted)
               .padding(Spacing.s4)
+          } else if (this.view.secretsMissing) {
+            this.keysMissingContent()
           } else if (this.view.isOn()) {
             this.onContent()
           } else {
@@ -164,6 +166,34 @@ export struct SyncSettingsView {
         this.diagOpen = false;
       }
     }))
+  }
+
+  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here; the recovery code
+  // brings the device back into the library. New keys are never made.
+
+  @Builder
+  keysMissingContent() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.sync_keys_missing_title'),
+        message: $r('app.string.sync_keys_missing_body'),
+        closable: false,
+        controlId: 'syncKeysMissing'
+      })
+    }
+    .width('100%')
+    .padding({ top: Spacing.s4, bottom: Spacing.s4 })
+
+    Column() {
+      this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
+        'syncKeysMissingRecover', () => {
+          this.page = 'recover';
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
   }
 
   // Sync off (design/sync.md): "Sync is off", the ways to sync for a first device, then joining or
