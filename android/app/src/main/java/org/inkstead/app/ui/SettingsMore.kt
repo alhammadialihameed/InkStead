@@ -9,6 +9,8 @@ import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -238,6 +241,11 @@ internal fun DocumentsCard(settings: AppSettings) {
                 detail = stringResource(R.string.docs_offer_scan_text_detail),
                 scope = SettingScope.ThisDevice,
             )
+            // Recognition languages: only where the build reads text in pictures.
+            if (org.inkstead.app.scan.OcrBridge.available) {
+                HorizontalDivider(color = ink.outline)
+                OcrLanguagesRow(settings)
+            }
             HorizontalDivider(color = ink.outline)
             val taps = PdfTwoFingerTap.entries
             SettingMenuRow(
@@ -250,6 +258,61 @@ internal fun DocumentsCard(settings: AppSettings) {
             )
         }
     }
+}
+
+/**
+ * Settings › PDF and ePub › Recognition languages (owner-kept rows, flow 8; flow 10's request): the languages text is
+ * recognized in, in scans and photos, several at once; none ticked is automatic.
+ */
+@Composable
+private fun OcrLanguagesRow(settings: AppSettings) {
+    var picking by remember { mutableStateOf(false) }
+    val chosen = settings.ocrLanguages
+    val names = chosen.map { languageName(it) }
+    SettingsLinkRow(
+        stringResource(R.string.docs_ocr_languages),
+        { picking = true },
+        "settingsOcrLanguages",
+        detail = stringResource(R.string.docs_ocr_languages_detail),
+        value = if (names.isEmpty()) stringResource(R.string.docs_ocr_automatic) else names.joinToString(", "),
+    )
+    if (!picking) return
+    val known = remember { org.inkstead.app.scan.OcrBridge.known() }
+    var ticked by remember { mutableStateOf(chosen.toSet()) }
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = { picking = false },
+        modifier = Modifier.testTag("ocrLanguages"),
+        title = { Text(stringResource(R.string.docs_ocr_languages)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                known.forEach { code ->
+                    org.inkstead.inkdesign.InkCheckboxRow(
+                        languageName(code),
+                        code in ticked,
+                        { on -> ticked = if (on) ticked + code else ticked - code },
+                        modifier = Modifier.testTag("ocrLanguage-$code"),
+                    )
+                }
+                Text(stringResource(R.string.docs_ocr_none_ticked), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+            }
+        },
+        confirmButton = {
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.done), {
+                settings.updateOcrLanguages(known.filter { it in ticked })
+                picking = false
+            }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("ocrLanguagesDone"))
+        },
+        dismissButton = {
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), { picking = false }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet)
+        },
+    )
+}
+
+/** A language's name in the app's language ("Arabic", "العربية" in Arabic). */
+@Composable
+private fun languageName(code: String): String {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    return java.util.Locale.forLanguageTag(code).getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
 }
 
 /**

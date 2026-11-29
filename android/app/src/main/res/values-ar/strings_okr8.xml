@@ -14,4 +14,11 @@
     <string name="docs_tap_nothing">لا شيء</string>
     <string name="docs_tap_undo">تراجع</string>
     <string name="docs_tap_strip">إظهار شريط الصفحات أو إخفاؤه</string>
+    <string name="backup_export_title">التصدير</string>
+    <string name="backup_export_library">تصدير المكتبة كاملة</string>
+    <string name="backup_export_library_detail">كل ملاحظة مع سجلّها، في ملف ‎.zip واحد.</string>
+    <string name="docs_ocr_languages">لغات التعرّف</string>
+    <string name="docs_ocr_languages_detail">اللغات التي يُتعرَّف بها على النص في المستندات الممسوحة والصور.</string>
+    <string name="docs_ocr_automatic">تلقائي</string>
+    <string name="docs_ocr_none_ticked">إذا لم تُحدَّد أي لغة، يستخدم Inkstead لغات التطبيق والجهاز.</string>
 </resources>

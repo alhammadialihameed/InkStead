@@ -14,4 +14,11 @@
     <string name="docs_tap_nothing">Nothing</string>
     <string name="docs_tap_undo">Undo</string>
     <string name="docs_tap_strip">Show or hide the page strip</string>
+    <string name="backup_export_title">Export</string>
+    <string name="backup_export_library">Export the whole library</string>
+    <string name="backup_export_library_detail">Every note with its history, in one .zip file.</string>
+    <string name="docs_ocr_languages">Recognition languages</string>
+    <string name="docs_ocr_languages_detail">The languages text is recognized in, in scans and photos.</string>
+    <string name="docs_ocr_automatic">Automatic</string>
+    <string name="docs_ocr_none_ticked">With none ticked, Inkstead uses the app’s and the device’s languages.</string>
 </resources>

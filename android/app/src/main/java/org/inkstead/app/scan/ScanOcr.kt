@@ -71,11 +71,24 @@ object OcrBridge {
         }
     }
 
-    /** The languages the reader is asked for: the app's, then the device's, that the reader knows; else its first. */
+    /**
+     * Settings › PDF and ePub › Recognition languages (owner-kept rows, flow 8): the languages picked there, set from the
+     * app's settings; empty means automatic (the app's and the device's languages).
+     */
+    @Volatile
+    var chosen: List<String> = emptyList()
+
+    /** The languages the reader can read text in, for the Settings row. */
+    fun known(): List<String> = PictureReaders.platform?.languages().orEmpty().map { it.substringBefore('-') }.distinct()
+
+    /**
+     * The languages the reader is asked for: the ones picked in Settings, or else the app's, then the device's, that
+     * the reader knows; else its first.
+     */
     fun languages(preferred: List<String>): List<String> {
         val known = PictureReaders.platform?.languages().orEmpty()
         val base = known.map { it.substringBefore('-') }.toSet()
-        val picked = preferred.filter { it.substringBefore('-') in base }.map { it.substringBefore('-') }.distinct()
+        val picked = chosen.ifEmpty { preferred }.filter { it.substringBefore('-') in base }.map { it.substringBefore('-') }.distinct()
         return picked.ifEmpty { known.take(1) }
     }
 }

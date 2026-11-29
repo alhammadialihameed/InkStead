@@ -85,4 +85,14 @@ class OwnerKeptSettingsTest {
         // Sizes saved before stay as they were.
         assertEquals(120, ReaderSettings.decode("v2;120;Sepia;Serif;;0").fontPercent)
     }
+
+    @Test
+    fun recognitionLanguagesAreKeptInTheirOrderAndAutomaticIsEmpty() {
+        val settings = AppSettings.inMemory()
+        assertTrue(settings.ocrLanguages.isEmpty())
+        settings.updateOcrLanguages(listOf("en", " ar", "en", ""))
+        assertEquals(listOf("en", "ar"), settings.ocrLanguages)
+        settings.restoreDefaults(SettingsGroup.Documents)
+        assertTrue(settings.ocrLanguages.isEmpty())
+    }
 }

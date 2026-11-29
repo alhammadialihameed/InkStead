@@ -50,7 +50,7 @@ internal sealed interface SettingsPage {
 internal val LocalSettingsPages = staticCompositionLocalOf<((SettingsPage) -> Unit)?> { null }
 
 @Composable
-internal fun SettingsPageView(page: SettingsPage, onBack: () -> Unit) {
+internal fun SettingsPageView(page: SettingsPage, onOpenPart: ((WhatLeavesPart) -> Unit)? = null, onBack: () -> Unit) {
     val ink = LocalInkColors.current
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().testTag("settingsSubPage")) {
@@ -71,7 +71,7 @@ internal fun SettingsPageView(page: SettingsPage, onBack: () -> Unit) {
             ) {
                 when (page) {
                     SettingsPage.Shortcuts -> ShortcutsBody()
-                    SettingsPage.WhatLeaves -> WhatLeavesBody()
+                    SettingsPage.WhatLeaves -> WhatLeavesBody(onOpenPart)
                     SettingsPage.CrashReports -> org.inkstead.app.crash.CrashSettingsSection()
                     else -> Unit
                 }

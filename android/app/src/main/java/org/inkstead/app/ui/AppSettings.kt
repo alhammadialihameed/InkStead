@@ -350,6 +350,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_OFFER_SCAN_TEXT, on.toString())
     }
 
+    /** The languages text is recognized in, in scans and photos (language codes); empty is automatic. */
+    var ocrLanguages: List<String> by mutableStateOf(read(KEY_OCR_LANGUAGES).orEmpty().split(',').filter { it.isNotBlank() })
+        private set
+
+    fun updateOcrLanguages(codes: List<String>) {
+        ocrLanguages = codes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        write(KEY_OCR_LANGUAGES, ocrLanguages.joinToString(","))
+    }
+
     /** What a two-finger tap does in the PDF reader: nothing, Undo, or show or hide the page strip. */
     var pdfTwoFingerTap: PdfTwoFingerTap by mutableStateOf(PdfTwoFingerTap.fromStored(read(KEY_PDF_TWO_TAP)))
         private set
@@ -562,6 +571,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
                 updatePdfPageStrip(true)
                 updateOfferScanText(true)
                 updatePdfTwoFingerTap(PdfTwoFingerTap.Undo)
+                updateOcrLanguages(emptyList())
             }
             SettingsGroup.Gestures -> {
                 updateTwoFingerTap(TapAction.Undo)
@@ -658,6 +668,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_PDF_STRIP = "documents.pdfPageStrip"
         private const val KEY_OFFER_SCAN_TEXT = "documents.offerScanText"
         private const val KEY_PDF_TWO_TAP = "documents.pdfTwoFingerTap"
+        private const val KEY_OCR_LANGUAGES = "documents.ocrLanguages"
         private const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
         private const val KEY_TEXT_SCALE = "ui.textScale"
         const val KEY_TAP_TIMEOUT = "gestures.tapTimeout"

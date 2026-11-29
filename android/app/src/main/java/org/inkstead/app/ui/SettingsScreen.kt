@@ -226,7 +226,15 @@ private fun GroupPage(
     // Flow 8 top fix 1: pages pushed inside the group (Keyboard shortcuts, Licenses, What leaves, Crash reports).
     var page by remember(group) { mutableStateOf<SettingsPage?>(null) }
     page?.let { shown ->
-        SettingsPageView(shown) { page = null }
+        // What leaves this device: each part opens its own settings (flow 8).
+        val openPart = { part: WhatLeavesPart ->
+            when (part) {
+                WhatLeavesPart.Sync -> { page = null; links.sync() }
+                WhatLeavesPart.Ai, WhatLeavesPart.Speech -> { page = null; links.select(SettingsGroup.Audio) }
+                WhatLeavesPart.Crash -> { page = SettingsPage.CrashReports }
+            }
+        }
+        SettingsPageView(shown, openPart) { page = null }
         return
     }
     val scroll = rememberScrollState()
@@ -635,6 +643,8 @@ private fun GroupContent(
                     Hint(stringResource(R.string.settings_not_available))
                 }
             }
+            // Owner-kept rows (flow 8): the whole library in one file, from Settings as well as from the library.
+            ExportLibraryCard()
             if (SettingsRestore.offered(group)) RestoreDefaultsLink(group, onRestore)
         }
         // M8 and M9: what keeps notes private, together (UI-03).
@@ -897,7 +907,18 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
     Card(mark(SettingsTarget.Collects)) {
         SettingsLinkRow(stringResource(R.string.privacy_what_leaves), { pages?.invoke(SettingsPage.WhatLeaves) ?: run { leaves = true } }, "settingsWhatLeaves", detail = stringResource(R.string.privacy_usage_detail))
     }
-    if (leaves) WhatLeavesDialog { leaves = false }
+    // Each part opens its settings; crash reports are right below in this layout.
+    if (leaves) {
+        WhatLeavesDialog(
+            onOpen = { part ->
+                when (part) {
+                    WhatLeavesPart.Sync -> links.sync()
+                    WhatLeavesPart.Ai, WhatLeavesPart.Speech -> links.select(SettingsGroup.Audio)
+                    WhatLeavesPart.Crash -> Unit
+                }
+            },
+        ) { leaves = false }
+    }
     // M9: crash reports, only with consent (PLT-14).
     // Flow 8: "Crash reports" is a row of Usage data that opens its page; without a page stack it stays inline.
     if (pages != null) {
@@ -1057,32 +1078,67 @@ private fun SettingRow(
 /** The search highlight on a group a settings search result opened (flow 8). */
 private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow
 
+/**
+ * Settings › Backup and export › Export the whole library (owner-kept rows, flow 8; SYN-21): every note with its
+ * history in one .zip, shared when it is ready. Not offered by a core without export.
+ */
+@Composable
+private fun ExportLibraryCard() {
+    val repository = remember { org.inkstead.app.editor.InkRepository.sharedOrNull() } ?: return
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val exchange = rememberExchange(repository, snackbar) ?: return
+    val ink = LocalInkColors.current
+    SettingsSectionHeader(stringResource(R.string.backup_export_title))
+    androidx.compose.material3.Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            val busy = exchange.busy
+            SettingsLinkRow(
+                stringResource(R.string.backup_export_library),
+                { exchange.export("", org.inkstead.app.exchange.ExportFormat.Zip) },
+                "settingsExportLibrary",
+                detail = stringResource(busy ?: R.string.backup_export_library_detail),
+            )
+            androidx.compose.material3.SnackbarHost(snackbar)
+        }
+    }
+}
+
 /** "What leaves this device" (flow 8, set_privacy_data): each part of Inkstead that can send anything, and when. */
 @Composable
-private fun WhatLeavesDialog(onDismiss: () -> Unit) {
+private fun WhatLeavesDialog(onOpen: ((WhatLeavesPart) -> Unit)? = null, onDismiss: () -> Unit) {
     org.inkstead.app.design.InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.privacy_what_leaves)) },
-        text = { WhatLeavesBody() },
+        text = { WhatLeavesBody(onOpen?.let { open -> { part -> onDismiss(); open(part) } }) },
         confirmButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.done), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
     )
 }
 
-/** "What leaves this device": the dialog's body and the Settings page's. */
+/** A part of Inkstead that can send something, on "What leaves this device"; each opens its own settings (flow 8). */
+internal enum class WhatLeavesPart(val title: Int, val body: Int) {
+    Sync(R.string.privacy_leaves_sync_title, R.string.privacy_leaves_sync),
+    Ai(R.string.privacy_leaves_ai_title, R.string.privacy_leaves_ai),
+    Crash(R.string.privacy_leaves_crash_title, R.string.privacy_leaves_crash),
+    Speech(R.string.privacy_leaves_speech_title, R.string.privacy_leaves_speech),
+}
+
+/**
+ * "What leaves this device": the dialog's body and the Settings page's. With [onOpen] each part is a row that opens its
+ * own settings (owner-kept rows, flow 8; spec 10 PLT-13).
+ */
 @Composable
-internal fun WhatLeavesBody() {
+internal fun WhatLeavesBody(onOpen: ((WhatLeavesPart) -> Unit)? = null) {
     val ink = LocalInkColors.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Text(stringResource(R.string.privacy_leaves_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        listOf(
-            R.string.privacy_leaves_sync_title to R.string.privacy_leaves_sync,
-            R.string.privacy_leaves_ai_title to R.string.privacy_leaves_ai,
-            R.string.privacy_leaves_crash_title to R.string.privacy_leaves_crash,
-            R.string.privacy_leaves_speech_title to R.string.privacy_leaves_speech,
-        ).forEach { (title, body) ->
-            Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        WhatLeavesPart.entries.forEach { part ->
+            if (onOpen != null) {
+                SettingsLinkRow(stringResource(part.title), { onOpen(part) }, "whatLeaves-${part.name}", detail = stringResource(part.body))
+            } else {
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(part.title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                    Text(stringResource(part.body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
             }
         }
     }

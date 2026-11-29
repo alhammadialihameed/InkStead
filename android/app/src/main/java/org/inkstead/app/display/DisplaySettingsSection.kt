@@ -88,7 +88,6 @@ fun DisplaySettingsSection(
     /** Flow 8: Text size, first under "Text and display" (it follows you; e-ink mode stays here). */
     textSize: (@Composable () -> Unit)? = null,
 ) {
-    var editingToolbar by remember { mutableStateOf(false) }
     val comfort = display.eyeComfort
     if (eyeComfort) {
         Group(stringResource(R.string.display_eye_comfort), SettingScope.FollowsYou) {
@@ -108,20 +107,8 @@ fun DisplaySettingsSection(
     }
     if (toolbar) {
         Group(stringResource(R.string.display_toolbar), SettingScope.ThisDevice) {
-            val ink = LocalInkColors.current
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { editingToolbar = true }
-                    .heightIn(min = display.hitTarget)
-                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-                    .testTag("settingsToolbar"),
-            ) {
-                Text(stringResource(R.string.display_toolbar), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Text(placementLabel(display.toolbar.placement), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
-            }
+            // Owner-kept rows (flow 8): the tools as rows right here, with handles and Move up / Move down.
+            Column(Modifier.padding(vertical = Spacing.s2).testTag("settingsToolbar")) { ToolbarRows(display) }
         }
     }
     if (eink) {
@@ -134,7 +121,6 @@ fun DisplaySettingsSection(
             Hint(stringResource(R.string.display_eink_hint))
         }
     }
-    if (editingToolbar) ToolbarEditor(display, onClose = { editingToolbar = false })
 }
 
 @Composable
@@ -156,8 +142,6 @@ private fun toolOf(id: String): EditorTool? = EditorTool.entries.firstOrNull { i
 @Composable
 fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
     val ink = LocalInkColors.current
-    val rowHeight = 56.dp
-    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = ink.surface, shape = MaterialTheme.shapes.large, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(Spacing.s4)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3).testTag("toolbarEditor")) {
@@ -165,93 +149,106 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     Text(stringResource(R.string.display_customize_toolbar), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
                     InkButton(stringResource(R.string.display_done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("toolbarDone"))
                 }
-                Label(stringResource(R.string.display_position))
-                // M9: a phone keeps the floating tray, so the position would do nothing there.
-                if (org.inkstead.app.ui.currentWidthClass().isCompact) {
-                    Text(
-                        stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(horizontal = Spacing.s4).testTag("toolbarPhoneNote"),
-                    )
-                } else Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                    modifier = Modifier.padding(horizontal = Spacing.s4).horizontalScroll(rememberScrollState()),
-                ) {
-                    ToolbarPlacement.entries.forEach { place ->
-                        InkFilterChip(placementLabel(place), display.toolbar.placement == place, { display.updatePlacement(place) }, modifier = Modifier.testTag("placement-${place.stored}"))
-                    }
-                }
-                Label(stringResource(R.string.display_on_toolbar))
-                val tools = display.toolbar.tools
-                tools.forEachIndexed { index, id ->
-                    val tool = toolOf(id) ?: return@forEachIndexed
-                    var drag by remember(id, index) { mutableFloatStateOf(0f) }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(rowHeight)
-                            .offset { IntOffset(0, drag.roundToInt()) }
-                            .padding(horizontal = Spacing.s2)
-                            .testTag("toolbarTool-$id"),
-                    ) {
-                        val handleLabel = stringResource(R.string.display_drag, stringResource(tool.label))
-                        Icon(
-                            painterResource(R.drawable.ic_kb_drag_handle),
-                            contentDescription = handleLabel,
-                            tint = ink.onSurfaceMuted,
-                            modifier = Modifier
-                                .size(display.hitTarget)
-                                .padding(10.dp)
-                                .pointerInput(id, index, tools.size) {
-                                    detectVerticalDragGestures(
-                                        onDragEnd = {
-                                            val steps = (drag / rowPx).roundToInt()
-                                            drag = 0f
-                                            if (steps != 0) display.moveTool(index, (index + steps).coerceIn(0, tools.size - 1))
-                                        },
-                                        onDragCancel = { drag = 0f },
-                                    ) { change, amount ->
-                                        change.consume()
-                                        drag += amount
-                                    }
-                                }
-                                .testTag("toolbarDrag-$id"),
-                        )
-                        Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                        // Buttons that do what the drag does, for TalkBack and keyboards.
-                        InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.cv_move_up), { display.moveTool(index, index - 1) }, enabled = index > 0, tint = ink.onSurface)
-                        InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.cv_move_down), { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1, tint = ink.onSurface)
-                        val removeLabel = stringResource(R.string.display_remove, stringResource(tool.label))
-                        InkIconButton(painterResource(R.drawable.ic_close), null, { display.removeTool(id) }, modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"), tint = ink.onSurface)
-                    }
-                }
-                val off = DisplaySettings.TOOLBAR_CHOICES.available.filter { it !in tools }
-                if (off.isNotEmpty()) {
-                    Label(stringResource(R.string.display_add_tool))
-                    off.forEach { id ->
-                        val tool = toolOf(id) ?: return@forEach
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) { display.addTool(id) }
-                                .height(rowHeight)
-                                .padding(horizontal = Spacing.s4)
-                                .testTag("toolbarAdd-$id"),
-                        ) {
-                            Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                            Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(Spacing.s3))
-                InkButton(stringResource(R.string.display_reset_toolbar), { display.resetToolbar() }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset"))
-                Hint(stringResource(R.string.display_toolbar_hint))
+                ToolbarRows(display)
             }
         }
     }
+}
+
+/**
+ * The toolbar's position, its tools as rows with a drag handle and Move up / Move down (for TalkBack and keyboards),
+ * the tools to add, and Reset: in the editor's Customize toolbar, and in place in Settings › Toolbar (owner-kept rows,
+ * flow 8).
+ */
+@Composable
+fun ToolbarRows(display: DisplaySettings) {
+    val ink = LocalInkColors.current
+    val rowHeight = 56.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    Label(stringResource(R.string.display_position))
+    // M9: a phone keeps the floating tray, so the position would do nothing there.
+    if (org.inkstead.app.ui.currentWidthClass().isCompact) {
+        Text(
+            stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s4).testTag("toolbarPhoneNote"),
+        )
+    } else Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier.padding(horizontal = Spacing.s4).horizontalScroll(rememberScrollState()),
+    ) {
+        ToolbarPlacement.entries.forEach { place ->
+            InkFilterChip(placementLabel(place), display.toolbar.placement == place, { display.updatePlacement(place) }, modifier = Modifier.testTag("placement-${place.stored}"))
+        }
+    }
+    Label(stringResource(R.string.display_on_toolbar))
+    val tools = display.toolbar.tools
+    tools.forEachIndexed { index, id ->
+        val tool = toolOf(id) ?: return@forEachIndexed
+        var drag by remember(id, index) { mutableFloatStateOf(0f) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(rowHeight)
+                .offset { IntOffset(0, drag.roundToInt()) }
+                .padding(horizontal = Spacing.s2)
+                .testTag("toolbarTool-$id"),
+        ) {
+            val handleLabel = stringResource(R.string.display_drag, stringResource(tool.label))
+            Icon(
+                painterResource(R.drawable.ic_kb_drag_handle),
+                contentDescription = handleLabel,
+                tint = ink.onSurfaceMuted,
+                modifier = Modifier
+                    .size(display.hitTarget)
+                    .padding(10.dp)
+                    .pointerInput(id, index, tools.size) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                val steps = (drag / rowPx).roundToInt()
+                                drag = 0f
+                                if (steps != 0) display.moveTool(index, (index + steps).coerceIn(0, tools.size - 1))
+                            },
+                            onDragCancel = { drag = 0f },
+                        ) { change, amount ->
+                            change.consume()
+                            drag += amount
+                        }
+                    }
+                    .testTag("toolbarDrag-$id"),
+            )
+            Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+            // Buttons that do what the drag does, for TalkBack and keyboards.
+            InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.cv_move_up), { display.moveTool(index, index - 1) }, enabled = index > 0, tint = ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.cv_move_down), { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1, tint = ink.onSurface)
+            val removeLabel = stringResource(R.string.display_remove, stringResource(tool.label))
+            InkIconButton(painterResource(R.drawable.ic_close), null, { display.removeTool(id) }, modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"), tint = ink.onSurface)
+        }
+    }
+    val off = DisplaySettings.TOOLBAR_CHOICES.available.filter { it !in tools }
+    if (off.isNotEmpty()) {
+        Label(stringResource(R.string.display_add_tool))
+        off.forEach { id ->
+            val tool = toolOf(id) ?: return@forEach
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { display.addTool(id) }
+                    .height(rowHeight)
+                    .padding(horizontal = Spacing.s4)
+                    .testTag("toolbarAdd-$id"),
+            ) {
+                Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
+            }
+        }
+    }
+    Spacer(Modifier.height(Spacing.s3))
+    InkButton(stringResource(R.string.display_reset_toolbar), { display.resetToolbar() }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset"))
+    Hint(stringResource(R.string.display_toolbar_hint))
 }
 
 @Composable

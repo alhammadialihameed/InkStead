@@ -14,4 +14,11 @@
     <string name="docs_tap_nothing">Niets</string>
     <string name="docs_tap_undo">Ongedaan maken</string>
     <string name="docs_tap_strip">Paginastrook tonen of verbergen</string>
+    <string name="backup_export_title">Exporteren</string>
+    <string name="backup_export_library">De hele bibliotheek exporteren</string>
+    <string name="backup_export_library_detail">Elke notitie met haar geschiedenis, in één .zip-bestand.</string>
+    <string name="docs_ocr_languages">Herkenningstalen</string>
+    <string name="docs_ocr_languages_detail">De talen waarin tekst in scans en foto’s wordt herkend.</string>
+    <string name="docs_ocr_automatic">Automatisch</string>
+    <string name="docs_ocr_none_ticked">Als er niets is aangevinkt, gebruikt Inkstead de talen van de app en het apparaat.</string>
 </resources>
