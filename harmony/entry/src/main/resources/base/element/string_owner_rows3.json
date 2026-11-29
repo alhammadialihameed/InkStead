@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "okr3_embed",
+      "value": "Embed a note or file"
+    },
+    {
+      "name": "okr3_foldable",
+      "value": "Foldable"
+    }
+  ]
+}

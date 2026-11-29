@@ -114,8 +114,10 @@ import pageItemKeyTest from './PageItemKey.test';
 import reminderPrivacyTest from './ReminderPrivacy.test';
 import waitingIntentsTest from './WaitingIntents.test';
 import foldTest from './Fold.test';
+import ownerRowsMarkdownTest from './OwnerRowsMarkdown.test';
 
 export default function testsuite() {
+  ownerRowsMarkdownTest();
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();

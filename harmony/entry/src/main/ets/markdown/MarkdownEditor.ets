@@ -89,7 +89,7 @@ import { TaskDatePicker } from '../tasks/TaskDatePicker';
 import { formatFields, parseTaskLine, ParsedTask, rewriteTaskLine, toggleTaskLine } from '../tasks/TaskLine';
 import { blockSource, OffsetMap } from './BlockModel';
 import { blockPicture } from './BlockPictures';
-import { BUILTIN_CALLOUTS, calloutSnippet, calloutsShown } from './Callouts';
+import { BUILTIN_CALLOUTS, calloutSnippet, calloutsShown, EMBED_START } from './Callouts';
 import { InkBlockHost, InkBlockRequest } from './InkBlockHost';
 import { LiveBlocks, PictureJob } from './LiveBlocks';
 import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
@@ -230,6 +230,7 @@ const INSERT_ACTIONS: InsertAction[] = [
   new InsertAction('mermaid', $r('app.string.kn_insert_diagram')),
   new InsertAction('codeblock', $r('app.string.kn_insert_code')),
   new InsertAction('columns', $r('app.string.kn_insert_columns')),
+  new InsertAction('embed', $r('app.string.okr3_embed')),
   new InsertAction('template', $r('app.string.kn_insert_template')),
   new InsertAction('date', $r('app.string.kn_insert_today'))
 ];
@@ -304,6 +305,8 @@ export struct MarkdownEditor {
   @Prop @Watch('keepInfo') paneBreakpoint: string = '';
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
+  /** Callout › Foldable, for the next callout inserted. */
+  @State calloutFoldable: boolean = false;
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
   @State editorBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
   @State formatRowBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -1537,6 +1540,14 @@ export struct MarkdownEditor {
   calloutMenu() {
     // Flow 3 M6: the design's six, each with the line it writes ([!tip]), then More types… for the rest.
     Menu() {
+      // Flow 3 (owner-kept row): Foldable, a callout that starts folded ([!tip]-).
+      MenuItem({ content: $r('app.string.okr3_foldable') })
+        .selectIcon(true)
+        .selected(this.calloutFoldable)
+        .onChange((on: boolean) => {
+          this.calloutFoldable = on;
+        })
+        .id('calloutFoldable')
       ForEach(calloutsShown(BUILTIN_CALLOUTS, true), (t: CalloutType) => {
         MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1), labelInfo: `[!${t.name}]` })
           .onClick(() => {
@@ -1582,6 +1593,7 @@ export struct MarkdownEditor {
             this.dropSlash();
             this.insertBlock(a.id);
           })
+          .id(`insert-${a.id}`)
       }, (a: InsertAction) => a.id)
     }
   }
@@ -2915,7 +2927,7 @@ export struct MarkdownEditor {
   }
 
   private insertCallout(type: string): void {
-    const snippet = calloutSnippet(type, '');
+    const snippet = calloutSnippet(type, '', this.calloutFoldable);
     this.insertAtLine(snippet, snippet.length);
   }
 
@@ -2938,6 +2950,10 @@ export struct MarkdownEditor {
         break;
       case 'template':
         this.templateSheet = true;
+        break;
+      case 'embed':
+        // The note picker opens at `![[`; the name chosen closes it as ![[Name]] (notes, notebooks and files).
+        this.insertAtLine(EMBED_START, EMBED_START.length);
         break;
       case 'date': {
         const today = isoOfMs(Date.now());

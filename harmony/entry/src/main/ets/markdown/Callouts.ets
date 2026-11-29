@@ -133,8 +133,13 @@ export function parseCustomCallouts(json: string): CalloutType[] {
 }
 
 /** The text a new callout of this type starts with, for the formatting bar. */
-export function calloutSnippet(type: string, title: string): string {
-  const head = title.length > 0 ? `> [!${type}] ${title}` : `> [!${type}]`;
+export function calloutSnippet(type: string, title: string, foldable: boolean = false): string {
+  // Flow 3 (owner-kept row): a foldable callout starts folded, `[!type]-`.
+  const mark = `[!${type}]${foldable ? '-' : ''}`;
+  const head = title.length > 0 ? `> ${mark} ${title}` : `> ${mark}`;
   return `${head}\n> `;
 }
+
+/** Flow 3, Insert › Embed a note or file: `![[` on a line of its own, where the note picker opens. */
+export const EMBED_START: string = '![[';
 
