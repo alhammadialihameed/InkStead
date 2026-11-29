@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 9: Tasks (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="todo_missing_title">لا يوجد todo.txt بعد</string>
+    <string name="todo_missing_body">يحفظ Inkstead هذه المهام في %1$s. أنشئه هنا، أو استخدم todo.txt من مجلد آخر.</string>
+    <string name="todo_create">إنشاء todo.txt</string>
+    <string name="todo_use_another">استخدام مجلد آخر</string>
+    <string name="todo_path_label">مجلد todo.txt أو مساره</string>
+    <string name="calendar_go_to_date">الانتقال إلى تاريخ…</string>
+</resources>

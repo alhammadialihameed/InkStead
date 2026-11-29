@@ -93,6 +93,7 @@ import org.inkstead.app.knowledge.KbTopBar
 import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.TxtSpan
+import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.library.LibraryPaths
@@ -238,9 +239,27 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
     var menu by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val failed = stringResource(R.string.kb_action_failed)
+    // No todo.txt yet (owner-kept rows, flow 9, `9:todo-none`): Create todo.txt, or Use another folder.
+    var exists by remember(path) { mutableStateOf(true) }
+    var choosingPath by remember { mutableStateOf(false) }
     LaunchedEffect(path, revision, repository.revision, textView) {
+        exists = withContext(Dispatchers.IO) { runCatching { TextFiles.open(repository.library, path, create = false) != null }.getOrDefault(true) }
         if (textView) return@LaunchedEffect
         text = withContext(Dispatchers.IO) { runCatching { TextFiles.read(repository.library, path) }.getOrDefault("") }
+    }
+    if (choosingPath) {
+        TextPromptDialog(
+            title = stringResource(R.string.todo_use_another),
+            label = stringResource(R.string.todo_path_label),
+            initial = path,
+            confirm = stringResource(R.string.done),
+            onDismiss = { choosingPath = false },
+            onConfirm = { typed ->
+                choosingPath = false
+                val next = typed.trim().trim('/')
+                if (next.isNotEmpty()) settings.set(KnowledgeSettings.TODO_PATH, if (next.endsWith(".txt")) next else "$next/todo.txt")
+            },
+        )
     }
     val all = remember(text) { TodoTxt.parse(text.orEmpty()) }
     val hideFuture = settings.bool(KnowledgeSettings.TODO_HIDE_FUTURE)
@@ -300,7 +319,28 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                     contexts.forEach { c -> KbChip(isolate("@$c"), selected = contextFilter == c) { contextFilter = if (contextFilter == c) null else c } }
                     KbChip(stringResource(R.string.kb_show_done), selected = showDone) { showDone = !showDone }
                 }
-                if (text != null && shown.isEmpty()) {
+                if (!exists) {
+                    Column(Modifier.weight(1f).testTag("todoMissing")) {
+                        KbEmpty(
+                            stringResource(R.string.todo_missing_title),
+                            stringResource(R.string.todo_missing_body, isolate(path)),
+                            Modifier.weight(1f),
+                            action = stringResource(R.string.todo_create),
+                            onAction = {
+                                scope.launch {
+                                    val made = withContext(Dispatchers.IO) { runCatching { TextFiles.open(repository.library, path, create = true) != null }.getOrDefault(false) }
+                                    if (made) { repository.changed(); revision++ } else snackbar.showSnackbar(failed)
+                                }
+                            },
+                        )
+                        org.inkstead.inkdesign.InkButton(
+                            stringResource(R.string.todo_use_another),
+                            { choosingPath = true },
+                            style = org.inkstead.inkdesign.InkButtonStyle.Quiet,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = Spacing.s6).testTag("todoUseAnother"),
+                        )
+                    }
+                } else if (text != null && shown.isEmpty()) {
                     KbEmpty(stringResource(R.string.kb_todo_empty), stringResource(R.string.kb_todo_empty_body), Modifier.weight(1f))
                 } else {
                     LazyColumn(Modifier.weight(1f).testTag("todoList")) {
@@ -604,6 +644,14 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     Text(label, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f).padding(start = Spacing.s2))
                     KbIconButton(R.drawable.ic_chevron_left, stringResource(if (view == "month") R.string.kb_previous_month else R.string.kb_previous_week)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
                     KbChip(stringResource(R.string.kb_today)) { anchor = today; picked = today }
+                    // Go to a date… (owner-kept rows, flow 9, `9:calendar`): the system's date picker.
+                    KbChip(stringResource(R.string.calendar_go_to_date)) {
+                        android.app.DatePickerDialog(context, { _, y, m, d ->
+                            val date = LocalDate.of(y, m + 1, d)
+                            anchor = date
+                            picked = date
+                        }, picked.year, picked.monthValue - 1, picked.dayOfMonth).show()
+                    }
                     KbIconButton(R.drawable.ic_chevron_right, stringResource(if (view == "month") R.string.kb_next_month else R.string.kb_next_week)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
                 }
             }
