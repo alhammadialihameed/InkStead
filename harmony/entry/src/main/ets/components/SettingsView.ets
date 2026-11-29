@@ -109,6 +109,13 @@ const TAP_TIMEOUT: Choice[] = [
   new Choice('350', $r('app.string.tap_timeout_long'))
 ];
 
+/** Settings › Accessibility › Increase contrast (flow 8): the same three choices as Reduce motion. */
+const CONTRAST: Choice[] = [
+  new Choice('system', $r('app.string.reduce_motion_system')),
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
+];
+
 /** Settings › Accessibility › Reduce motion (flow 8). */
 const MOTION: Choice[] = [
   new Choice('system', $r('app.string.reduce_motion_system')),
@@ -221,6 +228,7 @@ export struct SettingsView {
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
   @State motion: string = AppSettings.motionChoice();
+  @State contrast: string = AppSettings.contrast();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -1551,6 +1559,19 @@ export struct SettingsView {
     Column() {
       this.row($r('app.string.a11y_text_size'), $r('app.string.a11y_follows_system'))
       Divider().color(this.c().outline)
+      // Flow 8: Increase contrast, this device only; HarmonyOS draws its own high-contrast text.
+      Column() {
+        this.segmentRow($r('app.string.okr_contrast'), CONTRAST, this.contrast, 'contrast', 'device')
+        Text($r('app.string.okr_contrast_detail'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('contrast'))
+      .id('contrast')
+      Divider().color(this.c().outline)
       // Flow 8: Reduce motion on top of the system's setting, and the tap timeout.
       Column() {
         this.segmentRow($r('app.string.a11y_reduce_motion'), MOTION, this.motion, 'motion', 'follows')
@@ -2095,6 +2116,8 @@ export struct SettingsView {
         return this.tapTimeout === id;
       case 'motion':
         return this.motion === id;
+      case 'contrast':
+        return this.contrast === id;
       default:
         return this.language === id;
     }
@@ -2146,6 +2169,10 @@ export struct SettingsView {
       case 'motion':
         this.motion = id;
         AppSettings.setMotionChoice(id);
+        break;
+      case 'contrast':
+        this.contrast = id;
+        AppSettings.setContrast(id);
         break;
       default:
         if (this.language !== id) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -14,7 +14,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
@@ -1064,7 +1064,7 @@ export struct EpubReader {
   /** The page theme shown: the reader's pick, or the app theme and "Pages in dark theme". */
   private pageTheme(): string {
     return resolveReaderTheme(this.settings.theme,
-      this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+      isDarkMode(this.colorMode), this.tintedPages);
   }
 
   /** The app theme or the dark-pages choice changed: pages that follow the app follow it now. */

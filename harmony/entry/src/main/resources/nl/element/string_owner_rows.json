@@ -43,6 +43,14 @@
     {
       "name": "okr_tap_pages",
       "value": "Paginastrook tonen of verbergen"
+    },
+    {
+      "name": "okr_contrast",
+      "value": "Contrast verhogen"
+    },
+    {
+      "name": "okr_contrast_detail",
+      "value": "Aan tekent donkerdere tekst en sterkere lijnen. De hoogcontrasttekst van het systeem geldt hoe dan ook."
     }
   ]
 }

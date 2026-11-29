@@ -115,9 +115,11 @@ import reminderPrivacyTest from './ReminderPrivacy.test';
 import waitingIntentsTest from './WaitingIntents.test';
 import foldTest from './Fold.test';
 import documentPrefsTest from './DocumentPrefs.test';
+import contrastTest from './Contrast.test';
 
 export default function testsuite() {
   documentPrefsTest();
+  contrastTest();
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();

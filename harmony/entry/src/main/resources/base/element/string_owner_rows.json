@@ -43,6 +43,14 @@
     {
       "name": "okr_tap_pages",
       "value": "Show or hide the page strip"
+    },
+    {
+      "name": "okr_contrast",
+      "value": "Increase contrast"
+    },
+    {
+      "name": "okr_contrast_detail",
+      "value": "On draws darker text and stronger lines. The system's own high-contrast text applies either way."
     }
   ]
 }

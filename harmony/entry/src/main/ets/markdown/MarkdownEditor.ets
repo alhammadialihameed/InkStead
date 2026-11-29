@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { WindowSync } from '../common/WindowSync';
-import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { resourceManager } from '@kit.LocalizationKit';
 import { KeyboardAvoidMode, LengthMetrics, promptAction } from '@kit.ArkUI';
@@ -41,7 +41,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { NoteGraphView } from '../graph/NoteGraphView';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkMotion } from '../design/Motion';
 import {
@@ -1933,7 +1933,7 @@ export struct MarkdownEditor {
   // Rich blocks in the live view (MD-13 to MD-19)
 
   private isDark(): boolean {
-    return this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    return isDarkMode(this.colorMode);
   }
 
   /** The caret as an offset in the note's text (the editor may show blocks as pictures). */
