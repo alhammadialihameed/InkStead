@@ -95,6 +95,18 @@ class DisplaySettings(
     var eyeComfort: EyeComfort by mutableStateOf(rules().parseEyeComfort(read(KEY_EYE_COMFORT)))
         private set
 
+    /**
+     * Eye comfort's schedule from sunset to sunrise (owner-kept rows, flow 8), estimated from the time zone
+     * ([SunTimes]); fixed times otherwise. This device only, as on Apple (`ui.eyeComfortSunset`).
+     */
+    var eyeComfortSunset: Boolean by mutableStateOf(read(KEY_EYE_COMFORT_SUNSET) == "true")
+        private set
+
+    fun updateEyeComfortSunset(on: Boolean) {
+        eyeComfortSunset = on
+        write(KEY_EYE_COMFORT_SUNSET, on.toString())
+    }
+
     fun updateEyeComfort(comfort: EyeComfort) {
         applyEyeComfort(comfort)
         syncWriter?.invoke(EYE_COMFORT_KEY, rules().eyeComfortJson(comfort))
@@ -121,6 +133,7 @@ class DisplaySettings(
         const val EYE_COMFORT_KEY = "eyeComfort"
         private const val KEY_TOOLBAR = "ui.toolbar"
         private const val KEY_EINK = "ui.eink"
+        private const val KEY_EYE_COMFORT_SUNSET = "ui.eyeComfortSunset"
         private const val KEY_EINK_OFFERED = "ui.einkOffered"
         private const val KEY_EYE_COMFORT = "ui.eyeComfort"
 

@@ -122,8 +122,9 @@ private fun minuteNow(): Int = Calendar.getInstance().let { it.get(Calendar.HOUR
  */
 @Composable
 fun rememberComfortTint(display: DisplaySettings, resumed: Int, rules: DisplayRules = DisplayBridge.rules): Color {
-    val comfort = display.eyeComfort
+    // Sunset to sunrise (flow 8): today's estimated times stand in for the fixed ones; read again with the minute.
     var minute by remember { mutableIntStateOf(minuteNow()) }
+    val comfort = remember(display.eyeComfort, display.eyeComfortSunset, minute / 60) { SunTimes.schedule(display.eyeComfort, display.eyeComfortSunset) }
     // Back from the background the time may have passed an edge of the schedule.
     LaunchedEffect(comfort, resumed) {
         while (true) {

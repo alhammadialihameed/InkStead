@@ -98,8 +98,15 @@ fun DisplaySettingsSection(
                     display.updateEyeComfort(comfort.copy(scheduled = it))
                 }
                 if (comfort.scheduled) {
-                    TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
-                    TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
+                    // Sunset to sunrise or set times (owner-kept rows, flow 8, `8:pick-schedule`).
+                    Toggle(stringResource(R.string.display_sunset_to_sunrise), display.eyeComfortSunset, "eyeComfortSunset") { display.updateEyeComfortSunset(it) }
+                    if (display.eyeComfortSunset) {
+                        val (rise, set) = remember { SunTimes.times(java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
+                        Hint(stringResource(R.string.display_sunset_hint, "%02d:%02d".format(set / 60, set % 60), "%02d:%02d".format(rise / 60, rise % 60)))
+                    } else {
+                        TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
+                        TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
+                    }
                 }
             }
             Hint(stringResource(R.string.display_eye_comfort_hint))

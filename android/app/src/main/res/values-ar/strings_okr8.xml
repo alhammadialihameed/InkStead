@@ -27,4 +27,6 @@
     <string name="a11y_color_bluish_green">أخضر مزرق</string>
     <string name="a11y_color_sky_blue">أزرق سماوي</string>
     <string name="a11y_color_reddish_purple">أرجواني محمر</string>
+    <string name="display_sunset_to_sunrise">من الغروب إلى الشروق</string>
+    <string name="display_sunset_hint">اليوم من نحو %1$s إلى %2$s، تقديرًا من منطقتك الزمنية.</string>
 </resources>

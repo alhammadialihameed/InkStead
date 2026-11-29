@@ -27,4 +27,6 @@
     <string name="a11y_color_bluish_green">Bluish green</string>
     <string name="a11y_color_sky_blue">Sky blue</string>
     <string name="a11y_color_reddish_purple">Reddish purple</string>
+    <string name="display_sunset_to_sunrise">Sunset to sunrise</string>
+    <string name="display_sunset_hint">Today about %1$s to %2$s, estimated from your time zone.</string>
 </resources>

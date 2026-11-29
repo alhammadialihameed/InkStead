@@ -27,4 +27,6 @@
     <string name="a11y_color_bluish_green">Blauwgroen</string>
     <string name="a11y_color_sky_blue">Hemelsblauw</string>
     <string name="a11y_color_reddish_purple">Roodpaars</string>
+    <string name="display_sunset_to_sunrise">Zonsondergang tot zonsopkomst</string>
+    <string name="display_sunset_hint">Vandaag ongeveer %1$s tot %2$s, geschat uit je tijdzone.</string>
 </resources>
