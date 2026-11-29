@@ -6,9 +6,8 @@ import XCTest
 /// The Phase 4 gate's end-to-end walks: one test per Apple flow whose main path has no single test on main yet, each
 /// from launch to the end of the path, on an iPad (landscape) and on an iPhone (the open iPhone Duo takes the iPad
 /// path, `PhoneLibrary.usesTabletShell`). Flows walked elsewhere are listed in the Phase 4 e2e table: 3 Markdown
-/// Simple, 6 Flashcards Simple and 11 First run have their tests in MarkdownModesUITests, StudyNewCardUITests and
-/// FirstRunUITests; 5 Recording, 7 Sync, 8 Settings and 14 Smart notes in Flow5/7/8/14E2EUITests, with their
-/// branches.
+/// Simple has its test in MarkdownModesUITests; 5 Recording, 6 Flashcards, 7 Sync, 8 Settings, 11 Onboarding and
+/// 14 Smart notes in Flow5/6/7/8/11/14E2EUITests, with their branches.
 ///
 /// The simulator has no Apple Pencil (finger drawing is forced with `-pen.fingerDrawing always`), no document camera
 /// (`-scan.samples`), a microphone that records silence, no Face ID or passcode, and no AI engine: where a step needs

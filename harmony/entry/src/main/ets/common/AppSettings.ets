@@ -6,7 +6,7 @@ import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SortField, SortOrder } from 'libinkstead_ohos.so';
 import { jsonString } from '../core/SyncModel';
-import { EINK_COLOR_MODE, PAPER_COLOR_MODE } from '../design/Theme';
+import { EINK_COLOR_MODE, PAPER_COLOR_MODE, withContrast } from '../design/Theme';
 import { InkMotion } from '../design/Motion';
 import { DisplayRemote, DisplaySettings } from './DisplaySettings';
 import { AppKeys } from './Breakpoints';
@@ -18,6 +18,9 @@ import {
 import { DeviceSettings } from './DeviceSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
 import { EditorModeStore } from '../markdown/EditorMode';
+
+/** AppStorage: highlight colors carry shapes (document/HighlightShapes.ets COLOR_BLIND_KEY, the same key). */
+const COLOR_BLIND_STORAGE: string = 'inkstead.colorBlindMarks';
 
 /** UI-07 `ui.theme`; Paper is the warm light theme (flow 8), as on the iPad. */
 export type ThemeChoice = 'system' | 'light' | 'paper' | 'dark';
@@ -130,6 +133,12 @@ export class AppSettings {
   private static tapTimeoutMs: number = DEFAULT_TAP_TIMEOUT;
   private static reduceMotionOn: boolean = false;
   private static motionOffOn: boolean = false;
+  /** 'system', 'on' or 'off': Settings › Accessibility › Increase contrast, this device only. */
+  private static contrastChoice: string = 'system';
+  /** Settings › Accessibility › Read recognized handwriting aloud (UI-20), this device only. */
+  private static readHandwritingOn: boolean = true;
+  /** Settings › Accessibility › Colors for color blindness (UI-22), this device only. */
+  private static colorBlindOn: boolean = false;
   private static showStreakOn: boolean = true;
   private static announceToolOn: boolean = true;
   private static announceRemoteOn: boolean = true;
@@ -163,6 +172,10 @@ export class AppSettings {
       AppSettings.tapTimeoutMs = cleanTapTimeout(store.getSync('gestures.tapTimeout', DEFAULT_TAP_TIMEOUT) as number);
       AppSettings.reduceMotionOn = store.getSync('a11y.reduceMotion', false) as boolean;
       AppSettings.motionOffOn = store.getSync('a11y.reduceMotionOff', false) as boolean;
+      AppSettings.contrastChoice = store.getSync('a11y.increaseContrast', 'system') as string;
+      AppSettings.readHandwritingOn = store.getSync('a11y.readHandwriting', true) as boolean;
+      AppSettings.colorBlindOn = store.getSync('a11y.colorBlindMarks', false) as boolean;
+      AppStorage.setOrCreate<boolean>(COLOR_BLIND_STORAGE, AppSettings.colorBlindOn);
       AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
       AppSettings.announceToolOn = store.getSync(SyncedKeys.ANNOUNCE_TOOL, true) as boolean;
       AppSettings.announceRemoteOn = store.getSync(SyncedKeys.ANNOUNCE_REMOTE, true) as boolean;
@@ -240,6 +253,45 @@ export class AppSettings {
 
   static setReduceMotion(on: boolean): void {
     AppSettings.setMotionChoice(on ? 'on' : 'system');
+  }
+
+  /**
+   * Increase contrast (flow 8): 'system', 'on' or 'off'. HarmonyOS tells apps nothing of its high-contrast text, which
+   * it draws itself, so System and Off keep the theme's own colors; On draws the high-contrast theme.
+   */
+  static contrast(): string {
+    return AppSettings.contrastChoice;
+  }
+
+  static setContrast(choice: string): void {
+    AppSettings.contrastChoice = choice === 'on' || choice === 'off' ? choice : 'system';
+    AppSettings.write('a11y.increaseContrast', AppSettings.contrastChoice);
+    AppSettings.applyTheme();
+  }
+
+  /** Whether the screen reader hears a page's recognized handwriting with the page (UI-20). */
+  static readHandwriting(): boolean {
+    return AppSettings.readHandwritingOn;
+  }
+
+  static setReadHandwriting(on: boolean): void {
+    AppSettings.readHandwritingOn = on;
+    AppSettings.write('a11y.readHandwriting', on);
+  }
+
+  /** Whether highlight colors also carry a shape (HighlightShapes). */
+  static colorBlindMarks(): boolean {
+    return AppSettings.colorBlindOn;
+  }
+
+  static setColorBlindMarks(on: boolean): void {
+    AppSettings.colorBlindOn = on;
+    AppSettings.write('a11y.colorBlindMarks', on);
+    AppStorage.setOrCreate<boolean>(COLOR_BLIND_STORAGE, on);
+  }
+
+  static increaseContrast(): boolean {
+    return AppSettings.contrastChoice === 'on';
   }
 
   /** 'system', 'on' or 'off' (flow 8): the choice from a11y.reduceMotion and a11y.reduceMotionOff. */
@@ -323,6 +375,10 @@ export class AppSettings {
 
   /** The color mode the app shows: the forced one, or the system's. */
   static effectiveColorMode(systemMode: number): number {
+    return withContrast(AppSettings.themeColorMode(systemMode), AppSettings.increaseContrast());
+  }
+
+  private static themeColorMode(systemMode: number): number {
     if (DisplaySettings.eink()) {
       return EINK_COLOR_MODE;
     }
@@ -351,16 +407,17 @@ export class AppSettings {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'setColorMode failed: %{public}s', JSON.stringify(e));
     }
+    const contrast = AppSettings.increaseContrast();
     if (DisplaySettings.eink()) {
       AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, EINK_COLOR_MODE);
     } else if (AppSettings.themeChoice === 'paper') {
-      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, PAPER_COLOR_MODE);
+      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, withContrast(PAPER_COLOR_MODE, contrast));
     } else if (mode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
-      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, mode);
+      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, withContrast(mode, contrast));
     } else {
       const system = AppStorage.get<number>(AppKeys.SYSTEM_COLOR_MODE);
       if (system !== undefined) {
-        AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, system);
+        AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, withContrast(system, contrast));
       }
     }
   }

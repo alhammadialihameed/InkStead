@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ConfigurationConstant } from '@kit.AbilityKit';
 import { strokeStartsAt } from '../canvas/PageEdge';
 import { pinchView } from '../canvas/Pinch';
 import { plural } from '../study/StudyText';
@@ -104,7 +103,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { hasOpenSum } from '../common/TextUtil';
 import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
 import { WetDraw, WetLayer } from '../canvas/WetLayer';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion, InkPen } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
@@ -1209,7 +1208,8 @@ export struct PageCanvas {
         this.recognized = undefined;
       }
     }
-    return pageState(getContext(this), c.strokes.length, this.recognized);
+    // Settings › Accessibility › Read recognized handwriting aloud: off, the page says only how much ink it has.
+    return pageState(getContext(this), c.strokes.length, AppSettings.readHandwriting() ? this.recognized : undefined);
   }
   private pageObjects(): PageObjectElement[] {
     const c = this.controller;
@@ -1285,7 +1285,7 @@ export struct PageCanvas {
   private showsRecognize(): boolean {
     const c = this.controller;
     return !this.recognizing && c !== undefined && c.page !== undefined && c.strokes.length > 0 &&
-      this.recognized === undefined && Announcer.readerOn();
+      this.recognized === undefined && Announcer.readerOn() && AppSettings.readHandwriting();
   }
 
   private recognizeThisPage(): void {
@@ -4719,7 +4719,7 @@ export struct PageCanvas {
 
   /** Page, template lines and edge; dark gray with Tinted pages in the dark theme (PAG-23). */
   private paint(): PagePaint {
-    const base = pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+    const base = pagePaint(this.c(), isDarkMode(this.colorMode), this.tintedPages);
     // The page's own paper color (flow 2, Templates A1).
     const c = this.controller;
     const page = c?.currentPage;

@@ -45,6 +45,8 @@ export struct InkTabBarItem {
   @Prop selected: boolean = false;
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  /** The tab's id, for tests (a custom component's own id is not the tab's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
 
   build() {
@@ -63,6 +65,7 @@ export struct InkTabBarItem {
     .accessibilityGroup(true)
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
     .attributeModifier(new InkSelectedColumn(this.selected))
+    .id(this.controlId)
   }
 
   private color(): string {
