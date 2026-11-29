@@ -272,3 +272,20 @@ extension View {
         largeToolbarLabel(Text(verbatim: label))
     }
 }
+
+/// A sheet's heights: half and whole, but only whole at the accessibility text sizes, where half a screen holds a
+/// line or two and the rest starts out of sight (M12h iPhone, largest text: the views' empty text, Listen's title).
+private struct InkSheetDetents: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        content.presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
+    }
+}
+
+extension View {
+    /// `.presentationDetents([.medium, .large])`, whole only at the accessibility text sizes.
+    func inkSheetDetents() -> some View {
+        modifier(InkSheetDetents())
+    }
+}

@@ -247,7 +247,7 @@ struct MarkdownEditorView: View {
         .sheet(isPresented: Binding(get: { showsViews && isCompact && viewsModel != nil }, set: { if !$0 { showsViews = false } })) {
             if let viewsModel {
                 NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                    .presentationDetents([.medium, .large])
+                    .inkSheetDetents()
                     .inkThemed()
             }
         }

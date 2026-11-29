@@ -473,7 +473,7 @@ struct WebPageImportSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         // An iPad's form sheet ignores the detents: at the accessibility sizes it held the address and one choice, and
         // Remember my choice stayed out of reach (M12g iPad, Arabic). The page size there.
-        .presentationSizing(WebPageSheetSizing(large: typeSize.isAccessibilitySize))
+        .modifier(WebPageSheetSize(large: typeSize.isAccessibilitySize))
     }
 
     @ViewBuilder
@@ -572,12 +572,18 @@ struct WebPageImportSheet: View {
     }
 }
 
-/// The web page sheet's size on an iPad: a form sheet, a page sheet at the accessibility text sizes.
-struct WebPageSheetSizing: PresentationSizing {
+/// The web page sheet's size on an iPad: a form sheet, a page sheet at the accessibility text sizes. Only on an iPad:
+/// on an iPhone a sheet is the screen's width anyway, and with the sizing the choices were clipped at the largest text
+/// size (M12h iPhone: "Save as note" and its line cut off; none in M12f, before the sizing came in).
+struct WebPageSheetSize: ViewModifier {
     let large: Bool
 
-    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
-        large ? PagePresentationSizing.page.proposedSize(for: root, context: context)
-            : FormPresentationSizing.form.proposedSize(for: root, context: context)
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if large, UIDevice.current.userInterfaceIdiom == .pad {
+            content.presentationSizing(.page)
+        } else {
+            content
+        }
     }
 }

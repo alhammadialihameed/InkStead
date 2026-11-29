@@ -244,7 +244,7 @@ struct AskRecordingPanel: View {
                     .inkThemed()
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 

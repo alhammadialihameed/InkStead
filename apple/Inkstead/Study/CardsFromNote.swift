@@ -452,6 +452,6 @@ struct CardDraftEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
     }
 }
