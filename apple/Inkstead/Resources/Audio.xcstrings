@@ -5020,6 +5020,29 @@
           }
         }
       }
+    },
+    "No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is geen stem geïnstalleerd voor %@. Voeg er een toe in Instellingen › Toegankelijkheid › Lezen en spreken › Stemmen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد صوت مثبّت للغة %@. أضف صوتًا في الإعدادات › تسهيلات الاستخدام › القراءة والنطق › الأصوات."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

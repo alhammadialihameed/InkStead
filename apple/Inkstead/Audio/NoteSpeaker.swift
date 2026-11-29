@@ -32,18 +32,27 @@ struct ListenVoice: Equatable {
 }
 
 enum NoteSpeakerError: LocalizedError {
-    /// No voice is installed for the language: link to the system's voice
-    /// settings.
+    /// No voice is installed for the language. iOS has no public link to its voice settings (App-Prefs is private),
+    /// so the message names the path, in the system's own words for iOS 26 (iPhone User Guide, "Hear iPhone speak
+    /// the screen, selected text, and typing feedback": Accessibility › Read & Speak › Voices; AUD-26).
     case noVoice(String)
     case nothingToRead
     case writeFailed
 
     var errorDescription: String? {
         switch self {
-        case .noVoice(let lang): "No voice is installed for \(lang)."
+        case .noVoice(let lang):
+            AudioL10n.format("No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices.",
+                             Self.languageName(lang))
         case .nothingToRead: "There is nothing to read."
         case .writeFailed: "The spoken version could not be saved."
         }
+    }
+
+    /// "Dutch" for `nl-NL`, in the app's language; the code itself when the system has no name for it.
+    static func languageName(_ lang: String) -> String {
+        let code = Locale(identifier: lang).language.languageCode?.identifier ?? lang
+        return AppSettings.shared.locale.localizedString(forLanguageCode: code) ?? lang
     }
 }
 
