@@ -1,46 +1,6 @@
 {
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
-    "android/app/src/main/java/org/inkstead/app/design/InkWindows.kt": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/looks/LooksUi.kt": {
-      "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/markdown/MarkdownStyle.kt": {
-      "token-opacity": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/markdown/ReadingView.kt": {
-      "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/study/ReviewSession.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt": {
-      "raw-control": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/SettingsMore.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/Sidebar.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
-      "raw-control": 1
-    },
     "apple/Inkstead/App/FirstRunView.swift": {
       "raw-control": 6
     },
