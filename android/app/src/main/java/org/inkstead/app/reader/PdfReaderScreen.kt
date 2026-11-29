@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
@@ -280,6 +282,45 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var recognizeAsk by remember { mutableIntStateOf(0) }
     val canRecognize = remember(session) { org.inkstead.app.scan.canRecognizeScans(session.repository.library) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    // AUD-26 and LRN-16 (Apple #873, HarmonyOS #929): Listen and Make cards from this note, as sheets over the reader
+    // (the reader has no room beside the page for them). One at a time.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(session.repository.library)
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
+    val sideScope = rememberCoroutineScope()
+
+    /** Listen to the PDF's recognized text (the core's script); Save as recording keeps it next to the PDF. */
+    fun listenToPdf() {
+        val service = aiSheets.service ?: return
+        session.save()
+        noteSide = org.inkstead.app.study.NoteSide.Listen(
+            org.inkstead.app.listen.ListenModel(
+                context = context,
+                service = service,
+                audio = runCatching { org.inkstead.app.audio.AudioBridge.support?.library(session.repository.library) }.getOrNull(),
+                path = item.path,
+                title = item.name,
+                notebookId = null,
+                conversationOn = runCatching {
+                    service.aiState.shows(org.inkstead.app.ai.AiSwitch.Listen) &&
+                        service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize).engine != org.inkstead.app.ai.EngineKind.Off
+                }.getOrDefault(false),
+                key = { runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Summarize))) }.getOrNull() },
+            ),
+        )
+    }
+
+    /** Make cards from this PDF: drafts first, the deck named like its folder first. */
+    fun makeCardsFromPdf() {
+        val service = aiSheets.service ?: return
+        session.save()
+        sideScope.launch {
+            val repo = session.repository
+            val key = runCatching { org.inkstead.app.ai.AiKeyStore(context).key(service.keyId(service.engineConfig(org.inkstead.app.ai.AiFeature.Quiz))) }.getOrNull()
+            noteSide = org.inkstead.app.study.NoteSide.Cards(
+                org.inkstead.app.study.CardsFromNoteModel(service, repo, org.inkstead.app.study.cardDecks(repo), key, note = item, startAtOnce = true),
+            )
+        }
+    }
     var editing by remember { mutableStateOf<Highlight?>(null) }
     var pendingExcerpt by remember { mutableStateOf<DocRect?>(null) }
     var pendingMargin by remember { mutableStateOf<Pair<Float, Boolean>?>(null) }
@@ -561,6 +602,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     })
                     // Flow 10: recognize the text of a scan (Result A1, "later from More").
                     if (canRecognize) add(OverflowItem(R.drawable.ic_scan, R.string.scan_recognize, tag = "menuRecognize") { recognizeAsk++ })
+                    // AUD-26 (not an AI feature; "As a conversation" is) and LRN-16, as sheets over the reader.
+                    if (aiSheets.service != null) add(OverflowItem(R.drawable.ic_play, R.string.listen_title, tag = "pdfListen") { listenToPdf() })
+                    if (aiSheets.makesCards) add(OverflowItem(R.drawable.ic_lasso, R.string.cfn_from_this_note, tag = "pdfCardsFromNote") { makeCardsFromPdf() })
                     add(OverflowItem(R.drawable.ic_share, R.string.reader_export_menu, tag = "menuExport") { sheet = Sheet.Export })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
@@ -1002,6 +1046,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         }
         null -> Unit
     }
+    // AUD-26 and LRN-16: a sheet on a phone, a dialog on a tablet; Study now goes to Study.
+    noteSide?.let { side -> org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null }) }
 }
 
 /**
