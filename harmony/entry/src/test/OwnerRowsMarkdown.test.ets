@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { calloutSnippet, EMBED_START } from '../main/ets/markdown/Callouts';
 import { openLinkQuery } from '../main/ets/markdown/MdRuns';
+import { templateName } from '../main/ets/knowledge/SaveAsTemplate';
 
 export default function ownerRowsMarkdownTest() {
   describe('OwnerRowsMarkdown', () => {
@@ -11,6 +12,11 @@ export default function ownerRowsMarkdownTest() {
       expect(calloutSnippet('tip', 'Remember', true)).assertEqual('> [!tip]- Remember\n> ');
       // Not foldable: as before.
       expect(calloutSnippet('tip', '')).assertEqual('> [!tip]\n> ');
+    });
+
+    it('aTemplateIsNamedAfterItsNote', 0, () => {
+      expect(templateName('Lab report', 'Template')).assertEqual('Lab report');
+      expect(templateName('  ', 'Template')).assertEqual('Template');
     });
 
     it('anEmbedStartsWhereTheNotePickerOpens', 0, () => {

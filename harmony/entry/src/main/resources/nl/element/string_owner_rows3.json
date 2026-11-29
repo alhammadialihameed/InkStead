@@ -7,6 +7,22 @@
     {
       "name": "okr3_foldable",
       "value": "Inklapbaar"
+    },
+    {
+      "name": "okr3_save_template",
+      "value": "Opslaan als sjabloon"
+    },
+    {
+      "name": "okr3_saved_template",
+      "value": "Opgeslagen als het sjabloon „%s”."
+    },
+    {
+      "name": "okr3_start_blank",
+      "value": "Leeg beginnen"
+    },
+    {
+      "name": "okr3_no_templates_how",
+      "value": "Nog geen eigen sjablonen. Open een notitie en kies Meer › Opslaan als sjabloon."
     }
   ]
 }

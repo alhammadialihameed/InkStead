@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The flow 3 owner-kept rows on HarmonyOS (docs/release/owner-kept-rows.md), each used once in a new note: Insert ›
-// Embed a note or file, and Callout › Foldable. The note goes to the Trash at the end. A device test:
+// Embed a note or file, Callout › Foldable, and More › Save as a template (and the gallery's Start blank). The note goes to the Trash at the end. A device test:
 // tools/gate/run-harmony.sh, under "Before release".
 
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
-import { Driver } from '@kit.TestKit';
+import { Driver, ON } from '@kit.TestKit';
 import { find, shows, startApp } from './GateSupport';
 
 /** A new note, in Advanced (where the format bar has Insert and Callout). */
@@ -48,6 +48,25 @@ export default function ownerRowsMarkdownTest() {
       // `![[` on a line of its own, where the note picker opens.
       expect((await noteText(driver)).indexOf('![[') >= 0).assertTrue();
       await driver.pressBack();
+    });
+
+    it('aNoteIsSavedAsATemplate', 0, async () => {
+      await newAdvancedNote(driver);
+      await (await find(driver, 'noteMore')).click();
+      await (await find(driver, 'noteSaveTemplate')).click();
+      await driver.delayMs(800);
+      // Back in the library, the templates folder holds the copy; it goes to the Trash with the folder's item.
+      await (await find(driver, 'noteBack')).click();
+      await find(driver, 'newButton');
+      await (await find(driver, 'item-Templates')).click();
+      const copy = await driver.waitForComponent(ON.id('item-Templates/Untitled.md'), 4000);
+      expect(copy !== null && copy !== undefined).assertTrue();
+      await (await find(driver, 'more-Templates/Untitled.md')).click();
+      await (await find(driver, 'trashItem')).click();
+      await driver.pressBack();
+      // The note itself, opened again from the library, goes to the Trash in afterEach.
+      await (await find(driver, 'item-Untitled.md')).click();
+      await find(driver, 'noteEditor');
     });
 
     it('aFoldableCalloutStartsFolded', 0, async () => {

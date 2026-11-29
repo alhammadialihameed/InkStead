@@ -160,6 +160,14 @@ export struct TemplatePicker {
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         .width('100%')
+        // Flow 3 (owner-kept row): no templates of your own yet, and how to make one.
+        if (this.templates.length === 0) {
+          Text($r('app.string.okr3_no_templates_how'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+            .id('galleryNoTemplates')
+        }
         Grid() {
           GridItem() {
             this.templateCard(BLANK, BLANK_SOURCE)
@@ -211,8 +219,9 @@ export struct TemplatePicker {
         variant: InkButtonVariant.QUIET,
         onTap: () => this.onCancel()
       })
+      // Flow 3 (owner-kept row, 3:md-template-none): with no templates of your own the button starts a blank note.
       InkButton({
-        label: $r('app.string.f3_gallery_use'),
+        label: this.templates.length === 0 ? $r('app.string.okr3_start_blank') : $r('app.string.f3_gallery_use'),
         variant: InkButtonVariant.PRIMARY,
         controlId: 'galleryUse',
         onTap: () => this.useTemplate()

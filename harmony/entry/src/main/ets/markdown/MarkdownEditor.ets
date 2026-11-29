@@ -156,6 +156,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { saveAsTemplate, templateName } from '../knowledge/SaveAsTemplate';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -1086,6 +1087,10 @@ export struct MarkdownEditor {
           .onClick(() => this.openAi('summary'))
           .id('aiSummarize')
       }
+      // Flow 3 (owner-kept row): a copy of this note in the templates folder.
+      MenuItem({ content: $r('app.string.okr3_save_template') })
+        .onClick(() => this.saveNoteAsTemplate())
+        .id('noteSaveTemplate')
       // Move to Trash last, in red (the list menu element).
       MenuItem({ content: $r('app.string.move_to_trash') })
         .contentFontColor(this.c().danger)
@@ -3445,6 +3450,21 @@ export struct MarkdownEditor {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'rename failed: %{public}s', errorText(e));
       this.toast($r('app.string.name_taken', name));
+    }
+  }
+
+  /** Flow 3: the note as a template, in the templates folder; the gallery offers it from now on. */
+  private saveNoteAsTemplate(): void {
+    this.session.saveNow();
+    try {
+      const folder = Knowledge.of(getContext(this)).templatesFolder();
+      const item = saveAsTemplate(LibraryApi.of(getContext(this)), folder, templateName(this.title, 'Template'),
+        this.session.text);
+      bumpLibrary();
+      this.toast($r('app.string.okr3_saved_template', item.name));
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'save as template failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
     }
   }
 

@@ -7,6 +7,22 @@
     {
       "name": "okr3_foldable",
       "value": "قابلة للطي"
+    },
+    {
+      "name": "okr3_save_template",
+      "value": "حفظ كقالب"
+    },
+    {
+      "name": "okr3_saved_template",
+      "value": "حُفظت كالقالب «%s»."
+    },
+    {
+      "name": "okr3_start_blank",
+      "value": "البدء فارغًا"
+    },
+    {
+      "name": "okr3_no_templates_how",
+      "value": "لا توجد قوالب خاصة بك بعد. افتح ملاحظة واختر المزيد › حفظ كقالب."
     }
   ]
 }

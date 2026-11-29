@@ -7,6 +7,22 @@
     {
       "name": "okr3_foldable",
       "value": "Foldable"
+    },
+    {
+      "name": "okr3_save_template",
+      "value": "Save as a template"
+    },
+    {
+      "name": "okr3_saved_template",
+      "value": "Saved as the template “%s”."
+    },
+    {
+      "name": "okr3_start_blank",
+      "value": "Start blank"
+    },
+    {
+      "name": "okr3_no_templates_how",
+      "value": "No templates of your own yet. Open a note and choose More › Save as a template."
     }
   ]
 }
