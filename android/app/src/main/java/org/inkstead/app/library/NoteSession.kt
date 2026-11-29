@@ -80,7 +80,7 @@ class NoteSession(
      * Takes in a change the core made to the open note itself (AUD-23: a view copied to its end, one undo step in the
      * note). Returns false when the text is the same.
      */
-    fun reload(): Boolean {
+    fun takeCoreEdit(): Boolean {
         runCatching { note.takeRemoteEdits() }
         val actual = note.text()
         if (actual == text) return false

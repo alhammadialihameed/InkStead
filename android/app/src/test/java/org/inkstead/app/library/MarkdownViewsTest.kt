@@ -24,11 +24,11 @@ class MarkdownViewsTest {
         val note = lib.openNote(item.path)
         val session = NoteSession(note, NoSaver())
         session.edit("# Pendulum\n\nThe period depends on length.")
-        assertFalse("nothing changed yet", session.reload())
+        assertFalse("nothing changed yet", session.takeCoreEdit())
         // The core appends the view as a callout through the same open note.
         val before = session.text
         note.setText(before + "\n\n> [!note] Key points\n> The period depends on length.")
-        assertTrue(session.reload())
+        assertTrue(session.takeCoreEdit())
         assertTrue(session.text.endsWith("depends on length."))
         assertTrue(session.text.contains("Key points"))
         session.undo()

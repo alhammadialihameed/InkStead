@@ -711,7 +711,7 @@ private fun NoteEditor(
 
     /** Copy to notes appended the view as a callout, one undo step in the note: the editor takes the text. */
     fun viewCopied(done: org.inkstead.app.ai.CopiedView) {
-        if (session.reload()) {
+        if (session.takeCoreEdit()) {
             val t = session.text
             value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
         }
