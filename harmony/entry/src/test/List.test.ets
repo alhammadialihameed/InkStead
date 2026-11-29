@@ -35,6 +35,7 @@ import plannerTest from './Planner.test';
 import darkPagesTest from './DarkPages.test';
 import documentTest from './Document.test';
 import inkEditorTest from './InkEditor.test';
+import widthStepsTest from './WidthSteps.test';
 import knowledgeTest from './Knowledge.test';
 import lanTest from './Lan.test';
 import libraryTest from './Library.test';
@@ -118,6 +119,7 @@ export default function testsuite() {
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();
+  widthStepsTest();
   libraryTest();
   markdownTest();
   darkPagesTest();

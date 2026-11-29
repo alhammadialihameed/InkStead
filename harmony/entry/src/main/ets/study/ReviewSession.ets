@@ -22,7 +22,9 @@ import { Breakpoints } from '../common/Breakpoints';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { InkMotion, InkSmall } from '../design/Motion';
-import { InkButton, InkButtonVariant, InkReviewButton, InkTagChip, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import {
+  InkButton, InkButtonVariant, InkLineIconButton, InkReviewButton, InkTagChip, InkToolbarButton, inkPanelShadow
+} from 'inkdesign';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -289,27 +291,23 @@ export struct ReviewSession {
           .fontColor(this.c().onSurfaceMuted)
         Blank()
         // Review A1: the star in the card's corner; filled in amber when the card has it.
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({
-            path: IconPaths.star,
-            iconSize: 20,
-            color: this.model.starred() ? this.c().warning : this.c().onSurfaceMuted,
-            fillColor: this.model.starred() ? this.c().warning : ''
-          })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_star'))
-        .accessibilityDescription(this.model.starred() ? str(getContext(this), $r('app.string.study_starred')) : '')
-        .accessibilitySelected(this.model.starred())
-        .onClick(() => {
-          const on = this.model.toggleStar();
-          if (on !== undefined) {
-            Announcer.say(str(getContext(this), on ? $r('app.string.study_star_on') : $r('app.string.study_star_off')));
+        InkLineIconButton({
+          path: IconPaths.star,
+          iconSize: 20,
+          color: this.model.starred() ? this.c().warning : this.c().onSurfaceMuted,
+          fillColor: this.model.starred() ? this.c().warning : '',
+          label: $r('app.string.study_star'),
+          description: this.model.starred() ? str(getContext(this), $r('app.string.study_starred')) : '',
+          toggles: true,
+          selected: this.model.starred(),
+          controlId: 'studyStar',
+          onTap: () => {
+            const on = this.model.toggleStar();
+            if (on !== undefined) {
+              Announcer.say(str(getContext(this), on ? $r('app.string.study_star_on') : $r('app.string.study_star_off')));
+            }
           }
         })
-        .id('studyStar')
       }
       .width('100%')
 

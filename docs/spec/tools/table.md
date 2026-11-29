@@ -50,4 +50,6 @@ Designs: `e2-table`, `e2-hold-table` (tablets); `e2-phone-table`, `e2-phone-hold
 | T8 copy | `objects::edits_markdown_and_tsv` | | | |
 | T9 smooth | | | | frame counter while editing a 20 × 10 table (Release) |
 
-HarmonyOS (local ArkTS tests; not part of the gate): T2 `CanvasInput.test` `aFingerTapOnATableOpensTheCellTapped`, `theTableBarKeepsEditingInTheNewRowOrColumn`; T3 `PageTouch.test` `fingerAndPenTapsOnObjects` (a drag on an object scrolls, no tap); T7 `Canvas.test` `laysOutATableRightToLeft`. The keyboard (T4) is the editor's text field, on a device.
+HarmonyOS (local ArkTS tests; not part of the gate): T1 `Canvas.test` `insertsAreValidJson` (a 3 × 4 table from Insert with its header row); T2 `CanvasInput.test` `aFingerTapOnATableOpensTheCellTapped`, `theTableBarKeepsEditingInTheNewRowOrColumn`; T3 `PageTouch.test` `fingerAndPenTapsOnObjects` (a drag on an object scrolls, no tap); T5 `Canvas.test` `editsTextPerCharacterAndTables` (a row added); T7 `Canvas.test` `laysOutATableRightToLeft`; T8 `Canvas.test` `editsTextPerCharacterAndTables` (copied as Markdown and as TSV).
+
+The keyboard (T4) is the editor's text field, on a device; the size picker (T1) is a screen, on a device; ink in a cell (T6) is the core's; smooth editing (T9) is the Release frame counter, on a device.

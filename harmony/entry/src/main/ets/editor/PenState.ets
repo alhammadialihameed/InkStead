@@ -74,8 +74,10 @@ export const PANEL_COLORS: string[] = [
   Ink.inkOrange, Ink.inkPurple, Ink.hlYellow, Ink.hlGreen, Ink.hlPink
 ];
 
-/** Eraser sizes in pt (radius). */
-export const ERASER_RADII: number[] = [4, 8, 16];
+/** The eraser's own three sizes across in mm (PEN-10, docs/spec/tools/width-steps.md), as Android's eraserSizes. */
+export const ERASER_SIZES_MM: number[] = [2, 5, 12];
+/** The same sizes as the radius in pt the eraser works with. */
+export const ERASER_RADII: number[] = ERASER_SIZES_MM.map((mm: number) => mmToPt(mm) / 2);
 
 /** Starting color and width per pen, as in the prototype. Index follows PEN_TOOLS. */
 export const DEFAULT_PEN_COLORS: string[] = [

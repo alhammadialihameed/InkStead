@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -220,11 +219,11 @@ fun inkIsDark(): Boolean = LocalInkColors.current.surface.luminance() < 0.5f
 fun folderTint(item: LibraryItem): Color? =
     if (item.kind == ItemKind.Folder) LooksPalette.color(item.color, inkIsDark()) else null
 
-/** The tile color and border of a folder tile: the color at about 15 % over [base], or null for none. */
+/** The tile color and border of a folder tile: the color mixed about 15 % into [base] (opaque), or null for none. */
 @Composable
 fun folderTileColors(item: LibraryItem, base: Color): Pair<Color, Color>? {
     val tint = folderTint(item) ?: return null
-    return tint.copy(alpha = LooksPalette.TILE_TINT_ALPHA).compositeOver(base) to tint
+    return androidx.compose.ui.graphics.lerp(base, tint, LooksPalette.TILE_TINT_MIX) to tint
 }
 
 /**

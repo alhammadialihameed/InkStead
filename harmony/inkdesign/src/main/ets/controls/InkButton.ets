@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { FontWeights, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { ButtonTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
+import { InkIcon } from '../InkIcon';
 
 /** The Button's variants (design/elements/button.json). */
 export enum InkButtonVariant {
@@ -173,5 +174,80 @@ export struct InkButton {
 
   private look(): InkButtonLook {
     return InkButtonLook.of(this.colors(), this.variant, this.available);
+  }
+}
+
+/**
+ * Button (group 1, element 2), the icon variant for a line icon (IconPaths) in any token color: a
+ * folder's chevron, a star that fills when it is on. `buttonSize` is the visual size; a smaller one
+ * keeps the touch target around it. `toggles` makes it a toggle the screen reader says is selected
+ * (`selected`). The label is read out, `description` after it.
+ */
+@Component
+export struct InkLineIconButton {
+  @Prop path: string = '';
+  @Prop color: string = '';
+  /** Fills the shape too; '' for none. */
+  @Prop fillColor: string = '';
+  @Prop iconSize: number = 24;
+  /** Flipped in right-to-left layouts (chevrons). */
+  @Prop directional: boolean = false;
+  /** 0 for the touch target. */
+  @Prop buttonSize: number = 0;
+  @Prop label: ResourceStr = '';
+  @Prop description: string = '';
+  @Prop toggles: boolean = false;
+  @Prop selected: boolean = false;
+  @Prop available: boolean = true;
+  @Prop controlId: string = '';
+  onTap: () => void = () => {};
+
+  build() {
+    Button({ type: ButtonType.Circle, stateEffect: true }) {
+      InkIcon({
+        path: this.path,
+        color: this.color,
+        iconSize: this.iconSize,
+        directional: this.directional,
+        fillColor: this.fillColor
+      })
+    }
+    .width(this.side())
+    .height(this.side())
+    .responseRegion(this.touchArea())
+    .backgroundColor(InkButtonLook.TRANSPARENT)
+    .enabled(this.available)
+    .id(this.controlId)
+    .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
+    .accessibilityDescription(this.description)
+    .attributeModifier(new InkToggleSelected(this.toggles, this.selected))
+    .onClick(() => this.onTap())
+  }
+
+  private side(): number {
+    return this.buttonSize > 0 ? this.buttonSize : Size.hitTarget;
+  }
+
+  /** The touch target around a smaller visual (design/accessibility.md). */
+  private touchArea(): Rectangle {
+    const pad = Math.max(0, (Size.hitTarget - this.side()) / 2);
+    return { x: -pad, y: -pad, width: this.side() + 2 * pad, height: this.side() + 2 * pad };
+  }
+}
+
+/** Says selected or not only for a toggle; other buttons say nothing about it. */
+class InkToggleSelected implements AttributeModifier<ButtonAttribute> {
+  toggles: boolean = false;
+  selected: boolean = false;
+
+  constructor(toggles: boolean, selected: boolean) {
+    this.toggles = toggles;
+    this.selected = selected;
+  }
+
+  applyNormalAttribute(instance: ButtonAttribute): void {
+    if (this.toggles) {
+      instance.accessibilitySelected(this.selected);
+    }
   }
 }

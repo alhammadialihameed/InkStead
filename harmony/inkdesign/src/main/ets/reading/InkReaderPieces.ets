@@ -5,7 +5,7 @@ import { KeyCode } from '@kit.InputKit';
 import { FontWeights, LineHeight, Radius, Spacing, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
-import { inkString } from '../InkText';
+import { INK_PLAIN_MENU, inkString } from '../InkText';
 import { InkSelectedButton, InkSelectedColumn, InkSelectedRow } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { InkRect } from '../tools/InkCanvasHelpers';
@@ -726,6 +726,127 @@ export struct InkFormFieldFrame {
       return { width: 1, color: this.look().disabled, style: BorderStyle.Dashed };
     }
     return { width: this.focused ? 2 : 1, color: this.look().edge };
+  }
+
+  private look(): InkPdfFormFieldLook {
+    return InkPdfFormFieldLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+  }
+}
+
+/**
+ * PDF form field (group 6, element 14), a checkbox: the system Checkbox at the size of the PDF's box,
+ * its check in the element's mark color. `onFocusChange` lets the frame draw the focused edge.
+ */
+@Component
+export struct InkFormFieldCheck {
+  @Prop on: boolean = false;
+  /** The field's name in the PDF, the Checkbox's name. */
+  @Prop name: string = '';
+  @Prop boxSize: number = 0;
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  /** The id of the control inside, for Next and tests. */
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onFocusChange: (focused: boolean) => void = () => {};
+  onToggle: (on: boolean) => void = () => {};
+
+  build() {
+    Checkbox({ name: this.name, group: '' })
+      .select(this.on)
+      .selectedColor(this.look().mark)
+      .width(this.boxSize)
+      .height(this.boxSize)
+      .enabled(this.available)
+      .onFocus(() => this.onFocusChange(true))
+      .onBlur(() => this.onFocusChange(false))
+      .onChange((on: boolean) => this.onToggle(on))
+      .id(this.controlId)
+  }
+
+  private look(): InkPdfFormFieldLook {
+    return InkPdfFormFieldLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+  }
+}
+
+/**
+ * PDF form field (group 6, element 14), a radio button: the system Radio at the size of the PDF's
+ * box, its dot in the element's mark color; the buttons of one PDF field share `group`.
+ */
+@Component
+export struct InkFormFieldRadio {
+  @Prop checked: boolean = false;
+  /** This button's export value. */
+  @Prop value: string = '';
+  @Prop group: string = '';
+  @Prop boxSize: number = 0;
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onFocusChange: (focused: boolean) => void = () => {};
+  /** Only when it is turned on; a radio button is never turned off by a tap. */
+  onChecked: () => void = () => {};
+
+  build() {
+    Radio({ value: this.value, group: this.group })
+      .checked(this.checked)
+      .radioStyle({ checkedBackgroundColor: this.look().mark })
+      .width(this.boxSize)
+      .height(this.boxSize)
+      .enabled(this.available)
+      .onFocus(() => this.onFocusChange(true))
+      .onBlur(() => this.onFocusChange(false))
+      .onChange((checked: boolean) => {
+        if (checked) {
+          this.onChecked();
+        }
+      })
+      .id(this.controlId)
+  }
+
+  private look(): InkPdfFormFieldLook {
+    return InkPdfFormFieldLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+  }
+}
+
+/**
+ * PDF form field (group 6, element 14), a text field: the system TextInput filling the PDF's box at
+ * the box's font size, the caret in the element's caret color. The typed text sits on the PDF's
+ * paper, so the screen gives its color (`textColor`). Next goes on with `onNext`; `onEditChange`
+ * tells the frame and saves the value when you leave.
+ */
+@Component
+export struct InkFormFieldText {
+  @Prop value: string = '';
+  @Prop textSize: number = 12;
+  @Prop textColor: string = '';
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  editMenu: EditMenuOptions = INK_PLAIN_MENU;
+  onValue: (value: string) => void = () => {};
+  onNext: () => void = () => {};
+  onEditChange: (editing: boolean) => void = () => {};
+
+  build() {
+    TextInput({ text: this.value })
+      .editMenuOptions(this.editMenu)
+      .width('100%')
+      .height('100%')
+      .fontSize(this.textSize)
+      .fontColor(this.textColor)
+      .caretColor(this.look().caret)
+      .padding({ left: 2, right: 2, top: 0, bottom: 0 })
+      .borderRadius(2)
+      .backgroundColor('#00000000')
+      .enabled(this.available)
+      .enterKeyType(EnterKeyType.Next)
+      .onChange((v: string) => this.onValue(v))
+      .onSubmit(() => this.onNext())
+      .onEditChange((editing: boolean) => this.onEditChange(editing))
+      .id(this.controlId)
   }
 
   private look(): InkPdfFormFieldLook {

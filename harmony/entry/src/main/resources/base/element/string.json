@@ -2182,7 +2182,7 @@
     },
     {
       "name": "syn_pen",
-      "value": "pencil, stylus, Apple Pencil, shapes, lasso, eraser, ruler, handwriting"
+      "value": "pencil, stylus, M-Pencil, shapes, lasso, eraser, ruler, handwriting"
     },
     {
       "name": "syn_notes",
@@ -2198,7 +2198,7 @@
     },
     {
       "name": "syn_sync",
-      "value": "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code"
+      "value": "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, recovery code"
     },
     {
       "name": "syn_location",
@@ -2214,7 +2214,7 @@
     },
     {
       "name": "syn_applock",
-      "value": "passcode, PIN, Face ID, fingerprint, password, biometrics"
+      "value": "passcode, PIN, face recognition, fingerprint, password, biometrics"
     },
     {
       "name": "syn_crash",

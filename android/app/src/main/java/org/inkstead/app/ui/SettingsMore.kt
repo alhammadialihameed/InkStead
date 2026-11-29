@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -157,17 +155,16 @@ internal fun TextSizeRow(settings: AppSettings) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Icon(painterResource(R.drawable.ic_text_size), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
             val label = stringResource(R.string.settings_text_size)
-            Slider(
+            org.inkstead.inkdesign.InkSlider(
+                label = label,
                 value = position,
-                onValueChange = { position = it },
-                onValueChangeFinished = { settings.updateTextScale(stops[position.toInt().coerceIn(stops.indices)]) },
+                onValue = { position = it },
+                onValueEnd = { settings.updateTextScale(stops[it.toInt().coerceIn(stops.indices)]) },
+                valueText = percent,
                 valueRange = 0f..(stops.size - 1).toFloat(),
                 steps = stops.size - 2,
-                colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
-                modifier = Modifier.weight(1f).semantics {
-                    contentDescription = label
-                    stateDescription = percent
-                }.testTag("settingsTextSizeSlider"),
+                showLabel = false,
+                modifier = Modifier.weight(1f).testTag("settingsTextSizeSlider"),
             )
             Icon(painterResource(R.drawable.ic_text_size), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
         }

@@ -23,3 +23,11 @@ none of the three, and then no step is marked.
 
 Where it lives: Android `PenDefaults.widthOptions` (android/app/src/main/java/org/inkstead/app/ink/PenDefaults.kt).
 Apple and HarmonyOS copy these numbers.
+
+## Tests
+
+HarmonyOS (local ArkTS tests; not part of the gate), `WidthSteps.test`: `everyPenHasTheTablesThreeSteps` (the table
+above, thin to thick, every pen of the pen box in it), `eachPenStartsOnItsMiddleStep`, `theStepsAreKeptInPoints`,
+`aWidthFromTheSliderMarksNoStep`, `theWidthSliderHasThePensRange` (0.1 to 20, 1 to 30 and 3 to 30 mm, every step
+inside), `theEraserKeepsItsOwnThreeSizes` (2, 5 and 12 mm across). The Width picker's dots and the slider are a screen,
+on a device.
