@@ -73,6 +73,28 @@ enum TemplateGallery {
             .filter { seen.insert($0.lowercased()).inserted }
     }
 
+    /// A template matches a search by its name or the line its card shows; an empty search matches all.
+    static func matches(_ entry: LibraryEntry, query: String, source: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return entry.name.range(of: q, options: options) != nil || summary(source).range(of: q, options: options) != nil
+    }
+
+    /// Save this note as a template (flow 3, the owner's kept rows): a copy of the note in the templates folder,
+    /// made when missing; a name already there gets the next free one from the core.
+    static func saveAsTemplate(_ path: String, library: LibraryBackend, folder: String) throws -> LibraryEntry {
+        if (try? library.item(folder)) == nil {
+            _ = try library.createFolder(in: LibraryPath.parent(folder), name: LibraryPath.lastComponent(folder))
+        }
+        let source = try library.openNote(path)
+        let entry = try library.createNote(in: folder, title: source.title)
+        let copy = try library.openNote(entry.path)
+        try copy.setText(source.text())
+        try copy.save()
+        return entry
+    }
+
     /// The category of a template: its first folder under the templates folder.
     static func category(of path: String, folder: String) -> String? {
         let prefix = folder.isEmpty ? "" : folder + "/"
@@ -177,6 +199,8 @@ struct TemplateGallerySheet: View {
     let folder: String
     /// The template chosen when the gallery opens (the folder's default).
     var preselected: String? = nil
+    /// The Markdown note open when the gallery opened: the no-match state offers to save it as a template.
+    var saveableNote: String? = nil
     let onBlank: () -> Void
     let onPick: (TemplateChoice) -> Void
 
@@ -192,6 +216,8 @@ struct TemplateGallerySheet: View {
     @State private var asking: [NoteTemplatePrompt] = []
     @State private var answers: [String: String] = [:]
     @State private var failure: String?
+    /// The search over the templates' names and lines (flow 3 `md-gallery`).
+    @State private var query = ""
 
     private static let clipboardMarker = "\u{1}clipboard\u{1}"
     private var templatesFolder: String { KnowledgeSettings.shared.templatesFolder }
@@ -199,6 +225,10 @@ struct TemplateGallerySheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            InkSearchField(Text(keptMD: "Search templates"), text: $query, cancelLabel: Text(k: "Cancel"),
+                           fieldIdentifier: "template.search")
+                .padding(.horizontal, Tokens.Spacing.s6)
+                .padding(.bottom, Tokens.Spacing.s3)
             Divider()
             GeometryReader { proxy in
                 if proxy.size.width >= 720 && !typeSize.isAccessibilitySize {
@@ -324,7 +354,11 @@ struct TemplateGallerySheet: View {
 
     private var gridContent: some View {
         let chips = TemplateGallery.chips(for: templates.map(\.path), folder: templatesFolder)
-        let shown = templates.filter { TemplateGallery.matches($0.path, chip: chip, folder: templatesFolder) }
+        let shown = templates.filter {
+            TemplateGallery.matches($0.path, chip: chip, folder: templatesFolder)
+                && TemplateGallery.matches($0, query: query, source: sources[$0.path] ?? "")
+        }
+        let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         return VStack(alignment: .leading, spacing: 18) {
             if !chips.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -338,14 +372,16 @@ struct TemplateGallerySheet: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 132,
                                                 maximum: typeSize.isAccessibilitySize ? 320 : 170), spacing: 16, alignment: .top)], alignment: .leading, spacing: 22) {
-                if chip == nil {
+                if chip == nil, !searching {
                     card(path: "", name: KL.tr("Blank"), line: KL.tr("Start from nothing"))
                 }
                 ForEach(shown) { entry in
                     card(path: entry.path, name: entry.name, line: TemplateGallery.summary(sources[entry.path] ?? ""))
                 }
             }
-            if templates.isEmpty {
+            if searching, shown.isEmpty {
+                noMatch
+            } else if templates.isEmpty {
                 Text(k: "Put notes in the “\(templatesFolder)” folder to use them as templates.")
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -353,6 +389,51 @@ struct TemplateGallerySheet: View {
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, 20)
+    }
+
+    /// Flow 3 `md-gallery`, no match: what was looked for, where templates live, and the two ways on.
+    private var noMatch: some View {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Text(verbatim: KeptMarkdownL10n.format("No template called “%@”", trimmed))
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+            Text(verbatim: KeptMarkdownL10n.format("Templates are Markdown files in %@. Any note can become one.",
+                                                   templatesFolder.replacingOccurrences(of: "/", with: " / ")))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Tokens.Spacing.s3) {
+                InkButton(variant: .secondary) {
+                    dismiss()
+                    onBlank()
+                } label: { Text(keptMD: "Start blank") }
+                .accessibilityIdentifier("template.startBlank")
+                if let saveableNote {
+                    InkButton(variant: .secondary) { saveAsTemplate(saveableNote) } label: {
+                        Text(keptMD: "Save this note as a template")
+                    }
+                    .accessibilityIdentifier("template.saveNote")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("template.noMatch")
+    }
+
+    /// Copies the open note into the templates folder, then shows it chosen in the gallery.
+    private func saveAsTemplate(_ path: String) {
+        do {
+            let entry = try TemplateGallery.saveAsTemplate(path, library: library, folder: templatesFolder)
+            templates = (try? library.knowledge?.templates()) ?? templates
+            sources[entry.path] = (try? library.openNote(entry.path).text()) ?? ""
+            query = ""
+            chip = nil
+            selected = entry.path
+            ToastCenter.post(KeptMarkdownL10n.format("Saved “%@” as a template", entry.name))
+        } catch {
+            failure = error.userMessage
+        }
     }
 
     private func chipButton(_ item: String?, title: String) -> some View {

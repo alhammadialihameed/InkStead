@@ -71,8 +71,13 @@ final class LibraryStore {
     private(set) var isLoaded = false
 
     var presented: PresentedItem? {
-        didSet { if presented == nil { presentedAtLaunch = false } }
+        didSet {
+            if presented == nil { presentedAtLaunch = false }
+            if case .note(let path, _) = presented, path.lowercased().hasSuffix(".md") { lastMarkdownNote = path }
+        }
     }
+    /// The Markdown note shown last: the template gallery offers to save it as a template (flow 3, kept rows).
+    private(set) var lastMarkdownNote: String?
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.
     private(set) var presentedOrigin: String?

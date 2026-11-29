@@ -44,6 +44,9 @@ struct InsertBlockMenu: View {
             InsertBlockItem(id: "diagram", title: "Diagram", systemImage: "point.3.connected.trianglepath.dotted", kind: .diagram),
             InsertBlockItem(id: "columns2", title: "Two columns", systemImage: "rectangle.split.2x1", kind: .columns(2)),
             InsertBlockItem(id: "columns3", title: "Three columns", systemImage: "rectangle.split.3x1", kind: .columns(3)),
+            // Flow 3 `md-insert`: another note, a PDF page or audio shown here (`![[…]]`).
+            InsertBlockItem(id: "embed", title: "Embed a note or file", systemImage: "rectangle.portrait.on.rectangle.portrait",
+                            kind: .embed, kept: true),
             InsertBlockItem(id: "template", title: "Insert template", systemImage: "doc.on.doc", kind: .template),
         ]
         return items
@@ -56,12 +59,15 @@ struct InsertBlockMenu: View {
         case .handwriting: model.insertInkBlock()
         case .table: insertTable(model)
         case .callout:
-            let snippet = "> [!note]\n> \n"
+            let snippet = "> [!note]\(CalloutFolding.mark)\n> \n"
             model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
         case .math: insertMath(model)
         case .code: insertCode(model)
         case .diagram: model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24)
         case .columns(let count): insertColumns(count, model)
+        case .embed:
+            // `![[` opens the link suggestions; the chosen note or file closes the embed.
+            model.insertBlock("![[]]\n", caret: 3)
         case .template: onTemplate()
         }
     }
@@ -74,14 +80,14 @@ struct InsertBlockMenu: View {
                     InkMenuButton {
                         Self.calloutButtons(model)
                     } label: {
-                        KLabel(item.titleKey, systemImage: item.systemImage)
+                        item.label
                     }
                 case .template:
                     Divider()
-                    InkMenuItemButton(action: onTemplate) { KLabel(item.titleKey, systemImage: item.systemImage) }
+                    InkMenuItemButton(action: onTemplate) { item.label }
                 default:
                     InkMenuItemButton { Self.perform(item, model: model, onTemplate: onTemplate) } label: {
-                        KLabel(item.titleKey, systemImage: item.systemImage)
+                        item.label
                     }
                 }
             }
@@ -109,12 +115,24 @@ struct InsertBlockMenu: View {
             Text(k: "More types…")
         }
         .accessibilityIdentifier("format.calloutMore")
+        // Flow 3 `md-callout`: Foldable writes the next callouts folded (`> [!tip]-`), a tap opens them.
+        InkMenuItemButton {
+            CalloutFolding.isOn.toggle()
+        } label: {
+            if CalloutFolding.isOn {
+                Label { Text(keptMD: "Foldable") } icon: { Image(systemName: "checkmark") }
+            } else {
+                Text(keptMD: "Foldable")
+            }
+        }
+        .accessibilityIdentifier("format.calloutFoldable")
+        .accessibilityAddTraits(CalloutFolding.isOn ? .isSelected : [])
     }
 
     /// One callout type, with the syntax it writes under its name.
     private static func calloutButton(_ type: String, _ model: MarkdownEditorModel) -> some View {
         InkMenuItemButton {
-            let snippet = "> [!\(type)]\n> \n"
+            let snippet = "> [!\(type)]\(CalloutFolding.mark)\n> \n"
             model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
         } label: {
             Label {
@@ -149,18 +167,38 @@ struct InsertBlockMenu: View {
 /// One block of the Insert menu and the "/" popover.
 struct InsertBlockItem: Identifiable, Equatable {
     enum Kind: Equatable {
-        case handwriting, table, callout, math, code, diagram, columns(Int), template
+        case handwriting, table, callout, math, code, diagram, columns(Int), embed, template
     }
 
     let id: String
-    /// The English title, a key of the Knowledge table.
+    /// The English title, a key of the Knowledge table (the KeptMarkdown table for the owner's kept rows).
     let title: String
     let systemImage: String
     let kind: Kind
+    var kept = false
 
     var titleKey: LocalizedStringKey { LocalizedStringKey(title) }
     /// The title in the app's language.
-    var localizedTitle: String { KL.tr(String.LocalizationValue(title)) }
+    var localizedTitle: String { kept ? KeptMarkdownL10n.tr(title) : KL.tr(String.LocalizationValue(title)) }
+
+    /// The title and the symbol, as the menus show them.
+    var label: some View {
+        Label { Text(verbatim: localizedTitle) } icon: { Image(systemName: systemImage) }
+    }
+}
+
+/// Callout › Foldable (flow 3, the owner's kept rows): whether new callouts are written folded (`> [!note]-`). Kept
+/// on this device, as the last choice in the menu.
+enum CalloutFolding {
+    static let key = "markdown.calloutFoldable"
+
+    static var isOn: Bool {
+        get { UserDefaults.standard.bool(forKey: key) }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    /// "-" while Foldable is on: Obsidian's folded callout.
+    static var mark: String { isOn ? "-" : "" }
 }
 
 // MARK: - Dates on tasks

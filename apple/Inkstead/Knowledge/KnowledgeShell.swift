@@ -480,6 +480,7 @@ private struct KnowledgeChrome: ViewModifier {
                                  set: { templateParent = $0?.parent; if $0 == nil { templatePreselected = nil } })) { item in
                 TemplateGallerySheet(library: store.backend ?? StubLibraryBackend.shared, folder: item.parent,
                                      preselected: templatePreselected,
+                                     saveableNote: store.lastMarkdownNote,
                                      onBlank: { createBlank(in: item.parent) }) { choice in
                     createFromTemplate(choice, in: item.parent)
                 }

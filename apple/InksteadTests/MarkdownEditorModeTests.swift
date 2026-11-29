@@ -147,7 +147,7 @@ final class MarkdownEditorModeTests: XCTestCase {
     @MainActor
     func testSlashUsesTheInsertMenusItemsInTheirOrder() {
         let ids = InsertBlockMenu.items(canInk: true).map(\.id)
-        XCTAssertEqual(ids, ["handwriting", "table", "callout", "math", "code", "diagram", "columns2", "columns3", "template"])
+        XCTAssertEqual(ids, ["handwriting", "table", "callout", "math", "code", "diagram", "columns2", "columns3", "embed", "template"])
         XCTAssertEqual(InsertBlockMenu.items(canInk: false).first?.id, "table")
     }
 
@@ -160,6 +160,7 @@ final class MarkdownEditorModeTests: XCTestCase {
         XCTAssertEqual(ids("BLOCK"), ["handwriting", "math", "code"])
         XCTAssertEqual(ids("columns"), ["columns2", "columns3"])
         XCTAssertEqual(ids("temp"), ["template"])
+        XCTAssertEqual(ids("embed"), ["embed"])
         XCTAssertEqual(ids("zzz"), [])
     }
 

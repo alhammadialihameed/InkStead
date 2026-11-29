@@ -67,7 +67,7 @@ struct SlashInsertPopover: View {
                     model.insertSlashItem(item)
                 } label: {
                     Label {
-                        Text(k: item.titleKey)
+                        Text(verbatim: item.localizedTitle)
                     } icon: {
                         Image(systemName: item.systemImage)
                     }
