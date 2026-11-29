@@ -17,7 +17,7 @@ or `'#AARRGGBB'` (ArkUI puts alpha first):
 `onSurfaceMuted`, `onSurfaceDisabled`, `accent`, `onAccent`, `accentContainer`, `onAccentContainer`, `danger`,
 `onDanger`, `dangerContainer`, `warning`, `warningContainer`, `success`, `successContainer`,
 `focusRing`, `page`, `pageTinted`, `templateLine`, `templateLineTinted`, `pageEdgeTinted`,
-`inkDisplayCap`, `lasso`, `scrim`.
+`inkDisplayCap`, `lasso`, `answerInk`, `scrim`.
 
 | Export | Theme |
 |---|---|

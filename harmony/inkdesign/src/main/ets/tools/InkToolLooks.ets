@@ -30,7 +30,7 @@ import {
   WhiteboardMinimapTokens,
   ZoomWindowTokens
 } from '../ElementTokens';
-import { Ink, ThemeColors } from '../Tokens';
+import { ThemeColors } from '../Tokens';
 
 // Group 5, Canvas and ink tools: the colors of each element that the canvas draws or that a panel
 // shows, straight from its element tokens. The drawing helpers and panels pick from these.
@@ -828,8 +828,8 @@ export class InkLiveMathAnswerLook {
 
   static of(c: ThemeColors): InkLiveMathAnswerLook {
     const look = new InkLiveMathAnswerLook();
-    // Ali's decision 5 (26 Nov 2026): the answer in ink blue, the same in every theme (live-math-answer-answer: ink-blue).
-    look.answer = Ink.inkBlue;
+    // Ali's decision 5 (26 Nov 2026): the answer in ink blue (answer-ink), darker in the high-contrast and e-ink themes.
+    look.answer = LiveMathAnswerTokens.answer(c);
     look.ring = LiveMathAnswerTokens.ring(c);
     look.pageFocus = LiveMathAnswerTokens.pageFocus(c);
     look.problemPlate = LiveMathAnswerTokens.problemPlate(c);
