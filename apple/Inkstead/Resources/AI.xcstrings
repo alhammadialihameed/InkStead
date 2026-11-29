@@ -720,7 +720,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "السؤال عن تحديد"
+            "value" : "اسأل عن تحديد"
           }
         },
         "en" : {
@@ -732,7 +732,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vragen over een selectie"
+            "value" : "Vraag over een selectie"
           }
         }
       }
@@ -743,7 +743,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "السؤال عن التحديد"
+            "value" : "اسأل عن التحديد"
           }
         },
         "en" : {
@@ -755,7 +755,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vragen over de selectie"
+            "value" : "Vraag over de selectie"
           }
         }
       }

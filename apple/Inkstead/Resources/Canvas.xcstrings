@@ -10154,7 +10154,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verwijderd. Ongedaan maken haalt het terug."
+            "value" : "Verwijderd. Herstel haalt het terug."
           }
         }
       }
