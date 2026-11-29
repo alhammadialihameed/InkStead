@@ -1,0 +1,148 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "القراءة"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "حجم النص للكتب الجديدة"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "الحجم الذي يُفتح به كتاب ePub أول مرة. بعدها يحتفظ كل كتاب بحجمه الخاص."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "إظهار شريط الصفحات"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "الصفحات بجانب ملف PDF عند فتحه، حيث تتسع الشاشة."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "عرض التعرّف على النص في المستندات الممسوحة"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "يسأل «يبدو هذا مستندًا ممسوحًا. هل تريد التعرّف على النص؟» عندما لا يحتوي ملف PDF على نص."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "النقر بإصبعين في ملف PDF"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "لا شيء"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "إظهار شريط الصفحات أو إخفاؤه"
+    },
+    {
+      "name": "okr_contrast",
+      "value": "زيادة التباين"
+    },
+    {
+      "name": "okr_contrast_detail",
+      "value": "«تشغيل» يرسم نصًا أغمق وخطوطًا أقوى. يبقى نص التباين العالي في النظام مطبّقًا في الحالتين."
+    },
+    {
+      "name": "okr_read_handwriting",
+      "value": "قراءة الكتابة اليدوية المتعرَّف عليها بصوت عالٍ"
+    },
+    {
+      "name": "okr_read_handwriting_detail",
+      "value": "يقول قارئ الشاشة ما تعنيه الكتابة اليدوية في الصفحة، بعد رقم الصفحة."
+    },
+    {
+      "name": "okr_schedule_times",
+      "value": "أوقات محددة"
+    },
+    {
+      "name": "okr_schedule_sunset",
+      "value": "من الغروب إلى الشروق"
+    },
+    {
+      "name": "okr_sunset_line",
+      "value": "اليوم من %1$s إلى %2$s، بتقدير من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
+    },
+    {
+      "name": "okr_data_title",
+      "value": "ما الذي يغادر هذا الجهاز"
+    },
+    {
+      "name": "okr_data_intro",
+      "value": "لا يحتوي Inkstead على تحليلات ولا تتبّع. هذا كل ما يمكن أن يغادر هذا الجهاز، ومتى."
+    },
+    {
+      "name": "okr_data_sync",
+      "value": "المزامنة"
+    },
+    {
+      "name": "okr_data_sync_detail",
+      "value": "أجزاء مشفّرة، فقط إلى الطريقة التي اخترتها"
+    },
+    {
+      "name": "okr_data_ai",
+      "value": "الذكاء الاصطناعي"
+    },
+    {
+      "name": "okr_data_ai_detail",
+      "value": "بمفتاحك الخاص: فقط النص الذي تسأل عنه"
+    },
+    {
+      "name": "okr_data_crash",
+      "value": "تقارير الأعطال"
+    },
+    {
+      "name": "okr_data_crash_detail",
+      "value": "فقط عندما ترسل تقريرًا"
+    },
+    {
+      "name": "okr_data_speech",
+      "value": "الكلام"
+    },
+    {
+      "name": "okr_data_speech_detail",
+      "value": "أبدًا: تُنشأ النصوص المكتوبة على هذا الجهاز"
+    },
+    {
+      "name": "okr_export_library",
+      "value": "تصدير المكتبة كاملة"
+    },
+    {
+      "name": "okr_export_library_detail",
+      "value": "ملف ‎.zip واحد بكل ملاحظة وسجلّها"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "ألوان لعمى الألوان"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "تحصل ألوان التمييز على شكل أيضًا، فتُميَّز بأكثر من اللون"
+    },
+    {
+      "name": "okr_page_turn",
+      "value": "تقليب الصفحات"
+    },
+    {
+      "name": "okr_page_turn_scroll",
+      "value": "تمرير"
+    },
+    {
+      "name": "okr_page_turn_pages",
+      "value": "صفحة بصفحة"
+    },
+    {
+      "name": "okr_dates_plain",
+      "value": "تاريخ عادي"
+    }
+  ]
+}

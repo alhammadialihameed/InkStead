@@ -5698,6 +5698,7 @@ export struct NotebookEditor {
     this.canUndo = c.canUndo;
     this.canRedo = c.canRedo;
     this.updateFirstHint(c.pages.length, c.strokes.length);
+    EditorBuilds.set('pageStrokes', c.strokes.length);
     if (this.tip === 'writeHint' && c.strokes.length !== this.hintStrokes) {
       this.dismissTip();
     }

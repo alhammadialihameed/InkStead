@@ -940,7 +940,7 @@ mod tests {
     /// `INKSTEAD_TEST_SPEAKER_WAV` (16 kHz mono 16-bit WAV with two or more
     /// voices), `INKSTEAD_TEST_SPEAKERS` the number expected.
     #[test]
-    #[ignore]
+    #[ignore = "needs INKSTEAD_TEST_SPEAKER_MODEL and INKSTEAD_TEST_SPEAKER_WAV"]
     fn real_model_tells_voices_apart() {
         let model = std::env::var("INKSTEAD_TEST_SPEAKER_MODEL").unwrap();
         let wav = fs::read(std::env::var("INKSTEAD_TEST_SPEAKER_WAV").unwrap()).unwrap();

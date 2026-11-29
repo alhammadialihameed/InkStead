@@ -756,7 +756,7 @@ fn authors_are_known_for_text_and_strokes() {
 /// note, draws on the notebook's first page and reports where she is, with a moving viewport, so
 /// an app can follow her and show the authors. Run with `--ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "manual testing: a peer for a running app; needs INKSTEAD_PEER_SERVER"]
 fn sara_as_a_peer_for_manual_testing() {
     let Ok(server_url) = std::env::var("INKSTEAD_PEER_SERVER") else {
         return;

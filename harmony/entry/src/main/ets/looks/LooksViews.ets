@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { FontWeights, Ink, Radius, ThemeColors, TypeSize } from '../design/Tokens';
 import { builtinCovers, notebookCoverPicture } from './LooksBridge';
 import {
@@ -24,7 +23,7 @@ import { inkPanelShadow } from 'inkdesign';
 // pickers, a notebook's cover picture, and the pin badge.
 
 export function isDark(colorMode: number): boolean {
-  return colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+  return isDarkMode(colorMode);
 }
 
 /** The system symbol of a folder symbol name (see symbolGlyphName), undefined for none. */
