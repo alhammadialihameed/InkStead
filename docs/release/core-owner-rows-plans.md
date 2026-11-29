@@ -166,4 +166,3 @@ Each library has its own index (`Library::search_all`); the app opens one librar
 - **FFI:** `search_libraries(paths, query, limit)` on a free function (no `InkLibrary` needed), and the HarmonyOS
   twin.
 - **Tests:** two libraries with the same word, hits from both ranked together; a locked one skipped; the limit kept.
-
