@@ -1836,6 +1836,24 @@ export interface InkPage {
   minimapSvg(): string;
 }
 
+/** A notebook's PDF export (flows 2 and 13). Empty pageIds: every page; empty layerIds: the visible layers. */
+export interface PdfExportOptions {
+  pageIds: string[];
+  layerIds: string[];
+  tape: boolean;
+  template: boolean;
+  bookmarks: boolean;
+  links: boolean;
+  recognizedText: boolean;
+}
+/** A notebook's image export: one PNG per chosen page; dpi 0 means 300. */
+export interface ImageExportOptions {
+  pageIds: string[];
+  layerIds: string[];
+  tape: boolean;
+  template: boolean;
+  dpi: number;
+}
 export interface InkNotebook {
   layers(pageId: string): LayerInfo[];
   addLayer(name: string, above: string | null): LayerInfo;
@@ -1867,6 +1885,14 @@ export interface InkNotebook {
   assetArt(src: string): TemplateArt | null;
   /** Empty pageIds: every page; empty layerIds: the visible layers. */
   exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void;
+  /** exportPdf with every option of the export sheet (template, bookmarks, links, recognized text). */
+  exportPdfWith(dest: string, options: PdfExportOptions): void;
+  /** One PNG per chosen page into destDir ("Title 1.png", …); returns the files. */
+  exportPngs(destDir: string, options: ImageExportOptions): string[];
+  /** The size in bytes of the PDF these options write. */
+  estimatePdfSize(options: PdfExportOptions): number;
+  /** The size of an image export, from its first page. */
+  estimatePngSize(options: ImageExportOptions): number;
   placeSticker(packId: string, stickerId: string): string;
   plannerPage(date: string): string | null;
   templateArt(pageId: string): TemplateArt | null;

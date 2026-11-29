@@ -1322,6 +1322,41 @@ impl PageEditor {
         self.svg_snapshot().render()
     }
 
+    /// The page as an SVG for an image export: the chosen `layers` (empty:
+    /// the visible ones), with tape or without, and with the page template
+    /// or on white, as the PDF export chooses them (`PdfOptions`).
+    pub(crate) fn export_svg(&self, layers: &[LayerId], tape: bool, template: bool) -> String {
+        let mut snap = self.svg_snapshot();
+        let layer_ok = |layer: &LayerId| {
+            let state = self.layer_state(layer);
+            if layers.is_empty() {
+                state.visible && !state.deleted
+            } else {
+                layers.contains(layer) && !state.deleted
+            }
+        };
+        snap.views = self
+            .sorted()
+            .into_iter()
+            .filter(|e| layer_ok(&e.stroke.layer))
+            .filter(|e| {
+                tape || crate::edit::erase::kind_of(&e.stroke)
+                    != crate::edit::erase::StrokeKind::Tape
+            })
+            .map(|e| self.unfolded_view(e))
+            .collect();
+        snap.objects = self
+            .objects()
+            .into_iter()
+            .filter(|o| layer_ok(&self.object_layer(o)))
+            .collect();
+        snap.order = self.draw_order_indices(&snap.views, &snap.objects);
+        if !template {
+            snap.template = String::new();
+        }
+        snap.render()
+    }
+
     /// What the SVG preview is drawn from, owned: taken while the editor is held, drawn after it is let
     /// go, so a pen-up never waits for the preview to be written (#182).
     pub(crate) fn svg_snapshot(&self) -> SvgSnapshot {

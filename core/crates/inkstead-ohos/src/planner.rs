@@ -226,6 +226,70 @@ impl From<core::stickers::Sticker> for Sticker {
     }
 }
 
+/// A notebook's PDF export, every choice of the export sheet (flows 2 and 13).
+#[napi(object)]
+pub struct PdfExportOptions {
+    pub page_ids: Vec<String>,
+    pub layer_ids: Vec<String>,
+    pub tape: bool,
+    pub template: bool,
+    pub bookmarks: bool,
+    pub links: bool,
+    pub recognized_text: bool,
+}
+
+impl PdfExportOptions {
+    fn into_core(self) -> Result<core::pdf::notebook::PdfOptions> {
+        Ok(core::pdf::notebook::PdfOptions {
+            pages: self
+                .page_ids
+                .iter()
+                .map(|p| page_id(p))
+                .collect::<Result<Vec<_>>>()?,
+            layers: self
+                .layer_ids
+                .iter()
+                .map(|l| core::LayerId::parse(l).map_err(invalid))
+                .collect::<Result<Vec<_>>>()?,
+            tape: self.tape,
+            template: self.template,
+            bookmarks: self.bookmarks,
+            links: self.links,
+            recognized_text: self.recognized_text,
+        })
+    }
+}
+
+/// A notebook's image export: one PNG per chosen page; `dpi` 0 means 300.
+#[napi(object)]
+pub struct ImageExportOptions {
+    pub page_ids: Vec<String>,
+    pub layer_ids: Vec<String>,
+    pub tape: bool,
+    pub template: bool,
+    pub dpi: u32,
+}
+
+impl ImageExportOptions {
+    fn into_core(self) -> Result<core::pdf::notebook::ImageOptions> {
+        Ok(core::pdf::notebook::ImageOptions {
+            pages: self
+                .page_ids
+                .iter()
+                .map(|p| page_id(p))
+                .collect::<Result<Vec<_>>>()?,
+            layers: self
+                .layer_ids
+                .iter()
+                .map(|l| core::LayerId::parse(l).map_err(invalid))
+                .collect::<Result<Vec<_>>>()?,
+            tape: self.tape,
+            template: self.template,
+            dpi: self.dpi,
+        })
+    }
+}
+
 #[napi]
 impl InkNotebook {
     #[napi]
@@ -274,8 +338,47 @@ impl InkNotebook {
             pages,
             layers,
             tape,
+            ..Default::default()
         };
         Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts).js()?)
+    }
+
+    #[napi]
+    /// exportPdf with every option of the export sheet.
+    pub fn export_pdf_with(&self, dest: String, options: PdfExportOptions) -> Result<()> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts).js()?)
+    }
+
+    #[napi]
+    /// One PNG per chosen page into `dest_dir`; returns the files.
+    pub fn export_pngs(
+        &self,
+        dest_dir: String,
+        options: ImageExportOptions,
+    ) -> Result<Vec<String>> {
+        let opts = options.into_core()?;
+        let files = lock(&self.inner)
+            .export_pngs(Path::new(&dest_dir), &opts)
+            .js()?;
+        Ok(files
+            .into_iter()
+            .map(|f| f.to_string_lossy().into_owned())
+            .collect())
+    }
+
+    #[napi]
+    /// The size in bytes of the PDF these options write.
+    pub fn estimate_pdf_size(&self, options: PdfExportOptions) -> Result<f64> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).estimate_pdf_size(&opts).js()? as f64)
+    }
+
+    #[napi]
+    /// The size of an image export, from its first page.
+    pub fn estimate_png_size(&self, options: ImageExportOptions) -> Result<f64> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).estimate_png_size(&opts).js()? as f64)
     }
 
     #[napi]

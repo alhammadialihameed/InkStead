@@ -212,6 +212,71 @@ impl From<core::stickers::Sticker> for Sticker {
     }
 }
 
+/// A notebook's PDF export, every choice of the export sheet (flows 2 and 13). Empty `page_ids`:
+/// every page; empty `layer_ids`: the layers visible on each page.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct PdfExportOptions {
+    pub page_ids: Vec<String>,
+    pub layer_ids: Vec<String>,
+    pub tape: bool,
+    pub template: bool,
+    pub bookmarks: bool,
+    pub links: bool,
+    pub recognized_text: bool,
+}
+
+impl PdfExportOptions {
+    fn into_core(self) -> Result<core::pdf::notebook::PdfOptions, InksteadError> {
+        Ok(core::pdf::notebook::PdfOptions {
+            pages: self
+                .page_ids
+                .iter()
+                .map(|p| page_id(p))
+                .collect::<Result<Vec<_>, _>>()?,
+            layers: self
+                .layer_ids
+                .iter()
+                .map(|l| core::LayerId::parse(l).map_err(invalid))
+                .collect::<Result<Vec<_>, _>>()?,
+            tape: self.tape,
+            template: self.template,
+            bookmarks: self.bookmarks,
+            links: self.links,
+            recognized_text: self.recognized_text,
+        })
+    }
+}
+
+/// A notebook's image export: one PNG per chosen page. `dpi` 0 means 300.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ImageExportOptions {
+    pub page_ids: Vec<String>,
+    pub layer_ids: Vec<String>,
+    pub tape: bool,
+    pub template: bool,
+    pub dpi: u32,
+}
+
+impl ImageExportOptions {
+    fn into_core(self) -> Result<core::pdf::notebook::ImageOptions, InksteadError> {
+        Ok(core::pdf::notebook::ImageOptions {
+            pages: self
+                .page_ids
+                .iter()
+                .map(|p| page_id(p))
+                .collect::<Result<Vec<_>, _>>()?,
+            layers: self
+                .layer_ids
+                .iter()
+                .map(|l| core::LayerId::parse(l).map_err(invalid))
+                .collect::<Result<Vec<_>, _>>()?,
+            tape: self.tape,
+            template: self.template,
+            dpi: self.dpi,
+        })
+    }
+}
+
 #[uniffi::export]
 impl InkNotebook {
     /// Stores a picture or sticker file once and returns its `src`
@@ -255,8 +320,46 @@ impl InkNotebook {
             pages,
             layers,
             tape,
+            ..Default::default()
         };
         Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts)?)
+    }
+
+    /// [`export_pdf`](Self::export_pdf) with every option of the export sheet: the page template,
+    /// bookmarks, links and an invisible text layer from the recognized handwriting.
+    pub fn export_pdf_with(
+        &self,
+        dest: String,
+        options: PdfExportOptions,
+    ) -> Result<(), InksteadError> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).export_pdf(Path::new(&dest), &opts)?)
+    }
+
+    /// One PNG per chosen page into `dest_dir` ("Title 1.png", …); returns the files.
+    pub fn export_pngs(
+        &self,
+        dest_dir: String,
+        options: ImageExportOptions,
+    ) -> Result<Vec<String>, InksteadError> {
+        let opts = options.into_core()?;
+        let files = lock(&self.inner).export_pngs(Path::new(&dest_dir), &opts)?;
+        Ok(files
+            .into_iter()
+            .map(|f| f.to_string_lossy().into_owned())
+            .collect())
+    }
+
+    /// The size in bytes of the PDF these options write (written to memory only).
+    pub fn estimate_pdf_size(&self, options: PdfExportOptions) -> Result<u64, InksteadError> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).estimate_pdf_size(&opts)?)
+    }
+
+    /// The size of an image export, from its first page times the page count.
+    pub fn estimate_png_size(&self, options: ImageExportOptions) -> Result<u64, InksteadError> {
+        let opts = options.into_core()?;
+        Ok(lock(&self.inner).estimate_png_size(&opts)?)
     }
 
     /// Copies a sticker into the notebook's assets and returns its `src`

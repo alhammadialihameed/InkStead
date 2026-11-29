@@ -98,7 +98,9 @@ import {
   LiveMathPage,
   MathSettings,
   MathModelInfo,
-  MathRecognition
+  MathRecognition,
+  PdfExportOptions,
+  ImageExportOptions
 } from 'libinkstead_ohos.so';
 import { closeTabsWhere, copyWorkspace, emptyWorkspace, normalizeWorkspace } from '../workspace/WorkspaceModel';
 import {
@@ -2984,6 +2986,22 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
 
   exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void {
     throw new Error('PDF export needs the Inkstead core.');
+  }
+
+  exportPdfWith(dest: string, options: PdfExportOptions): void {
+    throw new Error('PDF export needs the Inkstead core.');
+  }
+
+  exportPngs(destDir: string, options: ImageExportOptions): string[] {
+    throw new Error('Image export needs the Inkstead core.');
+  }
+
+  estimatePdfSize(options: PdfExportOptions): number {
+    return 0;
+  }
+
+  estimatePngSize(options: ImageExportOptions): number {
+    return 0;
   }
 
   plannerPage(date: string): string | null {

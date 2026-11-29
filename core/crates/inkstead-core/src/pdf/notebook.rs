@@ -20,7 +20,7 @@ use super::font;
 use crate::assets::art::TemplateArt;
 use crate::doc::notebook::Notebook;
 use crate::edit::erase::{StrokeKind, kind_of};
-use crate::error::{Error, Result};
+use crate::error::{Error, IoContext, Result};
 use crate::ids::{LayerId, PageId};
 use crate::ink::svg::Drawable;
 use crate::ink::{grain, watercolor};
@@ -31,7 +31,7 @@ use crate::template;
 const BOARD_MARGIN: f64 = 36.0;
 
 /// What to export.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PdfOptions {
     /// Pages in this order; empty for every page.
     pub pages: Vec<PageId>,
@@ -39,6 +39,31 @@ pub struct PdfOptions {
     pub layers: Vec<LayerId>,
     /// Include tape strokes (they cover what is below them).
     pub tape: bool,
+    /// Draw the page template (lines, grid, dots, the art of a template);
+    /// off, the ink is on white. On by default.
+    pub template: bool,
+    /// The notebook's outline as PDF bookmarks. On by default.
+    pub bookmarks: bool,
+    /// Link objects and link cards as clickable PDF links. On by default.
+    pub links: bool,
+    /// An invisible text layer from the page's recognized handwriting
+    /// (`p-….text.json`), so the PDF can be searched and copied from. Pages
+    /// never recognized have none. Off by default.
+    pub recognized_text: bool,
+}
+
+impl Default for PdfOptions {
+    fn default() -> Self {
+        PdfOptions {
+            pages: Vec::new(),
+            layers: Vec::new(),
+            tape: false,
+            template: true,
+            bookmarks: true,
+            links: true,
+            recognized_text: false,
+        }
+    }
 }
 
 struct Writer {
@@ -111,6 +136,26 @@ pub(crate) fn num(v: f64) -> String {
     } else {
         s.to_owned()
     }
+}
+
+/// A PDF literal string of ASCII text (a link address): `(`, `)` and `\\`
+/// escaped, anything else outside printable ASCII percent-encoded.
+fn pdf_string(s: &str) -> String {
+    let mut out = String::from("(");
+    for b in s.bytes() {
+        match b {
+            b'(' | b')' | b'\\' => {
+                out.push('\\');
+                out.push(b as char);
+            }
+            0x21..=0x7E => out.push(b as char),
+            _ => {
+                let _ = write!(out, "%{b:02X}");
+            }
+        }
+    }
+    out.push(')');
+    out
 }
 
 fn utf16_hex(s: &str) -> String {
@@ -631,6 +676,33 @@ impl Glyphs {
         c.ops.push_str("ET\n");
     }
 
+    /// A recognized word as invisible text over its ink (render mode 3),
+    /// stretched to the word's box `[x0, y0, x1, y1]` (page pt, y down), so a
+    /// viewer finds and copies it where it is written.
+    fn hidden_text(&mut self, c: &mut Canvas, bbox: [f64; 4], word: &str) {
+        let word = word.trim();
+        let (w, h) = (bbox[2] - bbox[0], bbox[3] - bbox[1]);
+        if word.is_empty() || w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let size = h * 0.8;
+        let upm = font::metrics().units_per_em;
+        let natural = f64::from(font::width(word)) * size / upm;
+        let stretch = if natural > 0.0 {
+            w / natural * 100.0
+        } else {
+            100.0
+        };
+        let rtl = word
+            .chars()
+            .any(|ch| matches!(ch as u32, 0x0590..=0x08FF | 0xFB1D..=0xFEFC));
+        // Render mode and horizontal scaling are graphics and text state:
+        // set them around the word and back.
+        let _ = writeln!(c.ops, "3 Tr {} Tz", num(stretch));
+        self.text(c, bbox[0], bbox[3] - h * 0.2, size, "#000000FF", word, rtl);
+        c.ops.push_str("0 Tr 100 Tz\n");
+    }
+
     /// Text wrapped into a box `w` wide, from its top at `y`. Returns the
     /// height used.
     #[allow(clippy::too_many_arguments)]
@@ -964,6 +1036,8 @@ struct PageOut {
     /// The page's rotation (PAG-28), written as `/Rotate`.
     rotation: u32,
     canvas: Canvas,
+    /// Clickable areas in PDF user space `[x0, y0, x1, y1]` and their address.
+    links: Vec<([f64; 4], String)>,
 }
 
 /// A graph object (AUD-19): frame, grid, axes, curves and table points,
@@ -1489,6 +1563,8 @@ impl Ctx<'_> {
         );
         if !board {
             c.rect(0.0, 0.0, width, height, None, Some("#FFFFFFFF"));
+        }
+        if !board && opts.template {
             match self.book.template_art(id) {
                 Some(art) => {
                     c.art(&art);
@@ -1541,29 +1617,75 @@ impl Ctx<'_> {
                 Drawable::Object(o) => self.object(&mut c, o),
             }
         }
+        if opts.recognized_text {
+            let path = crate::recognize::files::text_path(&self.book.dir(), id);
+            if let Ok(Some(file)) = crate::recognize::files::read_text(&path) {
+                for word in &file.words {
+                    self.glyphs.hidden_text(&mut c, word.bbox, &word.text);
+                }
+            }
+        }
+        // Link areas in PDF user space: the page is drawn y down from `origin`.
+        let to_pdf = |x: f64, y: f64| (x - origin.0, height + origin.1 - y);
+        let links = if opts.links {
+            objects
+                .iter()
+                .filter(|o| matches!(o.kind, ObjectKind::Link | ObjectKind::LinkCard))
+                .filter_map(|o| {
+                    let target = o.link.as_deref().filter(|l| !l.trim().is_empty())?;
+                    let h = if o.h > 0.0 { o.h } else { 24.0 };
+                    let (x0, y1) = to_pdf(o.x, o.y);
+                    let (x1, y0) = to_pdf(o.x + o.w, o.y + h);
+                    Some(([x0, y0, x1, y1], target.trim().to_owned()))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(PageOut {
             width,
             height,
             rotation: if board { 0 } else { summary.rotation },
             canvas: c,
+            links,
         })
     }
 }
 
-impl Notebook {
-    /// Writes a vector PDF of the notebook to `dest`.
-    pub fn export_pdf(&self, dest: &Path, opts: &PdfOptions) -> Result<()> {
-        let bytes = self.pdf_bytes(opts)?;
-        crate::util::write_atomic(dest, &bytes)
-    }
+/// What an image export takes: one PNG per chosen page (flow 13, Format: Images).
+#[derive(Clone, Debug)]
+pub struct ImageOptions {
+    /// Pages in this order; empty for every page.
+    pub pages: Vec<PageId>,
+    /// Layers to include; empty for the layers visible on each page.
+    pub layers: Vec<LayerId>,
+    pub tape: bool,
+    pub template: bool,
+    /// Dots per inch; 300 when 0.
+    pub dpi: u32,
+}
 
-    /// The PDF of [`Notebook::export_pdf`] as bytes.
-    pub fn pdf_bytes(&self, opts: &PdfOptions) -> Result<Vec<u8>> {
+impl Default for ImageOptions {
+    fn default() -> Self {
+        ImageOptions {
+            pages: Vec::new(),
+            layers: Vec::new(),
+            tape: false,
+            template: true,
+            dpi: 300,
+        }
+    }
+}
+
+impl Notebook {
+    /// `wanted` in their order, the live pages among them; every page when
+    /// `wanted` is empty. Refused when none is left.
+    fn chosen_pages(&self, wanted: &[PageId]) -> Result<Vec<PageId>> {
         let live: Vec<PageId> = self.pages().into_iter().map(|p| p.id).collect();
-        let pages: Vec<PageId> = if opts.pages.is_empty() {
-            live.clone()
+        let pages: Vec<PageId> = if wanted.is_empty() {
+            live
         } else {
-            opts.pages
+            wanted
                 .iter()
                 .filter(|p| live.contains(p))
                 .cloned()
@@ -1572,6 +1694,88 @@ impl Notebook {
         if pages.is_empty() {
             return Err(Error::InvalidArgument("no pages to export".into()));
         }
+        Ok(pages)
+    }
+
+    /// One PNG of each chosen page, drawn only for those pages, with the
+    /// chosen layers, tape and template.
+    pub fn page_pngs_with(&self, opts: &ImageOptions) -> Result<Vec<Vec<u8>>> {
+        let dpi = if opts.dpi == 0 {
+            300
+        } else {
+            opts.dpi.clamp(36, 1200)
+        };
+        // The page SVG is in pt; resvg takes pt as 4/3 px, at 96 px per inch.
+        let scale = dpi as f32 / 96.0;
+        let dir = self.dir();
+        let mut out = Vec::new();
+        for (n, id) in self.chosen_pages(&opts.pages)?.iter().enumerate() {
+            let editor = self.open_editor(id)?;
+            let svg = editor.lock().unwrap_or_else(|e| e.into_inner()).export_svg(
+                &opts.layers,
+                opts.tape,
+                opts.template,
+            );
+            let png = crate::render::svg_to_png_in(&svg, scale, Some(&dir));
+            if png.is_empty() {
+                return Err(Error::InvalidArgument(format!(
+                    "page {} is too large for a PNG at {dpi} dpi",
+                    n + 1
+                )));
+            }
+            out.push(png);
+        }
+        Ok(out)
+    }
+
+    /// Writes [`Notebook::page_pngs_with`] into `dest_dir` as "Title 1.png",
+    /// "Title 2.png", … (a taken name gets " (2)") and returns the files.
+    pub fn export_pngs(
+        &self,
+        dest_dir: &Path,
+        opts: &ImageOptions,
+    ) -> Result<Vec<std::path::PathBuf>> {
+        std::fs::create_dir_all(dest_dir).at(dest_dir)?;
+        let pngs = self.page_pngs_with(opts)?;
+        let stem = crate::util::safe_file_stem(&self.title());
+        let width = pngs.len().to_string().len();
+        let mut out = Vec::new();
+        for (i, png) in pngs.iter().enumerate() {
+            let name = format!("{stem} {:0width$}", i + 1);
+            let dest = dest_dir.join(crate::util::unique_name(dest_dir, &name, ".png")?);
+            crate::util::write_atomic(&dest, png)?;
+            out.push(dest);
+        }
+        Ok(out)
+    }
+
+    /// The size in bytes of the PDF these options write, written to memory
+    /// only, for "About 12 MB" beside Make.
+    pub fn estimate_pdf_size(&self, opts: &PdfOptions) -> Result<u64> {
+        Ok(self.pdf_bytes(opts)?.len() as u64)
+    }
+
+    /// The size of an image export, estimated from its first page: that
+    /// page's PNG times the number of pages.
+    pub fn estimate_png_size(&self, opts: &ImageOptions) -> Result<u64> {
+        let pages = self.chosen_pages(&opts.pages)?;
+        let first = ImageOptions {
+            pages: vec![pages[0].clone()],
+            ..opts.clone()
+        };
+        let png = self.page_pngs_with(&first)?;
+        Ok(png.first().map_or(0, |p| p.len() as u64) * pages.len() as u64)
+    }
+
+    /// Writes a vector PDF of the notebook to `dest`.
+    pub fn export_pdf(&self, dest: &Path, opts: &PdfOptions) -> Result<()> {
+        let bytes = self.pdf_bytes(opts)?;
+        crate::util::write_atomic(dest, &bytes)
+    }
+
+    /// The PDF of [`Notebook::export_pdf`] as bytes.
+    pub fn pdf_bytes(&self, opts: &PdfOptions) -> Result<Vec<u8>> {
+        let pages = self.chosen_pages(&opts.pages)?;
         let mut ctx = Ctx {
             book: self,
             glyphs: Glyphs::default(),
@@ -1609,13 +1813,20 @@ impl Notebook {
         let gs_ids: BTreeMap<u16, usize> = alphas.iter().map(|a| (*a, w.reserve())).collect();
         let page_ids: Vec<(usize, usize)> =
             outs.iter().map(|_| (w.reserve(), w.reserve())).collect();
+        let annot_ids: Vec<Vec<usize>> = outs
+            .iter()
+            .map(|o| o.links.iter().map(|_| w.reserve()).collect())
+            .collect();
 
         // Outline (bookmarks).
-        let items: Vec<crate::outline::OutlineItem> = self
-            .outline()
-            .into_iter()
-            .filter(|i| pages.iter().any(|p| p.as_str() == i.page_id))
-            .collect();
+        let items: Vec<crate::outline::OutlineItem> = if opts.bookmarks {
+            self.outline()
+                .into_iter()
+                .filter(|i| pages.iter().any(|p| p.as_str() == i.page_id))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let outline_root = (!items.is_empty()).then(|| w.reserve());
         let item_ids: Vec<usize> = items.iter().map(|_| w.reserve()).collect();
 
@@ -1727,7 +1938,7 @@ impl Notebook {
         }
 
         // Pages.
-        for ((page, contents), out) in page_ids.iter().zip(&outs) {
+        for (((page, contents), out), annots) in page_ids.iter().zip(&outs).zip(&annot_ids) {
             let mut res = String::from("<<");
             if let Some((type0, ..)) = font_ids {
                 let _ = write!(res, " /Font << /F1 {type0} 0 R >>");
@@ -1752,10 +1963,16 @@ impl Notebook {
                 res.push_str(" >>");
             }
             res.push_str(" >>");
+            let annot_refs = if annots.is_empty() {
+                String::new()
+            } else {
+                let refs: Vec<String> = annots.iter().map(|a| format!("{a} 0 R")).collect();
+                format!(" /Annots [{}]", refs.join(" "))
+            };
             w.object(
                 *page,
                 &format!(
-                    "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {} {}]{} /Resources {res} /Contents {contents} 0 R >>",
+                    "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {} {}]{}{annot_refs} /Resources {res} /Contents {contents} 0 R >>",
                     num(out.width),
                     num(out.height),
                     if out.rotation == 0 {
@@ -1766,6 +1983,20 @@ impl Notebook {
                 ),
             );
             w.stream(*contents, "", out.canvas.ops.as_bytes());
+            for ((rect, target), id) in out.links.iter().zip(annots) {
+                w.object(
+                    *id,
+                    &format!(
+                        "<< /Type /Annot /Subtype /Link /Rect [{} {} {} {}] /Border [0 0 0] \
+                         /A << /S /URI /URI {} >> >>",
+                        num(rect[0]),
+                        num(rect[1]),
+                        num(rect[2]),
+                        num(rect[3]),
+                        pdf_string(target)
+                    ),
+                );
+            }
         }
 
         // Bookmarks: a tree by `parent`, in outline order.
@@ -2211,6 +2442,141 @@ pub(crate) mod tests {
             "{svg}"
         );
         assert!(!svg.contains("**"));
+    }
+
+    /// A notebook with a grid page, a stroke, a link and an outline entry, for the export options.
+    fn options_book(
+        dir: &Path,
+    ) -> (
+        Library,
+        std::sync::Arc<std::sync::Mutex<Notebook>>,
+        PageId,
+        PageId,
+    ) {
+        let lib = Library::open(dir).unwrap();
+        let summary = lib.create_notebook("Options").unwrap();
+        let shared = lib
+            .open_notebook_shared(&crate::NotebookId::parse(&summary.id).unwrap())
+            .unwrap();
+        let (first, second) = {
+            let book = shared.lock().unwrap();
+            let first = book.pages()[0].id.clone();
+            let second = book.insert_page(1, "grid").unwrap().id;
+            let editor = book.open_editor(&second).unwrap();
+            {
+                let mut ed = editor.lock().unwrap();
+                let red = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(255, 0, 0, 255), 2.0);
+                ed.add_stroke(red, crate::edit::tests::horizontal(100.0))
+                    .unwrap();
+                ed.add_object(r#"{"type":"link","x":50,"y":400,"w":200,"h":30,"link":"https://inkstead.org/a(b)"}"#)
+                    .unwrap();
+                ed.save().unwrap();
+            }
+            book.add_outline("Results", &second, 0.0, None).unwrap();
+            (first, second)
+        };
+        (lib, shared, first, second)
+    }
+
+    #[test]
+    fn the_pdf_options_choose_template_bookmarks_links_and_text() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_lib, shared, _first, second) = options_book(dir.path());
+        let book = shared.lock().unwrap();
+        let only = |o: PdfOptions| PdfOptions {
+            pages: vec![second.clone()],
+            ..o
+        };
+        let all = book.pdf_bytes(&only(PdfOptions::default())).unwrap();
+        let raw = String::from_utf8_lossy(&all);
+        // Bookmarks and the link, on by default; the address escaped.
+        assert!(raw.contains("/Outlines"));
+        assert!(raw.contains("/Subtype /Link"));
+        assert!(raw.contains("(https://inkstead.org/a\\(b\\))"), "{raw}");
+        // Each one off.
+        let bare = book
+            .pdf_bytes(&only(PdfOptions {
+                bookmarks: false,
+                links: false,
+                template: false,
+                ..Default::default()
+            }))
+            .unwrap();
+        let bare_raw = String::from_utf8_lossy(&bare);
+        assert!(!bare_raw.contains("/Outlines"));
+        assert!(!bare_raw.contains("/Subtype /Link"));
+        // Without the grid the page draws less, and keeps its ink.
+        let with = contents(&all).join("\n");
+        let without = contents(&bare).join("\n");
+        assert!(without.len() < with.len());
+        assert!(without.contains("1 0 0 rg"));
+        // Recognized text: invisible words over the ink, only when asked.
+        let engine = crate::recognize::EngineInfo {
+            id: "test".into(),
+            version: "1".into(),
+            input: crate::recognize::InputKind::Image,
+        };
+        let mut file = crate::recognize::TextFile::new(&engine, &["en".into()], String::new());
+        file.words.push(crate::recognize::Word {
+            text: "pendulum".into(),
+            alt: Vec::new(),
+            conf: 0.9,
+            bbox: [90.0, 90.0, 210.0, 110.0],
+            line: 0,
+            strokes: Vec::new(),
+        });
+        crate::recognize::files::write_text(
+            &crate::recognize::files::text_path(&book.dir(), &second),
+            &file,
+        )
+        .unwrap();
+        assert!(!contents(&all).join("\n").contains("3 Tr"));
+        let text = book
+            .pdf_bytes(&only(PdfOptions {
+                recognized_text: true,
+                ..Default::default()
+            }))
+            .unwrap();
+        assert!(contents(&text).join("\n").contains("3 Tr"));
+        // The size estimate is the size of the file.
+        assert_eq!(
+            book.estimate_pdf_size(&only(PdfOptions::default()))
+                .unwrap(),
+            all.len() as u64
+        );
+    }
+
+    #[test]
+    fn images_are_made_for_the_chosen_pages_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let (_lib, shared, _first, second) = options_book(dir.path());
+        let book = shared.lock().unwrap();
+        let opts = ImageOptions {
+            pages: vec![second.clone()],
+            dpi: 72,
+            ..Default::default()
+        };
+        let files = book.export_pngs(out.path(), &opts).unwrap();
+        assert_eq!(files.len(), 1);
+        let png = std::fs::read(&files[0]).unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        // Every page: two.
+        let both = book
+            .page_pngs_with(&ImageOptions {
+                dpi: 72,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(both.len(), 2);
+        // The estimate for one page is that page's PNG.
+        assert_eq!(book.estimate_png_size(&opts).unwrap(), png.len() as u64);
+        // A page that isn't there leaves nothing to export.
+        let gone = ImageOptions {
+            pages: vec![PageId::generate()],
+            ..Default::default()
+        };
+        assert!(book.page_pngs_with(&gone).is_err());
     }
 
     #[test]
