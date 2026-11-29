@@ -41,13 +41,6 @@
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
       "raw-control": 1
     },
-    "apple/Inkstead/App/FirstRunView.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/App/HandStep.swift": {
-      "raw-control": 7,
-      "token-opacity": 2
-    },
     "apple/Inkstead/App/WritingHand.swift": {
       "raw-control": 1,
       "token-opacity": 1
