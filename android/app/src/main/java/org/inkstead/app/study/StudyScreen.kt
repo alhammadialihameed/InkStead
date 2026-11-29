@@ -457,7 +457,8 @@ private fun Today(
                     onStudy(StudySessionRequest("", allDecks))
                 }
             }
-            StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
+            // Study timer presets (owner-kept rows, flow 6): Focus, a break, a long break or the stopwatch.
+            TimerPresetsMenu { open -> StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer", onClick = open) }
             if (onFromNote == null) {
                 StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
             } else {

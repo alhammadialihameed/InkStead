@@ -298,3 +298,40 @@ fun TimerMenuItems(subject: String, close: () -> Unit) {
         },
     )
 }
+
+/**
+ * Study timer presets (owner-kept rows, flow 6, `6:timer`): Focus, Short break, Long break with their minutes from the
+ * timer settings, and Stopwatch. [anchor] is the button that opens the menu.
+ */
+@Composable
+fun TimerPresetsMenu(anchor: @Composable (open: () -> Unit) -> Unit) {
+    val repository = org.inkstead.app.editor.LocalInkRepository.current
+    var open by remember { mutableStateOf(false) }
+    var minutes by remember { mutableStateOf(TimerSettingsInfo()) }
+    androidx.compose.runtime.LaunchedEffect(open, repository) {
+        if (open && repository != null) {
+            minutes = runCatching { repository.studying { timerSettings() } }.getOrDefault(minutes)
+        }
+    }
+    androidx.compose.foundation.layout.Box {
+        anchor { open = true }
+        org.inkstead.app.design.InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                Triple("focus", stringResource(R.string.timer_preset_focus, minutes.focusMin), R.drawable.ic_kb_timer),
+                Triple("short-break", stringResource(R.string.timer_preset_break, minutes.shortMin), R.drawable.ic_kb_timer),
+                Triple("long-break", stringResource(R.string.timer_preset_long, minutes.longMin), R.drawable.ic_kb_timer),
+                Triple("stopwatch", stringResource(R.string.timer_preset_stopwatch), R.drawable.ic_kb_timer),
+            ).forEach { (phase, label, icon) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    onClick = {
+                        open = false
+                        StudyTimer.start(phase, "")
+                    },
+                    modifier = Modifier.testTag("timerPreset-$phase"),
+                )
+            }
+        }
+    }
+}

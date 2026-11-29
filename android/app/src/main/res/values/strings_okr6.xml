@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 6: Flashcards and study (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="timer_preset_focus">Focus, %1$d min</string>
+    <string name="timer_preset_break">Short break, %1$d min</string>
+    <string name="timer_preset_long">Long break, %1$d min</string>
+    <string name="timer_preset_stopwatch">Stopwatch</string>
+</resources>
