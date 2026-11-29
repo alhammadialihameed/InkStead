@@ -273,6 +273,7 @@ struct NoteViewsPanel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton { model.stop(); onClose() } label: { Text(ai: "Close") }
                         .accessibilityIdentifier("views.close")
+                        .largeToolbarLabel(Text(ai: "Close"))
                 }
                 ToolbarItem(placement: .primaryAction) { addMenu }
                 // AUD-26: the view shown, read aloud (f5-m12 "Listen to a note": "Key points · Pendulum lab").
@@ -365,6 +366,8 @@ struct NoteViewsPanel: View {
             Text(ai: "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
+                // Whole at the largest text: it wraps, and the scroll view gives it the height (M12h).
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("views.empty")
         }
         if let error = model.errorMessage {
@@ -516,7 +519,7 @@ struct NoteViewsPanel: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 }

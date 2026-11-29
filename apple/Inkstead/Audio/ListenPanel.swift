@@ -267,6 +267,7 @@ struct ListenPanel: View {
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -275,6 +276,8 @@ struct ListenPanel: View {
                     Text(verbatim: model.subtitle)
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
+                        // Whole at the largest text: it wraps, and the scroll view gives it the height (M12h).
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("listen.title")
                     if model.conversation { conversation } else { player }
                     if let failure = model.failure {
@@ -298,6 +301,7 @@ struct ListenPanel: View {
                 ToolbarItem(placement: .cancellationAction) {
                     InkBarButton(action: { model.stop(); onClose() }) { Text(audio: "Close") }
                         .accessibilityIdentifier("listen.close")
+                        .largeToolbarLabel(Text(audio: "Close"))
                 }
             }
         }
@@ -310,7 +314,7 @@ struct ListenPanel: View {
                     .inkThemed()
             }
         }
-        .presentationDetents([.medium, .large])
+        .inkSheetDetents()
         .inkThemed()
     }
 
@@ -328,14 +332,14 @@ struct ListenPanel: View {
             .font(.caption.monospacedDigit())
             .foregroundStyle(colors.onSurfaceMuted)
             .environment(\.layoutDirection, .leftToRight)
-            // A full hit area for the screen reader's frame (M12g, iPad Arabic: "Hit area is too small" at 16 pt).
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: AudioL10n.format("%1$@ of %2$@", ListenText.clock(model.elapsed), ListenText.clock(model.total))))
+            // The time is the Play button's value, as a player's position is (HIG: Playing audio): read on its own,
+            // the 16 pt row kept failing "Hit area is too small" even framed to 44 pt (M12g, b11 iPad Arabic).
+            .accessibilityHidden(true)
             HStack(spacing: Tokens.Spacing.s3) {
                 InkPlayButton(isPlaying: model.playing, playLabel: Text(audio: "Play"), pauseLabel: Text(audio: "Pause")) {
                     Task { await model.toggle() }
                 }
+                .accessibilityValue(Text(verbatim: AudioL10n.format("%1$@ of %2$@", ListenText.clock(model.elapsed), ListenText.clock(model.total))))
                 .accessibilityIdentifier("listen.play")
                 if model.preparing { ProgressView() }
             }
@@ -343,8 +347,13 @@ struct ListenPanel: View {
             if model.conversationAllowed {
                 InkTapArea { Task { await model.makeConversation() } } label: {
                     VStack(alignment: .leading, spacing: 2) {
+                        // Whole at the largest text: the button's label wraps (b11 iPhone: both cut off).
                         Text(audio: "As a conversation").foregroundStyle(colors.onSurface)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("listen.conversation.title")
                         Text(audio: "Two voices talk the note through").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("listen.conversation.detail")
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
@@ -352,12 +361,29 @@ struct ListenPanel: View {
                 .disabled(model.preparing)
                 .accessibilityIdentifier("listen.conversation")
             }
+            voiceRow
+                .accessibilityIdentifier("listen.voice")
+        }
+    }
+
+    /// "Voice" and the voice side by side; at the accessibility sizes one above the other, where the voice has the
+    /// whole width to wrap in (b11 iPhone: "System, English" cut off in a 189 pt column).
+    @ViewBuilder private var voiceRow: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Text(audio: "Voice").foregroundStyle(colors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: model.voiceLine).foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
             LabeledContent {
                 Text(verbatim: model.voiceLine).foregroundStyle(colors.onSurfaceMuted)
             } label: {
                 Text(audio: "Voice")
             }
-            .accessibilityIdentifier("listen.voice")
         }
     }
 
