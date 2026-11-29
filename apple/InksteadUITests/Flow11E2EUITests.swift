@@ -168,7 +168,13 @@ final class Flow11E2EUITests: XCTestCase {
     private func settingsButton(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
         let settings = app.buttons["settings.open"].firstMatch
         if settings.waitForExistence(timeout: timeout), settings.isHittable { return true }
-        LibraryTestSteps.showSidebar(app)
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showSidebar(app)
+        } else {
+            // On an iPhone Settings is on each tab's first screen, not on a list pushed over Notes (b14 iPhone: back
+            // from the welcome notebook left All notes on screen, without Settings). Today's tab is a first screen.
+            PhoneTabs.tab(app, 0).tap()
+        }
         return settings.waitForExistence(timeout: 5) && settings.isHittable
     }
 
