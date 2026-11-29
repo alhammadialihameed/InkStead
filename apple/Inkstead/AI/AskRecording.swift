@@ -210,6 +210,7 @@ struct AskRecordingPanel: View {
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("askRec.footer")
                     // At the accessibility sizes the one-line field cut its words off: the label shows above it, where
                     // it wraps, and the field stays empty until typed in (M12h).
                     InkTextField(Text(ai: "Ask about what was said"), text: $model.question,

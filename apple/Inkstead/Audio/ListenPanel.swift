@@ -350,8 +350,10 @@ struct ListenPanel: View {
                         // Whole at the largest text: the button's label wraps (b11 iPhone: both cut off).
                         Text(audio: "As a conversation").foregroundStyle(colors.onSurface)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("listen.conversation.title")
                         Text(audio: "Two voices talk the note through").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("listen.conversation.detail")
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())

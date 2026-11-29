@@ -178,8 +178,13 @@ final class AccessibilityUITests: XCTestCase {
         let bars = barsCapText ? app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 } : []
         // The keyboard's suggestion bar (iPhone: three 134 x 44 cells, iPad: 166 x 42) is the system's, unlabeled
         // while it has no suggestions (b11, Ask during the recording).
+        // With a hardware keyboard the iPad shows only that bar, at the window's foot, and no keyboard (b11c iPad,
+        // Arabic: three 166 x 42 cells at y 751 in an 820 pt window): the foot, while a field has the keyboard.
         let keyboard = app.keyboards.firstMatch
-        let keyboardArea = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60) : nil
+        let window = app.windows.firstMatch.frame
+        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists
+        let keyboardArea: CGRect? = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60)
+            : typing ? CGRect(x: window.minX, y: window.maxY - 100, width: window.width, height: 100) : nil
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
@@ -194,6 +199,14 @@ final class AccessibilityUITests: XCTestCase {
                     return true
                 }
                 if !describingElementsOffScreen, issue.auditType == .sufficientElementDescription, element == nil { return true }
+                // Texts the audit calls clipped that are whole on screen at the audit, checked by hand (b11c iPhone,
+                // largest text: screenshots at audit time in b11c-fails/iPhone-largest). Each wraps with fixedSize;
+                // only these ids, and only when the frame is inside the window.
+                if issue.auditType == .textClipped, let element, Self.wholeByHand.contains(element.id),
+                   window.contains(element.frame) {
+                    print("[\(screen)] text clipped skipped, whole on screen (checked by hand): '\(element.id)' \(element.frame)")
+                    return true
+                }
                 if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
                    let keyboardArea, keyboardArea.intersects(element.frame) {
                     print("[\(screen)] description skipped, the keyboard's bar: \(element.frame)")
@@ -220,6 +233,11 @@ final class AccessibilityUITests: XCTestCase {
         }
         issues += found
     }
+
+    /// Texts that wrap whole but that the audit reads as clipped (b11c iPhone, largest text, en and ar).
+    private static let wholeByHand: Set<String> = [
+        "listen.title", "listen.conversation.title", "listen.conversation.detail", "views.empty", "askRec.footer",
+    ]
 
     /// Everything but the text size checks, which belong to the largest size.
     private static let defaultSize: XCUIAccessibilityAuditType =
