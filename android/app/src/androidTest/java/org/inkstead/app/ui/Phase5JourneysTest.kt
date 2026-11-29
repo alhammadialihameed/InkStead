@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -208,20 +210,9 @@ open class Phase5JourneysTest {
         compose.onNode(inPicker).performClick()
         compose.waitForNoTag("notePicker")
 
-        // Make cards from a note: the draft list needs a model, which the emulator has not; the sheet is checked.
         compose.onNodeWithTag("pdfBack").performClick()
         compose.openPlace("Study", str(R.string.study))
         compose.waitForTag("studyScreen")
-        checkpoint("rail-Study")
-        compose.waitForTag("studyMakeCards")
-        compose.onNodeWithTag("studyMakeCards").performClick()
-        compose.waitForTag("studyCardsFromNote")
-        compose.onNodeWithTag("studyCardsFromNote").performClick()
-        compose.waitForTag("cardsNote")
-        compose.onAllNodesWithTag("cardsNote")[0].performClick()
-        compose.onNodeWithTag("cardsClose").performClick()
-        compose.waitForNoTag("cardsNote")
-
         // A card of its own, then study it: Good until it is learned, then the summary and Done.
         compose.onNodeWithTag("studyNewCard").performClick()
         compose.waitForTag("newCardFront")
@@ -235,6 +226,17 @@ open class Phase5JourneysTest {
             compose.onNodeWithTag("newCardSave").performClick()
         }
         compose.waitForNoTag("newCardFront")
+        // Make cards from a note (Study shows Make cards once there is a card): the draft list needs a model, which the emulator has not; the sheet is checked.
+        checkpoint("rail-Study")
+        compose.waitForTag("studyMakeCards")
+        compose.onNodeWithTag("studyMakeCards").performClick()
+        compose.waitForTag("studyCardsFromNote")
+        compose.onNodeWithTag("studyCardsFromNote").performClick()
+        compose.waitForTag("cardsNote")
+        compose.onAllNodesWithTag("cardsNote")[0].performClick()
+        compose.onNodeWithTag("cardsClose").performClick()
+        compose.waitForNoTag("cardsNote")
+
         compose.waitForTag("studyStart")
         compose.onNodeWithTag("studyStart").performClick()
         compose.waitForTag("studySession")
@@ -355,9 +357,8 @@ open class Phase5JourneysTest {
         Thread.sleep(500)
         repeat(2) {
             if (exists(item)) return
-            // More is the last button of a bar that scrolls sideways; off screen a tap lands nowhere.
-            runCatching { compose.onNodeWithTag("noteMore").performScrollTo() }
-            compose.onNodeWithTag("noteMore").performClick()
+            // More's own click action: where the bar puts the button (scrolled sideways, under a popup) doesn't matter.
+            compose.onNodeWithTag("noteMore").performSemanticsAction(SemanticsActions.OnClick)
             runCatching { compose.waitUntil(6_000) { exists(item) } }
         }
         compose.waitForTag(item)
