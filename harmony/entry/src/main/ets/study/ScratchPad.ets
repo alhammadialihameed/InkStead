@@ -70,8 +70,21 @@ export struct ScratchPad {
           this.onDrawing(false);
         }
       })
-      .accessibilityText(this.spokenName)
+      .accessibilityText(this.spoken())
       .id(this.padId)
+  }
+
+  /** The area's name for a screen reader, as text (a Canvas takes no resource here). */
+  private spoken(): string {
+    const name = this.spokenName;
+    if (typeof name === 'string') {
+      return name;
+    }
+    try {
+      return getContext(this).resourceManager.getStringSync((name as Resource).id);
+    } catch (e) {
+      return '';
+    }
   }
 
   redraw(): void {
