@@ -68,8 +68,10 @@ final class EditorAccessibilityAuditUITests: XCTestCase {
                     check(app.buttons[id].firstMatch, id)
                 }
             case "pen box":
-                let box = app.descendants(matching: .any)["penBox"].firstMatch
-                check(box.buttons["Close"].firstMatch, "pen box Close")
+                // Close in the iPad's popover and panel (penBox.close); the iPhone's sheet ends with Done (penBox.done),
+                // a text button of the design system, and has no Close.
+                let close = app.buttons["penBox.close"].firstMatch
+                if close.exists || isPad { check(close, "pen box Close") }
                 if app.buttons["penBox.delete"].firstMatch.exists { check(app.buttons["penBox.delete"].firstMatch, "penBox.delete") }
             default:
                 check(app.buttons["No fill"].firstMatch, "shape panel No fill")
@@ -190,8 +192,10 @@ final class EditorAccessibilityAuditUITests: XCTestCase {
             // The notebook's title in the title bar doesn't grow and ends in "…" (design/accessibility.md).
             let title = app.staticTexts["editor.title"].firstMatch
             let allowed: Set<String> = title.exists ? [title.label] : []
+            // barsCapText: a sheet's navigation bar (More's and the shape panel's Done) stops its text growing by design,
+            // as AccessibilityUITests allows for every screen (HIG: Toolbars).
             issues += AccessibilityAudit.run(app, "\(look.name), \(part.name)", types: look.types, allowedTruncation: allowed,
-                                             describingElementsOffScreen: false)
+                                             describingElementsOffScreen: false, barsCapText: true)
         }
         if !notReached.isEmpty {
             print("[\(look.name)] parts not reached: \(notReached.joined(separator: "; "))")

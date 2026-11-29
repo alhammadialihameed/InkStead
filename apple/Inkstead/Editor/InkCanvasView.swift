@@ -1141,6 +1141,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         label.clipsToBounds = true
         label.isUserInteractionEnabled = false
         label.isHidden = true
+        // Its fonts are UIFontMetrics-scaled (caption1, capped at 17): it follows the text size as it changes too
+        // (b14 AX5 audit: "Dynamic Type font sizes are unsupported" on this label).
+        label.adjustsFontForContentSizeCategory = true
         label.accessibilityIdentifier = "selection.count"
         return label
     }()

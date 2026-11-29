@@ -491,6 +491,7 @@ struct LiveMathCard: View {
                         // The result first: "g ≈ 9.86" (flow 12, card A1).
                         Text(verbatim: "\(name) ≈ \(line.answer)")
                             .font(.title2.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
                             .environment(\.layoutDirection, .leftToRight)
                     }
                     Spacer(minLength: 8)
@@ -498,17 +499,23 @@ struct LiveMathCard: View {
                 }
                 Text(line.filled.isEmpty ? line.text : line.filled)
                     .font(.system(.title3, design: .serif).italic())
+                    .foregroundStyle(colors.onSurface)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .environment(\.layoutDirection, .leftToRight)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
                     Text(line.latex).font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(colors.onSurface)
                         .environment(\.layoutDirection, .leftToRight)
                         .textSelection(.enabled)
                 }
                 .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10))
+                // One element, "Read as, m=A+4=", the size of the box: the selectable line alone was a 15 pt target
+                // (b14b audit, hit area too small). A finger still selects the text in it.
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("livemath.readAs")
                 if !line.uses.isEmpty {
                     Text(MathL10n.format("Uses %@", ListFormatter.localizedString(byJoining: line.uses)))
                         .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
@@ -525,9 +532,14 @@ struct LiveMathCard: View {
             }
         }
         .padding(16)
-        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // The lift shadow on the card's shape only: on the whole card SwiftUI drew it under every text and button too,
+        // a dark haze the contrast audit failed (b14b light and dark).
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.14), radius: 12, y: 6) // ink-native: the card's lift shadow, as the other floating cards
+        )
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.lasso, lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 6) // ink-native: the card's lift shadow, as the other floating cards
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(math: line.isError ? "Problem" : "Answer"))
         .accessibilityIdentifier("livemath.card")

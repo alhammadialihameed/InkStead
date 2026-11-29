@@ -8,8 +8,12 @@ struct ShapePanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let columns = [GridItem(.adaptive(minimum: 64), spacing: Tokens.Spacing.s2)]
+    /// Tiles of 64 or more; at the accessibility text sizes wider tiles, so a shape's name wraps between words.
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 64), spacing: Tokens.Spacing.s2)]
+    }
 
     var body: some View {
         NavigationStack {
@@ -22,6 +26,7 @@ struct ShapePanel: View {
                             Text(verbatim: group.title)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(colors.onSurfaceMuted)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
                             grid(group.kinds)
                         }
@@ -62,8 +67,9 @@ struct ShapePanel: View {
                             .frame(width: 40, height: 40)
                         Text(verbatim: kind.title)
                             .font(.caption2)
-                            .lineLimit(2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     }
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .background(
@@ -104,15 +110,18 @@ struct ShapeOptions: View {
             Text(canvas: "Fill")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-            // No fill and six fills (e2-shapes): white covers what is under it, the others tint.
-            HStack(spacing: Tokens.Spacing.s2) {
+            // No fill and six fills (e2-shapes): white covers what is under it, the others tint. Seven 46 pt hit
+            // areas, 4 apart, fit a phone's 370.
+            HStack(spacing: Tokens.Spacing.s1) {
                 InkTapArea {
                     model.shapeFill = nil
                 } label: {
                     Image(systemName: "circle.slash")
                         .frame(width: 36, height: 36)
                         .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outlineStrong, lineWidth: 2))
-                        .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                        // The whole hit area is the button, not only the drawn 36 pt ring (it measured 34.6 on screen).
+                        .frame(width: PenBoxView.sheetHitTarget, height: PenBoxView.sheetHitTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(CanvasL10n.tr("No fill"))
                 .accessibilityAddTraits(model.shapeFill == nil ? .isSelected : [])
@@ -126,7 +135,8 @@ struct ShapeOptions: View {
                             .frame(width: 30, height: 30)
                             .padding(3)
                             .overlay(Circle().strokeBorder(model.shapeFill == fill.hex ? colors.accent : Color.clear, lineWidth: 2))
-                            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                            .frame(width: PenBoxView.sheetHitTarget, height: PenBoxView.sheetHitTarget)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel(fill.entry.title)
                     .accessibilityAddTraits(model.shapeFill == fill.hex ? .isSelected : [])

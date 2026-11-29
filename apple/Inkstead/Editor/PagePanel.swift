@@ -595,34 +595,40 @@ struct PageMenuItems: View {
     var done: () -> Void = {}
 
     var body: some View {
-        InkMenuItemButton("Duplicate", systemImage: "plus.square.on.square") { done(); model.duplicatePage(page.id) }
-            .accessibilityIdentifier("pageMenu.duplicate")
-        if model.hasCanvas {
-            InkMenuItemButton(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { done(); model.addWhiteboardPage() }
+        // Three groups (e2-page-menu): the page itself, then what it is, then Delete. Sections, not dividers: a menu
+        // draws a separator between them, and in the phone's list a divider was a row of its own with nothing to say
+        // to VoiceOver (b14b iPhone audit, "Element has no description").
+        Section {
+            InkMenuItemButton("Duplicate", systemImage: "plus.square.on.square") { done(); model.duplicatePage(page.id) }
+                .accessibilityIdentifier("pageMenu.duplicate")
+            if model.hasCanvas {
+                InkMenuItemButton(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { done(); model.addWhiteboardPage() }
+            }
+            InkMenuItemButton("Change paper…", systemImage: "doc.richtext") { done(); onChangePaper(page.id) }
+            if number > 1 {
+                InkMenuItemButton("Move up", systemImage: "arrow.up") { done(); model.movePage(from: number - 1, to: number - 2) }
+            }
+            if number < model.pages.count {
+                InkMenuItemButton("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
+            }
         }
-        InkMenuItemButton("Change paper…", systemImage: "doc.richtext") { done(); onChangePaper(page.id) }
-        if number > 1 {
-            InkMenuItemButton("Move up", systemImage: "arrow.up") { done(); model.movePage(from: number - 1, to: number - 2) }
+        Section {
+            InkMenuItemButton(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
+                done()
+                model.toggleBookmark(page.id)
+            }
+            .accessibilityIdentifier("pageMenu.bookmark")
+            if model.hasCanvas {
+                // Lock, Linked from, read mode and live math act on the open
+                // page, so a held page opens first.
+                PageMenuCanvasItems(model: model, page: page, number: number, done: done)
+            }
         }
-        if number < model.pages.count {
-            InkMenuItemButton("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
+        Section {
+            InkMenuItemButton("Delete page", systemImage: "trash", role: .destructive) { done(); model.deletePage(page.id) }
+                .disabled(!PageMenuRules.canDelete(pages: model.pages.count))
+                .accessibilityIdentifier("pageMenu.delete")
         }
-        // Three groups (e2-page-menu): the page itself, then what it is, then Delete.
-        Divider()
-        InkMenuItemButton(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
-            done()
-            model.toggleBookmark(page.id)
-        }
-        .accessibilityIdentifier("pageMenu.bookmark")
-        if model.hasCanvas {
-            // Lock, Linked from, read mode and live math act on the open
-            // page, so a held page opens first.
-            PageMenuCanvasItems(model: model, page: page, number: number, done: done)
-        }
-        Divider()
-        InkMenuItemButton("Delete page", systemImage: "trash", role: .destructive) { done(); model.deletePage(page.id) }
-            .disabled(!PageMenuRules.canDelete(pages: model.pages.count))
-            .accessibilityIdentifier("pageMenu.delete")
     }
 }
 
@@ -669,18 +675,41 @@ private struct PageMenuSheet: View {
     let onChangePaper: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
             List {
                 PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper, done: { dismiss() })
             }
+            .labelStyle(PageMenuLabelStyle(large: typeSize.isAccessibilitySize))
             .navigationTitle(Text("Page \(number)"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("pageMenu.sheet")
+    }
+}
+
+/// The page menu's rows in the phone's list: the system's label, and at the accessibility text sizes the icon above
+/// the title, which takes the row's whole width and wraps, whole (b14b iPhone audit: Duplicate and Change paper… were
+/// cut off at the largest size; HIG: Typography, larger text).
+private struct PageMenuLabelStyle: LabelStyle {
+    let large: Bool
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if large {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                configuration.icon
+                configuration.title
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            Label(configuration)
+        }
     }
 }
 

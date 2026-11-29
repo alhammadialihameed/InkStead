@@ -11,6 +11,7 @@ struct PenBoxView: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var pen: InkTool { model.tool.pen ?? model.lastPen }
     @Environment(\.colorScheme) private var scheme
@@ -79,67 +80,99 @@ struct PenBoxView: View {
         .padding(.vertical, Tokens.Spacing.s4)
     }
 
-    private var header: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
-            Group {
-                if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
+    /// The heading and the line under it beside the buttons; at the accessibility text sizes the buttons get a row
+    /// of their own on top and both texts wrap under it, whole (HIG: Typography, larger text).
+    @ViewBuilder private var header: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Spacer(minLength: 0)
+                    headerButtons
+                }
+                headerTitle
+                    .fixedSize(horizontal: false, vertical: true)
+                headerSubtitle
+                    .fixedSize(horizontal: false, vertical: true)
             }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-            // f12_fill: the highlighter says what it does.
-            Group {
-                if pen == .highlighter {
-                    Text(canvas: "Paints under the ink")
-                } else {
-                    Text("Tap to switch, hold to reorder")
-                }
-            }
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
-            Spacer()
-            // Deletes the chosen saved pen (flow 2, Pen settings A4).
-            if model.activePreset != nil {
-                InkTapArea {
-                    withInkAnimation(Tokens.Motion.select) { model.deleteActivePreset() }
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: 36, height: 36)
-                        // Tapped in 44 pt (HIG: Buttons), drawn as before.
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Delete this pen")
-                .accessibilityIdentifier("penBox.delete")
-            }
-            if !asPanel, sizeClass == .compact {
-                // The iPhone's sheet ends with Done, as a sheet does (HIG: Sheets; f12_fill_phone).
-                InkButton(CanvasL10n.tr("Done"), variant: .quiet) {
-                    model.showsPenBox = false
-                    dismiss()
-                }
-                .accessibilityIdentifier("penBox.done")
-            } else {
-                InkTapArea {
-                    model.showsPenBox = false
-                    // The panel is part of the editor; only the popover is presented.
-                    if !asPanel { dismiss() }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .frame(width: 36, height: 36)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Close")
+        } else {
+            HStack(spacing: Tokens.Spacing.s3) {
+                headerTitle
+                headerSubtitle
+                    .lineLimit(1)
+                Spacer()
+                headerButtons
             }
         }
     }
+
+    private var headerTitle: some View {
+        // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
+        Group {
+            if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
+        }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+    }
+
+    private var headerSubtitle: some View {
+        // f12_fill: the highlighter says what it does.
+        Group {
+            if pen == .highlighter {
+                Text(canvas: "Paints under the ink")
+            } else {
+                Text("Tap to switch, hold to reorder")
+            }
+        }
+            .font(.footnote)
+            .foregroundStyle(colors.onSurfaceMuted)
+    }
+
+    @ViewBuilder private var headerButtons: some View {
+        // Deletes the chosen saved pen (flow 2, Pen settings A4).
+        if model.activePreset != nil {
+            InkTapArea {
+                withInkAnimation(Tokens.Motion.select) { model.deleteActivePreset() }
+            } label: {
+                Image(systemName: "trash")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: 36, height: 36)
+                    // Tapped in 44 pt or more on screen (HIG: Buttons), drawn as before.
+                    .frame(width: Self.sheetHitTarget, height: Self.sheetHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Delete this pen")
+            .accessibilityIdentifier("penBox.delete")
+        }
+        if !asPanel, sizeClass == .compact {
+            // The iPhone's sheet ends with Done, as a sheet does (HIG: Sheets; f12_fill_phone).
+            InkButton(CanvasL10n.tr("Done"), variant: .quiet) {
+                model.showsPenBox = false
+                dismiss()
+            }
+            .accessibilityIdentifier("penBox.done")
+        } else {
+            InkTapArea {
+                model.showsPenBox = false
+                // The panel is part of the editor; only the popover is presented.
+                if !asPanel { dismiss() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("penBox.close")
+        }
+    }
+
+    /// A hit area that stays 44 pt on screen in the phone's sheet: at medium height iOS 26 draws the sheet at 386/402
+    /// of its size, so a 44 pt button measured 42.2 (EditorAccessibilityAuditUITests, b14b iPhone).
+    static let sheetHitTarget: CGFloat = 46
 
     private var presetsRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -193,8 +226,10 @@ struct PenBoxView: View {
             InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.name), focus: $nameFocused, labelHidden: true)
                 .font(.subheadline.weight(.semibold))
                 .submitLabel(.done)
-                // Room for a default name ("Black ballpoint") beside the clear button's hit area.
-                .frame(width: 196)
+                // Room for a default name ("Black ballpoint") beside the clear button's hit area; the whole width at
+                // the accessibility text sizes, where the kinds wrap under it.
+                .frame(width: typeSize.isAccessibilitySize ? nil : 196)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
             .onSubmit { model.renamePreset(preset.id, to: name) }
             .onChange(of: nameFocused) { _, focused in
                 if !focused { model.renamePreset(preset.id, to: name) }
@@ -206,37 +241,56 @@ struct PenBoxView: View {
         } else {
             Text(pen.name)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 .foregroundStyle(colors.onSurface)
-                .frame(width: 110, alignment: .leading)
+                .frame(width: typeSize.isAccessibilitySize ? nil : 110, alignment: .leading)
         }
     }
 
-    private var typeRow: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            nameField
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    ForEach(InkTool.allCases) { tool in
-                        let selected = tool == pen
-                        InkTapArea {
-                            model.selectTool(.pen(tool))
-                        } label: {
-                            Text(tool.name)
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
-                                .padding(.horizontal, Tokens.Spacing.s3)
-                                .padding(.vertical, 7)
-                                // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
-                                // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
-                                .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
-                                .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
-                                .frame(minHeight: Tokens.Size.hitTarget)
-                        }
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
+    /// The name beside the kinds in a row that scrolls; at the accessibility text sizes the name takes the whole width
+    /// and the kinds wrap under it, so no kind is cut off at the screen's edge.
+    @ViewBuilder private var typeRow: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                nameField
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Tokens.Spacing.s2)],
+                          alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    kindChips
                 }
             }
+        } else {
+            HStack(spacing: Tokens.Spacing.s2) {
+                nameField
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Tokens.Spacing.s2) { kindChips }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var kindChips: some View {
+        let large = typeSize.isAccessibilitySize
+        ForEach(InkTool.allCases) { tool in
+            let selected = tool == pen
+            InkTapArea {
+                model.selectTool(.pen(tool))
+            } label: {
+                Text(tool.name)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: large)
+                    .frame(maxWidth: large ? .infinity : nil)
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .padding(.vertical, 7)
+                    // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
+                    // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
+                    .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
+                    .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }
 

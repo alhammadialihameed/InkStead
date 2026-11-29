@@ -9,8 +9,15 @@ struct MoreToolsView: View {
     var onDone: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let columns = [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s2)]
+    /// Tiles of 76 or more; at the accessibility text sizes one tile a row, as a list, so each name has the width to
+    /// wrap between words (HIG: Typography, larger text).
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize
+            ? [GridItem(.flexible(), spacing: Tokens.Spacing.s2)]
+            : [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s2)]
+    }
 
     var body: some View {
         panel
@@ -103,6 +110,13 @@ struct MoreToolsView: View {
         .background(colors.surfaceRaised)
     }
 
+    /// The icon over the name in a tile; the icon before the name in a row at the accessibility text sizes.
+    private var tileLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+            : AnyLayout(VStackLayout(spacing: Tokens.Spacing.s1))
+    }
+
     private func mirrorTitle(_ kind: String) -> String {
         switch kind {
         case "vertical": CanvasL10n.tr("Mirror: left and right")
@@ -116,6 +130,8 @@ struct MoreToolsView: View {
             Text(verbatim: title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s2) {
                 content()
             }
@@ -129,7 +145,7 @@ struct MoreToolsView: View {
             action()
             onDone()
         } label: {
-            VStack(spacing: Tokens.Spacing.s1) {
+            tileLayout {
                 Group {
                     if let symbol {
                         Image(systemName: symbol).font(.system(size: 20))
@@ -140,9 +156,13 @@ struct MoreToolsView: View {
                 .frame(width: 28, height: 28)
                 Text(verbatim: title)
                     .font(.caption)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .center)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
             }
+            .padding(.horizontal, typeSize.isAccessibilitySize ? Tokens.Spacing.s3 : 0)
+            .padding(.vertical, typeSize.isAccessibilitySize ? Tokens.Spacing.s2 : 0)
             .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
             .frame(maxWidth: .infinity, minHeight: 68)
             .inkSelected(selected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),

@@ -15,6 +15,7 @@ struct NotebookSettingsSheet: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,7 +35,8 @@ struct NotebookSettingsSheet: View {
             }
         }
         .background(colors.surfaceRaised)
-        .presentationDetents([.medium, .large])
+        // At the accessibility text sizes full height only, as the editor's other phone sheets (CanvasEditorSheets).
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .onAppear { defaults = model.pageDefaults }
         .sheet(isPresented: $choosingPaper, onDismiss: { defaults = model.pageDefaults }) {
             TemplatePickerSheet(model: model, sheet: .defaults)
@@ -42,34 +44,60 @@ struct NotebookSettingsSheet: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
-            Text("Notebook settings")
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            // Every choice applies at once, so the sheet closes with Done, on the trailing side (e2-nbsettings).
-            InkTapArea {
-                dismiss()
-            } label: {
-                Text("Done")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.accent)
-                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+    /// The title between an empty slot and Done; at the accessibility text sizes Done gets a row of its own and the
+    /// title wraps under it, whole (HIG: Typography, larger text).
+    @ViewBuilder private var header: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                HStack {
+                    Spacer(minLength: 0)
+                    doneButton
+                }
+                heading
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .accessibilityIdentifier("notebookSettings.close")
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s2)
+        } else {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
+                heading
+                    .frame(maxWidth: .infinity)
+                doneButton
+            }
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .frame(minHeight: 64)
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .frame(minHeight: 64)
+    }
+
+    private var heading: some View {
+        Text("Notebook settings")
+            .font(.headline)
+            .foregroundStyle(colors.onSurface)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var doneButton: some View {
+        // Every choice applies at once, so the sheet closes with Done, on the trailing side (e2-nbsettings).
+        InkTapArea {
+            dismiss()
+        } label: {
+            Text("Done")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("notebookSettings.close")
     }
 
     private func groupTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(colors.onSurfaceMuted)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -120,6 +148,8 @@ struct NotebookSettingsSheet: View {
                 Text(title)
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurface)
+                    // Wraps at the larger text sizes instead of being cut off.
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: Tokens.Size.hitTarget)
