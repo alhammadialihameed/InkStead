@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import BuildProfile from 'BuildProfile';
 import { StudyReminder } from '../study/StudyReminder';
 import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
@@ -90,9 +91,13 @@ export default class EntryAbility extends UIAbility {
 
   /**
    * The device tests walk each flow in English and in Arabic (`--pb ui.language ar`, ohosTest GateSupport.ets): the
-   * same as choosing it in Settings › Language, and kept until set again.
+   * same as choosing it in Settings › Language, and kept until set again. Debug builds only: this ability is exported,
+   * and the choice is saved and synced, so in a release build another app could change it.
    */
   private testLanguage(want: Want): void {
+    if (!BuildProfile.DEBUG) {
+      return;
+    }
     const lang = want.parameters?.['ui.language'];
     if (lang !== 'system' && lang !== 'en' && lang !== 'nl' && lang !== 'ar') {
       return;
