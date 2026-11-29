@@ -115,4 +115,3 @@ the index lists them (`index/api.rs` `tags`).
   - merge without duplicates
   - one undo per note
   - the index count after the rename
-
