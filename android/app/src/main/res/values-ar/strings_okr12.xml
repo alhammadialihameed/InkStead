@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 12: Ink tools and live math (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="math_insert_result">إدراج النتيجة</string>
+    <string name="math_result_inserted">النتيجة على الصفحة كمربع نص.</string>
+</resources>
