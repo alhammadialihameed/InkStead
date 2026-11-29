@@ -169,6 +169,17 @@ private fun InksteadAppBody() {
             val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
             // M7: the study timer over every screen, and focus mode (LRN-09, LRN-10).
             LaunchedEffect(repository) { org.inkstead.app.study.StudyTimer.attach(context, repository) }
+            // AUD-25: questions asked during a recording whose transcript was made while the app was away.
+            LaunchedEffect(repository) {
+                org.inkstead.app.ai.PendingRecordingQuestions.init(context)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        org.inkstead.app.ai.PendingRecordingQuestions.flush(org.inkstead.app.ai.AiBridge.support?.service(repository.library)) { path ->
+                            runCatching { repository.library.item(path) }.isSuccess
+                        }
+                    }
+                }
+            }
             val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
             DisposableEffect(lifecycle) {
                 // Phases that ended while the app was away are settled when it comes back.
