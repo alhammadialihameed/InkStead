@@ -3,14 +3,15 @@
 package org.inkstead.app.a11y
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
@@ -161,11 +162,8 @@ class PlacesReadersLargeTextRtlTest {
 
         // Its views: in the bar beside the page (a tablet shows them as buttons), More on a phone.
         if (!steps.existsStarting("view-")) {
-            if (steps.exists("viewMode")) {
-                compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("viewMode")))[0].performClick()
-            } else {
-                compose.onNodeWithTag("noteMore").performClick()
-            }
+            // At large text the views are one bar button with a menu; its click action reaches it wherever the bar scrolled.
+            compose.onNodeWithTag(if (steps.exists("viewMode")) "viewMode" else "noteMore").performSemanticsAction(SemanticsActions.OnClick)
         }
         compose.waitOrSay("the note's views") { steps.existsStarting("view-") }
         problems += audit("a note's views")

@@ -228,6 +228,8 @@ class FlowsAccessibilityAuditTest {
         // Out of the notebook, to Study › Make cards › From a note.
         compose.onNodeWithTag("notebookBack").performClick()
         steps.openStudy()
+        // Study shows Make cards once there is a card.
+        steps.newCard()
         compose.waitForTag("studyMakeCards")
         compose.onNodeWithTag("studyMakeCards").performClick()
         runCatching { compose.waitUntil(5_000) { steps.exists("studyCardsFromNote") } }
