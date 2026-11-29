@@ -86,6 +86,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String)
     func canvasTextEditingEnded(_ id: String, cell: String?)
     func canvasTableAction(_ op: String, id: String, cell: String)
+    /// "Search the web" from a text box's menu (UI-28); the editor asks first.
+    func canvasSearchWeb(_ text: String)
     /// The font menu for the text box being typed (UI-27); `apply` shows the pick in the open box.
     func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void)
     func canvasEventTapped(_ event: PlannerEventChip)
@@ -139,6 +141,7 @@ protocol InkCanvasDelegate: AnyObject {
 }
 
 extension InkCanvasDelegate {
+    func canvasSearchWeb(_ text: String) {}
     func canvasPickFont(_ id: String, current: String, apply: @escaping @MainActor (String) -> Void) {}
     func canvasDoubleTap(at point: CGPoint) -> Bool { false }
     func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
@@ -4222,6 +4225,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             editor.onTableAction = { [weak self] op in
                 self?.delegate?.canvasTableAction(op, id: id, cell: cell)
             }
+        }
+        editor.onSearchWeb = { [weak self] text in
+            self?.delegate?.canvasSearchWeb(text)
         }
         if cell == nil {
             let id = object.id

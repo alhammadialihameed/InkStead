@@ -380,6 +380,8 @@ struct MarkdownEditorView: View {
             if phase == .active { fileGone = model.fileIsGone }
         }
         .onChange(of: store.revision) { _, _ in fileGone = model.fileIsGone }
+        // UI-28: Search the web from the text's menu asks first; Look Up and Translate are the system's own.
+        .selectionTools($model.selectionToolCall)
         .sheet(isPresented: $showsFont) {
             FontMenuSheet(library: model.library, current: model.noteFont ?? "system", preview: model.title) { font in
                 model.setProperty("font", yamlValue: NoteProperties.yaml(font))

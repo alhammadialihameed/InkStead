@@ -8,6 +8,8 @@ import UIKit
 final class TextBoxEditorView: UITextView, UITextViewDelegate {
     var onEdit: ((NSRange, String) -> Void)?
     var onEnd: (() -> Void)?
+    /// "Search the web" from the menu (UI-28): the editor asks first.
+    var onSearchWeb: (@MainActor (String) -> Void)?
     /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol;
     /// nextCell and previousCell from Tab and Shift-Tab.
     var onTableAction: ((String) -> Void)?
@@ -76,6 +78,14 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
 
     func textViewDidEndEditing(_ textView: UITextView) {
         onEnd?()
+    }
+
+    /// The system's menu keeps Look Up and Translate (with Replace, the text is the person's own); its web search is
+    /// ours, which asks first (UI-28).
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let onSearchWeb else { return nil }
+        let selected = ((textView.text ?? "") as NSString).substring(with: range)
+        return SelectionEditMenu.menu(suggestedActions, selected: selected, onSearchWeb: onSearchWeb)
     }
 
     /// Text boxes grow with their content (PAG-15: `h` below zero).
