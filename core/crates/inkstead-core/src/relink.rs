@@ -88,19 +88,11 @@ pub(crate) fn rewrite(
 /// Rewrites links after the items in `moved` (old item path to new item
 /// path) moved. `before` lists every note, notebook and file before the
 /// move. Returns the number of notes changed.
+///
+/// `incoming` false leaves the links in other notes as they were ("After a
+/// rename: Don't update", flow 3): only the notes that moved have their own
+/// relative links fixed, so they still point where they did.
 pub(crate) fn update_links(
-    lib: &Library,
-    before: &[String],
-    moved: &HashMap<String, String>,
-) -> Result<u32> {
-    update_links_from(lib, before, moved, true)
-}
-
-/// [`update_links`], where `incoming` false leaves the links in other notes
-/// as they were ("After a rename: Don't update", flow 3): only the notes that
-/// moved have their own relative links fixed, so they still point where they
-/// did.
-pub(crate) fn update_links_from(
     lib: &Library,
     before: &[String],
     moved: &HashMap<String, String>,

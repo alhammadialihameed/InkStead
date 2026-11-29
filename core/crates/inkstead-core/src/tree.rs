@@ -792,7 +792,7 @@ impl Library {
         self.cache.move_items(&old, target)?;
         self.cache.move_files(&old, target)?;
         self.follow_move(&old, target);
-        crate::relink::update_links_from(self, &before, &moved, incoming)?;
+        crate::relink::update_links(self, &before, &moved, incoming)?;
         self.index_refresh(&[old.as_str(), target]);
         self.rename_recents(&old, target);
         Ok(())

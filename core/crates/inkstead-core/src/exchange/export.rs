@@ -112,7 +112,7 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
 }
 
 /// Files of the zip being written, with their name in the archive.
-struct ZipOut<W: Write + io::Seek> {
+struct ZipOut<W: io::Write + io::Seek> {
     zip: zip::ZipWriter<W>,
     path: PathBuf,
 }
@@ -156,7 +156,7 @@ impl ZipOut<AgeOut> {
     }
 }
 
-impl<W: Write + io::Seek> ZipOut<W> {
+impl<W: io::Write + io::Seek> ZipOut<W> {
     fn options(size: u64) -> zip::write::SimpleFileOptions {
         zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
@@ -477,7 +477,7 @@ impl Library {
 
     fn zip_tree(
         &self,
-        zip: &mut ZipOut<impl Write + io::Seek>,
+        zip: &mut ZipOut<impl io::Write + io::Seek>,
         dir: &Path,
         prefix: &str,
         library_root: bool,
