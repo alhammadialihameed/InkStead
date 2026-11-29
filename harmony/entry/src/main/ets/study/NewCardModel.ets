@@ -224,10 +224,18 @@ export class NewCardModel {
   side(field: string): InkSide | undefined {
     if (this.face(field) === FACE_INK) {
       const written = writtenInk(this.ink(field).strokes);
-      return written.length === 0 ? undefined : { kind: 'written', selection: null, text: null, strokes: written };
+      if (written.length === 0) {
+        return undefined;
+      }
+      const side: InkSide = { kind: 'written', selection: null, text: null, strokes: written };
+      return side;
     }
     const words = (field === FIELD_BACK ? this.back : this.front).trim();
-    return words.length === 0 ? undefined : { kind: 'text', selection: null, text: words, strokes: null };
+    if (words.length === 0) {
+      return undefined;
+    }
+    const typed: InkSide = { kind: 'text', selection: null, text: words, strokes: null };
+    return typed;
   }
 
   /** Both sides hold something, and the type can be made here. */
