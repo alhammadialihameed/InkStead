@@ -72,12 +72,14 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     @MainActor
     private func reveal(_ item: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch
-        for _ in 0..<8 where !item.waitForExistence(timeout: 2) || !item.isHittable {
+        // At the largest size a row is about 536 pt and Lab notes' 10 items are 9 screens (b12 iPhone: 8 drags of a
+        // third of the screen ended at Lab 3 springs, The pendulum still below it in the lazy list): 20 drags of 0.6.
+        for _ in 0..<20 where !item.waitForExistence(timeout: 2) || !item.isHittable {
             // A press, then a drag without a fling: app.swipeUp() at the largest size could carry a row past the top
             // (b11f iPhone: "the pendulum note is not shown"). Back down when the row went above the middle.
             let up = !(item.exists && item.frame.maxY < window.frame.midY)
-            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.35))
-            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.7))
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.2))
+            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.2 : 0.8))
             from.press(forDuration: 0.1, thenDragTo: to)
         }
     }

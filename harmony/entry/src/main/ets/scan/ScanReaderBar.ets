@@ -13,6 +13,7 @@ import { canRecognize, recognitionLanguages, ScanOcr } from './ScanOcr';
 import { OcrState, SCAN_BAR_SAMPLE, scanBarAsks } from './ScanModel';
 import { recognizedMessage } from './ScanSave';
 import { InkButton, InkButtonVariant } from 'inkdesign';
+import { DocumentPrefs } from '../document/DocumentPrefs';
 
 /** Files whose "Recognize text?" bar was answered Not now, while the app runs. */
 const dismissed: Set<string> = new Set();
@@ -83,7 +84,9 @@ export struct ScanReaderBar {
       }
       const done = Number(appLibrary(getContext(this)).ocrProgress(this.docPath, s.pageCount, []).done);
       this.onScanLike(own === 0);
-      this.offer = scanBarAsks(sample, own, done, dismissed.has(this.docPath));
+      // Settings › PDF and ePub › Offer to recognize text in scans turns the question off.
+      this.offer = DocumentPrefs.load(getContext(this)).offerOcr &&
+        scanBarAsks(sample, own, done, dismissed.has(this.docPath));
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'scan bar: check failed');
     }

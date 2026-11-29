@@ -883,7 +883,7 @@ mod tests {
     /// `tools/models/pack-math-model.sh` makes, or a folder with
     /// `encoder_model.onnx`, `decoder_model.onnx` and `tokenizer.json`.
     #[test]
-    #[ignore]
+    #[ignore = "needs the math model (INKSTEAD_TEST_MATH_MODEL)"]
     fn real_model_reads_handwriting() {
         let dir = PathBuf::from(std::env::var("INKSTEAD_TEST_MATH_MODEL").unwrap());
         let t = std::time::Instant::now();

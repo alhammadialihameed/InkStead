@@ -80,6 +80,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { DocumentPrefs } from './DocumentPrefs';
 import {
   InkButton,
   InkButtonVariant,
@@ -94,6 +95,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { COLOR_BLIND_KEY, highlightShape } from './HighlightShapes';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -176,6 +178,9 @@ export struct PdfReader {
 
   // Panels
   @State sidebarOpen: boolean = false;
+  @StorageProp(COLOR_BLIND_KEY) colorBlind: boolean = false;
+  /** Settings › PDF and ePub on this device. */
+  private docPrefs: DocumentPrefs = new DocumentPrefs();
   @State sidebarSheet: boolean = false;
   @State searchOpen: boolean = false;
   @State query: string = '';
@@ -253,6 +258,9 @@ export struct PdfReader {
 
   aboutToAppear(): void {
     this.view.viewMoved = () => this.viewMoved();
+    // Settings › PDF and ePub: the pages beside the PDF when it opens, where there is room for them.
+    this.docPrefs = DocumentPrefs.load(getContext(this));
+    this.sidebarOpen = this.docPrefs.showPages && this.usesPanel();
     try {
       const s = PdfSession.open(getContext(this), this.docPath);
       s.onError = (message: string) => this.toast(message);
@@ -357,6 +365,9 @@ export struct PdfReader {
               eraserRadius: this.eraserRadius,
               version: this.version,
               showFields: this.showFields,
+              twoFingerTap: this.docPrefs.twoFingerTap,
+              pageTurn: this.docPrefs.pageTurn,
+              onTogglePages: () => this.toggleSidebar(),
               onPageChanged: (p: number) => this.pageChanged(p),
               onSelection: (sel: TextSelection | undefined, p: number, x: number, y: number) =>
               this.selectionChanged(sel, p, x, y),
@@ -1375,8 +1386,11 @@ export struct PdfReader {
           .fill(arkColor(color))
           .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
           .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
+          // Colors for color blindness: a shape on the swatch too.
+          .overlay(highlightShape(i, this.colorBlind))
           .onClick(() => pick(color))
           .accessibilityText($r('app.string.doc_highlight_color', i + 1))
+          .id(`highlight-${i}`)
       }, (color: string) => color)
     }
   }
