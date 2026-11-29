@@ -338,6 +338,8 @@ struct MarkdownEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
+        // UI-28: Search the web from the text's menu asks first; Look Up and Translate are the system's own.
+        .selectionTools($model.selectionToolCall)
         .sheet(isPresented: $showsFont) {
             FontMenuSheet(library: model.library, current: model.noteFont ?? "system", preview: model.title) { font in
                 model.setProperty("font", yamlValue: NoteProperties.yaml(font))
