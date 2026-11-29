@@ -81,11 +81,16 @@ final class ReviewModel {
         let deck = request.deck
         let extra = extraNew
         let only = request.only
+        // A card mark's Review now (flow 6): a card not due yet comes once, at the start.
+        let ahead = request.reviewAhead && done == 0
         let now = Date().studyMs
         let loaded = await Task.detached { () -> (StudyQueueInfo, [RatingPreviewInfo], CardStateEntry?) in
             var q = (try? study.studyQueue(deck: deck, extraNew: extra, nowMs: now)) ?? StudyQueueInfo()
             // Tape A3: only the cards the tape just made.
             if let only { q.cards = OnlyMade.filter(q.cards, only) }
+            if let only, ahead, q.cards.isEmpty {
+                q.cards = OnlyMade.filter((try? study.studyPractice(deck: "", count: 100_000, nowMs: now)) ?? [], only)
+            }
             guard let first = q.cards.first else { return (q, [], nil) }
             let p = (try? study.studyPreview(card: first.id, nowMs: now)) ?? []
             let s = try? study.studyCardState(card: first.id, nowMs: now)

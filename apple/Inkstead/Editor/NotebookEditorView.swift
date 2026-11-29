@@ -561,6 +561,8 @@ struct NotebookEditorView: View {
                     .transition(.inkFade)
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
+            // Flow 6: a card mark's popover and the tape's Color and pattern…, from their spot on the page.
+            KeptCanvasPopoverAnchor(model: model)
             // M9: the toolbar docked at the top or on a side.
             if !model.isReadOnly, model.strokeReplay == nil, placement != .floating {
                 ToolTray(model: model, placement: placement)

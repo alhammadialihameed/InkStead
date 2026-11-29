@@ -360,6 +360,7 @@ extension NotebookEditorModel {
     /// that puts the icons on the page after reading them is on the main actor too (in Swift 5 mode a
     /// plain `Task` in a nonisolated method runs on the global executor, and the page view is UIKit).
     func refreshPageCards() {
+        hookKeptCanvas()
         guard let study = library.study, let page = currentPage else { return }
         let notebook = notebookID
         let pageID = page.id

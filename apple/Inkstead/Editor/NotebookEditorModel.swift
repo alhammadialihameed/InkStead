@@ -223,9 +223,11 @@ final class NotebookEditorModel {
     var madeHere: [MadeHereCard] = []
     /// What the page's tape last became, for "Study them now" (Tape A3).
     var tapeMade: MadeCardInfo?
-    /// A session of just the cards the tape made.
+    /// A session of just the cards the tape made, or of a card mark's card (flow 6 Review now).
     var tapeSession: StudySessionRequest?
     var pageCardMarks: [PageCardMarkEntry] = []
+    /// A card mark's popover or the tape's color and pattern, at its spot on the page (flow 6, KeptCanvasFlow6.swift).
+    var keptCanvasPopover: KeptCanvasPopover?
     var tapeStrips = 0
     /// "Lasso picks cards" (flow 6, Make A1): each lasso opens the card panel.
     var lassoPicksCards = false

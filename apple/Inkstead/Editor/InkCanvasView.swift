@@ -1782,6 +1782,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// anew each time and kept by nothing reads as empty.
     private var answerAXElements: [Int: TapeElement] = [:]
     private var tapeAXElements: [String: TapeElement] = [:]
+    private var cardMarkAXElements: [Int: TapeElement] = [:]
     private var rulerSettle: DispatchWorkItem?
 
     /// Tells VoiceOver the page's layout changed. Tests count the calls.
@@ -1813,7 +1814,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
             // The text box or table cell being edited is reachable too.
             let editing: [Any] = textEditor.map { [$0] } ?? []
-            return [summaryElement] + rulerElement() + tapeElements() + liveMathElements() + editing + objectElements(rtl: rtl)
+            return [summaryElement] + rulerElement() + tapeElements() + cardMarkElements() + liveMathElements() + editing + objectElements(rtl: rtl)
         }
         set {}
     }
@@ -1868,6 +1869,54 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             element.onActivate = { [weak self, weak element] in
                 self?.toggleTape(stroke.id)
                 element?.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
+            }
+            element.accessibilityCustomActions = tapeActions(stroke.id, box: stroke.bbox)
+            return element
+        }
+    }
+
+    /// The strip's long press menu for VoiceOver (flow 6 `tape-menu`): the page's strips at once, and the tape's
+    /// color and pattern.
+    private func tapeActions(_ id: String, box: CGRect) -> [UIAccessibilityCustomAction] {
+        var actions = [
+            UIAccessibilityCustomAction(name: KeptStudyL10n.tr("Cover all on this page")) { [weak self] _ in
+                self?.setAllTape(open: false)
+                return true
+            },
+            UIAccessibilityCustomAction(name: KeptStudyL10n.tr("Peel all on this page")) { [weak self] _ in
+                self?.setAllTape(open: true)
+                return true
+            },
+        ]
+        if onTapeStyle != nil {
+            actions.append(UIAccessibilityCustomAction(name: KeptStudyL10n.tr("Color and pattern…")) { [weak self] _ in
+                self?.onTapeStyle?(id, box)
+                return true
+            })
+        }
+        return actions
+    }
+
+    /// Each card mark as a button (flow 6 `card-mark`): "Flashcard", and activating it opens what a tap opens.
+    func cardMarkElements() -> [Any] {
+        guard onCardMarkTapped != nil else {
+            cardMarkAXElements = [:]
+            return []
+        }
+        let kept = cardMarkAXElements
+        cardMarkAXElements = [:]
+        return cardMarkBoxes.indices.map { index in
+            let element = kept[index] ?? TapeElement(accessibilityContainer: self)
+            cardMarkAXElements[index] = element
+            element.accessibilityIdentifier = "page.cardMark"
+            element.accessibilityLabel = KeptStudyL10n.tr("Flashcard")
+            element.accessibilityTraits = .button
+            // 44 pt, around the small icon.
+            let icon = Self.cardMarkIcon(for: cardMarkBoxes[index]).offsetBy(dx: -origin.x, dy: -origin.y)
+            element.accessibilityFrameInContainerSpace = icon.insetBy(dx: (icon.width - 44) / 2, dy: (icon.height - 44) / 2)
+            element.onActivate = { [weak self] in
+                guard let self, self.cardMarkBoxes.indices.contains(index) else { return }
+                self.onCardMarkTapped?(index, Self.cardMarkIcon(for: self.cardMarkBoxes[index]))
             }
             return element
         }
@@ -2273,6 +2322,53 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     var onTapeChanged: ((Int) -> Void)?
 
     var openTapeCount: Int { renderContext.openTape.count }
+
+    /// "Color and pattern…" in a strip's long press menu (flow 6 `tape-menu`): the strip's id and box in page points.
+    var onTapeStyle: ((String, CGRect) -> Void)?
+
+    /// A tap on a card mark (flow 6 `card-mark`): its index in the boxes of `setCardMarks` and the mark in page points.
+    var onCardMarkTapped: ((Int, CGRect) -> Void)?
+
+    /// The card marks' boxes as `setCardMarks` last drew them.
+    private(set) var cardMarkBoxes: [CGRect] = []
+
+    /// The small pair of cards drawn for `box`, in page points.
+    static func cardMarkIcon(for box: CGRect) -> CGRect {
+        CGRect(x: box.maxX + 1, y: box.minY - 10, width: 17, height: 13)
+    }
+
+    /// The card mark under `point`, in a target of at least 44 pt on screen.
+    private func cardMarkIndex(at point: CGPoint) -> Int? {
+        guard onCardMarkTapped != nil else { return nil }
+        let reach = max(0, (44 / max(zoom, 0.25) - 13) / 2)
+        return cardMarkBoxes.indices.last { Self.cardMarkIcon(for: cardMarkBoxes[$0]).insetBy(dx: -reach, dy: -reach).contains(point) }
+    }
+
+    /// The long press menu of one tape strip (flow 6 `tape-menu`, `tape-peeled-menu`): Peel or Cover, the same for
+    /// every strip on the page, and the tape's color and pattern.
+    private func tapeMenu(_ id: String) -> UIMenu {
+        let open = renderContext.openTape.contains(id)
+        let one = UIAction(title: KeptStudyL10n.tr(open ? "Cover" : "Peel"), image: UIImage(systemName: open ? "rectangle.fill" : "rectangle.dashed"),
+                           identifier: UIAction.Identifier(open ? "page.tape.cover" : "page.tape.peel")) { [weak self] _ in
+            self?.toggleTape(id)
+        }
+        let all = UIAction(title: KeptStudyL10n.tr(open ? "Cover all on this page" : "Peel all on this page"),
+                           image: UIImage(systemName: open ? "rectangle.stack.fill" : "rectangle.stack"),
+                           identifier: UIAction.Identifier(open ? "page.tape.coverAll" : "page.tape.peelAll")) { [weak self] _ in
+            self?.setAllTape(open: !open)
+        }
+        var children: [UIMenuElement] = [one, all]
+        if onTapeStyle != nil, let box = strokes[id]?.bbox {
+            children.append(UIAction(title: KeptStudyL10n.tr("Color and pattern…"), image: UIImage(systemName: "paintpalette"),
+                                     identifier: UIAction.Identifier("page.tape.style")) { [weak self] _ in
+                self?.onTapeStyle?(id, box)
+            })
+        }
+        return UIMenu(children: children)
+    }
+
+    /// The prefix of the edit menu's configuration id that makes it a strip's menu.
+    private static let tapeMenuPrefix = "tape:"
 
     /// Calendar events as chips in their day slots (PAG-22): drawn, never stored.
     private func drawEvents() {
@@ -3141,6 +3237,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             toggleTape(tape)
             return true
         }
+        // A card mark says which deck, when the card is due, with Review now (flow 6 `card-mark`).
+        if let index = cardMarkIndex(at: point) {
+            onCardMarkTapped?(index, Self.cardMarkIcon(for: cardMarkBoxes[index]))
+            return true
+        }
         if let answer = liveMathLayer.answer(at: point) {
             // Live math: the answer card or the error card (AUD-21).
             delegate.canvasLiveMathTapped(answer.line, rect: answer.rect)
@@ -3721,6 +3822,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let hit = objectHit(at: point)
         if !selection.isEmpty, selectionBounds.applying(selectionTransform).contains(point) {
             showEditMenu(at: point)
+        } else if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape && !hiddenIDs.contains($0) }) {
+            // A strip lies over what it hides: its own menu (flow 6 `tape-menu`), the strip stays as it is.
+            clearSelection(notify: true)
+            showEditMenu(at: point, identifier: Self.tapeMenuPrefix + tape)
         } else if let object = hit.objects.last {
             select(InkSelection(objects: [object]))
             showEditMenu(at: point)
@@ -4175,15 +4280,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // MARK: Edit menu
 
-    private func showEditMenu(at point: CGPoint) {
+    private func showEditMenu(at point: CGPoint, identifier: String? = nil) {
         let viewPoint = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
-        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: viewPoint))
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: identifier as NSString?, sourcePoint: viewPoint))
     }
 
     func editMenuInteraction(
         _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
     ) -> UIMenu? {
         guard let delegate else { return nil }
+        if let id = configuration.identifier as? String, id.hasPrefix(Self.tapeMenuPrefix) {
+            return tapeMenu(String(id.dropFirst(Self.tapeMenuPrefix.count)))
+        }
         let point = pagePoint(fromView: configuration.sourcePoint)
         let locked = selectionIsLocked
         var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
@@ -4352,6 +4460,7 @@ extension InkPageView {
     /// Draws a small pair of cards at the top trailing corner of each box.
     func setCardMarks(_ boxes: [CGRect]) {
         assert(Thread.isMainThread, "the card icons change the page view, which is UIKit")
+        cardMarkBoxes = boxes
         guard !boxes.isEmpty else {
             cardMarksLayer.path = nil
             return

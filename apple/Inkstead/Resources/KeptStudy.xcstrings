@@ -24,6 +24,78 @@
         }
       }
     },
+    "Color and pattern" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color and pattern"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleur en patroon"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللون والنقش"
+          }
+        }
+      }
+    },
+    "Color and pattern…" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color and pattern…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleur en patroon…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللون والنقش…"
+          }
+        }
+      }
+    },
+    "Cover" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedekken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غطِّ"
+          }
+        }
+      }
+    },
     "Cover all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43,6 +115,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تغطية الكل"
+          }
+        }
+      }
+    },
+    "Cover all on this page" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover all on this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles op deze pagina bedekken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غطِّ الكل في هذه الصفحة"
           }
         }
       }
@@ -93,6 +189,102 @@
         }
       }
     },
+    "Due %@." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aan de beurt %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستحقة %@."
+          }
+        }
+      }
+    },
+    "Due now." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due now."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu aan de beurt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستحقة الآن."
+          }
+        }
+      }
+    },
+    "Flashcard" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcard"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcard"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بطاقة"
+          }
+        }
+      }
+    },
+    "Flashcard in %@" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcard in %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flashcard in %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بطاقة في %@"
+          }
+        }
+      }
+    },
     "Focus %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -112,6 +304,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تركيز %@"
+          }
+        }
+      }
+    },
+    "For the next strips you draw." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the next strips you draw."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor de volgende stroken die je tekent."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للشرائط التالية التي ترسمها."
           }
         }
       }
@@ -300,6 +516,54 @@
         }
       }
     },
+    "New, not studied yet." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New, not studied yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw, nog niet geleerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جديدة، لم تُدرس بعد."
+          }
+        }
+      }
+    },
+    "Not studied yet." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not studied yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niet geleerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُدرس بعد."
+          }
+        }
+      }
+    },
     "Order" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -342,6 +606,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الترتيب والتقييم"
+          }
+        }
+      }
+    },
+    "Peel" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lostrekken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انزع"
+          }
+        }
+      }
+    },
+    "Peel all on this page" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peel all on this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles op deze pagina lostrekken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انزع الكل في هذه الصفحة"
           }
         }
       }
@@ -438,6 +750,78 @@
         }
       }
     },
+    "Review now" : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu herhalen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "راجِع الآن"
+          }
+        }
+      }
+    },
+    "Reviewed %lld times." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed %lld times."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld keer herhaald."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رُوجعت %lld مرات."
+          }
+        }
+      }
+    },
+    "Reviewed once." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed once."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eén keer herhaald."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رُوجعت مرة واحدة."
+          }
+        }
+      }
+    },
     "Reviews first" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -503,6 +887,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ساعة إيقاف"
+          }
+        }
+      }
+    },
+    "Suspended." : {
+      "comment" : "Provisional nl and ar (owner-kept rows, flow 6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suspended."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gepauzeerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معلّقة."
           }
         }
       }

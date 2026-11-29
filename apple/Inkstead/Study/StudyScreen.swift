@@ -107,6 +107,8 @@ struct StudySessionRequest: Identifiable, Hashable {
     var practice = false
     /// Only the cards one call just made, rated as usual (tape's "Study them now").
     var only: MadeCardInfo?
+    /// With `only`: the card even before it is due, rated as usual (a card mark's Review now, flow 6).
+    var reviewAhead = false
     var id: String { deck + (practice ? "#practice" : "") + (only.map { "#only:" + $0.deckFile + "#" + $0.block } ?? "") }
 }
 
