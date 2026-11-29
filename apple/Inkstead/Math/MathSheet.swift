@@ -135,13 +135,12 @@ struct MathSheet: View {
 
     private var formulaSection: some View {
         Section {
-            TextField(MathL10n.tr("Type a formula or LaTeX"), text: $formula, axis: .vertical)
+            InkTextField(Text(verbatim: MathL10n.tr("Type a formula or LaTeX")), text: $formula,
+                         prompt: Text(verbatim: MathL10n.tr("Type a formula or LaTeX")), kind: .multiline,
+                         leftToRight: true, focus: $fieldFocused, labelHidden: true)
                 .font(.body.monospaced())
-                .lineLimit(1...4)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-                .environment(\.layoutDirection, .leftToRight)
-                .focused($fieldFocused)
                 .accessibilityIdentifier("math.formula")
             symbolKeys
             if let preview {

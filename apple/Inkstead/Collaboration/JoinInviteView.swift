@@ -51,7 +51,7 @@ struct JoinInviteView: View {
                     }
                 } else {
                     Section {
-                        TextField(CLB.tr("Invite link"), text: $link, axis: .vertical)
+                        InkTextField(Text(verbatim: CLB.tr("Invite link")), text: $link, kind: .multiline, leftToRight: true)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .font(.footnote.monospaced())
@@ -70,16 +70,23 @@ struct JoinInviteView: View {
                         }
                     }
                     Section {
-                        TextField(CLB.tr("Your name"), text: $name)
+                        InkTextField(Text(verbatim: CLB.tr("Your name")), text: $name)
                             .textContentType(.name)
                             .accessibilityIdentifier("collab.joinName")
                     } footer: {
                         Text(CLB.tr("The others see this name. The library is added next to your own; nothing of yours is shared."))
                     }
                     Section {
-                        Button(CLB.tr("Ask to join")) { start() }
-                            .disabled(!linkLooksRight || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                            .accessibilityIdentifier("collab.askToJoin")
+                        // A row button: off, drawn in the disabled color, never faded.
+                        let canAsk = linkLooksRight && !name.trimmingCharacters(in: .whitespaces).isEmpty
+                        InkTapArea(inList: true) { start() } label: {
+                            Text(verbatim: CLB.tr("Ask to join"))
+                                .foregroundStyle(canAsk ? colors.accent : colors.onSurfaceDisabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .disabled(!canAsk)
+                        .accessibilityIdentifier("collab.askToJoin")
                     }
                 }
             }
@@ -87,18 +94,19 @@ struct JoinInviteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("Cancel")) {
+                    InkBarButton(L10n.tr("Cancel")) {
                         waiting?.cancel()
                         pending?.cancel()
                         dismiss()
                     }
                 }
             }
-            .alert(CLB.tr("Joining did not work"), isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button(L10n.tr("OK"), role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
+            .inkAlert(
+                Text(verbatim: CLB.tr("Joining did not work")),
+                isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } }),
+                message: Text(verbatim: errorText ?? ""),
+                actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+            )
         }
         .interactiveDismissDisabled(pending != nil)
     }
@@ -138,6 +146,7 @@ struct JoinInviteView: View {
 struct LibrariesView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
 
     var body: some View {
         NavigationStack {
@@ -166,19 +175,18 @@ struct LibrariesView: View {
                             .accessibilityIdentifier("collab.library.\(ref.name)")
                             // A mount of it in My library, while that is the open one.
                             if store.isOwnLibraryOpen {
-                                Button(CLB.tr("Show in My library")) { store.mountInOwnLibrary(ref) }
-                                    .buttonStyle(.borderless)
-                                    .font(.subheadline)
+                                InkButton(CLB.tr("Show in My library"), variant: .quiet) { store.mountInOwnLibrary(ref) }
                                     .accessibilityIdentifier("collab.mountLibrary")
                             }
                         }
                     }
                 }
                 Section {
-                    Button {
+                    InkTapArea(inList: true) {
                         store.collabSheet = .join(link: nil)
                     } label: {
                         Label(CLB.tr("Join with a link…"), systemImage: "link")
+                            .foregroundStyle(colors.accent)
                     }
                     .accessibilityIdentifier("collab.joinWithLink")
                 }
@@ -187,7 +195,7 @@ struct LibrariesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.tr("Done")) { dismiss() }
+                    InkBarButton(L10n.tr("Done")) { dismiss() }
                 }
             }
             .onAppear { store.refreshCollab() }
@@ -195,7 +203,7 @@ struct LibrariesView: View {
     }
 
     private func row(title: String, systemImage: String, isOpen: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(inList: true, action: action) {
             HStack {
                 Label(title, systemImage: systemImage)
                 Spacer()
@@ -215,6 +223,7 @@ struct ShareItemView: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
     @State private var name = ""
     @State private var busy = false
     @State private var errorText: String?
@@ -226,23 +235,30 @@ struct ShareItemView: View {
                     Text(CLB.tr("\(entry.name) becomes a library of its own that you can invite people to. It moves out of your library; the trash keeps the copy from before."))
                 }
                 Section {
-                    TextField(CLB.tr("Your name"), text: $name)
+                    InkTextField(Text(verbatim: CLB.tr("Your name")), text: $name)
                         .textContentType(.name)
                         .accessibilityIdentifier("collab.shareName")
                 } footer: {
                     Text(CLB.tr("Others in the shared library see this name."))
                 }
                 Section {
-                    Button {
+                    // A row button: off, drawn in the disabled color, never faded.
+                    let canShare = !busy && !name.trimmingCharacters(in: .whitespaces).isEmpty
+                    InkTapArea(inList: true) {
                         share()
                     } label: {
-                        if busy {
-                            ProgressView()
-                        } else {
-                            Text(CLB.tr("Share"))
+                        Group {
+                            if busy {
+                                ProgressView()
+                            } else {
+                                Text(CLB.tr("Share"))
+                                    .foregroundStyle(canShare ? colors.accent : colors.onSurfaceDisabled)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!canShare)
                     .accessibilityIdentifier("collab.shareItem")
                 }
             }
@@ -250,15 +266,16 @@ struct ShareItemView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(L10n.tr("Cancel")) { dismiss() }
                         .disabled(busy)
                 }
             }
-            .alert(CLB.tr("Sharing did not work"), isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button(L10n.tr("OK"), role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
+            .inkAlert(
+                Text(verbatim: CLB.tr("Sharing did not work")),
+                isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } }),
+                message: Text(verbatim: errorText ?? ""),
+                actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+            )
             .onAppear { name = store.backend?.displayName() ?? SyncIdentity.deviceName }
         }
     }

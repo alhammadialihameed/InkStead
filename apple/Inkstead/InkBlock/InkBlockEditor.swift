@@ -311,24 +311,24 @@ struct InkBlockContent: View {
                 model.fingerDraws.toggle()
             }
             .accessibilityIdentifier("inkBlock.finger")
-            toolButton("arrow.uturn.backward", CanvasL10n.tr("Undo"), active: false, action: model.undo)
-                .disabled(!model.canUndo)
-            toolButton("arrow.uturn.forward", CanvasL10n.tr("Redo"), active: false, action: model.redo)
-                .disabled(!model.canRedo)
+            toolButton("arrow.uturn.backward", CanvasL10n.tr("Undo"), active: false, enabled: model.canUndo, action: model.undo)
+            toolButton("arrow.uturn.forward", CanvasL10n.tr("Redo"), active: false, enabled: model.canRedo, action: model.redo)
         }
-        .background(Capsule().fill(colors.surfaceRaised.opacity(0.92)))
+        .background(Capsule().fill(colors.surfaceRaised))
         .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
     }
 
-    private func toolButton(_ symbol: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    /// - Parameter enabled: off, the tool is drawn in the disabled color, never faded.
+    private func toolButton(_ symbol: String, _ label: String, active: Bool, enabled: Bool = true,
+                            action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(active ? colors.accent : colors.onSurface)
+                .foregroundStyle(enabled ? (active ? colors.accent : colors.onSurface) : colors.onSurfaceDisabled)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -336,7 +336,7 @@ struct InkBlockContent: View {
     /// The resize handle (MD-18): drag down for more room, up for less.
     private var handle: some View {
         Capsule()
-            .fill(colors.onSurfaceMuted.opacity(0.5))
+            .fill(colors.outlineStrong)
             .frame(width: 40, height: 5)
             .frame(maxWidth: .infinity)
             .frame(height: 24)
