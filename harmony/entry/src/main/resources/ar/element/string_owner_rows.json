@@ -71,6 +71,46 @@
     {
       "name": "okr_sunset_line",
       "value": "اليوم من %1$s إلى %2$s، بتقدير من منطقتك الزمنية. لا يسأل Inkstead عن مكانك."
+    },
+    {
+      "name": "okr_data_title",
+      "value": "ما الذي يغادر هذا الجهاز"
+    },
+    {
+      "name": "okr_data_intro",
+      "value": "لا يحتوي Inkstead على تحليلات ولا تتبّع. هذا كل ما يمكن أن يغادر هذا الجهاز، ومتى."
+    },
+    {
+      "name": "okr_data_sync",
+      "value": "المزامنة"
+    },
+    {
+      "name": "okr_data_sync_detail",
+      "value": "أجزاء مشفّرة، فقط إلى الطريقة التي اخترتها"
+    },
+    {
+      "name": "okr_data_ai",
+      "value": "الذكاء الاصطناعي"
+    },
+    {
+      "name": "okr_data_ai_detail",
+      "value": "بمفتاحك الخاص: فقط النص الذي تسأل عنه"
+    },
+    {
+      "name": "okr_data_crash",
+      "value": "تقارير الأعطال"
+    },
+    {
+      "name": "okr_data_crash_detail",
+      "value": "فقط عندما ترسل تقريرًا"
+    },
+    {
+      "name": "okr_data_speech",
+      "value": "الكلام"
+    },
+    {
+      "name": "okr_data_speech_detail",
+      "value": "أبدًا: تُنشأ النصوص المكتوبة على هذا الجهاز"
     }
   ]
 }

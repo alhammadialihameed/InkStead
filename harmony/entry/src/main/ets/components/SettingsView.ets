@@ -242,6 +242,8 @@ export struct SettingsView {
   @State penTestSheet: boolean = false;
   @State shortcutsSheet: boolean = false;
   @State licensesSheet: boolean = false;
+  /** Privacy › What leaves this device (PLT-13). */
+  @State dataSheet: boolean = false;
   @State lockPreview: boolean = false;
   /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
   @State assistantShows: boolean = true;
@@ -434,7 +436,75 @@ export struct SettingsView {
         this.licensesSheet = false;
       }
     }))
+    .bindSheet($$this.dataSheet, this.dataContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.okr_data_title') },
+      onDisappear: () => {
+        this.dataSheet = false;
+      }
+    }))
     .bindContentCover($$this.lockPreview, this.lockPreviewContent(), { modalTransition: ModalTransition.ALPHA })
+  }
+
+  /**
+   * Privacy › What leaves this device (PLT-13): everything that can leave, per feature, and when; each opens its own
+   * settings. Speech never leaves: transcripts are made on this device.
+   */
+  @Builder
+  dataContent() {
+    Column() {
+      Text($r('app.string.okr_data_intro'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s3))
+      Column() {
+        this.dataRow($r('app.string.okr_data_sync'), $r('app.string.okr_data_sync_detail'), 'privacyData-sync', 'sync', '')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_ai'), $r('app.string.okr_data_ai_detail'), 'privacyData-ai', 'audio', 'speechAi')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_crash'), $r('app.string.okr_data_crash_detail'), 'privacyData-crash', 'privacy',
+          'crash')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_speech'), $r('app.string.okr_data_speech_detail'), 'privacyData-speech', '', '')
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s4))
+  }
+
+  /** One feature: what leaves and when; opens its settings (group, then the part) when it has any. */
+  @Builder
+  dataRow(title: Resource, detail: Resource, id: string, group: string, part: string) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Text(title).fontSize(TypeSize.body).fontWeight(FontWeights.callout).fontColor(this.c().onSurface)
+        Text(detail).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (group.length > 0) {
+        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .accessibilityGroup(true)
+    .onClick(() => {
+      if (group.length === 0) {
+        return;
+      }
+      this.dataSheet = false;
+      this.page = group;
+      if (part.length > 0) {
+        setTimeout(() => this.scrollToGroup(part), 80);
+      }
+    })
+    .id(id)
   }
 
   @Builder
@@ -1504,6 +1574,11 @@ export struct SettingsView {
       .constraintSize({ minHeight: Size.hitTarget })
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .accessibilityGroup(true)
+      Divider().color(this.c().outline)
+      // PLT-13: what can leave this device, per feature, and when.
+      this.valueLinkRow($r('app.string.okr_data_title'), '', 'privacyData', () => {
+        this.dataSheet = true;
+      })
     }
     .width('100%')
     .borderRadius(Radius.l)

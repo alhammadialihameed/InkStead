@@ -71,6 +71,46 @@
     {
       "name": "okr_sunset_line",
       "value": "Today %1$s to %2$s, estimated from your time zone. Inkstead doesn't ask where you are."
+    },
+    {
+      "name": "okr_data_title",
+      "value": "What leaves this device"
+    },
+    {
+      "name": "okr_data_intro",
+      "value": "Inkstead has no analytics and no tracking. This is everything that can leave this device, and when."
+    },
+    {
+      "name": "okr_data_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "okr_data_sync_detail",
+      "value": "Encrypted pieces, only to the way you chose"
+    },
+    {
+      "name": "okr_data_ai",
+      "value": "AI"
+    },
+    {
+      "name": "okr_data_ai_detail",
+      "value": "With your own key: only the text you ask about"
+    },
+    {
+      "name": "okr_data_crash",
+      "value": "Crash reports"
+    },
+    {
+      "name": "okr_data_crash_detail",
+      "value": "Only when you send one"
+    },
+    {
+      "name": "okr_data_speech",
+      "value": "Speech"
+    },
+    {
+      "name": "okr_data_speech_detail",
+      "value": "Never: transcripts are made on this device"
     }
   ]
 }
