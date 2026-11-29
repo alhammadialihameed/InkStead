@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 3: Markdown (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="md_insert_embed">تضمين ملاحظة أو ملف</string>
+    <string name="md_embed_find">ابحث عن ملاحظة أو ملف</string>
+    <string name="md_callout_foldable">قابل للطي</string>
+    <string name="md_tpl_daily">ملاحظة يومية</string>
+    <string name="md_tpl_daily_body"># {{date:dddd D MMMM YYYY}}\n\n## اليوم\n- [ ] {{cursor}}\n\n## ملاحظات\n\n## غدًا\n- [ ]</string>
+    <string name="md_tpl_cornell">ملاحظات المحاضرة (كورنيل)</string>
+    <string name="md_tpl_cornell_body"># {{title}}\n{{date}} · {{prompt:المقرر}}\n\n| إشارات | ملاحظات |\n|---|---|\n|  | {{cursor}} |\n\n## الخلاصة</string>
+    <string name="md_tpl_meeting">اجتماع</string>
+    <string name="md_tpl_meeting_body"># {{title}}\n{{date}} {{time}}\n\n**مع:** {{prompt:من الحاضرون؟}}\n\n## جدول الأعمال\n-\n\n## ملاحظات\n{{cursor}}\n\n## المهام\n- [ ]</string>
+    <string name="md_tpl_book">ملاحظات كتاب</string>
+    <string name="md_tpl_book_body"># {{title}}\n**المؤلف:** {{prompt:المؤلف}}\n**البدء:** {{date}}\n\n## الخلاصة\n{{cursor}}\n\n## اقتباسات\n>\n\n## أفكار</string>
+    <string name="md_tpl_weekly">مراجعة أسبوعية</string>
+    <string name="md_tpl_weekly_body"># أسبوع {{date}}\n\n## أُنجز هذا الأسبوع\n-\n\n## لم يُنجز\n-\n\n## الأسبوع القادم\n- [ ] {{cursor}}</string>
+    <string name="md_tpl_project">مشروع</string>
+    <string name="md_tpl_project_body"># {{title}}\n**البدء:** {{date}}\n\n## الهدف\n{{cursor}}\n\n## الخطوات\n- [ ]\n\n## ملاحظات</string>
+    <string name="md_templates_none">لا توجد قوالب خاصة بك بعد. ابدأ بملاحظة فارغة، أو افتح ملاحظة واختر المزيد › حفظ كقالب.</string>
+    <string name="md_template_start_blank">البدء بملاحظة فارغة</string>
+    <string name="md_save_as_template">حفظ كقالب</string>
+    <string name="md_saved_as_template">حُفظت كقالب في %1$s</string>
+</resources>

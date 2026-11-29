@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 3: Markdown (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="md_insert_embed">Notitie of bestand insluiten</string>
+    <string name="md_embed_find">Zoek een notitie of bestand</string>
+    <string name="md_callout_foldable">Inklapbaar</string>
+    <string name="md_tpl_daily">Dagnotitie</string>
+    <string name="md_tpl_daily_body"># {{date:dddd D MMMM YYYY}}\n\n## Vandaag\n- [ ] {{cursor}}\n\n## Notities\n\n## Morgen\n- [ ]</string>
+    <string name="md_tpl_cornell">Collegeaantekeningen (Cornell)</string>
+    <string name="md_tpl_cornell_body"># {{title}}\n{{date}} · {{prompt:Vak}}\n\n| Kernwoorden | Aantekeningen |\n|---|---|\n|  | {{cursor}} |\n\n## Samenvatting</string>
+    <string name="md_tpl_meeting">Vergadering</string>
+    <string name="md_tpl_meeting_body"># {{title}}\n{{date}} {{time}}\n\n**Met:** {{prompt:Wie zijn er?}}\n\n## Agenda\n-\n\n## Notities\n{{cursor}}\n\n## Acties\n- [ ]</string>
+    <string name="md_tpl_book">Boekaantekeningen</string>
+    <string name="md_tpl_book_body"># {{title}}\n**Auteur:** {{prompt:Auteur}}\n**Begonnen:** {{date}}\n\n## Samenvatting\n{{cursor}}\n\n## Citaten\n>\n\n## Gedachten</string>
+    <string name="md_tpl_weekly">Weekoverzicht</string>
+    <string name="md_tpl_weekly_body"># Week van {{date}}\n\n## Gedaan deze week\n-\n\n## Niet aan toegekomen\n-\n\n## Volgende week\n- [ ] {{cursor}}</string>
+    <string name="md_tpl_project">Project</string>
+    <string name="md_tpl_project_body"># {{title}}\n**Begonnen:** {{date}}\n\n## Doel\n{{cursor}}\n\n## Stappen\n- [ ]\n\n## Notities</string>
+    <string name="md_templates_none">Nog geen eigen sjablonen. Begin leeg, of open een notitie en kies Meer › Opslaan als sjabloon.</string>
+    <string name="md_template_start_blank">Leeg beginnen</string>
+    <string name="md_save_as_template">Opslaan als sjabloon</string>
+    <string name="md_saved_as_template">Opgeslagen als sjabloon in %1$s</string>
+</resources>

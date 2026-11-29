@@ -24,6 +24,13 @@ class BlockInsertTest {
     }
 
     @Test
+    fun aFoldableCalloutStartsFolded() {
+        // Owner-kept rows, flow 3: Foldable writes `> [!type]-`.
+        assertEquals("Intro\n> [!tip]-\n> ", BlockInsert.callout(TextEdit("Intro", 5), "tip", folded = true).text)
+        assertEquals("a\n> [!note]-\n> b\n> c", BlockInsert.callout(TextEdit("a\nb\nc", 2, 5), "note", folded = true).text)
+    }
+
+    @Test
     fun inlineMathWrapsTheSelection() {
         val r = BlockInsert.math(TextEdit("x = y", 0, 5))
         assertEquals("\$x = y\$", r.text)

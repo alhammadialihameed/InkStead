@@ -3,7 +3,9 @@
 package org.inkstead.app.markdown
 
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -57,7 +59,7 @@ fun RichFormatButtons(
         BarDivider()
         Box {
             RichButton(R.drawable.ic_info, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
-            CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
+            CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type, folded -> onAction { BlockInsert.callout(it, type, folded) } }
         }
         RichButton(R.drawable.ic_code, stringResource(R.string.kb_insert_code), "insertCode") { onAction { BlockInsert.code(it, "") } }
         RichButton(R.drawable.ic_kb_math, stringResource(R.string.format_math), "insertMath") { onAction(BlockInsert::math) }
@@ -88,14 +90,24 @@ fun BarDivider() {
 }
 
 @Composable
-private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String, Boolean) -> Unit) {
     val ink = LocalInkColors.current
     // The design's six first, each with its syntax; the rest under "More types…" (Ali 2026-11-26, M6).
     val choices = calloutChoices(env)
     val firstSix = MAIN_CALLOUTS.mapNotNull { name -> choices.firstOrNull { it.name.equals(name, ignoreCase = true) } }
     var all by remember(expanded) { mutableStateOf(false) }
+    // Foldable (owner-kept rows, flow 3, `3:md-callout-types`): the callout starts folded.
+    var foldable by remember(expanded) { mutableStateOf(false) }
     val shown = if (all) firstSix + choices.filter { it !in firstSix } else firstSix
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.md_callout_foldable)) },
+            trailingIcon = { org.inkstead.inkdesign.InkCheckbox(checked = foldable, onCheckedChange = null) },
+            onClick = { foldable = !foldable },
+            modifier = Modifier
+                .semantics { role = Role.Checkbox; toggleableState = androidx.compose.ui.state.ToggleableState(foldable) }
+                .testTag("calloutFoldable"),
+        )
         shown.forEach { type ->
             val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
             val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
@@ -115,7 +127,7 @@ private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit
                 },
                 onClick = {
                     onDismiss()
-                    onPick(type.name)
+                    onPick(type.name, foldable)
                 },
                 modifier = Modifier.testTag("callout-${type.name}"),
             )
@@ -143,6 +155,8 @@ fun InsertMenuButton(
     notePath: String,
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTemplate: () -> Unit,
+    /** Embed a note or file (owner-kept rows, flow 3): picks an item and writes `![[…]]`. Null hides it. */
+    onEmbed: (() -> Unit)? = null,
     /** Opens the menu as if tapped ("/" at the start of a line, M9); [onOpened] clears the request. */
     openNow: Boolean = false,
     onOpened: () -> Unit = {},
@@ -183,8 +197,9 @@ fun InsertMenuButton(
             item(R.drawable.ic_kb_diagram, R.string.kb_insert_diagram, "menuDiagram") { onAction(BlockInsert::mermaid) }
             item(R.drawable.ic_kb_columns, R.string.kb_insert_columns, "menuColumns") { onAction { BlockInsert.columns(it, 2) } }
             item(R.drawable.ic_kb_template, R.string.kb_insert_template, "menuTemplate", onTemplate)
+            onEmbed?.let { item(R.drawable.ic_link, R.string.md_insert_embed, "menuEmbed", it) }
         }
-        CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
+        CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type, folded -> onAction { BlockInsert.callout(it, type, folded) } }
     }
 }
 
@@ -251,6 +266,8 @@ fun NoteMoreMenu(
     onMove: (() -> Unit)? = null,
     onGraph: (() -> Unit)? = null,
     onTrash: (() -> Unit)? = null,
+    /** Save as a template (owner-kept rows, flow 3, `3:md-template-none`): a copy in the templates folder. */
+    onSaveAsTemplate: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -316,6 +333,7 @@ fun NoteMoreMenu(
                 )
             }
             onGraph?.let { plain(R.string.md_local_graph, "noteGraph", R.drawable.ic_graph, action = it) }
+            onSaveAsTemplate?.let { plain(R.string.md_save_as_template, "noteSaveTemplate", R.drawable.ic_kb_template, action = it) }
             if (onHistory != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-kept rows, flow 3: Markdown (docs/release/owner-kept-rows.md). Dutch and Arabic provisional, waiting for Ali. -->
+<resources>
+    <string name="md_insert_embed">Embed a note or file</string>
+    <string name="md_embed_find">Find a note or file</string>
+    <string name="md_callout_foldable">Foldable</string>
+    <string name="md_tpl_daily">Daily note</string>
+    <string name="md_tpl_daily_body"># {{date:dddd D MMMM YYYY}}\n\n## Today\n- [ ] {{cursor}}\n\n## Notes\n\n## Tomorrow\n- [ ]</string>
+    <string name="md_tpl_cornell">Lecture notes (Cornell)</string>
+    <string name="md_tpl_cornell_body"># {{title}}\n{{date}} · {{prompt:Course}}\n\n| Cues | Notes |\n|---|---|\n|  | {{cursor}} |\n\n## Summary</string>
+    <string name="md_tpl_meeting">Meeting</string>
+    <string name="md_tpl_meeting_body"># {{title}}\n{{date}} {{time}}\n\n**With:** {{prompt:Who is there?}}\n\n## Agenda\n-\n\n## Notes\n{{cursor}}\n\n## Actions\n- [ ]</string>
+    <string name="md_tpl_book">Book notes</string>
+    <string name="md_tpl_book_body"># {{title}}\n**Author:** {{prompt:Author}}\n**Started:** {{date}}\n\n## Summary\n{{cursor}}\n\n## Quotes\n>\n\n## Thoughts</string>
+    <string name="md_tpl_weekly">Weekly review</string>
+    <string name="md_tpl_weekly_body"># Week of {{date}}\n\n## Done this week\n-\n\n## Didn’t get to\n-\n\n## Next week\n- [ ] {{cursor}}</string>
+    <string name="md_tpl_project">Project</string>
+    <string name="md_tpl_project_body"># {{title}}\n**Started:** {{date}}\n\n## Goal\n{{cursor}}\n\n## Steps\n- [ ]\n\n## Notes</string>
+    <string name="md_templates_none">No templates of your own yet. Start blank, or open a note and choose More › Save as a template.</string>
+    <string name="md_template_start_blank">Start blank</string>
+    <string name="md_save_as_template">Save as a template</string>
+    <string name="md_saved_as_template">Saved as a template in %1$s</string>
+</resources>

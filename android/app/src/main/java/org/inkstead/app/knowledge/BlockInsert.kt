@@ -28,18 +28,20 @@ object BlockInsert {
      * A callout of [type]. With a selection, its lines become the body; without one, the cursor
      * waits on the empty body line.
      */
-    fun callout(edit: TextEdit, type: String): TextEdit {
+    fun callout(edit: TextEdit, type: String, folded: Boolean = false): TextEdit {
+        // Foldable (owner-kept rows, flow 3): `> [!type]-` starts folded.
+        val fold = if (folded) "-" else ""
         val text = edit.text
         if (!edit.collapsed) {
             val last = if (edit.selMax > edit.selMin && text[edit.selMax - 1] == '\n') edit.selMax - 1 else edit.selMax
             val ls = MarkdownEditing.lineStart(text, edit.selMin)
             val le = MarkdownEditing.lineEnd(text, maxOf(edit.selMin, last))
             val body = text.substring(ls, le).split('\n').joinToString("\n") { if (it.isEmpty()) ">" else "> $it" }
-            val header = "> [!$type]\n"
+            val header = "> [!$type]$fold\n"
             val out = text.substring(0, ls) + header + body + text.substring(le)
             return TextEdit(out, ls + header.length + body.length)
         }
-        val head = "> [!$type]\n> "
+        val head = "> [!$type]$fold\n> "
         return block(edit, head, head.length)
     }
 

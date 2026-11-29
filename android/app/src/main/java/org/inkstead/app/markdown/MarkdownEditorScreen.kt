@@ -296,6 +296,8 @@ private fun NoteEditor(
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
+    // Insert › Embed a note or file (owner-kept rows, flow 3).
+    var embedding by remember { mutableStateOf(false) }
     var showsHistory by remember { mutableStateOf(false) }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
@@ -567,6 +569,20 @@ private fun NoteEditor(
                         }
                     })
                     navigation.onOpenPath(item.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /** More › Save as a template (owner-kept rows, flow 3): the note's text as a new template; the toast says where. */
+    fun saveAsTemplate() {
+        val folder = knowledgeSettings[KnowledgeSettings.TEMPLATES_FOLDER]
+        val text = current().text
+        scope.launch {
+            runCatching { org.inkstead.app.markdown.writeTemplate(repository, folder, LibraryPaths.stem(path), text) }
+                .onSuccess {
+                    repository.changed()
+                    snackbar.showSnackbar(uiResources.getString(R.string.md_saved_as_template, isolate(folder.ifEmpty { "/" })))
                 }
                 .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
@@ -953,6 +969,7 @@ private fun NoteEditor(
                             notePath = path,
                             onAction = { action -> apply(action(current())) },
                             onTemplate = { insertingTemplate = true },
+                            onEmbed = { embedding = true },
                             openNow = slashInsert,
                             onOpened = { slashInsert = false },
                         )
@@ -1007,6 +1024,7 @@ private fun NoteEditor(
                         },
                         onGraph = { graphFullScreen = true },
                         onTrash = ::trashNote,
+                        onSaveAsTemplate = ::saveAsTemplate,
                         // M2: on a phone the views and the outline are here.
                         phoneItems = if (phoneBar) { close ->
                             if (editorMode == EditorMode.Advanced) {
@@ -1357,6 +1375,15 @@ private fun NoteEditor(
                     }
                 },
             )
+        }
+        if (embedding) {
+            EmbedPickerDialog(repository, onDismiss = { embedding = false }) { item ->
+                embedding = false
+                val c = current()
+                val atLineStart = c.selMin == 0 || c.text[c.selMin - 1] == '\n'
+                val insert = (if (atLineStart) "" else "\n") + "![[" + linkName(item) + "]]\n"
+                apply(TextEdit(c.text.substring(0, c.selMin) + insert + c.text.substring(c.selMax), c.selMin + insert.length))
+            }
         }
         if (insertingTemplate) {
             InsertTemplateFlow(repository, path, title, onDismiss = { insertingTemplate = false }) { result ->
