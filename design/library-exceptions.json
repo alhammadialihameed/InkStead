@@ -110,18 +110,6 @@
     },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21
-    },
-    "harmony/entry/src/main/ets/components/Sidebar.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/document/PdfCanvas.ets": {
-      "raw-control": 3
-    },
-    "harmony/entry/src/main/ets/study/QuizView.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/study/ReviewSession.ets": {
-      "raw-control": 1
     }
   }
 }
