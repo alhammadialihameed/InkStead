@@ -115,9 +115,17 @@ import reminderPrivacyTest from './ReminderPrivacy.test';
 import waitingIntentsTest from './WaitingIntents.test';
 import foldTest from './Fold.test';
 import ownerRowsMarkdownTest from './OwnerRowsMarkdown.test';
+import documentPrefsTest from './DocumentPrefs.test';
+import contrastTest from './Contrast.test';
+import sunTimesTest from './SunTimes.test';
+import plainDateTest from './PlainDate.test';
 
 export default function testsuite() {
   ownerRowsMarkdownTest();
+  documentPrefsTest();
+  contrastTest();
+  sunTimesTest();
+  plainDateTest();
   breakpointsTest();
   zoomWindowTest();
   inkEditorTest();

@@ -20,3 +20,19 @@ export function inkColors(colorMode: number): ThemeColors {
 }
 
 export const DEFAULT_COLOR_MODE: number = InkTheme.LIGHT;
+
+/** Whether a color mode is dark: the dark theme, or high contrast on a dark appearance. */
+export function isDarkMode(colorMode: number): boolean {
+  return colorMode === InkTheme.DARK || colorMode === InkTheme.HC_DARK;
+}
+
+/**
+ * Settings › Accessibility › Increase contrast (flow 8): a light or dark mode in high contrast (7:1 text, #237). Paper
+ * turns into high-contrast light; e-ink stays as it is.
+ */
+export function withContrast(colorMode: number, on: boolean): number {
+  if (!on || colorMode === InkTheme.EINK) {
+    return colorMode;
+  }
+  return isDarkMode(colorMode) ? InkTheme.HC_DARK : InkTheme.HC_LIGHT;
+}

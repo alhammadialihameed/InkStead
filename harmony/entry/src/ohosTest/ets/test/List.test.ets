@@ -5,16 +5,26 @@
 
 import appLockTest from './AppLock.test';
 import designGalleryTest from './DesignGallery.test';
+import editorFlowTest from './EditorFlow.test';
+import flashcardsFlowTest from './FlashcardsFlow.test';
 import libraryFlowTest from './LibraryFlow.test';
 import liveMathTest from './LiveMath.test';
+import markdownFlowTest from './MarkdownFlow.test';
 import pageChangeBuildsTest from './PageChangeBuilds.test';
 import ownerRowsMarkdownTest from './OwnerRowsMarkdown.test';
+import ownerRowsSettingsTest from './OwnerRowsSettings.test';
 import pageMenuTest from './PageMenu.test';
+import pdfFlowTest from './PdfFlow.test';
 import penWritingTest from './PenWriting.test';
 import pinchTest from './Pinch.test';
+import recordingFlowTest from './RecordingFlow.test';
+import scanFlowTest from './ScanFlow.test';
 import screenReaderLabelsTest from './ScreenReaderLabels.test';
 import scrollGlideTest from './ScrollGlide.test';
+import settingsFirstRunFlowTest from './SettingsFirstRunFlow.test';
+import syncSmartNotesFlowTest from './SyncSmartNotesFlow.test';
 import tapeTest from './Tape.test';
+import tasksTrashFlowTest from './TasksTrashFlow.test';
 import windowLayoutTest from './WindowLayout.test';
 
 export default function testsuite() {
@@ -31,4 +41,14 @@ export default function testsuite() {
   windowLayoutTest();
   libraryFlowTest();
   ownerRowsMarkdownTest();
+  editorFlowTest();
+  markdownFlowTest();
+  pdfFlowTest();
+  flashcardsFlowTest();
+  recordingFlowTest();
+  tasksTrashFlowTest();
+  settingsFirstRunFlowTest();
+  syncSmartNotesFlowTest();
+  scanFlowTest();
+  ownerRowsSettingsTest();
 }

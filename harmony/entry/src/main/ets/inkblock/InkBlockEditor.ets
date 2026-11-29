@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ConfigurationConstant } from '@kit.AbilityKit';
 import { InkLibrary, InkPoint, PenTool, StrokeView } from 'libinkstead_ohos.so';
 import { StrokeViewM4 } from '../canvas/CanvasApi';
 import { CanvasInput } from '../canvas/CanvasInput';
@@ -10,7 +9,7 @@ import { ToolSettings } from '../canvas/ToolSettings';
 import { InkIcon } from '../components/InkIcon';
 import { strokeOutline } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { MIN_TOUCH } from '../common/A11yRules';
 import { colorLabel } from '../common/Accessibility';
 import { Ink, Radius, Size, Spacing, ThemeColors } from '../design/Tokens';
@@ -331,7 +330,7 @@ export struct InkBlockEditor {
   }
 
   private paint(): PagePaint {
-    return pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+    return pagePaint(this.c(), isDarkMode(this.colorMode), this.tintedPages);
   }
 
   private c(): ThemeColors {

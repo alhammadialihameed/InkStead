@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { WindowSync } from '../common/WindowSync';
-import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { resourceManager } from '@kit.LocalizationKit';
 import { KeyboardAvoidMode, LengthMetrics, promptAction } from '@kit.ArkUI';
@@ -41,7 +41,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { NoteGraphView } from '../graph/NoteGraphView';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkMotion } from '../design/Motion';
 import {
@@ -157,6 +157,7 @@ import {
   inkPanelShadow
 } from 'inkdesign';
 import { saveAsTemplate, templateName } from '../knowledge/SaveAsTemplate';
+import { PLAIN_DATES, plainDateText } from '../tasks/PlainDate';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -1950,7 +1951,7 @@ export struct MarkdownEditor {
   // Rich blocks in the live view (MD-13 to MD-19)
 
   private isDark(): boolean {
-    return this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    return isDarkMode(this.colorMode);
   }
 
   /** The caret as an offset in the note's text (the editor may show blocks as pictures). */
@@ -3063,6 +3064,10 @@ export struct MarkdownEditor {
     }
   }
 
+  private plainDates(): boolean {
+    return settingString(appLibrary(getContext(this)), KnowledgeKeys.TASKS_SYNTAX, 'tasks') === PLAIN_DATES;
+  }
+
   private dataviewTasks(): boolean {
     return settingString(appLibrary(getContext(this)), KnowledgeKeys.TASKS_SYNTAX, 'tasks') === 'dataview';
   }
@@ -3156,6 +3161,12 @@ export struct MarkdownEditor {
       return;
     }
     const time = d.time !== undefined && d.time !== null ? d.time : '';
+    // Settings › Markdown › Write dates as: Plain date: the date as text, no field.
+    if (this.plainDates()) {
+      const plain = plainDateText(d.date, time);
+      this.applyEdit(new LineEdit(d.start, d.end - d.start, plain, d.start + plain.length));
+      return;
+    }
     const fields: TaskFields = {
       due: d.date,
       recurrence: d.recurrence,

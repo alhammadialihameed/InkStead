@@ -5,6 +5,7 @@ import { EyeComfort, ToolbarLayout } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings, TOOLBAR_OFFER } from '../common/DisplaySettings';
+import { sunTimesHere } from '../common/SunTimes';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { toolIcon, toolLabel } from '../editor/PenState';
@@ -52,6 +53,7 @@ export struct DisplaySettingsSection {
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
   @State comfort: EyeComfort = DisplaySettings.eyeComfort();
+  @State sunset: boolean = DisplaySettings.eyeComfortSunset();
   @State editing: boolean = false;
 
   build() {
@@ -152,10 +154,32 @@ export struct DisplaySettingsSection {
               });
             })
           if (this.comfort.scheduled) {
+            // Flow 8 (pick-schedule): set times, or sunset to sunrise estimated from the time zone.
             Divider().color(this.c().outline)
-            this.timeRow($r('app.string.display_from'), this.comfort.fromMinute, true)
+            InkSegmentedControl({
+              segments: [new InkSegment($r('app.string.okr_schedule_times')),
+                new InkSegment($r('app.string.okr_schedule_sunset'))],
+              selected: this.sunset ? 1 : 0,
+              onSelect: (index: number) => {
+                this.sunset = index === 1;
+                DisplaySettings.setEyeComfortSunset(this.sunset);
+              }
+            })
+              .margin({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+              .id('eyeComfortSchedule')
             Divider().color(this.c().outline)
-            this.timeRow($r('app.string.display_to'), this.comfort.toMinute, false)
+            if (this.sunset) {
+              Text($r('app.string.okr_sunset_line', clock(sunTimesHere().sunset), clock(sunTimesHere().sunrise)))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurfaceMuted)
+                .width('100%')
+                .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+                .id('eyeComfortSunset')
+            } else {
+              this.timeRow($r('app.string.display_from'), this.comfort.fromMinute, true)
+              Divider().color(this.c().outline)
+              this.timeRow($r('app.string.display_to'), this.comfort.toMinute, false)
+            }
           }
         }
         this.hint($r('app.string.display_eye_comfort_hint'))

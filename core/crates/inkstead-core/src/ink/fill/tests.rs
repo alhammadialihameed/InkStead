@@ -416,7 +416,7 @@ fn pdf_lines_count_as_borders() {
 /// Wet fill speed on a page with 2,000 strokes. Run with
 /// `cargo test --release -p inkstead-core fill::tests::wet_fill_speed -- --ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "release timing: run with --release -- --ignored --nocapture"]
 fn wet_fill_speed() {
     let mut rng = Lcg(99);
     let mut b = Borders::new();
