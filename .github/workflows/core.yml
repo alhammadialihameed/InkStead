@@ -36,6 +36,10 @@ jobs:
         with:
           workspaces: core
 
+      # No test skipped without its reason, on every platform (ready-for-1.0, section 6).
+      - name: Skipped tests say why
+        run: python3 ../tools/gate/test_check_skips.py && python3 ../tools/gate/check_skips.py
+
       - name: cargo fmt
         run: cargo fmt --all -- --check
 
