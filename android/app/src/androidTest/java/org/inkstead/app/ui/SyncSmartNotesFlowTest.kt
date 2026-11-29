@@ -66,6 +66,9 @@ class SyncSmartNotesFlowTest {
         // The stub library and its sync, as AppFrameTest: no server is reached.
         compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } } }
         openSettings("Sync")
+        // Settings › Sync opens the sync screen itself, or lists it as a row that does.
+        compose.waitOrSay("syncServer or settingsSync") { exists("syncServer") || exists("settingsSync") }
+        if (!exists("syncServer")) compose.onNodeWithTag("settingsSync").performScrollTo().performClick()
         compose.waitForTag("syncServer")
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
         compose.onNodeWithTag("syncTurnOn").performScrollTo().performClick()
