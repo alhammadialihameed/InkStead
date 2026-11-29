@@ -44,8 +44,8 @@ enum NoteSpeakerError: LocalizedError {
         case .noVoice(let lang):
             AudioL10n.format("No voice is installed for %@. Add one in Settings › Accessibility › Read & Speak › Voices.",
                              Self.languageName(lang))
-        case .nothingToRead: "There is nothing to read."
-        case .writeFailed: "The spoken version could not be saved."
+        case .nothingToRead: AudioL10n.tr("There is nothing to read.")
+        case .writeFailed: AudioL10n.tr("The spoken version could not be saved.")
         }
     }
 
