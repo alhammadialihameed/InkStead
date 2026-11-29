@@ -7,6 +7,7 @@ import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -52,17 +53,34 @@ internal fun ComposeContentTestRule.startApp(library: FlowLibrary) = setContent 
     }
 }
 
-internal fun ComposeTestRule.waitForTag(tag: String, ms: Long = 10_000) = waitUntil(ms) {
+internal fun ComposeTestRule.waitForTag(tag: String, ms: Long = 10_000) = waitOrSay("tag $tag", ms) {
     onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 }
 
-internal fun ComposeTestRule.waitForText(text: String, ms: Long = 10_000) = waitUntil(ms) {
+internal fun ComposeTestRule.waitForText(text: String, ms: Long = 10_000) = waitOrSay("text \"$text\"", ms) {
     onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 }
 
-internal fun ComposeTestRule.waitForNoTag(tag: String, ms: Long = 10_000) = waitUntil(ms) {
+internal fun ComposeTestRule.waitForNoTag(tag: String, ms: Long = 10_000) = waitOrSay("no tag $tag", ms) {
     onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
 }
+
+/** Waits for [condition]; when it doesn't come, the failure names what it waited for and the tags on the screen. */
+internal fun ComposeTestRule.waitOrSay(what: String, ms: Long = 10_000, condition: () -> Boolean) {
+    try {
+        waitUntil(ms, condition)
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("waited ${ms} ms for $what; on screen: ${tagsOnScreen()}", e)
+    }
+}
+
+/** The test tags of every window of the app (popups and dialogs too), in tree order. */
+internal fun ComposeTestRule.tagsOnScreen(): String = runCatching {
+    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TestTag), useUnmergedTree = true)
+        .fetchSemanticsNodes(atLeastOneRootRequired = false)
+        .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+        .distinct().joinToString(", ")
+}.getOrElse { "(none: ${it.message?.take(80)})" }
 
 /** A node whose test tag starts with [prefix] (a library tile is tagged with the item's name). */
 internal fun hasTagStarting(prefix: String) = SemanticsMatcher("tag starts with $prefix") {
@@ -71,9 +89,10 @@ internal fun hasTagStarting(prefix: String) = SemanticsMatcher("tag starts with 
 
 /** All notes: the rail's place beside the sidebar, Notes' home row on a phone. */
 internal fun ComposeTestRule.openAllNotes() {
-    waitUntil(10_000) {
+    waitOrSay("library, home-allNotes or rail-AllNotes") {
         onAllNodesWithTag("library").fetchSemanticsNodes().isNotEmpty() ||
-            onAllNodesWithTag("home-allNotes").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithTag("home-allNotes").fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodesWithTag("rail-AllNotes").fetchSemanticsNodes().isNotEmpty()
     }
     if (onAllNodesWithTag("home-allNotes").fetchSemanticsNodes().isNotEmpty()) {
         onNodeWithTag("home-allNotes").performClick()
