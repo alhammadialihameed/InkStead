@@ -244,6 +244,8 @@ export interface InkLibrary {
   // M8: export and import
   /** Writes into destDir and returns the files written; dpi 0 means 300. "" exports the whole library. */
   exportItem(path: string, format: ExportFormat, destDir: string, dpi: number, withHistory: boolean): string[];
+  /** A folder ("" the whole library) as one .zip.age encrypted with passphrase (SYN-21); an empty one throws. */
+  exportEncrypted(path: string, destDir: string, withHistory: boolean, passphrase: string): string[];
   /** A .zip (Inkstead export, zipped vault or folder) into a new folder in parent. */
   importArchive(zipPath: string, parent: string): ImportReport;
   /** A folder (an Obsidian vault) as a copy into a new folder in parent. */
@@ -1530,6 +1532,8 @@ export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSe
   | 'encryptedText' | 'missingAttachment' | 'unsupported' | 'appLink';
 /** `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and `.mhtml`. */
 export const appExportSource: (name: string) => ImportSource | undefined;
+/** An encrypted export (.zip.age) opened with its passphrase into the .zip at dest; a wrong one throws. */
+export const decryptExport: (src: string, passphrase: string, dest: string) => void;
 
 export interface ImportIssue {
   kind: ImportIssueKind;

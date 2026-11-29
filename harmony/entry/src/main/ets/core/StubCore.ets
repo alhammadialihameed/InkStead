@@ -3576,6 +3576,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     throw new Error('Export needs the core');
   }
 
+  exportEncrypted(path: string, destDir: string, withHistory: boolean, passphrase: string): string[] {
+    throw new Error('Export needs the core');
+  }
+
   importArchive(zipPath: string, parent: string): ImportReport {
     throw new Error('Import needs the core');
   }

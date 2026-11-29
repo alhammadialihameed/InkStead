@@ -154,6 +154,12 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
 
 /// `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and
 /// `.mhtml`; otherwise undefined.
+/// Opens an encrypted export (`.zip.age`) with its passphrase into `dest`.
+#[napi]
+pub fn decrypt_export(src: String, passphrase: String, dest: String) -> Result<()> {
+    ex::decrypt_export(Path::new(&src), &passphrase, Path::new(&dest)).map_err(to_js_error)
+}
+
 #[napi]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
@@ -175,9 +181,42 @@ impl InkLibrary {
         let options = ex::ExportOptions {
             dpi: if dpi == 0 { 300 } else { dpi },
             with_history,
+            passphrase: None,
         };
         self.with(|lib| {
             lib.export_item(&path, format.into(), Path::new(&dest_dir), &options)
+                .map(|files| {
+                    files
+                        .into_iter()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .collect()
+                })
+                .map_err(to_js_error)
+        })
+    }
+
+    /// A folder (or `""`, the whole library) as one `.zip.age` encrypted
+    /// with `passphrase` (SYN-21).
+    #[napi]
+    pub fn export_encrypted(
+        &self,
+        path: String,
+        dest_dir: String,
+        with_history: bool,
+        passphrase: String,
+    ) -> Result<Vec<String>> {
+        if passphrase.is_empty() {
+            return Err(to_js_error(core::Error::InvalidArgument(
+                "an empty passphrase".into(),
+            )));
+        }
+        let options = ex::ExportOptions {
+            with_history,
+            passphrase: Some(passphrase),
+            ..Default::default()
+        };
+        self.with(|lib| {
+            lib.export_item(&path, ex::ExportFormat::Zip, Path::new(&dest_dir), &options)
                 .map(|files| {
                     files
                         .into_iter()

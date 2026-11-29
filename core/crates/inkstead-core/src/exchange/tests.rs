@@ -355,6 +355,51 @@ fn folder_zip_round_trip() {
 }
 
 #[test]
+fn a_library_zip_with_a_passphrase_is_written_encrypted() {
+    // SYN-21 / flow 8 `8:export-library`: Export as an encrypted .zip.age.
+    let dir = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    write(dir.path(), "A.md", b"# A secret\n");
+    let lib = Library::open_with(dir.path(), crate::OpenOptions::default()).unwrap();
+    lib.open_note("A.md").unwrap().save().unwrap();
+    let options = ExportOptions {
+        passphrase: Some("correct horse battery".into()),
+        ..Default::default()
+    };
+    let files = lib.export_item("", ExportFormat::Zip, out.path(), &options).unwrap();
+    assert_eq!(files.len(), 1);
+    let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.ends_with(".zip.age"), "{name}");
+    // An age file, and none of the zip or the note's text readable in it; nothing else left behind.
+    let bytes = fs::read(&files[0]).unwrap();
+    assert!(bytes.starts_with(b"age-encryption.org/v1"));
+    assert!(!bytes.windows(8).any(|w| w == b"A secret"));
+    assert_eq!(fs::read_dir(out.path()).unwrap().count(), 1);
+    // The passphrase opens it; it is the same archive a plain export writes.
+    let zip = out.path().join("opened.zip");
+    decrypt_export(&files[0], "correct horse battery", &zip).unwrap();
+    let top = crate::util::safe_file_stem(lib.name());
+    assert!(zip_names(&zip).contains(&format!("{top}/A.md")));
+    // A wrong one opens nothing and leaves nothing.
+    let wrong = out.path().join("wrong.zip");
+    assert!(decrypt_export(&files[0], "wrong", &wrong).is_err());
+    assert!(!wrong.exists());
+    // An empty passphrase is a plain zip.
+    let plain = lib
+        .export_item(
+            "",
+            ExportFormat::Zip,
+            out.path(),
+            &ExportOptions {
+                passphrase: Some(String::new()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(plain[0].to_string_lossy().ends_with(".zip"));
+}
+
+#[test]
 fn library_zip_with_and_without_history() {
     let dir = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();

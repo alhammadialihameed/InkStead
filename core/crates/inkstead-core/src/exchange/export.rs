@@ -52,6 +52,11 @@ pub struct ExportOptions {
     /// For `.zip` of the whole library: include `.inkstead/crdt/`, the
     /// full history of every document.
     pub with_history: bool,
+    /// For a `.zip` (a folder or the whole library): a passphrase writes it
+    /// as `.zip.age` instead, encrypted with age's scrypt passphrase recipient
+    /// (spec 08 SYN-21). The zip is streamed through the encryption, so none
+    /// of it is on disk unencrypted. Empty or `None`: a plain `.zip`.
+    pub passphrase: Option<String>,
 }
 
 impl Default for ExportOptions {
@@ -59,6 +64,38 @@ impl Default for ExportOptions {
         ExportOptions {
             dpi: 300,
             with_history: false,
+            passphrase: None,
+        }
+    }
+}
+
+/// The age encryptor for an export passphrase.
+fn passphrase_encryptor(passphrase: &str) -> age::Encryptor {
+    age::Encryptor::with_user_passphrase(age::secrecy::SecretString::from(passphrase.to_owned()))
+}
+
+/// Decrypts an encrypted export (`.zip.age`) with its passphrase into `dest`
+/// (a `.zip`), for the import of such an archive. A wrong passphrase is an
+/// `InvalidArgument` and leaves nothing at `dest`.
+pub fn decrypt_export(src: &Path, passphrase: &str, dest: &Path) -> Result<()> {
+    let wrong = |e: &dyn std::fmt::Display| Error::InvalidArgument(format!("age: {e}"));
+    let file = fs::File::open(src).at(src)?;
+    let decryptor = age::Decryptor::new(io::BufReader::new(file)).map_err(|e| wrong(&e))?;
+    let identity = age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_owned()));
+    let mut reader = decryptor
+        .decrypt(std::iter::once(&identity as &dyn age::Identity))
+        .map_err(|e| wrong(&e))?;
+    let tmp = dest.with_extension("zip.inkstead-tmp");
+    let result = (|| {
+        let mut out = fs::File::create(&tmp).at(&tmp)?;
+        io::copy(&mut reader, &mut out).map_err(|e| wrong(&e))?;
+        out.sync_all().at(&tmp)
+    })();
+    match result {
+        Ok(()) => fs::rename(&tmp, dest).at(dest),
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            Err(e)
         }
     }
 }
@@ -74,8 +111,8 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
 }
 
 /// Files of the zip being written, with their name in the archive.
-struct ZipOut {
-    zip: zip::ZipWriter<fs::File>,
+struct ZipOut<W: Write + io::Seek> {
+    zip: zip::ZipWriter<W>,
     path: PathBuf,
 }
 
@@ -83,15 +120,42 @@ fn zip_err(e: zip::result::ZipError) -> Error {
     Error::InvalidArgument(format!("zip: {e}"))
 }
 
-impl ZipOut {
-    fn create(path: &Path) -> Result<ZipOut> {
+/// The age stream an encrypted export is written through.
+type AgeOut = zip::write::StreamWriter<age::stream::StreamWriter<io::BufWriter<fs::File>>>;
+
+impl ZipOut<fs::File> {
+    fn create(path: &Path) -> Result<ZipOut<fs::File>> {
         let file = fs::File::create(path).at(path)?;
         Ok(ZipOut {
             zip: zip::ZipWriter::new(file),
             path: path.to_owned(),
         })
     }
+}
 
+impl ZipOut<AgeOut> {
+    /// A zip streamed through age encryption with `passphrase` into `path`.
+    fn encrypted(path: &Path, passphrase: &str) -> Result<ZipOut<AgeOut>> {
+        let file = fs::File::create(path).at(path)?;
+        let writer = passphrase_encryptor(passphrase)
+            .wrap_output(io::BufWriter::new(file))
+            .at(path)?;
+        Ok(ZipOut {
+            zip: zip::ZipWriter::new_stream(writer),
+            path: path.to_owned(),
+        })
+    }
+
+    /// Ends the zip, then the age stream (its last chunk).
+    fn finish_encrypted(self) -> Result<()> {
+        let path = self.path.clone();
+        let stream = self.zip.finish().map_err(zip_err)?.into_inner();
+        let mut buffered = stream.finish().at(&path)?;
+        buffered.flush().at(&path)
+    }
+}
+
+impl<W: Write + io::Seek> ZipOut<W> {
     fn options(size: u64) -> zip::write::SimpleFileOptions {
         zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
@@ -352,30 +416,36 @@ impl Library {
         } else {
             top.clone()
         };
-        let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ".zip")?);
-        let tmp = dest.with_extension("zip.inkstead-tmp");
-        let result = (|| {
-            let mut zip = ZipOut::create(&tmp)?;
-            let marker = serde_json::json!({
-                "format": "inkstead-export",
-                "version": 1,
-                "library": self.name(),
-                "root": top,
-                "history": rel.is_empty() && options.with_history,
-            });
-            zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
-            zip.bytes(EXPORT_README, README.as_bytes())?;
-            let source = paths::fs_path(self.root(), rel);
-            zip.dir(&format!("{top}/"))?;
-            self.zip_tree(
-                &mut zip,
-                &source,
-                &top,
-                rel.is_empty(),
-                options.with_history,
-            )?;
-            zip.finish()
-        })();
+        let passphrase = options.passphrase.as_deref().filter(|p| !p.is_empty());
+        let ext = if passphrase.is_some() { ".zip.age" } else { ".zip" };
+        let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ext)?);
+        let tmp = dest.with_extension("inkstead-tmp");
+        let marker = serde_json::json!({
+            "format": "inkstead-export",
+            "version": 1,
+            "library": self.name(),
+            "root": top,
+            "history": rel.is_empty() && options.with_history,
+        });
+        let source = paths::fs_path(self.root(), rel);
+        let result = match passphrase {
+            None => (|| {
+                let mut zip = ZipOut::create(&tmp)?;
+                zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
+                zip.bytes(EXPORT_README, README.as_bytes())?;
+                zip.dir(&format!("{top}/"))?;
+                self.zip_tree(&mut zip, &source, &top, rel.is_empty(), options.with_history)?;
+                zip.finish()
+            })(),
+            Some(passphrase) => (|| {
+                let mut zip = ZipOut::encrypted(&tmp, passphrase)?;
+                zip.bytes(EXPORT_MARKER, marker.to_string().as_bytes())?;
+                zip.bytes(EXPORT_README, README.as_bytes())?;
+                zip.dir(&format!("{top}/"))?;
+                self.zip_tree(&mut zip, &source, &top, rel.is_empty(), options.with_history)?;
+                zip.finish_encrypted()
+            })(),
+        };
         match result {
             Ok(()) => {
                 fs::rename(&tmp, &dest).at(&dest)?;
@@ -390,7 +460,7 @@ impl Library {
 
     fn zip_tree(
         &self,
-        zip: &mut ZipOut,
+        zip: &mut ZipOut<impl Write + io::Seek>,
         dir: &Path,
         prefix: &str,
         library_root: bool,

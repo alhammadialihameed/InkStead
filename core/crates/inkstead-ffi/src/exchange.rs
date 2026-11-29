@@ -174,6 +174,15 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
 /// The app whose export a file name looks like: `.enex` is Evernote;
 /// `.one`, `.onepkg`, `.mht` and `.mhtml` OneNote; `None` for anything
 /// else.
+/// Opens an encrypted export (`.zip.age`) with its passphrase into the
+/// `.zip` at `dest`, which `import_archive` then takes. A wrong passphrase
+/// throws `InvalidArgument` and writes nothing.
+#[uniffi::export]
+pub fn decrypt_export(src: String, passphrase: String, dest: String) -> Result<(), InksteadError> {
+    ex::decrypt_export(Path::new(&src), &passphrase, Path::new(&dest))?;
+    Ok(())
+}
+
 #[uniffi::export]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
@@ -197,10 +206,39 @@ impl InkLibrary {
         let options = ex::ExportOptions {
             dpi: if dpi == 0 { 300 } else { dpi },
             with_history,
+            passphrase: None,
         };
         let files = self
             .inner
             .export_item(&path, format.into(), Path::new(&dest_dir), &options)?;
+        Ok(files
+            .into_iter()
+            .map(|f| f.to_string_lossy().into_owned())
+            .collect())
+    }
+
+    /// Exports a folder (or `""`, the whole library) as one `.zip.age`,
+    /// encrypted with `passphrase` (SYN-21, Settings › Backup and export ›
+    /// Export as an encrypted .zip.age). The zip is streamed through the
+    /// encryption; none of it is on disk unencrypted.
+    pub fn export_encrypted(
+        &self,
+        path: String,
+        dest_dir: String,
+        with_history: bool,
+        passphrase: String,
+    ) -> Result<Vec<String>, InksteadError> {
+        if passphrase.is_empty() {
+            return Err(core::Error::InvalidArgument("an empty passphrase".into()).into());
+        }
+        let options = ex::ExportOptions {
+            with_history,
+            passphrase: Some(passphrase),
+            ..Default::default()
+        };
+        let files =
+            self.inner
+                .export_item(&path, ex::ExportFormat::Zip, Path::new(&dest_dir), &options)?;
         Ok(files
             .into_iter()
             .map(|f| f.to_string_lossy().into_owned())
