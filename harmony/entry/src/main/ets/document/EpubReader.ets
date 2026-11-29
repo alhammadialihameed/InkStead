@@ -58,6 +58,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { COLOR_BLIND_KEY, highlightShape } from './HighlightShapes';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -219,6 +220,7 @@ export struct EpubReader {
   @State popupY: number = 0;
   @State noteText: string = '';
   @State editColor: string = HIGHLIGHT_COLORS[0];
+  @StorageProp(COLOR_BLIND_KEY) colorBlind: boolean = false;
   @State barsVisible: boolean = true;
   /** ePub A2: "Tap the middle of the page for controls", for a moment after the bars hide. */
   @State controlsHint: boolean = false;
@@ -799,6 +801,8 @@ export struct EpubReader {
             .fill(arkColor(color))
             .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
             .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
+            // Colors for color blindness: a shape on the swatch too.
+            .overlay(highlightShape(i, this.colorBlind))
             .accessibilityText($r('app.string.doc_highlight_color', i + 1))
             .onClick(() => {
               if (this.popup === Popup.Selection) {

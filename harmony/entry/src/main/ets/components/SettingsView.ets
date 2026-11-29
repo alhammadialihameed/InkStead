@@ -233,6 +233,7 @@ export struct SettingsView {
   @State motion: string = AppSettings.motionChoice();
   @State contrast: string = AppSettings.contrast();
   @State readHandwriting: boolean = AppSettings.readHandwriting();
+  @State colorBlind: boolean = AppSettings.colorBlindMarks();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -1704,6 +1705,18 @@ export struct SettingsView {
       .width('100%')
       .backgroundColor(this.groupBackground('contrast'))
       .id('contrast')
+      Divider().color(this.c().outline)
+      // UI-22: highlight colors told apart by more than hue.
+      Column() {
+        this.switchRow($r('app.string.okr_color_blind'), $r('app.string.okr_color_blind_detail'), 'device',
+          this.colorBlind, 'settingsColorBlind', (on: boolean) => {
+            this.colorBlind = on;
+            AppSettings.setColorBlindMarks(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('colorBlind'))
+      .id('colorBlind')
       Divider().color(this.c().outline)
       // Flow 8: Reduce motion on top of the system's setting, and the tap timeout.
       Column() {

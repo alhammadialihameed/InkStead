@@ -119,6 +119,14 @@
     {
       "name": "okr_export_library_detail",
       "value": "One .zip with every note and its history"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "Colors for color blindness"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "Highlight colors also get a shape, so they are told apart by more than hue"
     }
   ]
 }

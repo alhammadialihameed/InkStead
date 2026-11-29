@@ -119,6 +119,14 @@
     {
       "name": "okr_export_library_detail",
       "value": "Eén .zip met elke notitie en haar geschiedenis"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "Kleuren voor kleurenblindheid"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "Markeerkleuren krijgen ook een vorm, zodat je ze niet alleen aan de tint herkent"
     }
   ]
 }

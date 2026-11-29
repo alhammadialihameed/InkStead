@@ -95,6 +95,7 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { COLOR_BLIND_KEY, highlightShape } from './HighlightShapes';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -177,6 +178,7 @@ export struct PdfReader {
 
   // Panels
   @State sidebarOpen: boolean = false;
+  @StorageProp(COLOR_BLIND_KEY) colorBlind: boolean = false;
   /** Settings › PDF and ePub on this device. */
   private docPrefs: DocumentPrefs = new DocumentPrefs();
   @State sidebarSheet: boolean = false;
@@ -1383,6 +1385,8 @@ export struct PdfReader {
           .fill(arkColor(color))
           .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
           .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
+          // Colors for color blindness: a shape on the swatch too.
+          .overlay(highlightShape(i, this.colorBlind))
           .onClick(() => pick(color))
           .accessibilityText($r('app.string.doc_highlight_color', i + 1))
       }, (color: string) => color)

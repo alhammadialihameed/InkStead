@@ -119,6 +119,14 @@
     {
       "name": "okr_export_library_detail",
       "value": "ملف ‎.zip واحد بكل ملاحظة وسجلّها"
+    },
+    {
+      "name": "okr_color_blind",
+      "value": "ألوان لعمى الألوان"
+    },
+    {
+      "name": "okr_color_blind_detail",
+      "value": "تحصل ألوان التمييز على شكل أيضًا، فتُميَّز بأكثر من اللون"
     }
   ]
 }

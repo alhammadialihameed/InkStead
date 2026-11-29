@@ -19,6 +19,9 @@ import { DeviceSettings } from './DeviceSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
 import { EditorModeStore } from '../markdown/EditorMode';
 
+/** AppStorage: highlight colors carry shapes (document/HighlightShapes.ets COLOR_BLIND_KEY, the same key). */
+const COLOR_BLIND_STORAGE: string = 'inkstead.colorBlindMarks';
+
 /** UI-07 `ui.theme`; Paper is the warm light theme (flow 8), as on the iPad. */
 export type ThemeChoice = 'system' | 'light' | 'paper' | 'dark';
 /** `ui.theme.darkPages`. */
@@ -134,6 +137,8 @@ export class AppSettings {
   private static contrastChoice: string = 'system';
   /** Settings › Accessibility › Read recognized handwriting aloud (UI-20), this device only. */
   private static readHandwritingOn: boolean = true;
+  /** Settings › Accessibility › Colors for color blindness (UI-22), this device only. */
+  private static colorBlindOn: boolean = false;
   private static showStreakOn: boolean = true;
   private static announceToolOn: boolean = true;
   private static announceRemoteOn: boolean = true;
@@ -169,6 +174,8 @@ export class AppSettings {
       AppSettings.motionOffOn = store.getSync('a11y.reduceMotionOff', false) as boolean;
       AppSettings.contrastChoice = store.getSync('a11y.increaseContrast', 'system') as string;
       AppSettings.readHandwritingOn = store.getSync('a11y.readHandwriting', true) as boolean;
+      AppSettings.colorBlindOn = store.getSync('a11y.colorBlindMarks', false) as boolean;
+      AppStorage.setOrCreate<boolean>(COLOR_BLIND_STORAGE, AppSettings.colorBlindOn);
       AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
       AppSettings.announceToolOn = store.getSync(SyncedKeys.ANNOUNCE_TOOL, true) as boolean;
       AppSettings.announceRemoteOn = store.getSync(SyncedKeys.ANNOUNCE_REMOTE, true) as boolean;
@@ -270,6 +277,17 @@ export class AppSettings {
   static setReadHandwriting(on: boolean): void {
     AppSettings.readHandwritingOn = on;
     AppSettings.write('a11y.readHandwriting', on);
+  }
+
+  /** Whether highlight colors also carry a shape (HighlightShapes). */
+  static colorBlindMarks(): boolean {
+    return AppSettings.colorBlindOn;
+  }
+
+  static setColorBlindMarks(on: boolean): void {
+    AppSettings.colorBlindOn = on;
+    AppSettings.write('a11y.colorBlindMarks', on);
+    AppStorage.setOrCreate<boolean>(COLOR_BLIND_STORAGE, on);
   }
 
   static increaseContrast(): boolean {
