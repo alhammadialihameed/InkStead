@@ -291,9 +291,7 @@ open class Phase5JourneysTest {
         compose.onAllNodes(suggestion)[0].performClick()
         compose.waitOrSay("the link written") { textOf("noteText").contains("[[$LINKED") && textOf("noteText").contains("]]") }
 
-        // Trash, then Undo puts it back. The cursor leaves the link first: the link's chip floats over the bar.
-        compose.onNodeWithTag("noteText").performTextInput("\n\nThe end.")
-        compose.waitForNoTag("linkChip", 5_000)
+        // Trash, then Undo puts it back.
         openNoteMore("noteTrash")
         compose.onNodeWithTag("noteTrash").performClick()
         compose.waitForNoTag("markdownEditor")
@@ -357,6 +355,8 @@ open class Phase5JourneysTest {
         Thread.sleep(500)
         repeat(2) {
             if (exists(item)) return
+            // More is the last button of a bar that scrolls sideways; off screen a tap lands nowhere.
+            runCatching { compose.onNodeWithTag("noteMore").performScrollTo() }
             compose.onNodeWithTag("noteMore").performClick()
             runCatching { compose.waitUntil(6_000) { exists(item) } }
         }
