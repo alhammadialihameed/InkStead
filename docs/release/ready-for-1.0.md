@@ -40,7 +40,7 @@ on a device only.
   Play and Ctrl on Android; ScreenReader, AppGallery, Huawei Cloud Drive and HUAWEI ID on HarmonyOS.
 - [ ] Liquid Glass fallbacks for Reduce Transparency, Increase Contrast and Reduce Motion match their 24 drawings.
 - [ ] Foldables: iPhone Duo folded and open, the HarmonyOS foldable folded and open, with the fold transitions.
-- [ ] Every row of `OWNER-KEPT-ROWS.md` is built or has an issue the owner moved past 1.0.
+- [ ] Every row of [owner-kept-rows.md](owner-kept-rows.md) is built or has an issue the owner moved past 1.0.
 
 ## 4. Every flow works end to end
 
