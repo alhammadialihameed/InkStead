@@ -1,0 +1,48 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "Lezen"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "Tekstgrootte voor nieuwe boeken"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "De grootte waarmee een ePub de eerste keer opent. Daarna houdt elk boek zijn eigen grootte."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "Paginastrook tonen"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "De pagina's naast een pdf als die opent, waar ruimte is."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "Aanbieden om tekst in scans te herkennen"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "Vraagt „Dit lijkt een scan. Tekst herkennen?” als een pdf geen eigen tekst heeft."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "Tikken met twee vingers in een pdf"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "Niets"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "Paginastrook tonen of verbergen"
+    }
+  ]
+}

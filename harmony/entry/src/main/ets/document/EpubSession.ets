@@ -19,6 +19,7 @@ import {
   parseOpf,
   ReadiumLocator,
   positionStarts,
+  clampFontScale,
   parseReaderSettings,
   ReaderSettings,
   rootfilePath,
@@ -34,6 +35,8 @@ import {
 const POSITION_EVERY_MS = 1000;
 /** Synced default for all books (DOC-08 settings, SYN-10). */
 const SETTINGS_KEY = 'epub.reader';
+/** A book's own text size, by its path (Settings › PDF and ePub › Text size for new books). */
+const BOOK_TEXT_KEY = 'epub.textSize/';
 
 /**
  * One highlight as the reader script draws it: found by its text quote with the context around
@@ -384,20 +387,39 @@ export class EpubSession {
 
   // Settings
 
-  loadSettings(): ReaderSettings {
+  /**
+   * The reader's settings, with this book's own text size: the size it was last read at, or `newBookScale` (Settings ›
+   * PDF and ePub › Text size for new books) the first time it opens.
+   */
+  loadSettings(newBookScale: number = 1): ReaderSettings {
+    let s: ReaderSettings;
     try {
-      return parseReaderSettings(this.lib.setting(SETTINGS_KEY));
+      s = parseReaderSettings(this.lib.setting(SETTINGS_KEY));
     } catch (e) {
-      return new ReaderSettings();
+      s = new ReaderSettings();
     }
+    let own = 0;
+    try {
+      own = Number(this.lib.setting(this.textSizeKey()));
+    } catch (e) {
+      own = 0;
+    }
+    s.fontScale = clampFontScale(own > 0 ? own : newBookScale);
+    return s;
   }
 
   saveSettings(s: ReaderSettings): void {
     try {
       this.lib.setSetting(SETTINGS_KEY, JSON.stringify(s));
+      // Each book keeps its own text size from now on.
+      this.lib.setSetting(this.textSizeKey(), `${s.fontScale}`);
     } catch (e) {
       // Settings are a convenience; the book still reads.
     }
+  }
+
+  private textSizeKey(): string {
+    return `${BOOK_TEXT_KEY}${this.path}`;
   }
 
   library(): InkLibrary {

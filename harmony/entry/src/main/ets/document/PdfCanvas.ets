@@ -69,6 +69,8 @@ export struct PdfCanvas {
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
+  /** Settings › PDF and ePub › Two-finger tap: 'undo', 'pages' (show or hide the pages) or 'nothing'. */
+  @Prop twoFingerTap: string = 'undo';
   /** Bumped by the screen when highlights, hits or margins change. */
   @Prop @Watch('redrawAll') version: number = 0;
   @Prop @Watch('updateFields') showFields: boolean = true;
@@ -82,6 +84,8 @@ export struct PdfCanvas {
   onTapHighlight: (h: Highlight, x: number, y: number) => void = () => {
   };
   onInkChanged: () => void = () => {
+  };
+  onTogglePages: () => void = () => {
   };
   onPointerDown: () => void = () => {
   };
@@ -1092,6 +1096,14 @@ export struct PdfCanvas {
     clearTimeout(this.longPressTimer);
     const quick = Date.now() - this.downAt <= TAP_MAX_MS && !this.moved;
     if (quick && this.maxFingers === 2) {
+      // Settings › PDF and ePub: a two-finger tap shows or hides the pages, or does nothing.
+      if (this.twoFingerTap === 'pages') {
+        this.onTogglePages();
+        return;
+      }
+      if (this.twoFingerTap === 'nothing') {
+        return;
+      }
       // PEN-05: a two-finger tap undoes.
       const page = this.session()?.undo() ?? -1;
       if (page >= 0) {

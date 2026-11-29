@@ -62,6 +62,7 @@ import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, t
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
+import { DocumentSettingsSection } from './DocumentSettingsSection';
   InkButton,
   InkButtonVariant,
   InkSearchField,
@@ -740,6 +741,8 @@ export struct SettingsView {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+      // Flow 8 owner-kept rows: text size for new books, the page strip, the two-finger tap, the scan question.
+      DocumentSettingsSection()
       this.restoreLink('documents', $r('app.string.settings_group_documents'))
     } else if (id === 'audio') {
       AudioSettingsSection()

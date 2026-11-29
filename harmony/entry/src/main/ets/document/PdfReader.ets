@@ -80,6 +80,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { DocumentPrefs } from './DocumentPrefs';
 import {
   InkButton,
   InkButtonVariant,
@@ -176,6 +177,8 @@ export struct PdfReader {
 
   // Panels
   @State sidebarOpen: boolean = false;
+  /** Settings › PDF and ePub on this device. */
+  private docPrefs: DocumentPrefs = new DocumentPrefs();
   @State sidebarSheet: boolean = false;
   @State searchOpen: boolean = false;
   @State query: string = '';
@@ -253,6 +256,9 @@ export struct PdfReader {
 
   aboutToAppear(): void {
     this.view.viewMoved = () => this.viewMoved();
+    // Settings › PDF and ePub: the pages beside the PDF when it opens, where there is room for them.
+    this.docPrefs = DocumentPrefs.load(getContext(this));
+    this.sidebarOpen = this.docPrefs.showPages && this.usesPanel();
     try {
       const s = PdfSession.open(getContext(this), this.docPath);
       s.onError = (message: string) => this.toast(message);
@@ -357,6 +363,8 @@ export struct PdfReader {
               eraserRadius: this.eraserRadius,
               version: this.version,
               showFields: this.showFields,
+              twoFingerTap: this.docPrefs.twoFingerTap,
+              onTogglePages: () => this.toggleSidebar(),
               onPageChanged: (p: number) => this.pageChanged(p),
               onSelection: (sel: TextSelection | undefined, p: number, x: number, y: number) =>
               this.selectionChanged(sel, p, x, y),

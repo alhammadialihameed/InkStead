@@ -1,0 +1,48 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "Reading"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "Text size for new books"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "The size an ePub starts with the first time it opens. Each book keeps its own size afterwards."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "Show the page strip"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "The pages beside a PDF when it opens, where there is room."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "Offer to recognize text in scans"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "Asks “This looks like a scan. Recognize text?” when a PDF has no text of its own."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "Two-finger tap in a PDF"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "Nothing"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "Show or hide the page strip"
+    }
+  ]
+}

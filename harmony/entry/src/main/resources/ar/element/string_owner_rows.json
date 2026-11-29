@@ -1,0 +1,48 @@
+{
+  "string": [
+    {
+      "name": "okr_reading",
+      "value": "القراءة"
+    },
+    {
+      "name": "okr_book_text",
+      "value": "حجم النص للكتب الجديدة"
+    },
+    {
+      "name": "okr_book_text_detail",
+      "value": "الحجم الذي يُفتح به كتاب ePub أول مرة. بعدها يحتفظ كل كتاب بحجمه الخاص."
+    },
+    {
+      "name": "okr_show_pages",
+      "value": "إظهار شريط الصفحات"
+    },
+    {
+      "name": "okr_show_pages_detail",
+      "value": "الصفحات بجانب ملف PDF عند فتحه، حيث تتسع الشاشة."
+    },
+    {
+      "name": "okr_offer_ocr",
+      "value": "عرض التعرّف على النص في المستندات الممسوحة"
+    },
+    {
+      "name": "okr_offer_ocr_detail",
+      "value": "يسأل «يبدو هذا مستندًا ممسوحًا. هل تريد التعرّف على النص؟» عندما لا يحتوي ملف PDF على نص."
+    },
+    {
+      "name": "okr_two_finger_tap",
+      "value": "النقر بإصبعين في ملف PDF"
+    },
+    {
+      "name": "okr_tap_nothing",
+      "value": "لا شيء"
+    },
+    {
+      "name": "okr_tap_undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "okr_tap_pages",
+      "value": "إظهار شريط الصفحات أو إخفاؤه"
+    }
+  ]
+}

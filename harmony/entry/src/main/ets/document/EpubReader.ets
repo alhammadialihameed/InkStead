@@ -46,6 +46,7 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet, inkToast } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { DocumentPrefs } from './DocumentPrefs';
 import {
   InkButton,
   InkButtonVariant,
@@ -251,7 +252,7 @@ export struct EpubReader {
       this.highlights = s.highlights;
       this.bookmarks = s.bookmarks();
       this.ownOutline = s.ownOutline();
-      this.settings = s.loadSettings();
+      this.settings = s.loadSettings(DocumentPrefs.load(getContext(this)).bookText / 100);
       this.loaded = s.pkg.spine.length > 0;
       if (!this.loaded) {
         this.failed = 'empty';
