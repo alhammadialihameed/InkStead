@@ -39,6 +39,26 @@ struct QuizSetupSheet: View {
         ("write", "Write the answer"), ("match", "Mix and match"),
     ]
 
+    /// The kinds that need at least 4 cards: three wrong answers, or pairs to mix (`quiz-setup-few`).
+    static let needFourCards: Set<String> = ["choice", "match"]
+
+    /// The cards of the chosen deck, or of all decks; nil for a quiz file, whose questions are its own.
+    static func cardCount(_ source: QuizSource, decks: [DeckEntry]) -> Int? {
+        switch source {
+        case .deck(let deck):
+            if deck.isEmpty { return decks.filter { $0.depth == 0 }.reduce(0) { $0 + $1.total } }
+            return decks.first { $0.deck == deck }?.total
+        case .file:
+            return nil
+        }
+    }
+
+    /// A deck with cards, but fewer than 4.
+    private var hasFewCards: Bool {
+        guard let count = Self.cardCount(source, decks: decks) else { return false }
+        return count > 0 && count < 4
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -56,17 +76,31 @@ struct QuizSetupSheet: View {
                     }
                 }
                 Section {
-                    InkStepper(Text(s: "Questions"), value: $settings.count, in: 3...50, valueText: Text(SL.tr("\(settings.count) questions")))
+                    // A deck with fewer than 4 cards: the count stops at 3 (`quiz-setup-few`).
+                    InkStepper(Text(s: "Questions"), value: $settings.count, in: 3...(hasFewCards ? 3 : 50),
+                               valueText: Text(SL.tr("\(settings.count) questions")))
                     ForEach(kinds, id: \.0) { kind in
+                        let off = hasFewCards && Self.needFourCards.contains(kind.0)
                         InkToggle(isOn: Binding(
-                            get: { settings.kinds.contains(kind.0) },
+                            get: { !off && settings.kinds.contains(kind.0) },
                             set: { on in
                                 if on { settings.kinds.append(kind.0) } else { settings.kinds.removeAll { $0 == kind.0 } }
                             }
                         )) { Text(s: kind.1) }
+                        .disabled(off)
                     }
                 } header: {
                     Text(s: "Questions")
+                } footer: {
+                    if hasFewCards {
+                        Label {
+                            Text(statesSS: "This deck has fewer than 4 cards, so Multiple choice and Mix and match are off. The quiz uses True or false and Type the answer.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
+                        .foregroundStyle(colors.warning)
+                        .accessibilityIdentifier("quiz.fewCards")
+                    }
                 }
                 Section {
                     InkPicker(selection: $settings.timeLimit) {
@@ -101,6 +135,12 @@ struct QuizSetupSheet: View {
                 }
             }
             .task { files = (try? library.items(withTag: "quiz")) ?? [] }
+            .onChange(of: hasFewCards, initial: true) { _, few in
+                guard few else { return }
+                settings.count = 3
+                settings.kinds.removeAll { Self.needFourCards.contains($0) }
+                for kind in ["true-false", "type"] where !settings.kinds.contains(kind) { settings.kinds.append(kind) }
+            }
         }
     }
 

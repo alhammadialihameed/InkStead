@@ -51,6 +51,8 @@ extension LibraryStore {
     /// library without sync this is the first device: the core makes the keys.
     func connectCloud(_ service: CloudService, signIn: CloudSignIn) async -> SyncSetupResult {
         guard let backend else { return .failed }
+        // StatesStudySyncUITests: the provider's page closed without access.
+        if SSSTestState.isOn(.cloudSignInCancelled) { return .cancelled }
         if service.isFolder { return await connectICloud() }
         guard service.isConfigured else {
             errorMessage = CloudSignInError.notConfigured.localizedDescription

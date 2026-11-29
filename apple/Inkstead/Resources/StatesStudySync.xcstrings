@@ -1,0 +1,190 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add cards" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف بطاقات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add cards"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaarten toevoegen"
+          }
+        }
+      }
+    },
+    "Didn't unlock. Try again, or use your passcode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُفتح القفل. حاول مرة أخرى أو استخدم رمز الدخول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn't unlock. Try again, or use your passcode."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet ontgrendeld. Probeer het opnieuw of gebruik je toegangscode."
+          }
+        }
+      }
+    },
+    "No reviews yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مراجعات بعد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reviews yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen herhalingen"
+          }
+        }
+      }
+    },
+    "Review a few cards and your progress shows here: the days you study, how much you remember and what comes next." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "راجع بعض البطاقات وسيظهر تقدّمك هنا: الأيام التي تدرس فيها، وكم تتذكر، وما الذي سيأتي بعد ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review a few cards and your progress shows here: the days you study, how much you remember and what comes next."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herhaal een paar kaarten en je voortgang verschijnt hier: de dagen dat je studeert, hoeveel je onthoudt en wat er nog komt."
+          }
+        }
+      }
+    },
+    "Sign-in didn't finish. Nothing changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يكتمل تسجيل الدخول. لم يتغيّر شيء."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in didn't finish. Nothing changed."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen is niet afgerond. Er is niets veranderd."
+          }
+        }
+      }
+    },
+    "The last backup didn't work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تنجح آخر نسخة احتياطية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last backup didn't work"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De laatste back-up is mislukt"
+          }
+        }
+      }
+    },
+    "This deck has fewer than 4 cards, so Multiple choice and Mix and match are off. The quiz uses True or false and Type the answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في هذه المجموعة أقل من 4 بطاقات، لذا أُوقف الاختيار من متعدد والمطابقة. يستخدم الاختبار صح أم خطأ واكتب الجواب بلوحة المفاتيح."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deck has fewer than 4 cards, so Multiple choice and Mix and match are off. The quiz uses True or false and Type the answer."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit kaartspel heeft minder dan 4 kaarten, dus Meerkeuze en Combineren staan uit. De quiz gebruikt Waar of onwaar en Antwoord typen."
+          }
+        }
+      }
+    },
+    "Your notes on this device are fine." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظاتك على هذا الجهاز سليمة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes on this device are fine."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je notities op dit apparaat zijn in orde."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

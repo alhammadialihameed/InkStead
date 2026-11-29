@@ -33,6 +33,8 @@ enum SystemAuth {
 
     @MainActor
     static func check(reason: String) async -> Bool {
+        // StatesStudySyncUITests: Face ID or the passcode did not unlock.
+        if SSSTestState.isOn(.appLockFails) { return false }
         if isFaked { return true }
         let context = LAContext()
         context.localizedCancelTitle = EL.tr("Cancel")
@@ -89,6 +91,8 @@ final class AppLockController {
     /// What waited for the lock to go: a capture without "Quick capture while locked".
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
+    /// The last try did not unlock: the lock says so (`app-locked-failed`).
+    private(set) var didNotUnlock = false
     @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
     @ObservationIgnored weak var store: LibraryStore?
 
@@ -182,6 +186,7 @@ final class AppLockController {
         isChecking = true
         let ok = await SystemAuth.check(reason: EL.tr("Unlock Inkstead"))
         isChecking = false
+        didNotUnlock = !ok
         guard ok else { return }
         isLocked = false
         capture = nil
@@ -301,20 +306,30 @@ struct AppLockScreen: View {
         ZStack {
             colors.surface.ignoresSafeArea()
             VStack(spacing: Tokens.Spacing.s4) {
+                // A try that did not unlock turns the lock to the danger colors (`app-locked-failed`).
                 Image(systemName: "lock.fill")
                     .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(colors.accent)
+                    .foregroundStyle(controller.didNotUnlock ? colors.danger : colors.accent)
                     .frame(width: 72, height: 72)
-                    .background(Circle().fill(colors.accentContainer))
+                    .background(Circle().fill(controller.didNotUnlock ? colors.dangerContainer : colors.accentContainer))
                     .accessibilityHidden(true)
                 Text(verbatim: EL.tr("Inkstead is locked"))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
-                Text(verbatim: EL.tr("Your notes stay hidden until you unlock."))
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .multilineTextAlignment(.center)
+                Group {
+                    if controller.didNotUnlock {
+                        Text(statesSS: "Didn't unlock. Try again, or use your passcode.")
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("applock.failed")
+                    } else {
+                        Text(verbatim: EL.tr("Your notes stay hidden until you unlock."))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .inkAnimation(Tokens.Motion.crossfade, value: controller.didNotUnlock)
                 InkButton(variant: .primary) {
                     Task { await controller.unlock() }
                 } label: {

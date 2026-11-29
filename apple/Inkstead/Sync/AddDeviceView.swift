@@ -214,6 +214,7 @@ struct AddDeviceView: View {
                         Text("This code is no longer valid. Show a new code.")
                             .font(.footnote)
                             .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("sync.codeExpired")
                     }
 
                     if showsWords {
@@ -493,6 +494,8 @@ struct AddDeviceView: View {
         failure = nil
         do {
             offer = try await Task.detached(priority: .userInitiated) { try backend.pairingOffer() }.value
+            // StatesStudySyncUITests: no device scanned in time.
+            if SSSTestState.isOn(.pairingExpired) { offer?.expiresMs = Int64(Date().timeIntervalSince1970 * 1000) }
         } catch {
             offer = nil
             failure = error.userMessage

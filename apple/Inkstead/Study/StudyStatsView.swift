@@ -107,6 +107,8 @@ struct StudyStatsFilters: View {
 
 struct StudyStatsView: View {
     let model: StudyStatsModel
+    /// Add cards, on a page without reviews.
+    var onAddCards: (() -> Void)?
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(LibraryStore.self) private var store
@@ -126,17 +128,20 @@ struct StudyStatsView: View {
     private var content: some View {
         let s = model.stats
         let figures = StudyStatsFigures(stats: s, today: Date(), calendar: .current)
+        let empty = Self.hasNoReviews(s)
         return ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                if empty { noReviews }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 320 : 180), spacing: Tokens.Spacing.s4)], spacing: Tokens.Spacing.s4) {
-                    tile(SL.tr("Streak"), SL.tr("\(s.streak) days"), SL.tr("Best \(s.bestStreak) days"))
-                    tile(SL.tr("Reviews"), s.ratingsPeriod.formatted(.number.locale(AppSettings.shared.locale)), SL.tr("\(Self.amount(s.ratingsPerDay)) a day on average"))
+                    // Before the first review every tile shows a dash (`stats-empty`).
+                    tile(SL.tr("Streak"), empty ? "–" : SL.tr("\(s.streak) days"), SL.tr("Best \(s.bestStreak) days"))
+                    tile(SL.tr("Reviews"), empty ? "–" : s.ratingsPeriod.formatted(.number.locale(AppSettings.shared.locale)), SL.tr("\(Self.amount(s.ratingsPerDay)) a day on average"))
                     tile(
                         SL.tr("Retention"), s.retentionPeriod.map { "\(Int($0.rounded())) %" } ?? "–",
                         SL.tr("Target \(Int(s.targetRetention.rounded())) %")
                     )
                     tile(
-                        SL.tr("Time a day"), SL.tr("\(Self.amount(s.minutesPerDay)) min"),
+                        SL.tr("Time a day"), empty ? "–" : SL.tr("\(Self.amount(s.minutesPerDay)) min"),
                         SL.tr("\(figures.secondsPerCard) s per card")
                     )
                 }
@@ -149,6 +154,8 @@ struct StudyStatsView: View {
                     YearHeatmap(figures: figures)
                 }
                 .studyCard()
+                // Drawn empty and faded, so the page shows what will appear (`stats-empty`).
+                .opacity(empty ? 0.45 : 1)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
                         reviewsChart(figures).frame(minWidth: 300)
@@ -159,6 +166,7 @@ struct StudyStatsView: View {
                         forecastChart(figures)
                     }
                 }
+                .opacity(empty ? 0.45 : 1)
                 if let trained = model.training, let before = trained.errorBefore, let after = trained.errorAfter, after < before {
                     Label {
                         Text(SL.tr("Inkstead trained the scheduler on your reviews. Prediction error went from \(String(format: "%.1f", before)) % to \(String(format: "%.1f", after)) %."))
@@ -179,6 +187,37 @@ struct StudyStatsView: View {
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// No review ever, in this deck or in all of them: no streak, none in the period, no study day on the map.
+    static func hasNoReviews(_ s: StudyStatsInfo) -> Bool {
+        s.bestStreak == 0 && s.ratingsPeriod == 0 && !s.heatmap.contains { $0 > 0 }
+    }
+
+    /// What the page will show once cards are reviewed, and Add cards (`stats-empty`).
+    private var noReviews: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Label {
+                Text(statesSS: "No reviews yet")
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+            } icon: {
+                Image(systemName: "chart.bar")
+                    .foregroundStyle(colors.accent)
+            }
+            Text(statesSS: "Review a few cards and your progress shows here: the days you study, how much you remember and what comes next.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            if let onAddCards {
+                InkButton(SSS.tr("Add cards"), variant: .secondary, action: onAddCards)
+                    .accessibilityIdentifier("stats.addCards")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .studyCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stats.empty")
     }
 
     /// Whole numbers, with one decimal under 10 ("0.4", "3.5", "12").

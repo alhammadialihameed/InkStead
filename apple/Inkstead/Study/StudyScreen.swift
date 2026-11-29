@@ -48,6 +48,16 @@ final class StudyModel {
         if let (overview, queue, stats, samples, phases) = result {
             self.phases = phases
             self.overview = overview
+            // StatesStudySyncUITests: every card of today reviewed.
+            if SSSTestState.isOn(.studyAllDone) {
+                self.overview.decks = overview.decks.map { deck in
+                    var done = deck
+                    done.new = 0
+                    done.learning = 0
+                    done.due = 0
+                    return done
+                }
+            }
             self.upNext = Array(queue.cards.prefix(5))
             self.stats = stats
             self.samples = samples
@@ -151,7 +161,10 @@ struct StudyScreen: View {
                     switch tab {
                     case .decks: decks(model)
                     case .statistics:
-                        if let statsModel { StudyStatsView(model: statsModel) }
+                        if let statsModel {
+                            // Add cards on a deck without reviews: the card form for that deck (`stats-empty`).
+                            StudyStatsView(model: statsModel) { openNewCard(deck: statsModel.deck.isEmpty ? nil : statsModel.deck) }
+                        }
                     }
                 }
             } else {

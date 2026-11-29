@@ -183,6 +183,8 @@ enum StudyReminder {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         guard let time else { return true }
+        // StatesStudySyncUITests: notifications are off for Inkstead.
+        if SSSTestState.isOn(.notificationsOff) { return false }
         let status = await center.notificationSettings().authorizationStatus
         var allowed = [.authorized, .provisional, .ephemeral].contains(status)
         if !allowed, status == .notDetermined, ask {

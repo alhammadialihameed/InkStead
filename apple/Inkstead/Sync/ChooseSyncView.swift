@@ -40,7 +40,8 @@ struct SyncMethodSections: View {
                         }
                         .opacity(service.isConfigured ? 1 : 0.5)
                     }
-                    .disabled(!service.isConfigured)
+                    // StatesStudySyncUITests reaches the sign-in in a build without the providers' keys.
+                    .disabled(!service.isConfigured && !SSSTestState.isOn(.cloudSignInCancelled))
                     .accessibilityIdentifier("sync.choose.\(service.rawValue)")
                 }
                 Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
@@ -204,10 +205,13 @@ struct CloudSyncSetupView: View {
     @State private var isWorking = false
     @State private var recoveryCode: String?
     @State private var signIn = CloudSignIn()
+    /// The provider's sign-in came back without access (`own-cloud-error`).
+    @State private var signInCancelled = false
 
     private var isFirstDevice: Bool { !store.syncInfo.isEnabled }
     private var canStart: Bool {
-        service.isConfigured && !isWorking && (!isFirstDevice || !deviceName.trimmingCharacters(in: .whitespaces).isEmpty)
+        (service.isConfigured || SSSTestState.isOn(.cloudSignInCancelled)) && !isWorking
+            && (!isFirstDevice || !deviceName.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
     var body: some View {
@@ -261,10 +265,24 @@ struct CloudSyncSetupView: View {
                 }
             }
 
+            if signInCancelled {
+                Section {
+                    Label {
+                        Text(statesSS: "Sign-in didn't finish. Nothing changed.")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurface)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(colors.warning)
+                    }
+                    .accessibilityIdentifier("sync.cloud.cancelled")
+                }
+            }
             Section {
                 InkButton(variant: .quiet, action: start) {
                     HStack {
-                        Text(verbatim: service.isFolder ? L10n.tr("Use \(service.name)") : L10n.tr("Sign in to \(service.name)"))
+                        Text(verbatim: signInCancelled ? L10n.tr("Try again")
+                             : service.isFolder ? L10n.tr("Use \(service.name)") : L10n.tr("Sign in to \(service.name)"))
                         Spacer()
                         if isWorking { ProgressView() }
                     }
@@ -295,6 +313,7 @@ struct CloudSyncSetupView: View {
     private func start() {
         guard canStart else { return }
         isWorking = true
+        withInkAnimation(Tokens.Motion.crossfade) { signInCancelled = false }
         if isFirstDevice {
             SyncIdentity.deviceName = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -309,7 +328,9 @@ struct CloudSyncSetupView: View {
                     store.show(L10n.tr("Syncing through \(service.name)"))
                     dismiss()
                 }
-            case .cancelled, .failed:
+            case .cancelled:
+                withInkAnimation(Tokens.Motion.crossfade) { signInCancelled = true }
+            case .failed:
                 break
             }
         }

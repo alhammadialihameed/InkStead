@@ -94,39 +94,38 @@ then drawn. Its long-content and large-text rows are not here: they belong to th
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | No flashcards (iPad, iPhone) | `study-empty`, `study-empty-phone` | "No flashcards yet" | `StatesUITests.testStudyWithoutCardsSaysHowToMakeThem` |
-| All done for today | (iPhone, already drawn), `study-done-ipad` | "All done for today." | — |
-| Statistics before the first review | `stats-empty` | not found | — |
-| Quiz end | `quiz-result` | not found | — |
-| Quiz with too few cards | `quiz-setup-few` | not found | — |
-| Card from ink that can't be read | `card-maker-unread` | not found | — |
+| All done for today | (iPhone, already drawn), `study-done-ipad` | "All done for today." | `StatesStudySyncUITests.testAllDoneForTodaySaysSo` |
+| Statistics before the first review | `stats-empty` | `stats.empty`: "No reviews yet", a dash in the tiles, faded charts, Add cards (`stats.addCards`) | `StatesStudySyncUITests.testStatisticsBeforeTheFirstReviewOfferAddCards` |
+| Quiz end | `quiz-result` | `quiz.score`, `quiz.done` | `QuizUITests.testTakeAQuiz` |
+| Quiz with too few cards | `quiz-setup-few` | `quiz.fewCards`; Multiple choice and Mix and match off, at most 3 questions | `StatesStudySyncUITests.testAQuizFromAFewCardsSaysWhyTwoKindsAreOff` |
+| Card from ink that can't be read | `card-maker-unread` | `card.unread`, Question as text (#1001) | `KeptStudyUITests.testUnreadableHandwritingOffersQuestionAsText` (#1001) |
 
 ## Flow 7: Sync
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Sync off | `sync-off`, `sync-off-dim` | `sync.off` | `LargeTextRTLPlacesUITests` |
-| Wrong recovery word | (recovery) | `sync.recoveryCheck.wrong` | — |
-| Own server can't be reached | `own-server-error` | `sync.inlineError` | — |
-| WebDAV sign-in refused | `webdav-error` | `webdav.error` | — |
-| Own cloud sign-in failed | `own-cloud-error` | not found | — |
-| Add a device, code expired | `add-device-expired` | not found | — |
-| Join, camera off | `join-camera-off` | "Camera access is off" (shared with Scan) | — |
-| Same page changed on two devices | `sync-conflict` | not found | — |
-| Share library offline | `share-library-offline` | not found | — |
+| Wrong recovery word | (recovery) | `sync.recoveryCheck.wrong` | `InkGalleryUITests.testARecoveryWordIsCheckedWhenTypedBack` (the check follows a server or own-cloud sign-up, which a simulator can't make) |
+| Own server can't be reached | `own-server-error` | `sync.inlineError`; "Your server can't be reached." and Try again | `StatesStudySyncUITests.testAServerThatCantBeReachedSaysSo` |
+| WebDAV sign-in refused | `webdav-error` | `webdav.error` | `StatesStudySyncUITests.testAWebDAVServerThatDoesNotAnswerSaysWhy` |
+| Own cloud sign-in failed | `own-cloud-error` | `sync.cloud.cancelled`; "Sign-in didn't finish. Nothing changed." and Try again | `StatesStudySyncUITests.testACancelledCloudSignInSaysNothingChanged` |
+| Add a device, code expired | `add-device-expired` | `sync.codeExpired`; "This code is no longer valid. Show a new code." (`sync.newCode`) | `StatesStudySyncUITests.testAnExpiredPairingCodeOffersANewOne` |
+| Same page changed on two devices | `sync-conflict` | not built: needs the core's list of pages it kept twice (plan in the PR) | — |
+| Share library offline | `share-library-offline` | the share sheet's "Something went wrong" alert with the reason; no screen of its own (plan in the PR) | — |
 
 ## Flow 8: Settings and app lock
 
 | State | Design id | Apple | Apple test |
 |---|---|---|---|
 | Settings search, no results | `set-search-none` | `settings.search.none` | `StatesUITests.testASettingsSearchThatFindsNothingSaysSo` |
-| Backup not set up | (backup) | `backup.none` | — |
-| Backup failed | `set-backup-error` | `backup.error` | — |
-| Library folder can't be opened | `library-location` | "%@ can't be opened" | — |
-| No crash reports | `crash-reports-empty` | not found | — |
-| App lock failed | `app-locked-failed` | `lock.error` | — |
-| Encrypted notes, wrong password | `enc-unlock-wrong` | not found | — |
-| Check your pen, no pen | `check-pen-nopen` | "No pen on iPhone: write with a finger. Only speed shows." | — |
-| Study reminder, notifications off | (Study settings) | `settings.studyReminder.denied` | — |
+| Backup not set up | (backup) | `backup.none` | `StatesStudySyncUITests.testBackupBeforeItIsSetUpSaysSo` |
+| Backup failed | `set-backup-error` | `backup.failed`: "The last backup didn't work", why, "Your notes on this device are fine.", Try again (`backup.tryAgain`) | `StatesStudySyncUITests.testAFailedBackupSaysWhyAndOffersTryAgain` |
+| Library folder can't be opened | `library-location` | `location.denied`; "Inkstead can’t open “%@” yet", the three steps, `location.pickAgain` | `StatesStudySyncUITests.testALibraryFolderThatCantBeOpenedSaysHowToChooseItAgain` |
+| No crash reports | `crash-reports-empty` | "No crash reports on this iPad." | `StatesStudySyncUITests.testCrashReportsWithoutReportsSaySo` |
+| App lock failed | `app-locked-failed` | `applock.failed`; "Didn't unlock. Try again, or use your passcode.", the lock in the danger colors | `StatesStudySyncUITests.testAnAppLockThatDidNotUnlockSaysWhatToDo` |
+| Encrypted notes, wrong password | `enc-unlock-wrong` | `lock.error`; "Wrong password. Try again." | — (needs a DEBUG seed of encrypted notes, as flow 2's Locked; plan in the PR) |
+| Check your pen, no pen | `check-pen-nopen` | `penTest.pad`; "No pen on iPhone: write with a finger. Only speed shows." | `StatesStudySyncUITests.testCheckYourPenWithoutAPenSaysWhatAFingerShows` |
+| Study reminder, notifications off | (Study settings) | `settings.studyReminder.denied` | `StatesStudySyncUITests.testTheStudyReminderWithNotificationsOffSaysHowToTurnThemOn` |
 
 ## Flow 9: Tasks
 

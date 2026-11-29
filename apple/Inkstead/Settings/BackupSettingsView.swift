@@ -41,6 +41,7 @@ struct BackupSettingsView: View {
     var body: some View {
         List {
             if config.isSetUp {
+                if !config.lastError.isEmpty { failedSection }
                 serverSection
                 scheduleSection
                 encryptSection
@@ -104,6 +105,13 @@ struct BackupSettingsView: View {
 
     private func reload() {
         config = store.backend?.backupConfig() ?? BackupConfig()
+        // StatesStudySyncUITests: a backup folder whose last backup failed.
+        if SSSTestState.isOn(.backupFailed), !config.isSetUp {
+            config.folder = "/Backups"
+            config.folderLabel = "Backups"
+            config.lastBackup = Date().addingTimeInterval(-2 * 86_400)
+            config.lastError = "The folder Backups can't be reached."
+        }
     }
 
     // MARK: Not set up
@@ -201,6 +209,36 @@ struct BackupSettingsView: View {
     }
 
     // MARK: Set up
+
+    /// The last backup failed: why, that the notes are fine, and Try again (`set-backup-error`).
+    private var failedSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Label {
+                    Text(statesSS: "The last backup didn't work")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                } icon: {
+                    Image(systemName: "exclamationmark.octagon.fill")
+                        .foregroundStyle(colors.danger)
+                }
+                Text(verbatim: config.lastError)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurface)
+                Text(statesSS: "Your notes on this device are fine.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                InkButton(L10n.tr("Try again"), variant: .secondary) {
+                    Task { message = await scheduler.backUp() }
+                }
+                .disabled(scheduler.isRunning)
+                .accessibilityIdentifier("backup.tryAgain")
+            }
+            .padding(.vertical, Tokens.Spacing.s1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("backup.failed")
+        }
+    }
 
     private var serverSection: some View {
         Section {
