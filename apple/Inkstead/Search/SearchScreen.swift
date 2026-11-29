@@ -147,6 +147,9 @@ struct SearchScreen: View {
 
     @State private var query = ""
     @State private var kind = SearchKindFilter.all
+    /// Folder, Tag, Date and Titles (flow 5, the owner's kept rows).
+    @State private var filters = SearchFilters()
+    @State private var folderChoices: [String] = []
     @State private var tab = SearchSourceTab.all
     @State private var results = InkSearchResults.empty
     @State private var searchedQuery = ""
@@ -172,10 +175,14 @@ struct SearchScreen: View {
         // The page shows "Search" itself, large, with the count beside it.
         .toolbar(removing: .title)
         // Pages the background queue reads (HandwritingQueue.swift) fill in as they finish.
-        .task(id: "\(query)|\(kind.rawValue)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
+        .task(id: "\(query)|\(kind.rawValue)|\(filters)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
             await runSearch()
         }
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            takeRequestedQuery()
+        }
+        .onChange(of: store.searchRequestQuery) { _, _ in takeRequestedQuery() }
     }
 
     private var header: some View {
@@ -210,13 +217,15 @@ struct SearchScreen: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.s3) {
                     sourceTabs
-                    kindMenu
+                    filterMenus
                 }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         sourceTabs
                     }
-                    kindMenu
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        filterMenus
+                    }
                 }
             }
             IndexBanner()
@@ -250,6 +259,102 @@ struct SearchScreen: View {
         }
         .padding(Tokens.Spacing.s1)
         .background(RoundedRectangle(cornerRadius: 13).fill(colors.surfaceSunken))
+    }
+
+    /// The quick switcher's "Search everywhere for …": its words, once.
+    private func takeRequestedQuery() {
+        guard let requested = store.searchRequestQuery else { return }
+        store.searchRequestQuery = nil
+        query = requested
+    }
+
+    /// Kind, then the kept rows' Folder, Tag, Date and Titles.
+    private var filterMenus: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            kindMenu
+            folderMenu
+            tagMenu
+            dateMenu
+            InkTapArea { filters.titlesOnly.toggle() } label: {
+                filterLabel(KeptSearchL10n.tr("Titles"), active: filters.titlesOnly, chevron: false)
+            }
+            .accessibilityAddTraits(filters.titlesOnly ? .isSelected : [])
+            .accessibilityIdentifier("search.titles")
+        }
+    }
+
+    private var folderMenu: some View {
+        InkMenuButton {
+            InkPicker(selection: $filters.folder, kind: .inline) {
+                Text(keptSearch: "All folders").tag(String?.none)
+                ForEach(folderChoices, id: \.self) { folder in
+                    Text(verbatim: folder.replacingOccurrences(of: "/", with: " › ")).tag(String?.some(folder))
+                }
+            } label: {
+                Text(keptSearch: "Folder")
+            }
+        } label: {
+            filterLabel(filters.folder.map(LibraryPath.lastComponent) ?? KeptSearchL10n.tr("Folder"), active: filters.folder != nil)
+        }
+        .task(id: store.revision) { loadFolders() }
+        .accessibilityIdentifier("search.folder")
+    }
+
+    private var tagMenu: some View {
+        InkMenuButton {
+            InkPicker(selection: $filters.tag, kind: .inline) {
+                Text(keptSearch: "All tags").tag(String?.none)
+                ForEach(store.tags.map(\.tag), id: \.self) { tag in
+                    Text(verbatim: "#" + tag).tag(String?.some(tag))
+                }
+            } label: {
+                Text(keptSearch: "Tag")
+            }
+        } label: {
+            filterLabel(filters.tag.map { "#" + $0 } ?? KeptSearchL10n.tr("Tag"), active: filters.tag != nil)
+        }
+        .accessibilityIdentifier("search.tag")
+    }
+
+    private var dateMenu: some View {
+        InkMenuButton {
+            InkPicker(selection: $filters.date, kind: .inline) {
+                ForEach(SearchDateFilter.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                Text(keptSearch: "Date")
+            }
+        } label: {
+            filterLabel(filters.date == .any ? KeptSearchL10n.tr("Date") : filters.date.title, active: filters.date != .any)
+        }
+        .accessibilityIdentifier("search.date")
+    }
+
+    /// A filter's capsule, as Kind's: tinted while a value is chosen.
+    private func filterLabel(_ title: String, active: Bool, chevron: Bool = true) -> some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            Text(verbatim: title)
+            if chevron { Image(systemName: "chevron.down").font(.caption2.weight(.semibold)) }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s1)
+        .frame(minHeight: 32)
+        .background(Capsule().fill(active ? colors.accentContainer : colors.surfaceRaised))
+        .overlay(Capsule().strokeBorder(active ? Color.clear : colors.outline, lineWidth: 1))
+    }
+
+    /// The library's folders, two levels deep, for the Folder menu.
+    private func loadFolders() {
+        guard let backend = store.backend else { return }
+        var found: [String] = []
+        for entry in (try? backend.listFolder("", sort: SortSpec())) ?? [] where entry.kind == .folder {
+            found.append(entry.path)
+            for child in (try? backend.listFolder(entry.path, sort: SortSpec())) ?? [] where child.kind == .folder {
+                found.append(child.path)
+            }
+        }
+        folderChoices = found
     }
 
     private var kindMenu: some View {
@@ -468,20 +573,37 @@ struct SearchScreen: View {
         try? await Task.sleep(for: .milliseconds(80))
         guard !Task.isCancelled else { return }
         isSearching = true
-        let coreQuery = kind.apply(to: text)
+        let coreQuery = filters.apply(to: kind.apply(to: text))
+        let date = filters.date
         let found = await Task.detached(priority: .userInitiated) { () -> InkSearchResults in
             if let sources = backend as? SourceSearchBackend {
                 var found = (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
                 // Words on a notebook's scans: on the page that carries them.
                 found.hits = NotebookPictureReader.place(found.hits, library: backend)
+                found.hits = Self.dated(found.hits, date: date, backend: backend)
                 return found
             }
-            return InkSearchResults(textHits: (try? backend.search(coreQuery, limit: 200)) ?? [])
+            let hits = InkSearchResults(textHits: (try? backend.search(coreQuery, limit: 200)) ?? []).hits
+            return InkSearchResults(hits: Self.dated(hits, date: date, backend: backend), pendingPages: 0)
         }.value
         guard !Task.isCancelled else { return }
         results = found
         searchedQuery = text
         isSearching = false
+    }
+
+    /// The hits whose items pass the Date filter.
+    nonisolated private static func dated(_ hits: [InkSourceHit], date: SearchDateFilter, backend: LibraryBackend) -> [InkSourceHit] {
+        guard date != .any else { return hits }
+        var passes: [String: Bool] = [:]
+        return hits.filter { hit in
+            if let known = passes[hit.path] { return known }
+            let entry = try? backend.item(hit.path)
+            let ok = date.passes(opened: RecentActivity.lastActive(hit.path), modifiedMs: entry?.modifiedMs ?? 0,
+                                 createdMs: entry?.createdMs ?? 0)
+            passes[hit.path] = ok
+            return ok
+        }
     }
 }
 

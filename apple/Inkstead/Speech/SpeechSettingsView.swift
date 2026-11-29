@@ -15,6 +15,9 @@ struct SpeechSettingsView: View {
     @State private var downloads: [String: InkModelDownload] = [:]
     @State private var deleting: InkSpeechModel?
     @State private var message: String?
+    /// Flow 5 `speech-models-error`: a download that doesn't fit offers Free up space (the Trash).
+    @State private var spaceShort = false
+    @Environment(\.closeSettings) private var closeSettings
 
     private var library: SpeechLibraryBackend? { store?.backend as? SpeechLibraryBackend }
     private var ramMb: UInt64 { SpeechSettings.deviceRamMb }
@@ -116,7 +119,13 @@ struct SpeechSettingsView: View {
             Text(speech: "Speech models"),
             isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
             message: Text(verbatim: message ?? ""),
-            actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+            actions: spaceShort
+                ? [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel) { spaceShort = false },
+                   InkAlertAction(Text(verbatim: KeptSearchL10n.tr("Free up space"))) {
+                       spaceShort = false
+                       store?.showAfterClosing(.trash, close: closeSettings)
+                   }]
+                : [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
         )
     }
 
@@ -408,6 +417,19 @@ struct SpeechSettingsView: View {
 
     private func download(_ model: InkSpeechModel) {
         guard let library, downloads[model.id] == nil else { return }
+        // Not enough room on the device: say how much is free and which model is already here, before any download.
+        let needed = Int64(max(model.downloadBytes, UInt64(model.sizeMb) * 1_000_000))
+        if let free = Self.freeBytes(), free < needed {
+            let size = ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)
+            let freeText = ByteCountFormatter.string(fromByteCount: free, countStyle: .file)
+            var text = KeptSearchL10n.format("Not enough space for %@ (%@); %@ is free.", tierTitle(model), size, freeText)
+            if let here = models.first(where: { $0.installed && $0.id != model.id }) {
+                text += " " + KeptSearchL10n.format("Free up space, or use %@, which is already here.", tierTitle(here))
+            }
+            spaceShort = true
+            message = text
+            return
+        }
         Task {
             if settings.wifiOnly, await Self.isExpensiveNetwork() {
                 message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
@@ -433,6 +455,12 @@ struct SpeechSettingsView: View {
     /// The text for a failed download. Without the model list the core can
     /// only say it is missing, so the list is asked for again to tell a list
     /// that is not online yet from a device that is offline.
+    /// The space free for important downloads on this device, in bytes.
+    private static func freeBytes() -> Int64? {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        return (try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
+
     private static func downloadFailure(_ error: Error, library: SpeechLibraryBackend) async -> String {
         let text = error.userMessage
         guard text.hasPrefix("the model list is not available") else { return text }

@@ -94,6 +94,8 @@ final class LibraryStore {
     /// A place to show (flow 1: Record opens Voice notes); the shell
     /// navigates to it.
     var sectionRequest: LibrarySection?
+    /// Words for Search to start with, once: the quick switcher's "Search everywhere for …" (flow 5, kept rows).
+    var searchRequestQuery: String?
     /// A place asked for while the open items cover the library (A5-2: Free up space leaves a notebook for the
     /// Trash). It becomes `sectionRequest` once the cover has gone, so the shell navigates under nothing that's still
     /// closing.

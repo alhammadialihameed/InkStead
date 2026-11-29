@@ -45,6 +45,8 @@ private struct VoiceConversationView: View {
     @State private var moving: InkVoiceMessage?
     @State private var deleting: InkVoiceMessage?
     @State private var showsSpeechSettings = false
+    /// Search voice notes (flow 5, the owner's kept rows).
+    @State private var voiceQuery = ""
 
     private var queue: SpeechQueue { .shared }
     private var recorder: VoiceNoteRecorder { .shared }
@@ -57,6 +59,8 @@ private struct VoiceConversationView: View {
             messageList
             VoiceComposer(model: model)
         }
+        .searchable(text: $voiceQuery, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: Text(keptSearch: "Search voice notes"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 InkBarButton {
@@ -201,7 +205,15 @@ private struct VoiceConversationView: View {
                     if model.isLoaded, model.messages.isEmpty {
                         emptyState
                     }
-                    ForEach(model.days, id: \.day) { day in
+                    let shownDays = model.days(matching: voiceQuery)
+                    if !voiceQuery.trimmingCharacters(in: .whitespaces).isEmpty, shownDays.isEmpty {
+                        Text(verbatim: KeptSearchL10n.format("No voice notes with “%@”", voiceQuery.trimmingCharacters(in: .whitespaces)))
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .padding(.top, Tokens.Spacing.s6)
+                            .accessibilityIdentifier("voice.search.none")
+                    }
+                    ForEach(shownDays, id: \.day) { day in
                         HStack(spacing: Tokens.Spacing.s3) {
                             Rectangle().fill(colors.outline).frame(height: 1)
                             Text(verbatim: VoiceNotesModel.dayTitle(day.day))

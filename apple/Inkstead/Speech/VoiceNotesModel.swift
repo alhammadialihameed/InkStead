@@ -174,6 +174,20 @@ final class VoiceNotesModel {
     // MARK: Days
 
     /// The messages grouped by local day, oldest first.
+    /// Search voice notes (flow 5 `voice`, the owner's kept rows): the days with only the messages whose text or
+    /// heading holds every word of `query`.
+    func days(matching query: String) -> [(day: Date, messages: [InkVoiceMessage])] {
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return days }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return days.compactMap { day in
+            let kept = day.messages.filter { message in
+                words.allSatisfy { message.text.range(of: $0, options: options) != nil || message.heading.range(of: $0, options: options) != nil }
+            }
+            return kept.isEmpty ? nil : (day.day, kept)
+        }
+    }
+
     var days: [(day: Date, messages: [InkVoiceMessage])] {
         let calendar = Calendar.current
         var out: [(day: Date, messages: [InkVoiceMessage])] = []
