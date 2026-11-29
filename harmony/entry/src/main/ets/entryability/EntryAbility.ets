@@ -27,6 +27,7 @@ import { InkMotion } from '../design/Motion';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PerfTrace } from '../perf/PerfTrace';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { ScanSamples } from '../scan/ScanSamples';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -81,6 +82,7 @@ export default class EntryAbility extends UIAbility {
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     this.testLanguage(want);
+    this.testScan(want);
     this.route(want.uri);
     IntentRouter.handle(want);
     receiveSharedWebPage(want);
@@ -99,6 +101,20 @@ export default class EntryAbility extends UIAbility {
     if (AppSettings.language() !== choice) {
       AppSettings.setLanguage(choice);
     }
+  }
+
+  /**
+   * Flow 10's device test scans pictures from a folder instead of the camera (`--pb scan.samples <folder>`, debug
+   * builds only): the scan view opens on them, as New › Scan would.
+   */
+  private testScan(want: Want): void {
+    const folder = want.parameters?.['scan.samples'];
+    if (typeof folder !== 'string' || folder.length === 0 || !ScanSamples.on) {
+      return;
+    }
+    ScanSamples.set(folder);
+    AppStorage.setOrCreate<string>('inkstead.scanFolder', '');
+    AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
   }
 
   /** A OneNote sign-in goes to the import sheet (ORG-19), the others to sync (SYN-29). */

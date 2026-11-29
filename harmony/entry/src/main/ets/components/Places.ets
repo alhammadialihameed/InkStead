@@ -352,6 +352,7 @@ export struct TrashView {
       InkButton({
         label: $r('app.string.restore'),
         variant: InkButtonVariant.SECONDARY,
+        controlId: `restore-${e.name}`,
         onTap: () => this.restore(e)
       })
       InkToolbarButton({
@@ -363,6 +364,8 @@ export struct TrashView {
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))
+    // For the flow 13 walk (ohosTest TasksTrashFlow).
+    .id(`trash-${e.name}`)
   }
 
   private rootName(): string {

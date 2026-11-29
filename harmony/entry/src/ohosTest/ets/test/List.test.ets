@@ -15,9 +15,14 @@ import pageMenuTest from './PageMenu.test';
 import pdfFlowTest from './PdfFlow.test';
 import penWritingTest from './PenWriting.test';
 import pinchTest from './Pinch.test';
+import recordingFlowTest from './RecordingFlow.test';
+import scanFlowTest from './ScanFlow.test';
 import screenReaderLabelsTest from './ScreenReaderLabels.test';
 import scrollGlideTest from './ScrollGlide.test';
+import settingsFirstRunFlowTest from './SettingsFirstRunFlow.test';
+import syncSmartNotesFlowTest from './SyncSmartNotesFlow.test';
 import tapeTest from './Tape.test';
+import tasksTrashFlowTest from './TasksTrashFlow.test';
 import windowLayoutTest from './WindowLayout.test';
 
 export default function testsuite() {
@@ -37,4 +42,9 @@ export default function testsuite() {
   markdownFlowTest();
   pdfFlowTest();
   flashcardsFlowTest();
+  recordingFlowTest();
+  tasksTrashFlowTest();
+  settingsFirstRunFlowTest();
+  syncSmartNotesFlowTest();
+  scanFlowTest();
 }
