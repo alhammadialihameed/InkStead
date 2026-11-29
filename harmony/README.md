@@ -32,6 +32,8 @@ M2 adds the library and Markdown notes:
 - Make cards from this note in a Markdown note (LRN-16, as Apple #873 and Android #915): More, behind AI and its card
   switch; in the same place beside the text or a sheet. Copy to notes there shows "… copied to the note." with Undo
   (the note's own undo) until the next edit (Apple #871, Android #914).
+- PDF reader More › Listen and Make cards from this note (Apple #873; Android plans the same): sheets over the reader,
+  which has no side slot. Listen reads the PDF's recognized text; Save as recording keeps it next to the PDF.
 - Tags, nested ones included, in the sidebar and a Tags place; search with filters
   (`tag:`, `kind:`, `path:`, `title:`, `-word`) and kind chips; the quick switcher (Ctrl+O);
   Recent.
