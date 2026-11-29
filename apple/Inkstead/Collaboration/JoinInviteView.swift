@@ -7,6 +7,7 @@ import SwiftUI
 struct JoinInviteView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
 
     @State var link: String
     @State private var name = SyncIdentity.deviceName
@@ -58,7 +59,7 @@ struct JoinInviteView: View {
                         if !link.isEmpty && !linkLooksRight {
                             Text(CLB.tr("This is not an Inkstead invite link."))
                                 .font(.footnote)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(colors.danger)
                         }
                     } footer: {
                         if overLan {

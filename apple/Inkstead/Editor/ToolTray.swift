@@ -54,7 +54,7 @@ struct ToolTray: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1)
+                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1) // outline-ok: the tray's container; its tools have their own
         )
         .padding(placement.isVertical ? .vertical : .horizontal, Tokens.Spacing.s2)
         .accessibilityElement(children: .contain)
@@ -273,7 +273,7 @@ struct ToolOptionsBar: View {
             .background(
                 Capsule().fill(colors.surfaceRaised)
             )
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the phone bar's container
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("toolOptions")
     }
@@ -393,7 +393,7 @@ struct PhoneToolBar: View {
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
         )
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1)) // outline-ok: the fan's container
     }
 
     /// At the accessibility sizes the sheets open full height: the large text needs the room, and
@@ -612,7 +612,7 @@ struct PhoneToolBar: View {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .inkSelected(isOn, in: Circle())
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -628,7 +628,7 @@ struct PhoneToolBar: View {
                 .font(.body.weight(.medium))
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .inkSelected(isOn, in: Circle())
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
@@ -698,15 +698,9 @@ private struct ToolButton: View {
                 InkIconView(icon: icon, size: 26)
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                     .frame(width: side, height: side)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .fill(isSelected ? colors.accentContainer : Color.clear)
-                    )
-                    .overlay(
-                        // E-ink shows the pick as a black frame rather than a gray fill alone.
-                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .strokeBorder(isSelected && DisplaySettings.shared.eink ? colors.onSurface : Color.clear, lineWidth: 2)
-                    )
+                    // The fill and an accent edge (black on e-ink, the theme's accent), not the fill alone.
+                    .inkSelected(isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
+                                 edgeWidth: DisplaySettings.shared.eink ? 2 : 1.5)
                 Capsule()
                     .fill(dot ?? Color.clear)
                     .frame(width: 18, height: 4)
@@ -924,7 +918,7 @@ struct ColorSwatch: View {
             Circle()
                 .fill(entry.color)
                 .frame(width: size, height: size)
-                .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outline,
+                .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outlineStrong,
                                                lineWidth: sinksIntoTray ? 2 : 1))
                 .padding(3)
                 .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))
@@ -1002,10 +996,8 @@ private struct EraserOptions: View {
                         .strokeBorder(colors.onSurface, lineWidth: 1.5)
                         .frame(width: 6 + size * 1.4, height: 6 + size * 1.4)
                         .frame(width: 36, height: Tokens.Size.hitTarget)
-                        .background(
-                            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                                .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)
-                        )
+                        .inkSelected(model.eraserSizeMM == size,
+                                     in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
                         // Tapped in 44 pt, laid out in 36: the 8 pt gaps hold the rest.
                         .frame(width: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())

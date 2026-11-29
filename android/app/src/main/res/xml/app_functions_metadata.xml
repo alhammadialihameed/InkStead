@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- ORG-20: what Inkstead's App Functions are for, for Gemini and other system agents. -->
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="Inkstead keeps handwritten notebooks and Markdown notes. It can make a new note, find notes by their words, open a note and start a voice recording. Only note titles are shared; encrypted notes and locked notebooks are never shown."
+    appfn:displayDescription="@string/assistant_functions_description" />

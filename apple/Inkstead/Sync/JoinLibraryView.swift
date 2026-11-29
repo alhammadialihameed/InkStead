@@ -78,7 +78,8 @@ struct JoinLibraryView: View {
         .libraryReplaceConfirmation(flow: $flow, store: store)
         .inkAlert(
             Text("Joining did not work"),
-            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil; readyForScan() } }),
+            // Typed words: the failure shows in the form, beside the words to check (join-words-wrong).
+            isPresented: Binding(get: { flow.failure != nil && !typing }, set: { if !$0 { flow.failure = nil; readyForScan() } }),
             message: Text(verbatim: flow.failure ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
@@ -290,6 +291,9 @@ struct JoinLibraryView: View {
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
                 .accessibilityIdentifier("sync.joinServer")
             }
+            if let failure = flow.failure {
+                SyncInlineError(title: "Joining did not work", message: failure)
+            }
             InkButton(variant: .primary) { pair() } label: {
                 Text("Pair")
                     .frame(maxWidth: .infinity)
@@ -334,6 +338,7 @@ struct JoinLibraryView: View {
 
     private func setWord(_ value: String, at index: Int) {
         let (typed, next) = SyncCodes.typeWord(words, at: index, typed: value)
+        if typed != words { flow.failure = nil }
         words = typed
         // Several words at once: on to the field after them.
         if let next { focus = next < words.count ? .word(next) : .server }
@@ -353,6 +358,7 @@ struct JoinLibraryView: View {
             InkButton(variant: .quiet) {
                 withInkAnimation(Tokens.Motion.crossfade) {
                     typing.toggle()
+                    flow.failure = nil
                     readyForScan()
                 }
             } label: {
@@ -429,13 +435,23 @@ struct RecoverLibraryView: View {
                 } footer: {
                     Text("Twelve groups of four characters, from when sync was turned on.")
                 }
+                if let failure = flow.failure {
+                    // In place, with the code still there to check (restore-failed).
+                    Section {
+                        SyncInlineError(title: "Restoring did not work", message: failure)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
                 Section {
                     InkButton(variant: .quiet) {
+                        flow.failure = nil
                         flow.request(.recovery(code: SyncCodes.cleaned(code), serverURL: serverURL), store: store)
                     } label: {
                         Text("Restore library")
                     }
                     .disabled(!canRestore)
+                    .accessibilityIdentifier("sync.restore")
                 }
             }
         }
@@ -446,12 +462,6 @@ struct RecoverLibraryView: View {
             if flow.isRunning { LibrarySwitchProgress() }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
-        .inkAlert(
-            Text("Restoring did not work"),
-            isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil } }),
-            message: Text(verbatim: flow.failure ?? ""),
-            actions: [InkAlertAction(Text("OK"), role: .cancel)]
-        )
     }
 }
 
@@ -632,8 +642,9 @@ struct LibrarySwitchDone: View {
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
-            InkButton("Done", variant: .primary) { dismiss() }
+            InkButton("Open my library", variant: .primary) { dismiss() }
                 .controlSize(.large)
+                .accessibilityIdentifier("sync.openLibrary")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Tokens.Spacing.s8)

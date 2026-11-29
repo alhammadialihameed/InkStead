@@ -5,7 +5,14 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CloudAuthRequest, CloudProvider } from 'libinkstead_ohos.so';
 import { BuildConfig } from '../common/BuildConfig';
-import { cloudAuthForJoin, errorText, PendingJoin, startInkJoinFromCloud, startInkJoinFromWebdav } from './CoreBridge';
+import {
+  cloudAuthForJoin,
+  errorText,
+  isInsecureTransport,
+  PendingJoin,
+  startInkJoinFromCloud,
+  startInkJoinFromWebdav
+} from './CoreBridge';
 import { CLOUD_AUTH_VERSION_KEY, CloudOption, isOAuthRedirect, queryParam, redirectUriFor } from './LanModel';
 import { SyncCenter } from './SyncCenter';
 import { PLATFORM } from './SyncModel';
@@ -34,6 +41,8 @@ export class CloudAuth {
   static provider: CloudProvider = 'dropbox';
   /** Error text when phase is 'failed'. */
   static error: string = '';
+  /** In 'failed' after a WebDAV setup or join: the core refused a plain http:// address (#877); "Edit address". */
+  static needsHttps: boolean = false;
   /** In 'done' after 'connect': sync was off before, so the recovery code is new. */
   static turnedSyncOn: boolean = false;
   private static state: string = '';
@@ -66,6 +75,7 @@ export class CloudAuth {
       CloudAuth.phase = 'done';
       bump();
     }).catch((e: Error) => {
+      CloudAuth.needsHttps = isInsecureTransport(e);
       CloudAuth.fail(errorText(e));
     });
   }
@@ -79,6 +89,7 @@ export class CloudAuth {
       CloudAuth.phase = 'joining';
       bump();
     }).catch((e: Error) => {
+      CloudAuth.needsHttps = isInsecureTransport(e);
       CloudAuth.fail(errorText(e));
     });
   }
@@ -90,6 +101,7 @@ export class CloudAuth {
     CloudAuth.deviceName = deviceName;
     CloudAuth.state = '';
     CloudAuth.error = '';
+    CloudAuth.needsHttps = false;
     CloudAuth.turnedSyncOn = false;
     CloudAuth.phase = 'finishing';
     bump();
@@ -114,8 +126,15 @@ export class CloudAuth {
     if (CloudAuth.phase === 'done' || CloudAuth.phase === 'failed') {
       CloudAuth.phase = 'idle';
       CloudAuth.error = '';
+      CloudAuth.needsHttps = false;
       bump();
     }
+  }
+
+  /** WebDAV `mode` ('connect' or 'join') failed on a plain http:// address (#877): the form offers "Edit address". */
+  static webdavNeedsHttps(mode: string): boolean {
+    return CloudAuth.provider === 'webdav' && CloudAuth.mode === mode && CloudAuth.phase === 'failed' &&
+      CloudAuth.needsHttps;
   }
 
   /** Takes the join started after a 'join' sign-in; the caller shows its code and finishes it. */

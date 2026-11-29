@@ -312,6 +312,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowNumberHide: DispatchWorkItem?
     /// The view size the page number was last placed for.
     var flowNumberPlacement: CGSize = .zero
+    /// The page chip's height when it was last placed: it follows the text size (DS-4).
+    var flowNumberHeight: CGFloat = 0
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false
@@ -1772,7 +1774,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The stroke count and handwriting. Read when VoiceOver next reaches
     /// the page; no notification.
     private func updateAccessibilityValue() {
-        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        // Settings › Accessibility › Read recognized handwriting aloud (flow 8, UI-20).
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText,
+                                                                  readsHandwriting: AppSettings.shared.readHandwriting)
     }
 
     /// The text boxes', images' and other objects' elements, made again only when the objects, the

@@ -1,0 +1,88 @@
+{
+  "string": [
+    {
+      "name": "web_note_new_hint",
+      "value": "As a note or a PDF"
+    },
+    {
+      "name": "web_note_title",
+      "value": "Save this web page"
+    },
+    {
+      "name": "web_note_address",
+      "value": "Web address"
+    },
+    {
+      "name": "web_note_as_note",
+      "value": "Save as note"
+    },
+    {
+      "name": "web_note_as_note_line",
+      "value": "Clean, searchable text with its pictures"
+    },
+    {
+      "name": "web_note_as_pdf",
+      "value": "Save as PDF"
+    },
+    {
+      "name": "web_note_as_pdf_line",
+      "value": "Keeps how the page looks"
+    },
+    {
+      "name": "web_note_remember",
+      "value": "Remember my choice"
+    },
+    {
+      "name": "web_note_private",
+      "value": "The page opens without your browser's cookies or logins."
+    },
+    {
+      "name": "web_note_no_text",
+      "value": "This page has no text to keep as a note. Save it as a PDF instead."
+    },
+    {
+      "name": "web_note_offline",
+      "value": "No connection. The page is saved as a note once you're online."
+    },
+    {
+      "name": "doc_web_page_failed",
+      "value": "The web page could not be saved."
+    },
+    {
+      "name": "web_note_saved_note",
+      "value": "Web page saved as a note."
+    },
+    {
+      "name": "web_note_refresh",
+      "value": "Refresh from the web"
+    },
+    {
+      "name": "web_note_kept_as",
+      "value": "Saved as text from the page; menus and ads left out."
+    },
+    {
+      "name": "web_note_changed_title",
+      "value": "The page changed"
+    },
+    {
+      "name": "web_note_changed_note",
+      "value": "Your highlights and handwriting stay where they are. The old text stays in version history."
+    },
+    {
+      "name": "web_note_keep_mine",
+      "value": "Keep mine"
+    },
+    {
+      "name": "web_note_update",
+      "value": "Update the note"
+    },
+    {
+      "name": "web_note_unchanged",
+      "value": "The page has not changed since you saved it."
+    },
+    {
+      "name": "web_note_refresh_offline",
+      "value": "No connection. Try again when you're online."
+    }
+  ]
+}

@@ -2654,6 +2654,9 @@ export class LiveActivityTokens {
 
 /** Live math answer (group 5). */
 export class LiveMathAnswerTokens {
+  static answer(c: ThemeColors): string {
+    return c.answerInk;
+  }
   static ring(c: ThemeColors): string {
     return c.lasso;
   }

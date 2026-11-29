@@ -115,6 +115,7 @@ export function PageMenuPopup(entries: PageMenuEntry[], pageId: string, index: n
           if (e.danger) {
             MenuItem({ content: pageMenuLabel(e.key) })
               .contentFontColor(danger)
+              .enabled(e.enabled)
               .onClick(() => runPageMenu(e.key, pageId, index, actions))
               .id(rowId(e.key))
           } else {

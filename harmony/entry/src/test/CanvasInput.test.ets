@@ -22,7 +22,7 @@ import {
   newTextBox,
   strokeMatches
 } from '../main/ets/canvas/CanvasInput';
-import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt } from '../main/ets/canvas/CanvasObjects';
+import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt, tapeStart } from '../main/ets/canvas/CanvasObjects';
 import { newTable } from '../main/ets/canvas/Inserts';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
@@ -306,6 +306,27 @@ export default function canvasInputTest() {
       expect(host.strokes.length).assertEqual(0);
     });
 
+    it('discardTakesTheStrokeBackAndCancelWritesIt', 0, () => {
+      // A second finger soon after a finger stroke: the stroke is dropped, ink and all (#9 beta notes).
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      input.down(pt(100, 100, 0), 1000);
+      input.move(pt(110, 105, 10), 1010);
+      input.move(pt(120, 110, 20), 1020);
+      input.move(pt(130, 115, 30), 1030);
+      input.discard();
+      expect(host.strokes.length).assertEqual(0);
+      expect(input.mode).assertEqual('none');
+      // After the window, cancel keeps what was written (PEN-01).
+      input.down(pt(100, 100, 0), 2000);
+      input.move(pt(110, 105, 10), 2010);
+      input.move(pt(120, 110, 20), 2020);
+      input.move(pt(130, 115, 30), 2030);
+      input.cancel();
+      expect(host.strokes.length).assertEqual(1);
+    });
+
     it('tapeOpensWithATap', 0, () => {
       const host = new TestHost(false);
       const input = new CanvasInput(host, new ToolSettings());
@@ -538,6 +559,26 @@ export default function canvasInputTest() {
       expect(laserColor('red', false)).assertEqual('#E5252A');
       expect(laserColor('red', true)).assertEqual('#FF7A7A');
       expect(laserColor('blue', true)).assertEqual('#8CC4FF');
+    });
+
+    it('tapeAtFindsTheStripOverALiveMathAnswerAndDrawsLast', 0, () => {
+      // Ali's iPad beta notes (2026-11-27): tape lies over a live math answer and takes the tap.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      draw(input, lineCoords(100, 300, 300, 300, 10), 500);
+      input.tool = 'tape';
+      draw(input, lineCoords(100, 200, 300, 200, 10), 1000);
+      const tapeId = host.strokes[1].id;
+      expect(input.tapeAt(200, 200)).assertEqual(tapeId);
+      expect(input.tapeAt(400, 400)).assertEqual('');
+      // Looking does not open it.
+      expect(input.tape.isOpen(tapeId)).assertFalse();
+      const order = drawOrder(host.strokes.map((s: StrokeView) => s as StrokeViewM4), [], []);
+      const from = tapeStart(order);
+      expect(from).assertEqual(1);
+      expect(order[from].stroke?.id).assertEqual(tapeId);
+      expect(tapeStart(drawOrder([host.strokes[0] as StrokeViewM4], [], []))).assertEqual(1);
     });
 
     it('tapeOverATextBoxCoversItAndATapIsForTheTape', 0, () => {
@@ -815,8 +856,15 @@ export default function canvasInputTest() {
       const fresh = host.canvas.objectById(table?.id ?? '-');
       expect(fresh === undefined).assertFalse();
       expect(host.canvas.objectText(table?.id ?? '-', 'r2:c2')).assertEqual('Hi');
-      // A point on no cell opens the first one.
+      // A point on no cell opens the nearest one: above and left of the table, the first one.
       expect(tableCellAt(fresh as CanvasObject, 0, 0)).assertEqual('r1:c1');
+      // Ali's iPad beta notes (2026-11-27): a tap on a line or just outside opens the nearest cell.
+      const t = fresh as CanvasObject;
+      expect(tableCellAt(t, 100 + 96 * 3 + 12, 200 + 10)).assertEqual('r1:c3');
+      expect(tableCellAt(t, 100 + 10, 200 + 28 * 3 + 6)).assertEqual('r3:c1');
+      expect(tableCellAt(t, 100 + 96 * 3 + 12, 200 + 28 * 3 + 6)).assertEqual('r3:c3');
+      // On the cross of two inner lines: the cell before both lines.
+      expect(tableCellAt(t, 100 + 96 * 2, 200 + 28 * 2)).assertEqual('r2:c2');
     });
 
     it('theTableBarKeepsEditingInTheNewRowOrColumn', 0, () => {

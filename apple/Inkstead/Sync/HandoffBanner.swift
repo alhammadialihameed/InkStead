@@ -23,12 +23,13 @@ struct HandoffBanner: View {
                 .accessibilityHidden(true)
             InkTapArea(action: onContinue) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: L10n.tr("Continue in \(PlacesBidi.name(LibraryPath.stem(handoff.path)))"))
+                    Text("Continue where you left off.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: L10n.tr("From \(PlacesBidi.name(handoff.deviceName)), \(SyncTime.relative(handoff.at, now: context.date))"))
+                        // The note's and the device's names isolated, so either script keeps its punctuation (UI-08).
+                        Text(verbatim: HandoffBanner.detail(handoff, now: context.date, name: PlacesBidi.name))
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .lineLimit(wrappingAtLargeSizes: 1)
@@ -38,6 +39,9 @@ struct HandoffBanner: View {
                 .contentShape(Rectangle())
             }
             .accessibilityIdentifier("handoff.continue")
+            InkButton("Open", variant: .quiet, action: onContinue)
+                .fixedSize()
+                .accessibilityIdentifier("handoff.open")
             InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
@@ -62,6 +66,14 @@ struct HandoffBanner: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("handoff.banner")
+    }
+}
+
+extension HandoffBanner {
+    /// "Physics lab, on Sam's iPad, 2 min ago" (flow 7, handoff).
+    /// `name` wraps the note's and the device's names: the banner isolates them (PlacesBidi.name).
+    static func detail(_ handoff: HandoffInfo, now: Date = .now, name: (String) -> String = { $0 }) -> String {
+        L10n.tr("\(name(LibraryPath.stem(handoff.path))), on \(name(handoff.deviceName)), \(SyncTime.relative(handoff.at, now: now).localizedLowercase)")
     }
 }
 

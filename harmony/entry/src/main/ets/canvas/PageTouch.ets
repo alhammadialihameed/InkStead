@@ -25,6 +25,18 @@ export const LONG_PRESS_MS: number = 500;
 export const LONG_PRESS_POLL_MS: number = 60;
 
 /** Whether the page asks the model about a long press again `sinceDownMs` after the finger landed. */
+/**
+ * With finger drawing on, a second finger this soon after a finger stroke began makes it a two-finger
+ * scroll after all: the stroke is taken back, ink and all, so the scroll leaves no mark (Ali's iPad
+ * beta notes 2026-11-27, as on Apple).
+ */
+export const SECOND_FINGER_MS: number = 250;
+
+/** True when a finger landing now takes back the finger stroke that began `sinceMs` ago. Pure. */
+export function secondFingerCancelsStroke(strokeIsFinger: boolean, landingIsFinger: boolean, sinceMs: number): boolean {
+  return strokeIsFinger && landingIsFinger && sinceMs >= 0 && sinceMs < SECOND_FINGER_MS;
+}
+
 export function asksLongPressAgain(sinceDownMs: number): boolean {
   return sinceDownMs < LONG_PRESS_MS * 2;
 }

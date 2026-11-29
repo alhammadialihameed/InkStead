@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,6 +62,10 @@ import org.inkstead.inkdesign.InkTextField
  * Login Flow v2 (its own page in the browser hands Inkstead an app password), or any other
  * WebDAV server with its address, user name and app password. Hands the result to [onSignedIn];
  * the caller checks it with the core and shows [problem] when that fails.
+ *
+ * When the core refused a plain http:// address outside the person's own network ([needsHttps],
+ * #877), the form says to use https and offers "Edit address": the address and user name of the
+ * attempt, or [prefill] (the running sync's), in the Other WebDAV fields with the address focused.
  */
 @Composable
 fun WebDavSignIn(
@@ -66,15 +73,23 @@ fun WebDavSignIn(
     busy: Boolean,
     problem: String?,
     tagPrefix: String,
+    needsHttps: Boolean = false,
+    prefill: Pair<String, String>? = null,
     onSignedIn: (WebDavCredentials) -> Unit,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var nextcloudMode by rememberSaveable { mutableStateOf(true) }
+    var nextcloudMode by rememberSaveable { mutableStateOf(prefill == null) }
     var server by rememberSaveable { mutableStateOf("") }
-    var url by rememberSaveable { mutableStateOf("") }
-    var user by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf(prefill?.first.orEmpty()) }
+    var user by rememberSaveable { mutableStateOf(prefill?.second.orEmpty()) }
+    val urlFocus = remember { FocusRequester() }
+    val serverFocus = remember { FocusRequester() }
+    // The Nextcloud server or the address the core refused (#877), to put back in the fields.
+    var attempt by rememberSaveable { mutableStateOf<String?>(null) }
+    // Opened from "Edit address" on the running sync (#877): the address to fix has the focus.
+    LaunchedEffect(Unit) { if (prefill != null) runCatching { urlFocus.requestFocus() } }
     // Kept in memory only, never in saved state.
     var password by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -108,6 +123,7 @@ fun WebDavSignIn(
 
     fun startNextcloud() {
         if (!NextcloudSignIn.canStart(server) || busy) return
+        attempt = null
         job?.cancel()
         job = scope.launch {
             flow.start(server)
@@ -118,6 +134,7 @@ fun WebDavSignIn(
 
     fun confirm() {
         if (busy || !BackupText.canConnect(url, user, password)) return
+        attempt = url.trim()
         onSignedIn(WebDavCredentials(url.trim(), user.trim(), password))
         password = ""
     }
@@ -146,12 +163,12 @@ fun WebDavSignIn(
                 }
                 InkButton(stringResource(R.string.cancel), { job?.cancel(); flow.cancel() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("$tagPrefix-cancel"))
             } else {
-                InkTextField(server, { server = it }, stringResource(R.string.wd_nextcloud_server), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-server"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onGo = { startNextcloud() }))
+                InkTextField(server, { server = it }, stringResource(R.string.wd_nextcloud_server), modifier = Modifier.fillMaxWidth().focusRequester(serverFocus).testTag("$tagPrefix-server"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onGo = { startNextcloud() }))
                 Spacer(Modifier.height(Spacing.s3))
                 InkButton(stringResource(R.string.wd_nextcloud_sign_in), ::startNextcloud, enabled = NextcloudSignIn.canStart(server) && !busy && !starting, modifier = Modifier.testTag("$tagPrefix-nextcloud"))
             }
         } else {
-            InkTextField(url, { url = it }, stringResource(R.string.backup_server_label), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-url"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false))
+            InkTextField(url, { url = it }, stringResource(R.string.backup_server_label), modifier = Modifier.fillMaxWidth().focusRequester(urlFocus).testTag("$tagPrefix-url"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
             InkTextField(user, { user = it }, stringResource(R.string.backup_user_label), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-user"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
@@ -176,7 +193,10 @@ fun WebDavSignIn(
             }
         }
         val failed = flow.phase as? NextcloudSignIn.Phase.Failed
+        // #877: known by the error's kind (the flag), never by its sentence.
+        val insecure = if (failed != null) failed.insecure else needsHttps && !busy
         val shown = when {
+            insecure -> stringResource(R.string.wd_use_https)
             failed?.timedOut == true -> stringResource(R.string.wd_nextcloud_timed_out)
             failed != null -> stringResource(R.string.wd_failed, failed.message ?: stringResource(R.string.wd_browser_failed))
             else -> problem
@@ -185,5 +205,30 @@ fun WebDavSignIn(
             Spacer(Modifier.height(Spacing.s2))
             Text(shown, style = MaterialTheme.typography.bodySmall, color = ink.danger, modifier = Modifier.testTag("$tagPrefix-error"))
         }
+        if (insecure) {
+            InkButton(
+                stringResource(R.string.wd_edit_address),
+                {
+                    if (failed != null) {
+                        // A Nextcloud server: back to its field, as typed.
+                        flow.cancel()
+                        nextcloudMode = true
+                        runCatching { serverFocus.requestFocus() }
+                    } else {
+                        nextcloudMode = false
+                        WebDavEditAddress.address(attempt, prefill)?.let { url = it }
+                        if (attempt == null) prefill?.second?.let { user = it }
+                        runCatching { urlFocus.requestFocus() }
+                    }
+                },
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("$tagPrefix-editAddress"),
+            )
+        }
     }
+}
+
+/** What "Edit address" puts in the address field (#877): the refused attempt, else the running sync's. */
+internal object WebDavEditAddress {
+    fun address(attempt: String?, prefill: Pair<String, String>?): String? = attempt ?: prefill?.first
 }

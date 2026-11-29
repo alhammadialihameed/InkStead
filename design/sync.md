@@ -78,6 +78,29 @@ the code is read, the six digits and "Waiting for you to tap Add on your other t
 words" are a typed code here ("Can't scan? Enter the code"): the core's offer is a code of eight groups, and
 words would need the same word list in the core on all three apps.
 
+### Through your own cloud (provisional, waiting for Ali)
+
+Without a server the code above works over the same Wi-Fi only. A library that syncs only through a cloud folder
+(iCloud, Google Drive, OneDrive, Dropbox) adds a device through that folder (SYN-29), so Add a device shows these
+steps in place of the code, with the code as a choice:
+
+| | EN | NL | AR |
+|---|---|---|---|
+| Title | Add a device through iCloud | Apparaat toevoegen via iCloud | إضافة جهاز عبر iCloud |
+| Line | Your notes reach your other devices through iCloud. A device joins from there, and you say yes here. | Je notities komen via iCloud op je andere apparaten. Een apparaat koppelt zich daar, en hier zeg je ja. | تصل ملاحظاتك إلى أجهزتك الأخرى عبر iCloud. ينضم الجهاز من هناك، وتوافق أنت هنا. |
+| 1 (iCloud) | Sign in with the same Apple ID on the other iPad or iPhone · With iCloud Drive on, in the Settings app. | Log op de andere iPad of iPhone in met dezelfde Apple ID · Met iCloud Drive aan, in de app Instellingen. | سجّل الدخول بنفس Apple ID على جهاز iPad أو iPhone الآخر · مع تشغيل iCloud Drive، في تطبيق الإعدادات. |
+| 1 (other cloud) | Sign in to Dropbox on the other device · With the same account as on this one. | Log op het andere apparaat in bij Dropbox · Met hetzelfde account als op dit apparaat. | سجّل الدخول إلى Dropbox على الجهاز الآخر · بالحساب نفسه الموجود على هذا الجهاز. |
+| 2 | Open Inkstead there and tap “Join through your own cloud” · In Settings › Sync and devices, then choose iCloud. | Open daar Inkstead en tik op ‘Koppelen via je eigen cloud’ · In Instellingen › Synchronisatie en apparaten, kies dan iCloud. | افتح Inkstead هناك واضغط ”الانضمام عبر سحابتك الخاصة“ · في الإعدادات › المزامنة والأجهزة، ثم اختر iCloud. |
+| 3 | Tap Add here when it asks · This device shows the other one's name with six digits. Check that both screens show the same digits. | Tik hier op Toevoegen als het vraagt · Dit apparaat toont de naam van het andere met zes cijfers. Controleer dat beide schermen dezelfde cijfers tonen. | اضغط إضافة هنا عندما يُطلب ذلك · يعرض هذا الجهاز اسم الجهاز الآخر مع ستة أرقام. تحقّق من أن الشاشتين تعرضان الأرقام نفسها. |
+| Choice | Same Wi-Fi? Scan a code instead | Zelfde wifi? Scan dan een code | شبكة Wi-Fi نفسها؟ امسح رمزًا بدلًا من ذلك |
+
+Under Devices (provisional, waiting for Ali): a device that asked to join and still waits shows first, "Waiting for
+you" over "Lab iPhone wants to join" (NL "Wacht op jou", "Lab iPhone wil meedoen"; AR "بانتظارك"، "يريد Lab iPhone
+الانضمام"); it opens the same question as the prompt. While this device is the only one, the footer says "Only this
+iPad so far. Add a device to sync with your iPhone or Mac." (iPhone: "…this iPhone… with your iPad or Mac."; NL "Nog
+alleen deze iPad. Voeg een apparaat toe om met je iPhone of Mac te synchroniseren."; AR "هذا الـ iPad فقط حتى الآن.
+أضف جهازًا للمزامنة مع iPhone أو Mac.").
+
 ## Words
 
 Add a device on the old device says what to tap on the new one: "Join a library from another device", in

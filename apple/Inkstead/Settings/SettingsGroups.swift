@@ -455,18 +455,12 @@ private struct GroupSections: View {
             SettingsSectionHeader("Language and startup")
         }
         Section {
-            // No leading icon: the rows of the groups' pages have none.
-            buttonRow {
-                SettingLabel(
-                    Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : "Inkstead"),
-                    detail: Text(verbatim: libraryLine),
-                    scope: .thisDevice
-                )
-                Spacer(minLength: Tokens.Spacing.s2)
-                InkButton("Switch library…", variant: .secondary) { push(.location) }
-                .fixedSize()
-                .accessibilityIdentifier("settings.location")
+            // No leading icon: the rows of the groups' pages have none. A
+            // navigation row, as in the design: the page has the switching.
+            NavigationLink(value: SettingsRoute.page(.location)) {
+                SettingLabel(Text("Library location"), detail: Text(verbatim: libraryLine), scope: .thisDevice)
             }
+            .accessibilityIdentifier("settings.location")
             .settingsRow("settings.location")
         } header: {
             SettingsSectionHeader("Library")
@@ -683,9 +677,15 @@ private struct GroupSections: View {
                 HStack {
                     SettingLabel("Schedule", detail: "Used when Eye comfort is set to Scheduled", scope: .followsYou)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Text(verbatim: "\(clock(value.fromMinute)) – \(clock(value.toMinute))")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .environment(\.layoutDirection, .leftToRight)
+                    Group {
+                        if display.eyeComfortSunset {
+                            Text(verbatim: L10n.tr("Sunset to sunrise"))
+                        } else {
+                            Text(verbatim: "\(clock(value.fromMinute)) – \(clock(value.toMinute))")
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
+                    }
+                    .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
             .accessibilityIdentifier("settings.eyeSchedule")
@@ -716,17 +716,20 @@ private struct GroupSections: View {
             gestureRow("Two-finger tap", key: SyncedSetting.twoFingerTap, action: L10n.tr("Undo"), identifier: "settings.twoFingerTap")
             gestureRow("Three-finger tap", key: SyncedSetting.threeFingerTap, action: L10n.tr("Redo"), identifier: "settings.threeFingerTap")
             tapTimeoutRow(identifier: "settings.tapTimeout")
-            InkTapArea(inList: true) {
-                select(.pen)
-            } label: {
-                HStack {
-                    SettingLabel(Text(canvas: "Double tap"), detail: Text("Apple Pencil double tap and squeeze are under Pen and handwriting"), scope: .thisDevice)
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
+            // Apple Pencil is an iPad's: no such row on an iPhone (flow 8, QA-8-4).
+            if DeviceName.isPad {
+                InkTapArea(inList: true) {
+                    select(.pen)
+                } label: {
+                    HStack {
+                        SettingLabel(Text(canvas: "Double tap"), detail: Text("Apple Pencil double tap and squeeze are under Pen and handwriting"), scope: .thisDevice)
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
             }
         } header: {
             SettingsSectionHeader("Gestures")
@@ -783,7 +786,7 @@ private struct GroupSections: View {
                     Text(theme.title).tag(theme.rawValue)
                 }
             } label: {
-                SettingLabel("ePub theme", detail: "For books you open for the first time", scope: .thisDevice)
+                SettingLabel("Theme for new books", scope: .thisDevice)
             }
             .onChange(of: epubTheme) { _, value in
                 // Automatic is stored as no choice, as the reader does.
@@ -792,14 +795,14 @@ private struct GroupSections: View {
             .accessibilityIdentifier("settings.epubTheme")
             .settingsRow("settings.epubTheme")
             InkToggle(isOn: $epubScroll) {
-                SettingLabel("Scroll instead of pages", detail: "For books you open for the first time", scope: .thisDevice)
+                SettingLabel("Scroll instead of pages", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.epubScroll")
             .settingsRow("settings.epubScroll")
         } header: {
             SettingsSectionHeader("ePub")
         } footer: {
-            Text("Each book keeps the theme and page turn you chose in it.")
+            Text("For books you open for the first time. Each book keeps the theme and page turn you chose in it.")
         }
     }
 
@@ -892,43 +895,41 @@ private struct GroupSections: View {
             .disabled(!value.on)
             .accessibilityIdentifier("applock.quickCapture")
             .settingsRow("applock.quickCapture")
-        } header: {
-            SettingsSectionHeader("App lock")
-        }
-        Section {
-            ForEach(AppLockAfter.allCases) { after in
-                InkChoiceRow(isSelected: value.afterMinutes == after.rawValue) {
-                    Task { await lock.setAfter(after) }
-                } label: {
-                    Text(verbatim: AppLockSettingsText.after(after))
-                }
-                .accessibilityIdentifier("applock.after.\(after.rawValue)")
-                .settingsRow(after == .immediately ? "applock.after" : "applock.after.\(after.rawValue)")
+            // Flow 8: one value row in App lock, as the other choices of the sheet.
+            InkPicker(selection: Binding(get: { AppLockAfter(rawValue: value.afterMinutes) ?? .immediately }, set: { after in Task { await lock.setAfter(after) } })) {
+                ForEach(AppLockAfter.allCases) { Text(verbatim: AppLockSettingsText.after($0)).tag($0) }
+            } label: {
+                SettingLabel(Text(verbatim: EL.tr("Lock after")), scope: .thisDevice)
             }
             .disabled(!value.on)
+            .accessibilityIdentifier("applock.after")
+            .settingsRow("applock.after")
         } header: {
-            SettingsSectionHeader("Lock after")
+            SettingsSectionHeader("App lock")
         } footer: {
-            Label {
-                Text("The lock covers the app, not your files. For notebooks that must stay unreadable, use a locked notebook.")
-            } icon: {
-                Image(systemName: "lock")
-            }
+            Text(verbatim: L10n.tr("The lock covers the whole app, its widgets' contents and the app switcher. Files stay readable in the Files app; encrypt notes for that. Without a device passcode the lock can't be turned on."))
         }
         Section {
-            buttonRow {
-                SettingLabel("See what others see", detail: "The same blank screen shows in the app switcher")
-                Spacer(minLength: Tokens.Spacing.s3)
-                InkButton("Preview lock screen", variant: .secondary) { previewsLock = true }
-                    .fixedSize()
-                    .accessibilityIdentifier("settings.lockPreview")
+            InkTapArea(inList: true) {
+                previewsLock = true
+            } label: {
+                HStack {
+                    SettingLabel(Text(verbatim: L10n.tr("Preview lock screen")), detail: Text("The same blank screen shows in the app switcher"))
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
             }
+            .accessibilityIdentifier("settings.lockPreview")
             .settingsRow("settings.lockPreview")
             .fullScreenCover(isPresented: $previewsLock) {
                 LockScreenPreview().inkThemed()
             }
         } header: {
-            SettingsSectionHeader("Preview")
+            SettingsSectionHeader("See what others see")
         }
         Section {
             NavigationLink(value: SettingsRoute.page(.encryption)) {
@@ -944,19 +945,19 @@ private struct GroupSections: View {
             SettingsSectionHeader("Encryption")
         }
         Section {
-            HStack {
-                SettingLabel("Usage data", detail: "Inkstead has no analytics and no tracking")
-                Spacer(minLength: Tokens.Spacing.s3)
-                Text("Never collected")
-                    .foregroundStyle(colors.onSurfaceMuted)
+            // Spec 10 PLT-13: per feature, what can leave the device.
+            NavigationLink {
+                PrivacyDataView().settingsDone()
+            } label: {
+                SettingLabel(Text(verbatim: L10n.tr("What leaves this device")), detail: Text("Inkstead has no analytics and no tracking"))
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings.usage")
             .settingsRow("settings.usage")
             // M9: crash reports, only with consent (PLT-14).
             CrashSettingsRow()
                 .settingsRow("settings.crashReports")
         } header: {
-            SettingsSectionHeader("What Inkstead collects")
+            SettingsSectionHeader("Usage data")
         }
     }
 
@@ -977,19 +978,37 @@ private struct GroupSections: View {
     @ViewBuilder private var accessibility: some View {
         Section {
             TextSizeRow(identifier: "settings.textSize")
-            InkToggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
+            // System, On or Off (flow 8, spec 09 UI-22): the system's setting until set here.
+            InkPicker(selection: Binding(get: { display.contrast }, set: { display.setContrast($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
                 SettingLabel("Increase contrast", detail: "Darker text and lines in every theme", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.contrast")
             .settingsRow("settings.contrast")
-            InkPicker(selection: flag(SyncedSetting.reduceMotion)) {
-                Text("Follows the system").tag(false)
-                Text("On").tag(true)
+            InkPicker(selection: Binding(get: { settings.motionChoice }, set: { settings.setMotionChoice($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
             } label: {
-                SettingLabel("Reduce motion", scope: .followsYou)
+                SettingLabel(Text("Reduce motion"), detail: Text(verbatim: L10n.tr("Crossfades instead of slides and springs")), scope: .followsYou)
             }
             .accessibilityIdentifier("settings.reduceMotion")
             .settingsRow("settings.reduceMotion")
+            // pf-apple: the glass bars and panels as solid surfaces, System / On / Off like the two above.
+            InkPicker(selection: Binding(get: { display.transparency }, set: { display.setTransparency($0) })) {
+                ForEach(A11yChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                SettingLabel(Text(verbatim: L10n.tr("Reduce transparency")),
+                             detail: Text(verbatim: L10n.tr("Solid bars and panels instead of glass")), scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.reduceTransparency")
+            .settingsRow("settings.reduceTransparency")
+            InkToggle(isOn: flag(SyncedSetting.colorBlindMarks)) {
+                SettingLabel(Text(verbatim: L10n.tr("Colors for color blindness")),
+                             detail: Text(verbatim: L10n.tr("Highlight colors also get a shape, so they are told apart by more than hue")),
+                             scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.colorBlind")
+            .settingsRow("settings.colorBlind")
             tapTimeoutRow(identifier: "settings.a11yTapTimeout")
         } header: {
             SettingsSectionHeader("Seeing and moving")
@@ -1012,8 +1031,25 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.announceRemote")
             .settingsRow("settings.announceRemote")
+            InkToggle(isOn: flag(SyncedSetting.readHandwriting)) {
+                SettingLabel(Text(verbatim: L10n.tr("Read recognized handwriting aloud")),
+                             detail: Text(verbatim: L10n.tr("A page says what its handwriting was recognized as")), scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.readHandwriting")
+            .settingsRow("settings.readHandwriting")
         } header: {
             SettingsSectionHeader(Text(verbatim: AL.tr("VoiceOver")))
+        }
+    }
+}
+
+extension A11yChoice {
+    /// "System", "On" or "Off", as the Accessibility rows say them.
+    var title: String {
+        switch self {
+        case .system: L10n.tr("System")
+        case .on: L10n.tr("On")
+        case .off: L10n.tr("Off")
         }
     }
 }

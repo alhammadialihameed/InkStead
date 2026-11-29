@@ -10,6 +10,7 @@ import { decodeForSpeech, hasAudioDecoder } from '../audio/AudioDecoder';
 import { pcmSource } from '../audio/AudioDecodeModel';
 import { jobOptions, transcribeWhen } from './SpeechModel';
 import { pcmFileFor } from './VoiceRecorder';
+import { PendingQuestionsCenter } from '../ai/PendingQuestionsDisk';
 
 // The device's speech settings and the transcription queue runner (AUD-08). One job at a time:
 // the queue copies the 16 kHz PCM the voice recorder kept into the file the core names, or has
@@ -245,6 +246,10 @@ export class SpeechCenter {
     lib.runSpeechJob(current.id).then((done: SpeechJob) => {
       if (done.state === 'failed' && done.user && done.message.length > 0) {
         SpeechCenter.notice = done.message;
+      }
+      // AUD-25: questions asked during the recording go into its new transcript.
+      if (done.state === 'done') {
+        PendingQuestionsCenter.transcriptMade(context, lib, done.audioPath);
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, TAG, 'transcription failed: %{public}s', e.message);

@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// The one selected look for every selectable control: the accent-container fill and a 1.5 pt accent edge. The fill on
+// its own is 1.15 to 1.57:1 against the surfaces, too little to tell an on button from an off one (WCAG 1.4.11 asks
+// 3:1 of a state); the edge is 6.0:1 (light) and 9.2:1 (dark). Ali, 2026-11-28: "many buttons and switches are hard
+// to read in dark/light mode". `tools/design/check_selected_edge.py` fails on a selected fill drawn without it.
+
+/// The fill and edge of a selected control, in `shape`, behind its content.
+public struct InkSelectedLook<S: InsettableShape>: ViewModifier {
+    let isSelected: Bool
+    let shape: S
+    let unselectedFill: Color
+    let selectedFill: Color?
+    let edgeWidth: CGFloat
+
+    @Environment(\.inkColors) private var colors
+
+    /// - Parameter selectedFill: a fill of the control's own while selected (the tape pill's tape); the edge stays.
+    public init(_ isSelected: Bool, in shape: S, unselectedFill: Color = .clear, selectedFill: Color? = nil,
+                edgeWidth: CGFloat = 1.5) {
+        self.isSelected = isSelected
+        self.shape = shape
+        self.unselectedFill = unselectedFill
+        self.selectedFill = selectedFill
+        self.edgeWidth = edgeWidth
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .background(shape.fill(isSelected ? selectedFill ?? ToolButtonTokens.selectedFill(colors) : unselectedFill))
+            .overlay {
+                if isSelected {
+                    shape.strokeBorder(ToolButtonTokens.selectedEdge(colors), lineWidth: edgeWidth)
+                }
+            }
+    }
+}
+
+public extension View {
+    /// The selected look: accent-container fill with a 1.5 pt accent edge in `shape` while `isSelected`, else
+    /// `unselectedFill`. Use this rather than an accent-container fill alone.
+    func inkSelected<S: InsettableShape>(_ isSelected: Bool, in shape: S, unselectedFill: Color = .clear,
+                                         selectedFill: Color? = nil, edgeWidth: CGFloat = 1.5) -> some View {
+        modifier(InkSelectedLook(isSelected, in: shape, unselectedFill: unselectedFill, selectedFill: selectedFill,
+                                 edgeWidth: edgeWidth))
+    }
+}

@@ -11,6 +11,8 @@ import { inkPanelShadow, InkRecordingBarLook, InkToolbarButton } from 'inkdesign
 // opens the recording card under it with the time, Mark, Pause and Stop and the timeline so far,
 // as on the iPad and Android. It turns gray while paused and the card shows Resume. Its colors are
 // the Recording bar element's (InkRecordingBarLook): the capsule, its dot and time, paused.
+// AUD-25 (f5-m12 "Recording: Ask"): with AI and its "Ask during a recording" switch on, Ask comes
+// before Mark moment, in the card and in the phone's bar.
 
 @Component
 export struct RecordingCapsule {
@@ -22,7 +24,11 @@ export struct RecordingCapsule {
   @Prop marks: number[] = [];
   /** Flow 5 R1 (Ali 2026-11-27): on a phone, the bar above the home bar with Mark moment, Pause and Stop. */
   @Prop phoneBar: boolean = false;
+  /** AUD-25: Ask about what was said so far shows (AI and its switch on). */
+  @Prop askShown: boolean = false;
   @State cardOpen: boolean = false;
+  onAsk: () => void = () => {
+  };
   onMark: () => void = () => {
   };
   onTogglePause: () => void = () => {
@@ -54,6 +60,14 @@ export struct RecordingCapsule {
         .constraintSize({ minWidth: 52 })
       this.levelBars(this.c().danger, 2, 20)
       Blank()
+      if (this.askShown) {
+        InkToolbarButton({
+          icon: IconPaths.sparkle,
+          label: $r('app.string.ai_ask'),
+          controlId: 'recordingAsk',
+          onTap: () => this.onAsk()
+        })
+      }
       InkToolbarButton({
         icon: IconPaths.flag,
         label: $r('app.string.audio_mark'),
@@ -163,6 +177,14 @@ export struct RecordingCapsule {
       .backgroundColor(this.c().surface)
 
       Row({ space: Spacing.s2 }) {
+        if (this.askShown) {
+          this.cardButton($r('app.string.ai_ask'), IconPaths.sparkle, this.c().accentContainer,
+            this.c().onAccentContainer, 'capsule-ask', () => {
+              // The panel opens once the popover has gone.
+              this.cardOpen = false;
+              this.onAsk();
+            })
+        }
         this.cardButton($r('app.string.audio_mark'), IconPaths.flag, this.c().dangerContainer, this.c().danger,
           'capsule-mark', () => this.onMark())
         this.cardButton(this.paused ? $r('app.string.audio_resume') : $r('app.string.audio_pause'), '',

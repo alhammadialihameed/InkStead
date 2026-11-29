@@ -394,8 +394,9 @@ the rest with the flows in Phase 4.
 - [ ] Listen to a note, also as a conversation, with the device's own voices (AUD-26)
 - [ ] Cards from a whole note, always as a draft first (LRN-16)
 - [ ] Web page as a Markdown note (DOC-16)
-- [ ] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
-  Functions, Celia and Intents Kit
+- [x] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
+  Functions, Celia and Intents Kit (built with unit tests on all three: #859, #863, #860; the spoken checks on
+  devices are under Before release)
 - [x] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
 - [x] More shapes (PEN-33) and a watercolor brush (PEN-34): built on all three apps with the core's shape groups,
   handles and watercolor (unit tests on each; on Android also an instrumented watercolor render test)
