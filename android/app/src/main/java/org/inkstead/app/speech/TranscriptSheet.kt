@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -272,6 +274,20 @@ private fun ColumnScope.TranscriptBody(
 
     fun queue(again: Boolean) = SpeechQueue.queue(audio, settings.jobOptions(again = again), user = true)
 
+    // Change language or model (flow 5): the choice is for this transcript only; Settings keeps its own.
+    var changing by remember { mutableStateOf(false) }
+    if (changing) {
+        RetranscribeDialog(
+            language = settings.language,
+            model = settings.model,
+            models = models.values.filter { it.installed },
+            onDismiss = { changing = false },
+        ) { lang, model ->
+            changing = false
+            SpeechQueue.queue(audio, settings.copy(model = model).jobOptions(again = true, lang = lang), user = true)
+        }
+    }
+
     val t = transcript
     val running = job?.state in setOf(SpeechJobState.Queued, SpeechJobState.Running, SpeechJobState.Paused)
     val percent = job?.takeIf { running && it.durationMs > 0 }?.let { ((it.doneMs * 100) / it.durationMs).toInt().coerceIn(0, 100) }
@@ -328,6 +344,12 @@ private fun ColumnScope.TranscriptBody(
                     )
                     androidx.compose.material3.HorizontalDivider(color = ink.outline)
                     DropdownMenuItem(text = { Text(stringResource(R.string.voice_transcribe_again)) }, onClick = { exportMenu = false; queue(again = true) })
+                    // Owner-kept rows (flow 5, `5:transcript`): again with another language or model.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.transcript_change_language_model)) },
+                        onClick = { exportMenu = false; changing = true },
+                        modifier = Modifier.testTag("transcriptChange"),
+                    )
                     if (speakerLabels) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.speech_set_speakers)) },
@@ -906,4 +928,56 @@ private fun recordingDay(r: Recording): String {
         ?: return ""
     if (day == java.time.LocalDate.now()) return stringResource(R.string.kb_today)
     return java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], "dMMM")).format(day)
+}
+
+/**
+ * Transcribe again with another language or model (owner-kept rows, flow 5, `5:transcript`, `5:voice-retranscribe`):
+ * the languages Settings offers and the models on this device, the current ones picked.
+ */
+@Composable
+private fun RetranscribeDialog(
+    language: String,
+    model: String,
+    models: List<SpeechModel>,
+    onDismiss: () -> Unit,
+    onGo: (lang: String, model: String) -> Unit,
+) {
+    var lang by remember { mutableStateOf(language) }
+    var chosen by remember { mutableStateOf(model) }
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("retranscribe"),
+        title = { Text(stringResource(R.string.transcript_change_language_model)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.transcript_language), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = Spacing.s2))
+                SpeechSettings.languages.forEach { code ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = lang == code, role = Role.RadioButton) { lang = code }.testTag("retranscribeLang-$code"),
+                    ) {
+                        org.inkstead.inkdesign.InkRadio(selected = lang == code, onClick = null)
+                        Text(languageName(code), modifier = Modifier.padding(start = Spacing.s2))
+                    }
+                }
+                if (models.isNotEmpty()) {
+                    Text(stringResource(R.string.transcript_model), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = Spacing.s2))
+                    models.forEach { m ->
+                        val picked = chosen == m.id || (chosen.isEmpty() && m.recommended)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = picked, role = Role.RadioButton) { chosen = m.id }.testTag("retranscribeModel-${m.id}"),
+                        ) {
+                            org.inkstead.inkdesign.InkRadio(selected = picked, onClick = null)
+                            Text(tierLabel(m), modifier = Modifier.padding(start = Spacing.s2))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.voice_transcribe_again), { onGo(lang, chosen) }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("retranscribeGo"))
+        },
+        dismissButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.cancel), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
+    )
 }

@@ -18,4 +18,7 @@
     <string name="switcher_command">أمر</string>
     <string name="switcher_dark_theme">المظهر الداكن</string>
     <string name="switcher_light_theme">المظهر الفاتح</string>
+    <string name="transcript_change_language_model">تغيير اللغة أو النموذج…</string>
+    <string name="transcript_language">اللغة</string>
+    <string name="transcript_model">النموذج</string>
 </resources>

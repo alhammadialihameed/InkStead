@@ -18,4 +18,7 @@
     <string name="switcher_command">Opdracht</string>
     <string name="switcher_dark_theme">Donker thema</string>
     <string name="switcher_light_theme">Licht thema</string>
+    <string name="transcript_change_language_model">Taal of model wijzigen…</string>
+    <string name="transcript_language">Taal</string>
+    <string name="transcript_model">Model</string>
 </resources>

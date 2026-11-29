@@ -18,4 +18,7 @@
     <string name="switcher_command">Command</string>
     <string name="switcher_dark_theme">Dark theme</string>
     <string name="switcher_light_theme">Light theme</string>
+    <string name="transcript_change_language_model">Change language or model…</string>
+    <string name="transcript_language">Language</string>
+    <string name="transcript_model">Model</string>
 </resources>
