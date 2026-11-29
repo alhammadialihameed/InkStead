@@ -280,6 +280,11 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
   @LocalStorageProp('inkstead.breakpoint') @Watch('keepInfo') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop @Watch('keepInfo') paneBreakpoint: string = '';
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
@@ -414,6 +419,11 @@ export struct MarkdownEditor {
   private caretTimer: number = -1;
   private caretSoon: number = -1;
   private peersCheckedAt: number = 0;
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
@@ -1043,7 +1053,7 @@ export struct MarkdownEditor {
   simpleBar() {
     SimpleBar({
       current: this.simpleStyle,
-      narrow: this.breakpoint === Breakpoints.SM,
+      narrow: this.bp() === Breakpoints.SM,
       canHandwrite: InkBlockHost.create !== null,
       onAction: (id: string) => this.simpleAction(id),
       onStyle: (style: SimpleTextStyle) => {
@@ -1454,6 +1464,7 @@ export struct MarkdownEditor {
   @Builder
   dateSheetContent() {
     TaskDatePicker({
+      paneBreakpoint: this.paneBreakpoint,
       fields: this.dateFields,
       onDone: (fields: TaskFields) => this.applyTaskFields(fields),
       onCancel: () => {
@@ -3071,7 +3082,7 @@ export struct MarkdownEditor {
 
   /** A phone: the views under More, Insert at the end of the format bar (flow 3 M2, M3). */
   private onPhone(): boolean {
-    return Breakpoints.isPhone(this.breakpoint);
+    return Breakpoints.isPhone(this.bp());
   }
 
   private toggleInfo(): void {
@@ -3159,7 +3170,7 @@ export struct MarkdownEditor {
   }
 
   private usesSidePanel(): boolean {
-    return this.breakpoint === Breakpoints.LG;
+    return this.bp() === Breakpoints.LG;
   }
 
   /** HDS sizes: note info stays open across a fold or rotation, as a side panel or as a sheet. */

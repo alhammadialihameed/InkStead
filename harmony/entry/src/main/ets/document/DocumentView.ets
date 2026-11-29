@@ -10,6 +10,8 @@ export struct DocumentView {
   @Prop docPath: string = '';
   /** 0-based page to open a PDF at (from search or handoff); -1 for the saved place. */
   @Prop initialPage: number = -1;
+  /** The workspace pane's breakpoint; '' to follow the window. */
+  @Prop paneBreakpoint: string = '';
   onClose: () => void = () => {
   };
   onOpenNote: (path: string) => void = () => {
@@ -19,6 +21,7 @@ export struct DocumentView {
     if (docKindOfPath(this.docPath) === 'epub') {
       EpubReader({
         docPath: this.docPath,
+        paneBreakpoint: this.paneBreakpoint,
         onClose: () => this.onClose(),
         onOpenNote: (path: string) => this.onOpenNote(path)
       })
@@ -26,6 +29,7 @@ export struct DocumentView {
       PdfReader({
         docPath: this.docPath,
         initialPage: this.initialPage,
+        paneBreakpoint: this.paneBreakpoint,
         onClose: () => this.onClose(),
         onOpenNote: (path: string) => this.onOpenNote(path)
       })

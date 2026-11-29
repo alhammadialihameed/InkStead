@@ -242,6 +242,11 @@ export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') @Watch('keepPanels') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop @Watch('keepPanels') paneBreakpoint: string = '';
   // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
   @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
@@ -527,6 +532,11 @@ export struct NotebookEditor {
   private windowTimer: number = -1;
   private remotePoll: number = -1;
   private reportedPage: string = '';
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     const context = getContext(this);
@@ -1611,7 +1621,7 @@ export struct NotebookEditor {
             // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them; Tape
             // A3 once they are cards, with "Study them now".
             if (this.cards !== undefined && this.tool === 'tape' && !this.readMode && !this.focus &&
-              this.breakpoint !== Breakpoints.SM && (this.cards.tapeStrips() > 0 || this.cards.tapeMade !== undefined)) {
+              this.bp() !== Breakpoints.SM && (this.cards.tapeStrips() > 0 || this.cards.tapeMade !== undefined)) {
               if (this.cards.tapeMade !== undefined) {
                 this.tapeMadeCard(this.cards.tapeMade as TapeMade)
               } else {
@@ -1626,7 +1636,7 @@ export struct NotebookEditor {
             }
 
             if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
-              this.breakpoint === Breakpoints.SM) {
+              this.bp() === Breakpoints.SM) {
               Column() {
                 this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
               }
@@ -1699,13 +1709,13 @@ export struct NotebookEditor {
             }
           })
 
-          if (this.transcriptOpen && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+          if (this.transcriptOpen && this.recordings.length > 0 && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             this.transcriptPanel()
           }
 
           // AUD-25: Ask during the recording beside the page from md up; a phone gets it as a sheet.
-          if (this.askRecOpen && this.breakpoint !== Breakpoints.SM) {
+          if (this.askRecOpen && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
               this.askRecordingBody(false)
@@ -1716,7 +1726,7 @@ export struct NotebookEditor {
           }
 
           // HDS sizes: beside the page from md up; a phone gets the same panel as a sheet (one flag, so a fold keeps it open).
-          if (this.audioPanelOpen && this.breakpoint !== Breakpoints.SM) {
+          if (this.audioPanelOpen && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
               this.audioPanelBody()
@@ -1727,7 +1737,7 @@ export struct NotebookEditor {
           }
 
           // AUD-26 (f5-m12 "Listen to a note"): Listen beside the page from md up; a phone gets it as a sheet.
-          if (this.listenOpen && this.breakpoint !== Breakpoints.SM) {
+          if (this.listenOpen && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
               this.listenBody()
@@ -1739,7 +1749,7 @@ export struct NotebookEditor {
           }
 
           // LRN-16 (Apple #873): Cards from this note beside the page from md up; a phone gets it as a sheet.
-          if (this.cardsNoteOpen && this.breakpoint !== Breakpoints.SM) {
+          if (this.cardsNoteOpen && this.bp() !== Breakpoints.SM) {
             Divider().vertical(true).color(this.c().outline)
             Column() {
               this.cardsNoteBody()
@@ -1751,7 +1761,7 @@ export struct NotebookEditor {
           }
 
           if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
-            this.breakpoint !== Breakpoints.SM) {
+            this.bp() !== Breakpoints.SM) {
             Column() {
               this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
             }
@@ -1920,32 +1930,32 @@ export struct NotebookEditor {
         this.aiSheet = false;
       }
     }))
-    .bindSheet(this.audioPanelOpen && this.breakpoint === Breakpoints.SM, this.audioPanelBody(), inkSheet({
+    .bindSheet(this.audioPanelOpen && this.bp() === Breakpoints.SM, this.audioPanelBody(), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
       onDisappear: () => {
         // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
-        if (this.breakpoint === Breakpoints.SM && this.audioPanelOpen) {
+        if (this.bp() === Breakpoints.SM && this.audioPanelOpen) {
           this.toggleAudioPanel();
         }
       }
     }))
-    .bindSheet(this.listenOpen && this.breakpoint === Breakpoints.SM, this.listenBody(), inkSheet({
+    .bindSheet(this.listenOpen && this.bp() === Breakpoints.SM, this.listenBody(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
       onDisappear: () => {
         // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
-        if (this.breakpoint === Breakpoints.SM) {
+        if (this.bp() === Breakpoints.SM) {
           this.listenOpen = false;
         }
       }
     }))
-    .bindSheet(this.cardsNoteOpen && this.breakpoint === Breakpoints.SM, this.cardsNoteBody(), inkSheet({
+    .bindSheet(this.cardsNoteOpen && this.bp() === Breakpoints.SM, this.cardsNoteBody(), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
       onDisappear: () => {
         // A swipe down on the phone drops the drafts; a fold to md keeps the panel beside the page.
-        if (this.breakpoint === Breakpoints.SM) {
+        if (this.bp() === Breakpoints.SM) {
           this.cardsNoteOpen = false;
         }
       }
@@ -1964,12 +1974,12 @@ export struct NotebookEditor {
         this.askOpen = false;
       }
     }))
-    .bindSheet(this.askRecOpen && this.breakpoint === Breakpoints.SM, this.askRecordingBody(true), inkSheet({
+    .bindSheet(this.askRecOpen && this.bp() === Breakpoints.SM, this.askRecordingBody(true), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
       onDisappear: () => {
         // A swipe down on the phone closes it; a fold to md keeps it open beside the page.
-        if (this.breakpoint === Breakpoints.SM) {
+        if (this.bp() === Breakpoints.SM) {
           this.askRecOpen = false;
         }
       }
@@ -2697,7 +2707,7 @@ export struct NotebookEditor {
     if (rec.length === 0) {
       return;
     }
-    if (this.breakpoint === Breakpoints.SM) {
+    if (this.bp() === Breakpoints.SM) {
       this.askRecOpen = false;
     }
     if (this.recordings.find((r: RecordingInfo) => r.id === rec) === undefined) {
@@ -2726,6 +2736,7 @@ export struct NotebookEditor {
   viewsContent() {
     Column() {
       NoteViewsPanel({
+        paneBreakpoint: this.paneBreakpoint,
         path: this.notebookPath,
         pageId: this.currentPageId(),
         onClose: () => {
@@ -2950,14 +2961,14 @@ export struct NotebookEditor {
               this.stopRecording();
             }
           })
-        } else if (this.breakpoint !== Breakpoints.SM && this.audioPlaying && !this.playerShown) {
+        } else if (this.bp() !== Breakpoints.SM && this.audioPlaying && !this.playerShown) {
           this.playbackCapsule()
         }
         if (this.hasAudio()) {
           this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
         }
         // Flow 5: the transcript opens beside the page from the title bar, as on Android.
-        if (this.hasAudio() && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+        if (this.hasAudio() && this.recordings.length > 0 && this.bp() !== Breakpoints.SM) {
           this.barButton(IconPaths.transcript, $r('app.string.transcript_title'), 'transcriptButton', () => {
             this.transcriptOpen = !this.transcriptOpen;
             if (this.transcriptOpen) {
@@ -2998,7 +3009,7 @@ export struct NotebookEditor {
           label: $r('app.string.more'),
           controlId: 'editorMore',
           onTap: () => {
-            if (this.breakpoint === Breakpoints.SM) {
+            if (this.bp() === Breakpoints.SM) {
               this.moreSheet = true;
             } else {
               this.moreOpen = !this.moreOpen;
@@ -3156,7 +3167,7 @@ export struct NotebookEditor {
    * own settings (lock, read mode, Linked from, live math, tape) are in the page menu.
    */
   private moreGroups(): MoreRow[][] {
-    const phone = this.breakpoint === Breakpoints.SM;
+    const phone = this.bp() === Breakpoints.SM;
     // The bar's narrow form (a phone, or a crease across it): what left the bar is here.
     const narrowBar = this.compactBar();
     const page: MoreRow[] = [];
@@ -3371,7 +3382,7 @@ export struct NotebookEditor {
 
   @Builder
   morePopup() {
-    if (this.breakpoint === Breakpoints.LG) {
+    if (this.bp() === Breakpoints.LG) {
       // The rows fill the first column, then the second, so Delete page ends the second (e2-more).
       Row({ space: Spacing.s1 }) {
         Column() {
@@ -3528,7 +3539,7 @@ export struct NotebookEditor {
       pageLocked: this.pageLocked,
       readMode: this.readMode,
       onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
-      phone: Breakpoints.isPhone(this.breakpoint),
+      phone: Breakpoints.isPhone(this.bp()),
       deletedPages: this.deletedPages,
       onRestore: (id: string) => this.controller?.restorePage(id),
       onOverview: () => this.openOverview()
@@ -3545,7 +3556,7 @@ export struct NotebookEditor {
       deletedPages: this.deletedPages,
       columns: this.usesPanel() ? 6 : 3,
       canExport: this.canvasTools,
-      phone: Breakpoints.isPhone(this.breakpoint),
+      phone: Breakpoints.isPhone(this.bp()),
       canvasTools: this.canvasTools,
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
@@ -3897,7 +3908,7 @@ export struct NotebookEditor {
     Column() {
       PenBox({
         // Never wider than the window (split screen, floating window): HDS sizes.
-        panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 620, this.viewW - 24)),
+        panelWidth: Math.max(240, Math.min(this.bp() === Breakpoints.SM ? 328 : 620, this.viewW - 24)),
         tool: this.penToolForBox(),
         color: this.currentColor(),
         penWidth: this.currentWidth(),
@@ -4036,7 +4047,7 @@ export struct NotebookEditor {
         }
       }
       .width('100%')
-      .constraintSize({ maxWidth: this.breakpoint === Breakpoints.SM ? 328 : 400, maxHeight: 420 })
+      .constraintSize({ maxWidth: this.bp() === Breakpoints.SM ? 328 : 400, maxHeight: 420 })
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
@@ -4327,7 +4338,7 @@ export struct NotebookEditor {
           }
           this.setReplayPlaying(!this.replayPlaying);
         })
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (this.bp() !== Breakpoints.SM) {
         Text(replayClock(this.replayTime))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -4342,7 +4353,7 @@ export struct NotebookEditor {
         onValue: (v: number) => this.seekReplay(v)
       })
         .layoutWeight(1)
-      if (this.breakpoint !== Breakpoints.SM) {
+      if (this.bp() !== Breakpoints.SM) {
         Text(replayClock(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -4389,7 +4400,7 @@ export struct NotebookEditor {
 
   @Builder
   tray(vertical: boolean) {
-    if (this.breakpoint === Breakpoints.SM && !vertical) {
+    if (this.bp() === Breakpoints.SM && !vertical) {
       // A phone (and a folded foldable) never shows the many-pen tray (e2-phone-write): the phone bar.
       PhoneToolBar({
         tool: this.tool,
@@ -4415,7 +4426,7 @@ export struct NotebookEditor {
         tool: this.tool,
         penColors: this.penColors,
         // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
-        compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
+        compact: this.bp() === Breakpoints.SM || this.foldSplitsPage(),
         // HDS sizes: the page's width less the tray's margins; what doesn't fit goes into More.
         // Half-folded: the larger half, so the tray sits wholly beside the crease.
         room: Math.max(0, (this.foldSplitsPage() ? FoldState.parse(this.foldsJson).largerHalf(this.pageBox) : this.viewW) - 24),
@@ -4441,7 +4452,7 @@ export struct NotebookEditor {
 
   /** The title bar's narrow form: a phone, or a crease across the bar (half-folded). */
   private compactBar(): boolean {
-    return this.breakpoint === Breakpoints.SM || FoldState.parse(this.foldsJson).splits(this.titleBox);
+    return this.bp() === Breakpoints.SM || FoldState.parse(this.foldsJson).splits(this.titleBox);
   }
 
   /**
@@ -4486,7 +4497,7 @@ export struct NotebookEditor {
 
   /** Where this device keeps the toolbar (M9); phones keep the floating tray. */
   private trayPosition(): string {
-    return Breakpoints.toolbarPosition(this.breakpoint, DisplaySettings.parseToolbar(this.toolbarJson).position);
+    return Breakpoints.toolbarPosition(this.bp(), DisplaySettings.parseToolbar(this.toolbarJson).position);
   }
 
   private pickTool(t: string): void {
@@ -5163,7 +5174,7 @@ export struct NotebookEditor {
    * page keeps its room; lg holds them side by side.
    */
   private onePanel(keep: string): void {
-    if (this.breakpoint === Breakpoints.LG) {
+    if (this.bp() === Breakpoints.LG) {
       return;
     }
     if (keep !== 'pages') {
@@ -5203,7 +5214,7 @@ export struct NotebookEditor {
     if (this.cardsNoteOpen) {
       Column() {
         CardsFromNoteSheet({
-          phone: this.breakpoint === Breakpoints.SM,
+          phone: this.bp() === Breakpoints.SM,
           decks: this.cardsNoteDecks,
           deckNames: this.cardsNoteNames,
           firstDeck: this.cardsNoteDeck,
@@ -5710,7 +5721,7 @@ export struct NotebookEditor {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
   }
 
   /**
@@ -5725,7 +5736,7 @@ export struct NotebookEditor {
       this.overviewSheet = false;
       this.panelOpen = true;
     }
-    const phone = this.breakpoint === Breakpoints.SM;
+    const phone = this.bp() === Breakpoints.SM;
     if (phone && this.moreOpen) {
       this.moreOpen = false;
       this.moreSheet = true;

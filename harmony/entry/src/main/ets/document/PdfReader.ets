@@ -116,6 +116,11 @@ export struct PdfReader {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @LocalStorageProp('inkstead.breakpoint') breakpoint: string =
     AppStorage.get<string>('inkstead.breakpoint') ?? Breakpoints.SM;
+  /**
+   * HDS component-level breakpoint from the workspace: the pane's own (each side of a split view, sm in the floating
+   * window). '' outside a split, where the window's holds. Read both through bp().
+   */
+  @Prop paneBreakpoint: string = '';
   @StorageProp('inkstead.folds') foldsJson: string = '';
   /** The tool row's width on a flat screen, to place it beside a crease. */
   @State toolRowW: number = 0;
@@ -226,6 +231,11 @@ export struct PdfReader {
   };
   private remoteListener: number = -1;
   private reportedPage: number = -1;
+
+  /** The breakpoint this editor lays itself out by: its pane's, or its window's. */
+  private bp(): string {
+    return Breakpoints.effective(this.paneBreakpoint, this.breakpoint);
+  }
 
   aboutToAppear(): void {
     this.view.viewMoved = () => this.viewMoved();
@@ -845,7 +855,7 @@ export struct PdfReader {
     Column({ space: Spacing.s3 }) {
       if (this.penBoxOpen) {
         PenBox({
-          panelWidth: Math.max(240, Math.min(this.breakpoint === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
+          panelWidth: Math.max(240, Math.min(this.bp() === Breakpoints.SM ? 328 : 400, this.view.layout.viewW - 24)),
           tool: this.penToolForBox(),
           color: this.currentColor(),
           penWidth: this.currentWidth(),
@@ -887,7 +897,7 @@ export struct PdfReader {
           tool: this.tool,
           penColors: this.penColors,
           // HDS foldables: half-folded, the phone form, as in the notebook.
-          compact: this.breakpoint === Breakpoints.SM || this.creaseHere(),
+          compact: this.bp() === Breakpoints.SM || this.creaseHere(),
           onPick: (t: string) => this.pickTool(t),
           onColor: (color: string) => this.setColor(color)
         })
@@ -1434,7 +1444,7 @@ export struct PdfReader {
         .width('100%')
       }
     }
-    .width(this.breakpoint === Breakpoints.SM ? '100%' : 410)
+    .width(this.bp() === Breakpoints.SM ? '100%' : 410)
     .height('94%')
     .padding(Spacing.s3)
     .borderRadius(Radius.l)
@@ -2613,7 +2623,7 @@ export struct PdfReader {
   }
 
   private usesPanel(): boolean {
-    return this.breakpoint !== Breakpoints.SM;
+    return this.bp() !== Breakpoints.SM;
   }
 
   private close(): void {

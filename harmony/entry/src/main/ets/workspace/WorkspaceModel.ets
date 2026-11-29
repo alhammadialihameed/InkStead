@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Workspace, WorkspaceTab } from 'libinkstead_ohos.so';
+import { Breakpoints } from '../common/Breakpoints';
 
 // M9 tabs, split view and picture-in-picture: what the tab strip, the menus and the panes do to
 // a workspace. Every function returns a new workspace and leaves its argument alone; the result
@@ -17,6 +18,27 @@ export const PIP_HEIGHT = 420;
 export const PIP_MIN_WIDTH = 240;
 export const PIP_MIN_HEIGHT = 200;
 export const PIP_MARGIN = 16;
+
+/** Where a pane sits: the only pane, a side of a split view, or the floating window. */
+export type PaneSlot = 'single' | 'leading' | 'trailing' | 'pip';
+
+/**
+ * The breakpoint the workspace passes the editor in a pane (HDS component-level breakpoints): '' for the only pane,
+ * so the editor follows its window; each side of a split view by its own width (`areaW` less the divider, shared by
+ * `ratio`, the saved one: the layout changes when the divider is let go); and always sm in the floating window
+ * (320 x 420 vp, and when resized), so it gets the phone tray and title bar.
+ */
+export function paneBreakpoint(slot: PaneSlot, areaW: number, ratio: number, dividerW: number): string {
+  if (slot === 'pip') {
+    return Breakpoints.SM;
+  }
+  if (slot === 'single' || !(areaW > 0)) {
+    return '';
+  }
+  const usable = Math.max(0, areaW - dividerW);
+  const leading = usable * clampRatio(ratio);
+  return Breakpoints.ofPane(slot === 'leading' ? leading : usable - leading);
+}
 
 export function emptyWorkspace(): Workspace {
   const w: Workspace = { tabs: [], active: 0, split: null, splitRatio: 0.5, pip: null };

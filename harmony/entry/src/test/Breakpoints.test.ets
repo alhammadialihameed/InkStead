@@ -83,6 +83,20 @@ export default function breakpointsTest() {
       }
     });
 
+    // HDS component-level breakpoints: a pane's own width; '' (the window's) until measured.
+    it('givesAPaneItsOwnBreakpoint', 0, () => {
+      expect(Breakpoints.ofPane(0)).assertEqual('');
+      expect(Breakpoints.ofPane(-1)).assertEqual('');
+      expect(Breakpoints.ofPane(Number.NaN)).assertEqual('');
+      expect(Breakpoints.ofPane(320)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.ofPane(599)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.ofPane(600)).assertEqual(Breakpoints.MD);
+      expect(Breakpoints.ofPane(840)).assertEqual(Breakpoints.LG);
+      expect(Breakpoints.effective('', Breakpoints.LG)).assertEqual(Breakpoints.LG);
+      expect(Breakpoints.effective(Breakpoints.SM, Breakpoints.LG)).assertEqual(Breakpoints.SM);
+      expect(Breakpoints.effective(Breakpoints.MD, Breakpoints.SM)).assertEqual(Breakpoints.MD);
+    });
+
     it('keepsSevenToolsInTheOrderOnAPhone', 0, () => {
       const tools: string[] = ['laser', 'ballpoint', 'fountain', 'pencil', 'highlighter', 'eraser', 'lasso', 'shape', 'text', 'more'];
       const phone = Breakpoints.trayTools(tools, true);
