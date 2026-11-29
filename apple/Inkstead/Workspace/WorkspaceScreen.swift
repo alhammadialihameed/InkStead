@@ -287,9 +287,7 @@ private struct WorkspaceLockedTab: View {
             Text(verbatim: title)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-            Button(EL.tr("Unlock"), action: onUnlock)
-                .buttonStyle(.inkPrimary)
-                .tint(colors.accent)
+            InkButton(EL.tr("Unlock"), action: onUnlock)
                 .accessibilityIdentifier("tab.unlock")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -349,12 +347,12 @@ private struct WorkspaceTabStrip: View {
             stripButton(WSL.tr("Swap sides"), symbol: "arrow.left.arrow.right", id: "workspace.swap", action: workspace.swapSides)
             stripButton(WSL.tr("Close split view"), symbol: "rectangle", id: "workspace.unsplit", action: workspace.closeSplit)
         } else {
-            Menu {
+            InkMenuButton {
                 ForEach(workspace.tabs.filter { $0.id != workspace.activeID }) { tab in
-                    Button { workspace.openBeside(tab.id) } label: { Label(store.tabTitle(tab), systemImage: tab.symbol) }
+                    InkMenuItemButton { workspace.openBeside(tab.id) } label: { Label(store.tabTitle(tab), systemImage: tab.symbol) }
                 }
                 Divider()
-                Button { onNew(true) } label: { Label(WSL.tr("Choose an item…"), systemImage: "magnifyingglass") }
+                InkMenuItemButton { onNew(true) } label: { Label(WSL.tr("Choose an item…"), systemImage: "magnifyingglass") }
             } label: {
                 Image(systemName: "rectangle.split.2x1")
                     .font(.body.weight(.medium))
@@ -372,7 +370,7 @@ private struct WorkspaceTabStrip: View {
         let isBeside = tab.id == workspace.splitID
         let isFloating = tab.id == workspace.pipID
         return HStack(spacing: Tokens.Spacing.s1) {
-            Button { workspace.activate(tab.id) } label: {
+            InkTapArea { workspace.activate(tab.id) } label: {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Image(systemName: tab.symbol)
                         .font(.footnote)
@@ -404,22 +402,22 @@ private struct WorkspaceTabStrip: View {
             // The tab menu as screen reader actions (UI-20 item 4).
             .accessibilityActions {
                 if allowsSplit, workspace.canOpenBeside(tab.id) {
-                    Button(WSL.tr("Open beside")) { workspace.openBeside(tab.id) }
+                    InkMenuItemButton(WSL.tr("Open beside")) { workspace.openBeside(tab.id) }
                 }
                 if allowsSplit, workspace.canFloat(tab.id) {
-                    Button(WSL.tr("Float")) { workspace.float(tab.id) }
+                    InkMenuItemButton(WSL.tr("Float")) { workspace.float(tab.id) }
                 }
                 if InksteadWindows.canOpen {
-                    Button(WSL.tr("Open in New Window")) { openInNewWindow(tab) }
+                    InkMenuItemButton(WSL.tr("Open in New Window")) { openInNewWindow(tab) }
                 }
-                Button(WSL.tr("Close tab")) { onClose(tab.id) }
+                InkMenuItemButton(WSL.tr("Close tab")) { onClose(tab.id) }
                 if workspace.tabs.count > 1 {
-                    Button(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
+                    InkMenuItemButton(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
                 }
             }
             // Close on the open tab only, as Safari's tabs (ws-tabs); the others close from their menu or VoiceOver.
             if isActive {
-                Button { onClose(tab.id) } label: {
+                InkTapArea { onClose(tab.id) } label: {
                     Image(systemName: "xmark")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -431,7 +429,6 @@ private struct WorkspaceTabStrip: View {
             }
         }
         .padding(.trailing, Tokens.Spacing.s1)
-        .buttonStyle(.plain)
         .background(
             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .fill(isActive || isBeside ? colors.surfaceRaised : Color.clear)
@@ -443,21 +440,21 @@ private struct WorkspaceTabStrip: View {
         .contextMenu {
             if allowsSplit {
                 if workspace.canOpenBeside(tab.id) {
-                    Button { workspace.openBeside(tab.id) } label: { Label(WSL.tr("Open beside"), systemImage: "rectangle.split.2x1") }
+                    InkMenuItemButton { workspace.openBeside(tab.id) } label: { Label(WSL.tr("Open beside"), systemImage: "rectangle.split.2x1") }
                 }
                 if workspace.canFloat(tab.id) {
-                    Button { workspace.float(tab.id) } label: { Label(WSL.tr("Float"), systemImage: "pip.enter") }
+                    InkMenuItemButton { workspace.float(tab.id) } label: { Label(WSL.tr("Float"), systemImage: "pip.enter") }
                 }
             }
             if InksteadWindows.canOpen {
-                Button { openInNewWindow(tab) } label: {
+                InkMenuItemButton { openInNewWindow(tab) } label: {
                     Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
                 }
                 .accessibilityIdentifier("workspace.tab.newWindow")
             }
-            Button { onClose(tab.id) } label: { Label(WSL.tr("Close tab"), systemImage: "xmark") }
+            InkMenuItemButton { onClose(tab.id) } label: { Label(WSL.tr("Close tab"), systemImage: "xmark") }
             if workspace.tabs.count > 1 {
-                Button { workspace.closeOthers(tab.id) } label: { Label(WSL.tr("Close other tabs"), systemImage: "xmark.square") }
+                InkMenuItemButton { workspace.closeOthers(tab.id) } label: { Label(WSL.tr("Close other tabs"), systemImage: "xmark.square") }
             }
         }
         // M9: dragged to the edge of the screen, the tab moves to a new window.
@@ -467,14 +464,13 @@ private struct WorkspaceTabStrip: View {
     }
 
     private func stripButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier(id)
     }
@@ -517,8 +513,8 @@ private struct WorkspaceDivider: View {
                 }
         )
         .contextMenu {
-            Button(action: onSwap) { Label(WSL.tr("Swap sides"), systemImage: "arrow.left.arrow.right") }
-            Button(action: onCloseSplit) { Label(WSL.tr("Close split view"), systemImage: "rectangle") }
+            InkMenuItemButton(action: onSwap) { Label(WSL.tr("Swap sides"), systemImage: "arrow.left.arrow.right") }
+            InkMenuItemButton(action: onCloseSplit) { Label(WSL.tr("Close split view"), systemImage: "rectangle") }
         }
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: WSL.tr("Divider")))
@@ -611,14 +607,13 @@ private struct WorkspaceFloatingWindow<Content: View>: View {
     }
 
     private func windowButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier(id)
     }
@@ -634,7 +629,7 @@ struct WorkspaceTabsPill: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Label(WSL.format("%lld tabs", count), systemImage: "square.on.square")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccent)
@@ -643,7 +638,6 @@ struct WorkspaceTabsPill: View {
                 .background(Capsule().fill(colors.accent))
                 .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("workspace.pill")
     }
 }
