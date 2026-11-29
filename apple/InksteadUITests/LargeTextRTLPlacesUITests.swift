@@ -169,7 +169,18 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         }
         // All notes lists notes only (flow 1, 26 Nov): School is in the iPad's sidebar or on the iPhone's Notes home.
         LibraryTestSteps.openFolder(app, startingWith: "School")
-        // The folder's own screen: its sort menu and its first item.
+        // The folder's own screen: its sort menu and its first item. At the largest size the heading row is below
+        // the fold (batch 11d: library.sort at y 1496 of 875): drag the page, without a fling, until it shows.
+        let sort = element(app, "library.sort")
+        XCTAssertTrue(sort.waitForExistence(timeout: 10), "\(name) folder: no Sort")
+        // The grid's scroll view (its folders come first), or the list's in the list layout.
+        let holds = NSPredicate(format: "identifier == %@", "library.sort")
+        let grid = app.scrollViews.containing(holds).firstMatch
+        let page = grid.exists ? grid : app.collectionViews.containing(holds).firstMatch
+        for _ in 0..<6 where page.exists && sort.frame.maxY > window(app).maxY {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+        }
         assertInside(app, "library.sort", "\(name) folder", minimum: 44)
         let item = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["library.notebook", "library.note", "library.folder"])).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), "\(name) folder: no items")
@@ -201,8 +212,10 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
         // Opened in the language it shows: no note to reopen.
         XCTAssertFalse(element(app, "settings.language.reopen").exists, "\(name): the reopen note shows without a change")
         // One page of a group: Appearance's theme row.
-        if !isPad { PhoneLibrary.back(app) }
+        // On a phone, and on an iPad at the largest size, Settings is a stack opened on General (batch 11d: bar
+        // "General", Back "Settings"): the groups are one level up.
         let appearance = app.buttons["settings.group.appearance"].firstMatch
+        if !isPad || !appearance.waitForExistence(timeout: 3) { PhoneLibrary.back(app) }
         XCTAssertTrue(appearance.waitForExistence(timeout: 10), "\(name): no Appearance group")
         appearance.tap()
         // At the largest size the theme's choices run on down the page, which scrolls.
@@ -232,11 +245,20 @@ final class LargeTextRTLPlacesUITests: XCTestCase {
                 XCTAssertTrue(rightToLeft ? card.midX > middle : card.midX < middle, "\(name): the status is not in the sidebar's side")
             }
             element(app, "sidebar.sync").tap()
+            // With sync on the card shows its details; with it off, as in a test's new library, it opens Settings ›
+            // Sync and devices (SyncStatusViews; batch 11: "sync.details.state not shown", waited for in vain).
+            let state = element(app, "sync.details.state"), join = element(app, "sync.join")
+            let opened = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["sync.details.state", "sync.join"])).firstMatch
             // Once more when the first tap fell while the list still glided after its scroll.
-            let state = element(app, "sync.details.state")
-            if !state.waitForExistence(timeout: 5), element(app, "sidebar.sync").isHittable { element(app, "sidebar.sync").tap() }
-            assertInside(app, "sync.details.state", "\(name) details")
-            assertInside(app, "sync.details.addDevice", "\(name) details", minimum: 44)
+            if !opened.waitForExistence(timeout: 5), element(app, "sidebar.sync").isHittable { element(app, "sidebar.sync").tap() }
+            XCTAssertTrue(opened.waitForExistence(timeout: 10), "\(name): the card opened neither its details nor Sync settings")
+            if state.exists {
+                assertInside(app, "sync.details.state", "\(name) details")
+                assertInside(app, "sync.details.addDevice", "\(name) details", minimum: 44)
+            } else if join.exists {
+                // The page scrolls: Join's row starts inside the window, its sides too.
+                assertInside(app, "sync.join", "\(name) Sync settings", scrolls: true)
+            }
         } else {
             PhoneLibrary.showNotes(app)
             let row = element(app, "notes.sync")
