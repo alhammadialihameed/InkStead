@@ -4,6 +4,7 @@ package org.inkstead.inkdesign
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -11,6 +12,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -62,18 +65,34 @@ fun InkButton(
     /** An icon before the label (Back to page, Add page); it doesn't mirror unless the drawable does. */
     icon: androidx.compose.ui.graphics.painter.Painter? = null,
 ) {
-    val ink = LocalInkColors.current
-    val interactions = remember { MutableInteractionSource() }
-    val shaped = modifier
-        .heightIn(min = 48.dp)
-        .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
-    val label: @Composable () -> Unit = {
+    InkButton(onClick, modifier, style, enabled) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
         }
         Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
+}
+
+/**
+ * The same Button with its own [content] where the label is more than a verb: a choice with its menu arrow (Sort),
+ * a step of a folder path that ellipsizes, a progress ring while signing in. Same styles, colors, height and focus
+ * ring; a Text in [content] that sets its own color keeps it.
+ */
+@Composable
+fun InkButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: InkButtonStyle = InkButtonStyle.Primary,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val interactions = remember { MutableInteractionSource() }
+    val shaped = modifier
+        .heightIn(min = 48.dp)
+        .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
+    val label: @Composable RowScope.() -> Unit = content
     when (style) {
         InkButtonStyle.Primary, InkButtonStyle.Danger -> Button(
             onClick = onClick,
@@ -86,7 +105,8 @@ fun InkButton(
                 disabledContentColor = ButtonTokens.disabledLabel(ink),
             ),
             modifier = shaped,
-        ) { label() }
+            content = label,
+        )
         InkButtonStyle.Secondary -> OutlinedButton(
             onClick = onClick,
             enabled = enabled,
@@ -99,7 +119,8 @@ fun InkButton(
                 disabledContentColor = ButtonTokens.disabledLabel(ink),
             ),
             modifier = shaped,
-        ) { label() }
+            content = label,
+        )
         InkButtonStyle.Quiet, InkButtonStyle.QuietDanger -> TextButton(
             onClick = onClick,
             enabled = enabled,
@@ -109,7 +130,8 @@ fun InkButton(
                 disabledContentColor = ButtonTokens.disabledLabel(ink),
             ),
             modifier = shaped,
-        ) { label() }
+            content = label,
+        )
     }
 }
 
@@ -175,6 +197,40 @@ fun InkIconButton(
     ) {
         if (tint != null) Icon(painter, contentDescription = null, tint = if (enabled) tint else ButtonTokens.disabledLabel(ink), modifier = iconModifier)
         else Icon(painter, contentDescription = null, modifier = iconModifier)
+    }
+}
+
+/**
+ * The icon variant of Button that stays on or off (Star a card): Material 3 IconToggleButton, 48 dp, read as a
+ * toggle with [label] and, while on, [onText] ("Star, Starred, switch"). [tint] gives the icon its color in each
+ * state; the button's icon token otherwise.
+ */
+@Composable
+fun InkIconToggleButton(
+    painter: Painter,
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onText: String? = null,
+    tint: Color? = null,
+) {
+    val ink = LocalInkColors.current
+    val interactions = remember { MutableInteractionSource() }
+    IconToggleButton(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        interactionSource = interactions,
+        modifier = modifier
+            .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
+            .semantics {
+                contentDescription = label
+                stateDescription = if (checked) onText.orEmpty() else ""
+            },
+    ) {
+        Icon(painter, contentDescription = null, tint = if (!enabled) ButtonTokens.disabledLabel(ink) else tint ?: ButtonTokens.icon(ink))
     }
 }
 

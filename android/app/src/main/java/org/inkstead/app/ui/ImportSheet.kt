@@ -39,8 +39,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -1155,20 +1153,13 @@ private fun AccountStep(flow: ImportFlow) {
         }
         if (flow.oneNote == null) {
             val configured = flow.oneNoteConfigured
-            Button(
+            org.inkstead.inkdesign.InkButton(
                 onClick = { flow.signInToMicrosoft() },
                 enabled = configured && !flow.signingIn,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ink.accent,
-                    contentColor = ink.onAccent,
-                    disabledContainerColor = ink.outline,
-                    disabledContentColor = ink.onSurfaceMuted,
-                ),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importOneNoteSignIn"),
             ) {
                 if (flow.signingIn) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = ink.onAccent, strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = androidx.compose.material3.LocalContentColor.current, strokeWidth = 2.dp)
                 } else {
                     Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(18.dp))
                 }

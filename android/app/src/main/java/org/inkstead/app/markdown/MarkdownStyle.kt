@@ -30,6 +30,8 @@ data class MarkdownColors(
     val tagText: Color,
     val codeBackground: Color,
     val highlight: Color,
+    /** The syntax marks off the cursor's line in live view: the muted text mixed into the page, opaque. */
+    val faded: Color = muted,
 ) {
     companion object {
         fun from(ink: InkTokens.Colors, dark: Boolean) = MarkdownColors(
@@ -39,8 +41,9 @@ data class MarkdownColors(
             tagBackground = ink.accentContainer,
             tagText = ink.onAccentContainer,
             codeBackground = ink.surfaceSunken,
-            // The yellow highlighter, dimmed in the dark theme so the light text stays readable.
-            highlight = InkTokens.Ink.hlYellow.copy(alpha = if (dark) 0.35f else 0.6f),
+            // The yellow highlighter mixed into the page (opaque), dimmed in the dark theme so the light text stays readable.
+            highlight = androidx.compose.ui.graphics.lerp(ink.surface, InkTokens.Ink.hlYellow, if (dark) 0.35f else 0.6f),
+            faded = androidx.compose.ui.graphics.lerp(ink.surface, ink.onSurfaceMuted, FADED_MIX),
         )
     }
 }
@@ -120,7 +123,7 @@ fun styleMarkdown(
                     // Simple (#184): no marks on any line, the cursor's line too.
                     HiddenMark
                 } else if (live && !active) {
-                    SpanStyle(color = colors.muted.copy(alpha = FADED_ALPHA))
+                    SpanStyle(color = colors.faded)
                 } else {
                     SpanStyle(color = colors.muted)
                 }
@@ -131,7 +134,7 @@ fun styleMarkdown(
     return builder.toAnnotatedString()
 }
 
-private const val FADED_ALPHA = 0.18f
+private const val FADED_MIX = 0.18f
 
 /** A mark Simple hides: still in the text, one to one, drawn clear and almost without width. */
 private val HIDDEN_SIZE = 0.1.sp

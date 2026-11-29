@@ -101,6 +101,6 @@ object LooksPalette {
     @DrawableRes
     fun smallFolderIcon(symbol: String?): Int = symbolIcon(symbol) ?: R.drawable.ic_folder
 
-    /** The tile background behind a colored folder: the color at about 15 %. */
-    const val TILE_TINT_ALPHA = 0.15f
+    /** The tile background behind a colored folder: about 15 % of the color mixed into the tile, opaque. */
+    const val TILE_TINT_MIX = 0.15f
 }

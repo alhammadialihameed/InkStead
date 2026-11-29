@@ -650,6 +650,18 @@ struct MarkdownEditorView: View {
         }
     }
 
+    /// LRN-16: More › Make cards from this view in the views: the editor's own Make cards on the view's file, the deck
+    /// from the note's folder. One panel at a time: the views close.
+    private func openCardsFromView(_ view: AISavedView) {
+        guard let service = aiService, let entry = try? model.library.item(model.path) else { return }
+        model.saveNow()
+        showsInfo = false
+        showsViews = false
+        Task { @MainActor in
+            sidePanel = .cards(await CardsFromNoteModel.forView(view, of: entry, service: service, library: model.library))
+        }
+    }
+
     /// AUD-23: the note's views beside the text (iPad) or as a sheet (iPhone). Copy to notes appends the view as a
     /// callout, one undo step in the note; the toast's Undo is the note's own and goes at the next edit.
     private func toggleViews() {
@@ -674,6 +686,7 @@ struct MarkdownEditorView: View {
                 model.saveNow()
                 onOpenNote(path, nil, nil)
             }
+            views.onMakeCards = { view in openCardsFromView(view) }
             viewsModel = views
         }
         showsInfo = false
