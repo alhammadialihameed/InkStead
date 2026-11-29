@@ -90,6 +90,15 @@ final class NoteViewsModel {
     @ObservationIgnored var onNoteCopied: () -> Void = {}
     /// Undo in the toast on a Markdown note: the note's own undo.
     @ObservationIgnored var onUndoNoteCopy: () -> Void = {}
+    /// LRN-16: opens the editor's own Make cards on the view shown; nil where the editor has no Study to go to.
+    @ObservationIgnored var onMakeCards: ((AISavedView) -> Void)?
+    /// "Make cards from this view" in More: with somewhere to open it, AI and its card switch on, a view shown and not
+    /// being made.
+    var canMakeCards: Bool {
+        guard onMakeCards != nil, current != nil, making == nil else { return false }
+        let state = service.aiState
+        return state.enabled && (state.features[.generateCards] ?? true)
+    }
 
     init(service: AIService, library: LibraryBackend, path: String) {
         self.service = service
@@ -290,6 +299,10 @@ struct NoteViewsPanel: View {
                     .accessibilityLabel(Text(audio: "Listen"))
                     .accessibilityIdentifier("views.listen")
                 }
+                // LRN-16: More › Make cards from this view (as HarmonyOS and Android have it).
+                if model.canMakeCards {
+                    ToolbarItem(placement: .primaryAction) { moreMenu }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     InkBarButton {
                         sourcesModel = NoteSourcesModel(service: model.service, library: model.library, path: model.path)
@@ -454,6 +467,22 @@ struct NoteViewsPanel: View {
     private func markdown(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
+    }
+
+    private var moreMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton(Text(s: "Make cards from this view"), systemImage: "rectangle.on.rectangle.angled") {
+                guard let view = model.current, model.making == nil else { return }
+                model.onMakeCards?(view)
+            }
+            .accessibilityIdentifier("views.cardsFromView")
+        } label: {
+            InkIconView(icon: .more, size: 20)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(ai: "More"))
+        .accessibilityIdentifier("views.more")
     }
 
     private var addMenu: some View {
