@@ -316,7 +316,7 @@ fun NotebookEditorScreen(
         val service = aiSheets.service ?: return
         val repo = repository ?: return
         askScope.launch {
-            runCatching { controller.flush() }
+            runCatching { controller.saveAll() }
             val item = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { controller.libraryHandle.item(controller.notebookPath) }.getOrNull()
             } ?: return@launch
@@ -997,7 +997,7 @@ fun NotebookEditorScreen(
                     // AUD-26: the notebook read aloud (not an AI feature; "As a conversation" is).
                     if (aiSheets.service != null) {
                         MoreItem(R.drawable.ic_play, stringResource(R.string.listen_title), "moreListen", close) {
-                            guarded { controller.flush() }
+                            guarded { controller.saveAll() }
                             // #873: beside the page, not a sheet.
                             listenModel()?.let { openSide(org.inkstead.app.study.NoteSide.Listen(it)) }
                         }

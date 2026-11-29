@@ -659,6 +659,9 @@ private fun NoteEditor(
         }
     }
 
+    // #873: the note's side panel (Listen, Make cards from this note): beside the text on a tablet (sharing the place
+    // with Note info), a sheet on a phone.
+    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
     BackHandler {
         when {
             noteSide != null -> noteSide = null
@@ -697,9 +700,6 @@ private fun NoteEditor(
 
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
-    // #873: the note's side panel (Listen, Make cards from this note): beside the text on a tablet (sharing the place
-    // with Note info), a sheet on a phone.
-    var noteSide by remember { mutableStateOf<org.inkstead.app.study.NoteSide?>(null) }
     fun openSide(side: org.inkstead.app.study.NoteSide) {
         infoOpen = false
         noteSide = side
