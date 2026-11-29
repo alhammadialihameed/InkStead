@@ -108,6 +108,11 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.WebNoteChangesSheet
+import org.inkstead.app.document.WebNoteRefreshBar
+import org.inkstead.app.document.WebNoteSaver
+import org.inkstead.app.document.WebNoteText
+import org.inkstead.app.document.WebRefreshResult
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.graph.GraphDialog
 import org.inkstead.app.graph.GraphFollow
@@ -245,7 +250,10 @@ private fun NoteEditor(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
+<<<<<<< HEAD
     val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+=======
+>>>>>>> origin/android/doc16-web-note
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
@@ -488,6 +496,7 @@ private fun NoteEditor(
         value = next
     }
 
+<<<<<<< HEAD
     // UI-28: Look up, Translate and Search the web in the text's menu; a translation may replace the selection, which
     // is the person's own text. Search the web asks first.
     var selectionTool by remember { mutableStateOf<SelectionToolCall?>(null) }
@@ -495,6 +504,37 @@ private fun NoteEditor(
     val toolsMenu = Modifier.selectionTools(toolLabels, DeviceTranslator.onDevice != null, { SelectionText.selected(value) }) { kind, text ->
         val at = value
         selectionTool = SelectionToolCall(kind, text) { translated -> onValueChange(SelectionText.replaced(at, translated)) }
+=======
+    // DOC-16 (f4-m12 "Web page as a note"): "Refresh from the web" on a note saved from a web page; the page is
+    // fetched again only on that tap and compared before anything changes.
+    var refreshingWeb by remember { mutableStateOf(false) }
+    var webRefresh by remember { mutableStateOf<WebRefreshResult?>(null) }
+    fun refreshFromWeb() {
+        if (refreshingWeb) return
+        refreshingWeb = true
+        val saved = value.text
+        scope.launch {
+            val result = runCatching { WebNoteSaver.merged(repository, path) }
+            refreshingWeb = false
+            result.onSuccess { merged ->
+                if (merged.paragraphsDiffer == 0 || merged.text == saved) {
+                    snackbar.showSnackbar(uiResources.getString(R.string.web_not_changed))
+                } else {
+                    webRefresh = merged
+                }
+            }.onFailure { e ->
+                val offline = WebNoteText.failure(e.message.orEmpty()) == WebNoteText.Failure.Offline
+                snackbar.showSnackbar(uiResources.getString(if (offline) R.string.web_offline_refresh else R.string.toast_action_failed))
+            }
+        }
+    }
+
+    /** "Update the note": the core's merge, part by part, one undo step; the old text stays as a version. */
+    fun applyWebUpdate(merged: String) {
+        if (!session.setTextInParts(merged)) return
+        val t = session.text
+        value = TextFieldValue(t, TextRange(value.selection.start.coerceAtMost(t.length), value.selection.end.coerceAtMost(t.length)))
+>>>>>>> origin/android/doc16-web-note
     }
 
     /**
@@ -1023,6 +1063,17 @@ private fun NoteEditor(
                                     .testTag("noteText"),
                                 )
                             }
+                            // DOC-16: under a note saved from the web, Refresh from the web and how it was kept.
+                            if (WebNoteText.isWebNote(value.text)) {
+                                WebNoteRefreshBar(
+                                    refreshing = refreshingWeb,
+                                    onRefresh = ::refreshFromWeb,
+                                    modifier = Modifier
+                                        .widthIn(max = 720.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+                                )
+                            }
                         }
                         AnimatedVisibility(
                             visible = (suggestions.isNotEmpty() || queryText != null) && query?.first != dismissedAt,
@@ -1141,7 +1192,22 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+<<<<<<< HEAD
         SelectionToolsHost(selectionTool, onDone = { selectionTool = null }, onMessage = { scope.launch { snackbar.showSnackbar(it) } })
+=======
+        webRefresh?.let { refresh ->
+            WebNoteChangesSheet(
+                savedOn = WebNoteText.saved(value.text),
+                refresh = refresh,
+                onKeep = { webRefresh = null },
+                onUpdate = {
+                    // Merged by the core; the old text stays in version history.
+                    applyWebUpdate(refresh.text)
+                    webRefresh = null
+                },
+            )
+        }
+>>>>>>> origin/android/doc16-web-note
 
         if (showsHistory) {
             VersionHistoryDialog(

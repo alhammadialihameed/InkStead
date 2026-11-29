@@ -439,6 +439,8 @@ private class NativeNote(private val note: InkNote) : NoteHandle {
 
     override fun setText(text: String) = note.setText(text)
 
+    override fun setTextInParts(text: String) = note.setTextInParts(text)
+
     override fun undo(): Boolean = note.undo()
 
     override fun redo(): Boolean = note.redo()

@@ -781,6 +781,16 @@ private fun FolderToolbar(
                         },
                         modifier = Modifier.testTag("new-Import"),
                     )
+                    // DOC-16 (f4-m12 "Save a web page"): New › Web page asks how to keep it.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.web_new_page)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_globe), contentDescription = null) },
+                        onClick = {
+                            newMenu = false
+                            org.inkstead.app.document.WebPageAsk.open()
+                        },
+                        modifier = Modifier.testTag("new-WebPage"),
+                    )
                     // M6: checklist, note from a template, database view.
                     org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
                     org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
