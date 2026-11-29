@@ -103,11 +103,12 @@ extension InkCanvasView {
     /// The test button, when `-test.penPaths` names paths (InkCanvasView.setUp).
     func installTestPenPath() {
         guard !TestPenPath.specs.isEmpty else { return }
-        let button = UIButton(type: .custom)
+        let button = UIButton(type: .system) // ink-native: a DEBUG-only hook for the UI tests, never in a release build
         button.accessibilityIdentifier = "test.penPath"
         button.accessibilityLabel = "Play the next test pen path"
         button.accessibilityValue = "ready"
-        button.backgroundColor = UIColor.systemPink.withAlphaComponent(0.3)
+        // A title, not a fill: something to see and hit, in the system tint.
+        button.setTitle("▶︎", for: .normal)
         // At the left edge, halfway down: the tests draw in the page's lower part.
         button.frame = CGRect(x: 0, y: bounds.midY - 22, width: 44, height: 44)
         button.autoresizingMask = [.flexibleTopMargin, .flexibleBottomMargin, .flexibleRightMargin]
