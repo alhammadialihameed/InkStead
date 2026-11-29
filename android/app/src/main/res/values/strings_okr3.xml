@@ -30,4 +30,7 @@
     <string name="md_code_options">Block options</string>
     <string name="md_code_wrap">Wrap lines</string>
     <string name="md_code_line_numbers">Line numbers</string>
+    <string name="md_file_gone">This note’s file is gone</string>
+    <string name="md_file_gone_detail">It was moved or deleted outside Inkstead. What you see is still here: save it again to keep it.</string>
+    <string name="md_file_gone_save">Save again</string>
 </resources>

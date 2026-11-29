@@ -30,4 +30,7 @@
     <string name="md_code_options">خيارات الكتلة</string>
     <string name="md_code_wrap">التفاف الأسطر</string>
     <string name="md_code_line_numbers">أرقام الأسطر</string>
+    <string name="md_file_gone">ملف هذه الملاحظة لم يعد موجودًا</string>
+    <string name="md_file_gone_detail">نُقل أو حُذف خارج Inkstead. ما تراه لا يزال هنا: احفظه مرة أخرى للاحتفاظ به.</string>
+    <string name="md_file_gone_save">حفظ مرة أخرى</string>
 </resources>

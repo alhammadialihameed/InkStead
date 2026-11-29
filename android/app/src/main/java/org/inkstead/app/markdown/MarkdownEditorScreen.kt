@@ -298,6 +298,13 @@ private fun NoteEditor(
     var insertingTemplate by remember { mutableStateOf(false) }
     // Insert › Embed a note or file (owner-kept rows, flow 3).
     var embedding by remember { mutableStateOf(false) }
+    // File gone (flow 3): the file isn't in the library any more; checked again after each change, a moment later, so a
+    // rename or a move that is still under way doesn't count.
+    var fileGone by remember(path) { mutableStateOf(false) }
+    LaunchedEffect(path, repository.revision) {
+        kotlinx.coroutines.delay(700)
+        fileGone = runCatching { repository.io { item(path) } }.isFailure
+    }
     var showsHistory by remember { mutableStateOf(false) }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
@@ -571,6 +578,29 @@ private fun NoteEditor(
                     navigation.onOpenPath(item.path, null)
                 }
                 .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /**
+     * File gone › Save again (owner-kept rows, flow 3): the note's text, as it is on screen, as a new file in the same
+     * folder under the same name (the next free one if it is taken), opened in place of the gone one.
+     */
+    fun saveAgain() {
+        val text = current().text
+        scope.launch {
+            runCatching {
+                repository.io {
+                    val item = createNote(LibraryPaths.parentOf(path), LibraryPaths.stem(path))
+                    openNote(item.path).apply {
+                        setText(text)
+                        save()
+                    }
+                    item
+                }
+            }.onSuccess { item ->
+                repository.changed()
+                navigation.onOpenPath(item.path, null)
+            }.onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
         }
     }
 
@@ -1060,6 +1090,19 @@ private fun NoteEditor(
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
+                    // File gone (owner-kept rows, flow 3, `3:md-file-gone`): the note's file left the library while open.
+                    if (fileGone) {
+                        org.inkstead.inkdesign.InkBanner(
+                            title = stringResource(R.string.md_file_gone),
+                            kind = org.inkstead.inkdesign.InkBannerKind.Warning,
+                            message = stringResource(R.string.md_file_gone_detail),
+                            actionLabel = stringResource(R.string.md_file_gone_save),
+                            onAction = ::saveAgain,
+                            closeLabel = stringResource(R.string.close),
+                            onClose = navigation.onBack,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("fileGone"),
+                        )
+                    }
                     if (checklist && view == NoteView.Live && !checklistAsText) {
                         ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
                     } else if (view == NoteView.Reading) {

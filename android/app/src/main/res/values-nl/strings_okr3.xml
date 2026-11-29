@@ -30,4 +30,7 @@
     <string name="md_code_options">Blokopties</string>
     <string name="md_code_wrap">Regels laten doorlopen</string>
     <string name="md_code_line_numbers">Regelnummers</string>
+    <string name="md_file_gone">Het bestand van deze notitie is weg</string>
+    <string name="md_file_gone_detail">Het is buiten Inkstead verplaatst of verwijderd. Wat je ziet is er nog: sla het opnieuw op om het te houden.</string>
+    <string name="md_file_gone_save">Opnieuw opslaan</string>
 </resources>
