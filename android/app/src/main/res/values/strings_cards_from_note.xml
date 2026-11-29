@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- LRN-16: cards from a whole note, as drafts first (f6-m12), as Apple #867 and HarmonyOS #884. Dutch and Arabic provisional, as on Apple. -->
+<resources>
+    <string name="cfn_count">%1$d cards · %2$d kept</string>
+    <string name="cfn_amount">About %1$d per 1,000 words · %2$s</string>
+    <string name="cfn_already_in">Already in %1$s</string>
+    <string name="cfn_title">Cards from this note</string>
+    <string name="cfn_from_note_line">Drafts you go through first</string>
+    <string name="cfn_drop_rest">Drop the rest</string>
+    <string name="cfn_edit_hint">Edit the card</string>
+    <string name="cfn_keep_in">Keep %1$d in %2$s</string>
+    <string name="cfn_keep_all">Keep all</string>
+    <string name="cfn_keep_anyway">Keep in this deck anyway</string>
+    <string name="cfn_keep_anyway_title">Keep in this deck anyway?</string>
+    <string name="cfn_from_note">Make cards from a note</string>
+    <string name="cfn_making">Making cards on this device…</string>
+    <string name="cfn_kind_markdown">Markdown</string>
+    <string name="cfn_kind_pdf">PDF</string>
+    <string name="cfn_kind_notebook">notebook</string>
+    <string name="cfn_question">Question</string>
+    <string name="cfn_reading_page">Reading handwriting, page %1$d of %2$d…</string>
+    <string name="cfn_reading">Reading handwriting…</string>
+    <string name="cfn_search">Search notes</string>
+    <string name="cfn_sentence">Sentence</string>
+    <string name="cfn_private_body">Some of these cards come from an encrypted note. The deck is not encrypted.</string>
+    <string name="cfn_stop">Stop</string>
+    <string name="cfn_study_now">Study now</string>
+    <string name="cfn_types_cloze">cloze</string>
+    <string name="cfn_types_questions">questions</string>
+    <string name="cfn_types_both">questions and cloze</string>
+    <string name="cfn_cloze">Cloze</string>
+    <string name="cfn_answer">Answer</string>
+    <string name="cfn_edit_card">Edit card</string>
+    <string name="cfn_from_handwriting">From handwriting</string>
+    <string name="cfn_deck">Deck</string>
+    <string name="cfn_cards">Cards</string>
+    <string name="cfn_done">Done</string>
+    <string name="cfn_close">Close</string>
+    <string name="cfn_make">Make cards</string>
+    <plurals name="cfn_added">
+        <item quantity="one">%1$d card added to %2$s. First review today.</item>
+        <item quantity="other">%1$d cards added to %2$s. First review today.</item>
+    </plurals>
+    <plurals name="cfn_left_out">
+        <item quantity="one">%1$d card left out: its answer is not in the note.</item>
+        <item quantity="other">%1$d cards left out: their answer is not in the note.</item>
+    </plurals>
+</resources>
