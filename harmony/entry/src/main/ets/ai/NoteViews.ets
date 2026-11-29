@@ -60,6 +60,8 @@ export struct NoteViewsPanel {
   /** AUD-26 (f5-m12 "Listen to a note"): the view shown, read aloud: its Markdown and its name. */
   onListen: (markdown: string, viewName: string) => void = () => {
   };
+  /** Whether the editor can read a view aloud (Listen in the title row); a Markdown note can't yet. */
+  listens: boolean = true;
 
   @State views: AiSavedView[] = [];
   @State selected: number = 0;
@@ -108,7 +110,7 @@ export struct NoteViewsPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        if (!this.naming && !this.adding && !this.showingSources && this.current() !== undefined &&
+        if (this.listens && !this.naming && !this.adding && !this.showingSources && this.current() !== undefined &&
           this.making.length === 0) {
           InkToolbarButton({
             icon: IconPaths.speaker,
