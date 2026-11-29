@@ -96,7 +96,7 @@ final class EncryptionTests: XCTestCase {
     func testFailureTexts() {
         XCTAssertEqual(EncryptionFailure.wrongPassword.message, EL.tr("Wrong password. Try again."))
         XCTAssertEqual(EncryptionInfo(isSetUp: true, isUnlocked: false).summary, EL.tr("Locked"))
-        XCTAssertEqual(EncryptionInfo.off.summary, EL.tr("Off"))
+        XCTAssertEqual(EncryptionInfo.off.summary, EL.tr("Not set up"))
     }
 
     #if canImport(InksteadCore)

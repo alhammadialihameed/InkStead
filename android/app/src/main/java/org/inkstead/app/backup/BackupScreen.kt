@@ -170,6 +170,7 @@ private fun NotSetUp(model: BackupModel) {
                 busy = model.connecting,
                 problem = model.connectProblem?.let { problemText(it) },
                 tagPrefix = "backup",
+                needsHttps = model.connectProblem == BackupProblem.NeedsHttps,
             ) { c -> scope.launch { model.connect(c.url, c.user, c.password) } }
         }
     }
@@ -590,6 +591,7 @@ private fun problemText(problem: BackupProblem): String = when (problem) {
     is BackupProblem.Message -> problem.text
     BackupProblem.NoPassword -> stringResource(R.string.backup_no_password)
     BackupProblem.WrongPassword -> stringResource(R.string.enc_wrong_password)
+    BackupProblem.NeedsHttps -> stringResource(R.string.wd_use_https)
     BackupProblem.Unknown -> stringResource(R.string.sync_failed_unknown)
 }
 

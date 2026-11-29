@@ -69,7 +69,7 @@ enum AppLockRules {
 
     /// Whether going from `old` to `new` makes the lock weaker: off, a longer Lock after, or quick capture allowed
     /// while locked. These ask for Face ID, Touch ID or the passcode first, so someone holding an unlocked device
-    /// can't quietly open the app up.
+    /// can't quietly open the app up (flow 8, SYN-08's rule for the lock).
     static func weakens(from old: AppLockValue, to new: AppLockValue) -> Bool {
         guard old.on else { return false }
         return !new.on || new.afterMinutes > old.afterMinutes || (new.quickCapture && !old.quickCapture)

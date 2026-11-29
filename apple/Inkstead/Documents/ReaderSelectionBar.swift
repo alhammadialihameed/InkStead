@@ -105,6 +105,8 @@ struct SelectionMenu<Host: ReaderSelectionHost>: View {
                 Circle()
                     .fill(entry.color)
                     .frame(width: 26, height: 26)
+                    // Colors for color blindness: the color's shape too.
+                    .highlightMark(entry.name)
                     .overlay(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .frame(maxWidth: spread ? .infinity : nil)

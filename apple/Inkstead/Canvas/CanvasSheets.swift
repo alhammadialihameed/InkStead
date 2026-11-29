@@ -36,7 +36,7 @@ struct StickerSheet: View {
                                     .font(.subheadline.weight(.medium))
                                     .padding(.horizontal, Tokens.Spacing.s3)
                                     .frame(minHeight: 36)
-                                    .background(Capsule().fill(pack.id == packID ? colors.accentContainer : colors.surface))
+                                    .inkSelected(pack.id == packID, in: Capsule(), unselectedFill: colors.surface)
                             }
                             .contextMenu {
                                 if !pack.builtin || packs.filter({ !$0.hidden }).count > 1 {

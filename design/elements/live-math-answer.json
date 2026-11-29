@@ -10,7 +10,7 @@
   "font_size": 17,
   "parts": {
     "Name mark": "A soft highlight behind each name the page understood (t, n, T, g). Decoration: tapping a name opens its trace.",
-    "Answer": "The result after =, in ink blue (#1F5FBF, 4.5:1 or more on the page; decision 5, 26 Nov), set in the UI font so it never reads as handwriting.",
+    "Answer": "The result after =, in ink blue (answer-ink: #1F5FBF, 4.5:1 or more on the page, decision 5, 26 Nov; #17478F in the high-contrast and e-ink themes, 7:1 or more), set in the UI font so it never reads as handwriting.",
     "Answer ring": "The ring round an answer whose card is open, and the rings of What changed: the selection mark. The changed name's ring is dashed.",
     "Problem": "Undefined, Loop or ? where the answer would be: words in the warning color with a dotted underline, on a warm plate so they read on the page in every theme. The same name twice gets a dashed outline on both lines.",
     "Card": "The answer card under the line: its fill, and a lasso edge that keeps it apart from the page in every theme.",
@@ -23,7 +23,7 @@
   },
   "tokens": {
     "live-math-answer-name-mark": "hl-blue",
-    "live-math-answer-answer": "ink-blue",
+    "live-math-answer-answer": "answer-ink",
     "live-math-answer-ring": "lasso",
     "live-math-answer-page-focus": "lasso",
     "live-math-answer-problem-plate": "warning-container",

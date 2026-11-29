@@ -263,7 +263,7 @@ struct StrokeReplayBar: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(maxWidth: compact ? .infinity : 640)
             .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the replay bar's container
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("replay.bar")
         }
