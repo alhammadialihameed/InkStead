@@ -82,19 +82,15 @@ struct InkEmptyState: View {
     @ViewBuilder
     private var actions: some View {
         if let primary {
-            Button(action: primary.perform) {
-                primary.label.frame(minHeight: Tokens.Size.hitTarget - 12)
+            InkButton(action: primary.perform) {
+                primary.label
             }
-            .buttonStyle(.inkPrimary)
-            .buttonBorderShape(.capsule)
             .accessibilityIdentifier(primary.identifier)
         }
         if let secondary {
-            Button(action: secondary.perform) {
-                secondary.label.frame(minHeight: Tokens.Size.hitTarget)
+            InkButton(variant: .quiet, action: secondary.perform) {
+                secondary.label
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(colors.accent)
             .accessibilityIdentifier(secondary.identifier)
         }
     }

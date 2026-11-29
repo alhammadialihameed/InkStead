@@ -46,7 +46,7 @@ extension CanvasRenderer {
         paragraph.lineBreakMode = .byTruncatingTail
         let base = UIFont.systemFont(ofSize: size)
         let font = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? base
-        let color = cgColor(object.value(at: "style.color") as? String, fallback: UIColor(white: 0.1, alpha: 1).cgColor)
+        let color = cgColor(object.value(at: "style.color") as? String, fallback: UIColor(white: 0.1, alpha: 1).cgColor) // ink-content: a formula's default ink on the page
         let string = NSAttributedString(string: text.isEmpty ? latex : text, attributes: [
             .font: font, .foregroundColor: UIColor(cgColor: color), .paragraphStyle: paragraph,
         ])
@@ -61,10 +61,10 @@ extension CanvasRenderer {
         guard rect.width > 4, rect.height > 4 else { return }
         let plot = GraphPlotCache.plot(object.json, size: rect.size)
         var style = GraphDrawing.Style()
-        style.background = UIColor(white: 1, alpha: 0.9)
+        style.background = UIColor(white: 1, alpha: 0.9) // ink-content: the graph's paper on the page
         style.showGrid = InkGraphFields(object.fields).grid
         GraphDrawing.draw(plot, in: rect, ctx: ctx, style: style, separator: InkMathSettings.current.separator)
-        ctx.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor)
+        ctx.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor) // ink-content: the graph's frame on the page
         ctx.setLineWidth(1)
         ctx.stroke(rect)
     }
