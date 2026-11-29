@@ -20,4 +20,7 @@
     <string name="md_template_start_blank">Leeg beginnen</string>
     <string name="md_save_as_template">Opslaan als sjabloon</string>
     <string name="md_saved_as_template">Opgeslagen als sjabloon in %1$s</string>
+    <string name="graph_show_daily">Dagnotities tonen</string>
+    <string name="graph_show_handwriting">Handschriftpagina’s tonen</string>
+    <string name="graph_show_files">Pdf’s en bestanden tonen</string>
 </resources>

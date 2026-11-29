@@ -99,6 +99,8 @@ fun GraphPanel(
     var view by remember { mutableStateOf(ViewState()) }
     val scope = rememberCoroutineScope()
     val lockedNotebook = stringResource(R.string.applock_locked_notebook)
+    val appContext = LocalContext.current
+    val dailyFolder = remember { org.inkstead.app.knowledge.KnowledgeSettings.forApp(appContext)[org.inkstead.app.knowledge.KnowledgeSettings.DAILY_FOLDER] }
     LaunchedEffect(Unit) {
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
@@ -107,6 +109,7 @@ fun GraphPanel(
         if (current == null) return@LaunchedEffect
         val next = runCatching { repository.io { api.localGraph(path, current) } }.getOrDefault(NoteGraph())
             .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
+            .withKinds(current, dailyFolder)
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
     }
@@ -201,12 +204,17 @@ private fun GraphControls(
         )
         Box(Modifier.weight(1f))
         Box {
-            val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
+            val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing ||
+                !options.showDaily || !options.showHandwriting || !options.showFiles
             InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
                 }
+                // Owner-kept rows (flow 3): daily notes, handwriting pages, PDFs and files; kept with the panel.
+                CheckItem(stringResource(R.string.graph_show_daily), options.showDaily, "graphDaily") { onOptions(options.copy(showDaily = it), false) }
+                CheckItem(stringResource(R.string.graph_show_handwriting), options.showHandwriting, "graphHandwriting") { onOptions(options.copy(showHandwriting = it), false) }
+                CheckItem(stringResource(R.string.graph_show_files), options.showFiles, "graphFiles") { onOptions(options.copy(showFiles = it), false) }
                 val tags = graph?.tags.orEmpty()
                 if (tags.isNotEmpty()) {
                     MenuLabel(stringResource(R.string.tags))

@@ -64,6 +64,10 @@ data class GraphOptions(
     val tags: List<String> = emptyList(),
     /** Only items in one of these folders (or below); empty for all. */
     val folders: List<String> = emptyList(),
+    /** Owner-kept rows (flow 3): daily notes, handwriting pages (notebooks) and PDFs and files; filters of the panel. */
+    val showDaily: Boolean = true,
+    val showHandwriting: Boolean = true,
+    val showFiles: Boolean = true,
 ) {
     /** Depth and dead links as the synced setting (SYN-10); filters stay with the panel. */
     fun toJson(): String = """{"depth":$depth,"showMissing":$showMissing}"""
@@ -79,6 +83,37 @@ data class GraphOptions(
             return GraphOptions(depth = depth.coerceIn(1, 3), showMissing = missing)
         }
     }
+}
+
+private val DAILY_NAME = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+/**
+ * The graph without the kinds [options] leaves out (owner-kept rows, flow 3, `3:md-graph-panel`): daily notes (in
+ * [dailyFolder], or named by a date), handwriting pages and PDFs and files. The note itself always stays, and so do the
+ * links between the nodes that are left.
+ */
+fun NoteGraph.withKinds(options: GraphOptions, dailyFolder: String): NoteGraph {
+    if (options.showDaily && options.showHandwriting && options.showFiles) return this
+    fun daily(n: GraphNode): Boolean {
+        if (n.kind != GraphNodeKind.Note) return false
+        val inFolder = dailyFolder.isNotEmpty() && n.path.startsWith("$dailyFolder/")
+        return inFolder || DAILY_NAME.matches(LibraryPaths.stem(n.path))
+    }
+    val keep = nodes.mapIndexed { i, n ->
+        i == 0 || when {
+            n.kind == GraphNodeKind.Notebook -> options.showHandwriting
+            n.kind == GraphNodeKind.File -> options.showFiles
+            daily(n) -> options.showDaily
+            else -> true
+        }
+    }
+    val index = IntArray(nodes.size) { -1 }
+    var next = 0
+    for (i in nodes.indices) if (keep[i]) index[i] = next++
+    return copy(
+        nodes = nodes.filterIndexed { i, _ -> keep[i] },
+        edges = edges.filter { keep[it.from] && keep[it.to] }.map { it.copy(from = index[it.from], to = index[it.to]) },
+    )
 }
 
 interface GraphApi {

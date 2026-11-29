@@ -20,4 +20,7 @@
     <string name="md_template_start_blank">Start blank</string>
     <string name="md_save_as_template">Save as a template</string>
     <string name="md_saved_as_template">Saved as a template in %1$s</string>
+    <string name="graph_show_daily">Show daily notes</string>
+    <string name="graph_show_handwriting">Show handwriting pages</string>
+    <string name="graph_show_files">Show PDFs and files</string>
 </resources>
