@@ -108,13 +108,18 @@ enum InksteadWindows {
     /// What a dragged tab or item carries: dropped outside the app's windows
     /// (on iPad, at the edge of the screen) it opens a new window. `text`
     /// adds the path as text for drops inside the library (moving into a
-    /// folder).
-    static func itemProvider(path: String, page: String? = nil, from: String? = nil, text: Bool) -> NSItemProvider {
-        let provider = text ? NSItemProvider(object: path as NSString) : NSItemProvider()
+    /// folder). `source` is the window the drag starts in: its lock is checked each time something is asked for
+    /// (DragPass), and the item's name isn't given before that.
+    static func itemProvider(
+        path: String, page: String? = nil, from: String? = nil, text: Bool, in source: String,
+        lock: AppLockController = .shared
+    ) -> NSItemProvider {
+        let pass = DragPass(window: source, lock: lock)
+        let provider = NSItemProvider() // ink-share: every type below checks the DragPass when it's asked for
+        if text { UnlockedDrag.addText(path, to: provider, pass: pass) }
         if canOpen {
-            provider.registerObject(activity(for: Request(path: path, page: page, from: from)), visibility: .all)
+            UnlockedDrag.addActivity(for: Request(path: path, page: page, from: from), to: provider, pass: pass)
         }
-        provider.suggestedName = LibraryPath.stem(path)
         return provider
     }
 

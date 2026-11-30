@@ -383,6 +383,7 @@ struct FindCountBadge: View {
 }
 
 private struct PageCell: View {
+    @Environment(\.inksteadWindow) private var window
     let model: NotebookEditorModel
     let page: InkPageInfo
     let onChangePaper: (String) -> Void
@@ -434,7 +435,9 @@ private struct PageCell: View {
         .contextMenu {
             PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper)
         }
-        .draggable(page.id) {
+        .onDrag {
+            UnlockedDrag.text(page.id, in: window.id)
+        } preview: {
             PageThumbnail(model: model, page: page).frame(width: 80)
         }
         .dropDestination(for: String.self) { items, _ in

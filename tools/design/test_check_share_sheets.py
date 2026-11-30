@@ -30,6 +30,19 @@ class ShareSheets(unittest.TestCase):
         ]:
             self.assertEqual(lines(text), [], text)
 
+    def test_drags(self):
+        for text in [
+            ".draggable(page.id)", ".draggable(page.id) {", "NSItemProvider()", "NSItemProvider(contentsOf: url)",
+            "NSItemProvider.init(object: text)", "UIDragItem(itemProvider: provider)", "UIDragInteraction(delegate: self)",
+            "view.textDragDelegate = self", ".dragContainer(for: Page.self) {",
+        ]:
+            self.assertEqual(lines(text), [1], text)
+        for text in [
+            ".onDrag { UnlockedDrag.text(id, in: window.id) }", "func drop(_ providers: [NSItemProvider]) {",
+            "func item() -> UIDragItem? {", "field.textDragDelegate == nil",
+        ]:
+            self.assertEqual(lines(text), [], text)
+
     def test_an_exception_needs_a_reason_on_its_line(self):
         self.assertEqual(lines("ShareLink(item: url) // ink-share: only in the widget's own preview"), [])
         self.assertEqual(lines("ShareLink(item: url) // ink-share: ok"), [1])

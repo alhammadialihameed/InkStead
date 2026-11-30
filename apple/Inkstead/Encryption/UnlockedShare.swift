@@ -40,7 +40,7 @@ enum ShareContent: Sendable {
 
     /// Makes the file away from the main thread, each time it is asked for, and not before.
     static func provider(name: String, type: UTType, make: @escaping @Sendable () throws -> URL) -> NSItemProvider {
-        let provider = NSItemProvider()
+        let provider = NSItemProvider() // ink-share: only for the share sheet, which UnlockedShare opens after its lock check
         provider.suggestedName = (name as NSString).deletingPathExtension
         provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { done in
             let done = UncheckedSendable(done)

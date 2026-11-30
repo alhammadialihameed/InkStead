@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The pen box (PEN-08, PEN-09): presets, pen type, width and color.
 struct PenBoxView: View {
+    @Environment(\.inksteadWindow) private var window
     @Bindable var model: NotebookEditorModel
     /// Shown as the panel above the floating tray rather than in a popover.
     var asPanel = false
@@ -155,7 +156,9 @@ struct PenBoxView: View {
                         model.applyPreset(preset)
                     }
                     // Hold a pen and drop it on another to move it there.
-                    .draggable(preset.id) {
+                    .onDrag {
+                        UnlockedDrag.text(preset.id, in: window.id)
+                    } preview: {
                         PresetButton(preset: preset, isSelected: false) {}
                     }
                     .dropDestination(for: String.self) { items, _ in

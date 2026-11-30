@@ -60,7 +60,11 @@ final class AppLockController {
     private let defaults: UserDefaults
     private(set) var value: AppLockValue
     /// The lock screen covers the app.
-    private(set) var isLocked: Bool
+    private(set) var isLocked: Bool {
+        didSet { if isLocked, !oldValue { timesLocked += 1 } }
+    }
+    /// How often the lock came on: what was dragged before one can't be read after it (DragPass).
+    @ObservationIgnored private(set) var timesLocked = 0
     /// The windows with the blank cover for the app switcher, while they aren't active. Each has its own: one that
     /// leaves must not cover another that stays in use and gets no event.
     private var shielded: Set<String> = []
@@ -427,6 +431,12 @@ final class AppLockController {
     func windowID(of scene: UIWindowScene?) -> String? {
         guard let scene, let cover = covers[ObjectIdentifier(scene)], cover.window.windowScene === scene else { return nil }
         return cover.windowID
+    }
+
+    /// The cover of the scene that shows `window` now.
+    func cover(showing window: String) -> AppLockSceneCover? {
+        guard let cover = showing[window].flatMap({ covers[$0] }), cover.window.windowScene != nil else { return nil }
+        return cover
     }
 
     /// The lock over `scene`, for the tests.

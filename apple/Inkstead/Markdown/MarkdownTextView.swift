@@ -80,7 +80,7 @@ struct MarkdownTextView: UIViewRepresentable {
         view.pasteConfiguration = MarkdownImageDrops.pasteConfiguration
         view.pasteDelegate = context.coordinator.imageDrops
         // M9: dragging an image embed drags the image out, to another app or the other side.
-        view.textDragDelegate = context.coordinator.imageDrags
+        view.textDragDelegate = context.coordinator.imageDrags // ink-share: MarkdownImageDrags checks the lock for both images and text
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         tap.delegate = context.coordinator

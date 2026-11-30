@@ -459,7 +459,8 @@ private struct WorkspaceTabStrip: View {
         }
         // M9: dragged to the edge of the screen, the tab moves to a new window.
         .onDrag {
-            InksteadWindows.itemProvider(path: tab.path, page: workspace.page(of: tab), from: window.id, text: false)
+            InksteadWindows.itemProvider(path: tab.path, page: workspace.page(of: tab), from: window.id, text: false,
+                                         in: window.id)
         }
     }
 

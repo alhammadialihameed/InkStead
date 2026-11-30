@@ -78,6 +78,7 @@ enum ImportTypes {
 /// One folder of the library: breadcrumb, grid or list, sort, the New menu,
 /// Import, and the item actions (UI-01, ORG-03, ORG-04).
 struct FolderScreen: View {
+    @Environment(\.inksteadWindow) private var window
     let path: String
 
     @Environment(LibraryStore.self) private var store
@@ -307,7 +308,7 @@ struct FolderScreen: View {
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true, in: window.id) }
                     .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                     .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                 }
@@ -342,7 +343,7 @@ struct FolderScreen: View {
                 }
                 .contextMenu { menu(for: entry) }
                 .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true, in: window.id) }
                 .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                 .accessibilityIdentifier("library.\(entry.kind.rawValue)")
             }
@@ -366,7 +367,7 @@ struct FolderScreen: View {
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true, in: window.id) }
                     .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                     .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                 }

@@ -18,22 +18,15 @@ import InksteadCore
 
 extension NotebookEditorModel {
     /// The selection as a drag item: the fragment for another page, a PNG
-    /// for a note or another app.
-    func selectionItemProvider() -> NSItemProvider {
-        let provider = NSItemProvider()
+    /// for a note or another app. Each checks the lock of `window`, where the drag starts, when it's asked for.
+    func selectionItemProvider(in window: String, lock: AppLockController = .shared) -> NSItemProvider {
+        let pass = DragPass(window: window, lock: lock)
+        let provider = NSItemProvider() // ink-share: every type below checks the DragPass when it's asked for
         guard let board, !canvasSelection.isEmpty, let fragment = try? board.copy(canvasSelection) else { return provider }
-        let data = Data(fragment.utf8)
-        provider.registerDataRepresentation(forTypeIdentifier: CanvasPasteboard.fragmentType, visibility: .ownProcess) { done in
-            done(data, nil)
-            return nil
-        }
+        UnlockedDrag.add(CanvasPasteboard.fragmentType, to: provider, visibility: .ownProcess, pass: pass, data: Data(fragment.utf8))
         if let png = Self.fragmentPNG(board: board, fragment: fragment) {
-            provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { done in
-                done(png, nil)
-                return nil
-            }
+            UnlockedDrag.add(UTType.png, to: provider, pass: pass, data: png)
         }
-        provider.suggestedName = CanvasL10n.format("%lld strokes", canvasSelection.strokes.count)
         return provider
     }
 
@@ -122,6 +115,7 @@ private final class CanvasDropTarget: NSObject, UIDropInteractionDelegate {
 struct SelectionDragHandle: View {
     let model: NotebookEditorModel
 
+    @Environment(\.inksteadWindow) private var window
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -130,7 +124,7 @@ struct SelectionDragHandle: View {
             .foregroundStyle(colors.onSurface)
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
-            .onDrag { model.selectionItemProvider() }
+            .onDrag { model.selectionItemProvider(in: window.id) }
             .onTapGesture { model.toast = EditorToast(message: WSL.tr("Drag the selection to the other side")) }
             .accessibilityLabel(Text(verbatim: WSL.tr("Drag the selection")))
             .accessibilityIdentifier("selection.drag")
@@ -242,7 +236,7 @@ extension MarkdownEditorModel {
 /// Dragging text of a note that holds an image embed drags the image (M9):
 /// the file itself, for another app or the other side of a split, where a
 /// notebook page makes it an image object and a note embeds a copy. Other
-/// text drags as before.
+/// text drags as before. Both check the lock when they're asked for.
 final class MarkdownImageDrags: NSObject, UITextDragDelegate {
     weak var model: MarkdownEditorModel?
 
@@ -259,15 +253,17 @@ final class MarkdownImageDrags: NSObject, UITextDragDelegate {
             guard let embed = NoteImageEmbed.touching(view.text, range: range) else { return nil }
             return model.imageFile(for: embed)
         }
-        guard let url, let item = Self.dragItem(for: url) else { return dragRequest.suggestedItems }
+        let window = AppLockController.shared.windowID(of: textDraggableView.window?.windowScene)
+        guard let url, let item = Self.dragItem(for: url, in: window) else {
+            return UnlockedDrag.items(dragRequest.suggestedItems, in: window)
+        }
         return [item]
     }
 
     /// The image file as a drag item, with the picture as its preview.
-    static func dragItem(for url: URL) -> UIDragItem? {
-        guard let provider = NSItemProvider(contentsOf: url) else { return nil }
-        provider.suggestedName = url.deletingPathExtension().lastPathComponent
-        let item = UIDragItem(itemProvider: provider)
+    static func dragItem(for url: URL, in window: String?, lock: AppLockController = .shared) -> UIDragItem? {
+        guard let provider = UnlockedDrag.file(url, in: window, lock: lock) else { return nil }
+        let item = UIDragItem(itemProvider: provider) // ink-share: its provider checks the DragPass
         if let image = UIImage(contentsOfFile: url.path(percentEncoded: false)) {
             item.previewProvider = {
                 let view = UIImageView(image: image)

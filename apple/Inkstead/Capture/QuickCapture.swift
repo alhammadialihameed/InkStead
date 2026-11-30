@@ -65,6 +65,8 @@ final class InksteadAppDelegate: NSObject, UIApplicationDelegate {
             configuration.delegateClass = ExternalDisplaySceneDelegate.self
             return configuration
         }
+        // Before any text field shows (UI-26).
+        UnlockedTextDrags.shared.install()
         // M9: a window opened from "Open in New Window" or by dragging a tab out.
         InksteadWindows.connecting(session, options: options)
         return UISceneConfiguration(name: nil, sessionRole: session.role)

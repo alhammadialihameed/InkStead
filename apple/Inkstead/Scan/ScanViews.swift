@@ -242,6 +242,7 @@ struct ScanReviewView: View {
 /// The pages on the leading side, in order; drag one to move it, or use
 /// Move up and Move down.
 struct ScanPageStrip: View {
+    @Environment(\.inksteadWindow) private var window
     @Bindable var session: ScanSession
 
     @Environment(\.inkColors) private var colors
@@ -294,7 +295,9 @@ struct ScanPageStrip: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? colors.surfaceRaised : .clear))
             .contentShape(Rectangle())
         }
-        .draggable(page.id.uuidString) {
+        .onDrag {
+            UnlockedDrag.text(page.id.uuidString, in: window.id)
+        } preview: {
             session.previews[page.id].map { Image(uiImage: $0).resizable().aspectRatio(contentMode: .fit).frame(width: 80) }
         }
         .dropDestination(for: String.self) { items, _ in
