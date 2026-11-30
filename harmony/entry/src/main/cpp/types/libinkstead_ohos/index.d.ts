@@ -1101,10 +1101,27 @@ export const passwordStrength: (password: string) => number;
 // M3: PDF and EPUB. Positions are PDF points with the origin at the top left of the visible page
 // (CropBox after /Rotate), y down. napi string enums are lowercase like ItemKind; the app
 // normalizes them anyway. Page numbers are 0-based in calls and records. The HarmonyOS build has
-// no PDFium: pageText, PDF search, renderPage, renderTile, formFields and exportPdf throw, and
-// PDF Kit's page size goes in with setPageSize before openInkPage.
+// no PDFium: pageText, PDF search, renderPage, renderTile, formFields, exportPdf and exportPdfWith
+// throw, and PDF Kit's page size goes in with setPageSize before openInkPage.
 
 export type DocKind = 'pdf' | 'epub';
+/**
+ * What an export does with the extra margins: 'keep' makes the page larger, 'fit' scales the page with its margin into
+ * its own size, 'leaveout' drops the margin and the ink only in it.
+ */
+export type MarginExport = 'keep' | 'fit' | 'leaveout';
+
+/** A PDF document's export, every choice of the export sheet. Empty pages: all of them. */
+export interface DocumentExportOptions {
+  pages: number[];
+  highlights: boolean;
+  ink: boolean;
+  insertedPages: boolean;
+  notesAppendix: boolean;
+  margins: MarginExport;
+  searchableText: boolean;
+  flatten: boolean;
+}
 
 export interface DocSize {
   width: number;
@@ -1245,6 +1262,8 @@ export interface InkDocument {
   setFormValue(fieldId: string, value: string): void;
   /** Ink, highlights and form values into a new file; the original stays untouched. */
   exportPdf(destPath: string, flatten: boolean): void;
+  /** exportPdf with every option of the export sheet; throws without PDFium, as exportPdf does. */
+  exportPdfWith?(destPath: string, options: DocumentExportOptions): void;
   /** Appends the image and [[File.pdf#page=N]] to the note; returns the note's path. */
   excerpt(page: number, rect: DocRect, png: CoreBytes, notePath: string): string;
   pageLabel(page: number): string;

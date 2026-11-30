@@ -59,6 +59,7 @@ struct Words {
     excerpts: &'static str,
     not_found: &'static str,
     excerpt_from: &'static str,
+    notes: &'static str,
 }
 
 const EN: Words = Words {
@@ -68,6 +69,7 @@ const EN: Words = Words {
     excerpts: "Excerpts",
     not_found: "Not found",
     excerpt_from: "excerpt from",
+    notes: "Notes",
 };
 const NL: Words = Words {
     page: "Pagina",
@@ -76,6 +78,7 @@ const NL: Words = Words {
     excerpts: "Fragmenten",
     not_found: "Niet gevonden",
     excerpt_from: "fragment van",
+    notes: "Notities",
 };
 const AR: Words = Words {
     page: "الصفحة",
@@ -84,6 +87,7 @@ const AR: Words = Words {
     excerpts: "المقتطفات",
     not_found: "غير موجود",
     excerpt_from: "مقتطف من",
+    notes: "الملاحظات",
 };
 
 fn words(lang: &str) -> &'static Words {
@@ -92,6 +96,13 @@ fn words(lang: &str) -> &'static Words {
         "ar" => &AR,
         _ => &EN,
     }
+}
+
+/// "Notes" and "Page", for the notes at the end of a PDF export (DOC-06).
+#[cfg(feature = "pdfium")]
+pub(crate) fn notes_words(lang: &str) -> (&'static str, &'static str) {
+    let w = words(lang);
+    (w.notes, w.page)
 }
 
 const ALL_WORDS: [&Words; 3] = [&EN, &NL, &AR];

@@ -121,6 +121,59 @@ impl DocRect {
     }
 }
 
+/// What an export does with the extra margins (DOC-05).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MarginExport {
+    /// The page grows by its margin.
+    #[default]
+    Keep,
+    /// The page with its margin is scaled into the page's own size.
+    Fit,
+    /// No margin, and none of the ink that is only in it. Ink that crosses
+    /// the edge stays, cut off where the page ends.
+    LeaveOut,
+}
+
+/// What a PDF document's export takes (DOC-06).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentExportOptions {
+    /// PDF pages from 0, in this order; empty for all of them. With some of
+    /// the pages, or in another order, the export is a new PDF: it has no
+    /// outline, and its form fields can't be filled in.
+    pub pages: Vec<u32>,
+    /// Highlights, underlines, strikethroughs and their notes.
+    pub highlights: bool,
+    /// The ink written on the PDF's pages.
+    pub ink: bool,
+    /// The pages inserted in Inkstead, with everything on them, each after
+    /// the PDF page it was inserted behind.
+    pub inserted_pages: bool,
+    /// The notes again at the end, each with its page and the highlighted
+    /// text. Adds nothing when the chosen pages have no notes.
+    pub notes_appendix: bool,
+    pub margins: MarginExport,
+    /// The recognized words as invisible text on the pages that have no
+    /// text of their own, and on the inserted pages.
+    pub searchable_text: bool,
+    /// Drawn into the pages, or as annotations that other apps can edit.
+    pub flatten: bool,
+}
+
+impl Default for DocumentExportOptions {
+    fn default() -> Self {
+        DocumentExportOptions {
+            pages: Vec::new(),
+            highlights: true,
+            ink: true,
+            inserted_pages: true,
+            notes_appendix: false,
+            margins: MarginExport::Keep,
+            searchable_text: false,
+            flatten: false,
+        }
+    }
+}
+
 /// A page in reading order (see [`Document::reading_order`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReadingPage {
@@ -1327,33 +1380,67 @@ impl Document {
 
     /// Writes a copy of the PDF with ink, highlights, margins and form
     /// values to `dest`: drawn into the pages (`flatten`) or as annotations
-    /// that other apps can edit. The original is not changed.
+    /// that other apps can edit. The pages inserted in Inkstead are left
+    /// out ([`Document::export_pdf_with`] takes them). The original is not
+    /// changed.
     pub fn export_pdf(&self, dest: &Path, flatten: bool) -> Result<()> {
+        self.export_pdf_with(
+            dest,
+            &DocumentExportOptions {
+                inserted_pages: false,
+                flatten,
+                ..Default::default()
+            },
+        )
+    }
+
+    /// [`Document::export_pdf`] with every option of the export sheet.
+    pub fn export_pdf_with(&self, dest: &Path, options: &DocumentExportOptions) -> Result<()> {
         let pdf = self.pdf()?;
         if dest == self.abs() {
             return Err(Error::InvalidArgument(
                 "the export cannot replace the original".into(),
             ));
         }
-        let request = self.export_request(flatten)?;
+        let request = self.export_request(options)?;
         pdf.export(dest, &request)
     }
 
     #[cfg(feature = "pdfium")]
-    fn export_request(&self, flatten: bool) -> Result<crate::pdf::ExportRequest> {
+    fn export_request(&self, options: &DocumentExportOptions) -> Result<crate::pdf::ExportRequest> {
         use crate::pdf::export::{ExportInput, ExportMark, ExportPage, ExportStroke, MarkKind};
+        let count = self.page_count();
+        if let Some(page) = options.pages.iter().find(|p| **p >= count) {
+            return Err(Error::InvalidArgument(format!("no page {page}")));
+        }
+        let takes = |page: u32| options.pages.is_empty() || options.pages.contains(&page);
+        let (order, inserted) = self.export_order(options)?;
+        let hidden = self.export_hidden(options, &takes)?;
+        let appendix = self.export_appendix(options, &takes)?;
         let mut pages: BTreeMap<u32, ExportPage> = BTreeMap::new();
         if let Some(book) = self.existing_ink() {
             let nb = lock(&book);
             for summary in nb.page_summaries() {
-                let Some(page) = page_of_ink_id(summary.id.as_str()) else {
+                let Some(page) = page_of_ink_id(summary.id.as_str()).filter(|p| takes(*p)) else {
                     continue;
                 };
                 let entry = pages.entry(page).or_default();
-                entry.margin = margin_box_of(&nb, &summary.id);
+                if options.margins != MarginExport::LeaveOut {
+                    entry.margin = margin_box_of(&nb, &summary.id);
+                    entry.fit_margin = options.margins == MarginExport::Fit;
+                }
+                if !options.ink {
+                    continue;
+                }
+                // Without its margin, a page takes the ink that touches it.
+                let size = (options.margins == MarginExport::LeaveOut)
+                    .then_some((summary.width, summary.height));
                 let editor = nb.open_editor(&summary.id)?;
                 let editor = lock(&editor);
                 for view in editor.strokes() {
+                    if size.is_some_and(|(w, h)| !touches_page(&view.outline, w, h)) {
+                        continue;
+                    }
                     let Some(stroke) = editor.stroke(&view.id) else {
                         continue;
                     };
@@ -1383,7 +1470,9 @@ impl Document {
         }
         let ann = lock(&self.ann);
         for a in ann.annotations() {
-            let Some(page) = a.page else { continue };
+            let Some(page) = a.page.filter(|p| options.highlights && takes(*p)) else {
+                continue;
+            };
             let kind = match a.kind {
                 AnnKind::Highlight | AnnKind::Note => MarkKind::Highlight,
                 AnnKind::Underline => MarkKind::Underline,
@@ -1409,13 +1498,152 @@ impl Document {
         Ok(ExportInput {
             pages,
             form: ann.form_values(),
-            flatten,
+            flatten: options.flatten,
+            hidden,
+            order,
+            inserted,
+            appendix,
         })
     }
 
     #[cfg(not(feature = "pdfium"))]
-    fn export_request(&self, _flatten: bool) -> Result<crate::pdf::ExportRequest> {
+    fn export_request(
+        &self,
+        _options: &DocumentExportOptions,
+    ) -> Result<crate::pdf::ExportRequest> {
         Err(crate::pdf::no_engine())
+    }
+
+    /// The pages of an export in order, and the PDF of the inserted pages
+    /// among them. No order when it is the PDF's own pages.
+    #[cfg(feature = "pdfium")]
+    #[allow(clippy::type_complexity)]
+    fn export_order(
+        &self,
+        options: &DocumentExportOptions,
+    ) -> Result<(Option<Vec<crate::pdf::export::ExportSlot>>, Option<Vec<u8>>)> {
+        use crate::pdf::export::ExportSlot;
+        // The inserted pages behind each PDF page.
+        let mut behind: BTreeMap<u32, Vec<PageId>> = BTreeMap::new();
+        if options.inserted_pages {
+            let mut last = None;
+            for page in self.reading_order() {
+                match (page.pdf_page, page.ink_page, last) {
+                    (Some(p), _, _) => last = Some(p),
+                    (None, Some(id), Some(p)) => behind.entry(p).or_default().push(id),
+                    _ => {}
+                }
+            }
+        }
+        if options.pages.is_empty() && behind.is_empty() {
+            return Ok((None, None));
+        }
+        let all: Vec<u32> = (0..self.page_count()).collect();
+        let chosen = if options.pages.is_empty() {
+            &all
+        } else {
+            &options.pages
+        };
+        let mut order = Vec::new();
+        let mut ids = Vec::new();
+        for page in chosen {
+            order.push(ExportSlot::Pdf(*page));
+            for id in behind.get(page).into_iter().flatten() {
+                order.push(ExportSlot::Inserted(ids.len() as u32));
+                ids.push(id.clone());
+            }
+        }
+        if ids.is_empty() {
+            return Ok((Some(order), None));
+        }
+        let book = self.ink_notebook()?;
+        let pdf = lock(&book).pdf_bytes(&crate::pdf::notebook::PdfOptions {
+            pages: ids,
+            bookmarks: false,
+            recognized_text: options.searchable_text,
+            ..Default::default()
+        })?;
+        Ok((Some(order), Some(pdf)))
+    }
+
+    /// The recognized words of the chosen pages, in visible page points. A
+    /// file that was never recognized, or whose words can't be read, has
+    /// none.
+    #[cfg(feature = "pdfium")]
+    fn export_hidden(
+        &self,
+        options: &DocumentExportOptions,
+        takes: &dyn Fn(u32) -> bool,
+    ) -> Result<Vec<crate::pdf::notebook::HiddenPage>> {
+        use crate::recognize::files::{ocr_path, read_ocr};
+        if !options.searchable_text {
+            return Ok(Vec::new());
+        }
+        let Some(ocr) = read_ocr(&ocr_path(&self.abs())).ok().flatten() else {
+            return Ok(Vec::new());
+        };
+        let count = self.page_count();
+        let mut out = Vec::new();
+        for page in &ocr.pages {
+            let sized = page.width > 0.0 && page.height > 0.0;
+            if !sized || page.words.is_empty() || page.page >= count || !takes(page.page) {
+                continue;
+            }
+            // The words are in the points or pixels of what was recognized.
+            let (width, height) = self.page_size(page.page)?;
+            let (sx, sy) = (width / page.width, height / page.height);
+            out.push(crate::pdf::notebook::HiddenPage {
+                page: page.page,
+                width,
+                height,
+                words: page
+                    .words
+                    .iter()
+                    .map(|w| {
+                        let [x0, y0, x1, y1] = w.bbox;
+                        ([x0 * sx, y0 * sy, x1 * sx, y1 * sy], w.text.clone())
+                    })
+                    .collect(),
+            });
+        }
+        Ok(out)
+    }
+
+    /// The notes on the chosen pages as a PDF for the end of the export, by
+    /// page and from top to bottom; `None` when there are none.
+    #[cfg(feature = "pdfium")]
+    fn export_appendix(
+        &self,
+        options: &DocumentExportOptions,
+        takes: &dyn Fn(u32) -> bool,
+    ) -> Result<Option<Vec<u8>>> {
+        use crate::document::web::{Block, BlockKind};
+        if !options.notes_appendix {
+            return Ok(None);
+        }
+        let (title, page_word) = markdown::notes_words(&lock(&self.lang));
+        let block = |kind: BlockKind, text: String| Block { kind, text };
+        let mut blocks = Vec::new();
+        for h in self.highlights() {
+            let Some(page) = h.page.filter(|p| takes(*p)) else {
+                continue;
+            };
+            if h.note.trim().is_empty() {
+                continue;
+            }
+            let label = self.page_label(page);
+            blocks.push(block(BlockKind::Heading(3), format!("{page_word} {label}")));
+            if !h.quote.trim().is_empty() {
+                blocks.push(block(BlockKind::Quote, one_line(h.quote.trim())));
+            }
+            for line in h.note.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                blocks.push(block(BlockKind::Paragraph, line.to_owned()));
+            }
+        }
+        if blocks.is_empty() {
+            return Ok(None);
+        }
+        crate::pdf::text_pdf(title, &blocks).map(Some)
     }
 
     // --- Excerpts (DOC-10) ---
@@ -1797,6 +2025,16 @@ fn margin_of(nb: &Notebook, id: &PageId) -> f64 {
         .and_then(|m| m.get("right"))
         .and_then(Value::as_f64)
         .unwrap_or(0.0)
+}
+
+/// Whether an outline (`x0, y0, x1, y1, ...`) has a point on a page of `w`
+/// by `h`.
+#[cfg(feature = "pdfium")]
+fn touches_page(outline: &[f32], w: f64, h: f64) -> bool {
+    outline.chunks_exact(2).any(|p| {
+        let (x, y) = (f64::from(p[0]), f64::from(p[1]));
+        (0.0..=w).contains(&x) && (0.0..=h).contains(&y)
+    })
 }
 
 /// The whole margin of a page: `{left, right, top, bottom, paper}` in

@@ -1652,6 +1652,146 @@ impl Ctx<'_> {
     }
 }
 
+/// The objects of the font in a file: the font, its descendant, the
+/// descriptor, the subset and the `/ToUnicode` map.
+type FontIds = (usize, usize, usize, usize, usize);
+
+/// Writes the bundled font with the glyphs in `used`.
+fn write_font(w: &mut Writer, ids: FontIds, used: &BTreeMap<u16, String>) -> Result<()> {
+    let (type0, cid, descriptor, file, cmap) = ids;
+    let metrics = font::metrics();
+    let upm = metrics.units_per_em;
+    let gids: BTreeSet<u16> = used.keys().copied().collect();
+    let base = format!("INKSTD+{}", font::NAME);
+    w.object(
+        type0,
+        &format!(
+            "<< /Type /Font /Subtype /Type0 /BaseFont /{base} /Encoding /Identity-H \
+             /DescendantFonts [{cid} 0 R] /ToUnicode {cmap} 0 R >>"
+        ),
+    );
+    let k = 1000.0 / upm;
+    let mut widths = String::new();
+    for g in &gids {
+        let _ = write!(widths, "{g} [{}] ", num(f64::from(font::advance(*g)) * k));
+    }
+    w.object(
+        cid,
+        &format!(
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{base} \
+             /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
+             /FontDescriptor {descriptor} 0 R /DW 0 /W [{}] /CIDToGIDMap /Identity >>",
+            widths.trim_end()
+        ),
+    );
+    let bb = metrics.bbox.map(|v| num(f64::from(v) * k));
+    w.object(
+        descriptor,
+        &format!(
+            "<< /Type /FontDescriptor /FontName /{base} /Flags 32 /FontBBox [{}] \
+             /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {file} 0 R >>",
+            bb.join(" "),
+            num(f64::from(metrics.ascent) * k),
+            num(f64::from(metrics.descent) * k),
+            num(f64::from(metrics.cap_height) * k),
+        ),
+    );
+    let font_bytes = font::subset(&gids)
+        .ok_or_else(|| Error::InvalidArgument("the bundled font could not be subset".into()))?;
+    w.stream(
+        file,
+        &format!(" /Length1 {}", font_bytes.len()),
+        &font_bytes,
+    );
+    w.stream(cmap, "", to_unicode(used).as_bytes());
+    Ok(())
+}
+
+/// The recognized words of one page of a PDF, for an export that can be
+/// searched: each with its box `[x0, y0, x1, y1]` in visible page points
+/// (y down) on a page of `width` by `height`.
+#[cfg(feature = "pdfium")]
+pub(crate) struct HiddenPage {
+    /// The page of the PDF, from 0.
+    pub page: u32,
+    pub width: f64,
+    pub height: f64,
+    pub words: Vec<([f64; 4], String)>,
+}
+
+/// A PDF with a page per entry of `pages` that holds only its words, as
+/// invisible text: the document export draws them over the PDF's own pages.
+/// `None` when there is nothing to draw.
+#[cfg(feature = "pdfium")]
+pub(crate) fn hidden_text_pdf(pages: &[HiddenPage]) -> Result<Option<Vec<u8>>> {
+    let mut glyphs = Glyphs::default();
+    let mut canvases = Vec::new();
+    for page in pages {
+        let mut c = Canvas {
+            ops: format!("1 0 0 -1 0 {} cm\n", num(page.height)),
+            alphas: BTreeSet::new(),
+            images: Vec::new(),
+        };
+        for (bbox, word) in &page.words {
+            glyphs.hidden_text(&mut c, *bbox, word);
+        }
+        canvases.push(c);
+    }
+    if glyphs.used.is_empty() {
+        return Ok(None);
+    }
+    let mut w = Writer::new();
+    let (catalog, pages_id, info) = (w.reserve(), w.reserve(), w.reserve());
+    let font = (
+        w.reserve(),
+        w.reserve(),
+        w.reserve(),
+        w.reserve(),
+        w.reserve(),
+    );
+    let alphas: BTreeSet<u16> = canvases
+        .iter()
+        .flat_map(|c| c.alphas.iter().copied())
+        .collect();
+    let gs_ids: BTreeMap<u16, usize> = alphas.iter().map(|a| (*a, w.reserve())).collect();
+    let ids: Vec<(usize, usize)> = pages.iter().map(|_| (w.reserve(), w.reserve())).collect();
+    w.object(
+        catalog,
+        &format!("<< /Type /Catalog /Pages {pages_id} 0 R >>"),
+    );
+    let kids: Vec<String> = ids.iter().map(|(p, _)| format!("{p} 0 R")).collect();
+    w.object(
+        pages_id,
+        &format!(
+            "<< /Type /Pages /Kids [{}] /Count {} >>",
+            kids.join(" "),
+            ids.len()
+        ),
+    );
+    w.object(info, "<< /Producer (Inkstead) >>");
+    write_font(&mut w, font, &glyphs.used)?;
+    let mut gs = String::new();
+    for (a, id) in &gs_ids {
+        let v = num(f64::from(*a) / 100.0);
+        w.object(*id, &format!("<< /Type /ExtGState /ca {v} /CA {v} >>"));
+        let _ = write!(gs, " /GS{a} {id} 0 R");
+    }
+    for ((page, c), (id, contents)) in pages.iter().zip(&canvases).zip(&ids) {
+        w.object(
+            *id,
+            &format!(
+                "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {} {}] /Resources \
+                 << /Font << /F1 {} 0 R >> /ExtGState <<{gs} >> >> /Contents {contents} 0 R >>",
+                num(page.width),
+                num(page.height),
+                font.0
+            ),
+        );
+        w.stream(*contents, "", c.ops.as_bytes());
+    }
+    Ok(Some(w.finish(catalog, info)))
+}
+
 /// What an image export takes: one PNG per chosen page (flow 13, Format: Images).
 #[derive(Clone, Debug)]
 pub struct ImageOptions {
@@ -1853,54 +1993,8 @@ impl Notebook {
             ),
         );
 
-        // Font.
-        if let Some((type0, cid, descriptor, file, cmap)) = font_ids {
-            let metrics = font::metrics();
-            let upm = metrics.units_per_em;
-            let gids: BTreeSet<u16> = ctx.glyphs.used.keys().copied().collect();
-            let base = format!("INKSTD+{}", font::NAME);
-            w.object(
-                type0,
-                &format!(
-                    "<< /Type /Font /Subtype /Type0 /BaseFont /{base} /Encoding /Identity-H \
-                     /DescendantFonts [{cid} 0 R] /ToUnicode {cmap} 0 R >>"
-                ),
-            );
-            let k = 1000.0 / upm;
-            let mut widths = String::new();
-            for g in &gids {
-                let _ = write!(widths, "{g} [{}] ", num(f64::from(font::advance(*g)) * k));
-            }
-            w.object(
-                cid,
-                &format!(
-                    "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{base} \
-                     /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
-                     /FontDescriptor {descriptor} 0 R /DW 0 /W [{}] /CIDToGIDMap /Identity >>",
-                    widths.trim_end()
-                ),
-            );
-            let bb = metrics.bbox.map(|v| num(f64::from(v) * k));
-            w.object(
-                descriptor,
-                &format!(
-                    "<< /Type /FontDescriptor /FontName /{base} /Flags 32 /FontBBox [{}] \
-                     /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {file} 0 R >>",
-                    bb.join(" "),
-                    num(f64::from(metrics.ascent) * k),
-                    num(f64::from(metrics.descent) * k),
-                    num(f64::from(metrics.cap_height) * k),
-                ),
-            );
-            let font_bytes = font::subset(&gids).ok_or_else(|| {
-                Error::InvalidArgument("the bundled font could not be subset".into())
-            })?;
-            w.stream(
-                file,
-                &format!(" /Length1 {}", font_bytes.len()),
-                &font_bytes,
-            );
-            w.stream(cmap, "", to_unicode(&ctx.glyphs.used).as_bytes());
+        if let Some(ids) = font_ids {
+            write_font(&mut w, ids, &ctx.glyphs.used)?;
         }
 
         // Pictures.

@@ -94,6 +94,18 @@ impl Affine {
         }
     }
 
+    /// This map, then `next`.
+    pub fn then(&self, next: &Affine) -> Affine {
+        Affine {
+            a: next.a * self.a + next.c * self.b,
+            b: next.b * self.a + next.d * self.b,
+            c: next.a * self.c + next.c * self.d,
+            d: next.b * self.c + next.d * self.d,
+            e: next.a * self.e + next.c * self.f + next.e,
+            f: next.b * self.e + next.d * self.f + next.f,
+        }
+    }
+
     /// The box around a rectangle given by two corners, mapped.
     pub fn map_box(&self, x0: f64, y0: f64, x1: f64, y1: f64) -> [f64; 4] {
         let pts = [
@@ -365,6 +377,31 @@ impl RawDoc {
                     message: "this file is damaged or is not a PDF".into(),
                 },
             });
+        }
+        Ok(RawDoc { doc, form: None })
+    }
+
+    /// Opens a PDF from memory. PDFium reads `bytes` as long as the document
+    /// is open, so they must outlive it.
+    pub(crate) fn open_bytes(g: &Guard<'_>, bytes: &[u8]) -> Result<RawDoc> {
+        // SAFETY: the caller keeps `bytes` until the document is closed.
+        let doc = unsafe { g.b.FPDF_LoadMemDocument64(bytes, None) };
+        if doc.is_null() {
+            return Err(Error::InvalidArgument(
+                "PDFium could not read the pages made for the export".into(),
+            ));
+        }
+        Ok(RawDoc { doc, form: None })
+    }
+
+    /// A new PDF without pages.
+    pub(crate) fn create(g: &Guard<'_>) -> Result<RawDoc> {
+        // SAFETY: no arguments.
+        let doc = unsafe { g.b.FPDF_CreateNewDocument() };
+        if doc.is_null() {
+            return Err(Error::InvalidArgument(
+                "PDFium could not make a new PDF".into(),
+            ));
         }
         Ok(RawDoc { doc, form: None })
     }

@@ -3,7 +3,8 @@
 //! PDFs and EPUBs (M3) for ArkTS. HarmonyOS builds the core without
 //! PDFium: PDF Kit shows the pages and does text, search and export, so
 //! `pageText`, `search` (PDF), `renderPage`, `renderTile`, `formFields` and
-//! `exportPdf` throw there. Highlights, ink pages, margins, the Markdown
+//! `exportPdf` (and `exportPdfWith`) throw there. Highlights, ink pages,
+//! margins, the Markdown
 //! file and everything EPUB work. Call `setPageSize` with PDF Kit's page
 //! size before `openInkPage`. Pages count from 0.
 
@@ -22,6 +23,46 @@ use crate::{InkLibrary, InkPage, LibraryItem, to_js_error};
 pub enum DocKind {
     Pdf,
     Epub,
+}
+
+/// What an export does with the extra margins.
+#[napi(string_enum = "lowercase")]
+pub enum MarginExport {
+    Keep,
+    Fit,
+    LeaveOut,
+}
+
+/// A PDF document's export, every choice of the export sheet (flow 4).
+#[napi(object)]
+pub struct DocumentExportOptions {
+    pub pages: Vec<u32>,
+    pub highlights: bool,
+    pub ink: bool,
+    pub inserted_pages: bool,
+    pub notes_appendix: bool,
+    pub margins: MarginExport,
+    pub searchable_text: bool,
+    pub flatten: bool,
+}
+
+impl From<DocumentExportOptions> for doc::DocumentExportOptions {
+    fn from(o: DocumentExportOptions) -> Self {
+        doc::DocumentExportOptions {
+            pages: o.pages,
+            highlights: o.highlights,
+            ink: o.ink,
+            inserted_pages: o.inserted_pages,
+            notes_appendix: o.notes_appendix,
+            margins: match o.margins {
+                MarginExport::Keep => doc::MarginExport::Keep,
+                MarginExport::Fit => doc::MarginExport::Fit,
+                MarginExport::LeaveOut => doc::MarginExport::LeaveOut,
+            },
+            searchable_text: o.searchable_text,
+            flatten: o.flatten,
+        }
+    }
 }
 
 #[napi(object)]
@@ -476,6 +517,14 @@ impl InkDocument {
     pub fn export_pdf(&self, dest_path: String, flatten: bool) -> Result<()> {
         self.inner
             .export_pdf(Path::new(&dest_path), flatten)
+            .map_err(to_js_error)
+    }
+
+    /// exportPdf with every option of the export sheet.
+    #[napi]
+    pub fn export_pdf_with(&self, dest_path: String, options: DocumentExportOptions) -> Result<()> {
+        self.inner
+            .export_pdf_with(Path::new(&dest_path), &options.into())
             .map_err(to_js_error)
     }
 

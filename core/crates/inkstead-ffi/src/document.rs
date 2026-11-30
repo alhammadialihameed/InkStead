@@ -18,6 +18,49 @@ pub enum DocKind {
     Epub,
 }
 
+/// What an export does with the extra margins: `Keep` makes the page larger, `Fit` scales the
+/// page with its margin into its own size, `LeaveOut` drops the margin and the ink only in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum MarginExport {
+    Keep,
+    Fit,
+    LeaveOut,
+}
+
+/// A PDF document's export, every choice of the export sheet (flow 4). Empty `pages`: all of
+/// them. With some of the pages, or in another order, the new PDF has no outline and its form
+/// fields can't be filled in.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct DocumentExportOptions {
+    pub pages: Vec<u32>,
+    pub highlights: bool,
+    pub ink: bool,
+    pub inserted_pages: bool,
+    pub notes_appendix: bool,
+    pub margins: MarginExport,
+    pub searchable_text: bool,
+    pub flatten: bool,
+}
+
+impl From<DocumentExportOptions> for doc::DocumentExportOptions {
+    fn from(o: DocumentExportOptions) -> Self {
+        doc::DocumentExportOptions {
+            pages: o.pages,
+            highlights: o.highlights,
+            ink: o.ink,
+            inserted_pages: o.inserted_pages,
+            notes_appendix: o.notes_appendix,
+            margins: match o.margins {
+                MarginExport::Keep => doc::MarginExport::Keep,
+                MarginExport::Fit => doc::MarginExport::Fit,
+                MarginExport::LeaveOut => doc::MarginExport::LeaveOut,
+            },
+            searchable_text: o.searchable_text,
+            flatten: o.flatten,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
 pub struct DocSize {
     pub width: f32,
@@ -462,6 +505,18 @@ impl InkDocument {
     /// original is not changed.
     pub fn export_pdf(&self, dest_path: String, flatten: bool) -> Result<(), InksteadError> {
         Ok(self.inner.export_pdf(Path::new(&dest_path), flatten)?)
+    }
+
+    /// [`export_pdf`](Self::export_pdf) with every option of the export sheet: which pages, what
+    /// comes along, the notes at the end, the margins and searchable text.
+    pub fn export_pdf_with(
+        &self,
+        dest_path: String,
+        options: DocumentExportOptions,
+    ) -> Result<(), InksteadError> {
+        Ok(self
+            .inner
+            .export_pdf_with(Path::new(&dest_path), &options.into())?)
     }
 
     /// Adds the image, the text under `rect` and a `[[File.pdf#page=N]]`

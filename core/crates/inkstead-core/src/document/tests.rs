@@ -1570,3 +1570,406 @@ fn your_outline_and_inserted_pages() {
         "a PDF page stays"
     );
 }
+
+/// The text of every page of a PDF.
+#[cfg(feature = "pdfium")]
+fn page_texts(path: &Path) -> Vec<String> {
+    let pdf = PdfFile::open(path).unwrap();
+    (0..pdf.page_count())
+        .map(|p| {
+            let lines = pdf.lines(p).unwrap();
+            lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .collect()
+}
+
+/// How many annotations of each subtype a page has (`FPDF_ANNOT_*`: 1 a
+/// note, 9 a highlight, 15 ink).
+#[cfg(feature = "pdfium")]
+fn annots(path: &Path, page: u32) -> BTreeMap<i32, usize> {
+    use crate::pdf::engine::{Engine, RawDoc};
+    let g = Engine::get().unwrap().lock();
+    let doc = RawDoc::open(&g, path, None).unwrap();
+    let mut out = BTreeMap::new();
+    {
+        let page = doc.load_page(&g, page, std::ptr::null_mut()).unwrap();
+        // SAFETY: valid page handle; each annotation is closed.
+        unsafe {
+            for i in 0..g.b.FPDFPage_GetAnnotCount(page.page) {
+                let annot = g.b.FPDFPage_GetAnnot(page.page, i);
+                *out.entry(g.b.FPDFAnnot_GetSubtype(annot)).or_default() += 1;
+                g.b.FPDFPage_CloseAnnot(annot);
+            }
+        }
+    }
+    doc.close(&g);
+    out
+}
+
+/// Whether a page has something dark within 2 points of a place on it.
+#[cfg(feature = "pdfium")]
+fn dark_at(path: &Path, page: u32, x: f64, y: f64) -> bool {
+    let png = PdfFile::open(path)
+        .unwrap()
+        .render(page, 1.0, None)
+        .unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+        .read_info()
+        .unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    let channels = info.line_size / info.width as usize;
+    let (cx, cy) = (x.round() as usize, y.round() as usize);
+    (cx - 2..=cx + 2).any(|x| {
+        (cy - 2..=cy + 2).any(|y| {
+            let i = y * info.line_size + x * channels;
+            buf[i] < 80 && buf[i + 1] < 80 && buf[i + 2] < 80
+        })
+    })
+}
+
+/// A thick black stroke of 80 points to the right of a place.
+#[cfg(feature = "pdfium")]
+fn draw_stroke(book: &Arc<Mutex<Notebook>>, page: &PageId, x: f64, y: f64) {
+    let nb = lock(book);
+    let editor = nb.open_editor(page).unwrap();
+    let mut editor = lock(&editor);
+    let points: Vec<InkPoint> = (0..17)
+        .map(|i| InkPoint::new(x + f64::from(i) * 5.0, y, i * 8).with_pressure(1.0))
+        .collect();
+    let style = StrokeStyle::for_pen(Tool::Ballpoint, Color::parse("#000000").unwrap(), 6.0);
+    editor.add_stroke(style, points).unwrap();
+    editor.save().unwrap();
+}
+
+#[cfg(feature = "pdfium")]
+fn note_on(doc: &Document, page: u32, note: &str) {
+    let rect = DocRect {
+        x: 72.0,
+        y: 100.0,
+        width: 200.0,
+        height: 14.0,
+    };
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(page),
+        &[rect],
+        None,
+        "The quoted words".into(),
+        "yellow",
+        note.into(),
+    )
+    .unwrap();
+}
+
+#[cfg(feature = "pdfium")]
+#[test]
+fn an_export_takes_the_chosen_pages_in_their_order() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    let own = page_texts(&dir.path().join("text.pdf"));
+    let inserted = doc.insert_page_after(0, "blank").unwrap();
+    let (book, _) = doc.inserted_ink_page(&inserted).unwrap();
+    draw_stroke(&book, &inserted, 100.0, 300.0);
+    let out = dir.path().join("out.pdf");
+
+    // Every page: the inserted one behind the page it was inserted after.
+    let mut options = DocumentExportOptions::default();
+    doc.export_pdf_with(&out, &options).unwrap();
+    let texts = page_texts(&out);
+    assert_eq!(texts.len(), 4);
+    assert_eq!(
+        (&texts[0], &texts[2], &texts[3]),
+        (&own[0], &own[1], &own[2])
+    );
+    assert_eq!(texts[1], "");
+    assert!(dark_at(&out, 1, 140.0, 300.0), "the inserted page's ink");
+    // Its own pages are in their places, so the PDF keeps its outline.
+    assert!(!PdfFile::open(&out).unwrap().outline().unwrap().is_empty());
+
+    // Some pages, in another order; the inserted page comes with its page.
+    options.pages = vec![2, 0];
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(
+        page_texts(&out),
+        [own[2].clone(), own[0].clone(), String::new()]
+    );
+    options.inserted_pages = false;
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), [own[2].clone(), own[0].clone()]);
+
+    // The plain export leaves inserted pages out, as before.
+    doc.export_pdf(&out, true).unwrap();
+    assert_eq!(page_texts(&out), own);
+    options.pages = vec![3];
+    assert!(doc.export_pdf_with(&out, &options).is_err());
+}
+
+#[cfg(feature = "pdfium")]
+#[test]
+fn an_export_leaves_out_highlights_or_ink_and_adds_the_notes() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    doc.set_language("en");
+    let (book, page) = doc.ink_page(0).unwrap();
+    draw_stroke(&book, &page, 100.0, 300.0);
+    note_on(&doc, 0, "Look this up");
+    note_on(&doc, 2, "Ask about this one");
+    let out = dir.path().join("out.pdf");
+    let count = |options: &DocumentExportOptions| {
+        doc.export_pdf_with(&out, options).unwrap();
+        let found = annots(&out, 0);
+        let of = |kind: i32| found.get(&kind).copied().unwrap_or(0);
+        (of(9), of(1), of(15))
+    };
+    let mut options = DocumentExportOptions::default();
+    assert_eq!(count(&options), (1, 1, 1));
+    options.highlights = false;
+    assert_eq!(count(&options), (0, 0, 1));
+    options.ink = false;
+    assert_eq!(count(&options), (0, 0, 0));
+    assert_eq!(page_texts(&out).len(), 3);
+
+    // The notes at the end, with or without the highlights themselves.
+    options.notes_appendix = true;
+    doc.export_pdf_with(&out, &options).unwrap();
+    let texts = page_texts(&out);
+    assert_eq!(texts.len(), 4);
+    let label = doc.page_label(0);
+    for words in [
+        "Notes",
+        "The quoted words",
+        "Look this up",
+        "Ask about this one",
+    ] {
+        assert!(texts[3].contains(words), "{words}: {}", texts[3]);
+    }
+    assert!(texts[3].contains(&format!("Page {label}")), "{}", texts[3]);
+    // Only those of the chosen pages; a page without notes adds nothing.
+    options.pages = vec![2];
+    doc.export_pdf_with(&out, &options).unwrap();
+    let texts = page_texts(&out);
+    assert_eq!(texts.len(), 2);
+    assert!(texts[1].contains("Ask about this one") && !texts[1].contains("Look this up"));
+    options.pages = vec![1];
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out).len(), 1);
+}
+
+/// On an upright page and on one with `/Rotate 90`.
+#[cfg(feature = "pdfium")]
+#[test]
+fn an_export_fits_its_margins_or_leaves_them_out() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    let original = PdfFile::open(&dir.path().join("text.pdf")).unwrap();
+    let margin = 120.0;
+    for page in [0, 1] {
+        let (book, id) = doc.ink_page(page).unwrap();
+        draw_stroke(&book, &id, 620.0, 300.0);
+        draw_stroke(&book, &id, 60.0, 400.0);
+        doc.set_margin(page, margin).unwrap();
+    }
+    let out = dir.path().join("out.pdf");
+    for page in [0, 1] {
+        let (w, h) = doc.page_size(page).unwrap();
+        // The page and its margin get the page's width, and stay in the
+        // middle of its height.
+        let s = w / (w + margin);
+        let fitted = |x: f64, y: f64| (x * s, y * s + h * (1.0 - s) / 2.0);
+        for flatten in [true, false] {
+            let mut options = DocumentExportOptions {
+                margins: MarginExport::Fit,
+                flatten,
+                ..Default::default()
+            };
+            doc.export_pdf_with(&out, &options).unwrap();
+            let pdf = PdfFile::open(&out).unwrap();
+            let (ew, eh) = pdf.page_size(page).unwrap();
+            assert!((ew - w).abs() < 0.5 && (eh - h).abs() < 0.5, "{ew} x {eh}");
+            let before = original.lines(page).unwrap()[0].boxes[0];
+            let after = pdf.lines(page).unwrap()[0].boxes[0];
+            let (x, y) = fitted(before[0], before[1]);
+            assert!(
+                (after[0] - x).abs() < 1.0 && (after[1] - y).abs() < 1.0,
+                "page {page}, flatten {flatten}: {after:?}, not at {x}, {y}"
+            );
+            for (x, y) in [(660.0, 300.0), (100.0, 400.0)] {
+                let (x, y) = fitted(x, y);
+                assert!(
+                    dark_at(&out, page, x, y),
+                    "page {page}, flatten {flatten}: no ink at {x}, {y}"
+                );
+            }
+
+            // Left out: the page as it was, with the ink that is on it.
+            options.margins = MarginExport::LeaveOut;
+            doc.export_pdf_with(&out, &options).unwrap();
+            let (ew, eh) = PdfFile::open(&out).unwrap().page_size(page).unwrap();
+            assert!((ew - w).abs() < 0.5 && (eh - h).abs() < 0.5, "{ew} x {eh}");
+            assert!(dark_at(&out, page, 100.0, 400.0));
+            if !flatten {
+                assert_eq!(annots(&out, page).get(&15), Some(&1));
+            }
+        }
+    }
+}
+
+/// Two pages without text, the second with `/Rotate 90`: what a scan is to
+/// the text layer. Visible, they are 300 x 400 and 400 x 300.
+#[cfg(feature = "pdfium")]
+fn blank_pdf() -> Vec<u8> {
+    let page = |rotate: &str| {
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << >>{rotate} >>")
+    };
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".to_owned(),
+        page(""),
+        page(" /Rotate 90"),
+    ];
+    let mut out = "%PDF-1.4\n".to_owned();
+    let mut offsets = Vec::new();
+    for (i, body) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.push_str(&format!("{} 0 obj\n{body}\nendobj\n", i + 1));
+    }
+    let xref = out.len();
+    out.push_str("xref\n0 5\n0000000000 65535 f \n");
+    for o in offsets {
+        out.push_str(&format!("{o:010} 00000 n \n"));
+    }
+    out.push_str(&format!(
+        "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    ));
+    out.into_bytes()
+}
+
+/// Stores a word as recognized on a page, in pixels at twice its points.
+#[cfg(feature = "pdfium")]
+fn recognized(file: &Path, page: u32, size: (f64, f64), word: &str, bbox: [f64; 4]) {
+    use crate::recognize::files::{OCR_FORMAT, ocr_path, read_ocr, write_ocr};
+    use crate::recognize::{OcrFile, OcrPage, Word};
+    let path = ocr_path(file);
+    let mut ocr = read_ocr(&path).unwrap().unwrap_or_else(|| OcrFile {
+        format: OCR_FORMAT.into(),
+        engine: "test".into(),
+        engine_version: "1".into(),
+        lang: Vec::new(),
+        pages: Vec::new(),
+    });
+    ocr.pages.push(OcrPage {
+        page,
+        unit: "px".into(),
+        width: size.0 * 2.0,
+        height: size.1 * 2.0,
+        image_hash: String::new(),
+        engine: None,
+        engine_version: None,
+        words: vec![Word {
+            text: word.into(),
+            alt: Vec::new(),
+            conf: 1.0,
+            bbox: bbox.map(|v| v * 2.0),
+            line: 0,
+            strokes: Vec::new(),
+        }],
+    });
+    write_ocr(&path, &ocr).unwrap();
+}
+
+#[cfg(feature = "pdfium")]
+#[test]
+fn a_scanned_page_is_searchable_when_asked() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let scan = dir.path().join("scan.pdf");
+    let source = tempfile::tempdir().unwrap();
+    std::fs::write(source.path().join("scan.pdf"), blank_pdf()).unwrap();
+    lib.import_file(&source.path().join("scan.pdf").to_string_lossy(), "")
+        .unwrap();
+    let bbox = [60.0, 100.0, 160.0, 120.0];
+    recognized(&scan, 0, (300.0, 400.0), "pendulum", bbox);
+    recognized(&scan, 1, (400.0, 300.0), "gravity", bbox);
+    let doc = lib.open_document("scan.pdf").unwrap();
+    assert_eq!(doc.page_size(1).unwrap(), (400.0, 300.0));
+    let out = dir.path().join("out.pdf");
+
+    let mut options = DocumentExportOptions::default();
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), ["", ""]);
+    options.searchable_text = true;
+    for flatten in [true, false] {
+        options.flatten = flatten;
+        doc.export_pdf_with(&out, &options).unwrap();
+        let pdf = PdfFile::open(&out).unwrap();
+        for (page, word) in [(0, "pendulum"), (1, "gravity")] {
+            let lines = pdf.lines(page).unwrap();
+            let line = lines.iter().find(|l| l.text.contains(word)).unwrap();
+            let (first, last) = (line.boxes[0], line.boxes[line.boxes.len() - 1]);
+            let middle = (first[1] + first[3]) / 2.0;
+            // The word lies over where it was recognized, and is not seen.
+            assert!(
+                (first[0] - bbox[0]).abs() < 3.0 && (last[2] - bbox[2]).abs() < 3.0,
+                "page {page}: {first:?} to {last:?}"
+            );
+            assert!(
+                middle > bbox[1] && middle < bbox[3],
+                "page {page}: {first:?}"
+            );
+            assert!(!dark_at(&out, page, 110.0, 112.0));
+        }
+    }
+    // Only the chosen pages.
+    options.pages = vec![1];
+    doc.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), ["gravity"]);
+
+    // A page with text of its own keeps just that.
+    let (w, h) = {
+        let text = lib.open_document("text.pdf").unwrap();
+        text.page_size(0).unwrap()
+    };
+    recognized(&dir.path().join("text.pdf"), 0, (w, h), "pendulum", bbox);
+    let text = lib.open_document("text.pdf").unwrap();
+    options.pages = Vec::new();
+    text.export_pdf_with(&out, &options).unwrap();
+    assert_eq!(page_texts(&out), page_texts(&dir.path().join("text.pdf")));
+}
+
+/// A PDF whose owner doesn't allow changes is only exported as it is, and an
+/// export that fails leaves the engine free for the next call.
+#[cfg(feature = "pdfium")]
+#[test]
+fn a_locked_pdf_keeps_its_pages() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["locked.pdf"]);
+    let doc = lib.open_document("locked.pdf").unwrap();
+    let out = dir.path().join("out.pdf");
+    let chosen = DocumentExportOptions {
+        pages: vec![0],
+        ..Default::default()
+    };
+    assert!(doc.export_pdf_with(&out, &chosen).is_err());
+    assert!(!out.exists());
+    doc.export_pdf_with(&out, &DocumentExportOptions::default())
+        .unwrap();
+    assert_eq!(PdfFile::open(&out).unwrap().page_count(), doc.page_count());
+}

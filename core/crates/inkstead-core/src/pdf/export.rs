@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! PDF export (DOC-06): a new file with the ink, the highlights and the
-//! form values, flattened into the page content or as annotations. The
-//! original is only read.
+//! form values, flattened into the page content or as annotations. It can
+//! take some of the pages, in any order, and add pages the core wrote (the
+//! pages inserted in Inkstead, the notes at the end) and invisible
+//! recognized text. The original is only read.
 
 use std::ffi::c_void;
 use std::path::Path;
 
-use pdfium_render::prelude::{FPDF_FILEWRITE, FPDF_PAGE, FS_POINTF, FS_QUADPOINTSF, FS_RECTF};
+use pdfium_render::prelude::{
+    FPDF_DOCUMENT, FPDF_FILEWRITE, FPDF_PAGE, FS_MATRIX, FS_POINTF, FS_QUADPOINTSF, FS_RECTF,
+};
 
-use super::engine::{Affine, Engine, FIELD_CHECKBOX, FIELD_RADIO, FIELD_TEXT, Guard, RawDoc, wide};
+use super::engine::{
+    Affine, Engine, FIELD_CHECKBOX, FIELD_RADIO, FIELD_TEXT, Guard, RawDoc, RawPage, wide,
+};
+use super::notebook::{HiddenPage, hidden_text_pdf};
 use crate::error::{Error, IoContext, Result};
 
 /// `FPDF_ANNOT_*` subtypes used here.
@@ -67,6 +74,18 @@ pub(crate) struct ExportPage {
     pub marks: Vec<ExportMark>,
     /// The extra margin (DOC-05, "enlarge page"), in visible page space.
     pub margin: Margin,
+    /// The page with its margin is scaled into the page's own size; else
+    /// the page grows.
+    pub fit_margin: bool,
+}
+
+/// A page of the export.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExportSlot {
+    /// A page of the PDF, from 0.
+    Pdf(u32),
+    /// A page of [`ExportInput::inserted`], from 0.
+    Inserted(u32),
 }
 
 /// An extra margin around the visible page, in points, and the paper drawn
@@ -93,6 +112,15 @@ pub(crate) struct ExportInput {
     /// checkboxes, the export value for radio buttons.
     pub form: std::collections::BTreeMap<String, String>,
     pub flatten: bool,
+    /// Recognized words, drawn as invisible text on the pages that have no
+    /// text of their own.
+    pub hidden: Vec<HiddenPage>,
+    /// The pages of the export in order; `None` for the PDF's own pages.
+    pub order: Option<Vec<ExportSlot>>,
+    /// A PDF with the pages inserted in Inkstead that `order` names.
+    pub inserted: Option<Vec<u8>>,
+    /// A PDF whose pages all go at the end (the notes).
+    pub appendix: Option<Vec<u8>>,
 }
 
 impl ExportInput {
@@ -103,6 +131,17 @@ impl ExportInput {
                 .values()
                 .any(|p| !p.strokes.is_empty() || !p.marks.is_empty() || !p.margin.is_empty())
     }
+
+    /// The export has other pages, or text, than the PDF.
+    fn changes_pages(&self) -> bool {
+        self.order.is_some() || self.appendix.is_some() || !self.hidden.is_empty()
+    }
+
+    fn takes(&self, page: u32) -> bool {
+        self.order
+            .as_ref()
+            .is_none_or(|o| o.contains(&ExportSlot::Pdf(page)))
+    }
 }
 
 /// Writes `dest` from `source` with everything in `input`.
@@ -112,54 +151,108 @@ pub(crate) fn export(
     dest: &Path,
     input: &ExportInput,
 ) -> Result<()> {
+    // The core writes this one itself, so before PDFium's lock.
+    let hidden = hidden_text_pdf(&input.hidden)?;
     let engine = Engine::get()?;
-    let g = engine.lock();
-    let mut doc = RawDoc::open(&g, source, password)?;
-    let perms = doc.permissions(&g);
-    if input.has_notes() && !(perms.modify || perms.annotate) {
+    let bytes = {
+        let g = engine.lock();
+        let mut doc = RawDoc::open(&g, source, password)?;
+        let mut made = Vec::new();
+        let written = write(&g, &mut doc, &mut made, hidden.as_deref(), input);
+        // Closed here, also after an error: a document that is only dropped
+        // takes the lock this thread still holds.
+        for d in made {
+            d.close(&g);
+        }
         doc.close(&g);
-        return Err(Error::InvalidArgument(
-            "the owner of this PDF does not allow changes, so it cannot be exported with notes; \
-             export the notes as Markdown instead"
-                .into(),
-        ));
+        written?
+    };
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).at(parent)?;
+    }
+    crate::util::write_atomic(dest, &bytes)
+}
+
+/// The export as bytes. The other PDFs it opens or makes go into `made`, for
+/// the caller to close.
+fn write(
+    g: &Guard<'_>,
+    doc: &mut RawDoc,
+    made: &mut Vec<RawDoc>,
+    hidden: Option<&[u8]>,
+    input: &ExportInput,
+) -> Result<Vec<u8>> {
+    let perms = doc.permissions(g);
+    if !(perms.modify || perms.annotate) {
+        if input.has_notes() {
+            return Err(Error::InvalidArgument(
+                "the owner of this PDF does not allow changes, so it cannot be exported with \
+                 notes; export the notes as Markdown instead"
+                    .into(),
+            ));
+        }
+        if input.changes_pages() {
+            return Err(Error::InvalidArgument(
+                "the owner of this PDF does not allow changes, so it can only be exported as \
+                 it is"
+                    .into(),
+            ));
+        }
     }
     // SAFETY: valid document handle.
     let encrypted = unsafe { g.b.FPDF_GetSecurityHandlerRevision(doc.doc) } >= 0;
-    let count = doc.page_count(&g);
+    let count = doc.page_count(g);
     let form = if input.form.is_empty() {
         std::ptr::null_mut()
     } else {
-        doc.form(&g)
+        doc.form(g)
     };
-    for index in 0..count {
-        let page_notes = input.pages.get(&index);
-        let page = doc.load_page(&g, index, form)?;
-        let mut touched_form = false;
-        if !form.is_null() {
-            touched_form = fill_fields(&page, &input.form);
+    let hidden_doc = hidden.map(|b| open_made(g, made, b)).transpose()?;
+    for index in (0..count).filter(|i| input.takes(*i)) {
+        let page = doc.load_page(g, index, form)?;
+        let touched_form = !form.is_null() && fill_fields(&page, &input.form);
+        // Visible points to user space, taken before the boxes grow: user
+        // space itself does not move, so ink keeps its place.
+        let inv = page.to_visible().inverse();
+        if let Some(words) = hidden_doc
+            && let Some(at) = input.hidden.iter().position(|h| h.page == index)
+            && !has_text(&page)
+        {
+            let height = input.hidden[at].height;
+            stamp(g, doc.doc, page.page, (words, at as i32), height, &inv)?;
         }
+        let page_notes = input.pages.get(&index);
+        let mut own_boxes = None;
         if let Some(notes) = page_notes {
-            // Visible points to user space, taken before the boxes grow:
-            // user space itself does not move, so ink keeps its place.
-            let inv = page.to_visible().inverse();
             let (w, h) = page.visible_size();
             if !notes.margin.is_empty() {
-                enlarge(&g, page.page, &inv, w, h, &notes.margin);
-                draw_paper(&g, page.page, &inv, w, h, &notes.margin);
+                own_boxes = notes.fit_margin.then(|| PageBoxes::of(g, page.page));
+                enlarge(g, page.page, &inv, w, h, &notes.margin);
+                draw_paper(g, page.page, &inv, w, h, &notes.margin);
                 if !input.flatten {
-                    generate(&g, page.page)?;
+                    generate(g, page.page)?;
                 }
             }
             if input.flatten {
-                draw_flat(&g, page.page, &inv, notes)?;
-            } else {
-                add_annotations(&g, page.page, &inv, notes);
+                draw_flat(g, page.page, &inv, notes)?;
             }
         }
         if input.flatten && (touched_form || page_notes.is_some()) {
-            // SAFETY: valid page handle; the page is closed right after.
+            // SAFETY: valid page handle. Nothing writes the page's content
+            // again through this handle.
             unsafe { g.b.FPDFPage_Flatten(page.page, FLATTEN_PRINT) };
+        }
+        // After the content is written: PDFium puts the scale around it.
+        let fit = own_boxes.and_then(|own| fit_page(g, page.page, &own));
+        if let Some(notes) = page_notes
+            && !input.flatten
+        {
+            // Our annotations are placed on the scaled page: PDFium moves an
+            // annotation's rectangle, but not its quad points and ink lines.
+            match fit {
+                Some(fit) => add_annotations(g, page.page, &inv.then(&fit), notes, fit.a),
+                None => add_annotations(g, page.page, &inv, notes, 1.0),
+            }
         }
         drop(page);
     }
@@ -167,22 +260,138 @@ pub(crate) fn export(
         // SAFETY: valid form handle.
         unsafe { g.b.FORM_ForceToKillFocus(form) };
     }
-    let flags = if encrypted {
+    let mut flags = if encrypted {
         SAVE_REMOVE_SECURITY
     } else {
         SAVE_NO_INCREMENTAL
     };
-    let bytes = save(&g, &doc, flags)?;
-    doc.close(&g);
-    drop(g);
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent).at(parent)?;
+    let mut out = doc.doc;
+    if let Some(order) = &input.order {
+        let own: Vec<i32> = order
+            .iter()
+            .filter_map(|s| match s {
+                ExportSlot::Pdf(p) => Some(*p as i32),
+                ExportSlot::Inserted(_) => None,
+            })
+            .collect();
+        // Every page in its place keeps the PDF itself, with its outline and
+        // its form. Other choices go into a new PDF: pages that were only
+        // deleted could stay in the file, reached through its outline.
+        if own.iter().copied().ne(0..count as i32) {
+            let new = RawDoc::create(g)?;
+            let handle = new.doc;
+            made.push(new);
+            import_pages(g, handle, out, &own, 0)?;
+            // SAFETY: valid document handles.
+            unsafe { g.b.FPDF_CopyViewerPreferences(handle, out) };
+            out = handle;
+            flags = SAVE_NO_INCREMENTAL;
+        }
+        if let Some(bytes) = &input.inserted {
+            let from = open_made(g, made, bytes)?;
+            for (at, slot) in order.iter().enumerate() {
+                if let ExportSlot::Inserted(i) = slot {
+                    import_pages(g, out, from, &[*i as i32], at as i32)?;
+                }
+            }
+        }
     }
-    crate::util::write_atomic(dest, &bytes)
+    if let Some(bytes) = &input.appendix {
+        let from = open_made(g, made, bytes)?;
+        // SAFETY: valid document handles.
+        let (at, pages) = unsafe { (g.b.FPDF_GetPageCount(out), g.b.FPDF_GetPageCount(from)) };
+        let all: Vec<i32> = (0..pages).collect();
+        import_pages(g, out, from, &all, at)?;
+    }
+    save(g, out, flags)
+}
+
+/// Opens a PDF the core made; `made` keeps it until the caller closes it.
+/// The caller also keeps `bytes` until then.
+fn open_made(g: &Guard<'_>, made: &mut Vec<RawDoc>, bytes: &[u8]) -> Result<FPDF_DOCUMENT> {
+    let doc = RawDoc::open_bytes(g, bytes)?;
+    let handle = doc.doc;
+    made.push(doc);
+    Ok(handle)
+}
+
+/// Copies `pages` of `from` into `to`, the first at index `at`.
+fn import_pages(
+    g: &Guard<'_>,
+    to: FPDF_DOCUMENT,
+    from: FPDF_DOCUMENT,
+    pages: &[i32],
+    at: i32,
+) -> Result<()> {
+    // SAFETY: valid document handles, and `pages` has `len` indexes.
+    let ok = unsafe {
+        g.b.FPDF_ImportPagesByIndex(to, from, pages.as_ptr(), pages.len() as _, at)
+    };
+    if ok == 0 {
+        return Err(Error::InvalidArgument(
+            "PDFium could not copy the pages into the export".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Whether the page has text of its own. A page whose text can't be read
+/// counts as one that has, so nothing is drawn over it.
+fn has_text(page: &RawPage<'_>) -> bool {
+    page.chars().map_or(true, |chars| {
+        chars
+            .iter()
+            .any(|c| !c.ch.is_whitespace() && !c.ch.is_control())
+    })
+}
+
+/// Draws page `words.1` of the PDF `words.0` over `page`: invisible text
+/// made for the visible page, which is `height` points high.
+fn stamp(
+    g: &Guard<'_>,
+    doc: FPDF_DOCUMENT,
+    page: FPDF_PAGE,
+    words: (FPDF_DOCUMENT, i32),
+    height: f64,
+    inv: &Affine,
+) -> Result<()> {
+    // The stamp's own space is y up from the bottom of the visible page.
+    let flip = Affine {
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: -1.0,
+        e: 0.0,
+        f: height,
+    };
+    let m = flip.then(inv);
+    // SAFETY: valid handles; the new object is inserted into (and owned by)
+    // the page, and closing the XObject leaves it as it is.
+    let object = unsafe {
+        let xobject = g.b.FPDF_NewXObjectFromPage(doc, words.0, words.1);
+        if xobject.is_null() {
+            return Err(Error::InvalidArgument(
+                "PDFium could not add the recognized text".into(),
+            ));
+        }
+        let object = g.b.FPDF_NewFormObjectFromXObject(xobject);
+        if !object.is_null() {
+            g.b.FPDFPageObj_Transform(object, m.a, m.b, m.c, m.d, m.e, m.f);
+            g.b.FPDFPage_InsertObject(page, object);
+        }
+        g.b.FPDF_CloseXObject(xobject);
+        object
+    };
+    if object.is_null() {
+        return Err(Error::InvalidArgument(
+            "PDFium could not add the recognized text".into(),
+        ));
+    }
+    generate(g, page)
 }
 
 /// The document as bytes.
-pub(crate) fn save(g: &Guard<'_>, doc: &RawDoc, flags: u32) -> Result<Vec<u8>> {
+fn save(g: &Guard<'_>, doc: FPDF_DOCUMENT, flags: u32) -> Result<Vec<u8>> {
     #[repr(C)]
     struct Writer {
         base: FPDF_FILEWRITE,
@@ -211,7 +420,7 @@ pub(crate) fn save(g: &Guard<'_>, doc: &RawDoc, flags: u32) -> Result<Vec<u8>> {
     });
     // SAFETY: the writer outlives the call.
     let ok = unsafe {
-        g.b.FPDF_SaveAsCopy(doc.doc, std::ptr::from_mut(&mut writer.base), flags as _)
+        g.b.FPDF_SaveAsCopy(doc, std::ptr::from_mut(&mut writer.base), flags as _)
     };
     if ok == 0 {
         return Err(Error::InvalidArgument(
@@ -222,10 +431,7 @@ pub(crate) fn save(g: &Guard<'_>, doc: &RawDoc, flags: u32) -> Result<Vec<u8>> {
 }
 
 /// Sets the form values on one page. True when something was set.
-fn fill_fields(
-    page: &super::engine::RawPage<'_>,
-    values: &std::collections::BTreeMap<String, String>,
-) -> bool {
+fn fill_fields(page: &RawPage<'_>, values: &std::collections::BTreeMap<String, String>) -> bool {
     let g = page.guard();
     let b = g.b;
     let mut touched = false;
@@ -276,6 +482,81 @@ fn fill_fields(
     touched
 }
 
+/// The boxes in a page's own dictionary: `[x0, y0, x1, y1]` in user space.
+struct PageBoxes {
+    media: Option<[f32; 4]>,
+    crop: Option<[f32; 4]>,
+}
+
+impl PageBoxes {
+    fn of(g: &Guard<'_>, page: FPDF_PAGE) -> PageBoxes {
+        let (mut l, mut b, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+        // SAFETY: valid page handle and out pointers.
+        unsafe {
+            let media = (g
+                .b
+                .FPDFPage_GetMediaBox(page, &mut l, &mut b, &mut r, &mut t)
+                != 0)
+                .then_some([l.min(r), b.min(t), l.max(r), b.max(t)]);
+            let crop = (g
+                .b
+                .FPDFPage_GetCropBox(page, &mut l, &mut b, &mut r, &mut t)
+                != 0)
+                .then_some([l.min(r), b.min(t), l.max(r), b.max(t)]);
+            PageBoxes { media, crop }
+        }
+    }
+
+    /// The crop box (or the media box when there is none) is what shows.
+    fn shown(&self) -> Option<[f32; 4]> {
+        self.crop.or(self.media)
+    }
+}
+
+/// Scales a page that grew by its margin into the box it had (`own`), in
+/// its middle: the content, and the annotations that were on it. Returns
+/// the scale as a map of user space.
+fn fit_page(g: &Guard<'_>, page: FPDF_PAGE, own: &PageBoxes) -> Option<Affine> {
+    let to = own.shown()?;
+    let from = PageBoxes::of(g, page).shown()?;
+    let width = |b: &[f32; 4]| f64::from(b[2] - b[0]);
+    let height = |b: &[f32; 4]| f64::from(b[3] - b[1]);
+    if width(&from) <= 0.0 || height(&from) <= 0.0 {
+        return None;
+    }
+    let s = (width(&to) / width(&from)).min(height(&to) / height(&from));
+    let middle = |b: &[f32; 4]| (f64::from(b[0] + b[2]) / 2.0, f64::from(b[1] + b[3]) / 2.0);
+    let ((fx, fy), (tx, ty)) = (middle(&from), middle(&to));
+    let fit = Affine {
+        a: s,
+        b: 0.0,
+        c: 0.0,
+        d: s,
+        e: tx - s * fx,
+        f: ty - s * fy,
+    };
+    let matrix = FS_MATRIX {
+        a: s as f32,
+        b: 0.0,
+        c: 0.0,
+        d: s as f32,
+        e: fit.e as f32,
+        f: fit.f as f32,
+    };
+    let media = own.media.unwrap_or(to);
+    // SAFETY: valid page handle and matrix. The call fails only on a page
+    // without content, where there is nothing to scale.
+    unsafe {
+        g.b.FPDFPage_TransFormWithClip(page, &matrix, std::ptr::null());
+        g.b.FPDFPage_TransformAnnots(page, s, 0.0, 0.0, s, fit.e, fit.f);
+        g.b.FPDFPage_SetMediaBox(page, media[0], media[1], media[2], media[3]);
+        if let Some(c) = own.crop {
+            g.b.FPDFPage_SetCropBox(page, c[0], c[1], c[2], c[3]);
+        }
+    }
+    Some(fit)
+}
+
 /// Grows the media and crop boxes so the visible page gains the margin on
 /// each side. The margin is in visible space (after `/Rotate`): the visible
 /// rectangle `-left..w+right` by `-top..h+bottom` is mapped to user space,
@@ -296,21 +577,10 @@ fn enlarge(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, w: f64, h: f64, m: &Mar
             b[3].max(want[3] as f32),
         ]
     };
-    // SAFETY: valid page handle and out pointers.
+    let PageBoxes { media, crop } = PageBoxes::of(g, page);
+    let Some(shown) = crop.or(media) else { return };
+    // SAFETY: valid page handle.
     unsafe {
-        let (mut l, mut bt, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
-        let media = (g
-            .b
-            .FPDFPage_GetMediaBox(page, &mut l, &mut bt, &mut r, &mut t)
-            != 0)
-            .then_some([l.min(r), bt.min(t), l.max(r), bt.max(t)]);
-        let crop = (g
-            .b
-            .FPDFPage_GetCropBox(page, &mut l, &mut bt, &mut r, &mut t)
-            != 0)
-            .then_some([l.min(r), bt.min(t), l.max(r), bt.max(t)]);
-        // The crop box (or the media box when there is none) is what shows.
-        let Some(shown) = crop.or(media) else { return };
         let new_crop = union(shown);
         let new_media = match media {
             Some(mb) => {
@@ -550,7 +820,9 @@ fn user_rect(inv: &Affine, r: [f64; 4]) -> FS_RECTF {
     }
 }
 
-fn add_annotations(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, notes: &ExportPage) {
+/// `scale` is the page's own scale, for the width of the ink (1 unless its
+/// margin was fitted); `inv` has it already.
+fn add_annotations(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, notes: &ExportPage, scale: f64) {
     let b = g.b;
     // SAFETY: annotations are created on this page and closed after use.
     unsafe {
@@ -597,7 +869,7 @@ fn add_annotations(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, notes: &ExportP
             }
             let Rgba(r, gg, bb, a) = stroke.color;
             b.FPDFAnnot_SetColor(annot, 0, r.into(), gg.into(), bb.into(), a.into());
-            b.FPDFAnnot_SetBorder(annot, 0.0, 0.0, stroke.width as f32);
+            b.FPDFAnnot_SetBorder(annot, 0.0, 0.0, (stroke.width * scale) as f32);
             b.FPDFAnnot_SetFlags(annot, FLAG_PRINT);
             let nm = wide(&stroke.id);
             b.FPDFAnnot_SetStringValue(annot, "NM", nm.as_ptr());
