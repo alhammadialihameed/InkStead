@@ -92,9 +92,13 @@ final class AppLockController {
     @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
     @ObservationIgnored weak var store: LibraryStore?
 
-    init(defaults: UserDefaults = .standard) {
+    /// `domain` and `takesArgument`: see `AppLockRules.stored`.
+    init(
+        defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? "",
+        takesArgument: Bool = AppLockRules.takesArgument
+    ) {
         self.defaults = defaults
-        let stored = AppLockRules.parse(defaults.string(forKey: AppLockRules.key))
+        let stored = AppLockRules.parse(AppLockRules.stored(in: defaults, domain: domain, takesArgument: takesArgument))
         value = stored
         isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
     }
