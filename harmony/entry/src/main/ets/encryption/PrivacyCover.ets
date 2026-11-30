@@ -2,6 +2,7 @@
 
 import { window } from '@kit.ArkUI';
 import { Cover } from './CoverLoop';
+import { LockFaults } from './LockFaults';
 
 /** A window's privacy mode (the task view and screenshots show nothing of it), with CoverLoop's tries. */
 export class PrivacyCover implements Cover {
@@ -12,6 +13,7 @@ export class PrivacyCover implements Cover {
   }
 
   async open(): Promise<void> {
+    LockFaults.check('privacy');
     await this.win.setWindowPrivacyMode(true);
   }
 

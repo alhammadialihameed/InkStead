@@ -41,17 +41,23 @@ export async function startApp(driver: Driver, language: string = ''): Promise<v
   await driver.waitForComponent(ON.id('newButton'), SHOWS_WITHIN);
 }
 
-/** Locks the app as the app lock would, without its setting or a PIN, or takes that lock off (debug builds). */
-export async function lockApp(driver: Driver, on: boolean): Promise<void> {
-  await delegator().startAbility({
-    bundleName: BUNDLE,
-    abilityName: 'EntryAbility',
-    parameters: { 'applock.test': on ? 'on' : 'off' }
-  });
+/** Starts the app's main window with these launch parameters (debug builds read the tests' own). */
+export async function startWith(parameters: Record<string, Object>): Promise<void> {
+  await delegator().startAbility({ bundleName: BUNDLE, abilityName: 'EntryAbility', parameters: parameters });
+}
+
+/**
+ * Locks the app as the app lock would, without its setting or a PIN, or takes that lock off (debug builds only). `fail`
+ * names the covers that can't open meanwhile ('layer', 'window' and 'privacy', with commas; LockFaults). With
+ * `capture`, a quick note may show over the lock.
+ */
+export async function lockApp(driver: Driver, on: boolean, fail: string = '', capture: boolean = false): Promise<void> {
+  await startWith({ 'applock.test': on ? (capture ? 'capture' : 'on') : 'off', 'applock.fail': fail });
   if (on) {
-    await find(driver, 'appLockWindow');
+    await find(driver, fail.indexOf('window') < 0 ? 'appLockWindow' : 'appLockLayer');
   } else {
     await gone(driver, 'appLockWindow');
+    await gone(driver, 'appLockLayer');
     await gone(driver, 'appLockScreen');
   }
   // The window's own animation.

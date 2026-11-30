@@ -5,6 +5,7 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { errorText } from '../core/CoreBridge';
 import { Cover } from './CoverLoop';
+import { LockFaults } from './LockFaults';
 
 /** LocalStorage key of LockPage: whether this window may show the quick note of a capture while locked. */
 export const LOCK_SHOWS_CAPTURE: string = 'lockShowsCapture';
@@ -45,6 +46,7 @@ export class LockWindow implements Cover {
   }
 
   async open(): Promise<void> {
+    LockFaults.check('window');
     LockWindow.count++;
     const cover = await this.stage.createSubWindow(`inkstead-lock-${LockWindow.count}`);
     try {

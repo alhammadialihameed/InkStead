@@ -1,8 +1,9 @@
 # HarmonyOS app lock: what only a device can show
 
 Until November 2026, the lock screen in the main window was built inside the share sheet, so it never covered the app.
-Now it lies over the page, and each window also has its own lock window (`encryption/LockWindow.ets`) over its sheets,
-dialogs and menus. None of this has run on a device. Use a test library and a device with a lock screen PIN.
+Now it lies over the page, and each window has two more covers over its sheets, dialogs and menus: the lock screen as
+a dialog (`encryption/LockLayer.ets`) and a window of its own (`encryption/LockWindow.ets`). None of this has run on a
+device. Use a test library and a device with a lock screen PIN.
 
 Do each step on a phone, a tablet (also in split screen and as a free window) and a 2-in-1, on API 12 and on the newest
 version. Use touch, a pen, a pointer and a hardware keyboard, and the screen reader. "Nothing behind the lock" means
@@ -29,19 +30,54 @@ that nothing of the app shows, can be tapped or takes a key, and that the screen
    locks. Unlock in one window: both open. Switching between the windows doesn't lock. Let the system bring back only
    the extra window (close the app from the task view with both open): it starts locked.
 8. **Back.** On the lock screen, Back (the gesture and the key) leaves the app. Coming back, it is still locked.
-9. **Quick capture while locked, on.** Start a capture with a sheet open before the lock. Only the note shows. Writing,
-   the soft keyboard, the menus, pictures and recording work. Back goes to the lock screen, which asks for the unlock.
-   Lock again while the note is open: the note closes and its text is saved. Off: the capture waits for the unlock.
+9. **Quick capture while locked, on.** First make another note with a name and a text you can recognize. Start a
+   capture with a sheet open before the lock. Only an empty text page with Done shows. It has no toolbar, links,
+   search or pictures. Try to find the other note's name and text: type `[[`, use the text menu, the soft keyboard and
+   its toolbar, keyboard shortcuts, drag and drop, and the screen reader. Neither may show, and the text menu only has
+   Cut, Copy, Paste and Select all. Done and Back go to the lock screen, which asks for the unlock. Lock again while
+   the note is open: it closes, and its text is saved. Do the same with a full disk: the note stays open with a
+   message, and no text is lost. Off: the capture waits for the unlock. With an extra window open, only the main
+   window shows the note.
 10. **Task view and screenshots.** The app also didn't ask for the permission `ohos.permission.PRIVACY_WINDOW`, which
     hiding Inkstead there needs. With the lock on, with a locked notebook open, with the recovery code on screen and
     with a quick note over the lock: the task view shows nothing of Inkstead, also right after leaving, and a
     screenshot and a screen recording show nothing. The log has no "privacy mode failed". With the lock off and none of
     these open, they work as usual (the control).
-11. **The second display of a presentation.** Lock while presenting. Write down what the other display shows: the lock
-    doesn't cover it today.
-12. **If the lock's window can't be made,** the log says "app lock: its window could not be shown". The lock screen in
-    the page is still there, but a sheet that was open could be above it. Write down any device where this happens: it
-    must be fixed before release.
+11. **The second display of a presentation.** Leave the app while presenting with the lock on, come back and let it
+    lock: the other display is black from the moment you leave until the unlock, also in a recording. A presentation
+    that starts while the app is covered starts black.
+12. **A cover that can't open.** In a debug build: `aa start -a EntryAbility -b org.inkstead.app --ps applock.fail
+    window --ps applock.test on`, then the same with `layer`, each with a sheet, a dialog, a menu and a toast open.
+    The other cover hides all of them. With `layer,window`, the app goes to the background without showing anything,
+    also in a recording, and again each time you come back. With `--ps applock.fail none` it comes back locked, and
+    after `--ps applock.test off` everything that was open is still there. Also start the app with all of them
+    failing (`aa force-stop org.inkstead.app` first): the lock screen shows and stays. Then repeat this for an extra
+    window, and for one window that comes back alone. In a build without these switches, also check that the log
+    never says "a cover could not be shown". If it does, write down the device: it must be fixed before release.
+13. **Opening while locked, and closing the app.** While one of these runs, lock the app: joining a shared library,
+    adding this device to a library, restoring a backup, and recovering with the code. The open library doesn't
+    change until the unlock. Then it opens with every item. Repeat each one, but close the app from the task view
+    before the unlock: the library opens after the next unlock, and nothing is missing.
+14. **Exports and sharing.** Start each export and share (a page, notebook, folder, the whole library, a PDF copy, a
+    quiz, slides, an invite link and selected text) and lock the app right away, with a large library too. No save
+    screen, share panel or preview opens before the unlock. Then it opens once, in the window where it started.
+    Close the app while one waits, and start it again: the app's cache has no copy left. Also lock the app while a
+    save screen or share panel is open, and write down what it shows: that screen is the system's own, so the lock
+    can't cover it.
+15. **The setting can't be read.** Use a test device where the app's `inkstead-privacy` preferences can't be read:
+    the app starts locked, and Unlock asks for the face, fingerprint or PIN. Once they can be read again, Unlock
+    follows them. Do the same on a device without a PIN: the app stays locked until the setting can be read or a PIN
+    is set. Write down what the person sees.
+16. **Outside the app while the lock is on.** Media controls, live views, notifications, service cards and recent
+    documents. Write down each one that shows a name, a subject or any text from the library.
 
-The device tests `theLockCoversTheLibraryAndTakesItsTaps` and `theLockCoversAMenuThatWasOpen` (debug builds) also run
-the real lock screens, but without the prompt. They don't replace these steps.
+The device tests in `ohosTest/ets/test/AppLock.test.ets` (debug builds) also run the real lock screens and covers, but
+without the prompt. They don't replace these steps. Show once, in a copy that you throw away, that they fail:
+
+- without the lock screens in Index and WindowPage **and** without `LockCovers.add`: the tests that tap on what was
+  open before the lock;
+- with `MarkdownEditor` instead of `LockedNote` in LockPage: `theQuickNoteOverTheLockShowsNothingElse`;
+- without `LockState.whileUnlocked` in `saveExports`: `anExportThatTheLockOvertakesWaitsForTheUnlock`;
+- without `coverFailed`: `withoutAnyCoverInksteadLeavesAndLosesNothing`.
+
+Main has no `applock.test`, so the tests can't show this there.

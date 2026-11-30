@@ -54,7 +54,7 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
-import { isLockedNoteItem, lockedIntent, pairingStep } from '../encryption/AppLockModel';
+import { isLockedNoteItem, lockedIntent, PairingWait } from '../encryption/AppLockModel';
 import { LockState } from '../encryption/LockState';
 import { WaitingIntents } from '../encryption/WaitingIntents';
 import { LocationSettingsView } from '../location/LocationSettingsView';
@@ -182,7 +182,7 @@ struct Index {
   /** A device asks to be added while Add a device is closed (own cloud, SYN-29). */
   @State askPairing: boolean = false;
   /** One asked while Inkstead was locked: it is asked about after the unlock, or said to have ended. */
-  private pairingWaited: boolean = false;
+  private pairingWait: PairingWait = new PairingWait();
   /** M6: quick capture, a shortcut or a reminder button, set by the ability (capture/IntentRouter). */
   @StorageLink('inkstead.intent') @Watch('onIntent') intent: string = '';
 
@@ -356,19 +356,11 @@ struct Index {
 
   checkPairing(): void {
     const pending = SyncCenter.pairingRequest() !== undefined;
-    switch (pairingStep(LockState.isLocked(), SyncCenter.addDeviceOpen, pending, this.pairingWaited)) {
+    switch (this.pairingWait.next(LockState.isLocked(), SyncCenter.addDeviceOpen, pending)) {
       case 'ask':
-        this.pairingWaited = false;
         this.askPairing = true;
         break;
-      case 'shown':
-        this.pairingWaited = false;
-        break;
-      case 'wait':
-        this.pairingWaited = true;
-        break;
       case 'ended':
-        this.pairingWaited = false;
         this.toast($r('app.string.applock_pairing_ended'));
         break;
       default:
@@ -681,10 +673,8 @@ struct Index {
   onAppLockState(): void {
     this.appLocked = AppLockCenter.isLocked();
     if (this.appLocked) {
-      // Only the lock's own window covers the sheets, so those about other people and devices also close. Closing
-      // "Add this device?" doesn't answer it: it is asked again after the unlock.
-      this.shareSheet = false;
-      this.showSwitcher = false;
+      // What is open stays under the lock, with its text. Only "Add this device?" closes, which doesn't answer it: it
+      // is asked again after the unlock.
       this.askPairing = false;
       this.checkPairing();
     } else {

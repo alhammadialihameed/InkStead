@@ -12,10 +12,12 @@ import { AppKeys, Breakpoints, windowDensity } from '../common/Breakpoints';
 import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
+import { cleanExports } from '../core/ExchangeFiles';
 import { isOneNoteRedirect } from '../core/ImportOptions';
 import { SyncCenter } from '../core/SyncCenter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { LockCovers } from '../encryption/LockCovers';
+import { LockFaults } from '../encryption/LockFaults';
 import { LOCK_SHOWS_CAPTURE } from '../encryption/LockWindow';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
@@ -43,6 +45,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // M9: crash reports and safe mode first, before the library opens (PLT-14).
     CrashCenter.start(this.context);
+    cleanExports(this.context);
     // Performance runs (docs/perf/measuring.md): `aa start ... --pb demo.perf true`.
     PerfTrace.seedRequested = want.parameters?.['demo.perf'] === true;
     if (want.parameters?.['touch.record'] === true) {
@@ -74,6 +77,8 @@ export default class EntryAbility extends UIAbility {
     InkBlockSetup.register(this.context);
     // M9: with the app lock on, Inkstead starts locked (UI-26).
     AppLockCenter.start(this.context);
+    // A test of a start while locked.
+    this.testLock(want);
     // Reminders show no task text while the app lock is on: turning it on or off publishes them again.
     AppLockCenter.onTurned = () => {
       ReminderScheduler.sync(this.context);
@@ -114,16 +119,21 @@ export default class EntryAbility extends UIAbility {
   }
 
   /**
-   * The device tests lock the app without its setting and without a PIN (`--pb applock.test on|off`, debug builds
-   * only); see AppLockCenter.testLock.
+   * The device tests lock the app without its setting and without a PIN (`--ps applock.test on|capture|due|off`;
+   * see AppLockCenter.testLock) and make parts of it fail (`--ps applock.fail layer,window,privacy`; see LockFaults).
+   * Debug builds only.
    */
   private testLock(want: Want): void {
     if (!BuildProfile.DEBUG) {
       return;
     }
+    const fail = want.parameters?.['applock.fail'];
+    if (typeof fail === 'string') {
+      LockFaults.set(fail);
+    }
     const lock = want.parameters?.['applock.test'];
-    if (lock === 'on' || lock === 'off') {
-      AppLockCenter.testLock(lock === 'on');
+    if (lock === 'on' || lock === 'capture' || lock === 'due' || lock === 'off') {
+      AppLockCenter.testLock(lock);
     }
   }
 

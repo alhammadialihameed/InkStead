@@ -120,12 +120,16 @@ export function copySecret(value: string, done: ResourceStr): void {
 export struct RecoveryCodePanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop code: string = '';
+  /** The task view and screenshots hide Inkstead now (or can't); the code shows from here on. */
+  @State hidden: boolean = false;
   onSaved: () => void = () => {
   };
 
   aboutToAppear(): void {
     // The recent-apps snapshot and screenshots hide the code while it is shown.
-    AppLockCenter.showingSecret(true);
+    AppLockCenter.showingSecret(true).then(() => {
+      this.hidden = true;
+    });
   }
 
   aboutToDisappear(): void {
@@ -170,6 +174,7 @@ export struct RecoveryCodePanel {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceSunken)
+      .visibility(this.hidden ? Visibility.Visible : Visibility.Hidden)
       .id('recoveryCode')
 
       Row({ space: Spacing.s3 }) {

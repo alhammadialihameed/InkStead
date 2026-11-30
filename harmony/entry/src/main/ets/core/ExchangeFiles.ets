@@ -31,6 +31,36 @@ export function removeDir(dir: string): void {
   }
 }
 
+/** The cache folders with copies for the save screen and the share panel (also document/DocExport and QuizView). */
+const EXPORT_DIRS: string[] = ['export', 'quiz-export', 'share'];
+let cleaned: boolean = false;
+
+/**
+ * Once, when the app's process starts: removes the copies for the save screen and the share panel that were left
+ * behind, because the app ended while one still waited for the unlock (UI-26), or after a share.
+ */
+export function cleanExports(context: common.Context): void {
+  if (cleaned) {
+    return;
+  }
+  cleaned = true;
+  try {
+    for (const dir of EXPORT_DIRS) {
+      const path = `${context.cacheDir}/${dir}`;
+      if (fs.accessSync(path)) {
+        removeDir(path);
+      }
+    }
+    for (const name of fs.listFileSync(context.cacheDir)) {
+      if (/^export-\d+\.pdf$/.test(name)) {
+        fs.unlinkSync(`${context.cacheDir}/${name}`);
+      }
+    }
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'removing old export copies failed: %{public}s', errorText(e));
+  }
+}
+
 /** Asks where to save the files and copies them there; resolves to how many were saved. */
 export async function saveExports(context: common.UIAbilityContext, files: string[]): Promise<number> {
   const options = new picker.DocumentSaveOptions();

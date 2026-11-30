@@ -71,6 +71,8 @@ export struct EncryptionSheet {
   @State @Watch('onStep') step: string = 'form';
   /** The recovery code is on screen: the recent-apps snapshot hides the app meanwhile. */
   private secretShown: boolean = false;
+  /** The task view and screenshots hide Inkstead now (or can't); the code shows from here on. */
+  @State hidden: boolean = false;
   @State current: string = '';
   @State password: string = '';
   @State repeat: string = '';
@@ -92,7 +94,10 @@ export struct EncryptionSheet {
     const shown = this.step === 'code';
     if (shown !== this.secretShown) {
       this.secretShown = shown;
-      AppLockCenter.showingSecret(shown);
+      this.hidden = false;
+      AppLockCenter.showingSecret(shown).then(() => {
+        this.hidden = this.secretShown;
+      });
     }
   }
 
@@ -325,6 +330,7 @@ export struct EncryptionSheet {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceSunken)
+      .visibility(this.hidden ? Visibility.Visible : Visibility.Hidden)
       .id('encCode')
       Text($r('app.string.enc_code_body'))
         .fontSize(TypeSize.callout)

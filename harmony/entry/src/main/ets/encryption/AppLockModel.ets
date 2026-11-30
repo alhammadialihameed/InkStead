@@ -153,6 +153,22 @@ export function pairingStep(locked: boolean, answersItself: boolean, pending: bo
 }
 
 /**
+ * Whether a request waited for the unlock, so only one that ended while locked is told as ended (UI-26, LH-2). One
+ * that Add a device or the app frame asked about is accepted, turned away or ended there, and told there.
+ */
+export class PairingWait {
+  private waited: boolean = false;
+
+  next(locked: boolean, answersItself: boolean, pending: boolean): PairingStep {
+    const step = pairingStep(locked, answersItself, pending, this.waited);
+    if (step !== 'none') {
+      this.waited = step === 'wait';
+    }
+    return step;
+  }
+}
+
+/**
  * Which of the app's windows are in front, so the time away counts only while none is: switching between the main
  * window and an extra one is not leaving Inkstead.
  */

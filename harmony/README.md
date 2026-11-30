@@ -805,8 +805,8 @@ them the way the core does (`normalizeWorkspace`).
 - Each window keeps its own tabs in the core (`windowWorkspace` and `setWindowWorkspace`); the main
   window keeps `workspace()`. The windows that were open come back when the app starts again
   (`WindowCenter.restore`). Closing an extra window while the app stays open, or closing its last
-  tab, forgets it (`closeWorkspaceWindow`). The app lock covers every window: the lock screen in
-  each, the task view's privacy mode on each window (`AppLockCenter.setWindow`).
+  tab, forgets it (`closeWorkspaceWindow`). Each window gets the app lock's covers and the task
+  view's privacy mode (`LockCovers.add`). Not tested on a device yet.
 - Edits in one window show at once in the others (`common/WindowSync.ets`): the windows share the
   core's note and page objects but each editor draws its own copy, so after each edit an editor
   posts, and the others take the note's text as one edit or read the page's strokes again.
@@ -877,16 +877,30 @@ See `docs/formats/app-lock.md`. `encryption/AppLockModel.ets` (pure, tested) hol
 the rules (`PlainAppLockRules`; `CoreBridge.appLockRules` uses the core's when it has them), the menu
 entry and the tab check. `encryption/AppLockCenter.ets` keeps the setting in preferences
 (`inkstead-privacy`), the locked state, the system check (User Authentication Kit with PIN, face and
-fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
-`encryption/AppLockView.ets` the lock screen and Settings › App lock.
+fingerprint at ATL1), the windows' privacy mode and the locked notebook calls;
+`encryption/AppLockView.ets` the lock screen and Settings › App lock. `encryption/LockState.ets` is the locked state
+for the rest of the app: what may not act or show while locked waits there for the unlock.
 
-- App lock: `EntryAbility` starts it and passes the background and foreground; Index lays the lock
-  screen over everything and closes its own sheets when it locks. `setWindowPrivacyMode(true)` while
-  the lock is on or a locked notebook is open.
-- Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a
-  typed note and Index shows only its editor over the lock screen; Back goes to the lock screen, and
-  the system prompt is taken away while it shows. With the switch off, and for any other launch, the
-  intent waits and runs after unlocking (`lockedIntent` in `AppLockModel.ets`).
+- App lock: each ability starts it and passes the background and foreground. Until the setting is read, and while it
+  can't be read, the app counts as locked. Index and WindowPage draw the lock screen over their page. ArkUI draws
+  sheets, dialogs, menus and popups above the page, so each window also gets two covers (`LockCovers.add`): the lock
+  screen as a dialog that goes back to the top when something opens (`LockLayer`), and a window of its own
+  (`LockWindow`). They go up when Inkstead is left with the lock on. Nothing under them closes, so typed text stays.
+  A cover that can't open is tried again. A window that was used and has neither goes to the background, still locked,
+  until one works; a window that only opened after the lock has nothing above its page, so its page's lock screen is
+  enough. The person gets one prompt per lock; after that, the button asks.
+- While locked, dialogs, toasts, share panels and save screens wait for the unlock. A join, restore or recovery that
+  ends while locked changes the open library only after the unlock (`adoptUnlocked` in `CoreBridge.ets`; kept across a
+  restart). Requests from other devices and people can't be answered while locked, and a lock answers none. The
+  core's own time limit still applies. The second display of a presentation turns black.
+- Privacy mode (`ohos.permission.PRIVACY_WINDOW`) is on while the app lock is on, its setting can't be read, or a
+  locked notebook or a recovery code is open. The last two wait until it is on, or until each try failed; then they
+  show without it, so nobody loses access. It is tried again when the app comes back to the front.
+- Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a typed note. The
+  main window's lock window shows only that note, in a plain text field (`LockedNote`), not in the Markdown editor. If
+  that window can't open, the note isn't shown. Back or Done goes to the lock screen once the note is saved. With the
+  switch off, and for any other launch, the intent waits and runs after unlocking (`lockedIntent` in
+  `AppLockModel.ets`).
 - Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
   More menu, a shield lock on the tile; Index and TabPane ask `notebookAccess` before opening, and a
   tab whose lock came back closes (or shows a shield and Unlock when it is restored). While the core
@@ -895,10 +909,12 @@ fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
   has "Show titles of locked notebooks" (synced, off). The stub (`core/StubEncryption.ets`) follows
   the core's rules.
 - Strings: `resources/{base,nl,ar}/element/string_applock.json`.
-- Tests: the AppLockModel and StubLockedNotebooks suites (rules, captures while locked, hidden titles).
-- Builds and passes the hypium tests; not run on a device yet (the phone and tablet emulator images
-  are China-only). Not checked: the system prompt, cancelling it for a capture, and the privacy mode
-  in the task view.
+- Tests: the AppLockModel, LockCovers and StubLockedNotebooks suites (rules, covers that fail, what waits for the
+  unlock, captures while locked, hidden titles). `ohosTest/ets/test/AppLock.test.ets` runs the real lock screens on a
+  device, without the system's prompt (`applock.test` and `applock.fail`, debug builds only).
+- None of the app lock has run on a device yet (the phone and tablet emulator images are China-only). The steps are in
+  `docs/release/app-lock-harmony-device.md`. Until they pass, nothing here shows that the lock covers everything, or
+  that the task view and screenshots hide the app.
 
 ## Flashcards and review sessions (M7, LRN-03 to LRN-05)
 

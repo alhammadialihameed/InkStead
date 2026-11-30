@@ -9,6 +9,7 @@ import { AppSettings } from '../common/AppSettings';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { appLibrary, isLibraryOpen } from '../core/CoreBridge';
+import { cleanExports } from '../core/ExchangeFiles';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { LockCovers } from '../encryption/LockCovers';
 import { WINDOW_PAGE_KEY, WINDOW_PATH_KEY, WindowCenter } from '../workspace/WindowCenter';
@@ -36,6 +37,7 @@ export default class WindowAbility extends UIAbility {
       AppSettings.init(this.context);
       DeviceSettings.init(this.context);
     }
+    cleanExports(this.context);
     // Also when the system brings this window back without the main one: it starts locked too (UI-26).
     AppLockCenter.start(this.context);
     this.windowId = WindowCenter.idOf(want);

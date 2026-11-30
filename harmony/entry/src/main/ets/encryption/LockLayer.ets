@@ -6,6 +6,7 @@ import { errorText } from '../core/CoreBridge';
 import { currentSheetColors } from '../design/SheetStyle';
 import { AppLockScreen, LockPlace } from './AppLockView';
 import { Cover } from './CoverLoop';
+import { LockFaults } from './LockFaults';
 
 /** What ComponentContent passes to the builder; the lock screen needs nothing. */
 class LockLayerParams {
@@ -37,6 +38,7 @@ export class LockLayer implements Cover {
   }
 
   async open(): Promise<void> {
+    LockFaults.check('layer');
     this.content = await this.show();
   }
 
