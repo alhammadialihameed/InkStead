@@ -279,7 +279,7 @@ final class LibraryStore {
                 // A new library on this iPad starts with the sample notebook;
                 // a picked folder or a shared library never gets it (UI-15).
                 if !sharedOpen, LibraryPlace.folder == nil, CoreBridge.isLinked,
-                   !ProcessInfo.processInfo.arguments.contains("-demo.seed"), !SLBTestState.isOn(.emptyLibrary) {
+                   !TestSwitches.has("-demo.seed"), !SLBTestState.isOn(.emptyLibrary) {
                     sample = SampleNotebook.install(in: LibraryPlace.deviceURL, language: AppSettings.shared.languageCode)
                 }
                 backend = try Perf.measure("launch: open library") {
@@ -332,7 +332,7 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-perf.openCycle") {
                 StartupGate.shared.later("perf: open cycle") { [weak self] in self?.runOpenCycle() }
             }
-            if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
+            if TestSwitches.has("-demo.seed") {
                 DemoContent.seed(backend)
             } else if let sample,
                       let entry = (try? backend.listFolder("", sort: SortSpec()))?.first(where: { $0.fileName == sample }) {
@@ -344,7 +344,7 @@ final class LibraryStore {
             StartupGate.shared.later("launch: warm editor") { [weak self] in
                 // Not in UI tests (-perf.noWarmEditor, UITestLaunch) or unit tests, whose timing it would move.
                 guard !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor"),
-                      ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+                      !TestSwitches.hostsUnitTests else { return }
                 EditorWarmUp.runWhenIdle { [weak self] in self?.presented != nil }
             }
             isLoaded = true

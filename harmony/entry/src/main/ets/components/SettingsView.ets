@@ -3,6 +3,7 @@
 import { DisplaySettingsSection } from './DisplaySettingsSection';
 import { FontsSettingsSection } from '../fonts/FontsSettingsSection';
 import { bundleManager, common } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { componentUtils } from '@kit.ArkUI';
 import { searchSettings, SettingsHit, settingsIndex, targetGroup, targetPart } from './SettingsSearch';
 import { SettingsGroupInfo, settingsGroups, settingsGroupTitle, ScopeLabel, SettingsSectionHeader } from './SettingsGroups';
@@ -61,6 +62,7 @@ import { inkSheet, inkToast } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { DocumentSettingsSection } from './DocumentSettingsSection';
 import {
   InkButton,
   InkButtonVariant,
@@ -74,6 +76,8 @@ import {
   InkToolbarButton,
   inkPanelShadow
 } from 'inkdesign';
+import { libraryExchanges } from '../core/ExchangeBridge';
+import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 
 function readAppVersion(): string {
   try {
@@ -106,6 +110,13 @@ const TAP_TIMEOUT: Choice[] = [
   new Choice('200', $r('app.string.tap_timeout_short')),
   new Choice('250', $r('app.string.tap_timeout_normal')),
   new Choice('350', $r('app.string.tap_timeout_long'))
+];
+
+/** Settings › Accessibility › Increase contrast (flow 8): the same three choices as Reduce motion. */
+const CONTRAST: Choice[] = [
+  new Choice('system', $r('app.string.reduce_motion_system')),
+  new Choice('on', $r('app.string.reduce_motion_on')),
+  new Choice('off', $r('app.string.reduce_motion_off'))
 ];
 
 /** Settings › Accessibility › Reduce motion (flow 8). */
@@ -220,6 +231,9 @@ export struct SettingsView {
   @State textScale: number = AppSettings.textScale();
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
   @State motion: string = AppSettings.motionChoice();
+  @State contrastChoice: string = AppSettings.contrast();
+  @State readHandwriting: boolean = AppSettings.readHandwriting();
+  @State colorBlind: boolean = AppSettings.colorBlindMarks();
   @State showStreak: boolean = AppSettings.showStreak();
   @State announceTool: boolean = AppSettings.announceToolChanges();
   @State announceRemote: boolean = AppSettings.announceRemoteChanges();
@@ -232,6 +246,9 @@ export struct SettingsView {
   @State penTestSheet: boolean = false;
   @State shortcutsSheet: boolean = false;
   @State licensesSheet: boolean = false;
+  /** Privacy › What leaves this device (PLT-13). */
+  @State dataSheet: boolean = false;
+  @State exportingLibrary: boolean = false;
   @State lockPreview: boolean = false;
   /** ORG-20: "Show notes to the system assistant" (synced, per library, on). */
   @State assistantShows: boolean = true;
@@ -424,7 +441,75 @@ export struct SettingsView {
         this.licensesSheet = false;
       }
     }))
+    .bindSheet($$this.dataSheet, this.dataContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.okr_data_title') },
+      onDisappear: () => {
+        this.dataSheet = false;
+      }
+    }))
     .bindContentCover($$this.lockPreview, this.lockPreviewContent(), { modalTransition: ModalTransition.ALPHA })
+  }
+
+  /**
+   * Privacy › What leaves this device (PLT-13): everything that can leave, per feature, and when; each opens its own
+   * settings. Speech never leaves: transcripts are made on this device.
+   */
+  @Builder
+  dataContent() {
+    Column() {
+      Text($r('app.string.okr_data_intro'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s3))
+      Column() {
+        this.dataRow($r('app.string.okr_data_sync'), $r('app.string.okr_data_sync_detail'), 'privacyData-sync', 'sync', '')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_ai'), $r('app.string.okr_data_ai_detail'), 'privacyData-ai', 'audio', 'speechAi')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_crash'), $r('app.string.okr_data_crash_detail'), 'privacyData-crash', 'privacy',
+          'crash')
+        Divider().color(this.c().outline)
+        this.dataRow($r('app.string.okr_data_speech'), $r('app.string.okr_data_speech_detail'), 'privacyData-speech', '', '')
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s4))
+  }
+
+  /** One feature: what leaves and when; opens its settings (group, then the part) when it has any. */
+  @Builder
+  dataRow(title: Resource, detail: Resource, id: string, group: string, part: string) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Text(title).fontSize(TypeSize.body).fontWeight(FontWeights.callout).fontColor(this.c().onSurface)
+        Text(detail).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (group.length > 0) {
+        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .accessibilityGroup(true)
+    .onClick(() => {
+      if (group.length === 0) {
+        return;
+      }
+      this.dataSheet = false;
+      this.page = group;
+      if (part.length > 0) {
+        setTimeout(() => this.scrollToGroup(part), 80);
+      }
+    })
+    .id(id)
   }
 
   @Builder
@@ -740,6 +825,8 @@ export struct SettingsView {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+      // Flow 8 owner-kept rows: text size for new books, the page strip, the two-finger tap, the scan question.
+      DocumentSettingsSection()
       this.restoreLink('documents', $r('app.string.settings_group_documents'))
     } else if (id === 'audio') {
       AudioSettingsSection()
@@ -1311,10 +1398,63 @@ export struct SettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .onClick(() => this.onOpenBackup())
       .id('settingsBackup')
+      // Flow 8 (8:export-library): one .zip with every note and its history, as the library's import sheet offers.
+      if (this.canExportLibrary()) {
+        Divider().color(this.c().outline)
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
+          Column({ space: 2 }) {
+            Text($r('app.string.okr_export_library')).fontSize(TypeSize.body).fontColor(this.c().onSurface)
+            Text(this.exportingLibrary ? $r('app.string.ex_exporting') : $r('app.string.okr_export_library_detail'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .accessibilityGroup(true)
+        .enabled(!this.exportingLibrary)
+        .onClick(() => this.exportLibrary())
+        .id('settingsExportLibrary')
+      }
     }
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+  }
+
+  private canExportLibrary(): boolean {
+    try {
+      return libraryExchanges(appLibrary(getContext(this)));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** The whole library as one .zip, written to the cache, then saved where the person picks (DocumentViewPicker). */
+  private exportLibrary(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.exportingLibrary = true;
+    // The core call blocks; the next frame shows "Exporting…" first.
+    setTimeout(() => {
+      let dir = '';
+      let files: string[] = [];
+      try {
+        dir = freshCacheDir(context, 'export');
+        files = appLibrary(context).exportItem('', 'zip', dir, 300, false);
+      } catch (e) {
+        this.exportingLibrary = false;
+        inkToast({ message: $r('app.string.toast_failed') });
+        return;
+      }
+      this.exportingLibrary = false;
+      saveExports(context, files).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'save picker failed: %{public}s', e.message);
+      }).finally(() => removeDir(dir));
+    }, 50);
   }
 
   @Builder
@@ -1492,6 +1632,11 @@ export struct SettingsView {
       .constraintSize({ minHeight: Size.hitTarget })
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .accessibilityGroup(true)
+      Divider().color(this.c().outline)
+      // PLT-13: what can leave this device, per feature, and when.
+      this.valueLinkRow($r('app.string.okr_data_title'), '', 'privacyData', () => {
+        this.dataSheet = true;
+      })
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -1548,6 +1693,31 @@ export struct SettingsView {
     Column() {
       this.row($r('app.string.a11y_text_size'), $r('app.string.a11y_follows_system'))
       Divider().color(this.c().outline)
+      // Flow 8: Increase contrast, this device only; HarmonyOS draws its own high-contrast text.
+      Column() {
+        this.segmentRow($r('app.string.okr_contrast'), CONTRAST, this.contrastChoice, 'contrast', 'device')
+        Text($r('app.string.okr_contrast_detail'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('contrast'))
+      .id('contrast')
+      Divider().color(this.c().outline)
+      // UI-22: highlight colors told apart by more than hue.
+      Column() {
+        this.switchRow($r('app.string.okr_color_blind'), $r('app.string.okr_color_blind_detail'), 'device',
+          this.colorBlind, 'settingsColorBlind', (on: boolean) => {
+            this.colorBlind = on;
+            AppSettings.setColorBlindMarks(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('colorBlind'))
+      .id('colorBlind')
+      Divider().color(this.c().outline)
       // Flow 8: Reduce motion on top of the system's setting, and the tap timeout.
       Column() {
         this.segmentRow($r('app.string.a11y_reduce_motion'), MOTION, this.motion, 'motion', 'follows')
@@ -1591,6 +1761,18 @@ export struct SettingsView {
       .width('100%')
       .backgroundColor(this.groupBackground('announceRemote'))
       .id('announceRemote')
+      Divider().color(this.c().outline)
+      // UI-20: a page's recognized handwriting with the page, this device only.
+      Column() {
+        this.switchRow($r('app.string.okr_read_handwriting'), $r('app.string.okr_read_handwriting_detail'), 'device',
+          this.readHandwriting, 'settingsReadHandwriting', (on: boolean) => {
+            this.readHandwriting = on;
+            AppSettings.setReadHandwriting(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('readHandwriting'))
+      .id('readHandwriting')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -2092,6 +2274,8 @@ export struct SettingsView {
         return this.tapTimeout === id;
       case 'motion':
         return this.motion === id;
+      case 'contrast':
+        return this.contrastChoice === id;
       default:
         return this.language === id;
     }
@@ -2143,6 +2327,10 @@ export struct SettingsView {
       case 'motion':
         this.motion = id;
         AppSettings.setMotionChoice(id);
+        break;
+      case 'contrast':
+        this.contrastChoice = id;
+        AppSettings.setContrast(id);
         break;
       default:
         if (this.language !== id) {

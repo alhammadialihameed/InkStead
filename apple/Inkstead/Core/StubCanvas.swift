@@ -15,7 +15,7 @@ import Foundation
 /// Whether the stub adds its demo content: not under XCTest, so the tests see
 /// empty pages as before.
 enum StubCanvasDemo {
-    static let isEnabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+    static let isEnabled = !TestSwitches.hostsUnitTests
 }
 
 /// Fractional indexes for the stub: fixed width, so they sort as strings.

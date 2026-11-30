@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ConfigurationConstant } from '@kit.AbilityKit';
 import { InkPoint, StrokeView } from 'libinkstead_ohos.so';
 import { CanvasTool, penStyle, StrokeViewM4 } from '../canvas/CanvasApi';
 import { drawOrder } from '../canvas/CanvasObjects';
 import { drawItems, RenderEnv } from '../canvas/CanvasRenderer';
 import { ZoomFrame, ZoomTransform, ZoomWindow } from '../canvas/ZoomWindow';
-import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { DEFAULT_COLOR_MODE, inkColors, isDarkMode } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { pagePaint } from './DarkPages';
 import { tiltToAngles } from './InkGeometry';
@@ -202,7 +201,7 @@ export struct ZoomWindowPane {
       return;
     }
     const tr = this.areaTransform();
-    const env = new RenderEnv(pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK,
+    const env = new RenderEnv(pagePaint(this.c(), isDarkMode(this.colorMode),
       this.tintedPages), this.c());
     env.scale = tr.scale;
     env.layers = c.canvas.layers;

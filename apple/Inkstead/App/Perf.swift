@@ -16,7 +16,7 @@ enum Perf {
     /// quarantined for its logging volume, and XCTest's own fault callback then crashed the app
     /// (`__LIBTRACE_CLIENT_QUARANTINED_DUE_TO_HIGH_LOGGING_VOLUME__`). The budget intervals and the
     /// two-second summaries stay, for PerfUITests.
-    static let quiet = ProcessInfo.processInfo.arguments.contains("-ui.quietLogs")
+    static let quiet = TestSwitches.has("-ui.quietLogs")
 
     /// Calls slower than this are logged; in performance runs (`-perf.frames`)
     /// every measured call over 2 ms, to see where a frame goes.
