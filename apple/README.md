@@ -176,8 +176,8 @@ index and reindexes off the main thread; it reindexes again when it comes back t
   launch. All strings are in `Resources/Localizable.xcstrings`; code that needs a `String` uses
   `L10n.tr`. Arabic mirrors the layout; lines in the editor take their direction from their first letter.
 
-Launch arguments for testing: `-demo.seed` fills the library with sample folders, notebooks and notes
-(English and Arabic) once; `-ui.language ar` (with `-AppleLanguages "(ar)"`) starts in Arabic.
+Launch arguments for testing: `-demo.seed` (debug builds only) fills the library with sample folders, notebooks
+and notes (English and Arabic) once; `-ui.language ar` (with `-AppleLanguages "(ar)"`) starts in Arabic.
 
 To check on the Mac and on a device:
 
@@ -264,7 +264,7 @@ sidebar card shows the active ways as small icons, and its details list them und
   personal and work or school accounts with the delegated permission `Notes.Read`, and an iOS/macOS platform for
   bundle id `org.inkstead.app` (redirect `msauth.org.inkstead.app://auth`, override with
   `INKSTEAD_ONENOTE_REDIRECT_URI`). Without it the OneDrive id is used; with neither the button is dimmed. The
-  launch argument `-onenote.stub` signs in to a made-up account with two notebooks (UI tests). See
+  launch argument `-onenote.stub` (debug builds only) signs in to a made-up account with two notebooks (UI tests). See
   `docs/formats/note-app-import.md`.
 - Without the core, the stub fakes both: with LAN sync on, one tablet ("Galaxy Tab S9 FE") is always nearby, and
   a configured provider signs in without a browser.
