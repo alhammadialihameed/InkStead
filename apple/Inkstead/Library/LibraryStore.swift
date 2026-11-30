@@ -53,7 +53,10 @@ struct PathChange: Equatable {
 @MainActor
 @Observable
 final class LibraryStore {
-    private(set) var backend: LibraryBackend?
+    private(set) var backend: LibraryBackend? {
+        // Nothing of the library before stays open.
+        didSet { if backend !== oldValue { frontNote = nil } }
+    }
     /// Bumped after every change to the tree; screens reload on it. The
     /// other windows of the library reload too (M9).
     private(set) var revision = 0 {
@@ -71,13 +74,11 @@ final class LibraryStore {
     private(set) var isLoaded = false
 
     var presented: PresentedItem? {
-        didSet {
-            if presented == nil { presentedAtLaunch = false }
-            if case .note(let path, _) = presented, path.lowercased().hasSuffix(".md") { lastMarkdownNote = path }
-        }
+        didSet { if presented == nil { presentedAtLaunch = false } }
     }
-    /// The Markdown note shown last: the template gallery offers to save it as a template (flow 3, kept rows).
-    private(set) var lastMarkdownNote: String?
+    /// The note in this window's front tab, if it is one. Kept as the open note itself, not its path: it follows a
+    /// rename or a move, and another note can get its path.
+    @ObservationIgnored private var frontNote: NoteBackend?
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.
     private(set) var presentedOrigin: String?
@@ -473,6 +474,25 @@ final class LibraryStore {
             let tags = (try? backend.tags()) ?? []
             await MainActor.run { self.tags = tags }
         }
+    }
+
+    // MARK: The front tab's note
+
+    /// This window's front tab changed; nil when none is open. `library` is the library the tabs are from: a tab of
+    /// another one can have the path of a note in this one.
+    func frontTabChanged(_ tab: OpenTab?, of library: WorkspaceBackend?) {
+        frontNote = nil
+        guard let backend, let tab, library === backend, case .note = tab.item else { return }
+        frontNote = try? backend.openNote(tab.path)
+    }
+
+    /// The Markdown note open in the front tab, which the template gallery can save as a template (flow 3, kept rows).
+    /// Nil once its tab is closed, the library changed, or it is no longer the note at its path (it was deleted, also
+    /// when another note has its name now).
+    func noteForTemplate() -> NoteBackend? {
+        guard let backend, let note = frontNote, note.path.lowercased().hasSuffix(".md"),
+              let there = try? backend.openNote(note.path), there.text() == note.text() else { return nil }
+        return note
     }
 
     // MARK: Opening

@@ -87,11 +87,10 @@ enum TemplateGallery {
 
     /// Save this note as a template (flow 3, the owner's kept rows): a copy of the note in the templates folder,
     /// made when missing; a name already there gets the next free one from the core.
-    static func saveAsTemplate(_ path: String, library: LibraryBackend, folder: String) throws -> LibraryEntry {
+    static func saveAsTemplate(_ source: NoteBackend, library: LibraryBackend, folder: String) throws -> LibraryEntry {
         if (try? library.item(folder)) == nil {
             _ = try library.createFolder(in: LibraryPath.parent(folder), name: LibraryPath.lastComponent(folder))
         }
-        let source = try library.openNote(path)
         let entry = try library.createNote(in: folder, title: source.title)
         let copy = try library.openNote(entry.path)
         try copy.setText(source.text())
@@ -203,8 +202,9 @@ struct TemplateGallerySheet: View {
     let folder: String
     /// The template chosen when the gallery opens (the folder's default).
     var preselected: String? = nil
-    /// The Markdown note open when the gallery opened: the no-match state offers to save it as a template.
-    var saveableNote: String? = nil
+    /// The Markdown note that is open now, which the no-match state offers to save as a template; nil when there is
+    /// none. Asked again right before it is saved.
+    var saveableNote: @MainActor () -> NoteBackend? = { nil }
     let onBlank: () -> Void
     let onPick: (TemplateChoice) -> Void
 
@@ -429,8 +429,8 @@ struct TemplateGallerySheet: View {
                     onBlank()
                 } label: { Text(keptMD: "Start blank") }
                 .accessibilityIdentifier("template.startBlank")
-                if let saveableNote {
-                    InkButton(variant: .secondary) { saveAsTemplate(saveableNote) } label: {
+                if saveableNote() != nil {
+                    InkButton(variant: .secondary, action: saveOpenNote) {
                         Text(keptMD: "Save this note as a template")
                     }
                     .accessibilityIdentifier("template.saveNote")
@@ -448,9 +448,14 @@ struct TemplateGallerySheet: View {
     }
 
     /// Copies the open note into the templates folder, then shows it chosen in the gallery.
-    private func saveAsTemplate(_ path: String) {
+    private func saveOpenNote() {
+        guard let note = saveableNote() else {
+            // It went after the button showed.
+            failure = L10n.tr("This item is no longer in the library")
+            return
+        }
         do {
-            let entry = try TemplateGallery.saveAsTemplate(path, library: library, folder: templatesFolder)
+            let entry = try TemplateGallery.saveAsTemplate(note, library: library, folder: templatesFolder)
             templates = (try? library.knowledge?.templates()) ?? templates
             sources[entry.path] = (try? library.openNote(entry.path).text()) ?? ""
             query = ""

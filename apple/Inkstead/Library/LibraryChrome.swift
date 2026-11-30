@@ -240,6 +240,9 @@ private struct LibraryChrome: ViewModifier {
             .onChange(of: store.isLoaded, initial: true) { _, loaded in
                 restoreWorkspace(loaded: loaded)
             }
+            .onChange(of: workspace.activeID, initial: true) { _, _ in
+                store.frontTabChanged(workspace.active, of: workspace.backend)
+            }
             // Flow 5: handwriting is read for search in the background once
             // the library is shown and indexed, open notebooks first.
             .onChange(of: store.isLoaded && store.indexState.ready, initial: true) { _, ready in

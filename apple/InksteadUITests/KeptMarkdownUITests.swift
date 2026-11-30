@@ -51,7 +51,8 @@ final class KeptMarkdownUITests: XCTestCase {
         XCTAssertTrue(app.textViews["markdown.text"].firstMatch.waitForExistence(timeout: 10), "Start blank made no note")
     }
 
-    /// Save this note as a template: the last note shown becomes a template, chosen in the gallery.
+    /// Save this note as a template: the note open in the front tab becomes a template, chosen in the gallery. Library
+    /// keeps its tab open.
     @MainActor
     func testSaveThisNoteAsATemplate() throws {
         let app = launch()
@@ -59,7 +60,7 @@ final class KeptMarkdownUITests: XCTestCase {
         text.tap()
         app.typeText("Field trip\n\n- [ ] Permission slip\n- [ ] Packed lunch")
         let name = app.descendants(matching: .any)["markdown.title"].firstMatch.label.components(separatedBy: ", ").last ?? ""
-        tap(app.buttons["markdown.back"], "no Back in the note")
+        tap(app.buttons["workspace.library"], "no Library above the note")
         openGallery(app)
         search(app, "zzqx outing")
         tap(app.buttons["template.saveNote"], "no Save this note as a template")
@@ -67,6 +68,20 @@ final class KeptMarkdownUITests: XCTestCase {
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "template.card.")).matching(NSPredicate(format: "isSelected == true")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no template chosen after saving")
         if !name.isEmpty { XCTAssertTrue(card.identifier.contains(name), "\(card.identifier) is not \(name)") }
+    }
+
+    /// Back closes the note's tab, so a closed note isn't offered.
+    @MainActor
+    func testAClosedNoteIsNotOfferedAsATemplate() throws {
+        let app = launch()
+        let text = newNote(app)
+        text.tap()
+        app.typeText("Closed")
+        tap(app.buttons["markdown.back"], "no Back in the note")
+        openGallery(app)
+        search(app, "zzqx outing")
+        XCTAssertTrue(app.buttons["template.startBlank"].firstMatch.waitForExistence(timeout: 5), "no no-match state")
+        XCTAssertFalse(app.buttons["template.saveNote"].firstMatch.exists, "a closed note can be saved as a template")
     }
 
     /// The gallery's built-ins: Project (not among the seeded templates) makes a note with its sections.
