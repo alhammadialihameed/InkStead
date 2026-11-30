@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.canvas.CanvasImages
+import org.inkstead.app.canvas.CanvasPrefs
 import org.inkstead.app.canvas.CanvasPrefsStore
 import org.inkstead.app.canvas.ImageLayout
 import org.inkstead.app.editor.InkRepository
@@ -26,6 +27,17 @@ object PhotoCapture {
         val image = CanvasImages.prepare(context, Uri.fromFile(photo), prefs.imageOriginal, prefs.stripLocation)
             ?: throw IllegalArgumentException("The photo could not be read")
         val item = repository.knowledge.quickCapture("notebook", via)
+        try {
+            addPhoto(repository, item, image, prefs)
+        } catch (e: Exception) {
+            // The photo is tried again later, so no empty notebook stays behind each time. It is only in the trash.
+            runCatching { repository.library.trashItem(item.path) }
+            throw e
+        }
+        return item
+    }
+
+    private fun addPhoto(repository: InkRepository, item: LibraryItem, image: CanvasImages.Prepared, prefs: CanvasPrefs) {
         val notebook = repository.library.openNotebook(item.notebookId ?: throw IllegalStateException("No notebook was made"))
         val page = notebook.pages().first()
         val handle = notebook.openPage(page.id)
@@ -42,6 +54,5 @@ object PhotoCapture {
             ),
         )
         handle.save()
-        return item
     }
 }

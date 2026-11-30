@@ -213,6 +213,7 @@ fun KnowledgeAppEffects(
             }
         }
     }
+    org.inkstead.app.capture.CaptureHost(repository, openPath)
     ReminderPermissionHost()
     KnowledgeNewFlowHost(repository, openPath)
 }

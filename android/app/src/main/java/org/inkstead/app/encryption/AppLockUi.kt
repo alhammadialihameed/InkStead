@@ -188,7 +188,9 @@ class AppLockController(
     /** Told at once when the app locks, before anything is drawn again, in whichever window that was. */
     internal val onLock = LinkedHashSet<() -> Unit>()
 
-    private var checking = false
+    /** The system is asking for the person now. */
+    internal var checking = false
+        private set
 
     private fun due(leftAtMs: Long, nowMs: Long): Boolean = rules.locksOnReturn(rule, leftAtMs, nowMs)
 

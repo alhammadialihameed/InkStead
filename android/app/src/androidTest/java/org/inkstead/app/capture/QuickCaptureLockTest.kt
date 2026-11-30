@@ -11,6 +11,8 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,7 +67,6 @@ class QuickCaptureLockTest {
     @Before
     fun anotherNoteHoldsTheCanary() {
         assertFalse("This test needs a device without a PIN, pattern or password", keyguard.isDeviceSecure)
-        shell("locksettings set-disabled false")
         appLockBefore = lock.settings
         overDeviceBefore = settings.bool(KnowledgeSettings.CAPTURE_LOCK_SCREEN)
         AiBridge.testSupport = object : AiSupport {
@@ -100,12 +101,36 @@ class QuickCaptureLockTest {
         }
         // Only what this test made goes to the trash.
         runCatching { repository.library.trashItem(canary.path) }
-        (captures() - inboxBefore).forEach { path -> runCatching { repository.library.trashItem(path) } }
+        runCatching { captures() - inboxBefore }.getOrDefault(emptySet()).forEach { path -> runCatching { repository.library.trashItem(path) } }
+        lockScreenOffBefore?.let { before ->
+            shell("locksettings set-disabled $before")
+            assertEquals("The emulator's lock setting must be put back", before, lockScreenOff())
+        }
     }
 
-    private fun captures(): Set<String> = runCatching {
-        repository.library.listFolder("Inbox", org.inkstead.app.library.SortOrder.Default).map { it.path }.toSet()
-    }.getOrDefault(emptySet())
+    /** The emulator's "no screen lock" setting before this test changed it, or null when it didn't. */
+    private var lockScreenOffBefore: Boolean? = null
+
+    private fun lockScreenOff(): Boolean = shell("locksettings get-disabled").trim().toBooleanStrict()
+
+    /**
+     * The device's lock must be on. This changes that setting only when the run says that it may, for that emulator:
+     * `-e mayChangeLockSetting true`. Otherwise the test fails.
+     */
+    private fun needDeviceLock() {
+        if (!lockScreenOff()) return
+        assertEquals("This run may not change the device's lock setting", "true", InstrumentationRegistry.getArguments().getString("mayChangeLockSetting"))
+        lockScreenOffBefore = true
+        shell("locksettings set-disabled false")
+        assertFalse(lockScreenOff())
+    }
+
+    /** What is in the Inbox. Only a missing folder counts as empty; anything else that goes wrong fails the test. */
+    private fun captures(): Set<String> {
+        val root = repository.library.listFolder("", org.inkstead.app.library.SortOrder.Default)
+        if (root.none { it.path == "Inbox" }) return emptySet()
+        return repository.library.listFolder("Inbox", org.inkstead.app.library.SortOrder.Default).map { it.path }.toSet()
+    }
 
     private fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
@@ -125,6 +150,7 @@ class QuickCaptureLockTest {
     }
 
     private fun lockDevice() {
+        needDeviceLock()
         shell("input keyevent KEYCODE_SLEEP")
         waitFor("the device to lock") { keyguard.isKeyguardLocked }
         shell("input keyevent KEYCODE_WAKEUP")
@@ -152,7 +178,13 @@ class QuickCaptureLockTest {
         }
     }
 
-    private fun exists(tag: String) = runCatching { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+    /** Only a screen without any Compose content counts as "not there"; any other error fails the test. */
+    private fun exists(tag: String): Boolean = try {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    } catch (e: IllegalStateException) {
+        if (e.message?.contains("No compose hierarchies") != true) throw e
+        false
+    }
 
     private fun start(kind: String) {
         scenario = ActivityScenario.launch(
@@ -161,6 +193,21 @@ class QuickCaptureLockTest {
     }
 
     private fun gone() = scenario!!.state == Lifecycle.State.DESTROYED
+
+    /** The limited text field, on the main thread. */
+    private fun <T> onTextField(block: (LimitedEditText) -> T): T {
+        var result: Result<T>? = null
+        fun find(view: View): LimitedEditText? = when (view) {
+            is LimitedEditText -> view
+            is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+            else -> null
+        }
+        scenario!!.onActivity { activity -> result = runCatching { block(checkNotNull(find(activity.window.decorView)) { "no text field" }) } }
+        return result!!.getOrThrow()
+    }
+
+    /** The only new note in the Inbox. */
+    private fun newNote(): String = (captures() - inboxBefore).single()
 
     /** Everything a screen reader finds in the window in front. */
     private fun readable(): List<String> {
@@ -305,14 +352,125 @@ class QuickCaptureLockTest {
         lockDevice()
         start("note")
         waitFor("the first capture") { LockedCaptures.items.size == 1 }
-        val first = LockedCaptures.items.single().path
+        val first = LockedCaptures.items.single().item.path
         scenario?.close()
         wake()
         waitFor("the list to empty") { LockedCaptures.items.isEmpty() }
         lockDevice()
         start("note")
         waitFor("the second capture") { LockedCaptures.items.size == 1 }
-        assertTrue(LockedCaptures.items.none { it.path == first })
+        assertTrue(LockedCaptures.items.none { it.item.path == first })
+    }
+
+    /** The same, when the message about the unlock never comes and nothing checks in between. */
+    @Test
+    fun theNextLockStartsEmptyWithoutAMessageAboutTheUnlock() {
+        lockDevice()
+        start("note")
+        waitFor("the first capture") { LockedCaptures.items.size == 1 }
+        val session = LockedCaptures.session
+        instrumentation.runOnMainSync { LockedCaptures.onDeviceUnlocked.clear() }
+        shell("input keyevent KEYCODE_SLEEP")
+        waitFor("the screen to go away") { scenario!!.state == Lifecycle.State.CREATED || gone() }
+        instrumentation.runOnMainSync {
+            assertTrue(LockedCaptures.items.isEmpty())
+            assertFalse(session == LockedCaptures.session)
+        }
+        shell("input keyevent KEYCODE_WAKEUP")
+        SystemClock.sleep(1_000)
+        assertFalse("the first note must not show again", exists("limitedText"))
+    }
+
+    /** What was typed is kept when the screen is made again and after it closes. */
+    @Test
+    fun whatWasTypedStaysWhenTheScreenIsMadeAgain() {
+        lockApp()
+        start("note")
+        waitFor("the limited capture") { exists("limitedText") }
+        val typed = "Typed ${System.nanoTime()}"
+        onTextField { it.setText(typed) }
+        scenario!!.recreate()
+        waitFor("the same note") { exists("limitedText") }
+        assertEquals(typed, onTextField { it.text.toString() })
+        scenario!!.close()
+        waitFor("the text to be saved") { repository.library.openNote(newNote()).text() == typed }
+    }
+
+    /** Something else changed the note meanwhile, as sync can. Then it doesn't show while locked, and stays as it is. */
+    @Test
+    fun aNoteThatWasChangedElsewhereDoesNotShowWhileLocked() {
+        lockApp()
+        start("note")
+        waitFor("the limited capture") { exists("limitedText") }
+        onTextField { it.setText("Typed here") }
+        val path = newNote()
+        waitFor("the text to be saved") { repository.library.openNote(path).text() == "Typed here" }
+        repository.library.openNote(path).apply {
+            setText("$CANARY from elsewhere")
+            save()
+        }
+        scenario!!.recreate()
+        waitFor("the screen") { exists("quickCapture") }
+        SystemClock.sleep(1_500)
+        assertFalse(exists("limitedText"))
+        assertTrue("it must not show: ${readable()}", readable().none { CANARY in it })
+        scenario!!.close()
+        assertEquals("$CANARY from elsewhere", repository.library.openNote(path).text())
+    }
+
+    /**
+     * Another window locks Inkstead, as in split screen. Without a touch, and before anything is drawn again, the full
+     * editor, its menu and a dialog must all be hidden.
+     */
+    @Test
+    fun everyWindowOfTheFullEditorIsHiddenAtOnce() {
+        start("notebook")
+        waitFor("the full editor") { exists("more") }
+        compose.onNodeWithTag("more").performClick()
+        compose.waitForIdle()
+        var dialog: android.app.Dialog? = null
+        scenario!!.onActivity { activity ->
+            dialog = android.app.AlertDialog.Builder(activity).setMessage("$CANARY in a dialog").show()
+        }
+        waitFor("the dialog") { readable().any { CANARY in it } }
+        var before = emptyList<View>()
+        var stillShown = emptyList<View>()
+        scenario!!.onActivity { activity ->
+            val main = activity.window.decorView
+            val others = android.view.inspector.WindowInspector.getGlobalWindowViews().filter { it !== main && it.visibility == View.VISIBLE }
+            before = others + activity.findViewById<View>(android.R.id.content)
+            lock.save(AppLockSettings(on = true, afterMinutes = 0))
+            lock.returned(window = "test")
+            lock.left(window = "test")
+            lock.returned(window = "test")
+            lock.closed(window = "test")
+            assertTrue(lock.locked)
+            stillShown = before.filter { it.visibility == View.VISIBLE }
+        }
+        assertTrue("the menu and the dialog must be windows of their own: ${before.size}", before.size >= 3)
+        assertEquals("all of them must be hidden in the same step", emptyList<View>(), stillShown)
+        waitFor("it to close") { gone() }
+        instrumentation.runOnMainSync { runCatching { dialog?.dismiss() } }
+        assertNotNull("its note is still there", repository.library.item(newNote()))
+    }
+
+    /** A capture window that comes and goes must not put off the lock of the app's own window. */
+    @Test
+    fun theFullCaptureDoesNotPutOffAnotherWindowsLock() {
+        instrumentation.runOnMainSync {
+            lock.save(AppLockSettings(on = true, afterMinutes = 5))
+            lock.returned(window = "main")
+            lock.left(nowMs = SystemClock.elapsedRealtime() - 4 * 60_000, window = "main")
+        }
+        start("notebook")
+        waitFor("the full editor") { exists("more") }
+        scenario!!.close()
+        instrumentation.runOnMainSync {
+            lock.returned(nowMs = SystemClock.elapsedRealtime() + 2 * 60_000, window = "main")
+            val locked = lock.locked
+            lock.closed(window = "main")
+            assertTrue("away for 6 minutes", locked)
+        }
     }
 
     /** An exported activity must stay as it is meant: only the notes role's action, from outside. */

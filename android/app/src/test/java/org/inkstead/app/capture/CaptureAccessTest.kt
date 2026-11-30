@@ -5,6 +5,7 @@ package org.inkstead.app.capture
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockSettings
 import org.inkstead.app.encryption.FakePrefs
+import org.inkstead.app.encryption.LockWindows
 import org.inkstead.app.encryption.PlainAppLockRules
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.LibraryItem
@@ -12,6 +13,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,9 +27,16 @@ class CaptureAccessTest {
     private val library = StubCore().openLibrary("memory", null)
     private fun note(name: String): LibraryItem = library.createNote("", name)
 
+    /** A time that isn't near zero. */
+    private val now = 1_000_000L
+
     @Before
     @After
-    fun nothingLocked() = LockedCaptures.check(locks(device = false, app = false))
+    fun nothingLocked() {
+        for (screen in listOf(SCREEN, "second", "third")) LockedCaptures.hidden(screen, madeAgain = false, nowMs = now)
+        LockedCaptures.forgetAll()
+        LockedCaptures.check(locks(device = false, app = false), now)
+    }
 
     @Test
     fun onlyWithNothingLockedIsItTheFullEditor() {
@@ -74,23 +84,25 @@ class CaptureAccessTest {
         assertEquals(1, controller.unlocks)
     }
 
-    /** A lock with one capture. Returns its session. */
-    private fun lockWithACapture(locks: CaptureLocks): Int {
-        LockedCaptures.check(locks)
+    /** A lock with one capture, made in a screen that is there. Returns its session. */
+    private fun lockWithACapture(locks: CaptureLocks, screen: String = SCREEN): String {
+        LockedCaptures.check(locks, now)
+        LockedCaptures.shown(screen)
         val session = LockedCaptures.session
-        assertTrue(LockedCaptures.add(note("Captured"), session))
-        LockedCaptures.check(locks)
+        assertTrue(LockedCaptures.add(Captured(note("Captured")), session, screen))
+        LockedCaptures.check(locks, now)
         assertEquals(session, LockedCaptures.session)
         assertEquals(1, LockedCaptures.items.size)
         return session
     }
 
+    private val device = locks(device = true, app = false)
+    private val app = locks(device = false, app = true)
+    private val both = locks(device = true, app = true)
+    private val open = locks(device = false, app = false)
+
     @Test
     fun everyUnlockAndEveryNewLockEmptiesTheList() {
-        val device = locks(device = true, app = false)
-        val app = locks(device = false, app = true)
-        val both = locks(device = true, app = true)
-        val open = locks(device = false, app = false)
         for ((before, after) in listOf(
             device to open, app to open, both to open, both to device, both to app,
             app to both, device to app, app to app.copy(unlocks = 1), both to both.copy(unlocks = 1),
@@ -98,7 +110,7 @@ class CaptureAccessTest {
         )) {
             nothingLocked()
             val session = lockWithACapture(before)
-            LockedCaptures.check(after)
+            LockedCaptures.check(after, now)
             assertTrue("$before to $after", LockedCaptures.items.isEmpty())
             assertNotEquals("$before to $after", session, LockedCaptures.session)
         }
@@ -106,27 +118,147 @@ class CaptureAccessTest {
 
     @Test
     fun inksteadsLockComingOnWhileTheDeviceStaysLockedIsTheSameLock() {
-        val session = lockWithACapture(locks(device = true, app = false))
-        LockedCaptures.check(locks(device = true, app = true))
+        val session = lockWithACapture(device)
+        LockedCaptures.check(both, now)
         assertEquals(session, LockedCaptures.session)
         assertEquals(1, LockedCaptures.items.size)
     }
 
+    /** The same locks before and after, and no message: an unlock in between can't be ruled out. */
+    @Test
+    fun whenNoLimitedScreenStaysTheListStartsOver() {
+        val session = lockWithACapture(device)
+        LockedCaptures.hidden(SCREEN, madeAgain = false, nowMs = now)
+        assertTrue("at once, not at the next check", LockedCaptures.items.isEmpty())
+        LockedCaptures.shown(SCREEN)
+        LockedCaptures.check(device, now)
+        assertNotEquals(session, LockedCaptures.session)
+    }
+
+    @Test
+    fun aSecondScreenDoesNotEndTheLockOfTheFirst() {
+        val session = lockWithACapture(device)
+        LockedCaptures.check(device, now)
+        LockedCaptures.shown("second")
+        LockedCaptures.hidden("second", madeAgain = false, nowMs = now)
+        LockedCaptures.check(device, now)
+        assertEquals(session, LockedCaptures.session)
+        // One that was never on screen doesn't count either.
+        LockedCaptures.hidden("third", madeAgain = false, nowMs = now)
+        assertEquals(1, LockedCaptures.items.size)
+    }
+
+    @Test
+    fun aScreenThatIsMadeAgainKeepsTheListOnlyWhenItIsRightBack() {
+        val session = lockWithACapture(device)
+        LockedCaptures.hidden(SCREEN, madeAgain = true, nowMs = now)
+        LockedCaptures.check(device, now + LockWindows.BRIEF_MS)
+        assertEquals(session, LockedCaptures.session)
+        LockedCaptures.shown(SCREEN)
+        LockedCaptures.hidden(SCREEN, madeAgain = true, nowMs = now)
+        LockedCaptures.check(device, now + LockWindows.BRIEF_MS + 1)
+        assertTrue(LockedCaptures.items.isEmpty())
+        assertNotEquals(session, LockedCaptures.session)
+    }
+
     @Test
     fun aCaptureThatEndsInAnotherLockIsNotListed() {
-        val device = locks(device = true, app = false)
         val session = lockWithACapture(device)
-        // Unlocked and locked again, with no check in between.
-        var told: LibraryItem? = null
-        val screen: (LibraryItem?) -> Unit = { told = it }
-        LockedCaptures.onDeviceUnlocked += screen
-        LockedCaptures.deviceUnlocked()
-        LockedCaptures.onDeviceUnlocked -= screen
-        assertEquals("Captured", told?.name)
+        LockedCaptures.hidden(SCREEN, madeAgain = false, nowMs = now)
+        LockedCaptures.shown(SCREEN)
+        LockedCaptures.check(device, now)
+        assertFalse(LockedCaptures.add(Captured(note("Late")), session, SCREEN))
         assertTrue(LockedCaptures.items.isEmpty())
-        assertFalse(LockedCaptures.add(note("Late"), session))
-        LockedCaptures.check(device)
-        assertFalse("not in the next lock either", LockedCaptures.add(note("Late too"), session))
+        LockedCaptures.check(open, now)
+        assertFalse("nor with nothing locked", LockedCaptures.add(Captured(note("Late too")), LockedCaptures.session, SCREEN))
+    }
+
+    @Test
+    fun onlyTheLastCaptureOpensOnceInItsOwnScreenAfterTheUnlock() {
+        val session = lockWithACapture(device)
+        val last = Captured(note("Last"))
+        assertTrue(LockedCaptures.add(last, session, SCREEN))
+        assertNull("the device is still locked", LockedCaptures.takeUnlocked(SCREEN))
+        // A check empties the list before any message about the unlock.
+        LockedCaptures.check(open, now)
         assertTrue(LockedCaptures.items.isEmpty())
+        assertNull("not in another screen", LockedCaptures.takeUnlocked("second"))
+        assertSame(last, LockedCaptures.takeUnlocked(SCREEN))
+        assertNull("only once", LockedCaptures.takeUnlocked(SCREEN))
+    }
+
+    @Test
+    fun itStillOpensWhenTheScreenWasOffBeforeTheUnlock() {
+        lockWithACapture(device)
+        LockedCaptures.hidden(SCREEN, madeAgain = false, nowMs = now)
+        assertTrue(LockedCaptures.waitsToOpen(SCREEN))
+        LockedCaptures.check(app, now)
+        assertEquals("Captured", LockedCaptures.takeUnlocked(SCREEN)?.item?.name)
+    }
+
+    @Test
+    fun aNewLockAClosedScreenOrAnUnreadableLockOpensNothing() {
+        val ends = listOf<Pair<String, () -> Unit>>(
+            "a new lock" to { LockedCaptures.check(open, now); LockedCaptures.check(device, now) },
+            "closed" to { LockedCaptures.forget(SCREEN) },
+            "a new capture" to { LockedCaptures.forgetAll() },
+            "unreadable" to { LockedCaptures.check(CaptureLocks.UNREADABLE, now) },
+        )
+        for ((what, end) in ends) {
+            nothingLocked()
+            lockWithACapture(device)
+            end()
+            LockedCaptures.check(open, now)
+            assertNull(what, LockedCaptures.takeUnlocked(SCREEN))
+        }
+        // Only Inkstead was locked: there is no unlock of the device to open it after.
+        nothingLocked()
+        lockWithACapture(app)
+        LockedCaptures.check(open, now)
+        assertNull(LockedCaptures.takeUnlocked(SCREEN))
+    }
+
+    @Test
+    fun onlyItsOwnTextOrAnEmptyNewNoteIsItsOwn() {
+        val item = note("Monday 9.41")
+        val new = Captured(item)
+        for (own in listOf("", "\n", "# Monday 9.41\n", "# Monday 9.41")) assertTrue(own, new.isOwnText(own))
+        assertTrue("its file has a number", Captured(item.copy(name = "Monday 9.41 (2)")).isOwnText("# Monday 9.41\n"))
+        assertTrue("its file has a number", Captured(item.copy(name = "Monday 9.41 2")).isOwnText("# Monday 9.41\n"))
+        for (other in listOf("CANARY-TEXT", "# CANARY-TEXT\n", "# Monday 9.41\nCANARY-TEXT", "# Monday 9.41\n\n", "# ", "Monday 9.41", "# Monday 9x41\n")) {
+            assertFalse(other, new.isOwnText(other))
+        }
+        new.text = "Written here"
+        assertTrue(new.isOwnText("Written here"))
+        for (other in listOf("", "# Monday 9.41\n", "Written here and CANARY-TEXT")) assertFalse(other, new.isOwnText(other))
+    }
+
+    @Test
+    fun onlyTheStrokesFromHereAreItsOwn() {
+        val capture = Captured(note("Any"))
+        assertTrue(capture.isOwnInk(1, emptyList()))
+        assertFalse("ink from elsewhere", capture.isOwnInk(1, listOf("a")))
+        assertFalse("another page", capture.isOwnInk(2, emptyList()))
+        assertFalse(capture.isOwnInk(0, emptyList()))
+    }
+
+    @Test
+    fun aChangedOrReplacedNoteIsNotTheSameOne() {
+        val item = note("Captured")
+        val handle = library.openNote(item.path)
+        handle.replace(0, handle.text().length, "Written here")
+        handle.save()
+        val capture = Captured(item).apply { text = "Written here" }
+        assertTrue(capture.isUnchanged(library))
+        assertFalse(Captured(item).isUnchanged(library))
+        handle.replace(0, 0, "CANARY-TEXT ")
+        handle.save()
+        assertFalse(capture.isUnchanged(library))
+        library.trashItem(item.path)
+        assertTrue("a deleted note can't be read", runCatching { capture.isUnchanged(library) }.getOrDefault(false).not())
+    }
+
+    private companion object {
+        const val SCREEN = "screen"
     }
 }

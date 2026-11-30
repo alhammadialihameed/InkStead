@@ -33,9 +33,11 @@ class LimitedCaptureTest {
             "org.inkstead.app.design.InkTokens.Spacing",
             "org.inkstead.app.design.LocalInkColors",
             "org.inkstead.app.editor.SceneRenderer",
+            "org.inkstead.app.ink.Geometry",
             "org.inkstead.app.ink.InkColor",
             "org.inkstead.app.ink.InkPageHandle",
             "org.inkstead.app.ink.InkPoint",
+            "org.inkstead.app.ink.PageChange",
             "org.inkstead.app.ink.PenDefaults",
             "org.inkstead.app.ink.PenTool",
             "org.inkstead.app.ink.SaveScheduler",
@@ -68,8 +70,13 @@ class LimitedCaptureTest {
         assertEquals(setOf("getWidth", "getHeight", "getCanUndo", "strokes", "add", "erase", "undo"), methods(OnePage::class.java))
         assertEquals(setOf("getText", "edit"), methods(OneText::class.java))
         // What it holds: one page, its saving, and where results go. No notebook, library or editor.
-        val held = HandlePage::class.java.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.map { it.type.simpleName }.toSet()
-        assertEquals(setOf("InkPageHandle", "SaveScheduler", "Function0", "Function1", "StrokeStyle", "boolean", "float"), held)
+        fun held(type: Class<*>) = type.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.map { it.type.simpleName }.toSet()
+        assertEquals(
+            setOf("InkPageHandle", "NumberedSaves", "Function1", "StrokeStyle", "LinkedHashMap", "HashSet", "int", "float"),
+            held(HandlePage::class.java),
+        )
+        assertEquals(setOf("SaveScheduler", "Function0", "Function1", "int"), held(NumberedSaves::class.java))
+        assertEquals(setOf("NoteHandle", "NoteSession", "NumberedSaves", "Function1"), held(CapturedText::class.java))
     }
 
     /** Runs saves when the test says so. */
@@ -97,52 +104,154 @@ class LimitedCaptureTest {
     @Test
     fun theyWriteEraseAndUndoOnThatPage() {
         val handle = newPage()
-        val saver = Saver()
-        var failed = 0
-        val page = HandlePage(handle, saver, { it() }) { failed++ }
+        val told = ArrayList<List<String>>()
+        val saved = ArrayList<Boolean>()
+        val page = HandlePage(handle, emptyList(), Saver(), { it() }, { told += it.map { s -> s.id } }, { saved += it })
         assertFalse(page.canUndo)
         page.add(points(50f))
         page.add(points(200f))
         assertEquals(2, handle.strokes().size)
+        assertEquals(handle.strokes().map { it.id }.toSet(), told.last().toSet())
         page.erase(points(50f))
         assertEquals(1, page.strokes().size)
+        assertEquals(1, handle.strokes().size)
         page.undo()
         assertEquals(2, page.strokes().size)
         page.add(emptyList())
         page.erase(emptyList())
+        page.erase(points(700f))
         assertEquals(2, handle.strokes().size)
+        repeat(5) { page.undo() }
+        assertFalse(page.canUndo)
+        assertEquals(emptyList<String>(), told.last())
         page.close()
-        assertEquals(0, failed)
+        assertEquals("saved, and nothing is left", listOf(true), saved)
+    }
+
+    /** As when sync adds ink to the page while it is open. */
+    @Test
+    fun inkFromElsewhereNeverShowsAndIsNeverErasedOrUndone() {
+        val handle = newPage()
+        val page = HandlePage(handle, emptyList(), Saver(), { it() }, {}, {})
+        page.add(points(50f))
+        val other = handle.addStroke(org.inkstead.app.ink.PenDefaults.defaultStyle(org.inkstead.app.ink.PenTool.Ballpoint), points(50f))
+        assertEquals("the page itself has both", 2, handle.strokes().size)
+        assertEquals(1, page.strokes().size)
+        page.add(points(200f))
+        assertFalse(page.strokes().any { it.id == other.id })
+        page.erase(points(50f))
+        assertEquals(1, page.strokes().size)
+        assertTrue("it is still on the page", handle.strokes().any { it.id == other.id })
+    }
+
+    /** A page that opens again starts with what its caller gives it, and can't undo what came before. */
+    @Test
+    fun aPageThatOpensAgainShowsOnlyWhatItIsGiven() {
+        val handle = newPage()
+        val first = HandlePage(handle, emptyList(), Saver(), { it() }, {}, {})
+        first.add(points(50f))
+        val given = first.strokes()
+        first.add(points(200f))
+        val again = HandlePage(handle, given, Saver(), { it() }, {}, {})
+        assertEquals(given.map { it.id }, again.strokes().map { it.id })
+        assertFalse(again.canUndo)
+        again.undo()
+        assertEquals(2, handle.strokes().size)
+    }
+
+    /** Runs each save when the test says so, and the test can act while it runs. */
+    private class Disk {
+        var saves = 0
+        var fails = false
+        var during: () -> Unit = {}
+        fun write() {
+            saves++
+            val failed = fails
+            val now = during
+            during = {}
+            now()
+            check(!failed) { "disk full" }
+        }
     }
 
     @Test
-    fun aFailedSaveKeepsTheInkSaysSoAndIsTriedAgain() {
+    fun aFailedSaveIsTriedAgainAndTheMessageGoes() {
+        val disk = Disk()
+        val told = ArrayList<Boolean>()
+        val saves = NumberedSaves(Saver(), disk::write, { it() }, { told += it })
+        saves.save()
+        assertEquals("nothing changed yet", 0, disk.saves)
+        disk.fails = true
+        saves.changed()
+        saves.save()
+        assertEquals(1, disk.saves)
+        disk.fails = false
+        saves.save()
+        assertEquals(2, disk.saves)
+        assertEquals(listOf(false, true), told)
+        // Saved now, so closing has nothing left to save.
+        saves.close()
+        assertEquals(2, disk.saves)
+    }
+
+    /** The first save works while the second change is made, and the save of that change fails. */
+    @Test
+    fun anOlderSaveThatWorksDoesNotCountForALaterChange() {
+        val disk = Disk()
+        val told = ArrayList<Boolean>()
+        val saves = NumberedSaves(Saver(), disk::write, { it() }, { told += it })
+        saves.changed()
+        disk.during = { saves.changed() }
+        saves.save()
+        assertEquals(1, disk.saves)
+        assertEquals("the second change isn't saved", listOf(false), told)
+        disk.fails = true
+        saves.save()
+        assertEquals(2, disk.saves)
+        disk.fails = false
+        saves.close()
+        assertEquals("closing tries again", 3, disk.saves)
+        assertEquals(listOf(false, false, true), told)
+    }
+
+    /** The same through a page: what is written stays, and the failed save is tried again. */
+    @Test
+    fun aPageKeepsItsInkWhenSavingFails() {
         val real = newPage()
-        var saves = 0
-        var fails = true
+        val disk = Disk().apply { fails = true }
         val handle = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(InkPageHandle::class.java)) { _, method, args ->
-            if (method.name == "save") {
-                saves++
-                if (fails) throw IllegalStateException("disk full")
-                null
-            } else {
-                method.invoke(real, *(args ?: emptyArray()))
-            }
+            if (method.name == "save") disk.write() else method.invoke(real, *(args ?: emptyArray()))
         } as InkPageHandle
-        val saver = Saver()
-        var failed = 0
-        val page = HandlePage(handle, saver, { it() }) { failed++ }
+        val told = ArrayList<Boolean>()
+        val page = HandlePage(handle, emptyList(), Saver(), { it() }, {}, { told += it })
         page.add(points(50f))
         page.save()
-        assertEquals(1, saves)
-        assertEquals(1, failed)
+        assertEquals(listOf(false), told)
         assertEquals("the ink is still there", 1, page.strokes().size)
-        fails = false
-        page.save()
-        assertEquals(2, saves)
-        // Saved now, so closing has nothing left to save.
+        disk.fails = false
         page.close()
-        assertEquals(2, saves)
-        assertEquals(1, failed)
+        assertEquals(2, disk.saves)
+        assertEquals(listOf(false, true), told)
+    }
+
+    @Test
+    fun typedTextIsSavedAndNothingFromElsewhereShows() {
+        val library = StubCore().openLibrary("memory", null)
+        val item = library.createNote("", "Captured")
+        val told = ArrayList<String>()
+        val saved = ArrayList<Boolean>()
+        val text = CapturedText(library.openNote(item.path), Saver(), { it() }, { told += it }, { saved += it })
+        val start = text.text
+        text.edit(start)
+        assertEquals("nothing changed", emptyList<String>(), told)
+        text.edit("Written here")
+        assertEquals(listOf("Written here"), told)
+        library.openNote(item.path).apply {
+            setText("CANARY-TEXT")
+            save()
+        }
+        assertEquals("Written here", text.text)
+        text.close()
+        assertEquals(listOf(true), saved)
     }
 }

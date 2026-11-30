@@ -25,6 +25,7 @@ import org.inkstead.app.display.EinkOffer
 import org.inkstead.app.display.EyeComfortLayer
 import org.inkstead.app.display.einkAwareRecomposer
 import org.inkstead.app.display.rememberComfortTint
+import org.inkstead.app.encryption.windowKey
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
@@ -54,7 +55,10 @@ class MainActivity : AppCompatActivity() {
         }
         // The links waiting from before (also when the system ended the app), then this one.
         PendingShare.load(this)
-        if (savedInstanceState == null) PendingShare.take(this, intent)
+        if (savedInstanceState == null) {
+            PendingShare.take(this, intent)
+            captureArrived(intent)
+        }
         // Debug builds: a notebook of handwriting for checking the background queue of search.
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo.handwriting", false) == true) {
             org.inkstead.app.search.HandwritingDemo.requested = true
@@ -168,5 +172,12 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         PendingShare.take(this, intent)
+        captureArrived(intent)
+    }
+
+    /** Quick capture's "Open after unlocking" started this window. */
+    private fun captureArrived(intent: Intent?) {
+        val name = intent?.getStringExtra(org.inkstead.app.capture.OpenAfterUnlock.EXTRA) ?: return
+        org.inkstead.app.capture.OpenAfterUnlock.arrived(name, windowKey())
     }
 }

@@ -42,9 +42,11 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.SceneRenderer
+import org.inkstead.app.ink.Geometry
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkPageHandle
 import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.SaveScheduler
@@ -77,61 +79,40 @@ internal interface OneText {
 }
 
 /**
- * [OnePage] over a page's own handle. It never gets the notebook, the library or the editor. Main thread, but saves
- * run on [saver]. A failed save keeps the ink and is reported on [onMain]. Closing saves what is left.
+ * Saves one note. Each change has a number, and a save only counts for the changes made before it began. So a failed
+ * save is always tried again, also when an earlier one worked while the person was writing. [onSaved] gets whether
+ * everything is saved now, on [onMain]. Main thread, but [write] runs on [saver], one at a time.
  */
-internal class HandlePage(
-    private val handle: InkPageHandle,
+internal class NumberedSaves(
     private val saver: SaveScheduler,
+    private val write: () -> Unit,
     private val onMain: (() -> Unit) -> Unit,
-    private val onSaveFailed: () -> Unit,
-) : OnePage {
-    private val style = PenDefaults.defaultStyle(PenTool.Ballpoint)
-    private var unsaved = false
+    private val onSaved: (Boolean) -> Unit,
+) {
+    @Volatile
+    private var changes = 0
 
-    override val width: Float = handle.summary().width
-    override val height: Float = handle.summary().height
-    override val canUndo: Boolean get() = handle.canUndo()
+    @Volatile
+    private var savedUpTo = 0
 
-    override fun strokes(): List<StrokeView> = handle.strokes()
-
-    override fun add(points: List<InkPoint>) {
-        if (points.isEmpty()) return
-        handle.addStroke(style, points)
-        changed()
-    }
-
-    override fun erase(path: List<InkPoint>) {
-        if (path.isEmpty()) return
-        if (!handle.eraseStrokesAt(path, PenDefaults.eraserSizes[1]).isEmpty) changed()
-    }
-
-    override fun undo() {
-        if (!handle.canUndo()) return
-        handle.undo()
-        changed()
-    }
-
-    private fun changed() {
-        unsaved = true
+    fun changed() {
+        changes++
         saveIn(SAVE_DELAY_MS)
     }
 
-    private fun saveIn(delayMs: Long) = saver.schedule("page", delayMs) {
-        val saved = runCatching { handle.save() }.isSuccess
-        onMain { saveDone(saved) }
+    private fun saveIn(delayMs: Long) = saver.schedule("note", delayMs) {
+        val upTo = changes
+        if (runCatching(write).isSuccess) savedUpTo = maxOf(savedUpTo, upTo)
+        onMain { onSaved(savedUpTo == changes) }
     }
 
-    private fun saveDone(saved: Boolean) {
-        if (saved) unsaved = false else onSaveFailed()
-    }
-
-    /** Saves now. Also tries again after a failed save. */
+    /** Saves now. Also tries again after a failed save, and while one that may still fail is running. */
     fun save() {
-        if (unsaved) saveIn(0)
+        if (savedUpTo != changes) saveIn(0)
         saver.flush()
     }
 
+    /** Saves what is left. */
     fun close() {
         save()
         saver.shutdown()
@@ -140,6 +121,80 @@ internal class HandlePage(
     private companion object {
         const val SAVE_DELAY_MS = 500L
     }
+}
+
+/**
+ * [OnePage] over a page's own handle. It never gets the notebook, the library or the editor. It starts with [start],
+ * which its caller checked, and never reads the page's strokes again. So it only shows, erases and undoes what was
+ * written here, also when sync adds strokes to the page meanwhile. [onStrokes] gets them after each change, and
+ * [onSaved] whether all of them are saved, on [onMain]. Main thread. Closing saves what is left.
+ */
+internal class HandlePage(
+    private val handle: InkPageHandle,
+    start: List<StrokeView>,
+    saver: SaveScheduler,
+    onMain: (() -> Unit) -> Unit,
+    private val onStrokes: (List<StrokeView>) -> Unit,
+    onSaved: (Boolean) -> Unit,
+) : OnePage {
+    private val saves = NumberedSaves(saver, handle::save, onMain, onSaved)
+    private val style = PenDefaults.defaultStyle(PenTool.Ballpoint)
+    private val own = LinkedHashMap<String, StrokeView>().apply { start.forEach { put(it.id, it) } }
+
+    /** Every stroke that was ever one of [own], so an undo can only bring those back. */
+    private val ever = HashSet(own.keys)
+
+    /** The steps made here that can be undone. */
+    private var steps = 0
+
+    override val width: Float = handle.summary().width
+    override val height: Float = handle.summary().height
+    override val canUndo: Boolean get() = steps > 0 && handle.canUndo()
+
+    override fun strokes(): List<StrokeView> = own.values.toList()
+
+    override fun add(points: List<InkPoint>) {
+        if (points.isEmpty()) return
+        val stroke = handle.addStroke(style, points)
+        own[stroke.id] = stroke
+        ever += stroke.id
+        steps++
+        changed()
+    }
+
+    override fun erase(path: List<InkPoint>) {
+        if (path.isEmpty()) return
+        // Found among these strokes and removed by id, so nothing else on the page can go.
+        val touched = own.values.filter { Geometry.pathTouchesOutline(path, PenDefaults.eraserSizes[1], it.outline, it.bbox) }.map { it.id }
+        if (touched.isEmpty()) return
+        take(handle.delete(touched))
+        touched.forEach(own::remove)
+        steps++
+        changed()
+    }
+
+    override fun undo() {
+        if (!canUndo) return
+        take(handle.undo())
+        steps--
+        changed()
+    }
+
+    /** What one step here did to the page. */
+    private fun take(change: PageChange) {
+        change.removed.forEach(own::remove)
+        change.added.filter { it.id in ever }.forEach { own[it.id] = it }
+    }
+
+    private fun changed() {
+        onStrokes(strokes())
+        saves.changed()
+    }
+
+    /** Saves now. Also tries again after a failed save. */
+    fun save() = saves.save()
+
+    fun close() = saves.close()
 }
 
 /** Pen, eraser and undo on [page]. There are no menus, and nothing here opens anything else. */
